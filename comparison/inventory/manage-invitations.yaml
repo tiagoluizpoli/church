@@ -31,7 +31,8 @@ tree:
         leaf:
           id: manage-invitations.list.load-failed
           outcome: "“Não foi possível carregar os convites.” shows with “Tentar novamente”."
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: the list fails to load'
       - when: "Nothing is waiting and no filter is set"
         branches:
           - when: "You are a Church admin"
@@ -93,7 +94,8 @@ tree:
         leaf:
           id: manage-invitations.detail.load-failed
           outcome: "“Não foi possível carregar o convite.” shows with “Tentar novamente”."
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: the invitation fails to load'
       - when: "It is Pendente or Expirado"
         leaf:
           id: manage-invitations.detail.open
@@ -138,17 +140,20 @@ tree:
         leaf:
           id: manage-invitations.resend.daily-cap
           outcome: "“Limite de reenvios atingido por hoje.” shows; nothing is sent."
-          coverage: harness
+          coverage: not-compared
+          reason: 'throttling: too many resends in one day'
       - when: "Meanwhile it was accepted, declined or revoked"
         leaf:
           id: manage-invitations.resend.no-longer-pending
           outcome: "“Este convite não está mais pendente. Atualize a lista.” shows and the list refreshes."
-          coverage: harness
+          coverage: not-compared
+          reason: 'race: the invitation is accepted, declined or revoked while the list is open'
       - when: "Resending fails for another reason"
         leaf:
           id: manage-invitations.resend.failed
           outcome: "“Não foi possível reenviar o convite. Tente novamente.” shows."
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: resending fails for another reason'
   - when: "You revoke (⋯ “Revogar” or the button) and see “Revogar o convite para …?”"
     personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
@@ -179,12 +184,14 @@ tree:
         leaf:
           id: manage-invitations.revoke.no-longer-pending
           outcome: "“Este convite não está mais pendente. Atualize a lista.” shows, the dialog closes and the list refreshes."
-          coverage: harness
+          coverage: not-compared
+          reason: 'race: the invitation is accepted, declined or revoked while the dialog is open'
       - when: "Revoking fails for another reason"
         leaf:
           id: manage-invitations.revoke.failed
           outcome: "“Não foi possível revogar o convite. Tente novamente.” shows, the dialog closes and the list refreshes."
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: revoking fails for another reason'
 notes:
   - "A Ministry invitation row whose Ministry is no longer known shows no actions (isAddressable). Unclear when this happens in practice; not given its own leaf."
   - "Revocation reason “Revogado: substituído por adição direta” has a label but no server code path sets it today; left out."

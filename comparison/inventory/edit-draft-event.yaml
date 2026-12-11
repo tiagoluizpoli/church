@@ -59,7 +59,8 @@ tree:
             leaf:
               id: edit-draft-event.failed
               outcome: The message shows beside the field or for the form; your entries are kept.
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: the save fails for another reason'
           - when: You choose "Cancelar"
             leaf:
               id: edit-draft-event.cancelled
@@ -87,7 +88,8 @@ tree:
                   outcome: >-
                     The dialog stays open with the reason (e.g. "Esta mudança não é permitida no estado
                     atual."); after a send the page reloads as the Sent Event.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'race or transient failure: the Cycle is sent meanwhile, or the delete fails'
       - when: The Cycle is a Draft and you open a time block's ⋯ menu in the review
         branches:
           - when: The Event has another time block and you confirm "Excluir horário"
@@ -108,7 +110,8 @@ tree:
             leaf:
               id: edit-draft-event.block-delete.refused
               outcome: A message with the reason; nothing is deleted.
-              coverage: harness
+              coverage: not-compared
+              reason: 'race or transient failure: the Cycle is sent meanwhile, or the delete fails'
 notes:
   - Refused personas, a foreign Cycle and an Event not in the Cycle are listed in planning-access.
   - >-

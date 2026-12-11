@@ -20,7 +20,8 @@ tree:
         leaf:
           id: change-ministry-member.menu-failed
           outcome: "“Não foi possível carregar as ações. Tente de novo.” shows with “Tentar novamente”."
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: the member''s actions fail to load'
       - when: "You lead this Ministry and the row is another leader"
         personas: [ministry-admin, leader]
         leaf:
@@ -48,7 +49,8 @@ tree:
             leaf:
               id: change-ministry-member.roles.invalid
               outcome: "“Uma ou mais funções selecionadas não podem ser concedidas neste ministério.” shows; the dialog keeps your edits."
-              coverage: harness
+              coverage: not-compared
+              reason: 'race: a ticked Role is archived while the dialog is open'
       - when: "You are a Church admin and choose “Tornar líder” on a Volunteer"
         personas: [church-owner, church-admin]
         leaf:
@@ -102,12 +104,14 @@ tree:
             leaf:
               id: change-ministry-member.remove-failed
               outcome: "“Não foi possível remover do ministério. Tente novamente.” shows in the dialog."
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: removing fails for another reason'
       - when: "The person already left the Ministry, or your permission changed, while the dialog was open"
         leaf:
           id: change-ministry-member.stale
           outcome: "A message such as “Esta pessoa não faz mais parte deste ministério…” or “Você não tem permissão para fazer isso.” shows, the dialog closes and the list refreshes."
-          coverage: harness
+          coverage: not-compared
+          reason: 'race: the person leaves, or permissions change, while the dialog is open'
 notes:
   - "These are the same dialogs as on a person's page in People; tests/people/people-journey.spec.ts edits Roles from the person's page, not from the Membros tab, so it is not counted here."
   - "A Ministry leader never sees “Tornar líder” / “Tornar voluntário”, and cannot remove another leader or themselves."

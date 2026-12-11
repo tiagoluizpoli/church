@@ -49,7 +49,8 @@ tree:
               outcome: >-
                 The dialog closes on its own with no message: the page refreshes to the Cycle's real
                 state ("Enviado" or "Encerrado") and the Draft buttons disappear. Nothing changes.
-              coverage: harness
+              coverage: not-compared
+              reason: 'race: the Cycle is sent or closed in another tab while the dialog is open'
           - when: The Cycle was deleted meanwhile (another tab or admin)
             leaf:
               id: edit-draft-cycle.edit.deleted-meanwhile
@@ -57,12 +58,14 @@ tree:
                 The dialog stays open with "Não encontramos o que você pediu."; behind it the review
                 says "Este ciclo não existe ou não está mais disponível." while the header still shows
                 the Draft's name, "Rascunho" and its buttons.
-              coverage: harness
+              coverage: not-compared
+              reason: 'race: the Cycle is deleted in another tab while the dialog is open'
           - when: The connection fails
             leaf:
               id: edit-draft-cycle.edit.failed
               outcome: The dialog stays open with your entries and "Algo deu errado. Tente novamente."
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: the connection fails'
           - when: You cancel
             leaf:
               id: edit-draft-cycle.edit.cancelled
@@ -90,7 +93,8 @@ tree:
               outcome: >-
                 The dialog closes on its own with no message; the page refreshes to the real state
                 ("Enviado" or "Encerrado"). Nothing is deleted.
-              coverage: harness
+              coverage: not-compared
+              reason: 'race: the Cycle is sent or closed while the dialog is open'
           - when: The Cycle was already deleted meanwhile
             leaf:
               id: edit-draft-cycle.delete.deleted-meanwhile
@@ -98,14 +102,16 @@ tree:
                 The dialog stays open with "Não encontramos o que você pediu."; behind it the review
                 says "Este ciclo não existe ou não está mais disponível." while the header still shows
                 the Draft's name and buttons. "Manter rascunho" closes it; you stay on that address.
-              coverage: harness
+              coverage: not-compared
+              reason: 'race: the Cycle is deleted elsewhere while the dialog is open'
           - when: The connection fails
             leaf:
               id: edit-draft-cycle.delete.failed
               outcome: >-
                 "Não foi possível excluir o ciclo. Nada foi alterado. Tente novamente." The dialog stays
                 open to retry.
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: the connection fails'
 notes:
   - Refused personas are listed in planning-access.
   - No E2E test edits or deletes a Cycle through the screen today.

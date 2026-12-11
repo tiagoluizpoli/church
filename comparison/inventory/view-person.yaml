@@ -31,7 +31,8 @@ tree:
         leaf:
           id: view-person.load-failed
           outcome: "“Não foi possível carregar este membro.” shows with “Tentar novamente”."
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: the person fails to load'
       - when: "The link is wrong, or the person left the Church or is in another Church"
         leaf:
           id: view-person.not-found

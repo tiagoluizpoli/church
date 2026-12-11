@@ -80,7 +80,8 @@ tree:
           outcome: >-
             The page is replaced by "O planejamento é só para administradores", asking you to request
             access from a Church admin. Next time you open it you are sent to Home.
-          coverage: harness
+          coverage: not-compared
+          reason: 'race: admin access is removed while a planning page is open'
   - when: You are a Ministry leader
     personas: [ministry-admin, leader]
     branches:

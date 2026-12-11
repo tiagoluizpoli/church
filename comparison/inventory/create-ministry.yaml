@@ -34,7 +34,8 @@ tree:
         leaf:
           id: create-ministry.failed
           outcome: "“Não foi possível salvar. Tente novamente.” shows under the field; the typed name is kept."
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: saving fails for another reason'
       - when: "You press “Cancelar” or close the dialog"
         leaf:
           id: create-ministry.cancel

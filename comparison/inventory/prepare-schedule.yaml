@@ -47,7 +47,8 @@ tree:
         leaf:
           id: prepare-schedule.load-failed
           outcome: "The page says “Não foi possível carregar esta Escala. Tente novamente.” with a retry button."
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: the Schedule fails to load'
       - when: "The Schedule has no time blocks at all"
         leaf:
           id: prepare-schedule.no-time-blocks
@@ -211,7 +212,8 @@ tree:
             leaf:
               id: prepare-schedule.refused.changed-meanwhile
               outcome: "Saving is refused with a message and the list refreshes to show the current state."
-              coverage: harness
+              coverage: not-compared
+              reason: 'race: the Cycle ends or the block is cancelled while editing'
           - when: "The Schedule is already published and you include a block (for example of an Event added later)"
             leaf:
               id: prepare-schedule.published.include

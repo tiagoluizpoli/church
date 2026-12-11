@@ -42,7 +42,8 @@ tree:
             leaf:
               id: rename-or-archive-ministry.rename-failed
               outcome: "“Não foi possível salvar. Tente novamente.” shows; the typed name is kept."
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: saving fails for another reason'
       - when: "You press “Arquivar ministério”"
         branches:
           - when: "You press “Cancelar” in the confirmation"
@@ -64,4 +65,5 @@ tree:
             leaf:
               id: rename-or-archive-ministry.archive-failed
               outcome: "“Não foi possível arquivar. Tente novamente.” shows and nothing changes."
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: archiving fails for another reason'

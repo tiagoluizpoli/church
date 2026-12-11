@@ -26,7 +26,8 @@ tree:
               outcome: >-
                 "Não foi possível carregar os modelos de evento. Tente novamente." with "Tentar
                 novamente".
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: the templates fail to load'
           - when: The Church has no Event templates
             leaf:
               id: apply-event-templates.no-templates
@@ -83,12 +84,14 @@ tree:
                   outcome: >-
                     "Esta mudança não é permitida no estado atual." in the dialog; the review refreshes
                     to the real state. Nothing is added.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'race: the Cycle is sent or closed while the dialog is open'
               - when: A ticked template was deleted meanwhile
                 leaf:
                   id: apply-event-templates.template-gone
                   outcome: '"Não encontramos o que você pediu." Nothing is added.'
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'race: a ticked template is deleted while the dialog is open'
 notes:
   - Refused personas are listed in planning-access.
   - >-

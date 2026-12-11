@@ -35,7 +35,8 @@ tree:
     leaf:
       id: ministry-overview.load-failed
       outcome: "“Não foi possível carregar os ministérios.” shows with “Tentar novamente”."
-      coverage: harness
+      coverage: not-compared
+      reason: 'transient failure: the Ministry fails to load'
   - when: "You open a Ministry you may manage (its plain address opens the Estrutura tab)"
     personas: [church-owner, church-admin, ministry-admin, leader]
     branches:

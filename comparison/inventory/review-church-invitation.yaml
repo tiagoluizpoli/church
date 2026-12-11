@@ -23,14 +23,16 @@ tree:
           outcome: >-
             You see "Tentativas demais" ("Aguarde um instante e tente novamente.") with "Tentar
             novamente".
-          coverage: harness
+          coverage: not-compared
+          reason: 'throttling: too many attempts ("Tentativas demais")'
       - when: The invitation cannot be read for another reason (server error)
         leaf:
           id: review-church-invitation.open-failed
           outcome: >-
             After a few quiet retries you see "Este convite não está disponível", the same as for a
             dead invitation, and the app's "Algo deu errado. Tente novamente." toast.
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: the invitation fails to load (server error)'
       - when: The invitation is not available (cancelled, expired, declined or unknown) and was not addressed to another login
         leaf:
           id: review-church-invitation.unavailable
@@ -79,32 +81,37 @@ tree:
                   outcome: >-
                     Nothing is granted; "Este convite mudou" shows above the refreshed details and
                     "Aceitar" accepts the new offer.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'race: the offer changes while the page is open'
               - when: It was already accepted a moment ago (another tab or a double tap)
                 leaf:
                   id: review-church-invitation.accept.already-accepted
                   outcome: You land on Home of that Church, as if this tap had worked.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'race: accepted a moment ago in another tab or by a double tap'
               - when: The invitation stopped working meanwhile
                 leaf:
                   id: review-church-invitation.accept.unavailable
                   outcome: >-
                     "Este convite não está disponível" shows and "Aceitar" is disabled.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'race: the invitation stops working while the page is open'
               - when: Something failed for a moment
                 leaf:
                   id: review-church-invitation.accept.retryable
                   outcome: >-
                     "Algo deu errado" ("Não conseguimos concluir sua entrada na igreja. Tente
                     novamente.") shows and "Aceitar" can be tapped again.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'transient failure: accepting fails for a moment ("Algo deu errado")'
               - when: The request itself fails (server error or no answer)
                 leaf:
                   id: review-church-invitation.accept.request-failed
                   outcome: >-
                     Nothing is shown: "Aceitar" stops spinning and can be tapped again, with no
                     message.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'transient failure: the accept request fails or gets no answer'
           - when: You tap "Recusar"
             branches:
               - when: You cancel
@@ -126,7 +133,8 @@ tree:
                   outcome: >-
                     "Este convite não está disponível" shows on the review, above the open
                     confirmation; nothing tells a passing failure apart.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'race, throttling or transient failure: the decline fails'
 notes:
   - >-
     The access-change refusal tested end to end (#861) happens on the Ministry invitation review, not

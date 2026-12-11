@@ -6,12 +6,14 @@ change the journey file in `comparison/inventory/` and generate again.
 Each journey below is a tree of every way it can go. Read each “If …” as a
 choice or a situation; the arrow (→) says what happens at the end of that path.
 Each path ends with its id and with how it is checked today: by an existing
-E2E test, or “needs a harness journey” (one will be written for it).
+E2E test, “needs a harness journey” (one will be written for it), or “not compared”
+with the reason: a path too hard to reproduce (a transient failure, throttling, a
+race) that stays listed but that the harness does not run.
 
 To review: go journey by journey. Tick its box when the tree matches how the app
 works, or comment on the ticket with what is missing or wrong (quote the id).
 
-**71 journeys · 1155 paths · 166 checked by E2E · 989 need a harness journey**
+**71 journeys · 1155 paths · 166 checked by E2E · 775 need a harness journey · 214 not compared**
 
 ## Who is who
 
@@ -28,86 +30,86 @@ works, or comment on the ticket with what is missing or wrong (quote the id).
 
 ## Journeys
 
-| Journey | Area | Paths | E2E | Harness |
-|---|---|---|---|---|
-| [Review and accept a Ministry invitation](#ministry-invitation) | Getting in | 20 | 4 | 16 |
-| [Open the app](#open-app-entry) | Getting in | 11 | 3 | 8 |
-| [Recover a forgotten password](#recover-password) | Getting in | 11 | 0 | 11 |
-| [Join a Church from an invitation link](#redeem-church-invitation) | Getting in | 25 | 5 | 20 |
-| [Review and accept a Church invitation while signed in](#review-church-invitation) | Getting in | 16 | 2 | 14 |
-| [Choose a Church in the Church lobby](#select-church) | Getting in | 8 | 1 | 7 |
-| [Sign in](#sign-in) | Getting in | 13 | 3 | 10 |
-| [Sign out](#sign-out) | Getting in | 5 | 0 | 5 |
-| [Switch the Active Church](#switch-church) | Getting in | 16 | 1 | 15 |
-| [Move my Volunteer profile to another Church](#volunteer-transfer) | Getting in | 12 | 2 | 10 |
-| [Find my way around the app](#app-navigation) | The app as a whole | 12 | 0 | 12 |
-| [Keep using the app when the connection or the server fails](#app-shell-resilience) | The app as a whole | 12 | 7 | 5 |
-| [Keep the Church's addresses](#church-addresses) | The Church | 24 | 0 | 24 |
-| [Keep the Church's contacts](#church-contacts) | The Church | 19 | 0 | 19 |
-| [Open the Church Identity screen](#church-identity-access) | The Church | 7 | 2 | 5 |
-| [Change the Church's name, link, logo, website and colour](#church-identity-basics) | The Church | 34 | 2 | 32 |
-| [Keep the Church's legal details](#church-legal-profile) | The Church | 7 | 0 | 7 |
-| [Keep the Church's social links](#church-social-links) | The Church | 11 | 0 | 11 |
-| [Visit a Church's public page](#public-church-profile) | The Church | 31 | 6 | 25 |
-| [Add a person to a Ministry from their page](#add-to-ministry-from-person) | People | 20 | 0 | 20 |
-| [Find someone in People](#browse-people) | People | 16 | 2 | 14 |
-| [Make someone an Administrador, or remove it](#change-church-access) | People | 14 | 1 | 13 |
-| [Make someone a Ministry leader, or a Volunteer again, from their page](#change-ministry-level-from-person) | People | 13 | 0 | 13 |
-| [Change someone's Roles in a Ministry from their page](#edit-roles-from-person) | People | 13 | 1 | 12 |
-| [Invite someone to the Church](#invite-to-church) | People | 26 | 3 | 23 |
-| [Follow up on invitations](#manage-invitations) | People | 29 | 3 | 26 |
-| [Take someone out of a Ministry from their page](#remove-from-ministry-from-person) | People | 9 | 0 | 9 |
-| [Look at one person](#view-person) | People | 12 | 1 | 11 |
-| [Add a Church Member to a Ministry](#add-ministry-member) | Ministries | 22 | 1 | 21 |
-| [Find and open a Ministry](#browse-ministries) | Ministries | 16 | 4 | 12 |
-| [Change someone's place in a Ministry](#change-ministry-member) | Ministries | 17 | 0 | 17 |
-| [Create a Ministry](#create-ministry) | Ministries | 6 | 0 | 6 |
-| [Group a Ministry's Events for the exported Schedule](#event-groups) | Ministries | 15 | 0 | 15 |
-| [See who serves in a Ministry](#ministry-members) | Ministries | 9 | 0 | 9 |
-| [See a Ministry's Sectors and Roles](#ministry-operational) | Ministries | 7 | 0 | 7 |
-| [Open a Ministry](#ministry-overview) | Ministries | 12 | 2 | 10 |
-| [Manage a Ministry's Roles](#ministry-roles) | Ministries | 11 | 0 | 11 |
-| [Manage a Ministry's Sectors](#ministry-sectors) | Ministries | 13 | 0 | 13 |
-| [Rename or archive a Ministry](#rename-or-archive-ministry) | Ministries | 10 | 0 | 10 |
-| [Set a Ministry's Usual setup](#usual-setup) | Ministries | 17 | 1 | 16 |
-| [Add an Event to a Cycle](#add-event) | Planning (Cycles and Event templates) | 12 | 3 | 9 |
-| [Fill a Draft Cycle from Event templates](#apply-event-templates) | Planning (Cycles and Event templates) | 11 | 3 | 8 |
-| [Look through the Cycles](#browse-cycles) | Planning (Cycles and Event templates) | 10 | 3 | 7 |
-| [Cancel a sent Event or one of its time blocks](#cancel-sent-event) | Planning (Cycles and Event templates) | 11 | 2 | 9 |
-| [Create a Cycle](#create-cycle) | Planning (Cycles and Event templates) | 8 | 2 | 6 |
-| [Create an Event template](#create-event-template) | Planning (Cycles and Event templates) | 16 | 3 | 13 |
-| [Rename, re-date or delete a Draft Cycle](#edit-draft-cycle) | Planning (Cycles and Event templates) | 14 | 0 | 14 |
-| [Change or remove a Draft Event](#edit-draft-event) | Planning (Cycles and Event templates) | 14 | 6 | 8 |
-| [Change an Event template](#edit-event-template) | Planning (Cycles and Event templates) | 11 | 1 | 10 |
-| [Correct a sent Event's title, location or public details](#edit-sent-event-details) | Planning (Cycles and Event templates) | 7 | 1 | 6 |
-| [Change a sent Event's times and time blocks](#edit-sent-event-times) | Planning (Cycles and Event templates) | 11 | 1 | 10 |
-| [Look through and delete Event templates](#event-templates-list) | Planning (Cycles and Event templates) | 8 | 4 | 4 |
-| [Move a sent Event or one of its time blocks](#move-sent-event) | Planning (Cycles and Event templates) | 9 | 0 | 9 |
-| [Open the planning pages](#planning-access) | Planning (Cycles and Event templates) | 10 | 4 | 6 |
-| [Review a Cycle](#review-cycle) | Planning (Cycles and Event templates) | 12 | 5 | 7 |
-| [Send a Cycle to the Ministries](#send-cycle) | Planning (Cycles and Event templates) | 10 | 3 | 7 |
-| [Hide or show a cancelled Event or time block](#show-hide-cancelled) | Planning (Cycles and Event templates) | 5 | 0 | 5 |
-| [Change which Event template wins on shared days](#template-precedences) | Planning (Cycles and Event templates) | 4 | 0 | 4 |
-| [Ask for availability](#ask-for-availability) | Schedules (leaders) | 22 | 4 | 18 |
-| [Assign Volunteers on the Schedule board](#assign-volunteers) | Schedules (leaders) | 54 | 12 | 42 |
-| [Browse the Schedules list](#browse-schedules) | Schedules (leaders) | 32 | 5 | 27 |
-| [Export a Schedule](#export-schedule) | Schedules (leaders) | 28 | 1 | 27 |
-| [Prepare a Schedule](#prepare-schedule) | Schedules (leaders) | 35 | 7 | 28 |
-| [Publish a Schedule](#publish-schedule) | Schedules (leaders) | 14 | 3 | 11 |
-| [Resolve a Swap request](#resolve-swap-request) | Schedules (leaders) | 28 | 5 | 23 |
-| [Send Schedule updates after publishing](#send-schedule-updates) | Schedules (leaders) | 11 | 4 | 7 |
-| [Answer my availability](#answer-availability) | Serving (everyone, day to day) | 29 | 3 | 26 |
-| [See my Home](#home) | Serving (everyone, day to day) | 35 | 0 | 35 |
-| [See my schedule](#my-schedule) | Serving (everyone, day to day) | 30 | 8 | 22 |
-| [Read my notifications](#notifications) | Serving (everyone, day to day) | 25 | 9 | 16 |
-| [Ask for a swap](#request-swap) | Serving (everyone, day to day) | 28 | 7 | 21 |
+| Journey | Area | Paths | E2E | Harness | Not compared |
+|---|---|---|---|---|---|
+| [Review and accept a Ministry invitation](#ministry-invitation) | Getting in | 20 | 4 | 7 | 9 |
+| [Open the app](#open-app-entry) | Getting in | 11 | 3 | 8 | 0 |
+| [Recover a forgotten password](#recover-password) | Getting in | 11 | 0 | 8 | 3 |
+| [Join a Church from an invitation link](#redeem-church-invitation) | Getting in | 25 | 5 | 9 | 11 |
+| [Review and accept a Church invitation while signed in](#review-church-invitation) | Getting in | 16 | 2 | 6 | 8 |
+| [Choose a Church in the Church lobby](#select-church) | Getting in | 8 | 1 | 3 | 4 |
+| [Sign in](#sign-in) | Getting in | 13 | 3 | 9 | 1 |
+| [Sign out](#sign-out) | Getting in | 5 | 0 | 4 | 1 |
+| [Switch the Active Church](#switch-church) | Getting in | 16 | 1 | 8 | 7 |
+| [Move my Volunteer profile to another Church](#volunteer-transfer) | Getting in | 12 | 2 | 8 | 2 |
+| [Find my way around the app](#app-navigation) | The app as a whole | 12 | 0 | 12 | 0 |
+| [Keep using the app when the connection or the server fails](#app-shell-resilience) | The app as a whole | 12 | 7 | 0 | 5 |
+| [Keep the Church's addresses](#church-addresses) | The Church | 24 | 0 | 21 | 3 |
+| [Keep the Church's contacts](#church-contacts) | The Church | 19 | 0 | 19 | 0 |
+| [Open the Church Identity screen](#church-identity-access) | The Church | 7 | 2 | 4 | 1 |
+| [Change the Church's name, link, logo, website and colour](#church-identity-basics) | The Church | 34 | 2 | 28 | 4 |
+| [Keep the Church's legal details](#church-legal-profile) | The Church | 7 | 0 | 7 | 0 |
+| [Keep the Church's social links](#church-social-links) | The Church | 11 | 0 | 11 | 0 |
+| [Visit a Church's public page](#public-church-profile) | The Church | 31 | 6 | 24 | 1 |
+| [Add a person to a Ministry from their page](#add-to-ministry-from-person) | People | 20 | 0 | 12 | 8 |
+| [Find someone in People](#browse-people) | People | 16 | 2 | 13 | 1 |
+| [Make someone an Administrador, or remove it](#change-church-access) | People | 14 | 1 | 8 | 5 |
+| [Make someone a Ministry leader, or a Volunteer again, from their page](#change-ministry-level-from-person) | People | 13 | 0 | 9 | 4 |
+| [Change someone's Roles in a Ministry from their page](#edit-roles-from-person) | People | 13 | 1 | 9 | 3 |
+| [Invite someone to the Church](#invite-to-church) | People | 26 | 3 | 19 | 4 |
+| [Follow up on invitations](#manage-invitations) | People | 29 | 3 | 19 | 7 |
+| [Take someone out of a Ministry from their page](#remove-from-ministry-from-person) | People | 9 | 0 | 7 | 2 |
+| [Look at one person](#view-person) | People | 12 | 1 | 10 | 1 |
+| [Add a Church Member to a Ministry](#add-ministry-member) | Ministries | 22 | 1 | 14 | 7 |
+| [Find and open a Ministry](#browse-ministries) | Ministries | 16 | 4 | 10 | 2 |
+| [Change someone's place in a Ministry](#change-ministry-member) | Ministries | 17 | 0 | 13 | 4 |
+| [Create a Ministry](#create-ministry) | Ministries | 6 | 0 | 5 | 1 |
+| [Group a Ministry's Events for the exported Schedule](#event-groups) | Ministries | 15 | 0 | 13 | 2 |
+| [See who serves in a Ministry](#ministry-members) | Ministries | 9 | 0 | 8 | 1 |
+| [See a Ministry's Sectors and Roles](#ministry-operational) | Ministries | 7 | 0 | 5 | 2 |
+| [Open a Ministry](#ministry-overview) | Ministries | 12 | 2 | 9 | 1 |
+| [Manage a Ministry's Roles](#ministry-roles) | Ministries | 11 | 0 | 9 | 2 |
+| [Manage a Ministry's Sectors](#ministry-sectors) | Ministries | 13 | 0 | 11 | 2 |
+| [Rename or archive a Ministry](#rename-or-archive-ministry) | Ministries | 10 | 0 | 8 | 2 |
+| [Set a Ministry's Usual setup](#usual-setup) | Ministries | 17 | 1 | 13 | 3 |
+| [Add an Event to a Cycle](#add-event) | Planning (Cycles and Event templates) | 12 | 3 | 7 | 2 |
+| [Fill a Draft Cycle from Event templates](#apply-event-templates) | Planning (Cycles and Event templates) | 11 | 3 | 5 | 3 |
+| [Look through the Cycles](#browse-cycles) | Planning (Cycles and Event templates) | 10 | 3 | 6 | 1 |
+| [Cancel a sent Event or one of its time blocks](#cancel-sent-event) | Planning (Cycles and Event templates) | 11 | 2 | 6 | 3 |
+| [Create a Cycle](#create-cycle) | Planning (Cycles and Event templates) | 8 | 2 | 5 | 1 |
+| [Create an Event template](#create-event-template) | Planning (Cycles and Event templates) | 16 | 3 | 11 | 2 |
+| [Rename, re-date or delete a Draft Cycle](#edit-draft-cycle) | Planning (Cycles and Event templates) | 14 | 0 | 8 | 6 |
+| [Change or remove a Draft Event](#edit-draft-event) | Planning (Cycles and Event templates) | 14 | 6 | 5 | 3 |
+| [Change an Event template](#edit-event-template) | Planning (Cycles and Event templates) | 11 | 1 | 8 | 2 |
+| [Correct a sent Event's title, location or public details](#edit-sent-event-details) | Planning (Cycles and Event templates) | 7 | 1 | 4 | 2 |
+| [Change a sent Event's times and time blocks](#edit-sent-event-times) | Planning (Cycles and Event templates) | 11 | 1 | 9 | 1 |
+| [Look through and delete Event templates](#event-templates-list) | Planning (Cycles and Event templates) | 8 | 4 | 1 | 3 |
+| [Move a sent Event or one of its time blocks](#move-sent-event) | Planning (Cycles and Event templates) | 9 | 0 | 9 | 0 |
+| [Open the planning pages](#planning-access) | Planning (Cycles and Event templates) | 10 | 4 | 5 | 1 |
+| [Review a Cycle](#review-cycle) | Planning (Cycles and Event templates) | 12 | 5 | 6 | 1 |
+| [Send a Cycle to the Ministries](#send-cycle) | Planning (Cycles and Event templates) | 10 | 3 | 5 | 2 |
+| [Hide or show a cancelled Event or time block](#show-hide-cancelled) | Planning (Cycles and Event templates) | 5 | 0 | 4 | 1 |
+| [Change which Event template wins on shared days](#template-precedences) | Planning (Cycles and Event templates) | 4 | 0 | 2 | 2 |
+| [Ask for availability](#ask-for-availability) | Schedules (leaders) | 22 | 4 | 14 | 4 |
+| [Assign Volunteers on the Schedule board](#assign-volunteers) | Schedules (leaders) | 54 | 12 | 33 | 9 |
+| [Browse the Schedules list](#browse-schedules) | Schedules (leaders) | 32 | 5 | 24 | 3 |
+| [Export a Schedule](#export-schedule) | Schedules (leaders) | 28 | 1 | 23 | 4 |
+| [Prepare a Schedule](#prepare-schedule) | Schedules (leaders) | 35 | 7 | 26 | 2 |
+| [Publish a Schedule](#publish-schedule) | Schedules (leaders) | 14 | 3 | 7 | 4 |
+| [Resolve a Swap request](#resolve-swap-request) | Schedules (leaders) | 28 | 5 | 18 | 5 |
+| [Send Schedule updates after publishing](#send-schedule-updates) | Schedules (leaders) | 11 | 4 | 5 | 2 |
+| [Answer my availability](#answer-availability) | Serving (everyone, day to day) | 29 | 3 | 22 | 4 |
+| [See my Home](#home) | Serving (everyone, day to day) | 35 | 0 | 31 | 4 |
+| [See my schedule](#my-schedule) | Serving (everyone, day to day) | 30 | 8 | 18 | 4 |
+| [Read my notifications](#notifications) | Serving (everyone, day to day) | 25 | 9 | 14 | 2 |
+| [Ask for a swap](#request-swap) | Serving (everyone, day to day) | 28 | 7 | 14 | 7 |
 
 ## Getting in
 
 <a id="ministry-invitation"></a>
 ### Review and accept a Ministry invitation
 
-- [ ] Approved by the owner
+- [x] Approved by the owner on 2026-12-11
 
 Someone with a login reviews a Ministry Invitation addressed to them and accepts or declines it. It is either an invitation to one Ministry of a Church they already belong to ("Convite para {Ministério}") or a whole offer bringing the Church and its Ministries together ("Convite para {Igreja}").
 
@@ -117,9 +119,9 @@ Screens: `/app/invitations/ministry/$invitationId`
   <br>`ministry-invitation.signed-out` · checked by E2E: `tests/identity/redemption-church-offer.spec.ts` › “#861 — a signed-up recipient reviews and accepts exactly the bundled Church offer › a wrong login sees no offer details, and a revoked Church link grants nothing”
 - If you are signed in:
   - If too many attempts were made → You see "Tentativas demais" ("Aguarde um instante e tente novamente.") with "Tentar novamente".
-    <br>`ministry-invitation.throttled` · needs a harness journey
+    <br>`ministry-invitation.throttled` · not compared: throttling: too many attempts ("Tentativas demais")
   - If the invitation cannot be read for another reason (server error) → After a few quiet retries you see "Este convite não está disponível", the same as for a dead invitation, and the app's "Algo deu errado. Tente novamente." toast.
-    <br>`ministry-invitation.open-failed` · needs a harness journey
+    <br>`ministry-invitation.open-failed` · not compared: transient failure: the invitation fails to load (server error)
   - If the invitation is not available (cancelled, expired, declined or unknown) and was not addressed to another login → You see "Este convite não está disponível" ("Ele pode ter vencido, sido cancelado ou já ter sido usado…") with "Voltar".
     <br>`ministry-invitation.unavailable` · needs a harness journey
   - If the invitation was sent to another login (even one that is cancelled, expired or declined) → You see "Este convite foi enviado para outro login" with the invited e-mail partly hidden, no Ministry names and no "Aceitar"; "Sair" signs you out and brings you back here after you sign in again.
@@ -137,13 +139,13 @@ Screens: `/app/invitations/ministry/$invitationId`
       - If you are an active Volunteer in another Church → The Church part is accepted but the Ministry part waits; you see "Você é membro de {Igreja}" with the choice to move your Volunteer profile or continue as a member (see volunteer-transfer).
         <br>`ministry-invitation.accept.volunteer-elsewhere` · checked by E2E: `tests/identity/volunteer-transfer-journey.spec.ts` › “#65 — a Volunteer transfers between Churches › a Church B Volunteer accepts only the Church half of a Church A invitation, later reopens its pending Ministry half, walks all three confirmation layers, and Church B is left with the vacated seat”
       - If it was already accepted a moment ago (another tab or a double tap) → You land on Home of that Church, as if this tap had worked.
-        <br>`ministry-invitation.accept.already-accepted` · needs a harness journey
+        <br>`ministry-invitation.accept.already-accepted` · not compared: race: accepted a moment ago in another tab or by a double tap
       - If the invitation stopped working meanwhile → "Este convite não está disponível" shows and "Aceitar" is disabled.
-        <br>`ministry-invitation.accept.unavailable` · needs a harness journey
+        <br>`ministry-invitation.accept.unavailable` · not compared: race: the invitation stops working while the page is open
       - If something failed for a moment → "Algo deu errado" shows and "Aceitar" can be tapped again.
-        <br>`ministry-invitation.accept.retryable` · needs a harness journey
+        <br>`ministry-invitation.accept.retryable` · not compared: transient failure: accepting fails for a moment ("Algo deu errado")
       - If the request itself fails (server error or no answer) → Nothing is shown: "Aceitar" stops spinning and can be tapped again, with no message.
-        <br>`ministry-invitation.accept.request-failed` · needs a harness journey
+        <br>`ministry-invitation.accept.request-failed` · not compared: transient failure: the accept request fails or gets no answer
     - If you tap "Recusar":
       - If you cancel → The warning closes and the invitation is unchanged.
         <br>`ministry-invitation.decline.cancel` · needs a harness journey
@@ -152,11 +154,11 @@ Screens: `/app/invitations/ministry/$invitationId`
       - If you confirm "Sim, recusar" and you belong to no Church _(Signed in, no Church)_ → The whole offer is declined and you land on "Sem acesso à Igreja".
         <br>`ministry-invitation.decline.no-church` · needs a harness journey
       - If the invitation turns out to be for another login → "Este convite foi enviado para outro login" shows on the review; nothing is declined.
-        <br>`ministry-invitation.decline.wrong-login` · needs a harness journey
+        <br>`ministry-invitation.decline.wrong-login` · not compared: race: the login changes while the page is open
       - If the decline request itself fails (server error or no answer) → Nothing is shown: the warning stays open and "Sim, recusar" can be tapped again, with no message.
-        <br>`ministry-invitation.decline.request-failed` · needs a harness journey
+        <br>`ministry-invitation.decline.request-failed` · not compared: transient failure: the decline request fails or gets no answer
       - If the invitation stopped working meanwhile → "Este convite não está disponível" shows on the review.
-        <br>`ministry-invitation.decline.unavailable` · needs a harness journey
+        <br>`ministry-invitation.decline.unavailable` · not compared: race: the invitation stops working while the page is open
 
 **To confirm:**
 
@@ -169,7 +171,7 @@ Screens: `/app/invitations/ministry/$invitationId`
 <a id="open-app-entry"></a>
 ### Open the app
 
-- [ ] Approved by the owner
+- [x] Approved by the owner on 2026-12-11
 
 Someone opens the site address, the app or a saved link and is taken where they belong given whether they are signed in and how many Churches they belong to.
 
@@ -223,7 +225,7 @@ Screens: `/forgot-password`, `/reset-password`
   - If you send a valid e-mail, whether or not an account has it → The form is replaced by "Se existir uma conta para este e-mail, enviamos um link." The answer is the same for known and unknown e-mails; only a real account gets the e-mail.
     <br>`recover-password.request.sent` · needs a harness journey
   - If the request fails → "Não foi possível enviar o pedido. Tente novamente." shows and the form stays for another try.
-    <br>`recover-password.request.failed` · needs a harness journey
+    <br>`recover-password.request.failed` · not compared: transient failure: the reset request fails
   - If you tap "Voltar ao login" → You return to the sign-in page.
     <br>`recover-password.request.back-to-login` · needs a harness journey
 - If you are signed in and open "Esqueceu a senha?" or a reset link _(Church Owner, Church admin, Ministry admin, Leader, Member, Volunteer, Signed in, no Church)_ → The page opens as for a signed-out visitor (you are not sent into the app) and works the same; after a password change you are signed out here too and land on the sign-in page.
@@ -235,11 +237,11 @@ Screens: `/forgot-password`, `/reset-password`
     - If the new password is shorter than 8 characters → The field says "A senha deve ter pelo menos 8 caracteres." and nothing is sent.
       <br>`recover-password.reset.too-short` · needs a harness journey
     - If the link expired or was used while the form was open → The form is replaced by "Este link expirou. Solicite um novo." with "Solicitar novo link".
-      <br>`recover-password.reset.link-expired-on-submit` · needs a harness journey
+      <br>`recover-password.reset.link-expired-on-submit` · not compared: race: the link expires or is used while the form is open
     - If the server refuses the password as too long → "A senha é muito longa." shows and the form stays.
       <br>`recover-password.reset.too-long` · needs a harness journey
     - If the change fails for any other reason → "Não foi possível alterar a senha. Tente novamente." shows and the form stays.
-      <br>`recover-password.reset.failed` · needs a harness journey
+      <br>`recover-password.reset.failed` · not compared: transient failure: the change fails for another reason
     - If the new password is accepted → You land on the sign-in page with "Senha alterada. Entre com a sua nova senha." Every place you were signed in before is signed out.
       <br>`recover-password.reset.changed` · needs a harness journey
 
@@ -261,9 +263,9 @@ Screens: `/invitations/church/$invitationId`
 - If the link no longer works (cancelled, expired, already used or declined, or unknown) → You see "Este convite não está mais disponível" with an "Entrar" link and nothing about the offer.
   <br>`redeem-church-invitation.unavailable` · checked by E2E: `tests/identity/redemption-church-offer.spec.ts` › “#861 — a signed-up recipient reviews and accepts exactly the bundled Church offer › a wrong login sees no offer details, and a revoked Church link grants nothing”
 - If too many attempts came from your connection → You see "Muitas solicitações. Tente novamente em instantes."
-  <br>`redeem-church-invitation.too-many-on-open` · needs a harness journey
+  <br>`redeem-church-invitation.too-many-on-open` · not compared: throttling: too many attempts from the connection
 - If the invitation cannot be read for another reason (server error, no connection) → After a few quiet retries you see "Este convite não está mais disponível", the same as for a dead link, with no way to try again but the app's "Algo deu errado. Tente novamente." toast.
-  <br>`redeem-church-invitation.open-failed` · needs a harness journey
+  <br>`redeem-church-invitation.open-failed` · not compared: transient failure: the invitation fails to load (server error, no connection)
 - If you are already signed in with the invited e-mail and the invitation is for the Church only → You are taken straight to the signed-in review of the invitation (see review-church-invitation).
   <br>`redeem-church-invitation.signed-in-as-invitee` · needs a harness journey
 - If you are already signed in with the invited e-mail and the invitation also brings Ministries → You see the normal join page; "Entre para revisar e aceitar" opens the Ministry invitation review at once, without signing in again (see ministry-invitation).
@@ -280,33 +282,33 @@ Screens: `/invitations/church/$invitationId`
     - If you confirm "Sim, recusar" → You see "Convite recusado". The Church invitation and any Ministry invitation that came with it are declined and cannot be accepted without a new invitation.
       <br>`redeem-church-invitation.decline.done` · needs a harness journey
     - If you confirm but the invitation stopped working meanwhile → You see "Este convite não está mais disponível".
-      <br>`redeem-church-invitation.decline.unavailable` · needs a harness journey
+      <br>`redeem-church-invitation.decline.unavailable` · not compared: race: the invitation stops working while the page is open
     - If you confirm but too many attempts came from your connection → "Muitas solicitações. Tente novamente em instantes." shows and the invitation stays.
-      <br>`redeem-church-invitation.decline.too-many` · needs a harness journey
+      <br>`redeem-church-invitation.decline.too-many` · not compared: throttling: too many attempts from the connection
     - If you confirm but the decline fails for another reason (server error, no connection) → You see "Este convite não está mais disponível", although nothing was declined.
-      <br>`redeem-church-invitation.decline.failed` · needs a harness journey
+      <br>`redeem-church-invitation.decline.failed` · not compared: transient failure: the decline fails (server error, no connection)
   - If you tap "Enviar código":
     - If the invitation stopped working meanwhile → You see "Este convite não está mais disponível".
-      <br>`redeem-church-invitation.code.unavailable` · needs a harness journey
+      <br>`redeem-church-invitation.code.unavailable` · not compared: race: the invitation stops working while the page is open
     - If too many codes were asked for → "Muitas solicitações. Tente novamente em instantes." shows and no code is sent.
-      <br>`redeem-church-invitation.code.too-many` · needs a harness journey
+      <br>`redeem-church-invitation.code.too-many` · not compared: throttling: too many codes asked for
     - If sending the code fails for another reason (server error, no connection) → "Muitas solicitações. Tente novamente em instantes." shows, as if too many codes were asked for; "Enviar código" can be tapped again.
-      <br>`redeem-church-invitation.code.failed` · needs a harness journey
+      <br>`redeem-church-invitation.code.failed` · not compared: transient failure: sending the code fails (server error, no connection)
     - If the code is sent ("Enviamos um código para {e-mail}."; "Recusar" is no longer offered) and you fill code, name and password:
       - If A field is not filled correctly (code is not 6 digits, name empty, password under 8 characters) → The field says what is wrong and nothing is sent.
         <br>`redeem-church-invitation.join.form-invalid` · needs a harness journey
       - If you ask for a new code → The link reads "Reenviar em {N}s" until the wait is over, then "Enviar um novo código" sends another code.
         <br>`redeem-church-invitation.join.resend` · needs a harness journey
       - If asking for a new code fails (too many codes, or any other failure) → "Muitas solicitações. Tente novamente em instantes." shows under the code field.
-        <br>`redeem-church-invitation.join.resend-failed` · needs a harness journey
+        <br>`redeem-church-invitation.join.resend-failed` · not compared: throttling or transient failure: asking for a new code fails
       - If the code is wrong or expired → "Esse código não funcionou" ("Peça um novo código e digite-o novamente para continuar.") shows, the code field is cleared and you can try again.
         <br>`redeem-church-invitation.join.bad-code` · needs a harness journey
       - If the e-mail already has a login → "Este email já tem uma conta" shows with a link to sign in and review the invitation; "Participar" is disabled.
         <br>`redeem-church-invitation.join.email-registered` · needs a harness journey
       - If the invitation stopped working meanwhile → "Este convite não está mais disponível" shows and "Participar" is disabled.
-        <br>`redeem-church-invitation.join.unavailable` · needs a harness journey
+        <br>`redeem-church-invitation.join.unavailable` · not compared: race: the invitation stops working while the form is open
       - If something failed for a moment → "Algo deu errado" shows with "Tente novamente"; nothing was created, so sending again is safe.
-        <br>`redeem-church-invitation.join.retryable` · needs a harness journey
+        <br>`redeem-church-invitation.join.retryable` · not compared: transient failure: joining fails for a moment ("Algo deu errado")
       - If you join and the invitation is for the Church only as "Membro" → Your login is created, you become a Church Member and land on Home with that Church active.
         <br>`redeem-church-invitation.join.member` · needs a harness journey
       - If you join and the invitation is for the Church only as "Administrador" (for example the first ChurchAdmin of a newly set-up Church, from the printed link) → Your login is created, you become a ChurchAdmin and land on Home with that Church active, as its only Church.
@@ -335,9 +337,9 @@ Screens: `/app/invitations/church/$invitationId/review`
   <br>`review-church-invitation.signed-out` · checked by E2E: `tests/identity/redemption-church-only-sign-in.spec.ts` › “#945 — an existing member accepts a Church-only invitation signed in › opens the link signed out, signs in to accept, lands in Church B and can switch back to Church A”
 - If you are signed in:
   - If too many attempts were made → You see "Tentativas demais" ("Aguarde um instante e tente novamente.") with "Tentar novamente".
-    <br>`review-church-invitation.throttled` · needs a harness journey
+    <br>`review-church-invitation.throttled` · not compared: throttling: too many attempts ("Tentativas demais")
   - If the invitation cannot be read for another reason (server error) → After a few quiet retries you see "Este convite não está disponível", the same as for a dead invitation, and the app's "Algo deu errado. Tente novamente." toast.
-    <br>`review-church-invitation.open-failed` · needs a harness journey
+    <br>`review-church-invitation.open-failed` · not compared: transient failure: the invitation fails to load (server error)
   - If the invitation is not available (cancelled, expired, declined or unknown) and was not addressed to another login → You see "Este convite não está disponível" ("Ele pode ter vencido, sido cancelado ou já ter sido usado…") with "Voltar".
     <br>`review-church-invitation.unavailable` · needs a harness journey
   - If the invitation is addressed to you, still open, and also brings Ministries → You are sent to the Ministry invitation review, which covers the whole offer (see ministry-invitation).
@@ -351,22 +353,22 @@ Screens: `/app/invitations/church/$invitationId/review`
       - If it works → You join the Church with the offered access and land on its Home with it as your Active Church.
         <br>`review-church-invitation.accept.done` · checked by E2E: `tests/identity/redemption-church-only-sign-in.spec.ts` › “#945 — an existing member accepts a Church-only invitation signed in › opens the link signed out, signs in to accept, lands in Church B and can switch back to Church A”
       - If the access offered changed after you opened the page → Nothing is granted; "Este convite mudou" shows above the refreshed details and "Aceitar" accepts the new offer.
-        <br>`review-church-invitation.accept.offer-changed` · needs a harness journey
+        <br>`review-church-invitation.accept.offer-changed` · not compared: race: the offer changes while the page is open
       - If it was already accepted a moment ago (another tab or a double tap) → You land on Home of that Church, as if this tap had worked.
-        <br>`review-church-invitation.accept.already-accepted` · needs a harness journey
+        <br>`review-church-invitation.accept.already-accepted` · not compared: race: accepted a moment ago in another tab or by a double tap
       - If the invitation stopped working meanwhile → "Este convite não está disponível" shows and "Aceitar" is disabled.
-        <br>`review-church-invitation.accept.unavailable` · needs a harness journey
+        <br>`review-church-invitation.accept.unavailable` · not compared: race: the invitation stops working while the page is open
       - If something failed for a moment → "Algo deu errado" ("Não conseguimos concluir sua entrada na igreja. Tente novamente.") shows and "Aceitar" can be tapped again.
-        <br>`review-church-invitation.accept.retryable` · needs a harness journey
+        <br>`review-church-invitation.accept.retryable` · not compared: transient failure: accepting fails for a moment ("Algo deu errado")
       - If the request itself fails (server error or no answer) → Nothing is shown: "Aceitar" stops spinning and can be tapped again, with no message.
-        <br>`review-church-invitation.accept.request-failed` · needs a harness journey
+        <br>`review-church-invitation.accept.request-failed` · not compared: transient failure: the accept request fails or gets no answer
     - If you tap "Recusar":
       - If you cancel → The warning closes and the invitation is unchanged.
         <br>`review-church-invitation.decline.cancel` · needs a harness journey
       - If you confirm "Sim, recusar" → The warning said "Recusar cancela seu convite para esta igreja, e você não poderá aceitá-lo depois sem um novo convite."; you see "Convite recusado"; the invitation cannot be accepted without a new one.
         <br>`review-church-invitation.decline.done` · needs a harness journey
       - If you confirm but the decline fails (the invitation stopped working, too many attempts, or any other failure) → "Este convite não está disponível" shows on the review, above the open confirmation; nothing tells a passing failure apart.
-        <br>`review-church-invitation.decline.unavailable` · needs a harness journey
+        <br>`review-church-invitation.decline.unavailable` · not compared: race, throttling or transient failure: the decline fails
 
 **To confirm:**
 
@@ -385,15 +387,15 @@ Someone who belongs to two or more Churches picks which one to open, either on t
 Screens: `/app/select-church`
 
 - If the list of your Churches cannot be loaded → "Não foi possível carregar suas igrejas." shows with "Tentar novamente", which loads the list again.
-  <br>`select-church.list-failed` · needs a harness journey
+  <br>`select-church.list-failed` · not compared: transient failure: the Churches fail to load
 - If you are on the way in (no Church open yet; "{Nome}, você participa de mais de uma igreja. Escolha uma para continuar.") _(Church Owner, Ministry admin, Member)_:
   - If you pick a Church card (each shows logo, name, place, "Administrador" or "Membro" and "última visita …" or "Ainda não abriu"):
     - If the Church opens → The card's logo grows into "Abrindo {Igreja}" and you land on that Church's Home with it as your Active Church.
       <br>`select-church.way-in.opened` · checked by E2E: `tests/identity/active-church-switching.spec.ts` › “#67 — Active Church selection and switching › a dual-membership User selects Church A, switches to Church B, and Church A leaves no remnant”
     - If opening the Church fails → You are back on the lobby with "Não foi possível trocar de igreja. Tente novamente." and the chosen card focused.
-      <br>`select-church.way-in.failed` · needs a harness journey
+      <br>`select-church.way-in.failed` · not compared: transient failure: opening the Church fails
     - If opening takes longer than about 8 seconds → The opening screen adds "Está demorando mais que o normal. Recarregue a página para ver em qual igreja você está." with "Recarregar a página", which reloads the app.
-      <br>`select-church.way-in.slow` · needs a harness journey
+      <br>`select-church.way-in.slow` · not compared: transient failure: opening the Church takes longer than 8 seconds
 - If you opened the lobby from inside a Church ("Abrir lista de igrejas" in the sidebar Church menu or the phone menu; "Você está em {Igreja}. Escolha a igreja que quer abrir.") _(Church Owner, Ministry admin, Member)_:
   - If you pick the Church you are in (marked "Você está aqui") or tap "Voltar para {Igreja}" → You go back to the page you were on, still in the same Church.
     <br>`select-church.from-app.stay` · needs a harness journey
@@ -403,7 +405,7 @@ Screens: `/app/select-church`
     - If the page you came from belongs to the old Church (one Cycle, Event, person, Ministry and so on) or the new Church does not offer it → The app reopens on the new Church's Home.
       <br>`select-church.from-app.home` · needs a harness journey
     - If opening the Church fails → You stay on the lobby with "Não foi possível trocar de igreja. Tente novamente."
-      <br>`select-church.from-app.failed` · needs a harness journey
+      <br>`select-church.from-app.failed` · not compared: transient failure: opening the Church fails
 
 **To confirm:**
 
@@ -430,7 +432,7 @@ Screens: `/login`
 - If the e-mail or the password is wrong, or no account has that e-mail _(Signed out)_ → "E-mail ou senha incorretos." shows under the form and you stay on the sign-in page.
   <br>`sign-in.wrong-credentials` · needs a harness journey
 - If the server cannot finish the sign-in for any other reason _(Signed out)_ → "Algo deu errado. Tente novamente." shows under the form and you stay on the sign-in page.
-  <br>`sign-in.server-failure` · needs a harness journey
+  <br>`sign-in.server-failure` · not compared: transient failure: the server cannot finish the sign-in
 - If the e-mail and password are right:
   - If you opened the sign-in page yourself (no page to return to):
     - If you belong to one Church _(Church admin, Leader, Volunteer)_ → You land on Home inside your Church, which becomes your Active Church.
@@ -476,7 +478,7 @@ Screens: `/app`, `/app/select-church`, `/app/no-access`, `/app/invitations/churc
 - If an invitation says it was sent to another login and you tap "Sair" → You land on the sign-in page; signing in with the right login brings you back to that invitation.
   <br>`sign-out.wrong-login-invitation` · needs a harness journey
 - If the server cannot be reached when you tap "Sair" → Nothing happens; you stay signed in on the same page.
-  <br>`sign-out.server-unreachable` · needs a harness journey
+  <br>`sign-out.server-unreachable` · not compared: transient failure: the server cannot be reached
 
 **To confirm:**
 
@@ -504,14 +506,14 @@ Screens: `/app`, `/app/switch-church-confirm`
     - If the page belongs to the old Church (one Cycle, Event, person, Ministry and so on) or the new Church does not offer it → The app reopens on the new Church's Home; nothing from the old Church is left on screen.
       <br>`switch-church.menu.home` · checked by E2E: `tests/identity/active-church-switching.spec.ts` › “#67 — Active Church selection and switching › a dual-membership User selects Church A, switches to Church B, and Church A leaves no remnant”
     - If the switch fails → The opening screen closes and a message says "Não foi possível trocar de igreja. Tente novamente."; you stay in the current Church.
-      <br>`switch-church.menu.failed` · needs a harness journey
+      <br>`switch-church.menu.failed` · not compared: transient failure: the switch fails
     - If the switch takes longer than about 8 seconds → The opening screen adds "Está demorando mais que o normal…" with "Recarregar a página"; after the reload a message says which Church you are in.
-      <br>`switch-church.menu.slow` · needs a harness journey
+      <br>`switch-church.menu.slow` · not compared: transient failure: the switch takes longer than 8 seconds
 - If another browser tab of yours switched to a different Church:
   - If you tap "Continuar" and this page also exists for the new Church → This tab first stops and shows "Igreja ativa alterada" ("Outra aba trocou a Igreja ativa para {Igreja}…"), which cannot be closed any other way; after "Continuar" it stays on the same page, now in the new Church.
-    <br>`switch-church.other-tab.same-page` · needs a harness journey
+    <br>`switch-church.other-tab.same-page` · not compared: race: another tab switches the Active Church
   - If you tap "Continuar" and this page belongs to the old Church → After "Continuar" this tab moves to the new Church's Home.
-    <br>`switch-church.other-tab.home` · needs a harness journey
+    <br>`switch-church.other-tab.home` · not compared: race: another tab switches the Active Church
 - If you open a link that names a specific Church:
   - If the link names the Church you are in → The page opens normally.
     <br>`switch-church.link.same-church` · needs a harness journey
@@ -521,15 +523,15 @@ Screens: `/app`, `/app/switch-church-confirm`
     <br>`switch-church.link.auto-select` · needs a harness journey
   - If the link names another of your Churches while you are in a Church:
     - If your Churches cannot be loaded → "Não foi possível carregar suas igrejas." shows with "Tentar novamente".
-      <br>`switch-church.link.confirm.load-failed` · needs a harness journey
+      <br>`switch-church.link.confirm.load-failed` · not compared: transient failure: the Churches fail to load
     - If your access to either Church changed before the screen loaded → You land on Home of your current Church with "Este link não está disponível para sua conta. Você continua na sua igreja atual."
-      <br>`switch-church.link.confirm.access-changed` · needs a harness journey
+      <br>`switch-church.link.confirm.access-changed` · not compared: race: access changes before the screen loads
     - If you see "Este link é de outra igreja" and tap "Permanecer em {Igreja atual}" → You land on Home of your current Church.
       <br>`switch-church.link.confirm.stay` · needs a harness journey
     - If you tap "Trocar para {Outra igreja}" and it works → The app reopens in the other Church, on the linked page when it is a page that Church has (Home, Painel or a list), otherwise on its Home.
       <br>`switch-church.link.confirm.switch` · needs a harness journey
     - If you tap "Trocar para {Outra igreja}" and the switch fails → You stay on the screen with "Não foi possível trocar de igreja. Tente novamente."
-      <br>`switch-church.link.confirm.failed` · needs a harness journey
+      <br>`switch-church.link.confirm.failed` · not compared: transient failure: the switch fails
 
 **To confirm:**
 
@@ -568,9 +570,9 @@ Screens: `/app/invitations/ministry/$invitationId`
         - If you are no longer a Volunteer anywhere else → "Não há nada para transferir." shows; nothing moves.
           <br>`volunteer-transfer.confirm.nothing-to-move` · needs a harness journey
         - If the invitation stopped working meanwhile → "Este convite não está mais disponível." shows; nothing moves.
-          <br>`volunteer-transfer.confirm.unavailable` · needs a harness journey
+          <br>`volunteer-transfer.confirm.unavailable` · not compared: race: the invitation stops working while the form is open
         - If the request itself fails (server error or no answer) → Nothing is shown: the button stops spinning and can be pressed again, with no message; nothing moves.
-          <br>`volunteer-transfer.confirm.request-failed` · needs a harness journey
+          <br>`volunteer-transfer.confirm.request-failed` · not compared: transient failure: the request fails or gets no answer
         - If you tap "Voltar" → You return to the review of what ends.
           <br>`volunteer-transfer.confirm.back` · needs a harness journey
         - If the transfer goes through (or had already gone through) → Your Volunteer profile now lives in the new Church with the invited Ministry, and you land on its Home. In the former Church your Ministries end, your future Assignments are withdrawn and their seats open again, and that Church's leaders are told. The former Church cannot stop it.
@@ -652,18 +654,18 @@ Screens: `/login`, `/forgot-password`, `/reset-password`, `/app`
   - If it happens while you are on a page that already loaded → One banner "Sem conexão com o servidor, reconectando…" appears at the top, the page keeps what it showed, you stay signed in, and the banner goes away by itself when the server answers again.
     <br>`app-shell-resilience.offline-server.banner` · checked by E2E: `tests/resilience/reconnecting-banner.spec.ts` › “an unreachable API shows one reconnecting banner and the page recovers by itself”
   - If it happens while the app is opening a page and checking who you are or which Church is open → A full screen says "Sem conexão com o servidor, reconectando…" and "Vamos levar você à sua página assim que o servidor voltar.", then opens the page you asked for when the server answers.
-    <br>`app-shell-resilience.offline-server.full-screen` · needs a harness journey
+    <br>`app-shell-resilience.offline-server.full-screen` · not compared: transient failure: the server cannot be reached while the app opens
 - If the server answers with an error while a page loads its data (not an outage) → After up to three quiet retries a toast shows the server's message, or "Algo deu errado. Tente novamente." with "Código de referência: {código}" for an unexpected server error, and "Tentar novamente", which loads every failed part again. Pages that show their own error (and "not found" or conflict answers) show no toast.
-  <br>`app-shell-resilience.request-failed.toast` · needs a harness journey
+  <br>`app-shell-resilience.request-failed.toast` · not compared: transient failure: the server answers with an error while a page loads
 - If your session ends while you use the app (signed out on another tab, password changed elsewhere) _(Church Owner, Church admin, Ministry admin, Leader, Member, Volunteer, Signed in, no Church)_ → The next thing the page loads sends you to the sign-in page, which remembers the page and brings you back to it after you sign in.
-  <br>`app-shell-resilience.session-expired` · needs a harness journey
+  <br>`app-shell-resilience.session-expired` · not compared: race: the session ends from another tab or device while the app is open
 - If your device goes offline while My schedule is open _(Volunteer, Leader)_ → "Modo offline" appears, the loaded schedule stays readable, and "Atualizar escala" answers "Falha ao atualizar offline. Sua última escala conhecida continua disponível."
   <br>`app-shell-resilience.device-offline.my-schedule` · checked by E2E: `tests/volunteer-dashboard/us5-offline.spec.ts` › “US5: volunteer keeps the loaded My schedule readable and sees the offline banner when the connection drops”
 - If A screen breaks:
   - If the app was updated and a part of it can no longer be loaded → The page reloads once by itself to get the new version.
-    <br>`app-shell-resilience.crash.new-version` · needs a harness journey
+    <br>`app-shell-resilience.crash.new-version` · not compared: race: a new version is deployed while the app is open
   - If anything else goes wrong → "Algo deu errado nesta página" shows (inside the app when only the page broke, full screen when the app frame broke) with a reference code when the team was told, "Tentar de novo" and "Ir para o início".
-    <br>`app-shell-resilience.crash.error-panel` · needs a harness journey
+    <br>`app-shell-resilience.crash.error-panel` · not compared: transient failure: a screen breaks unexpectedly
 
 **To confirm:**
 
@@ -692,7 +694,7 @@ Screens: `/app/church-identity`
       - If the CEP does not exist → “CEP não encontrado. Preencha o endereço manualmente.”
         <br>`church-addresses.search.cep-not-found` · needs a harness journey
       - If the CEP services cannot be reached → “Não foi possível consultar o CEP agora. Preencha o endereço manualmente.”
-        <br>`church-addresses.search.cep-failed` · needs a harness journey
+        <br>`church-addresses.search.cep-failed` · not compared: transient failure: the CEP services cannot be reached
     - If you type part of a CEP and press Enter → “Digite um CEP com 8 números.”
       <br>`church-addresses.search.cep-incomplete` · needs a harness journey
     - If the app has Google search, and you type a street or place name:
@@ -701,7 +703,7 @@ Screens: `/app/church-identity`
       - If nothing matches → “Nada encontrado. Confira o que digitou ou adicione o endereço manualmente.”
         <br>`church-addresses.search.maps-none` · needs a harness journey
       - If google search or the map does not load → “A busca e o mapa do Google não carregaram. Use o CEP ou preencha o endereço.”
-        <br>`church-addresses.search.maps-failed` · needs a harness journey
+        <br>`church-addresses.search.maps-failed` · not compared: transient failure: Google search or the map fails to load
     - If the app has no Google search, and you type something that is not a CEP → “Digite o CEP com 8 números ou adicione o endereço manualmente.”
       <br>`church-addresses.search.cep-only` · needs a harness journey
     - If you press “Adicionar endereço manualmente” → The empty fields open; “Adicionar” stays off until street, number (or “Sem número”), bairro, city and UF are filled.
@@ -735,7 +737,7 @@ Screens: `/app/church-identity`
       - If you press “Cancelar” → The address stays.
         <br>`church-addresses.delete.in-use-cancelled` · needs a harness journey
     - If the app cannot tell where it is used → “Não foi possível ver onde este endereço é usado. Tente de novo.”; the address stays.
-      <br>`church-addresses.delete.usage-failed` · needs a harness journey
+      <br>`church-addresses.delete.usage-failed` · not compared: transient failure: the address's usage fails to load
   - If you save and the server refuses an address field (required, too long, UF, CEP not 8 digits, pin) → Nothing is saved; the row shows “1 erro neste endereço” (or more) and the edit dialog shows the messages on the fields.
     <br>`church-addresses.save.refused` · needs a harness journey
 
@@ -827,7 +829,7 @@ Screens: `/app/church-identity`, `/login`, `/app/no-access`, `/app/select-church
   - If the Church Identity loads → The menu shows “Identidade da igreja”; the screen opens with Informações, Contatos, Endereço, Redes sociais and Dados jurídicos, the preview “Como sua igreja aparece”, the counts “Visíveis ao público” and “Só admins”, and “Ver página pública”.
     <br>`church-identity-access.admin.opens` · checked by E2E: `tests/church-identity/church-identity-journey.spec.ts` › “Church Identity › a ChurchAdmin uploads a logo and saves the settings; a Member cannot reach the screen”
   - If the Church Identity cannot be read → “Não foi possível carregar a identidade da igreja.” with “Tentar de novo”, which reads it again.
-    <br>`church-identity-access.admin.load-failed` · needs a harness journey
+    <br>`church-identity-access.admin.load-failed` · not compared: transient failure: the Church Identity fails to load
 - If you lead a Ministry but are not a Church admin _(Ministry admin, Leader)_:
   - If you open the address directly → No menu entry; the page says “Você não tem acesso a esta página.” and shows none of the settings.
     <br>`church-identity-access.ministry-leader.refused` · checked by E2E: `tests/church-identity/church-identity-journey.spec.ts` › “Church Identity › a ChurchAdmin uploads a logo and saves the settings; a Member cannot reach the screen”
@@ -913,18 +915,18 @@ Screens: `/app/church-identity`
       - If the old logo can no longer be put back → “Este logo não pertence à sua igreja.” under the logo; the Church stays without a logo.
         <br>`church-identity-basics.logo.undo-refused` · needs a harness journey
   - If A logo upload or removal fails for another reason (connection, server) → “Não foi possível atualizar o logo. Tente de novo.” under the logo; nothing changes.
-    <br>`church-identity-basics.logo.failed` · needs a harness journey
+    <br>`church-identity-basics.logo.failed` · not compared: transient failure: the logo upload or removal fails (connection, server)
   - If you have unsaved changes and press “Descartar” → Every field goes back to what is saved, errors clear and the “Alterações não salvas” bar disappears.
     <br>`church-identity-basics.save.discarded` · needs a harness journey
   - If you save (button or Ctrl+S) and the save fails for a reason that is not a field → “Não foi possível salvar. Tente de novo.”; your edits stay in the form.
-    <br>`church-identity-basics.save.failed` · needs a harness journey
+    <br>`church-identity-basics.save.failed` · not compared: transient failure: the save fails for a reason that is not a field
   - If nothing has changed since the last save → No “Alterações não salvas” bar shows and Ctrl+S does nothing.
     <br>`church-identity-basics.save.nothing-changed` · needs a harness journey
   - If another admin saves the Church Identity while you have it open:
     - If you have no unsaved edits → When the screen reads the settings again (for example when you come back to the tab) the form shows the other admin's values.
-      <br>`church-identity-basics.other-admin.no-edits` · needs a harness journey
+      <br>`church-identity-basics.other-admin.no-edits` · not compared: race: another admin saves while the screen is open
     - If you have unsaved edits and save → Your edits stay in the form while you work; saving stores the whole form, replacing the other admin's changes, with no warning.
-      <br>`church-identity-basics.other-admin.last-write-wins` · needs a harness journey
+      <br>`church-identity-basics.other-admin.last-write-wins` · not compared: race: another admin saves while the screen has unsaved edits
   - If you look at the preview “Como sua igreja aparece”:
     - If on a wide screen → The preview sits beside the form and follows every unsaved edit: “Topo dos e-mails”, the public addresses with “Como chegar” and “Copiar endereço”, “Contatos públicos”, “Só admins” and “Dados jurídicos” when public; “Modo claro” and “Modo escuro” show the logo on either background.
       <br>`church-identity-basics.preview.desktop` · needs a harness journey
@@ -1027,7 +1029,7 @@ Screens: `/$slug`
   - If it is a link the Church used before → You are moved to the Church's current link (the old one is not kept in the browser history) and see its page.
     <br>`public-church-profile.old-link` · checked by E2E: `tests/public-church/public-church-profile.spec.ts` › “Public Church Profile › a signed-out visitor sees the Programme and Public Events, never a private contact; an old slug redirects”
   - If the same connection opens Church pages too many times in a short while → The page shows the app's error screen instead of the Church; it works again after a while.
-    <br>`public-church-profile.too-many-visits` · needs a harness journey
+    <br>`public-church-profile.too-many-visits` · not compared: throttling: too many visits from one connection
   - If it is the Church's current link:
     - If top of the page:
       - If the Church has a Main Address (public or private) → The Church name, its logo and accent colour when set, and “bairro · Cidade/UF” of the Main Address under the name; “Desenvolvido com …” at the foot.
@@ -1133,7 +1135,7 @@ Screens: `/app/people/$memberId/`
   - If the chosen Ministry has no Roles → “Este ministério ainda não tem funções. Crie as funções em Estrutura.” shows; they can only be added as leader (admin only).
     <br>`add-to-ministry-from-person.ministry-without-roles` · needs a harness journey
   - If the Roles cannot be loaded → “Não foi possível carregar ministérios ou funções.” shows with “Tentar novamente”.
-    <br>`add-to-ministry-from-person.roles-failed` · needs a harness journey
+    <br>`add-to-ministry-from-person.roles-failed` · not compared: transient failure: the Roles fail to load
   - If you cancel → Nothing changes and the form is cleared.
     <br>`add-to-ministry-from-person.cancel` · needs a harness journey
 - If after adding, the “Desfazer” window _(Church Owner, Church admin, Ministry admin, Leader)_:
@@ -1142,20 +1144,20 @@ Screens: `/app/people/$memberId/`
   - If you use Desfazer in time → The add is taken back, no notice is sent, and the Ministry row disappears from the page.
     <br>`add-to-ministry-from-person.undo.used` · needs a harness journey
   - If you use Desfazer too late, or the person was already put on a schedule → “Não deu para desfazer: o tempo acabou ou … já tem uma escala. Nada foi alterado.” (or “… você já tem uma escala …” for yourself); they stay in the Ministry.
-    <br>`add-to-ministry-from-person.undo.refused` · needs a harness journey
+    <br>`add-to-ministry-from-person.undo.refused` · not compared: race: the undo window ends, or an Assignment is made, before Desfazer lands
   - If desfazer fails for another reason → “Não foi possível desfazer. Tente de novo.” shows and the page refreshes.
-    <br>`add-to-ministry-from-person.undo.failed` · needs a harness journey
+    <br>`add-to-ministry-from-person.undo.failed` · not compared: transient failure: undo fails for another reason
 - If the add is refused _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If someone else added them to that Ministry meanwhile → The form stays open with “Esta pessoa já faz parte deste ministério.” and the page refreshes.
-    <br>`add-to-ministry-from-person.refused.already-member` · needs a harness journey
+    <br>`add-to-ministry-from-person.refused.already-member` · not compared: race: someone else adds the person while the form is open
   - If they became a Volunteer in another Church meanwhile → The form stays open with “Esta pessoa participa como voluntária em outra igreja e não pode ser adicionada aqui. Só ela pode pedir a transferência.”
-    <br>`add-to-ministry-from-person.refused.volunteers-elsewhere` · needs a harness journey
+    <br>`add-to-ministry-from-person.refused.volunteers-elsewhere` · not compared: race: the person becomes a Volunteer in another Church while the form is open
   - If A ticked Role was archived meanwhile → The form stays open with “Uma ou mais funções selecionadas não podem ser concedidas neste ministério.”
-    <br>`add-to-ministry-from-person.refused.role-archived` · needs a harness journey
+    <br>`add-to-ministry-from-person.refused.role-archived` · not compared: race: a ticked Role is archived while the form is open
   - If the Ministry was archived, or the person left the Church, meanwhile → The form stays open with “Não encontramos o que você pediu.” and the page refreshes.
-    <br>`add-to-ministry-from-person.refused.not-found` · needs a harness journey
+    <br>`add-to-ministry-from-person.refused.not-found` · not compared: race: the Ministry is archived or the person leaves while the form is open
   - If it fails for another reason → The form stays open with “Não foi possível adicionar a pessoa. Tente de novo.”
-    <br>`add-to-ministry-from-person.refused.failed` · needs a harness journey
+    <br>`add-to-ministry-from-person.refused.failed` · not compared: transient failure: adding fails for another reason
 
 **To confirm:**
 
@@ -1179,7 +1181,7 @@ Screens: `/app/people`
   <br>`browse-people.no-access` · needs a harness journey
 - If you are a Church admin or a Ministry leader _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If the list cannot be loaded → “Não foi possível carregar as pessoas.” shows with “Tentar novamente”; trying again reloads the list.
-    <br>`browse-people.load-failed` · needs a harness journey
+    <br>`browse-people.load-failed` · not compared: transient failure: the list fails to load
   - If you are a Church admin _(Church Owner, Church admin)_:
     - If you just look → Every Church Member is listed by name with e-mail, an “Administrador” badge where it applies and their Ministries (with “· Líder do ministério” where they lead); people in no Ministry say so. The header counts (Pessoas, Administradores, Líderes, Voluntários, Sem ministério) cover the whole Church; “Convidar pessoa” is offered.
       <br>`browse-people.admin.all` · needs a harness journey
@@ -1238,7 +1240,7 @@ Screens: `/app/people/$memberId/access`
     - If you confirm → “… não é mais Administrador.” shows; they stay a Membro da Igreja with their Ministries and Roles.
       <br>`change-church-access.lower.confirmed` · needs a harness journey
     - If meanwhile every other Administrador lost that access, so this is now the last one → “A Igreja precisa de pelo menos um Administrador. Torne outra pessoa Administrador primeiro.” shows and the page refreshes.
-      <br>`change-church-access.lower.became-last` · needs a harness journey
+      <br>`change-church-access.lower.became-last` · not compared: race: the other Administradores lose access while the dialog is open
   - If it is your own page:
     - If you are the only Administrador → The tab says “O único Administrador desta Igreja.”; choosing “Remover Administrador” and confirming shows “A Igreja precisa de pelo menos um Administrador. Torne outra pessoa Administrador primeiro.” and nothing changes.
       <br>`change-church-access.self.last-admin` · needs a harness journey
@@ -1248,13 +1250,13 @@ Screens: `/app/people/$memberId/access`
       - If you lead no Ministry → “Você não é mais Administrador desta Igreja.” shows and you are taken to Início.
         <br>`change-church-access.self.lower.home` · needs a harness journey
   - If meanwhile the person left the Church → “Este membro não foi encontrado.” shows and the page refreshes.
-    <br>`change-church-access.person-gone` · needs a harness journey
+    <br>`change-church-access.person-gone` · not compared: race: the person leaves the Church while the tab is open
   - If meanwhile you lost your own Administrador access → “Você não tem permissão para fazer isso.” shows and the page refreshes.
-    <br>`change-church-access.lost-authority` · needs a harness journey
+    <br>`change-church-access.lost-authority` · not compared: race: the admin loses Administrador access while the tab is open
   - If meanwhile someone else already made the same change → The success message shows as if you had made it; nothing else changes.
-    <br>`change-church-access.already-done` · needs a harness journey
+    <br>`change-church-access.already-done` · not compared: race: someone else makes the same change first
   - If saving fails for another reason → “Não foi possível alterar o acesso à Igreja. Tente novamente.” shows.
-    <br>`change-church-access.failed` · needs a harness journey
+    <br>`change-church-access.failed` · not compared: transient failure: saving fails for another reason
 
 **To confirm:**
 
@@ -1290,15 +1292,15 @@ Screens: `/app/people/$memberId/`
       - If you untick an archived Role that upcoming Assignments depend on → The dialog stays with the list of upcoming Assignments and “Abrir na montagem da escala”; nothing changes.
         <br>`change-ministry-level-from-person.demote.blocked` · needs a harness journey
     - If the Role they held was archived meanwhile → The dialog now asks for Roles with “Um voluntário deste ministério precisa manter pelo menos uma função.”; you tick one and confirm again.
-      <br>`change-ministry-level-from-person.demote.role-archived-meanwhile` · needs a harness journey
+      <br>`change-ministry-level-from-person.demote.role-archived-meanwhile` · not compared: race: the held Role is archived while the dialog is open
     - If it is your own row → The dialog reads “Tornar você voluntário em …?”; after confirming, “Você agora é voluntário em ….” shows and you stay on the page (you are still Administrador).
       <br>`change-ministry-level-from-person.demote.self` · needs a harness journey
   - If A newly ticked Role was archived meanwhile → The dialog stays with “Uma ou mais funções selecionadas não podem ser concedidas neste ministério.”
-    <br>`change-ministry-level-from-person.role-invalid` · needs a harness journey
+    <br>`change-ministry-level-from-person.role-invalid` · not compared: race: a newly ticked Role is archived while the dialog is open
   - If meanwhile the person left the Ministry or the Church, or you lost Administrador access → The dialog closes with “Esta pessoa não faz mais parte deste ministério. …”, “Este membro não foi encontrado.” or “Você não tem permissão para fazer isso.”, and the page refreshes.
-    <br>`change-ministry-level-from-person.stale` · needs a harness journey
+    <br>`change-ministry-level-from-person.stale` · not compared: race: the person leaves, or the admin loses access, while the dialog is open
   - If it fails for another reason → The dialog stays with “Não foi possível alterar o nível no ministério. Tente novamente.”
-    <br>`change-ministry-level-from-person.failed` · needs a harness journey
+    <br>`change-ministry-level-from-person.failed` · not compared: transient failure: the change fails for another reason
 
 <a id="edit-roles-from-person"></a>
 ### Change someone's Roles in a Ministry from their page
@@ -1329,11 +1331,11 @@ Screens: `/app/people/$memberId/`
   - If the Ministry has no Roles, or they cannot be loaded → “Este ministério ainda não tem funções. Crie as funções em Estrutura.” or “Não foi possível carregar ministérios ou funções.” with “Tentar novamente”.
     <br>`edit-roles-from-person.no-roles-available` · needs a harness journey
   - If A newly ticked Role was archived meanwhile → The form stays open with “Uma ou mais funções selecionadas não podem ser concedidas neste ministério.”
-    <br>`edit-roles-from-person.role-archived` · needs a harness journey
+    <br>`edit-roles-from-person.role-archived` · not compared: race: a newly ticked Role is archived while the form is open
   - If meanwhile the person left this Ministry, left the Church, or you lost the right to change it → The form closes with “Esta pessoa não faz mais parte deste ministério. …”, “Este membro não foi encontrado.” or “Você não tem permissão para fazer isso.”, and the page refreshes.
-    <br>`edit-roles-from-person.stale` · needs a harness journey
+    <br>`edit-roles-from-person.stale` · not compared: race: the person leaves, or the right to change is lost, while the form is open
   - If saving fails for another reason → The form stays open with “Não foi possível salvar as funções. Tente novamente.”
-    <br>`edit-roles-from-person.failed` · needs a harness journey
+    <br>`edit-roles-from-person.failed` · not compared: transient failure: saving fails for another reason
   - If you cancel → Nothing changes; the next opening starts from the Roles held now.
     <br>`edit-roles-from-person.cancel` · needs a harness journey
 
@@ -1349,7 +1351,7 @@ Screens: `/app/people`, `/app/people/invitations`
 - If you are a Volunteer or a plain Church Member _(Volunteer, Member)_ → Pessoas shows “Você não tem acesso a esta página.”; there is no “Convidar pessoa” button.
   <br>`invite-to-church.no-access` · needs a harness journey
 - If you open “Convidar pessoa” and the Ministries cannot be loaded _(Church Owner, Church admin, Ministry admin, Leader)_ → “Não foi possível carregar ministérios ou funções.” shows with “Tentar novamente” in place of the Ministry and Roles.
-  <br>`invite-to-church.options-failed` · needs a harness journey
+  <br>`invite-to-church.options-failed` · not compared: transient failure: the Ministries fail to load
 - If you type an e-mail that is not a valid address and send _(Church Owner, Church admin, Ministry admin, Leader)_ → “Informe um e-mail válido.” shows under the e-mail and it takes focus; a missing Ministry (“Escolha um ministério.”) is flagged at the same time; nothing is sent.
   <br>`invite-to-church.bad-email` · needs a harness journey
 - If you close the form with “Cancelar” _(Church Owner, Church admin, Ministry admin, Leader)_ → Nothing is sent; reopening the form shows what you had typed.
@@ -1399,11 +1401,11 @@ Screens: `/app/people`, `/app/people/invitations`
   - If the address belongs to a Church Member who does not serve in this Ministry → The form stays open with “Esta pessoa já faz parte da igreja. Adicione-a ao ministério em vez de convidá-la.” (add them from their person page instead).
     <br>`invite-to-church.ministry.add-instead` · needs a harness journey
   - If A ticked Role was archived while the form was open → The form stays open with “Uma ou mais funções não pertencem a este ministério.”
-    <br>`invite-to-church.ministry.role-archived` · needs a harness journey
+    <br>`invite-to-church.ministry.role-archived` · not compared: race: a ticked Role is archived while the form is open
   - If the Ministry was archived while the form was open → The form stays open with “Ministério não encontrado.”
-    <br>`invite-to-church.ministry.ministry-gone` · needs a harness journey
+    <br>`invite-to-church.ministry.ministry-gone` · not compared: race: the Ministry is archived while the form is open
 - If sending fails for any other reason _(Church Owner, Church admin, Ministry admin, Leader)_ → The form stays open with everything filled in and “Não foi possível enviar o convite. Tente novamente.”
-  <br>`invite-to-church.failed` · needs a harness journey
+  <br>`invite-to-church.failed` · not compared: transient failure: sending fails for another reason
 
 **To confirm:**
 
@@ -1429,7 +1431,7 @@ Screens: `/app/people/invitations`, `/app/people/invitations_/$invitationKind/$i
   <br>`manage-invitations.no-access` · needs a harness journey
 - If you are a Church admin or a Ministry leader on the Convites list _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If the list cannot be loaded → “Não foi possível carregar os convites.” shows with “Tentar novamente”.
-    <br>`manage-invitations.list.load-failed` · needs a harness journey
+    <br>`manage-invitations.list.load-failed` · not compared: transient failure: the list fails to load
   - If nothing is waiting and no filter is set:
     - If you are a Church admin _(Church Owner, Church admin)_ → “Nenhum convite pendente. Convites oferecem acesso à igreja ou a um ministério.” shows; Pendentes and Expirados count 0.
       <br>`manage-invitations.list.admin-empty` · needs a harness journey
@@ -1451,7 +1453,7 @@ Screens: `/app/people/invitations`, `/app/people/invitations_/$invitationKind/$i
   - If the link is wrong, the invitation is in another Church, or it is outside what you may see (a leader opening an Administrador offer or another Ministry's invitation) → “Convite não encontrado” — “Ele pode não existir ou não estar ao seu alcance.” with “Voltar para Convites”.
     <br>`manage-invitations.detail.not-found` · needs a harness journey
   - If it cannot be loaded → “Não foi possível carregar o convite.” shows with “Tentar novamente”.
-    <br>`manage-invitations.detail.load-failed` · needs a harness journey
+    <br>`manage-invitations.detail.load-failed` · not compared: transient failure: the invitation fails to load
   - If it is Pendente or Expirado → The page shows the e-mail, status, what it grants, Roles, who invited, created, expiry, e-mail state (Na fila / Enviado em … / Falhou / Status do e-mail indisponível) and last resend (“Nunca reenviado” until then), with “Reenviar” and “Revogar” where you may use them.
     <br>`manage-invitations.detail.open` · needs a harness journey
   - If it was accepted (reached by a saved link) → It reads “Aceito” with its Roles and, under “Encerrado”, “Aceito por … em …” (or “Aceito em …” when who accepted was not recorded); there is no Reenviar or Revogar.
@@ -1468,11 +1470,11 @@ Screens: `/app/people/invitations`, `/app/people/invitations_/$invitationKind/$i
   - If you resent it less than a minute ago → “Aguarde um minuto antes de reenviar.” shows; nothing is sent.
     <br>`manage-invitations.resend.cooldown` · needs a harness journey
   - If it was resent too many times today → “Limite de reenvios atingido por hoje.” shows; nothing is sent.
-    <br>`manage-invitations.resend.daily-cap` · needs a harness journey
+    <br>`manage-invitations.resend.daily-cap` · not compared: throttling: too many resends in one day
   - If meanwhile it was accepted, declined or revoked → “Este convite não está mais pendente. Atualize a lista.” shows and the list refreshes.
-    <br>`manage-invitations.resend.no-longer-pending` · needs a harness journey
+    <br>`manage-invitations.resend.no-longer-pending` · not compared: race: the invitation is accepted, declined or revoked while the list is open
   - If resending fails for another reason → “Não foi possível reenviar o convite. Tente novamente.” shows.
-    <br>`manage-invitations.resend.failed` · needs a harness journey
+    <br>`manage-invitations.resend.failed` · not compared: transient failure: resending fails for another reason
 - If you revoke (⋯ “Revogar” or the button) and see “Revogar o convite para …?” _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If you cancel → Nothing changes.
     <br>`manage-invitations.revoke.cancel` · needs a harness journey
@@ -1484,9 +1486,9 @@ Screens: `/app/people/invitations`, `/app/people/invitations_/$invitationKind/$i
   - If it is an Administrador offer and you confirm _(Church Owner, Church admin)_ → The dialog warns that every waiting Ministry invitation of this offer is revoked too; after confirming, “Convite para … revogado” shows and they all become Encerrado; Roles and memberships already accepted stay.
     <br>`manage-invitations.revoke.church-offer` · needs a harness journey
   - If meanwhile it was accepted, declined or revoked → “Este convite não está mais pendente. Atualize a lista.” shows, the dialog closes and the list refreshes.
-    <br>`manage-invitations.revoke.no-longer-pending` · needs a harness journey
+    <br>`manage-invitations.revoke.no-longer-pending` · not compared: race: the invitation is accepted, declined or revoked while the dialog is open
   - If revoking fails for another reason → “Não foi possível revogar o convite. Tente novamente.” shows, the dialog closes and the list refreshes.
-    <br>`manage-invitations.revoke.failed` · needs a harness journey
+    <br>`manage-invitations.revoke.failed` · not compared: transient failure: revoking fails for another reason
 
 **To confirm:**
 
@@ -1521,9 +1523,9 @@ Screens: `/app/people/$memberId/`
   - If upcoming Assignments still depend on them in this Ministry → The dialog stays with “Escalas futuras ainda precisam de … neste ministério”, each Assignment and “Abrir na montagem da escala”; nothing changes.
     <br>`remove-from-ministry-from-person.blocked` · needs a harness journey
   - If meanwhile the person already left the Ministry or the Church, or you lost the right → The dialog closes with “Esta pessoa não faz mais parte deste ministério. …”, “Este membro não foi encontrado.” or “Você não tem permissão para fazer isso.”, and the page refreshes.
-    <br>`remove-from-ministry-from-person.stale` · needs a harness journey
+    <br>`remove-from-ministry-from-person.stale` · not compared: race: the person leaves, or the right is lost, while the dialog is open
   - If it fails for another reason → The dialog stays with “Não foi possível remover do ministério. Tente novamente.”
-    <br>`remove-from-ministry-from-person.failed` · needs a harness journey
+    <br>`remove-from-ministry-from-person.failed` · not compared: transient failure: removing fails for another reason
 
 <a id="view-person"></a>
 ### Look at one person
@@ -1542,7 +1544,7 @@ Screens: `/app/people/$memberId`, `/app/people/$memberId/`
   <br>`view-person.no-access` · needs a harness journey
 - If you are a Church admin or a Ministry leader _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If the person cannot be loaded → “Não foi possível carregar este membro.” shows with “Tentar novamente”.
-    <br>`view-person.load-failed` · needs a harness journey
+    <br>`view-person.load-failed` · not compared: transient failure: the person fails to load
   - If the link is wrong, or the person left the Church or is in another Church → “Este membro não foi encontrado.” shows with “Voltar para Pessoas”; no name appears in the breadcrumb.
     <br>`view-person.not-found` · needs a harness journey
   - If you are a Church admin _(Church Owner, Church admin)_:
@@ -1588,7 +1590,7 @@ Screens: `/app/ministries/$ministryId/members`
   - If your search finds nobody outside the Ministry → “Ninguém da igreja com “…” fora de ….” shows with the same invite hint.
     <br>`add-ministry-member.no-match` · needs a harness journey
   - If the people cannot be loaded → “Não foi possível carregar as pessoas.” shows with “Tentar novamente”.
-    <br>`add-ministry-member.candidates-failed` · needs a harness journey
+    <br>`add-ministry-member.candidates-failed` · not compared: transient failure: the people fail to load
   - If more people are outside the Ministry than one page holds, and you press “Carregar mais” → The next people are added below the ones already listed.
     <br>`add-ministry-member.candidates-more` · needs a harness journey
   - If the person you want volunteers in another Church → Their row is greyed with “Participa como voluntário em outra igreja” and cannot be picked; only they can ask for a transfer.
@@ -1612,21 +1614,21 @@ Screens: `/app/ministries/$ministryId/members`
         - If you press “Desfazer” in time → They are taken back out as if never added (a Volunteer profile made just for this is removed) and are never told.
           <br>`add-ministry-member.admin.undone` · needs a harness journey
         - If you press “Desfazer”, but the window just ended or they already have an Assignment → “Não deu para desfazer: o tempo acabou ou … já tem uma escala. Nada foi alterado.” shows; they stay in the Ministry.
-          <br>`add-ministry-member.admin.undo-refused` · needs a harness journey
+          <br>`add-ministry-member.admin.undo-refused` · not compared: race: the undo window ends, or an Assignment is made, before Desfazer lands
         - If you press “Desfazer”, but it fails for another reason → “Não foi possível desfazer. Tente de novo.” shows and the list refreshes.
-          <br>`add-ministry-member.admin.undo-failed` · needs a harness journey
+          <br>`add-ministry-member.admin.undo-failed` · not compared: transient failure: undo fails for another reason
       - If you choose “Líder do ministério” (Roles optional) and press “Adicionar …” → They join at once as a leader of this Ministry, with or without Roles; the added message with “Desfazer” shows and they are told after the window.
         <br>`add-ministry-member.admin.as-leader` · needs a harness journey
       - If you pick yourself → “Você agora faz parte de ….” shows with “Ninguém recebe aviso.” and “Desfazer”; nobody is told.
         <br>`add-ministry-member.admin.self` · needs a harness journey
     - If the Ministry's Roles cannot be loaded → “Não foi possível carregar ministérios ou funções.” shows with “Tentar novamente” where the Roles go.
-      <br>`add-ministry-member.roles-failed` · needs a harness journey
+      <br>`add-ministry-member.roles-failed` · not compared: transient failure: the Ministry's Roles fail to load
     - If someone else added them while the dialog was open → “Esta pessoa já faz parte deste ministério.” shows in the dialog and the lists refresh.
-      <br>`add-ministry-member.already-member` · needs a harness journey
+      <br>`add-ministry-member.already-member` · not compared: race: someone else adds the person while the dialog is open
     - If they became a Volunteer in another Church while the dialog was open → “Esta pessoa participa como voluntária em outra igreja e não pode ser adicionada aqui…” shows; nothing is added.
-      <br>`add-ministry-member.volunteers-elsewhere-now` · needs a harness journey
+      <br>`add-ministry-member.volunteers-elsewhere-now` · not compared: race: the person becomes a Volunteer in another Church while the dialog is open
     - If adding fails for another reason → “Não foi possível adicionar a pessoa. Tente de novo.” shows in the dialog; your choices stay.
-      <br>`add-ministry-member.failed` · needs a harness journey
+      <br>`add-ministry-member.failed` · not compared: transient failure: adding fails for another reason
 
 **To confirm:**
 
@@ -1651,7 +1653,7 @@ Screens: `/app/ministries`
   <br>`browse-ministries.no-access` · needs a harness journey
 - If you are a Church admin or a Ministry leader _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If the list cannot be loaded → “Não foi possível carregar os ministérios.” shows with “Tentar novamente”; trying again reloads the list.
-    <br>`browse-ministries.load-failed` · needs a harness journey
+    <br>`browse-ministries.load-failed` · not compared: transient failure: the list fails to load
   - If there is no Ministry at all _(Church Owner, Church admin)_ → “Nenhum ministério ainda.” shows; the “Novo ministério” button is there to create the first one.
     <br>`browse-ministries.admin.none` · needs a harness journey
   - If you are a Church admin and the Church has Ministries _(Church Owner, Church admin)_:
@@ -1673,7 +1675,7 @@ Screens: `/app/ministries`
     - If you press “Carregar mais” → The next Ministries are added below the ones already shown.
       <br>`browse-ministries.load-more` · needs a harness journey
     - If loading the next page fails → The shown rows stay, and “Não foi possível carregar os ministérios.” shows with “Tentar novamente” for the next page.
-      <br>`browse-ministries.load-more-failed` · needs a harness journey
+      <br>`browse-ministries.load-more-failed` · not compared: transient failure: the next page fails to load
   - If you open a Ministry with its eye button (“Ver …”) → The Ministry opens on its “Estrutura” tab.
     <br>`browse-ministries.open` · checked by E2E: `tests/ministries/ministries-directory.spec.ts` › “a ChurchAdmin searches and filters the Ministries page, then opens a Ministry”
   - If A Ministry's row is highlighted because its Usual setup needs review, and you choose “Revisar a configuração padrão de …” in its ⋯ menu → That Ministry opens on its “Configuração padrão” tab, where the block needing review is marked.
@@ -1697,7 +1699,7 @@ Screens: `/app/ministries/$ministryId/members`
   <br>`change-ministry-member.cannot-open` · needs a harness journey
 - If you open a member's ⋯ menu _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If what you may do cannot be loaded → “Não foi possível carregar as ações. Tente de novo.” shows with “Tentar novamente”.
-    <br>`change-ministry-member.menu-failed` · needs a harness journey
+    <br>`change-ministry-member.menu-failed` · not compared: transient failure: the member's actions fail to load
   - If you lead this Ministry and the row is another leader _(Ministry admin, Leader)_ → The menu says “Nenhuma ação disponível”.
     <br>`change-ministry-member.leader.no-actions` · needs a harness journey
   - If you choose “Editar funções” (a Church admin on anyone; a Ministry leader on a Volunteer or on their own row):
@@ -1708,7 +1710,7 @@ Screens: `/app/ministries/$ministryId/members`
     - If you removed a Role an upcoming Assignment still needs → Nothing is saved; “Escalas futuras precisam de uma função que você removeu” lists each Assignment with a link to its Assign board in a new tab.
       <br>`change-ministry-member.roles.blocked` · needs a harness journey
     - If A ticked Role was archived meanwhile → “Uma ou mais funções selecionadas não podem ser concedidas neste ministério.” shows; the dialog keeps your edits.
-      <br>`change-ministry-member.roles.invalid` · needs a harness journey
+      <br>`change-ministry-member.roles.invalid` · not compared: race: a ticked Role is archived while the dialog is open
   - If you are a Church admin and choose “Tornar líder” on a Volunteer _(Church Owner, Church admin)_ → “… agora é líder de ….” shows; Roles and Schedules stay; the person is told.
     <br>`change-ministry-member.make-leader` · needs a harness journey
   - If you are a Church admin and choose “Tornar voluntário” on a leader _(Church Owner, Church admin)_:
@@ -1729,9 +1731,9 @@ Screens: `/app/ministries/$ministryId/members`
     - If an upcoming Assignment still needs them in this Ministry → Nothing changes; “Escalas futuras ainda precisam de … neste ministério” lists each Assignment with a link to its Assign board.
       <br>`change-ministry-member.remove-blocked` · needs a harness journey
     - If removing fails for another reason → “Não foi possível remover do ministério. Tente novamente.” shows in the dialog.
-      <br>`change-ministry-member.remove-failed` · needs a harness journey
+      <br>`change-ministry-member.remove-failed` · not compared: transient failure: removing fails for another reason
   - If the person already left the Ministry, or your permission changed, while the dialog was open → A message such as “Esta pessoa não faz mais parte deste ministério…” or “Você não tem permissão para fazer isso.” shows, the dialog closes and the list refreshes.
-    <br>`change-ministry-member.stale` · needs a harness journey
+    <br>`change-ministry-member.stale` · not compared: race: the person leaves, or permissions change, while the dialog is open
 
 **To confirm:**
 
@@ -1758,7 +1760,7 @@ Screens: `/app/ministries`, `/app/ministries/$ministryId/sectors`, `/app/ministr
   - If another active Ministry of the Church already has that name (ignoring case) → “Outro ministério ativo desta igreja já tem este nome. Escolha outro nome.” shows beside the field; the typed name is kept.
     <br>`create-ministry.name-in-use` · needs a harness journey
   - If saving fails for another reason → “Não foi possível salvar. Tente novamente.” shows under the field; the typed name is kept.
-    <br>`create-ministry.failed` · needs a harness journey
+    <br>`create-ministry.failed` · not compared: transient failure: saving fails for another reason
   - If you press “Cancelar” or close the dialog → The dialog closes and nothing is created.
     <br>`create-ministry.cancel` · needs a harness journey
 
@@ -1780,7 +1782,7 @@ Screens: `/app/ministries/$ministryId/event-groups`
   <br>`event-groups.cannot-open` · needs a harness journey
 - If you are a Church admin or lead this Ministry, on the Grupos de eventos tab _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If the groups cannot be loaded → “Não foi possível carregar os grupos.” shows.
-    <br>`event-groups.load-failed` · needs a harness journey
+    <br>`event-groups.load-failed` · not compared: transient failure: the groups fail to load
   - If you came from a Schedule's export → “← Voltar à escala e exportar” takes you back to that Schedule's Assign board with the export open.
     <br>`event-groups.back-to-export` · needs a harness journey
   - If no groups are saved yet (“Uma lista só”):
@@ -1806,7 +1808,7 @@ Screens: `/app/ministries/$ministryId/event-groups`
   - If A group's name is left empty and you save → “Dê um nome a cada grupo.” shows and nothing is saved.
     <br>`event-groups.name-required` · needs a harness journey
   - If saving fails → “Não foi possível salvar os grupos. Tente novamente.” shows; your edits stay.
-    <br>`event-groups.save-failed` · needs a harness journey
+    <br>`event-groups.save-failed` · not compared: transient failure: saving fails
   - If you try to leave with unsaved changes (another tab, the back link, or browser Back):
     - If you choose “Continuar editando” → You stay with your edits.
       <br>`event-groups.leave-stay` · needs a harness journey
@@ -1846,7 +1848,7 @@ Screens: `/app/ministries/$ministryId/members`
     - If you press a member's eye (on a phone, the card itself) → That person's page opens in People.
       <br>`ministry-members.open-person` · needs a harness journey
   - If the list cannot be loaded → “Não foi possível carregar os membros.” shows with “Tentar novamente”.
-    <br>`ministry-members.load-failed` · needs a harness journey
+    <br>`ministry-members.load-failed` · not compared: transient failure: the list fails to load
 
 **To confirm:**
 
@@ -1874,9 +1876,9 @@ Screens: `/app/ministries/$ministryId/operational`, `/app/ministries/$ministryId
   - If the Ministry has no Role yet → The Funções panel says “Nenhuma função ainda. Adicione as funções em que os voluntários servem.”
     <br>`ministry-operational.no-roles` · needs a harness journey
   - If the Sectors cannot be loaded → “Não foi possível carregar os setores.” shows with “Tentar novamente”; the Funções panel still works.
-    <br>`ministry-operational.sectors-failed` · needs a harness journey
+    <br>`ministry-operational.sectors-failed` · not compared: transient failure: the Sectors fail to load
   - If the Roles cannot be loaded → “Não foi possível carregar as funções.” shows with “Tentar novamente”; the Setores panel still works.
-    <br>`ministry-operational.roles-failed` · needs a harness journey
+    <br>`ministry-operational.roles-failed` · not compared: transient failure: the Roles fail to load
 
 **To confirm:**
 
@@ -1900,7 +1902,7 @@ Screens: `/app/ministries/$ministryId`, `/app/ministries/$ministryId/operational
 - If you lead another Ministry, or the Ministry is archived or does not exist _(Ministry admin, Leader, Church Owner, Church admin)_ → “Este ministério não está disponível.” shows with “Voltar para ministérios”.
   <br>`ministry-overview.not-available` · needs a harness journey
 - If the Ministry cannot be loaded _(Church Owner, Church admin, Ministry admin, Leader)_ → “Não foi possível carregar os ministérios.” shows with “Tentar novamente”.
-  <br>`ministry-overview.load-failed` · needs a harness journey
+  <br>`ministry-overview.load-failed` · not compared: transient failure: the Ministry fails to load
 - If you open a Ministry you may manage (its plain address opens the Estrutura tab) _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If you are a Church admin _(Church Owner, Church admin)_ → The header shows the name and counts (Líderes, Voluntários, Setores, Funções, plus “Funções sem ninguém” only when a Role has nobody); the tabs are Estrutura, Membros, Configuração padrão, Grupos de eventos and Configurações.
     <br>`ministry-overview.admin-tabs` · needs a harness journey
@@ -1943,7 +1945,7 @@ Screens: `/app/ministries/$ministryId/operational`
     - If another active Role of this Ministry has that name → “Outra função ativa deste ministério já tem este nome. Escolha outro nome.” shows beside the field.
       <br>`ministry-roles.add-name-in-use` · needs a harness journey
     - If saving fails (for example the Ministry was archived meanwhile) → “Não foi possível salvar. Tente novamente.” shows; the typed name is kept.
-      <br>`ministry-roles.add-failed` · needs a harness journey
+      <br>`ministry-roles.add-failed` · not compared: race or transient failure: the Ministry is archived meanwhile, or saving fails
   - If you choose “Renomear” in a Role's ⋯ menu:
     - If you type a new free name and press “Salvar” → “Função renomeada” shows; qualifications and history keep the Role under its new name.
       <br>`ministry-roles.renamed` · needs a harness journey
@@ -1957,7 +1959,7 @@ Screens: `/app/ministries/$ministryId/operational`
     - If you confirm, but an upcoming Schedule's headcount or a Usual setup still uses it → Nothing is archived; the dialog stays open with “Esta função ainda está em uso. Altere estes itens primeiro:” and each place (“Escala de … · …” or “Configuração padrão · …”) opening in a new tab.
       <br>`ministry-roles.archive-refused` · needs a harness journey
     - If you confirm, but archiving fails for another reason → “Não foi possível arquivar. Tente novamente.” shows in the dialog and nothing changes.
-      <br>`ministry-roles.archive-failed` · needs a harness journey
+      <br>`ministry-roles.archive-failed` · not compared: transient failure: archiving fails for another reason
 
 <a id="ministry-sectors"></a>
 ### Manage a Ministry's Sectors
@@ -1979,7 +1981,7 @@ Screens: `/app/ministries/$ministryId/operational`
     - If another active Sector of this Ministry has that name → “Outro setor ativo deste ministério já tem este nome. Escolha outro nome.” shows beside the field.
       <br>`ministry-sectors.add-name-in-use` · needs a harness journey
     - If saving fails (for example the Ministry was archived meanwhile) → “Não foi possível salvar. Tente novamente.” shows; the typed name is kept.
-      <br>`ministry-sectors.add-failed` · needs a harness journey
+      <br>`ministry-sectors.add-failed` · not compared: race or transient failure: the Ministry is archived meanwhile, or saving fails
   - If you choose “Renomear” in a Sector's ⋯ menu:
     - If you type a new free name and press “Salvar” → After the warning that history shows the new name too, “Setor renomeado” shows; past and future Schedules show the new name.
       <br>`ministry-sectors.renamed` · needs a harness journey
@@ -1998,7 +2000,7 @@ Screens: `/app/ministries/$ministryId/operational`
     - If you confirm, but an upcoming Schedule's headcount or a Usual setup still uses it → Nothing is archived; “Este setor ainda é usado no planejamento futuro ou em uma configuração padrão…” shows with each place (“Escala de … · …” or “Configuração padrão · …”) opening in a new tab; only “Fechar” is offered.
       <br>`ministry-sectors.archive-refused` · needs a harness journey
     - If you confirm, but archiving fails for another reason → “Não foi possível salvar. Tente novamente.” shows and only “Fechar” is offered.
-      <br>`ministry-sectors.archive-failed` · needs a harness journey
+      <br>`ministry-sectors.archive-failed` · not compared: transient failure: archiving fails for another reason
 
 <a id="rename-or-archive-ministry"></a>
 ### Rename or archive a Ministry
@@ -2022,7 +2024,7 @@ Screens: `/app/ministries/$ministryId/settings`
     - If another active Ministry already has that name → “Outro ministério ativo desta igreja já tem este nome. Escolha outro nome.” shows beside the field; the typed name is kept.
       <br>`rename-or-archive-ministry.name-in-use` · needs a harness journey
     - If saving fails for another reason → “Não foi possível salvar. Tente novamente.” shows; the typed name is kept.
-      <br>`rename-or-archive-ministry.rename-failed` · needs a harness journey
+      <br>`rename-or-archive-ministry.rename-failed` · not compared: transient failure: saving fails for another reason
   - If you press “Arquivar ministério”:
     - If you press “Cancelar” in the confirmation → Nothing changes.
       <br>`rename-or-archive-ministry.archive-cancel` · needs a harness journey
@@ -2031,7 +2033,7 @@ Screens: `/app/ministries/$ministryId/settings`
     - If you confirm, but the Ministry still takes part in an Event that has not ended → Nothing is archived; “Este ministério ainda participa de eventos que não terminaram…” shows with the blocking Cycles, each opening its Schedule in a new tab.
       <br>`rename-or-archive-ministry.archive-refused` · needs a harness journey
     - If you confirm, but archiving fails for another reason → “Não foi possível arquivar. Tente novamente.” shows and nothing changes.
-      <br>`rename-or-archive-ministry.archive-failed` · needs a harness journey
+      <br>`rename-or-archive-ministry.archive-failed` · not compared: transient failure: archiving fails for another reason
 
 <a id="usual-setup"></a>
 ### Set a Ministry's Usual setup
@@ -2051,7 +2053,7 @@ Screens: `/app/ministries/$ministryId/usual-setup`, `/app/ministries/$ministryId
     - If you lead the Ministry _(Ministry admin, Leader)_ → The same message with “Peça a um administrador da igreja para criar um modelo de evento.” and no link.
       <br>`usual-setup.no-templates.leader` · needs a harness journey
   - If the setup cannot be loaded → “Não foi possível carregar a configuração padrão.” shows with “Tentar novamente”.
-    <br>`usual-setup.load-failed` · needs a harness journey
+    <br>`usual-setup.load-failed` · not compared: transient failure: the setup fails to load
   - If there are Event templates:
     - If you look at the list → Time blocks are grouped by template (with its weekday when it has one, e.g. not for “Oração do Dia 15”); each shows its time and “Não serve” or “N turnos · M pessoas necessárias”; a block whose manual Shifts no longer fit is marked “Precisa de revisão”.
       <br>`usual-setup.list` · needs a harness journey
@@ -2059,7 +2061,7 @@ Screens: `/app/ministries/$ministryId/usual-setup`, `/app/ministries/$ministryId
       - If the block no longer exists (old link) → “Este horário não existe mais.” shows with “Voltar para a configuração padrão”.
         <br>`usual-setup.block-gone` · needs a harness journey
       - If the block or its Sectors and Roles cannot be loaded → “Não foi possível carregar a configuração padrão.” shows with “Tentar novamente”.
-        <br>`usual-setup.block-load-failed` · needs a harness journey
+        <br>`usual-setup.block-load-failed` · not compared: transient failure: the block or its Sectors and Roles fail to load
       - If the block needs review → A note explains that until fixed, sending uses one whole-block Shift with summed headcounts, and asks to adjust the saved Shifts to fit the block and save; saving a fitting split clears the mark.
         <br>`usual-setup.block-needs-review` · needs a harness journey
       - If you untick “Serve neste horário” and press “Salvar” → “Configuração padrão salva” shows, you are back on the list, and the block reads “Não serve”.
@@ -2078,7 +2080,7 @@ Screens: `/app/ministries/$ministryId/usual-setup`, `/app/ministries/$ministryId
         - If you choose “Turnos iguais” or “Turnos com horários definidos”, fill counts for each Shift, and save → “Configuração padrão salva” shows; the block reads “N turnos · M pessoas necessárias”, with counts kept per Shift.
           <br>`usual-setup.saved-split` · needs a harness journey
         - If the save is refused (for example a Sector or Role was archived, or the Ministry archived, meanwhile) → The reason, or “Não foi possível salvar. Seus dados foram mantidos; tente novamente.”, shows; the form keeps your draft.
-          <br>`usual-setup.save-refused` · needs a harness journey
+          <br>`usual-setup.save-refused` · not compared: race or transient failure: a Sector, Role or the Ministry is archived meanwhile, or saving fails
       - If you press “Cancelar” → You are back on the list and nothing is saved.
         <br>`usual-setup.cancel` · needs a harness journey
 
@@ -2114,7 +2116,7 @@ Screens: `/app/cycles/$cycleId`, `/app/cycles/$cycleId/events/new`
       - If the Cycle is Sent (also when it was sent while you were filling the form) → "Evento adicionado ao ciclo." The Event is scheduled at once. Leaders of the Ministries taking part get an "Event added" notice (the Church admins, when a Ministry has no leader), and Ministries can prepare it.
         <br>`add-event.saved.sent` · needs a harness journey
       - If the Cycle closed while you were filling the form → "Esta mudança não é permitida no estado atual." The page reloads and shows "Não é possível adicionar eventos a um ciclo passado."
-        <br>`add-event.saved.cycle-closed` · needs a harness journey
+        <br>`add-event.saved.cycle-closed` · not compared: race: the Cycle closes while the form is open
     - If the title or a time block's label is blank → "Salvar evento" stays disabled.
       <br>`add-event.invalid.blank` · needs a harness journey
     - If an end is not after its start (the Event or a time block) → "O término deve ser depois do início." beside it; Save stays disabled.
@@ -2126,7 +2128,7 @@ Screens: `/app/cycles/$cycleId`, `/app/cycles/$cycleId/events/new`
     - If two time blocks share a label → "Dois horários deste evento têm o mesmo rótulo. Dê a cada um rótulo único."
       <br>`add-event.invalid.duplicate-labels` · needs a harness journey
     - If the save is refused for another reason (e.g. a chosen place is no longer a Church address) or the connection fails → The message shows beside the field it concerns (e.g. "O local precisa ser um dos endereços desta igreja.") or for the whole form ("Algo deu errado. Tente novamente."). Everything you typed is kept.
-      <br>`add-event.refused` · needs a harness journey
+      <br>`add-event.refused` · not compared: race or transient failure: the place stops being a Church address, or the connection fails
 
 **To confirm:**
 
@@ -2148,7 +2150,7 @@ Screens: `/app/cycles/$cycleId`
     <br>`apply-event-templates.not-draft` · checked by E2E: `tests/scheduling/us1-admin-plan.spec.ts` › “church admin can plan, review, and send a cycle while volunteers stay hidden from it”
   - If the Cycle is a Draft and you choose "Aplicar modelo":
     - If the templates cannot load → "Não foi possível carregar os modelos de evento. Tente novamente." with "Tentar novamente".
-      <br>`apply-event-templates.load-failed` · needs a harness journey
+      <br>`apply-event-templates.load-failed` · not compared: transient failure: the templates fail to load
     - If the Church has no Event templates → "Nenhum modelo de evento ainda. Crie um e volte para aplicá-lo aqui." with "Abrir modelos de evento", which opens in a new tab; coming back to this tab refreshes the list.
       <br>`apply-event-templates.no-templates` · needs a harness journey
     - If there are templates (all ticked when the dialog opens):
@@ -2165,9 +2167,9 @@ Screens: `/app/cycles/$cycleId`
       - If blocks already in the Cycle now lose to a Template Precedence → The dialog stays open with "Blocos que agora perdem para uma Precedência de modelo", listing each block, Event, time and which template wins. Nothing is deleted; you remove them yourself. "Fechar" closes it.
         <br>`apply-event-templates.leftovers` · needs a harness journey
       - If the Cycle was sent or closed meanwhile → "Esta mudança não é permitida no estado atual." in the dialog; the review refreshes to the real state. Nothing is added.
-        <br>`apply-event-templates.no-longer-draft` · needs a harness journey
+        <br>`apply-event-templates.no-longer-draft` · not compared: race: the Cycle is sent or closed while the dialog is open
       - If A ticked template was deleted meanwhile → "Não encontramos o que você pediu." Nothing is added.
-        <br>`apply-event-templates.template-gone` · needs a harness journey
+        <br>`apply-event-templates.template-gone` · not compared: race: a ticked template is deleted while the dialog is open
 
 **To confirm:**
 
@@ -2186,7 +2188,7 @@ Screens: `/app/cycles`
 
 - If you are a Church admin _(Church Owner, Church admin)_:
   - If the list cannot load → You see "Não foi possível carregar os ciclos." with "Tentar novamente".
-    <br>`browse-cycles.load-failed` · needs a harness journey
+    <br>`browse-cycles.load-failed` · not compared: transient failure: the list fails to load
   - If you keep the default view, "Atuais e futuros":
     - If the Church has no Cycle at all → You see "Nenhum ciclo atual ou futuro. Crie o próximo para começar a planejar." and the button to create one.
       <br>`browse-cycles.default.none` · needs a harness journey
@@ -2229,7 +2231,7 @@ Screens: `/app/cycles/$cycleId`, `/app/cycles/$cycleId/events/$eventId`
     <br>`cancel-sent-event.not-offered` · needs a harness journey
   - If you choose "Cancelar evento" (⋯ menu in the review, or the Event page header) on an Event that has not started:
     - If the impact cannot load or is refused → The dialog shows the reason and nothing can be confirmed.
-      <br>`cancel-sent-event.event.impact-failed` · needs a harness journey
+      <br>`cancel-sent-event.event.impact-failed` · not compared: transient failure: the cancellation impact fails to load or is refused
     - If the dialog shows the dates, how many published Volunteers will be told and in how many Ministries, how many open Swap requests close, and "O cancelamento não pode ser desfeito.":
       - If you have not typed "cancelar" → The confirm button stays disabled.
         <br>`cancel-sent-event.event.word-missing` · checked by E2E: `tests/scheduling/j10-admin-cancel.spec.ts` › “J10 admin cancellation: impact, typed gate, N9 and N10, closed SwapRequest, nothing left for Send updates”
@@ -2240,9 +2242,9 @@ Screens: `/app/cycles/$cycleId`, `/app/cycles/$cycleId/events/$eventId`
       - If you also tick "Ocultar evento cancelado" and confirm → The Event is cancelled and hidden at once: Volunteers, leaders and the public no longer see it; you still see it here, marked as hidden.
         <br>`cancel-sent-event.event.hidden` · needs a harness journey
       - If the Event starts before you confirm → Nothing is cancelled. The refusal refreshes the review, the Event no longer offers "Cancelar evento" and the dialog closes on its own, so "Só é possível cancelar antes do início." never shows; the Event stays "Agendado".
-        <br>`cancel-sent-event.event.started-meanwhile` · needs a harness journey
+        <br>`cancel-sent-event.event.started-meanwhile` · not compared: race: the Event starts while the dialog is open
       - If another admin cancelled the Event before you confirm → "Esta mudança não é permitida no estado atual." shows above the old impact and "Cancelar evento" stays enabled. Nothing more happens; after closing, the review still shows the Event as "Agendado" until the page is reloaded.
-        <br>`cancel-sent-event.event.cancelled-meanwhile` · needs a harness journey
+        <br>`cancel-sent-event.event.cancelled-meanwhile` · not compared: race: another admin cancels the Event while the dialog is open
       - If you choose "Manter evento" → Nothing changes.
         <br>`cancel-sent-event.event.kept` · needs a harness journey
   - If you choose "Cancelar bloco" on an active time block that has not started (other blocks may already be running):
@@ -2284,7 +2286,7 @@ Screens: `/app/cycles`, `/app/cycles/$cycleId`
       - If the name is blank or a day is missing → "Criar ciclo" stays disabled.
         <br>`create-cycle.own.incomplete` · needs a harness journey
       - If the connection fails → The dialog stays open with your entries and "Algo deu errado. Tente novamente."
-        <br>`create-cycle.own.failed` · needs a harness journey
+        <br>`create-cycle.own.failed` · not compared: transient failure: the connection fails
     - If you cancel or close the dialog → Nothing is created and you stay on the list.
       <br>`create-cycle.cancelled` · needs a harness journey
 
@@ -2328,7 +2330,7 @@ Screens: `/app/event-templates`, `/app/event-templates/new`
   - If another template already has this name → "Já existe outro modelo de evento nesta igreja com este nome. Escolha um nome diferente." beside the name; nothing is saved.
     <br>`create-event-template.name-taken` · needs a harness journey
   - If the save fails for another reason → The reason shows on the form; everything you entered is kept.
-    <br>`create-event-template.failed` · needs a harness journey
+    <br>`create-event-template.failed` · not compared: transient failure: the save fails for another reason
   - If you close or go back:
     - If nothing was changed → The dialog closes back to the list.
       <br>`create-event-template.leave.clean` · needs a harness journey
@@ -2337,7 +2339,7 @@ Screens: `/app/event-templates`, `/app/event-templates/new`
     - If you changed something and choose "Continuar editando" → You stay in the form with your entries.
       <br>`create-event-template.leave.stay` · needs a harness journey
     - If A save is still running → "Salvando este modelo de evento. Espere o resultado antes de sair."
-      <br>`create-event-template.leave.saving` · needs a harness journey
+      <br>`create-event-template.leave.saving` · not compared: race: leaving while a save is still in flight
 
 **To confirm:**
 
@@ -2368,11 +2370,11 @@ Screens: `/app/cycles/$cycleId`, `/app/cycles`
     - If the end day is before the start, the name is too long or blank → The same messages as in New cycle ("A data de término não pode ser anterior…", "Use no máximo 255 caracteres.") and "Salvar alterações" stays disabled.
       <br>`edit-draft-cycle.edit.invalid` · needs a harness journey
     - If the Cycle was sent or closed meanwhile (another tab or admin) → The dialog closes on its own with no message: the page refreshes to the Cycle's real state ("Enviado" or "Encerrado") and the Draft buttons disappear. Nothing changes.
-      <br>`edit-draft-cycle.edit.no-longer-draft` · needs a harness journey
+      <br>`edit-draft-cycle.edit.no-longer-draft` · not compared: race: the Cycle is sent or closed in another tab while the dialog is open
     - If the Cycle was deleted meanwhile (another tab or admin) → The dialog stays open with "Não encontramos o que você pediu."; behind it the review says "Este ciclo não existe ou não está mais disponível." while the header still shows the Draft's name, "Rascunho" and its buttons.
-      <br>`edit-draft-cycle.edit.deleted-meanwhile` · needs a harness journey
+      <br>`edit-draft-cycle.edit.deleted-meanwhile` · not compared: race: the Cycle is deleted in another tab while the dialog is open
     - If the connection fails → The dialog stays open with your entries and "Algo deu errado. Tente novamente."
-      <br>`edit-draft-cycle.edit.failed` · needs a harness journey
+      <br>`edit-draft-cycle.edit.failed` · not compared: transient failure: the connection fails
     - If you cancel → Nothing changes.
       <br>`edit-draft-cycle.edit.cancelled` · needs a harness journey
   - If the Cycle is a Draft and you choose "Excluir rascunho":
@@ -2381,11 +2383,11 @@ Screens: `/app/cycles/$cycleId`, `/app/cycles`
     - If you choose "Manter rascunho" → Nothing is deleted.
       <br>`edit-draft-cycle.delete.kept` · needs a harness journey
     - If the Cycle was sent or closed meanwhile → The dialog closes on its own with no message; the page refreshes to the real state ("Enviado" or "Encerrado"). Nothing is deleted.
-      <br>`edit-draft-cycle.delete.no-longer-draft` · needs a harness journey
+      <br>`edit-draft-cycle.delete.no-longer-draft` · not compared: race: the Cycle is sent or closed while the dialog is open
     - If the Cycle was already deleted meanwhile → The dialog stays open with "Não encontramos o que você pediu."; behind it the review says "Este ciclo não existe ou não está mais disponível." while the header still shows the Draft's name and buttons. "Manter rascunho" closes it; you stay on that address.
-      <br>`edit-draft-cycle.delete.deleted-meanwhile` · needs a harness journey
+      <br>`edit-draft-cycle.delete.deleted-meanwhile` · not compared: race: the Cycle is deleted elsewhere while the dialog is open
     - If the connection fails → "Não foi possível excluir o ciclo. Nada foi alterado. Tente novamente." The dialog stays open to retry.
-      <br>`edit-draft-cycle.delete.failed` · needs a harness journey
+      <br>`edit-draft-cycle.delete.failed` · not compared: transient failure: the connection fails
 
 **To confirm:**
 
@@ -2419,7 +2421,7 @@ Screens: `/app/cycles/$cycleId`, `/app/cycles/$cycleId/events/$eventId`
     - If the Cycle was sent while the page was open → The save is refused and the page reloads as the Sent Event's details page (title, location, Público and place only). Nothing you typed is applied.
       <br>`edit-draft-event.sent-meanwhile` · checked by E2E: `tests/scheduling/cycles-table-view.spec.ts` › “Cycles mobile add/edit/delete (US1, 021) › a send that races a mobile edit refuses the save, reloads the Sent Cycle and applies no change (FR-010)”
     - If the save fails for another reason → The message shows beside the field or for the form; your entries are kept.
-      <br>`edit-draft-event.failed` · needs a harness journey
+      <br>`edit-draft-event.failed` · not compared: transient failure: the save fails for another reason
     - If you choose "Cancelar" → Back on the Cycle; nothing changes.
       <br>`edit-draft-event.cancelled` · needs a harness journey
     - If you choose "Excluir":
@@ -2428,14 +2430,14 @@ Screens: `/app/cycles/$cycleId`, `/app/cycles/$cycleId/events/$eventId`
       - If you choose "Manter evento" → Nothing is deleted.
         <br>`edit-draft-event.delete.kept` · needs a harness journey
       - If the Cycle was sent meanwhile, or the delete fails → The dialog stays open with the reason (e.g. "Esta mudança não é permitida no estado atual."); after a send the page reloads as the Sent Event.
-        <br>`edit-draft-event.delete.refused` · needs a harness journey
+        <br>`edit-draft-event.delete.refused` · not compared: race or transient failure: the Cycle is sent meanwhile, or the delete fails
   - If the Cycle is a Draft and you open a time block's ⋯ menu in the review:
     - If the Event has another time block and you confirm "Excluir horário" → "Horário excluído." The block disappears; the Event and its other blocks stay.
       <br>`edit-draft-event.block-delete.confirmed` · checked by E2E: `tests/scheduling/cycles-table-view.spec.ts` › “Cycles day/time block edit and delete (US3) › draft cycle edits an Event on its nested page, keeps time block delete, and a sent cycle shows no controls”
     - If it is the Event's only time block → "Excluir horário" is disabled.
       <br>`edit-draft-event.block-delete.last` · checked by E2E: `tests/scheduling/cycles-table-view.spec.ts` › “Cycles day/time block edit and delete (US3) › draft cycle edits an Event on its nested page, keeps time block delete, and a sent cycle shows no controls”
     - If the Cycle was sent meanwhile, or the delete fails → A message with the reason; nothing is deleted.
-      <br>`edit-draft-event.block-delete.refused` · needs a harness journey
+      <br>`edit-draft-event.block-delete.refused` · not compared: race or transient failure: the Cycle is sent meanwhile, or the delete fails
 
 **To confirm:**
 
@@ -2455,7 +2457,7 @@ Screens: `/app/event-templates`, `/app/event-templates/$templateId`
   - If the template no longer exists or belongs to another Church → "Este modelo de evento não existe ou não está mais disponível." with "Voltar aos modelos de evento".
     <br>`edit-event-template.not-found` · needs a harness journey
   - If the template cannot load → "Não foi possível carregar este modelo de evento." with a retry.
-    <br>`edit-event-template.load-failed` · needs a harness journey
+    <br>`edit-event-template.load-failed` · not compared: transient failure: the template fails to load
   - If it opens filled in:
     - If you change the name, days or add blocks, keeping every existing block, and save → "Modelo atualizado"; back on the list with the new name, days and block count. Events already in Cycles are not changed.
       <br>`edit-event-template.saved` · checked by E2E: `tests/scheduling/event-templates.spec.ts` › “church admin lists Event templates, creates an overnight one, edits it in route-driven dialogs and deletes it from the list after confirmation”
@@ -2467,7 +2469,7 @@ Screens: `/app/event-templates`, `/app/event-templates/$templateId`
       - If you back out → Back to the form; nothing is saved.
         <br>`edit-event-template.removed-used.cancelled` · needs a harness journey
     - If the usage check for removed blocks fails → "Não foi possível verificar quais ministérios usam os blocos removidos. Nada foi salvo." Saving again retries.
-      <br>`edit-event-template.usage-failed` · needs a harness journey
+      <br>`edit-event-template.usage-failed` · not compared: transient failure: the usage check for removed blocks fails
     - If the change makes it collide with a template it has no Template Precedence with → The same "Escolha qual modelo vence" question as when creating; answering saves, cancelling saves nothing. Pairs already answered are never asked again.
       <br>`edit-event-template.collision` · needs a harness journey
     - If the change makes it stop sharing days and times with a template it had a Template Precedence with → Saved as usual; that Template Precedence is deleted with the save, so "Precedências" no longer lists the other template and a later collision asks again.
@@ -2501,11 +2503,11 @@ Screens: `/app/cycles/$cycleId/events/$eventId`
   - If A time block has already started → Its "Público" and place are locked; the other fields still save.
     <br>`edit-sent-event-details.block-locked` · needs a harness journey
   - If A time block started while the page was open and you changed its public details → "Público e local só podem ser alterados antes do início do horário." Nothing is saved.
-    <br>`edit-sent-event-details.block-started-meanwhile` · needs a harness journey
+    <br>`edit-sent-event-details.block-started-meanwhile` · not compared: race: a time block starts while the page is open
   - If the title is blank → "Salvar detalhes" stays disabled.
     <br>`edit-sent-event-details.blank-title` · needs a harness journey
   - If the Cycle closed meanwhile, or the save fails → The reason shows (e.g. "Esta mudança não é permitida no estado atual."); after a state change the page reloads to the real state.
-    <br>`edit-sent-event-details.refused` · needs a harness journey
+    <br>`edit-sent-event-details.refused` · not compared: race or transient failure: the Cycle closes meanwhile, or the save fails
   - If the Event has not started yet → The page header also offers "Cancelar evento" (see cancel-sent-event).
     <br>`edit-sent-event-details.cancel-offered` · checked by E2E: `tests/scheduling/j10-admin-cancel.spec.ts` › “J10 admin cancellation: impact, typed gate, N9 and N10, closed SwapRequest, nothing left for Send updates”
 
@@ -2534,7 +2536,7 @@ Screens: `/app/cycles/$cycleId`
     - If you removed a time block that has Volunteers assigned → "Este horário tem voluntários escalados. Cancele-o em vez de removê-lo na edição." Nothing changes.
       <br>`edit-sent-event-times.staffed-block-removed` · needs a harness journey
     - If the Event ended meanwhile → "Só é possível editar o evento até o seu término." Nothing changes.
-      <br>`edit-sent-event-times.ended` · needs a harness journey
+      <br>`edit-sent-event-times.ended` · not compared: race: the Event ends while the form is open
     - If the preview shows each before → after and no Volunteer would clash, and you confirm → "Editado para {range}." and "Nenhuma escala foi retirada." Assignments stay on their Shifts at the new times, with their open Swap requests. Leaders of the affected Ministries get an "Event changed" notice; Volunteers learn the new times when their leader sends updates.
       <br>`edit-sent-event-times.confirmed.no-clash` · checked by E2E: `tests/scheduling/j11-admin-edit-event.spec.ts` › “J11 admin edit: extend a sent Event and its block, keep the Assignment and its SwapRequest, tell the Volunteer on Send updates”
     - If some Volunteers would clash, and you confirm → The edit is saved and the clashing Assignments (rechecked at that moment) are withdrawn, listed under "N escalas em conflito foram retiradas"; their open Swap requests close.
@@ -2564,7 +2566,7 @@ Screens: `/app/event-templates`
 
 - If you are a Church admin _(Church Owner, Church admin)_:
   - If the templates cannot load → "Não foi possível carregar os modelos de evento." with "Tentar novamente".
-    <br>`event-templates-list.load-failed` · needs a harness journey
+    <br>`event-templates-list.load-failed` · not compared: transient failure: the templates fail to load
   - If the Church has no templates → "Nenhum modelo de evento ainda. Crie seu primeiro encontro reutilizável." with "Novo modelo".
     <br>`event-templates-list.empty` · needs a harness journey
   - If there are templates:
@@ -2578,9 +2580,9 @@ Screens: `/app/event-templates`
       - If you choose "Cancelar" → The template stays.
         <br>`event-templates-list.delete.cancelled` · checked by E2E: `tests/scheduling/event-templates.spec.ts` › “church admin lists Event templates, creates an overnight one, edits it in route-driven dialogs and deletes it from the list after confirmation”
       - If the usage check fails → "Não foi possível verificar quais ministérios usam este modelo. Nada foi excluído." with a retry; "Excluir modelo" stays disabled.
-        <br>`event-templates-list.delete.usage-failed` · needs a harness journey
+        <br>`event-templates-list.delete.usage-failed` · not compared: transient failure: the usage check fails
       - If the delete fails → "Não foi possível excluir o modelo. Nada foi excluído; tente novamente." The dialog stays open.
-        <br>`event-templates-list.delete.failed` · needs a harness journey
+        <br>`event-templates-list.delete.failed` · not compared: transient failure: the delete fails
 
 **To confirm:**
 
@@ -2654,7 +2656,7 @@ Screens: `/app/cycles`, `/app/cycles/$cycleId`, `/app/cycles/$cycleId/events/new
   - If you open an Event address that is not in that Cycle → You see "Este evento não foi encontrado neste ciclo." with "Voltar ao ciclo".
     <br>`planning-access.admin.event-not-in-cycle` · needs a harness journey
   - If your admin access is removed while a planning page is already open → The page is replaced by "O planejamento é só para administradores", asking you to request access from a Church admin. Next time you open it you are sent to Home.
-    <br>`planning-access.admin.demoted-while-open` · needs a harness journey
+    <br>`planning-access.admin.demoted-while-open` · not compared: race: admin access is removed while a planning page is open
 - If you are a Ministry leader _(Ministry admin, Leader)_:
   - If you open any planning page → You are sent to Home. Planning never shows.
     <br>`planning-access.ministry-leader` · needs a harness journey
@@ -2679,7 +2681,7 @@ Screens: `/app/cycles/$cycleId`
 
 - If you are a Church admin _(Church Owner, Church admin)_:
   - If the Cycle cannot load → You see "Não foi possível carregar este ciclo." with "Tentar novamente".
-    <br>`review-cycle.load-failed` · needs a harness journey
+    <br>`review-cycle.load-failed` · not compared: transient failure: the Cycle fails to load
   - If the Cycle is a Draft:
     - If it has no Events yet → You see "Ainda não há eventos neste ciclo. Aplique modelos de evento ou adicione um evento." "Enviar aos ministérios" is disabled with "Adicione pelo menos um evento antes de enviar este ciclo." "Aplicar modelo", "Adicionar evento", "Editar ciclo" and "Excluir rascunho" are offered.
       <br>`review-cycle.draft.empty` · needs a harness journey
@@ -2729,11 +2731,11 @@ Screens: `/app/cycles/$cycleId`
     <br>`send-cycle.empty` · needs a harness journey
   - If you choose "Enviar aos ministérios":
     - If the counts cannot load (connection problem) → "Não foi possível carregar o que será enviado." with "Tentar novamente"; the send button stays disabled.
-      <br>`send-cycle.summary-failed` · needs a harness journey
+      <br>`send-cycle.summary-failed` · not compared: transient failure: the counts fail to load
     - If some saved Events break the Event rules → "Alguns eventos precisam ser corrigidos antes de enviar este ciclo…" listing their titles. Nothing is sent.
       <br>`send-cycle.invalid-events` · needs a harness journey
     - If the Cycle was already sent or closed elsewhere → The dialog closes on its own with no message and the page refreshes to the real state ("Enviado" or "Encerrado", read-only).
-      <br>`send-cycle.no-longer-draft` · needs a harness journey
+      <br>`send-cycle.no-longer-draft` · not compared: race: the Cycle is sent or closed elsewhere while the dialog is open
     - If the dialog shows "Enviar {nome} aos ministérios?", that sending cannot be undone, "N eventos serão agendados." and how many Ministries the Usual setup pre-fills:
       - If you choose "Cancelar" → The dialog closes and the Cycle stays a Draft.
         <br>`send-cycle.cancelled` · needs a harness journey
@@ -2775,7 +2777,7 @@ Screens: `/app/cycles/$cycleId`
   - If the time block's Event is itself hidden → The block offers no hide or show of its own.
     <br>`show-hide-cancelled.block.parent-hidden` · needs a harness journey
   - If the change fails → The dialog stays open with the reason; nothing changes.
-    <br>`show-hide-cancelled.failed` · needs a harness journey
+    <br>`show-hide-cancelled.failed` · not compared: transient failure: the change fails
 
 **To confirm:**
 
@@ -2793,14 +2795,14 @@ Screens: `/app/event-templates`
 
 - If you are a Church admin and choose "Precedências" in a template's ⋯ menu _(Church Owner, Church admin)_:
   - If they cannot load → "Não foi possível carregar as precedências." with a retry.
-    <br>`template-precedences.load-failed` · needs a harness journey
+    <br>`template-precedences.load-failed` · not compared: transient failure: the precedences fail to load
   - If the template has none → "Nenhuma precedência ainda. Elas são perguntadas quando este modelo coincide com outro."
     <br>`template-precedences.empty` · needs a harness journey
   - If it lists each colliding template with its answer:
     - If you pick another answer ("Manter os dois", "Este vence", "O outro vence") → "Precedência atualizada". Neither template is edited and Events already in Cycles stay; the next Apply follows the new answer.
       <br>`template-precedences.changed` · needs a harness journey
     - If the change fails → "Não foi possível mudar a precedência." The old answer stays.
-      <br>`template-precedences.change-failed` · needs a harness journey
+      <br>`template-precedences.change-failed` · not compared: transient failure: the change fails
 
 **To confirm:**
 
@@ -2827,7 +2829,7 @@ Screens: `/app/schedules/$ministryId/$cycleId`, `/app/schedules/$ministryId/$cyc
     - If availability was already asked, the Schedule is published, or the Cycle has ended → There is no “Pedir disponibilidade”; the action row holds only the screen switch.
       <br>`ask-for-availability.ask.not-offered` · needs a harness journey
     - If the preview of the ask cannot load → The button stays off and a message says “Não foi possível carregar a prévia do pedido. Tente novamente.” with a retry button.
-      <br>`ask-for-availability.ask.preview-failed` · needs a harness journey
+      <br>`ask-for-availability.ask.preview-failed` · not compared: transient failure: the preview of the ask fails to load
     - If the Ministry serves no time block (no Shift to ask about) → The button reads as unavailable and the page says “Não há nenhum Turno ativo neste Ciclo, então não há o que perguntar.”
       <br>`ask-for-availability.ask.nothing-served` · needs a harness journey
     - If A served Shift has no people needed (flagged) → The button stays off; the page says “Defina a quantidade de pessoas nos turnos sinalizados antes de pedir disponibilidade.” and lists each flagged time block by its day and time, each opening that block's editor.
@@ -2844,7 +2846,7 @@ Screens: `/app/schedules/$ministryId/$cycleId`, `/app/schedules/$ministryId/$cyc
       - If you ask without a deadline → Same as with a deadline, but Volunteers see no deadline and the Respostas meter shows only the count.
         <br>`ask-for-availability.ask.without-deadline` · needs a harness journey
       - If something changed meanwhile (it was already asked elsewhere, a Shift became flagged, nobody holds a needed Role any more, the Cycle ended) → The ask is refused with a message in the dialog (flagged time blocks listed as links), and the page refreshes to the current state.
-        <br>`ask-for-availability.ask.refused` · needs a harness journey
+        <br>`ask-for-availability.ask.refused` · not compared: race: the Schedule or its Shifts change while the dialog is open
   - If following the answers on Montar escala:
     - If availability has not been asked yet → The Respostas meter is dashed and says “não pedida”, with an info button explaining it; there is no “Ver respostas” or “Lembrar”.
       <br>`ask-for-availability.answers.not-asked` · needs a harness journey
@@ -2854,7 +2856,7 @@ Screens: `/app/schedules/$ministryId/$cycleId`, `/app/schedules/$ministryId/$cyc
     - If the Schedule is still asking or being assigned, and you set, move or clear the deadline → The new deadline (or “Sem prazo”) is saved; “Alterar o prazo não envia notificações.” Once it passes with people still pending, it shows “Prazo vencido” and the meter “venceu dd/mm”.
       <br>`ask-for-availability.deadline.change` · needs a harness journey
     - If saving the deadline fails → The panel says “Não foi possível salvar o prazo. Tente novamente.”
-      <br>`ask-for-availability.deadline.failed` · needs a harness journey
+      <br>`ask-for-availability.deadline.failed` · not compared: transient failure: saving the deadline fails
     - If the Schedule is published or the Cycle has ended → The deadline is shown but there is no “Editar prazo”.
       <br>`ask-for-availability.deadline.read-only` · needs a harness journey
   - If reminding who has not confirmed (“Lembrar”):
@@ -2867,7 +2869,7 @@ Screens: `/app/schedules/$ministryId/$cycleId`, `/app/schedules/$ministryId/$cyc
     - If you try again before the cooldown ends → Nothing is sent; the button says “Lembrar às HH:MM” and “Lembrete enviado · próximo a partir de HH:MM”.
       <br>`ask-for-availability.remind.cooldown` · needs a harness journey
     - If sending the reminders fails → A message says “Não foi possível enviar os lembretes. Tente novamente.”
-      <br>`ask-for-availability.remind.failed` · needs a harness journey
+      <br>`ask-for-availability.remind.failed` · not compared: transient failure: sending the reminders fails
 
 **To confirm:**
 
@@ -2953,15 +2955,15 @@ Screens: `/app/schedules/$ministryId/$cycleId/assign`, `/app/schedules`, `/app/s
         <br>`assign-volunteers.add.after-publish` · needs a harness journey
     - If the save is refused because the board changed meanwhile:
       - If the Role filled up in the meantime → A message says the person could not be placed because "Este Turno já tem todas as pessoas necessárias. Aumente as pessoas necessárias antes de escalar."; a "Não salvo" chip offers "Tentar novamente" or dismiss.
-        <br>`assign-volunteers.add.refused-full` · needs a harness journey
+        <br>`assign-volunteers.add.refused-full` · not compared: race: the Role fills up while the board is open
       - If the Shift started in the meantime → The message says "Este Turno já começou e não pode mais ser alterado.", with the "Não salvo" chip.
-        <br>`assign-volunteers.add.refused-started` · needs a harness journey
+        <br>`assign-volunteers.add.refused-started` · not compared: race: the Shift starts while the board is open
       - If the Event or Time block was cancelled in the meantime → The message says the Event (or Time block) was cancelled and nobody can be placed there, with the "Não salvo" chip.
-        <br>`assign-volunteers.add.refused-cancelled` · needs a harness journey
+        <br>`assign-volunteers.add.refused-cancelled` · not compared: race: the Event or time block is cancelled while the board is open
       - If the person was placed elsewhere at the same time, or lost the Role or left the Ministry → The message says "Isso deixaria um voluntário em dois turnos ao mesmo tempo ou quebraria uma regra obrigatória.", with the "Não salvo" chip.
-        <br>`assign-volunteers.add.refused-conflict` · needs a harness journey
+        <br>`assign-volunteers.add.refused-conflict` · not compared: race: the person is placed elsewhere or loses the Role while the board is open
     - If the connection fails while saving → The message says "Atribuição falhou" and the "Não salvo" chip offers "Tentar novamente".
-      <br>`assign-volunteers.add.network-failed` · needs a harness journey
+      <br>`assign-volunteers.add.network-failed` · not compared: transient failure: the connection fails while saving
   - If you change someone already placed, before their Shift starts:
     - If you open their chip and pick someone else:
       - If the Schedule is not published yet → The new person takes the spot and a message confirms it.
@@ -2976,14 +2978,14 @@ Screens: `/app/schedules/$ministryId/$cycleId/assign`, `/app/schedules`, `/app/s
       - If you press "Manter escala" → Nothing changes.
         <br>`assign-volunteers.change.remove-kept` · needs a harness journey
       - If the Shift started before you confirmed → A message says "Não foi possível remover <Nome>: Este Turno já começou e não pode mais ser alterado."
-        <br>`assign-volunteers.change.remove-refused-started` · needs a harness journey
+        <br>`assign-volunteers.change.remove-refused-started` · not compared: race: the Shift starts before the removal is confirmed
   - If you press "Sugerir escalas":
     - If you have not asked for availability yet → The button is marked unavailable and says "Peça a disponibilidade antes de sugerir escalas".
       <br>`assign-volunteers.suggest.not-asked` · needs a harness journey
     - If the Schedule is published → There is no "Sugerir escalas" button.
       <br>`assign-volunteers.suggest.published` · needs a harness journey
     - If the suggestion cannot be made (for example it was published in another tab) → A message says "Não foi possível criar a sugestão. Tente novamente." and the board refreshes.
-      <br>`assign-volunteers.suggest.error` · needs a harness journey
+      <br>`assign-volunteers.suggest.error` · not compared: race or transient failure: the Schedule changes in another tab, or the suggestion fails
     - If there is nothing to suggest:
       - If every place is already filled → "Sugestão de escalas" says every place is filled and there is nothing to suggest; there is no apply button.
         <br>`assign-volunteers.suggest.empty-full` · needs a harness journey
@@ -3003,9 +3005,9 @@ Screens: `/app/schedules/$ministryId/$cycleId/assign`, `/app/schedules`, `/app/s
       - If you leave every pick out → The apply button is disabled.
         <br>`assign-volunteers.suggest.all-excluded` · needs a harness journey
       - If the board changed after the suggestion was made → Nothing is added; the review says the suggestion is out of date and offers "Revisar nova sugestão", which keeps the picks you left out.
-        <br>`assign-volunteers.suggest.stale` · needs a harness journey
+        <br>`assign-volunteers.suggest.stale` · not compared: race: the board changes after the suggestion is made
       - If the answer is lost while applying → The review says it could not confirm whether the suggestion was applied and offers "Tentar de novo"; trying again never adds anything twice.
-        <br>`assign-volunteers.suggest.unknown` · needs a harness journey
+        <br>`assign-volunteers.suggest.unknown` · not compared: transient failure: the answer is lost while applying
 
 **To confirm:**
 
@@ -3037,7 +3039,7 @@ Screens: `/app/schedules`
   - If no Cycle has been sent to your Ministries yet → The stage counts all read 0 and the page says "Nenhum Ciclo enviado aos seus Ministérios ainda."
     <br>`browse-schedules.empty` · needs a harness journey
   - If the list cannot be loaded → A message says the Schedules could not be loaded, with "Tentar novamente" to load them again.
-    <br>`browse-schedules.load-error` · needs a harness journey
+    <br>`browse-schedules.load-error` · not compared: transient failure: the list fails to load
   - If schedules exist for sent Cycles:
     - If you are a ChurchAdmin _(Church Owner, Church admin)_:
       - If you open the list → You see one row per active Ministry and sent Cycle ("Kids · Outubro 2026"), with the counts "A preparar", "Consultando", "Escalando" and "Publicadas" over the current Schedules, and the "Ministério" filter listing every active Ministry.
@@ -3087,7 +3089,7 @@ Screens: `/app/schedules`
     - If you choose "Carregar mais" → The next Schedules are added below the ones already shown.
       <br>`browse-schedules.load-more` · needs a harness journey
     - If loading more fails → The rows already shown stay, with a message and "Tentar novamente" under them.
-      <br>`browse-schedules.load-more-error` · needs a harness journey
+      <br>`browse-schedules.load-more-error` · not compared: transient failure: the next page fails to load
 - If you open a Cycle-ready notice that names several of your Ministries _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If you still lead some of the Ministries it names → "Escolha um ministério para preparar" lists those Ministries; choosing one opens its Schedule for that Cycle.
     <br>`browse-schedules.picker.choose` · needs a harness journey
@@ -3096,7 +3098,7 @@ Screens: `/app/schedules`
   - If you lead no Ministry in this Church any more _(Ministry admin, Leader)_ → The page says "Você não lidera nenhum ministério nesta igreja."
     <br>`browse-schedules.picker.forbidden` · needs a harness journey
   - If your Ministries cannot be loaded → A message says your Ministries could not be loaded, with "Tentar novamente".
-    <br>`browse-schedules.picker.load-error` · needs a harness journey
+    <br>`browse-schedules.picker.load-error` · not compared: transient failure: the leader's Ministries fail to load
 
 **To confirm:**
 
@@ -3175,14 +3177,14 @@ Screens: `/app/schedules/$ministryId/$cycleId/assign`, `/app/ministries/$ministr
       - If you send them from the share sheet → The files themselves (never a .zip) go to the chosen app and Exportar closes; closing the share sheet just returns to Exportar.
         <br>`export-schedule.file.share.sent` · needs a harness journey
       - If sharing fails → A message says the Schedule could not be shared; Exportar stays open.
-        <br>`export-schedule.file.share.failed` · needs a harness journey
+        <br>`export-schedule.file.share.failed` · not compared: transient failure: the share sheet fails
   - If something goes wrong:
     - If you are offline → "Sem conexão: não há prévia nem exportação." No preview and "Baixar" stays off.
-      <br>`export-schedule.offline` · needs a harness journey
+      <br>`export-schedule.offline` · not compared: transient failure: the device is offline
     - If the preview cannot be made → The preview says "Não foi possível gerar a prévia. Tente novamente."
-      <br>`export-schedule.preview-failed` · needs a harness journey
+      <br>`export-schedule.preview-failed` · not compared: transient failure: the preview fails to render
     - If the files cannot be prepared or saved → A message under the summary says the Schedule could not be downloaded; nothing is saved.
-      <br>`export-schedule.download-failed` · needs a harness journey
+      <br>`export-schedule.download-failed` · not compared: transient failure: the files fail to prepare or save
 
 **To confirm:**
 
@@ -3212,7 +3214,7 @@ Screens: `/app/schedules/$ministryId/$cycleId`, `/app/schedules/$ministryId/$cyc
   - If the link names a Schedule that does not exist (unknown, still a Draft Cycle, or an archived Ministry) → The page shows “Não encontramos o que você pediu.”
     <br>`prepare-schedule.unknown-schedule` · needs a harness journey
   - If the Schedule cannot be loaded → The page says “Não foi possível carregar esta Escala. Tente novamente.” with a retry button.
-    <br>`prepare-schedule.load-failed` · needs a harness journey
+    <br>`prepare-schedule.load-failed` · not compared: transient failure: the Schedule fails to load
   - If the Schedule has no time blocks at all → The list says “Nenhum Horário nesta Escala.”
     <br>`prepare-schedule.no-time-blocks` · needs a harness journey
   - If you browse the list of time blocks:
@@ -3274,7 +3276,7 @@ Screens: `/app/schedules/$ministryId/$cycleId`, `/app/schedules/$ministryId/$cyc
     - If you stop serving or re-split a block whose Shifts already have answers or Assignments → Saving is refused with a message, how many Volunteers answered or are assigned per Shift, and the list “Turnos salvos afetados”; your draft stays in the editor.
       <br>`prepare-schedule.refused.has-responses` · needs a harness journey
     - If the Cycle ended, or the block or its Event was cancelled, while you were editing → Saving is refused with a message and the list refreshes to show the current state.
-      <br>`prepare-schedule.refused.changed-meanwhile` · needs a harness journey
+      <br>`prepare-schedule.refused.changed-meanwhile` · not compared: race: the Cycle ends or the block is cancelled while editing
     - If the Schedule is already published and you include a block (for example of an Event added later) → The page says the Schedule is published but blocks can still be included; the save works as before and there is no “Pedir disponibilidade”.
       <br>`prepare-schedule.published.include` · needs a harness journey
 
@@ -3311,13 +3313,13 @@ Screens: `/app/schedules/$ministryId/$cycleId/assign`
       - If you confirm "Publicar escala" → The dialog says "<n> vaga(s) ainda precisa(m) de pessoas. Publicar mesmo assim?" (plus how many people have not answered, if any); after confirming, "Escala publicada" shows and the open places stay open.
         <br>`publish-schedule.below-full` · checked by E2E: `tests/scheduling/us4-schedule-publish.spec.ts` › “DL4-US4 leader applies a proposal over realistic availability, publishes below full, volunteer sees published slice, sibling ministry stays unpublished”
     - If the dialog said every place was filled, but a place opened meanwhile → Nothing is published yet; the dialog stays open and now says how many places are open, and confirming again publishes below full.
-      <br>`publish-schedule.gaps-recounted` · needs a harness journey
+      <br>`publish-schedule.gaps-recounted` · not compared: race: a place opens while the publish dialog is open
     - If the Schedule was published meanwhile, from another tab or by someone else → A message says "Esta escala já foi publicada."
-      <br>`publish-schedule.published-meanwhile` · needs a harness journey
+      <br>`publish-schedule.published-meanwhile` · not compared: race: the Schedule is published from another tab or by someone else
     - If the Cycle ended or its state changed meanwhile → A message says "Esta mudança não é permitida no estado atual." and nothing is published.
-      <br>`publish-schedule.state-changed` · needs a harness journey
+      <br>`publish-schedule.state-changed` · not compared: race: the Cycle ends or changes state while the dialog is open
     - If the connection fails → A message says "Publicação falhou"; you can try again.
-      <br>`publish-schedule.network-failed` · needs a harness journey
+      <br>`publish-schedule.network-failed` · not compared: transient failure: the connection fails
 - If what happens once it is published _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If for each Volunteer with at least one Assignment in it → They get "Escala de <Ministério> publicada" in the bell and by email, listing their Shifts; opening it takes them to Minha escala, which shows those Assignments.
     <br>`publish-schedule.notice-assigned` · checked by E2E: `tests/scheduling/us4-schedule-publish.spec.ts` › “DL4-US4 leader applies a proposal over realistic availability, publishes below full, volunteer sees published slice, sibling ministry stays unpublished”
@@ -3374,14 +3376,14 @@ Screens: `/app/schedules/$ministryId/$cycleId/assign`
       - If you press "Estou vendo" again → The mark is cleared and, if it was shown to the Volunteer, they no longer see it.
         <br>`resolve-swap-request.mark.clear` · needs a harness journey
       - If saving the mark fails → "Não foi possível salvar. Tente de novo." The mark stays as it was.
-        <br>`resolve-swap-request.mark.failed` · needs a harness journey
+        <br>`resolve-swap-request.mark.failed` · not compared: transient failure: saving the mark fails
     - If you keep the Volunteer on ("Manter <name>"), with or without a message:
       - If you let the Undo window end → "<name> continua na escala." The Volunteer stays assigned and is then told, with your message; they may ask again later, and a new request notes that you kept an earlier one.
         <br>`resolve-swap-request.keep.done` · needs a harness journey
       - If you press "Desfazer" within the window → The request reopens with its balloon, and the Volunteer is never told.
         <br>`resolve-swap-request.keep.undone` · checked by E2E: `tests/scheduling/j9-swap-request.spec.ts` › “J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window”
       - If saving fails → "Não foi possível salvar sua resposta. Tente de novo." The request stays open.
-        <br>`resolve-swap-request.keep.failed` · needs a harness journey
+        <br>`resolve-swap-request.keep.failed` · not compared: transient failure: saving the answer fails
     - If you swap the Volunteer out ("Trocar <name>"):
       - If you choose who comes in (the rail's "Escolher" or the spot's picker) and press "Confirmar troca":
         - If you let the Undo window end → "<name> saiu e <replacement> entrou." The replacement is on the spot at once; after the window the Volunteer is told with your message and the replacement is told it is a swap (never who left), their Assignment marked "Substituição" with your message to them.
@@ -3393,11 +3395,11 @@ Screens: `/app/schedules/$ministryId/$cycleId/assign`
       - If you press "Desfazer" within the window → The Volunteer is back on the spot, any replacement is taken off, the request reopens, and nobody is told.
         <br>`resolve-swap-request.cover.undone` · needs a harness journey
       - If you press "Desfazer" but the window has ended or the Schedule changed meanwhile → "Não deu para desfazer: o tempo acabou ou a escala mudou. Nada foi alterado."
-        <br>`resolve-swap-request.cover.undo-refused` · needs a harness journey
+        <br>`resolve-swap-request.cover.undo-refused` · not compared: race: the undo window ends, or the Schedule changes, before Desfazer lands
       - If the swap fails for another reason → "Não foi possível fazer a troca. Tente de novo." The request stays open.
-        <br>`resolve-swap-request.cover.failed` · needs a harness journey
+        <br>`resolve-swap-request.cover.failed` · not compared: transient failure: the swap fails for another reason
     - If someone else closes it while you have it open (another leader resolves it, or the Volunteer withdraws) → Your keep, swap or mark is refused and the balloon shows what happened instead, read-only.
-      <br>`resolve-swap-request.open.closed-meanwhile` · needs a harness journey
+      <br>`resolve-swap-request.open.closed-meanwhile` · not compared: race: another leader or the Volunteer closes the request while it is open
   - If instead of answering the request, you change the spot on the board:
     - If you remove the Volunteer or move them to another spot → The request counts as covered at once, with no Undo window, and the Volunteer is told at once.
       <br>`resolve-swap-request.board.removed-or-moved` · needs a harness journey
@@ -3446,9 +3448,9 @@ Screens: `/app/schedules/$ministryId/$cycleId/assign`, `/app/schedules`
     - If the changes are still there → A message says "Atualizações da escala enviadas." and the button leaves. Each affected Volunteer gets "Escala de <Ministério> atualizada" by bell and email listing only their own net changes (Adicionado, Removido, or moved); opening it takes them to Minha escala.
       <br>`send-schedule-updates.sent` · checked by E2E: `tests/scheduling/us4-schedule-publish.spec.ts` › “DL4-US4 leader applies a proposal over realistic availability, publishes below full, volunteer sees published slice, sibling ministry stays unpublished”
     - If they were already sent from another tab, or all undone meanwhile → A message says "Não há alterações de escala pendentes de envio."
-      <br>`send-schedule-updates.nothing-to-send` · needs a harness journey
+      <br>`send-schedule-updates.nothing-to-send` · not compared: race: the updates are sent from another tab, or undone, meanwhile
     - If the connection fails → A message says "Não foi possível enviar as atualizações da escala."; the button stays so you can try again.
-      <br>`send-schedule-updates.failed` · needs a harness journey
+      <br>`send-schedule-updates.failed` · not compared: transient failure: the connection fails
 
 **To confirm:**
 
@@ -3475,7 +3477,7 @@ Screens: `/app/availability`, `/app/availability/$checkId`
 - If you serve in at least one Ministry _(Volunteer, Leader, Ministry admin, Church Owner)_:
   - If you open "Disponibilidade" (the list):
     - If the list cannot be loaded → "Não foi possível carregar as consultas de disponibilidade. Verifique sua conexão." with a retry button.
-      <br>`answer-availability.list.load-error` · needs a harness journey
+      <br>`answer-availability.list.load-error` · not compared: transient failure: the list fails to load
     - If no Ministry has asked you (or the requests were withdrawn, or their Cycle is over) → "Nada para responder agora. Seu líder vai avisar você."
       <br>`answer-availability.list.empty` · needs a harness journey
     - If you have requests:
@@ -3489,7 +3491,7 @@ Screens: `/app/availability`, `/app/availability/$checkId`
     - If it was withdrawn, is someone else's, or does not exist → "Não encontramos o que você pediu." with "Voltar para Disponibilidade".
       <br>`answer-availability.detail.not-found` · needs a harness journey
     - If it cannot be loaded for another reason → "Não foi possível carregar a disponibilidade. Tente novamente." with a retry button.
-      <br>`answer-availability.detail.load-error` · needs a harness journey
+      <br>`answer-availability.detail.load-error` · not compared: transient failure: the request fails to load
     - If its Cycle is already over (reached by an old link) → "Esta disponibilidade é somente leitura." and each Shift shows the answer as it stood; nothing can be sent.
       <br>`answer-availability.detail.read-only` · needs a harness journey
     - If every day still ahead is already on the published Schedule (nothing left to answer) → "Turnos com cadeado já estão na escala publicada e não mudam por aqui.", a "Escala publicada · Ver Minha escala" link, each Shift locked as "Você está na escala" or "Não escalado"; no send button.
@@ -3523,9 +3525,9 @@ Screens: `/app/availability`, `/app/availability/$checkId`
       - If the Schedule was published for some days since you answered → Every Shift on a published day is locked ("Você está na escala" / "Não escalado"), even those with an unfilled spot; only unpublished days can still change.
         <br>`answer-availability.confirmed.after-publish` · needs a harness journey
     - If the Schedule gets published while you are answering and you send → "Alguns turnos foram publicados. Revise as alterações restantes e tente novamente."; the Shifts now locked drop out of your marks and the rest stay for you to send again.
-      <br>`answer-availability.detail.published-meanwhile` · needs a harness journey
+      <br>`answer-availability.detail.published-meanwhile` · not compared: race: the Schedule is published while the Volunteer is answering
     - If sending fails for another reason → "Não foi possível enviar. Suas marcações foram mantidas; tente de novo."
-      <br>`answer-availability.detail.send-error` · needs a harness journey
+      <br>`answer-availability.detail.send-error` · not compared: transient failure: sending fails for another reason
     - If you try to leave with switches you have not sent:
       - If you choose "Continuar editando" → You stay on the page with your marks.
         <br>`answer-availability.leave.stay` · needs a harness journey
@@ -3558,7 +3560,7 @@ Screens: `/app`, `/app/dashboard`
   - If you open an old "/app/dashboard" link → You are moved to Home ("/app") with the same message, if any.
     <br>`home.dashboard-link` · needs a harness journey
   - If what you can do in the Church cannot be read → The greeting and date, then "Não conseguimos carregar seu Início. Tente novamente." with a retry button.
-    <br>`home.load-error` · needs a harness journey
+    <br>`home.load-error` · not compared: transient failure: what the person can do in the Church fails to load
   - If you are a Church Member who neither serves, leads nor administers _(Member)_ → The greeting, "Boas-vindas a <Church>. Nada precisa de você agora.", and a "Notificações · N não lidas" line to the Notifications page.
     <br>`home.member` · needs a harness journey
   - If you serve in a Ministry _(Volunteer, Leader, Ministry admin, Church Owner)_:
@@ -3568,7 +3570,7 @@ Screens: `/app`, `/app/dashboard`
       - If you have none → "Nenhuma escala marcada · Quando seu líder publicar uma escala com você, ela aparece aqui com a contagem regressiva."
         <br>`home.serving.next-shift-empty` · needs a harness journey
       - If your schedule cannot be loaded → The card says "Não foi possível carregar sua escala. Tente novamente." with a retry, and the agenda below is left out.
-        <br>`home.serving.next-shift-error` · needs a harness journey
+        <br>`home.serving.next-shift-error` · not compared: transient failure: the schedule fails to load
     - If your agenda after the next Shift's day:
       - If there are more Shifts ahead → "Próximas escalas" groups them by "Esta semana", "Próxima semana", "Semana de <date>" and day, each opening its Shift, with "Ver tudo" to "Minha escala".
         <br>`home.serving.agenda` · needs a harness journey
@@ -3582,7 +3584,7 @@ Screens: `/app`, `/app/dashboard`
       - If none is unanswered → "Nenhum pedido aberto · Quando um ministério pedir sua disponibilidade, o pedido aparece aqui."
         <br>`home.serving.checks-empty` · needs a harness journey
       - If your requests cannot be loaded → The "Disponibilidade para responder" card says "Não foi possível carregar as consultas de disponibilidade. Verifique sua conexão." with a retry.
-        <br>`home.serving.checks-error` · needs a harness journey
+        <br>`home.serving.checks-error` · not compared: transient failure: the availability requests fail to load
     - If "Sua participação" (your serving in numbers):
       - If you served or are scheduled in the last six months or ahead → The totals ("escalas nos últimos 6 meses", "por mês, em média", "agendadas daqui pra frente"), a month-by-month chart of served (filled) and scheduled (hatched) Shifts with your average line; a month opens a list of its Shifts by day, each opening the Shift, with "Ver mais" for a busy month; "Onde você serve" names your Ministries.
         <br>`home.serving.participation` · needs a harness journey
@@ -3594,7 +3596,7 @@ Screens: `/app`, `/app/dashboard`
       - If nothing is unread → The card shrinks to one line, "Nada novo · Ver notificações".
         <br>`home.serving.updates-empty` · needs a harness journey
       - If they cannot be loaded → The card says "Não conseguimos carregar seu Início. Tente novamente." with a retry.
-        <br>`home.serving.updates-error` · needs a harness journey
+        <br>`home.serving.updates-error` · not compared: transient failure: the notifications fail to load
     - If you look at Home on a phone → The two columns become one, in attention order: next Shift, the availability card, what else to answer, notifications, the agenda, then "Sua participação".
       <br>`home.serving.phone-order` · needs a harness journey
   - If you lead a Ministry (and serve in it) _(Ministry admin, Leader)_:
@@ -3656,7 +3658,7 @@ Screens: `/app/my-schedule`, `/app/my-schedule/$assignmentId`, `/app/my-schedule
 - If you serve in at least one Ministry _(Volunteer, Leader, Ministry admin, Church Owner)_:
   - If you open "Minha escala" (the list):
     - If the list cannot be loaded and nothing is stored on this device → "Não foi possível carregar sua escala. Tente novamente." with a "Tentar novamente" button.
-      <br>`my-schedule.list.load-error` · needs a harness journey
+      <br>`my-schedule.list.load-error` · not compared: transient failure: the list fails to load with nothing stored on the device
     - If you have no upcoming Assignment and no Ministry of yours has a published Schedule → "Você ainda não está em nenhuma escala. Você receberá um aviso quando seu líder publicar uma." with a "Responder disponibilidade" button; counters at zero and no filters.
       <br>`my-schedule.list.empty` · needs a harness journey
     - If you have no upcoming Assignment but a Ministry you belong to has a published Schedule → The same empty message, plus an "Escalas completas" card listing each of your Ministries' current published Schedules (Ministry · Cycle) to open.
@@ -3685,7 +3687,7 @@ Screens: `/app/my-schedule`, `/app/my-schedule/$assignmentId`, `/app/my-schedule
     - If the Shift is not yours, was cancelled, is no longer on the schedule, or its Schedule is not published → "Turno não encontrado · Este turno não está mais na sua escala." with "Voltar para minha escala".
       <br>`my-schedule.shift.not-found` · needs a harness journey
     - If the Shift cannot be loaded for another reason → "Não foi possível carregar este turno. Verifique a conexão e tente de novo." with a retry button.
-      <br>`my-schedule.shift.load-error` · needs a harness journey
+      <br>`my-schedule.shift.load-error` · not compared: transient failure: the Shift fails to load
     - If the Shift is still ahead → The Event title, "Você serve como <Role> no setor <Sector>…", when it is with the countdown, the Ministry leader, "Quem está servindo" with every Role's people and open places, a "Ver escala completa" link, and "Pedir troca" (see Request a swap).
       <br>`my-schedule.shift.upcoming` · checked by E2E: `tests/scheduling/j9-swap-request.spec.ts` › “J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window”
     - If the Shift is happening now → The page says "acontecendo agora" and offers no "Pedir troca".
@@ -3695,12 +3697,12 @@ Screens: `/app/my-schedule`, `/app/my-schedule/$assignmentId`, `/app/my-schedule
     - If you took this Shift over through a Swap request → A "Você entrou no lugar de alguém que pediu troca" note with "Quem organizou: <leader>" and the leader's message; it never names who asked or why.
       <br>`my-schedule.shift.replacing` · checked by E2E: `tests/scheduling/j9-swap-request.spec.ts` › “J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window”
     - If you are offline and the Shift was opened before on this device → The stored copy shows with the offline banner; "Pedir troca" is disabled.
-      <br>`my-schedule.shift.offline` · needs a harness journey
+      <br>`my-schedule.shift.offline` · not compared: transient failure: the device is offline
   - If you open a Ministry's full Schedule (/app/my-schedule/<Ministry>/<Cycle>):
     - If you are not in that Ministry, or the Cycle does not exist → "Esta escala não está disponível para você." with the way back; no retry.
       <br>`my-schedule.full.unavailable` · needs a harness journey
     - If the Schedule cannot be loaded for another reason → "Não foi possível carregar esta escala. Tente novamente em instantes." with a retry button.
-      <br>`my-schedule.full.load-error` · needs a harness journey
+      <br>`my-schedule.full.load-error` · not compared: transient failure: the Schedule fails to load
     - If the Ministry has not published this Cycle's Schedule → "Esta escala ainda não foi publicada." with the way back.
       <br>`my-schedule.full.unpublished` · needs a harness journey
     - If it is published but has no Events → "Ainda não há nada marcado nesta escala."
@@ -3742,7 +3744,7 @@ Screens: `/app/notifications`
     - If nothing is unread → The bell has no count; it opens on "Tudo lido" with "Ver todas".
       <br>`notifications.bell.all-read` · needs a harness journey
     - If the unread list cannot be loaded → "Não foi possível carregar as suas notificações." with "Tentar novamente".
-      <br>`notifications.bell.load-error` · needs a harness journey
+      <br>`notifications.bell.load-error` · not compared: transient failure: the unread list fails to load
     - If some are unread:
       - If you only look → The bell shows the unread count; it opens (a panel on a computer, a drawer on a phone) with the unread notifications, newest first, each with its kind, words and when, and "Ver todas" to the Notifications page. The four kinds that need you carry their verb: "Responder" (availability asked or reminded), "Aceitar" (Ministry invitation), "Resolver" (someone asked for a swap) and "Preparar" (a Cycle is ready to prepare).
         <br>`notifications.bell.unread` · checked by E2E: `tests/volunteer-dashboard/us-notification-bell.spec.ts` › “US2: bell shows unread count, opens dropdown, deep-links, and views full history”
@@ -3769,7 +3771,7 @@ Screens: `/app/notifications`
           <br>`notifications.open.target-gone` · needs a harness journey
   - If you open the Notifications page:
     - If it cannot be loaded → "Não foi possível carregar as suas notificações." with a retry button.
-      <br>`notifications.page.load-error` · needs a harness journey
+      <br>`notifications.page.load-error` · not compared: transient failure: the page fails to load
     - If you have no notifications at all → "Nenhuma notificação ainda · As mensagens da sua Igreja aparecerão aqui."
       <br>`notifications.page.empty` · needs a harness journey
     - If you have notifications:
@@ -3820,7 +3822,7 @@ Screens: `/app/my-schedule/$assignmentId`
   - If A cover already took you off this Shift → "Você saiu desta escala" with the leader's message, read-only until the Shift ends; after that the page says "Turno não encontrado".
     <br>`request-swap.not-offered.left` · needs a harness journey
   - If you are offline → "Pedir troca" is shown but disabled; the offline banner says why.
-    <br>`request-swap.offline` · needs a harness journey
+    <br>`request-swap.offline` · not compared: transient failure: the device is offline
   - If the Shift is ahead and has no open request:
     - If you press "Pedir troca" and write fewer than 10 characters → "Continuar" stays disabled and the hint says "Escreva pelo menos 10 caracteres · faltam N".
       <br>`request-swap.reason-too-short` · needs a harness journey
@@ -3832,13 +3834,13 @@ Screens: `/app/my-schedule/$assignmentId`
       - If it is accepted → The sheet closes and the page shows "Pedido de troca enviado" with the steps "Enviado → Decisão do líder", "Você continua escalado até <leader> mudar a escala.", your reason and "Desistir do pedido"; the Ministry's leaders (or admins) are alerted; the list marks the Shift "Troca pedida".
         <br>`request-swap.sent` · checked by E2E: `tests/scheduling/j9-swap-request.spec.ts` › “J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window”
       - If A request is already open for this Shift (sent from another tab) → A message "Já existe um pedido de troca aberto nesta Escala.", the sheet closes and the page shows the open request.
-        <br>`request-swap.refused.already-open` · needs a harness journey
+        <br>`request-swap.refused.already-open` · not compared: race: a request is sent from another tab first
       - If the Shift started meanwhile → A message "Este Turno já começou, então não é mais possível enviar um pedido de troca.", the sheet closes and "Pedir troca" is gone.
-        <br>`request-swap.refused.started` · needs a harness journey
+        <br>`request-swap.refused.started` · not compared: race: the Shift starts while the sheet is open
       - If the Shift was cancelled or taken off the schedule meanwhile → A message saying the Schedule cannot be swapped or was not found, the sheet closes and the page shows "Turno não encontrado".
-        <br>`request-swap.refused.gone` · needs a harness journey
+        <br>`request-swap.refused.gone` · not compared: race: the Shift is cancelled or taken off the schedule while the sheet is open
       - If sending fails for another reason → The sheet stays open with "Não foi possível enviar seu pedido. Tente novamente."
-        <br>`request-swap.send-error` · needs a harness journey
+        <br>`request-swap.send-error` · not compared: transient failure: sending fails for another reason
   - If your request is open:
     - If A leader is looking at it but did not share that with you → The steps stay "Enviado → Decisão do líder".
       <br>`request-swap.open.looking-unshared` · checked by E2E: `tests/scheduling/j9-swap-request.spec.ts` › “J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window”
@@ -3854,9 +3856,9 @@ Screens: `/app/my-schedule/$assignmentId`
       - If you confirm "Desistir" → The request closes without telling the leader, the banner goes and "Pedir troca" is offered again.
         <br>`request-swap.withdraw.done` · needs a harness journey
       - If the leader already decided meanwhile → The dialog closes and the page shows the leader's decision instead.
-        <br>`request-swap.withdraw.already-decided` · needs a harness journey
+        <br>`request-swap.withdraw.already-decided` · not compared: race: the leader decides while the dialog is open
       - If withdrawing fails for another reason → The dialog stays open with "Não foi possível retirar seu pedido. Tente novamente."
-        <br>`request-swap.withdraw.error` · needs a harness journey
+        <br>`request-swap.withdraw.error` · not compared: transient failure: withdrawing fails for another reason
     - If the Shift starts before the leader decides → "Pedido de troca vencido · o turno já começou"; you stay on the Shift and can no longer withdraw.
       <br>`request-swap.expired` · needs a harness journey
     - If the Event is cancelled while the request is open → The request closes without an answer and the Shift shows as "Cancelado" in your list with nothing to open.

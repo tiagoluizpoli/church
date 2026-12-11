@@ -21,14 +21,16 @@ tree:
     leaf:
       id: redeem-church-invitation.too-many-on-open
       outcome: You see "Muitas solicitações. Tente novamente em instantes."
-      coverage: harness
+      coverage: not-compared
+      reason: 'throttling: too many attempts from the connection'
   - when: The invitation cannot be read for another reason (server error, no connection)
     leaf:
       id: redeem-church-invitation.open-failed
       outcome: >-
         After a few quiet retries you see "Este convite não está mais disponível", the same as for a
         dead link, with no way to try again but the app's "Algo deu errado. Tente novamente." toast.
-      coverage: harness
+      coverage: not-compared
+      reason: 'transient failure: the invitation fails to load (server error, no connection)'
   - when: You are already signed in with the invited e-mail and the invitation is for the Church only
     leaf:
       id: redeem-church-invitation.signed-in-as-invitee
@@ -82,39 +84,45 @@ tree:
             leaf:
               id: redeem-church-invitation.decline.unavailable
               outcome: You see "Este convite não está mais disponível".
-              coverage: harness
+              coverage: not-compared
+              reason: 'race: the invitation stops working while the page is open'
           - when: You confirm but too many attempts came from your connection
             leaf:
               id: redeem-church-invitation.decline.too-many
               outcome: >-
                 "Muitas solicitações. Tente novamente em instantes." shows and the invitation stays.
-              coverage: harness
+              coverage: not-compared
+              reason: 'throttling: too many attempts from the connection'
           - when: You confirm but the decline fails for another reason (server error, no connection)
             leaf:
               id: redeem-church-invitation.decline.failed
               outcome: >-
                 You see "Este convite não está mais disponível", although nothing was declined.
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: the decline fails (server error, no connection)'
       - when: You tap "Enviar código"
         branches:
           - when: The invitation stopped working meanwhile
             leaf:
               id: redeem-church-invitation.code.unavailable
               outcome: You see "Este convite não está mais disponível".
-              coverage: harness
+              coverage: not-compared
+              reason: 'race: the invitation stops working while the page is open'
           - when: Too many codes were asked for
             leaf:
               id: redeem-church-invitation.code.too-many
               outcome: >-
                 "Muitas solicitações. Tente novamente em instantes." shows and no code is sent.
-              coverage: harness
+              coverage: not-compared
+              reason: 'throttling: too many codes asked for'
           - when: Sending the code fails for another reason (server error, no connection)
             leaf:
               id: redeem-church-invitation.code.failed
               outcome: >-
                 "Muitas solicitações. Tente novamente em instantes." shows, as if too many codes were
                 asked for; "Enviar código" can be tapped again.
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: sending the code fails (server error, no connection)'
           - when: The code is sent ("Enviamos um código para {e-mail}."; "Recusar" is no longer offered) and you fill code, name and password
             branches:
               - when: A field is not filled correctly (code is not 6 digits, name empty, password under 8 characters)
@@ -134,7 +142,8 @@ tree:
                   id: redeem-church-invitation.join.resend-failed
                   outcome: >-
                     "Muitas solicitações. Tente novamente em instantes." shows under the code field.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'throttling or transient failure: asking for a new code fails'
               - when: The code is wrong or expired
                 leaf:
                   id: redeem-church-invitation.join.bad-code
@@ -154,14 +163,16 @@ tree:
                   id: redeem-church-invitation.join.unavailable
                   outcome: >-
                     "Este convite não está mais disponível" shows and "Participar" is disabled.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'race: the invitation stops working while the form is open'
               - when: Something failed for a moment
                 leaf:
                   id: redeem-church-invitation.join.retryable
                   outcome: >-
                     "Algo deu errado" shows with "Tente novamente"; nothing was created, so sending
                     again is safe.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'transient failure: joining fails for a moment ("Algo deu errado")'
               - when: You join and the invitation is for the Church only as "Membro"
                 leaf:
                   id: redeem-church-invitation.join.member

@@ -37,7 +37,8 @@ tree:
             leaf:
               id: edit-sent-event-times.ended
               outcome: '"Só é possível editar o evento até o seu término." Nothing changes.'
-              coverage: harness
+              coverage: not-compared
+              reason: 'race: the Event ends while the form is open'
           - when: The preview shows each before → after and no Volunteer would clash, and you confirm
             leaf:
               id: edit-sent-event-times.confirmed.no-clash

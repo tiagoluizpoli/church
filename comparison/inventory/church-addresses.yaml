@@ -33,7 +33,8 @@ tree:
                 leaf:
                   id: church-addresses.search.cep-failed
                   outcome: "“Não foi possível consultar o CEP agora. Preencha o endereço manualmente.”"
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'transient failure: the CEP services cannot be reached'
           - when: "You type part of a CEP and press Enter"
             leaf:
               id: church-addresses.search.cep-incomplete
@@ -55,7 +56,8 @@ tree:
                 leaf:
                   id: church-addresses.search.maps-failed
                   outcome: "“A busca e o mapa do Google não carregaram. Use o CEP ou preencha o endereço.”"
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'transient failure: Google search or the map fails to load'
           - when: "The app has no Google search, and you type something that is not a CEP"
             leaf:
               id: church-addresses.search.cep-only
@@ -138,7 +140,8 @@ tree:
             leaf:
               id: church-addresses.delete.usage-failed
               outcome: "“Não foi possível ver onde este endereço é usado. Tente de novo.”; the address stays."
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: the address''s usage fails to load'
       - when: "You save and the server refuses an address field (required, too long, UF, CEP not 8 digits, pin)"
         leaf:
           id: church-addresses.save.refused

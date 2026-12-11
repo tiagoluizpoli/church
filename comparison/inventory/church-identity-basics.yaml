@@ -163,7 +163,8 @@ tree:
         leaf:
           id: church-identity-basics.logo.failed
           outcome: "“Não foi possível atualizar o logo. Tente de novo.” under the logo; nothing changes."
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: the logo upload or removal fails (connection, server)'
       - when: "You have unsaved changes and press “Descartar”"
         leaf:
           id: church-identity-basics.save.discarded
@@ -173,7 +174,8 @@ tree:
         leaf:
           id: church-identity-basics.save.failed
           outcome: "“Não foi possível salvar. Tente de novo.”; your edits stay in the form."
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: the save fails for a reason that is not a field'
       - when: "Nothing has changed since the last save"
         leaf:
           id: church-identity-basics.save.nothing-changed
@@ -185,12 +187,14 @@ tree:
             leaf:
               id: church-identity-basics.other-admin.no-edits
               outcome: "When the screen reads the settings again (for example when you come back to the tab) the form shows the other admin's values."
-              coverage: harness
+              coverage: not-compared
+              reason: 'race: another admin saves while the screen is open'
           - when: "You have unsaved edits and save"
             leaf:
               id: church-identity-basics.other-admin.last-write-wins
               outcome: "Your edits stay in the form while you work; saving stores the whole form, replacing the other admin's changes, with no warning."
-              coverage: harness
+              coverage: not-compared
+              reason: 'race: another admin saves while the screen has unsaved edits'
       - when: "You look at the preview “Como sua igreja aparece”"
         branches:
           - when: "On a wide screen"

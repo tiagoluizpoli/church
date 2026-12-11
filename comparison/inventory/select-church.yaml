@@ -12,7 +12,8 @@ tree:
       outcome: >-
         "Não foi possível carregar suas igrejas." shows with "Tentar novamente", which loads the list
         again.
-      coverage: harness
+      coverage: not-compared
+      reason: 'transient failure: the Churches fail to load'
   - when: You are on the way in (no Church open yet; "{Nome}, você participa de mais de uma igreja. Escolha uma para continuar.")
     personas: [church-owner, ministry-admin, member]
     branches:
@@ -33,14 +34,16 @@ tree:
               outcome: >-
                 You are back on the lobby with "Não foi possível trocar de igreja. Tente novamente."
                 and the chosen card focused.
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: opening the Church fails'
           - when: Opening takes longer than about 8 seconds
             leaf:
               id: select-church.way-in.slow
               outcome: >-
                 The opening screen adds "Está demorando mais que o normal. Recarregue a página para
                 ver em qual igreja você está." with "Recarregar a página", which reloads the app.
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: opening the Church takes longer than 8 seconds'
   - when: You opened the lobby from inside a Church ("Abrir lista de igrejas" in the sidebar Church menu or the phone menu; "Você está em {Igreja}. Escolha a igreja que quer abrir.")
     personas: [church-owner, ministry-admin, member]
     branches:
@@ -66,7 +69,8 @@ tree:
               id: select-church.from-app.failed
               outcome: >-
                 You stay on the lobby with "Não foi possível trocar de igreja. Tente novamente."
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: opening the Church fails'
 notes:
   - >-
     "Sair" on the lobby is in sign-out; the removed-access notice above the list is in

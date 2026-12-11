@@ -62,17 +62,20 @@ tree:
         leaf:
           id: edit-roles-from-person.role-archived
           outcome: "The form stays open with “Uma ou mais funções selecionadas não podem ser concedidas neste ministério.”"
-          coverage: harness
+          coverage: not-compared
+          reason: 'race: a newly ticked Role is archived while the form is open'
       - when: "Meanwhile the person left this Ministry, left the Church, or you lost the right to change it"
         leaf:
           id: edit-roles-from-person.stale
           outcome: "The form closes with “Esta pessoa não faz mais parte deste ministério. …”, “Este membro não foi encontrado.” or “Você não tem permissão para fazer isso.”, and the page refreshes."
-          coverage: harness
+          coverage: not-compared
+          reason: 'race: the person leaves, or the right to change is lost, while the form is open'
       - when: "Saving fails for another reason"
         leaf:
           id: edit-roles-from-person.failed
           outcome: "The form stays open with “Não foi possível salvar as funções. Tente novamente.”"
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: saving fails for another reason'
       - when: "You cancel"
         leaf:
           id: edit-roles-from-person.cancel

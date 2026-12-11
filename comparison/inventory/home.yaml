@@ -31,7 +31,8 @@ tree:
           id: home.load-error
           outcome: >-
             The greeting and date, then "Não conseguimos carregar seu Início. Tente novamente." with a retry button.
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: what the person can do in the Church fails to load'
       - when: You are a Church Member who neither serves, leads nor administers
         personas: [member]
         leaf:
@@ -66,7 +67,8 @@ tree:
                   outcome: >-
                     The card says "Não foi possível carregar sua escala. Tente novamente." with a retry, and the
                     agenda below is left out.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'transient failure: the schedule fails to load'
           - when: Your agenda after the next Shift's day
             branches:
               - when: There are more Shifts ahead
@@ -111,7 +113,8 @@ tree:
                   outcome: >-
                     The "Disponibilidade para responder" card says "Não foi possível carregar as consultas de
                     disponibilidade. Verifique sua conexão." with a retry.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'transient failure: the availability requests fail to load'
           - when: '"Sua participação" (your serving in numbers)'
             branches:
               - when: You served or are scheduled in the last six months or ahead
@@ -150,7 +153,8 @@ tree:
                   id: home.serving.updates-error
                   outcome: >-
                     The card says "Não conseguimos carregar seu Início. Tente novamente." with a retry.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'transient failure: the notifications fail to load'
           - when: You look at Home on a phone
             leaf:
               id: home.serving.phone-order

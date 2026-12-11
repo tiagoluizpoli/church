@@ -61,7 +61,8 @@ tree:
             leaf:
               id: change-ministry-level-from-person.demote.role-archived-meanwhile
               outcome: "The dialog now asks for Roles with “Um voluntário deste ministério precisa manter pelo menos uma função.”; you tick one and confirm again."
-              coverage: harness
+              coverage: not-compared
+              reason: 'race: the held Role is archived while the dialog is open'
           - when: "It is your own row"
             leaf:
               id: change-ministry-level-from-person.demote.self
@@ -71,14 +72,17 @@ tree:
         leaf:
           id: change-ministry-level-from-person.role-invalid
           outcome: "The dialog stays with “Uma ou mais funções selecionadas não podem ser concedidas neste ministério.”"
-          coverage: harness
+          coverage: not-compared
+          reason: 'race: a newly ticked Role is archived while the dialog is open'
       - when: "Meanwhile the person left the Ministry or the Church, or you lost Administrador access"
         leaf:
           id: change-ministry-level-from-person.stale
           outcome: "The dialog closes with “Esta pessoa não faz mais parte deste ministério. …”, “Este membro não foi encontrado.” or “Você não tem permissão para fazer isso.”, and the page refreshes."
-          coverage: harness
+          coverage: not-compared
+          reason: 'race: the person leaves, or the admin loses access, while the dialog is open'
       - when: "It fails for another reason"
         leaf:
           id: change-ministry-level-from-person.failed
           outcome: "The dialog stays with “Não foi possível alterar o nível no ministério. Tente novamente.”"
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: the change fails for another reason'

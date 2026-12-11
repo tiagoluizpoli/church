@@ -36,7 +36,8 @@ tree:
         leaf:
           id: usual-setup.load-failed
           outcome: "“Não foi possível carregar a configuração padrão.” shows with “Tentar novamente”."
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: the setup fails to load'
       - when: "There are Event templates"
         branches:
           - when: "You look at the list"
@@ -55,7 +56,8 @@ tree:
                 leaf:
                   id: usual-setup.block-load-failed
                   outcome: "“Não foi possível carregar a configuração padrão.” shows with “Tentar novamente”."
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'transient failure: the block or its Sectors and Roles fail to load'
               - when: "The block needs review"
                 leaf:
                   id: usual-setup.block-needs-review
@@ -102,7 +104,8 @@ tree:
                     leaf:
                       id: usual-setup.save-refused
                       outcome: "The reason, or “Não foi possível salvar. Seus dados foram mantidos; tente novamente.”, shows; the form keeps your draft."
-                      coverage: harness
+                      coverage: not-compared
+                      reason: 'race or transient failure: a Sector, Role or the Ministry is archived meanwhile, or saving fails'
               - when: "You press “Cancelar”"
                 leaf:
                   id: usual-setup.cancel

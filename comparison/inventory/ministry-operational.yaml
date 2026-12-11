@@ -39,11 +39,13 @@ tree:
         leaf:
           id: ministry-operational.sectors-failed
           outcome: "“Não foi possível carregar os setores.” shows with “Tentar novamente”; the Funções panel still works."
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: the Sectors fail to load'
       - when: "The Roles cannot be loaded"
         leaf:
           id: ministry-operational.roles-failed
           outcome: "“Não foi possível carregar as funções.” shows with “Tentar novamente”; the Setores panel still works."
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: the Roles fail to load'
 notes:
   - "tests/ministries/ministry-tabs-narrow.spec.ts opens this tab but only checks the tab bar, so it is not counted here."

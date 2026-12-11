@@ -18,7 +18,8 @@ tree:
     leaf:
       id: invite-to-church.options-failed
       outcome: "“Não foi possível carregar ministérios ou funções.” shows with “Tentar novamente” in place of the Ministry and Roles."
-      coverage: harness
+      coverage: not-compared
+      reason: 'transient failure: the Ministries fail to load'
   - when: "You type an e-mail that is not a valid address and send"
     personas: [church-owner, church-admin, ministry-admin, leader]
     leaf:
@@ -151,18 +152,21 @@ tree:
         leaf:
           id: invite-to-church.ministry.role-archived
           outcome: "The form stays open with “Uma ou mais funções não pertencem a este ministério.”"
-          coverage: harness
+          coverage: not-compared
+          reason: 'race: a ticked Role is archived while the form is open'
       - when: "The Ministry was archived while the form was open"
         leaf:
           id: invite-to-church.ministry.ministry-gone
           outcome: "The form stays open with “Ministério não encontrado.”"
-          coverage: harness
+          coverage: not-compared
+          reason: 'race: the Ministry is archived while the form is open'
   - when: "Sending fails for any other reason"
     personas: [church-owner, church-admin, ministry-admin, leader]
     leaf:
       id: invite-to-church.failed
       outcome: "The form stays open with everything filled in and “Não foi possível enviar o convite. Tente novamente.”"
-      coverage: harness
+      coverage: not-compared
+      reason: 'transient failure: sending fails for another reason'
 notes:
   - "The server also refuses a leader inviting someone as leader (“Líderes de ministério não podem convidar alguém como líder.”), but the leader's form never offers that choice, so it is left out."
   - "Cross-Church probes (tests/identity/cross-tenant-invitation-isolation.spec.ts) only call the server directly; no screen path reaches another Church's Ministry, so no leaf cites them."

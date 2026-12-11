@@ -170,24 +170,28 @@ tree:
                 leaf:
                   id: export-schedule.file.share.failed
                   outcome: A message says the Schedule could not be shared; Exportar stays open.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'transient failure: the share sheet fails'
       - when: Something goes wrong
         branches:
           - when: You are offline
             leaf:
               id: export-schedule.offline
               outcome: '"Sem conexão: não há prévia nem exportação." No preview and "Baixar" stays off.'
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: the device is offline'
           - when: The preview cannot be made
             leaf:
               id: export-schedule.preview-failed
               outcome: The preview says "Não foi possível gerar a prévia. Tente novamente."
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: the preview fails to render'
           - when: The files cannot be prepared or saved
             leaf:
               id: export-schedule.download-failed
               outcome: A message under the summary says the Schedule could not be downloaded; nothing is saved.
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: the files fail to prepare or save'
 notes:
   - Exportar lives only on the Schedule board (assign route); who cannot open that board is listed under assign-volunteers, so refused personas are not repeated here.
   - The server refuses an export for a Ministry with no Schedule in the Cycle ("EXPORT_SCHEDULE_NOT_FOUND"); I found no screen path that reaches it, since the board itself needs the Schedule. Confirm whether a leaf is wanted.

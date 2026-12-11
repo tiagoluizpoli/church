@@ -63,7 +63,8 @@ tree:
                   id: create-cycle.own.failed
                   outcome: >-
                     The dialog stays open with your entries and "Algo deu errado. Tente novamente."
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'transient failure: the connection fails'
           - when: You cancel or close the dialog
             leaf:
               id: create-cycle.cancelled

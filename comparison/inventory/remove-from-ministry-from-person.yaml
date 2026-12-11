@@ -54,9 +54,11 @@ tree:
         leaf:
           id: remove-from-ministry-from-person.stale
           outcome: "The dialog closes with “Esta pessoa não faz mais parte deste ministério. …”, “Este membro não foi encontrado.” or “Você não tem permissão para fazer isso.”, and the page refreshes."
-          coverage: harness
+          coverage: not-compared
+          reason: 'race: the person leaves, or the right is lost, while the dialog is open'
       - when: "It fails for another reason"
         leaf:
           id: remove-from-ministry-from-person.failed
           outcome: "The dialog stays with “Não foi possível remover do ministério. Tente novamente.”"
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: removing fails for another reason'

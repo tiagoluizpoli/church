@@ -34,7 +34,8 @@ tree:
             leaf:
               id: notifications.bell.load-error
               outcome: '"Não foi possível carregar as suas notificações." with "Tentar novamente".'
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: the unread list fails to load'
           - when: Some are unread
             branches:
               - when: You only look
@@ -127,7 +128,8 @@ tree:
             leaf:
               id: notifications.page.load-error
               outcome: '"Não foi possível carregar as suas notificações." with a retry button.'
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: the page fails to load'
           - when: You have no notifications at all
             leaf:
               id: notifications.page.empty

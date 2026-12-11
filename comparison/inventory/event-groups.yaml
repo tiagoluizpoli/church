@@ -20,7 +20,8 @@ tree:
         leaf:
           id: event-groups.load-failed
           outcome: "“Não foi possível carregar os grupos.” shows."
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: the groups fail to load'
       - when: "You came from a Schedule's export"
         leaf:
           id: event-groups.back-to-export
@@ -83,7 +84,8 @@ tree:
         leaf:
           id: event-groups.save-failed
           outcome: "“Não foi possível salvar os grupos. Tente novamente.” shows; your edits stay."
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: saving fails'
       - when: "You try to leave with unsaved changes (another tab, the back link, or browser Back)"
         branches:
           - when: "You choose “Continuar editando”"

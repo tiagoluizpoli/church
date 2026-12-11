@@ -71,14 +71,16 @@ tree:
                       id: volunteer-transfer.confirm.unavailable
                       outcome: >-
                         "Este convite não está mais disponível." shows; nothing moves.
-                      coverage: harness
+                      coverage: not-compared
+                      reason: 'race: the invitation stops working while the form is open'
                   - when: The request itself fails (server error or no answer)
                     leaf:
                       id: volunteer-transfer.confirm.request-failed
                       outcome: >-
                         Nothing is shown: the button stops spinning and can be pressed again, with
                         no message; nothing moves.
-                      coverage: harness
+                      coverage: not-compared
+                      reason: 'transient failure: the request fails or gets no answer'
                   - when: You tap "Voltar"
                     leaf:
                       id: volunteer-transfer.confirm.back

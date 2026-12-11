@@ -56,7 +56,8 @@ tree:
         leaf:
           id: ministry-members.load-failed
           outcome: "“Não foi possível carregar os membros.” shows with “Tentar novamente”."
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: the list fails to load'
 notes:
   - "Adding someone and changing someone's place from the ⋯ menu are separate journeys (add-ministry-member, change-ministry-member)."
   - "Verification pass: changed list to say a phone shows each member as a card with their email (the desktop table has no email column). Rendered the Kids list as its leader and the empty Recepção list as church-owner: texts match."

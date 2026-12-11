@@ -108,7 +108,8 @@ tree:
                 leaf:
                   id: resolve-swap-request.mark.failed
                   outcome: '"Não foi possível salvar. Tente de novo." The mark stays as it was.'
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'transient failure: saving the mark fails'
           - when: You keep the Volunteer on ("Manter <name>"), with or without a message
             branches:
               - when: You let the Undo window end
@@ -130,7 +131,8 @@ tree:
                 leaf:
                   id: resolve-swap-request.keep.failed
                   outcome: '"Não foi possível salvar sua resposta. Tente de novo." The request stays open.'
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'transient failure: saving the answer fails'
           - when: You swap the Volunteer out ("Trocar <name>")
             branches:
               - when: You choose who comes in (the rail's "Escolher" or the spot's picker) and press "Confirmar troca"
@@ -167,17 +169,20 @@ tree:
                 leaf:
                   id: resolve-swap-request.cover.undo-refused
                   outcome: '"Não deu para desfazer: o tempo acabou ou a escala mudou. Nada foi alterado."'
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'race: the undo window ends, or the Schedule changes, before Desfazer lands'
               - when: The swap fails for another reason
                 leaf:
                   id: resolve-swap-request.cover.failed
                   outcome: '"Não foi possível fazer a troca. Tente de novo." The request stays open.'
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'transient failure: the swap fails for another reason'
           - when: Someone else closes it while you have it open (another leader resolves it, or the Volunteer withdraws)
             leaf:
               id: resolve-swap-request.open.closed-meanwhile
               outcome: Your keep, swap or mark is refused and the balloon shows what happened instead, read-only.
-              coverage: harness
+              coverage: not-compared
+              reason: 'race: another leader or the Volunteer closes the request while it is open'
       - when: Instead of answering the request, you change the spot on the board
         branches:
           - when: You remove the Volunteer or move them to another spot

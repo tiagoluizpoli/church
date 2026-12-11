@@ -9,12 +9,21 @@ names the eight personas and their dev-seed users; `inventory/REVIEW.md` is gene
 for the owner's review.
 
 Each journey file has `journey` (= file name), `title`, `area`, `summary`, `routes`,
-optional `notes`, and `tree`: a list of branches. A branch has `when` (plain words),
-optional `personas` (keys from `personas.yaml`) and exactly one of `branches` (more
-branches) or `leaf`. A leaf has `id` (`<journey>.<kebab>[.<kebab>…]`, unique; the
-behaviour log refers to it as `journey:<id>`), `outcome` and `coverage`: either
-`harness` or `{spec, test}`, where `spec` is relative to `apps/web` and `test` is the
-full Playwright title (describe titles joined by ` › `).
+optional `notes`, optional `approved` (`YYYY-MM-DD`, the day the owner approved its tree;
+REVIEW.md ticks its box), and `tree`: a list of branches. A branch has `when` (plain
+words), optional `personas` (keys from `personas.yaml`) and exactly one of `branches`
+(more branches) or `leaf`. A leaf has `id` (`<journey>.<kebab>[.<kebab>…]`, unique; the
+behaviour log refers to it as `journey:<id>`), `outcome` and `coverage`: `harness`,
+`not-compared` or `{spec, test}`, where `spec` is relative to `apps/web` and `test` is
+the full Playwright title (describe titles joined by ` › `).
+
+`not-compared` marks a path too hard to reproduce with seeded data and clicks: a
+transient failure ("Algo deu errado", a request that fails or gets no answer,
+reconnecting), throttling ("Tentativas demais"), or a race (another tab or admin acted
+first, something changed or expired while a page or dialog was open, a double tap). It
+stays in the inventory, needs a one-line `reason`, counts as covered for the coverage
+check (#1564) and is not run by the journeys lane. Only a `harness` leaf is moved there,
+never one an E2E test covers; when unsure, it stays `harness`.
 
 ```sh
 bun comparison/src/inventory.ts           # check ids, personas, E2E tests; print counts

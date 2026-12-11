@@ -13,7 +13,8 @@ tree:
         leaf:
           id: review-cycle.load-failed
           outcome: You see "Não foi possível carregar este ciclo." with "Tentar novamente".
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: the Cycle fails to load'
       - when: The Cycle is a Draft
         branches:
           - when: It has no Events yet

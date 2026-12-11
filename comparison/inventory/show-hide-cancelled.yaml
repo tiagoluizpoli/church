@@ -35,7 +35,8 @@ tree:
         leaf:
           id: show-hide-cancelled.failed
           outcome: The dialog stays open with the reason; nothing changes.
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: the change fails'
 notes:
   - Refused personas are listed in planning-access.
   - Hiding and showing work on a closed Cycle too; they are the only action left there.

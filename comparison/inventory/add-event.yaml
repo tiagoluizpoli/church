@@ -61,7 +61,8 @@ tree:
                   outcome: >-
                     "Esta mudança não é permitida no estado atual." The page reloads and shows "Não é
                     possível adicionar eventos a um ciclo passado."
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'race: the Cycle closes while the form is open'
           - when: The title or a time block's label is blank
             leaf:
               id: add-event.invalid.blank
@@ -96,7 +97,8 @@ tree:
                 The message shows beside the field it concerns (e.g. "O local precisa ser um dos endereços
                 desta igreja.") or for the whole form ("Algo deu errado. Tente novamente."). Everything you
                 typed is kept.
-              coverage: harness
+              coverage: not-compared
+              reason: 'race or transient failure: the place stops being a Church address, or the connection fails'
 notes:
   - Refused personas and a foreign Cycle id are listed in planning-access.
   - >-

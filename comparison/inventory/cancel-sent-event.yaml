@@ -21,7 +21,8 @@ tree:
             leaf:
               id: cancel-sent-event.event.impact-failed
               outcome: The dialog shows the reason and nothing can be confirmed.
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: the cancellation impact fails to load or is refused'
           - when: >-
               The dialog shows the dates, how many published Volunteers will be told and in how many
               Ministries, how many open Swap requests close, and "O cancelamento não pode ser desfeito."
@@ -67,7 +68,8 @@ tree:
                     Nothing is cancelled. The refusal refreshes the review, the Event no longer offers
                     "Cancelar evento" and the dialog closes on its own, so "Só é possível cancelar antes do
                     início." never shows; the Event stays "Agendado".
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'race: the Event starts while the dialog is open'
               - when: Another admin cancelled the Event before you confirm
                 leaf:
                   id: cancel-sent-event.event.cancelled-meanwhile
@@ -75,7 +77,8 @@ tree:
                     "Esta mudança não é permitida no estado atual." shows above the old impact and
                     "Cancelar evento" stays enabled. Nothing more happens; after closing, the review still
                     shows the Event as "Agendado" until the page is reloaded.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'race: another admin cancels the Event while the dialog is open'
               - when: You choose "Manter evento"
                 leaf:
                   id: cancel-sent-event.event.kept

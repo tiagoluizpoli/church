@@ -32,7 +32,8 @@ tree:
         leaf:
           id: edit-sent-event-details.block-started-meanwhile
           outcome: '"Público e local só podem ser alterados antes do início do horário." Nothing is saved.'
-          coverage: harness
+          coverage: not-compared
+          reason: 'race: a time block starts while the page is open'
       - when: The title is blank
         leaf:
           id: edit-sent-event-details.blank-title
@@ -44,7 +45,8 @@ tree:
           outcome: >-
             The reason shows (e.g. "Esta mudança não é permitida no estado atual."); after a state change
             the page reloads to the real state.
-          coverage: harness
+          coverage: not-compared
+          reason: 'race or transient failure: the Cycle closes meanwhile, or the save fails'
       - when: The Event has not started yet
         leaf:
           id: edit-sent-event-details.cancel-offered

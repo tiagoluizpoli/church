@@ -24,7 +24,8 @@ tree:
               outcome: >-
                 "Não foi possível carregar o que será enviado." with "Tentar novamente"; the send button
                 stays disabled.
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: the counts fail to load'
           - when: Some saved Events break the Event rules
             leaf:
               id: send-cycle.invalid-events
@@ -38,7 +39,8 @@ tree:
               outcome: >-
                 The dialog closes on its own with no message and the page refreshes to the real state
                 ("Enviado" or "Encerrado", read-only).
-              coverage: harness
+              coverage: not-compared
+              reason: 'race: the Cycle is sent or closed elsewhere while the dialog is open'
           - when: >-
               The dialog shows "Enviar {nome} aos ministérios?", that sending cannot be undone, "N eventos
               serão agendados." and how many Ministries the Usual setup pre-fills

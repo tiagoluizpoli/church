@@ -1,6 +1,7 @@
 journey: open-app-entry
 title: Open the app
 area: access
+approved: 2026-12-11
 summary: >-
   Someone opens the site address, the app or a saved link and is taken where they belong given
   whether they are signed in and how many Churches they belong to.

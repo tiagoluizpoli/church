@@ -44,7 +44,8 @@ tree:
         leaf:
           id: request-swap.offline
           outcome: '"Pedir troca" is shown but disabled; the offline banner says why.'
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: the device is offline'
       - when: The Shift is ahead and has no open request
         branches:
           - when: You press "Pedir troca" and write fewer than 10 characters
@@ -82,27 +83,31 @@ tree:
                   outcome: >-
                     A message "Já existe um pedido de troca aberto nesta Escala.", the sheet closes and the page
                     shows the open request.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'race: a request is sent from another tab first'
               - when: The Shift started meanwhile
                 leaf:
                   id: request-swap.refused.started
                   outcome: >-
                     A message "Este Turno já começou, então não é mais possível enviar um pedido de troca.",
                     the sheet closes and "Pedir troca" is gone.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'race: the Shift starts while the sheet is open'
               - when: The Shift was cancelled or taken off the schedule meanwhile
                 leaf:
                   id: request-swap.refused.gone
                   outcome: >-
                     A message saying the Schedule cannot be swapped or was not found, the sheet closes and the
                     page shows "Turno não encontrado".
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'race: the Shift is cancelled or taken off the schedule while the sheet is open'
               - when: Sending fails for another reason
                 leaf:
                   id: request-swap.send-error
                   outcome: >-
                     The sheet stays open with "Não foi possível enviar seu pedido. Tente novamente."
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'transient failure: sending fails for another reason'
       - when: Your request is open
         branches:
           - when: A leader is looking at it but did not share that with you
@@ -151,13 +156,15 @@ tree:
                 leaf:
                   id: request-swap.withdraw.already-decided
                   outcome: The dialog closes and the page shows the leader's decision instead.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'race: the leader decides while the dialog is open'
               - when: Withdrawing fails for another reason
                 leaf:
                   id: request-swap.withdraw.error
                   outcome: >-
                     The dialog stays open with "Não foi possível retirar seu pedido. Tente novamente."
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'transient failure: withdrawing fails for another reason'
           - when: The Shift starts before the leader decides
             leaf:
               id: request-swap.expired

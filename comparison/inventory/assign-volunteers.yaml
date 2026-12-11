@@ -250,33 +250,38 @@ tree:
                     A message says the person could not be placed because "Este Turno já tem
                     todas as pessoas necessárias. Aumente as pessoas necessárias antes de
                     escalar."; a "Não salvo" chip offers "Tentar novamente" or dismiss.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'race: the Role fills up while the board is open'
               - when: The Shift started in the meantime
                 leaf:
                   id: assign-volunteers.add.refused-started
                   outcome: >-
                     The message says "Este Turno já começou e não pode mais ser alterado.",
                     with the "Não salvo" chip.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'race: the Shift starts while the board is open'
               - when: The Event or Time block was cancelled in the meantime
                 leaf:
                   id: assign-volunteers.add.refused-cancelled
                   outcome: >-
                     The message says the Event (or Time block) was cancelled and nobody can
                     be placed there, with the "Não salvo" chip.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'race: the Event or time block is cancelled while the board is open'
               - when: The person was placed elsewhere at the same time, or lost the Role or left the Ministry
                 leaf:
                   id: assign-volunteers.add.refused-conflict
                   outcome: >-
                     The message says "Isso deixaria um voluntário em dois turnos ao mesmo
                     tempo ou quebraria uma regra obrigatória.", with the "Não salvo" chip.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'race: the person is placed elsewhere or loses the Role while the board is open'
           - when: The connection fails while saving
             leaf:
               id: assign-volunteers.add.network-failed
               outcome: The message says "Atribuição falhou" and the "Não salvo" chip offers "Tentar novamente".
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: the connection fails while saving'
       - when: You change someone already placed, before their Shift starts
         branches:
           - when: You open their chip and pick someone else
@@ -320,7 +325,8 @@ tree:
                   outcome: >-
                     A message says "Não foi possível remover <Nome>: Este Turno já começou e
                     não pode mais ser alterado."
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'race: the Shift starts before the removal is confirmed'
       - when: You press "Sugerir escalas"
         branches:
           - when: You have not asked for availability yet
@@ -337,7 +343,8 @@ tree:
             leaf:
               id: assign-volunteers.suggest.error
               outcome: A message says "Não foi possível criar a sugestão. Tente novamente." and the board refreshes.
-              coverage: harness
+              coverage: not-compared
+              reason: 'race or transient failure: the Schedule changes in another tab, or the suggestion fails'
           - when: There is nothing to suggest
             branches:
               - when: Every place is already filled
@@ -401,14 +408,16 @@ tree:
                   outcome: >-
                     Nothing is added; the review says the suggestion is out of date and
                     offers "Revisar nova sugestão", which keeps the picks you left out.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'race: the board changes after the suggestion is made'
               - when: The answer is lost while applying
                 leaf:
                   id: assign-volunteers.suggest.unknown
                   outcome: >-
                     The review says it could not confirm whether the suggestion was applied
                     and offers "Tentar de novo"; trying again never adds anything twice.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'transient failure: the answer is lost while applying'
 notes:
   - >-
     Moving, removing or reassigning an Assignment that has an open Swap request covers that

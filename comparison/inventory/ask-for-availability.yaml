@@ -37,7 +37,8 @@ tree:
             leaf:
               id: ask-for-availability.ask.preview-failed
               outcome: "The button stays off and a message says “Não foi possível carregar a prévia do pedido. Tente novamente.” with a retry button."
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: the preview of the ask fails to load'
           - when: "The Ministry serves no time block (no Shift to ask about)"
             leaf:
               id: ask-for-availability.ask.nothing-served
@@ -81,7 +82,8 @@ tree:
                 leaf:
                   id: ask-for-availability.ask.refused
                   outcome: "The ask is refused with a message in the dialog (flagged time blocks listed as links), and the page refreshes to the current state."
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'race: the Schedule or its Shifts change while the dialog is open'
       - when: "Following the answers on Montar escala"
         branches:
           - when: "Availability has not been asked yet"
@@ -107,7 +109,8 @@ tree:
             leaf:
               id: ask-for-availability.deadline.failed
               outcome: "The panel says “Não foi possível salvar o prazo. Tente novamente.”"
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: saving the deadline fails'
           - when: "The Schedule is published or the Cycle has ended"
             leaf:
               id: ask-for-availability.deadline.read-only
@@ -141,7 +144,8 @@ tree:
             leaf:
               id: ask-for-availability.remind.failed
               outcome: "A message says “Não foi possível enviar os lembretes. Tente novamente.”"
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: sending the reminders fails'
 notes:
   - "After asking, the Schedule page no longer shows answers or the deadline: both live on Montar escala (Respostas meter and Ver respostas)."
   - "If everyone asked later leaves the Ministry, the meter says “ninguém consultado” and Ver respostas / Lembrar disappear; not listed as its own leaf."

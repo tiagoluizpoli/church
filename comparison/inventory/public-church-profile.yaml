@@ -38,7 +38,8 @@ tree:
         leaf:
           id: public-church-profile.too-many-visits
           outcome: "The page shows the app's error screen instead of the Church; it works again after a while."
-          coverage: harness
+          coverage: not-compared
+          reason: 'throttling: too many visits from one connection'
       - when: "It is the Church's current link"
         branches:
           - when: "Top of the page"

@@ -88,14 +88,16 @@ tree:
             leaf:
               id: send-schedule-updates.nothing-to-send
               outcome: A message says "Não há alterações de escala pendentes de envio."
-              coverage: harness
+              coverage: not-compared
+              reason: 'race: the updates are sent from another tab, or undone, meanwhile'
           - when: The connection fails
             leaf:
               id: send-schedule-updates.failed
               outcome: >-
                 A message says "Não foi possível enviar as atualizações da escala."; the
                 button stays so you can try again.
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: the connection fails'
 notes:
   - >-
     There is no confirmation step before sending, and the button is disabled while a board

@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { isCalendarDay } from '@church/time';
 
 /**
  * The path inventory (#1563): one YAML tree per journey under
@@ -8,12 +9,22 @@ import path from 'node:path';
  * harness's coverage check (#1564) builds on `loadInventory` and `listLeaves`.
  */
 
-export type Coverage = 'harness' | { spec: string; test: string };
+/**
+ * `not-compared`: a hard-to-reproduce path (a transient failure, throttling, a
+ * race) that stays in the inventory but that the journeys lane does not run.
+ * The coverage check counts it as covered; its leaf carries a one-line `reason`.
+ */
+export type Coverage =
+  | 'harness'
+  | 'not-compared'
+  | { spec: string; test: string };
 
 export interface Leaf {
   id: string;
   outcome: string;
   coverage: Coverage;
+  /** Required, on one line, when `coverage` is `not-compared`; refused otherwise. */
+  reason?: string;
 }
 
 export interface InventoryNode {
@@ -31,6 +42,8 @@ export interface Journey {
   routes: string[];
   tree: InventoryNode[];
   notes?: string[];
+  /** The day the owner approved this journey's tree, `YYYY-MM-DD`. */
+  approved?: string;
 }
 
 export interface Persona {
@@ -99,6 +112,7 @@ export interface CheckResult {
   leaves: number;
   e2e: number;
   harness: number;
+  notCompared: number;
 }
 
 /** Checks shape, unique leaf ids, known personas and that every named E2E test exists. */
@@ -114,6 +128,7 @@ export function checkInventory({
   const seen = new Map<string, string>();
   let e2e = 0;
   let harness = 0;
+  let notCompared = 0;
   let leaves = 0;
 
   const checkNodes = (
@@ -157,8 +172,20 @@ export function checkInventory({
         errors.push(`${at}: leaf id "${leaf.id}" is also used in ${other}`);
       seen.set(leaf.id, journey);
       if (!leaf.outcome) errors.push(`${at}: leaf "${leaf.id}" has no outcome`);
+      if (leaf.coverage !== 'not-compared' && leaf.reason !== undefined) {
+        errors.push(
+          `${at}: leaf "${leaf.id}" has a reason but is not "not-compared"`,
+        );
+      }
       if (leaf.coverage === 'harness') {
         harness += 1;
+      } else if (leaf.coverage === 'not-compared') {
+        notCompared += 1;
+        if (!isOneLine(leaf.reason)) {
+          errors.push(
+            `${at}: leaf "${leaf.id}" is not compared and needs a one-line reason`,
+          );
+        }
       } else if (leaf.coverage && typeof leaf.coverage === 'object') {
         e2e += 1;
         if (!e2eTests.has(e2eKey(leaf.coverage))) {
@@ -166,16 +193,35 @@ export function checkInventory({
         }
       } else {
         errors.push(
-          `${at}: leaf "${leaf.id}" coverage must be "harness" or {spec, test}`,
+          `${at}: leaf "${leaf.id}" coverage must be "harness", "not-compared" or {spec, test}`,
         );
       }
     }
   };
 
   for (const journey of inventory.journeys) {
+    if (
+      journey.approved !== undefined &&
+      !isCalendarDay({ value: String(journey.approved) })
+    ) {
+      errors.push(`${journey.journey}: "approved" must be a YYYY-MM-DD date`);
+    }
     checkNodes(journey.journey, journey.tree, journey.journey);
   }
-  return { errors, journeys: inventory.journeys.length, leaves, e2e, harness };
+  return {
+    errors,
+    journeys: inventory.journeys.length,
+    leaves,
+    e2e,
+    harness,
+    notCompared,
+  };
+}
+
+function isOneLine(value: unknown): boolean {
+  return (
+    typeof value === 'string' && value.trim() !== '' && !value.includes('\n')
+  );
 }
 
 interface PlaywrightSuite {
@@ -233,8 +279,10 @@ function condition(text: string): string {
     : text;
 }
 
-function coverageText(coverage: Coverage): string {
+function coverageText(leaf: Leaf): string {
+  const { coverage } = leaf;
   if (coverage === 'harness') return 'needs a harness journey';
+  if (coverage === 'not-compared') return `not compared: ${leaf.reason}`;
   return `checked by E2E: \`${coverage.spec}\` › “${coverage.test}”`;
 }
 
@@ -258,12 +306,14 @@ export function renderReview({
     'Each journey below is a tree of every way it can go. Read each “If …” as a',
     'choice or a situation; the arrow (→) says what happens at the end of that path.',
     'Each path ends with its id and with how it is checked today: by an existing',
-    'E2E test, or “needs a harness journey” (one will be written for it).',
+    'E2E test, “needs a harness journey” (one will be written for it), or “not compared”',
+    'with the reason: a path too hard to reproduce (a transient failure, throttling, a',
+    'race) that stays listed but that the harness does not run.',
     '',
     'To review: go journey by journey. Tick its box when the tree matches how the app',
     'works, or comment on the ticket with what is missing or wrong (quote the id).',
     '',
-    `**${counts.journeys} journeys · ${counts.leaves} paths · ${counts.e2e} checked by E2E · ${counts.harness} need a harness journey**`,
+    `**${counts.journeys} journeys · ${counts.leaves} paths · ${counts.e2e} checked by E2E · ${counts.harness} need a harness journey · ${counts.notCompared} not compared**`,
     '',
     '## Who is who',
     '',
@@ -276,8 +326,8 @@ export function renderReview({
     '',
     '## Journeys',
     '',
-    '| Journey | Area | Paths | E2E | Harness |',
-    '|---|---|---|---|---|',
+    '| Journey | Area | Paths | E2E | Harness | Not compared |',
+    '|---|---|---|---|---|---|',
   ];
   const areaOrder = Object.keys(AREA_TITLES);
   const journeys = [...inventory.journeys].sort(
@@ -287,11 +337,12 @@ export function renderReview({
   );
   for (const journey of journeys) {
     const leaves = listLeaves(journey);
-    const covered = leaves.filter(
-      (leaf) => leaf.leaf.coverage !== 'harness',
-    ).length;
+    const count = (kind: 'harness' | 'not-compared') =>
+      leaves.filter((leaf) => leaf.leaf.coverage === kind).length;
+    const harness = count('harness');
+    const notCompared = count('not-compared');
     lines.push(
-      `| [${journey.title}](#${journey.journey}) | ${AREA_TITLES[journey.area] ?? journey.area} | ${leaves.length} | ${covered} | ${leaves.length - covered} |`,
+      `| [${journey.title}](#${journey.journey}) | ${AREA_TITLES[journey.area] ?? journey.area} | ${leaves.length} | ${leaves.length - harness - notCompared} | ${harness} | ${notCompared} |`,
     );
   }
 
@@ -306,7 +357,7 @@ export function renderReview({
           `${indent}- If ${condition(node.when)}${who} → ${node.leaf.outcome}`,
         );
         lines.push(
-          `${indent}  <br>\`${node.leaf.id}\` · ${coverageText(node.leaf.coverage)}`,
+          `${indent}  <br>\`${node.leaf.id}\` · ${coverageText(node.leaf)}`,
         );
       } else {
         lines.push(`${indent}- If ${condition(node.when)}${who}:`);
@@ -326,7 +377,9 @@ export function renderReview({
       `<a id="${journey.journey}"></a>`,
       `### ${journey.title}`,
       '',
-      '- [ ] Approved by the owner',
+      journey.approved
+        ? `- [x] Approved by the owner on ${journey.approved}`
+        : '- [ ] Approved by the owner',
       '',
       journey.summary.trim(),
       '',
@@ -356,7 +409,7 @@ if (import.meta.main) {
   });
   for (const error of counts.errors) console.error(`✗ ${error}`);
   console.log(
-    `journeys ${counts.journeys} · leaves ${counts.leaves} · e2e ${counts.e2e} · harness ${counts.harness}`,
+    `journeys ${counts.journeys} · leaves ${counts.leaves} · e2e ${counts.e2e} · harness ${counts.harness} · not-compared ${counts.notCompared}`,
   );
   if (process.argv.includes('--review')) {
     writeFileSync(

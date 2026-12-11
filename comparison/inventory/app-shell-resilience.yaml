@@ -65,7 +65,8 @@ tree:
             A full screen says "Sem conexão com o servidor, reconectando…" and "Vamos levar você à sua
             página assim que o servidor voltar.", then opens the page you asked for when the server
             answers.
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: the server cannot be reached while the app opens'
   - when: The server answers with an error while a page loads its data (not an outage)
     leaf:
       id: app-shell-resilience.request-failed.toast
@@ -74,7 +75,8 @@ tree:
         novamente." with "Código de referência: {código}" for an unexpected server error, and
         "Tentar novamente", which loads every failed part again. Pages that show their own error
         (and "not found" or conflict answers) show no toast.
-      coverage: harness
+      coverage: not-compared
+      reason: 'transient failure: the server answers with an error while a page loads'
   - when: Your session ends while you use the app (signed out on another tab, password changed elsewhere)
     personas: [church-owner, church-admin, ministry-admin, leader, member, volunteer, no-church]
     leaf:
@@ -82,7 +84,8 @@ tree:
       outcome: >-
         The next thing the page loads sends you to the sign-in page, which remembers the page and
         brings you back to it after you sign in.
-      coverage: harness
+      coverage: not-compared
+      reason: 'race: the session ends from another tab or device while the app is open'
   - when: Your device goes offline while My schedule is open
     personas: [volunteer, leader]
     leaf:
@@ -99,7 +102,8 @@ tree:
         leaf:
           id: app-shell-resilience.crash.new-version
           outcome: The page reloads once by itself to get the new version.
-          coverage: harness
+          coverage: not-compared
+          reason: 'race: a new version is deployed while the app is open'
       - when: Anything else goes wrong
         leaf:
           id: app-shell-resilience.crash.error-panel
@@ -107,7 +111,8 @@ tree:
             "Algo deu errado nesta página" shows (inside the app when only the page broke, full screen
             when the app frame broke) with a reference code when the team was told, "Tentar de novo"
             and "Ir para o início".
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: a screen breaks unexpectedly'
 notes:
   - >-
     Many more boot-shell tests exist (each page, language and screen size, each saved look); one per

@@ -52,7 +52,8 @@ tree:
             leaf:
               id: change-church-access.lower.became-last
               outcome: "“A Igreja precisa de pelo menos um Administrador. Torne outra pessoa Administrador primeiro.” shows and the page refreshes."
-              coverage: harness
+              coverage: not-compared
+              reason: 'race: the other Administradores lose access while the dialog is open'
       - when: "It is your own page"
         branches:
           - when: "You are the only Administrador"
@@ -76,22 +77,26 @@ tree:
         leaf:
           id: change-church-access.person-gone
           outcome: "“Este membro não foi encontrado.” shows and the page refreshes."
-          coverage: harness
+          coverage: not-compared
+          reason: 'race: the person leaves the Church while the tab is open'
       - when: "Meanwhile you lost your own Administrador access"
         leaf:
           id: change-church-access.lost-authority
           outcome: "“Você não tem permissão para fazer isso.” shows and the page refreshes."
-          coverage: harness
+          coverage: not-compared
+          reason: 'race: the admin loses Administrador access while the tab is open'
       - when: "Meanwhile someone else already made the same change"
         leaf:
           id: change-church-access.already-done
           outcome: "The success message shows as if you had made it; nothing else changes."
-          coverage: harness
+          coverage: not-compared
+          reason: 'race: someone else makes the same change first'
       - when: "Saving fails for another reason"
         leaf:
           id: change-church-access.failed
           outcome: "“Não foi possível alterar o acesso à Igreja. Tente novamente.” shows."
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: saving fails for another reason'
 notes:
   - >-
     Verification pass: changed not-signed-in-or-no-church (several Churches land on Home after

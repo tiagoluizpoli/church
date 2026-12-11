@@ -38,7 +38,8 @@ tree:
               id: my-schedule.list.load-error
               outcome: >-
                 "Não foi possível carregar sua escala. Tente novamente." with a "Tentar novamente" button.
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: the list fails to load with nothing stored on the device'
           - when: You have no upcoming Assignment and no Ministry of yours has a published Schedule
             leaf:
               id: my-schedule.list.empty
@@ -141,7 +142,8 @@ tree:
               id: my-schedule.shift.load-error
               outcome: >-
                 "Não foi possível carregar este turno. Verifique a conexão e tente de novo." with a retry button.
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: the Shift fails to load'
           - when: The Shift is still ahead
             leaf:
               id: my-schedule.shift.upcoming
@@ -177,7 +179,8 @@ tree:
               id: my-schedule.shift.offline
               outcome: >-
                 The stored copy shows with the offline banner; "Pedir troca" is disabled.
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: the device is offline'
       - when: You open a Ministry's full Schedule (/app/my-schedule/<Ministry>/<Cycle>)
         branches:
           - when: You are not in that Ministry, or the Cycle does not exist
@@ -191,7 +194,8 @@ tree:
               id: my-schedule.full.load-error
               outcome: >-
                 "Não foi possível carregar esta escala. Tente novamente em instantes." with a retry button.
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: the Schedule fails to load'
           - when: The Ministry has not published this Cycle's Schedule
             leaf:
               id: my-schedule.full.unpublished

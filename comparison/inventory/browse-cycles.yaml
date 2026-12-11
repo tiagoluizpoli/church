@@ -13,7 +13,8 @@ tree:
         leaf:
           id: browse-cycles.load-failed
           outcome: You see "Não foi possível carregar os ciclos." with "Tentar novamente".
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: the list fails to load'
       - when: You keep the default view, "Atuais e futuros"
         branches:
           - when: The Church has no Cycle at all

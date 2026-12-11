@@ -13,7 +13,8 @@ tree:
         leaf:
           id: template-precedences.load-failed
           outcome: '"Não foi possível carregar as precedências." with a retry.'
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: the precedences fail to load'
       - when: The template has none
         leaf:
           id: template-precedences.empty
@@ -33,7 +34,8 @@ tree:
             leaf:
               id: template-precedences.change-failed
               outcome: '"Não foi possível mudar a precedência." The old answer stays.'
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: the change fails'
 notes:
   - Refused personas are listed in planning-access.
   - The effect of an answer on Apply is in apply-event-templates.

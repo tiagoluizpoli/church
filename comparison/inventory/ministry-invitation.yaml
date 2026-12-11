@@ -1,6 +1,7 @@
 journey: ministry-invitation
 title: Review and accept a Ministry invitation
 area: access
+approved: 2026-12-11
 summary: >-
   Someone with a login reviews a Ministry Invitation addressed to them and accepts or declines it.
   It is either an invitation to one Ministry of a Church they already belong to ("Convite para
@@ -24,14 +25,16 @@ tree:
           outcome: >-
             You see "Tentativas demais" ("Aguarde um instante e tente novamente.") with "Tentar
             novamente".
-          coverage: harness
+          coverage: not-compared
+          reason: 'throttling: too many attempts ("Tentativas demais")'
       - when: The invitation cannot be read for another reason (server error)
         leaf:
           id: ministry-invitation.open-failed
           outcome: >-
             After a few quiet retries you see "Este convite não está disponível", the same as for a
             dead invitation, and the app's "Algo deu errado. Tente novamente." toast.
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: the invitation fails to load (server error)'
       - when: The invitation is not available (cancelled, expired, declined or unknown) and was not addressed to another login
         leaf:
           id: ministry-invitation.unavailable
@@ -97,26 +100,30 @@ tree:
                 leaf:
                   id: ministry-invitation.accept.already-accepted
                   outcome: You land on Home of that Church, as if this tap had worked.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'race: accepted a moment ago in another tab or by a double tap'
               - when: The invitation stopped working meanwhile
                 leaf:
                   id: ministry-invitation.accept.unavailable
                   outcome: >-
                     "Este convite não está disponível" shows and "Aceitar" is disabled.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'race: the invitation stops working while the page is open'
               - when: Something failed for a moment
                 leaf:
                   id: ministry-invitation.accept.retryable
                   outcome: >-
                     "Algo deu errado" shows and "Aceitar" can be tapped again.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'transient failure: accepting fails for a moment ("Algo deu errado")'
               - when: The request itself fails (server error or no answer)
                 leaf:
                   id: ministry-invitation.accept.request-failed
                   outcome: >-
                     Nothing is shown: "Aceitar" stops spinning and can be tapped again, with no
                     message.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'transient failure: the accept request fails or gets no answer'
           - when: You tap "Recusar"
             branches:
               - when: You cancel
@@ -144,20 +151,23 @@ tree:
                   outcome: >-
                     "Este convite foi enviado para outro login" shows on the review; nothing is
                     declined.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'race: the login changes while the page is open'
               - when: The decline request itself fails (server error or no answer)
                 leaf:
                   id: ministry-invitation.decline.request-failed
                   outcome: >-
                     Nothing is shown: the warning stays open and "Sim, recusar" can be tapped again,
                     with no message.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'transient failure: the decline request fails or gets no answer'
               - when: The invitation stopped working meanwhile
                 leaf:
                   id: ministry-invitation.decline.unavailable
                   outcome: >-
                     "Este convite não está disponível" shows on the review.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'race: the invitation stops working while the page is open'
 notes:
   - >-
     ministry-invitation.accept.ministry-only: after a single-Ministry acceptance the app goes to Home

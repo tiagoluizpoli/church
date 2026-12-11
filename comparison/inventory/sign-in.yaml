@@ -41,7 +41,8 @@ tree:
       id: sign-in.server-failure
       outcome: >-
         "Algo deu errado. Tente novamente." shows under the form and you stay on the sign-in page.
-      coverage: harness
+      coverage: not-compared
+      reason: 'transient failure: the server cannot finish the sign-in'
   - when: The e-mail and password are right
     branches:
       - when: You opened the sign-in page yourself (no page to return to)

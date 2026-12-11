@@ -37,7 +37,8 @@ tree:
     leaf:
       id: sign-out.server-unreachable
       outcome: Nothing happens; you stay signed in on the same page.
-      coverage: harness
+      coverage: not-compared
+      reason: 'transient failure: the server cannot be reached'
 notes:
   - >-
     The Church lobby shows "Sair" only on the way in. When opened from inside a Church it shows

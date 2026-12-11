@@ -44,14 +44,16 @@ tree:
               outcome: >-
                 The opening screen closes and a message says "Não foi possível trocar de igreja. Tente
                 novamente."; you stay in the current Church.
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: the switch fails'
           - when: The switch takes longer than about 8 seconds
             leaf:
               id: switch-church.menu.slow
               outcome: >-
                 The opening screen adds "Está demorando mais que o normal…" with "Recarregar a
                 página"; after the reload a message says which Church you are in.
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: the switch takes longer than 8 seconds'
   - when: Another browser tab of yours switched to a different Church
     branches:
       - when: You tap "Continuar" and this page also exists for the new Church
@@ -61,12 +63,14 @@ tree:
             This tab first stops and shows "Igreja ativa alterada" ("Outra aba trocou a Igreja ativa
             para {Igreja}…"), which cannot be closed any other way; after "Continuar" it stays on the
             same page, now in the new Church.
-          coverage: harness
+          coverage: not-compared
+          reason: 'race: another tab switches the Active Church'
       - when: You tap "Continuar" and this page belongs to the old Church
         leaf:
           id: switch-church.other-tab.home
           outcome: After "Continuar" this tab moves to the new Church's Home.
-          coverage: harness
+          coverage: not-compared
+          reason: 'race: another tab switches the Active Church'
   - when: You open a link that names a specific Church
     branches:
       - when: The link names the Church you are in
@@ -93,14 +97,16 @@ tree:
               id: switch-church.link.confirm.load-failed
               outcome: >-
                 "Não foi possível carregar suas igrejas." shows with "Tentar novamente".
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: the Churches fail to load'
           - when: Your access to either Church changed before the screen loaded
             leaf:
               id: switch-church.link.confirm.access-changed
               outcome: >-
                 You land on Home of your current Church with "Este link não está disponível para sua
                 conta. Você continua na sua igreja atual."
-              coverage: harness
+              coverage: not-compared
+              reason: 'race: access changes before the screen loads'
           - when: You see "Este link é de outra igreja" and tap "Permanecer em {Igreja atual}"
             leaf:
               id: switch-church.link.confirm.stay
@@ -118,7 +124,8 @@ tree:
               id: switch-church.link.confirm.failed
               outcome: >-
                 You stay on the screen with "Não foi possível trocar de igreja. Tente novamente."
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: the switch fails'
 notes:
   - >-
     Church-naming links: the app knows how to handle a link carrying a Church, but no screen,

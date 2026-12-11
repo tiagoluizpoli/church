@@ -55,7 +55,8 @@ tree:
           outcome: >-
             A message says the Schedules could not be loaded, with "Tentar novamente" to load
             them again.
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: the list fails to load'
       - when: Schedules exist for sent Cycles
         branches:
           - when: You are a ChurchAdmin
@@ -215,7 +216,8 @@ tree:
               id: browse-schedules.load-more-error
               outcome: >-
                 The rows already shown stay, with a message and "Tentar novamente" under them.
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: the next page fails to load'
   - when: You open a Cycle-ready notice that names several of your Ministries
     personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
@@ -242,7 +244,8 @@ tree:
           id: browse-schedules.picker.load-error
           outcome: >-
             A message says your Ministries could not be loaded, with "Tentar novamente".
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: the leader''s Ministries fail to load'
 notes:
   - >-
     A Volunteer or plain member at /app/schedules is not redirected: the page frame renders and

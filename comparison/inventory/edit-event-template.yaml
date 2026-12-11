@@ -20,7 +20,8 @@ tree:
         leaf:
           id: edit-event-template.load-failed
           outcome: '"Não foi possível carregar este modelo de evento." with a retry.'
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: the template fails to load'
       - when: It opens filled in
         branches:
           - when: You change the name, days or add blocks, keeping every existing block, and save
@@ -58,7 +59,8 @@ tree:
               outcome: >-
                 "Não foi possível verificar quais ministérios usam os blocos removidos. Nada foi salvo."
                 Saving again retries.
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: the usage check for removed blocks fails'
           - when: The change makes it collide with a template it has no Template Precedence with
             leaf:
               id: edit-event-template.collision

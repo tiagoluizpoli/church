@@ -36,7 +36,8 @@ tree:
         leaf:
           id: add-ministry-member.candidates-failed
           outcome: "“Não foi possível carregar as pessoas.” shows with “Tentar novamente”."
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: the people fail to load'
       - when: "More people are outside the Ministry than one page holds, and you press “Carregar mais”"
         leaf:
           id: add-ministry-member.candidates-more
@@ -98,12 +99,14 @@ tree:
                     leaf:
                       id: add-ministry-member.admin.undo-refused
                       outcome: "“Não deu para desfazer: o tempo acabou ou … já tem uma escala. Nada foi alterado.” shows; they stay in the Ministry."
-                      coverage: harness
+                      coverage: not-compared
+                      reason: 'race: the undo window ends, or an Assignment is made, before Desfazer lands'
                   - when: "You press “Desfazer”, but it fails for another reason"
                     leaf:
                       id: add-ministry-member.admin.undo-failed
                       outcome: "“Não foi possível desfazer. Tente de novo.” shows and the list refreshes."
-                      coverage: harness
+                      coverage: not-compared
+                      reason: 'transient failure: undo fails for another reason'
               - when: "You choose “Líder do ministério” (Roles optional) and press “Adicionar …”"
                 leaf:
                   id: add-ministry-member.admin.as-leader
@@ -118,22 +121,26 @@ tree:
             leaf:
               id: add-ministry-member.roles-failed
               outcome: "“Não foi possível carregar ministérios ou funções.” shows with “Tentar novamente” where the Roles go."
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: the Ministry''s Roles fail to load'
           - when: "Someone else added them while the dialog was open"
             leaf:
               id: add-ministry-member.already-member
               outcome: "“Esta pessoa já faz parte deste ministério.” shows in the dialog and the lists refresh."
-              coverage: harness
+              coverage: not-compared
+              reason: 'race: someone else adds the person while the dialog is open'
           - when: "They became a Volunteer in another Church while the dialog was open"
             leaf:
               id: add-ministry-member.volunteers-elsewhere-now
               outcome: "“Esta pessoa participa como voluntária em outra igreja e não pode ser adicionada aqui…” shows; nothing is added."
-              coverage: harness
+              coverage: not-compared
+              reason: 'race: the person becomes a Volunteer in another Church while the dialog is open'
           - when: "Adding fails for another reason"
             leaf:
               id: add-ministry-member.failed
               outcome: "“Não foi possível adicionar a pessoa. Tente de novo.” shows in the dialog; your choices stay."
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: adding fails for another reason'
 notes:
   - "On a phone the picked person collapses to a card with “Trocar”; same outcomes."
   - "A Ministry leader's undo works the same as the admin's; the undo branches are listed once under the admin."

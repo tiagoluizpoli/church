@@ -31,7 +31,8 @@ tree:
         leaf:
           id: browse-ministries.load-failed
           outcome: "“Não foi possível carregar os ministérios.” shows with “Tentar novamente”; trying again reloads the list."
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: the list fails to load'
       - when: "There is no Ministry at all"
         personas: [church-owner, church-admin]
         leaf:
@@ -95,7 +96,8 @@ tree:
             leaf:
               id: browse-ministries.load-more-failed
               outcome: "The shown rows stay, and “Não foi possível carregar os ministérios.” shows with “Tentar novamente” for the next page."
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: the next page fails to load'
       - when: "You open a Ministry with its eye button (“Ver …”)"
         leaf:
           id: browse-ministries.open

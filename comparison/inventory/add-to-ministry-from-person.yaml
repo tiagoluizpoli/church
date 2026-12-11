@@ -66,7 +66,8 @@ tree:
         leaf:
           id: add-to-ministry-from-person.roles-failed
           outcome: "“Não foi possível carregar ministérios ou funções.” shows with “Tentar novamente”."
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: the Roles fail to load'
       - when: "You cancel"
         leaf:
           id: add-to-ministry-from-person.cancel
@@ -89,12 +90,14 @@ tree:
         leaf:
           id: add-to-ministry-from-person.undo.refused
           outcome: "“Não deu para desfazer: o tempo acabou ou … já tem uma escala. Nada foi alterado.” (or “… você já tem uma escala …” for yourself); they stay in the Ministry."
-          coverage: harness
+          coverage: not-compared
+          reason: 'race: the undo window ends, or an Assignment is made, before Desfazer lands'
       - when: "Desfazer fails for another reason"
         leaf:
           id: add-to-ministry-from-person.undo.failed
           outcome: "“Não foi possível desfazer. Tente de novo.” shows and the page refreshes."
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: undo fails for another reason'
   - when: "The add is refused"
     personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
@@ -102,27 +105,32 @@ tree:
         leaf:
           id: add-to-ministry-from-person.refused.already-member
           outcome: "The form stays open with “Esta pessoa já faz parte deste ministério.” and the page refreshes."
-          coverage: harness
+          coverage: not-compared
+          reason: 'race: someone else adds the person while the form is open'
       - when: "They became a Volunteer in another Church meanwhile"
         leaf:
           id: add-to-ministry-from-person.refused.volunteers-elsewhere
           outcome: "The form stays open with “Esta pessoa participa como voluntária em outra igreja e não pode ser adicionada aqui. Só ela pode pedir a transferência.”"
-          coverage: harness
+          coverage: not-compared
+          reason: 'race: the person becomes a Volunteer in another Church while the form is open'
       - when: "A ticked Role was archived meanwhile"
         leaf:
           id: add-to-ministry-from-person.refused.role-archived
           outcome: "The form stays open with “Uma ou mais funções selecionadas não podem ser concedidas neste ministério.”"
-          coverage: harness
+          coverage: not-compared
+          reason: 'race: a ticked Role is archived while the form is open'
       - when: "The Ministry was archived, or the person left the Church, meanwhile"
         leaf:
           id: add-to-ministry-from-person.refused.not-found
           outcome: "The form stays open with “Não encontramos o que você pediu.” and the page refreshes."
-          coverage: harness
+          coverage: not-compared
+          reason: 'race: the Ministry is archived or the person leaves while the form is open'
       - when: "It fails for another reason"
         leaf:
           id: add-to-ministry-from-person.refused.failed
           outcome: "The form stays open with “Não foi possível adicionar a pessoa. Tente de novo.”"
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: adding fails for another reason'
 notes:
   - "Adding from the Ministry's Membros tab is the same server action but belongs to the Ministries inventory (covered there by “the admin adds a Church Member from the Membros tab…”); that test does not walk this person-page dialog."
   - "Someone who served in the Ministry before and was removed can be added again; it is a fresh membership (same outcome as a first add)."

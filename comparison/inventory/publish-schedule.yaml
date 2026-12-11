@@ -69,22 +69,26 @@ tree:
               outcome: >-
                 Nothing is published yet; the dialog stays open and now says how many places
                 are open, and confirming again publishes below full.
-              coverage: harness
+              coverage: not-compared
+              reason: 'race: a place opens while the publish dialog is open'
           - when: The Schedule was published meanwhile, from another tab or by someone else
             leaf:
               id: publish-schedule.published-meanwhile
               outcome: A message says "Esta escala já foi publicada."
-              coverage: harness
+              coverage: not-compared
+              reason: 'race: the Schedule is published from another tab or by someone else'
           - when: The Cycle ended or its state changed meanwhile
             leaf:
               id: publish-schedule.state-changed
               outcome: A message says "Esta mudança não é permitida no estado atual." and nothing is published.
-              coverage: harness
+              coverage: not-compared
+              reason: 'race: the Cycle ends or changes state while the dialog is open'
           - when: The connection fails
             leaf:
               id: publish-schedule.network-failed
               outcome: A message says "Publicação falhou"; you can try again.
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: the connection fails'
   - when: What happens once it is published
     personas: [church-owner, church-admin, ministry-admin, leader]
     branches:

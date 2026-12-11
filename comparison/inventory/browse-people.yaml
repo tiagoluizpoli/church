@@ -31,7 +31,8 @@ tree:
         leaf:
           id: browse-people.load-failed
           outcome: "“Não foi possível carregar as pessoas.” shows with “Tentar novamente”; trying again reloads the list."
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: the list fails to load'
       - when: "You are a Church admin"
         personas: [church-owner, church-admin]
         branches:

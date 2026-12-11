@@ -36,7 +36,8 @@ tree:
               id: answer-availability.list.load-error
               outcome: >-
                 "Não foi possível carregar as consultas de disponibilidade. Verifique sua conexão." with a retry button.
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: the list fails to load'
           - when: No Ministry has asked you (or the requests were withdrawn, or their Cycle is over)
             leaf:
               id: answer-availability.list.empty
@@ -79,7 +80,8 @@ tree:
               id: answer-availability.detail.load-error
               outcome: >-
                 "Não foi possível carregar a disponibilidade. Tente novamente." with a retry button.
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: the request fails to load'
           - when: Its Cycle is already over (reached by an old link)
             leaf:
               id: answer-availability.detail.read-only
@@ -190,12 +192,14 @@ tree:
               outcome: >-
                 "Alguns turnos foram publicados. Revise as alterações restantes e tente novamente."; the
                 Shifts now locked drop out of your marks and the rest stay for you to send again.
-              coverage: harness
+              coverage: not-compared
+              reason: 'race: the Schedule is published while the Volunteer is answering'
           - when: Sending fails for another reason
             leaf:
               id: answer-availability.detail.send-error
               outcome: '"Não foi possível enviar. Suas marcações foram mantidas; tente de novo."'
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: sending fails for another reason'
           - when: You try to leave with switches you have not sent
             branches:
               - when: You choose "Continuar editando"

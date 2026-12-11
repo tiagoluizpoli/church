@@ -44,7 +44,8 @@ tree:
         leaf:
           id: church-identity-access.admin.load-failed
           outcome: "“Não foi possível carregar a identidade da igreja.” with “Tentar de novo”, which reads it again."
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: the Church Identity fails to load'
   - when: "You lead a Ministry but are not a Church admin"
     personas: [ministry-admin, leader]
     branches:

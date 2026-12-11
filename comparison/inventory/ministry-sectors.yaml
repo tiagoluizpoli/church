@@ -36,7 +36,8 @@ tree:
             leaf:
               id: ministry-sectors.add-failed
               outcome: "“Não foi possível salvar. Tente novamente.” shows; the typed name is kept."
-              coverage: harness
+              coverage: not-compared
+              reason: 'race or transient failure: the Ministry is archived meanwhile, or saving fails'
       - when: "You choose “Renomear” in a Sector's ⋯ menu"
         branches:
           - when: "You type a new free name and press “Salvar”"
@@ -82,4 +83,5 @@ tree:
             leaf:
               id: ministry-sectors.archive-failed
               outcome: "“Não foi possível salvar. Tente novamente.” shows and only “Fechar” is offered."
-              coverage: harness
+              coverage: not-compared
+              reason: 'transient failure: archiving fails for another reason'

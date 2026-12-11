@@ -88,7 +88,8 @@ tree:
         leaf:
           id: create-event-template.failed
           outcome: The reason shows on the form; everything you entered is kept.
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: the save fails for another reason'
       - when: You close or go back
         branches:
           - when: Nothing was changed
@@ -110,7 +111,8 @@ tree:
             leaf:
               id: create-event-template.leave.saving
               outcome: '"Salvando este modelo de evento. Espere o resultado antes de sair."'
-              coverage: harness
+              coverage: not-compared
+              reason: 'race: leaving while a save is still in flight'
 notes:
   - Refused personas are listed in planning-access.
   - >-

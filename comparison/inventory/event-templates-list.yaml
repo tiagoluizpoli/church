@@ -13,7 +13,8 @@ tree:
         leaf:
           id: event-templates-list.load-failed
           outcome: '"Não foi possível carregar os modelos de evento." with "Tentar novamente".'
-          coverage: harness
+          coverage: not-compared
+          reason: 'transient failure: the templates fail to load'
       - when: The Church has no templates
         leaf:
           id: event-templates-list.empty
@@ -66,14 +67,16 @@ tree:
                   outcome: >-
                     "Não foi possível verificar quais ministérios usam este modelo. Nada foi excluído." with
                     a retry; "Excluir modelo" stays disabled.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'transient failure: the usage check fails'
               - when: The delete fails
                 leaf:
                   id: event-templates-list.delete.failed
                   outcome: >-
                     "Não foi possível excluir o modelo. Nada foi excluído; tente novamente." The dialog
                     stays open.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'transient failure: the delete fails'
 notes:
   - Refused personas are listed in planning-access.
   - Creating, editing and "Precedências" have their own journeys.

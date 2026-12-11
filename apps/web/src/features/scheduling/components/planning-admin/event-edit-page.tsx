@@ -2,7 +2,13 @@ import { m } from '@church/i18n/messages';
 import { EventCancelDialog } from './event-cancel-dialog';
 import { EventDeleteButton } from './event-delete-button';
 import { EventDetailsForm } from './event-details-form';
-import type { EventEditorCycleRange } from './event-editor.utils';
+import type {
+  EditsSentDetailsInput,
+  EventEditFormProps,
+  EventEditPageProps,
+  FindGraphInput,
+  IsReadOnlyInput,
+} from './event-edit-page.types';
 import { EventEditorForm } from './event-editor-form';
 import {
   BackToCycle,
@@ -11,16 +17,9 @@ import {
 } from './event-editor-page';
 import { canCancelEvent } from './planning-admin.utils';
 import { useEditEvent } from './use-edit-event';
-import type {
-  GetCycle200Cycle,
-  GetCycle200EventsItem,
-} from '@/infrastructure/api/churchAPI.schemas';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 
-export interface EventEditPageProps {
-  cycleId: string;
-  eventId: string;
-}
+export type { EventEditPageProps } from './event-edit-page.types';
 
 /**
  * Edits one Draft Event (or a Sent Event's details), selected by route id from its Cycle's detail, so a
@@ -99,12 +98,6 @@ export function EventEditPage({ cycleId, eventId }: EventEditPageProps) {
   );
 }
 
-interface EventEditFormProps {
-  cycleId: string;
-  cycle: EventEditorCycleRange;
-  graph: GetCycle200EventsItem;
-}
-
 function EventEditForm({ cycleId, cycle, graph }: EventEditFormProps) {
   const { churchTimezone } = useTimezone();
   const editor = useEditEvent({
@@ -131,28 +124,13 @@ function EventEditForm({ cycleId, cycle, graph }: EventEditFormProps) {
   );
 }
 
-interface FindGraphInput {
-  events: GetCycle200EventsItem[];
-  eventId: string;
-}
-
 function findGraph({ events, eventId }: FindGraphInput) {
   return events.find(({ event }) => event.id === eventId);
-}
-
-interface EditsSentDetailsInput {
-  cycle: GetCycle200Cycle;
-  graph: GetCycle200EventsItem | undefined;
 }
 
 /** A Sent Cycle's scheduled Event edits its details only. */
 function editsSentDetails({ cycle, graph }: EditsSentDetailsInput) {
   return cycle.state === 'sent' && graph?.event.status === 'scheduled';
-}
-
-interface IsReadOnlyInput {
-  cycle: GetCycle200Cycle;
-  graph: GetCycle200EventsItem;
 }
 
 /** Neither a Draft Event of a Draft Cycle nor a Sent Event's details. */

@@ -6,19 +6,14 @@ import { announceStateConflict } from './announce-state-conflict';
 import {
   CycleFormDialog,
   type CycleFormSubmitInput,
-  type CycleFormValues,
 } from './cycle-form-dialog';
+import type { EditCycleDialogProps } from './edit-cycle-dialog.types';
 import { adminApi } from '@/utils/api-instances';
 
-export interface EditCycleDialogCycle extends CycleFormValues {
-  id: string;
-}
-
-export interface EditCycleDialogProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  cycle: EditCycleDialogCycle;
-}
+export type {
+  EditCycleDialogCycle,
+  EditCycleDialogProps,
+} from './edit-cycle-dialog.types';
 
 /** Renames or re-dates a Draft in place; the detail route stays selected. */
 export function EditCycleDialog({

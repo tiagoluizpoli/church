@@ -1,38 +1,30 @@
 import { m } from '@church/i18n/messages';
 import { isAxiosError } from 'axios';
-import { type Dispatch, type SetStateAction, useState } from 'react';
+import { useState } from 'react';
 import type { TemplateFormState } from './planning-admin.types';
 import {
   canSaveTemplate,
   createEmptyTemplateTimeBlock,
 } from './planning-admin.utils';
 import type { RecurrenceChangeInput } from './recurrence-editor';
-import type {
-  NameChangeInput,
-  TemplateEditorFields,
-} from './template-editor-form';
+import type { NameChangeInput } from './template-editor-form';
 import type { TemplateTimeBlockRowProps } from './template-time-block-row';
-import {
-  type CreateEventTemplate422,
-  CreateEventTemplate422Reason,
-  type UpdateEventTemplate422,
-} from '@/infrastructure/api/churchAPI.schemas';
+import type {
+  RemoveBlockInput,
+  SaveRefusal,
+  SaveRefusalInput,
+  TemplateSaveRefusalBody,
+  UseTemplateFormInput,
+  UseTemplateFormResult,
+} from './use-template-form.types';
+import { CreateEventTemplate422Reason } from '@/infrastructure/api/churchAPI.schemas';
 import { requestErrorMessage } from '@/shared/utils/request-error-message';
 
-interface RemoveBlockInput {
-  blockKey: string;
-}
-
-export interface SaveRefusal {
-  nameError?: string;
-  formError?: string;
-}
-
-interface SaveRefusalInput {
-  error: unknown;
-}
-
-type TemplateSaveRefusalBody = CreateEventTemplate422 | UpdateEventTemplate422;
+export type {
+  SaveRefusal,
+  UseTemplateFormInput,
+  UseTemplateFormResult,
+} from './use-template-form.types';
 
 /** The server's `reason` puts a duplicate name beside the field; anything else is form-level. */
 export function toSaveRefusal({ error }: SaveRefusalInput): SaveRefusal {
@@ -43,18 +35,6 @@ export function toSaveRefusal({ error }: SaveRefusalInput): SaveRefusal {
     return { nameError: m.error_validation_duplicate_template_name() };
   }
   return { formError: requestErrorMessage(error) };
-}
-
-export interface UseTemplateFormInput {
-  initialForm: () => TemplateFormState;
-}
-
-export interface UseTemplateFormResult {
-  form: TemplateFormState;
-  /** The draft differs from what the form opened with. */
-  dirty: boolean;
-  setRefusal: Dispatch<SetStateAction<SaveRefusal>>;
-  fields: TemplateEditorFields;
 }
 
 /**

@@ -5,35 +5,25 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { announceStateConflict } from './announce-state-conflict';
 import { EventBlockPublicFields } from './event-block-public-fields';
-import {
-  type EventEditorBlock,
-  editEventForm,
-  toEventSaveRefusal,
-} from './event-editor.utils';
+import type {
+  EventDetailsFormProps,
+  UpdateBlockInput,
+} from './event-details-form.types';
+import { editEventForm, toEventSaveRefusal } from './event-editor.utils';
 import { CancelToCycle } from './event-editor-page';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import type { GetCycle200EventsItem } from '@/infrastructure/api/churchAPI.schemas';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { adminApi } from '@/utils/api-instances';
 
-interface UpdateBlockInput {
-  blocks: EventEditorBlock[];
-  key: string;
-  patch: Partial<EventEditorBlock>;
-}
+export type { EventDetailsFormProps } from './event-details-form.types';
 
 function updateBlock({ blocks, key, patch }: UpdateBlockInput) {
   return blocks.map((block) =>
     block.key === key ? { ...block, ...patch } : block,
   );
-}
-
-export interface EventDetailsFormProps {
-  cycleId: string;
-  graph: GetCycle200EventsItem;
 }
 
 /** Sent-state title/location correction; no graph change, no Notification. */

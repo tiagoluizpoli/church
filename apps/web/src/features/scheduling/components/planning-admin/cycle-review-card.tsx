@@ -11,6 +11,15 @@ import {
   visibleRowId,
   weekLabel,
 } from './calendar-row';
+import type {
+  CancelPermissions,
+  CancelPermissionsInput,
+  CanPreviewEventMoveInput,
+  CycleReviewCardProps,
+  DialogAction,
+  DialogState,
+  IsConfirmingDeleteEventTimeBlockInput,
+} from './cycle-review-card.types';
 import { CycleSendAction } from './cycle-send-dialog';
 import type {
   CycleCalendarTableRow,
@@ -32,21 +41,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { DataTable } from '@/components/ui/data-table';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
-import type { GetCycle200CycleState } from '@/infrastructure/api/churchAPI.schemas';
 import { useTimezone } from '@/shared/hooks/use-timezone';
-
-interface CycleReviewCardProps {
-  isReadOnly: boolean;
-  /** The Cycle id of the route; data for any other Cycle is never shown. */
-  cycleId?: string;
-  /** A just-saved Event to expand and scroll into view once loaded. */
-  revealEventId?: string;
-}
-
-interface CanPreviewEventMoveInput {
-  cycleState: GetCycle200CycleState;
-  eventStatus: string;
-}
 
 /** Only a scheduled Event of a Sent Cycle can be moved. */
 function canPreviewEventMove({
@@ -54,16 +49,6 @@ function canPreviewEventMove({
   eventStatus,
 }: CanPreviewEventMoveInput): boolean {
   return cycleState === 'sent' && eventStatus === 'scheduled';
-}
-
-interface CancelPermissionsInput {
-  cycleState: GetCycle200CycleState;
-  item: CalendarVisibleRow;
-}
-
-interface CancelPermissions {
-  canCancelBlocks: boolean;
-  canCancel: boolean;
 }
 
 /** The cancel controls a calendar row or card offers; blocks judge their parent. */
@@ -85,14 +70,6 @@ function cancelPermissions({
   };
 }
 
-type DialogState =
-  | { kind: 'none' }
-  | { kind: 'confirm-delete-event-time-block'; eventTimeBlockId: string };
-
-type DialogAction =
-  | { type: 'confirm-delete-event-time-block'; eventTimeBlockId: string }
-  | { type: 'close' };
-
 /** Which delete confirmation is open: mutually exclusive by construction. */
 // named-parameters-ignore: React useReducer calls reducers as (state, action)
 function dialogReducer(state: DialogState, action: DialogAction): DialogState {
@@ -107,11 +84,6 @@ function dialogReducer(state: DialogState, action: DialogAction): DialogState {
     default:
       return state;
   }
-}
-
-interface IsConfirmingDeleteEventTimeBlockInput {
-  dialogState: DialogState;
-  eventTimeBlockId: string;
 }
 
 function isConfirmingDeleteEventTimeBlock({

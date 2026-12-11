@@ -3,7 +3,13 @@ import { getLocale } from '@church/i18n/runtime';
 import { formatWeekdayOfIndex } from '@church/time';
 import { PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
-import type { TemplateRecurrence } from './planning-admin.types';
+import type {
+  Entry,
+  EntryRowProps,
+  Ordinal,
+  RecurrenceEditorProps,
+  Weekday,
+} from './recurrence-editor.types';
 import { Button } from '@/components/ui/button';
 import { useFormControlSize } from '@/components/ui/form-control-size';
 import { Input } from '@/components/ui/input';
@@ -16,12 +22,10 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 
-type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
-type Entry = Extract<
-  TemplateRecurrence,
-  { kind: 'monthly' }
->['entries'][number];
-type Ordinal = Extract<Entry, { kind: 'nthWeekday' }>['ordinal'];
+export type {
+  RecurrenceChangeInput,
+  RecurrenceEditorProps,
+} from './recurrence-editor.types';
 
 const WEEKDAYS: readonly Weekday[] = [0, 1, 2, 3, 4, 5, 6];
 const ORDINALS: readonly Ordinal[] = [1, 2, 3, 4, 5, 'last'];
@@ -52,32 +56,6 @@ function ordinalLabel(ordinal: Ordinal) {
     5: m.recurrence_ordinal_5_m(),
     last: m.recurrence_ordinal_last_m(),
   }[ordinal];
-}
-
-interface EntryChangeInput {
-  index: number;
-  entry: Entry;
-}
-
-interface EntryRemoveInput {
-  index: number;
-}
-
-export interface RecurrenceChangeInput {
-  recurrence: TemplateRecurrence;
-}
-
-export interface RecurrenceEditorProps {
-  recurrence: TemplateRecurrence;
-  onChange: (input: RecurrenceChangeInput) => void;
-}
-
-interface EntryRowProps {
-  entry: Entry;
-  index: number;
-  canRemove: boolean;
-  onEntryChange: (input: EntryChangeInput) => void;
-  onRemove: (input: EntryRemoveInput) => void;
 }
 
 function weekdayLabel(weekday: Weekday) {

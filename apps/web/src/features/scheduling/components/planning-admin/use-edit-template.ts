@@ -3,44 +3,31 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import type { PlanningTemplateSummary } from './planning-admin.types';
 import {
   createTemplateFormFromTemplate,
   toTemplateRequestBody,
 } from './planning-admin.utils';
-import type { TemplateCollisionDialogProps } from './template-collision-dialog';
-import type { TemplateEditorState } from './template-editor-form';
 import {
   TEMPLATE_LIST_QUERY_KEY,
   templateDetailQueryKey,
   templateUsageQueryKey,
   USUAL_SETUP_QUERY_KEY,
 } from './template-query-keys';
+import type {
+  RemovedBlockUsage,
+  UseEditTemplateInput,
+  UseEditTemplateResult,
+} from './use-edit-template.types';
 import { useTemplateCollisions } from './use-template-collisions';
 import { toSaveRefusal, useTemplateForm } from './use-template-form';
 import { useTemplateLeaveGuard } from './use-template-leave-guard';
 import { adminApi } from '@/utils/api-instances';
 
-export interface RemovedBlockUsage {
-  blockId: string;
-  label: string;
-  ministryCount: number;
-}
-
-export interface UseEditTemplateInput {
-  template: PlanningTemplateSummary;
-}
-
-export interface UseEditTemplateResult extends TemplateEditorState {
-  /** The fresh usage read before a removal failed; Save retries it. */
-  usageFailed: boolean;
-  /** Removed blocks that still carry Usual setup, awaiting confirmation. */
-  confirmation: RemovedBlockUsage[] | null;
-  onConfirmRemoval: () => void;
-  onCancelRemoval: () => void;
-  collisionDialog: TemplateCollisionDialogProps;
-  leaveBlocker: ReturnType<typeof useTemplateLeaveGuard>['blocker'];
-}
+export type {
+  RemovedBlockUsage,
+  UseEditTemplateInput,
+  UseEditTemplateResult,
+} from './use-edit-template.types';
 
 /**
  * Edit-page state prefilled from the scoped detail read. Save sends the

@@ -100,3 +100,39 @@ cd comparison && bun test
   side has needs `new:`/`removed:`; a branch route a unit did not capture needs `new:` or
   `removed:`; a failed capture always fails; units rendered on different São Paulo days make
   the run invalid. Personas with no seed user (`no-church` today) are listed as pending.
+
+## PR runs (#1565)
+
+```sh
+bun comparison/src/watch-pr.ts --pr <n> [--interval 60]  # the coordinator's trigger
+bun comparison/src/pr-run.ts --pr <n> [--commit <sha>]   # one run, report on the PR
+```
+
+- **Trigger** (`src/watch-pr.ts`): polls `gh pr view` and `gh pr checks`. When
+  "Develop Gate (Fast + Affected)" passes on a head commit not yet run, it starts
+  `pr-run.ts` for it. A new push cancels the running run at once; the new head starts once
+  its own gate passes. It stops when the PR is merged or closed. Plain scripts, no agents.
+- **Run** (`src/pr-run.ts`): resolves the PR's head commit, fetches `refs/pull/<n>/head`,
+  runs `run.ts --ref <commit>` (which runs the screens lane, and the journeys lane once it
+  exists) and writes the result into the PR's one comment, found again by the hidden marker
+  `<!-- church-comparison-report -->` and updated in place: RUNNING when it starts, then
+  PASS/FAIL/INVALID with the commit checked and the unexplained and explained differences,
+  or CANCELLED/ERROR. Exits 0 only on a pass.
+- **Cancel and restart** (`src/pr-runs.ts`): each PR's running run is recorded in
+  `~/.local/state/church-comparison/pr-runs/<pr>.json` (commit, pid, outcome). A run for a
+  newer commit sends the old one SIGTERM (SIGKILL after two minutes); `pr-run.ts` passes it
+  on to `run.ts`, which stops its servers and drops its databases. A second start for the
+  commit already running is refused.
+- **Images** (`src/pr-images.ts`): the baseline, branch and diff images of each difference
+  are pushed to the orphan branch `comparison-report-images` (worktree at
+  `~/.cache/church-comparison/report-images`) under `pr-<n>/<commit>/<persona>-<viewport>/`,
+  and the comment links their `raw.githubusercontent.com` URLs. Each PR keeps only its
+  latest run's folder. The repo is public, so the images are too; they show dev-seed data only.
+
+**Cleanup after the landing**, together with this prototype branch:
+
+```sh
+git push origin --delete comparison-report-images
+git worktree remove --force ~/.cache/church-comparison/report-images
+rm -rf ~/.local/state/church-comparison
+```

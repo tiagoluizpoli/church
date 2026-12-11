@@ -44,6 +44,7 @@ import {
   usePeopleList,
 } from '@/features/people/people-queries';
 import type { PeopleFilters } from '@/features/people/people-queries.types';
+import { useDropUnknownMinistry } from '@/features/people/use-drop-unknown-ministry';
 import { MinistrySelect } from '@/shared/components/ministry-select';
 import type { MinistrySelectOption } from '@/shared/components/ministry-select.types';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
@@ -243,6 +244,7 @@ export function PeopleDirectoryPage({
   onFiltersChange,
 }: PeopleDirectoryPageProps) {
   const query = usePeopleList({ filters });
+  useDropUnknownMinistry({ error: query.error, filters, onFiltersChange });
   // Default filters share the Convites tab's cache; the pending count is scope-wide either way.
   const invitations = useInvitationList({ filters: {} });
   // A refused refetch keeps React Query's previous pages; drop them so refused rows and options are not shown.

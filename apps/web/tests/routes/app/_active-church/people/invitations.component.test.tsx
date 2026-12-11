@@ -643,6 +643,23 @@ describe('Invitations filters and history', () => {
     ).not.toBeNull();
   });
 
+  it('drops a Ministry the server does not know and loads unfiltered', async () => {
+    listInvitations.mockImplementation(
+      async (params: { ministryId?: string }) => {
+        if (params.ministryId) throw refusal(404, 'MINISTRY_NOT_FOUND');
+        return page([]);
+      },
+    );
+    const { router } = renderInvitations(
+      '/app/people/invitations?ministryId=11111111-1111-4111-8111-111111111111',
+    );
+
+    expect(await screen.findByText(m.invitations_empty())).toBeVisible();
+    expect(listInvitations).toHaveBeenLastCalledWith({});
+    expect(router.state.location.search).toEqual({});
+    expect(screen.queryByText(m.invitations_load_failed())).toBeNull();
+  });
+
   it('says nothing is open, with one invitation action, when the default view is empty', async () => {
     listInvitations.mockResolvedValue(page([]));
     renderInvitations();

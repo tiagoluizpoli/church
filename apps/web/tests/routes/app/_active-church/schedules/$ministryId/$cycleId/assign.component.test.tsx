@@ -1096,6 +1096,40 @@ describe('Assign board route: send updates', () => {
       }),
     );
   });
+
+  it('drops Enviar atualizações once another tab already sent them', async () => {
+    getSchedule.mockResolvedValue({ ...SCHEDULE, stage: 'published' });
+    const board = publishableBoard({
+      assignedVolunteerIds: ['ana'],
+      state: 'published',
+    });
+    getCycleBuilderData.mockResolvedValue({
+      ...board,
+      affectedVolunteerCount: 2,
+    });
+    sendScheduleUpdates.mockImplementation(async () => {
+      getCycleBuilderData.mockResolvedValue({
+        ...board,
+        affectedVolunteerCount: 0,
+      });
+      throw {
+        isAxiosError: true,
+        response: { status: 409, data: { error: 'NO_UNSENT_CHANGES' } },
+      };
+    });
+    const user = userEvent.setup();
+    renderRoute({
+      initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+      churchTimezone: 'UTC',
+    });
+    const name = m.builder_send_updates({ count: 2 });
+
+    await user.click(await screen.findByRole('button', { name }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument(),
+    );
+  });
 });
 
 /** Opens Montar escala and resolves to its Respostas column. */

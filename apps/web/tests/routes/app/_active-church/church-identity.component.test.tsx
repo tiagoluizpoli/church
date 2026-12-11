@@ -1819,7 +1819,11 @@ describe('Church Settings addresses', () => {
     ).toBeVisible();
     expect(
       within(dialog).getByText(
-        m.church_settings_address_in_use_event({ title: 'Culto de março' }),
+        // Church time (UTC in this suite) tells same-named Events apart.
+        m.church_settings_address_in_use_event({
+          title: 'Culto de março',
+          when: '01/03/2099 22:00',
+        }),
       ),
     ).toBeVisible();
     expect(

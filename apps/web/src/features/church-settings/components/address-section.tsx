@@ -73,6 +73,8 @@ import {
   type PlaceSuggestion,
 } from '@/features/church-settings/google-maps';
 import { useControlSizes } from '@/features/church-settings/use-control-sizes';
+import { useTimezone } from '@/shared/hooks/use-timezone';
+import { formatInstantOf } from '@/shared/utils/church-time';
 import { churchSettingsApi } from '@/utils/api-instances';
 
 export const BRAZILIAN_UFS = [
@@ -713,6 +715,7 @@ function DeleteInUseDialog({
   onCancel,
   onConfirm,
 }: DeleteInUseDialogProps) {
+  const { churchTimezone } = useTimezone();
   const [choice, setChoice] = React.useState<string>(
     () => options.find((option) => option.isMain)?.id ?? NO_PLACE,
   );
@@ -745,7 +748,13 @@ function DeleteInUseDialog({
           ))}
           {usage.events.map((item) => (
             <li key={item.id}>
-              {m.church_settings_address_in_use_event({ title: item.title })}
+              {m.church_settings_address_in_use_event({
+                title: item.title,
+                when: formatInstantOf({
+                  value: item.start,
+                  timeZone: churchTimezone,
+                }),
+              })}
             </li>
           ))}
         </ul>

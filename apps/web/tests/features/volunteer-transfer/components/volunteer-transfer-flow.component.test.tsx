@@ -128,7 +128,14 @@ describe('VolunteerTransferFlow confirm', () => {
       }),
     );
 
-    expect(await screen.findByText(m.error_rate_limited())).toBeVisible();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      m.error_rate_limited(),
+    );
+    const password = screen.getByLabelText(
+      m.volunteer_transfer_password_label(),
+    );
+    expect(password).toHaveAttribute('autocomplete', 'current-password');
+    expect(password).toHaveAccessibleDescription(m.error_rate_limited());
     expect(
       screen.queryByText(m.volunteer_transfer_password_mismatch()),
     ).toBeNull();

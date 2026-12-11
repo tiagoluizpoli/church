@@ -305,6 +305,8 @@ function TransferConfirm({
         <Input
           id="transfer-password"
           type="password"
+          autoComplete="current-password"
+          aria-describedby={inlineError ? 'transfer-error' : undefined}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
@@ -324,9 +326,14 @@ function TransferConfirm({
       </div>
 
       {inlineError ? (
-        <div className="flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/8 px-4 py-3">
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/8 px-4 py-3"
+        >
           <CircleAlert className="mt-0.5 size-5 shrink-0 text-destructive" />
-          <p className="text-sm">{inlineError}</p>
+          <p id="transfer-error" className="text-sm">
+            {inlineError}
+          </p>
         </div>
       ) : null}
 

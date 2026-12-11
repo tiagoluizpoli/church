@@ -46,3 +46,4 @@ Example row, for the format only:
 
 | Change | Child | Reason | Explains |
 | --- | --- | --- | --- |
+| With no Shift selected, a board volunteer card shows the overall answer across Shifts ("Parcial" when free on only some) | #1591 | owner decided ([decisions](https://github.com/tiagoluizpoli/church/issues/1563#issuecomment-7632617161)) | `route:/app/schedules/$ministryId/$cycleId/assign · persona:* · viewport:*` |

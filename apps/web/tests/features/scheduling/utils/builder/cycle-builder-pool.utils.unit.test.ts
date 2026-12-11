@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest';
+import type {
+  CycleBuilderData,
+  CycleBuilderEligibleVolunteerSummary,
+  CycleBuilderShiftSummary,
+} from '@/features/scheduling/hooks/use-cycle-builder';
+import { pool } from '@/features/scheduling/utils/builder/cycle-builder-pool.utils';
+
+type AnswerState = CycleBuilderEligibleVolunteerSummary['answerState'];
+
+function makeShift(
+  shiftId: string,
+  answerState: AnswerState,
+): CycleBuilderShiftSummary {
+  return {
+    shiftId,
+    eventTimeBlockId: 'event-time-block-1',
+    startTime: '2027-01-04T12:00:00.000Z',
+    endTime: '2027-01-04T13:00:00.000Z',
+    cancelled: false,
+    peopleNeeded: 1,
+    assignedCount: 0,
+    requirements: [],
+    assignments: [],
+    eligibleVolunteerCount: 1,
+    eligibleVolunteers: [
+      {
+        volunteerId: 'ana',
+        volunteerName: 'Ana',
+        answerState,
+        conflict: null,
+        qualifiedRoleIds: [],
+        ministryAccessLevel: 'volunteer',
+      },
+    ],
+  };
+}
+
+function makeData(shifts: CycleBuilderShiftSummary[]): CycleBuilderData {
+  return {
+    roles: [],
+    assignments: [],
+    events: [
+      {
+        participationId: 'participation-1',
+        state: 'assigning',
+        eventId: 'event-1',
+        title: 'Culto',
+        start: '2027-01-04T03:00:00.000Z',
+        end: '2027-01-05T02:59:59.999Z',
+        status: 'draft',
+        fillRatio: 0,
+        peopleNeeded: shifts.length,
+        assignedCount: 0,
+        eventTimeBlockCount: 1,
+        eventTimeBlocks: [
+          {
+            eventTimeBlockId: 'event-time-block-1',
+            startTime: '2027-01-04T12:00:00.000Z',
+            endTime: '2027-01-04T15:00:00.000Z',
+            cancelled: false,
+            included: true,
+            peopleNeeded: shifts.length,
+            assignedCount: 0,
+            shiftCount: shifts.length,
+            shifts,
+          },
+        ],
+      },
+    ],
+  };
+}
+
+function statusOf(
+  answers: AnswerState[],
+  selected?: number,
+): string | undefined {
+  const shifts = answers.map((answer, index) =>
+    makeShift(`shift-${index}`, answer),
+  );
+  const shift = selected == null ? undefined : shifts[selected];
+  const [ana] = pool({ data: makeData(shifts), shift, timeZone: 'UTC' });
+  return ana?.status;
+}
+
+describe('pool availability with no Shift selected', () => {
+  it('shows partial for a volunteer available on one Shift and unavailable on another', () => {
+    expect(statusOf(['available', 'unavailable'])).toBe('partial');
+    expect(statusOf(['unavailable', 'available'])).toBe('partial');
+  });
+
+  it('shows available when the volunteer is available on every Shift', () => {
+    expect(statusOf(['available', 'available'])).toBe('available');
+  });
+
+  it('shows unavailable when the volunteer is unavailable on every Shift', () => {
+    expect(statusOf(['unavailable', 'unavailable'])).toBe('unavailable');
+  });
+
+  it('shows partial when available on one Shift and still unanswered on another', () => {
+    expect(statusOf(['unanswered', 'available'])).toBe('partial');
+  });
+
+  it('shows the open answer when unavailable on one Shift and unanswered on another', () => {
+    expect(statusOf(['unanswered', 'unavailable'])).toBe('unanswered');
+    expect(statusOf(['unavailable', 'unanswered'])).toBe('unanswered');
+  });
+});
+
+describe('pool availability with a Shift selected', () => {
+  it("shows that Shift's own answer", () => {
+    expect(statusOf(['available', 'unavailable'], 0)).toBe('available');
+    expect(statusOf(['available', 'unavailable'], 1)).toBe('unavailable');
+  });
+});

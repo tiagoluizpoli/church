@@ -320,6 +320,8 @@ export function toEventSaveRefusal({
   return {
     target: fieldTarget({ field: body?.field }),
     message,
-    stateConflict: body?.error === 'ILLEGAL_STATE_TRANSITION',
+    stateConflict:
+      body?.error === 'ILLEGAL_STATE_TRANSITION' ||
+      body?.error === 'EVENT_CANCELLED',
   };
 }

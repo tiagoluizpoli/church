@@ -1,6 +1,10 @@
 import { parseInstant, resetClock, setTestClock } from '@church/time';
+import { AxiosError, type AxiosResponse } from 'axios';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createEventForm } from '@/features/scheduling/components/planning-admin/event-editor.utils';
+import {
+  createEventForm,
+  toEventSaveRefusal,
+} from '@/features/scheduling/components/planning-admin/event-editor.utils';
 
 const TIME_ZONE = 'America/Sao_Paulo';
 const cycle = { startDate: '2026-10-12', endDate: '2026-10-25' };
@@ -36,5 +40,28 @@ describe('createEventForm', () => {
     expect(createEventForm({ cycle, timeZone: TIME_ZONE }).start).toBe(
       '2026-10-25T22:00:00.000Z',
     );
+  });
+});
+
+describe('toEventSaveRefusal', () => {
+  function refusal(code: string) {
+    const error = new AxiosError('refused');
+    error.response = {
+      status: 409,
+      data: { error: code, message: 'Refused' },
+    } as AxiosResponse;
+    return toEventSaveRefusal({ error });
+  }
+
+  it('reads a state change and an Event cancelled meanwhile as conflicts to refresh', () => {
+    expect(refusal('ILLEGAL_STATE_TRANSITION').stateConflict).toBe(true);
+    expect(refusal('EVENT_CANCELLED')).toMatchObject({
+      message: 'Refused',
+      stateConflict: true,
+    });
+  });
+
+  it('keeps any other refusal on the form', () => {
+    expect(refusal('TIME_IN_PAST').stateConflict).toBe(false);
   });
 });

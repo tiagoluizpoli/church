@@ -181,7 +181,7 @@ export class PlanningEventAdminController implements FastifyController {
           operationId: 'updatePlanningEventDetails',
           summary: 'Edit the details of a Sent Event',
           description:
-            'Change only the title and location of an Event in a Sent Cycle; omitting the location clears it. EventTimeBlocks, Shifts and Assignments are untouched and no Notification is created. Past Cycles are read-only.',
+            'Change only the title and location of an Event in a Sent Cycle; omitting the location clears it. EventTimeBlocks, Shifts and Assignments are untouched and no Notification is created. Past Cycles are read-only, and a cancelled Event is refused (EVENT_CANCELLED).',
           body: updatePlanningEventDetailsBodySchema,
           response: {
             200: eventGraphResponseSchema,

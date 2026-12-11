@@ -72,6 +72,7 @@ import type { Event } from '../domain/entities/event';
 import type { EventTemplate } from '../domain/entities/event-template';
 import type { EventTimeBlock } from '../domain/entities/event-time-block';
 import {
+  EventCancelledError,
   IllegalStateTransitionError,
   LastRemainingEventTimeBlockError,
   PublicInfoLockedError,
@@ -617,13 +618,16 @@ export class DbPlanningEventManager implements IPlanningEventManager {
         churchTimeZone: church.timezone,
         tx,
       });
-      await this.getCycleEvent({ input, tx });
+      const current = await this.getCycleEvent({ input, tx });
       // Draft Cycles keep the complete-graph edit; this is the Sent alternative.
       if (cycle.state !== 'sent') {
         throw new IllegalStateTransitionError({
           from: cycle.state,
           to: 'update-details',
         });
+      }
+      if (current.status === 'cancelled') {
+        throw new EventCancelledError();
       }
 
       const event = await this.eventRepository.updateEvent({

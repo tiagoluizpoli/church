@@ -131,4 +131,4 @@ notes:
   - >-
     Possible bug (CONFIRMED, minor): a server error shows two messages with two retry buttons,
     the page's own alert and the generic "Algo deu errado. Tente novamente." toast, because the
-    list query does not set meta.showsOwnError (utils/api.ts:75; people-queries.ts:521-533).
+    list query does not set meta.showsOwnError (utils/api.ts:75; people-queries.ts:38-50).

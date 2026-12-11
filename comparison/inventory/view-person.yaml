@@ -97,4 +97,4 @@ notes:
     caller's own membership there, is 404; a Volunteer is 403. No phone overflow at 412 px.
   - >-
     Possible bug (CONFIRMED, minor): a 500 shows the page's error and the generic toast, two
-    retry buttons for one failure (people-queries.ts:542-554 sets no meta.showsOwnError).
+    retry buttons for one failure (people-queries.ts:59-71 sets no meta.showsOwnError).

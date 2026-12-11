@@ -109,4 +109,4 @@ notes:
   - >-
     Possible bug (CONFIRMED, minor): the confirmation can be closed with Escape while it is
     saving; the change still lands and the toast appears afterwards. The other People dialogs
-    ignore closing while pending (church-access-control.tsx:317 passes setOpen straight through).
+    ignore closing while pending (church-access-control.tsx:121 passes setOpen straight through).

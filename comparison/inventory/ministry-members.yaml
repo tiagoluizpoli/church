@@ -52,6 +52,12 @@ tree:
               id: ministry-members.open-person
               outcome: "That person's page opens in People."
               coverage: harness
+      - when: "The Ministry's Roles cannot be loaded"
+        leaf:
+          id: ministry-members.roles-failed
+          outcome: "The Função filter offers only “Todas as funções”, with no message; the list and the other filters still work."
+          coverage: not-compared
+          reason: 'transient failure: the Ministry''s Roles fail to load'
       - when: "The list cannot be loaded"
         leaf:
           id: ministry-members.load-failed
@@ -60,4 +66,12 @@ tree:
           reason: 'transient failure: the list fails to load'
 notes:
   - "Adding someone and changing someone's place from the ⋯ menu are separate journeys (add-ministry-member, change-ministry-member)."
+  - >-
+    Deep check: added roles-failed (a failed Roles read silently empties the Função filter,
+    ministry-members-tab.tsx:217-218,190-203). Checked against the server: the list, its counts and
+    the add candidates are 404 for a Ministry outside the caller's reach, archived, unknown or in
+    another Church, and 403 for a caller who manages no Ministry; search is a literal name/email
+    substring; the Role filter drops an archived or foreign Role (route search schema plus
+    ministry-members-tab.tsx:221-227). The ⋯ menu reads the person's page to decide its actions, so
+    it shows a spinner, then the actions, on every open.
   - "Verification pass: changed list to say a phone shows each member as a card with their email (the desktop table has no email column). Rendered the Kids list as its leader and the empty Recepção list as church-owner: texts match."

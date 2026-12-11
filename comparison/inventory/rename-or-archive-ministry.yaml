@@ -38,6 +38,11 @@ tree:
               id: rename-or-archive-ministry.name-in-use
               outcome: "“Outro ministério ativo desta igreja já tem este nome. Escolha outro nome.” shows beside the field; the typed name is kept."
               coverage: harness
+          - when: "The name is unchanged"
+            leaf:
+              id: rename-or-archive-ministry.same-name
+              outcome: "“Ministério renomeado” shows anyway; nothing changes."
+              coverage: harness
           - when: "Saving fails for another reason"
             leaf:
               id: rename-or-archive-ministry.rename-failed
@@ -64,6 +69,15 @@ tree:
           - when: "You confirm, but archiving fails for another reason"
             leaf:
               id: rename-or-archive-ministry.archive-failed
-              outcome: "“Não foi possível arquivar. Tente novamente.” shows and nothing changes."
+              outcome: "“Não foi possível arquivar. Tente novamente.” shows and nothing changes; the same text shows when another admin archived it a moment ago."
               coverage: not-compared
-              reason: 'transient failure: archiving fails for another reason'
+              reason: 'transient failure or race: archiving fails for another reason, or it was archived elsewhere'
+notes:
+  - >-
+    Deep check: added same-name (saving an unchanged name still says “Ministério renomeado”);
+    archive-failed also covers a Ministry archived by another admin meanwhile (404, same text).
+    Checked against the server: rename and archive are ChurchAdmin only (a Ministry leader gets 403
+    over the API); archive is refused by any Event that has not ended, cancelled Events included, in
+    Cycles where the Ministry takes part, and revokes its pending invitations in the same step. The
+    blocking Cycle links open in a new tab without the hidden “(abre em uma nova aba)” the Sector and Role
+    refusals carry (ministry-archive.tsx:91-102).

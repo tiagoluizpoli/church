@@ -10034,7 +10034,6 @@ export type DeleteParticipationAssignment409 = {
 } | {
   error: string;
   message: string;
-  [key: string]: unknown;
 };
 
 export type DeleteParticipationAssignment422 = {

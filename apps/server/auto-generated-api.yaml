@@ -22924,7 +22924,8 @@ paths:
       summary: Delete an Assignment
       tags:
         - assign
-      description: Remove a Volunteer Assignment from its Shift.
+      description: Remove a Volunteer Assignment from its Shift. A cancelled one is
+        kept for history.
       parameters:
         - schema:
             type: string
@@ -23015,7 +23016,7 @@ paths:
                     required:
                       - error
                       - message
-                    additionalProperties: {}
+                    additionalProperties: false
         "422":
           description: Default Response
           content:

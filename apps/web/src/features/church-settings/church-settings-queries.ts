@@ -30,6 +30,7 @@ export function useChurchSettings() {
   return useQuery({
     queryKey: churchSettingsQueryKey({ churchId }),
     queryFn: () => churchSettingsApi.getChurchSettings(),
+    meta: { showsOwnError: true },
   });
 }
 

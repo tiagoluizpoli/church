@@ -28,6 +28,7 @@ export function useCycleEventBreadcrumbs(): CycleEventBreadcrumbOverride[] {
     queryKey: ['cycle-details', cycleId],
     queryFn: () => adminApi.getCycle(cycleId ?? ''),
     enabled: cycleId !== undefined && eventId !== undefined,
+    meta: { showsOwnError: true },
   });
 
   if (NEW_EVENT_PATH.test(pathname)) {

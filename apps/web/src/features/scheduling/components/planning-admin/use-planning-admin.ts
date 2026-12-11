@@ -67,11 +67,13 @@ export function usePlanningAdmin(): UsePlanningAdminResult {
   const templatesQuery = useQuery({
     queryKey: TEMPLATE_LIST_QUERY_KEY,
     queryFn: () => adminApi.listEventTemplates(),
+    meta: { showsOwnError: true },
   });
   const cycleDetailsQuery = useQuery({
     queryKey: ['cycle-details', selectedCycleId],
     queryFn: () =>
       adminApi.getCycle(getSelectedCycleIdOrThrow({ selectedCycleId })),
+    meta: { showsOwnError: true },
     enabled: Boolean(selectedCycleId),
   });
 

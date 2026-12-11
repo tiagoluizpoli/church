@@ -49,6 +49,7 @@ export function useMinistryList({ enabled }: UseMinistryListInput) {
   return useQuery({
     queryKey: ministryListQueryKey({ churchId }),
     queryFn: () => adminApi.listMinistries(),
+    meta: { showsOwnError: true },
     enabled,
   });
 }
@@ -173,5 +174,6 @@ export function useEventGroups({ ministryId }: UseMinistryInput) {
   return useQuery({
     queryKey: eventGroupsQueryKey({ churchId, ministryId }),
     queryFn: () => adminApi.getEventGroups(ministryId),
+    meta: { showsOwnError: true },
   });
 }

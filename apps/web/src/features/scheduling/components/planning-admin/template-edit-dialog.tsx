@@ -69,6 +69,7 @@ export function TemplateEditDialog({ templateId }: TemplateEditDialogProps) {
   const templateQuery = useQuery({
     queryKey: templateDetailQueryKey({ templateId }),
     queryFn: () => adminApi.getEventTemplate(templateId),
+    meta: { showsOwnError: true },
   });
 
   // One surface for every state, so loading → loaded never re-opens the dialog;

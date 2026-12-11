@@ -124,6 +124,7 @@ function TransferReview({
   const previewQuery = useQuery({
     queryKey: ['redemption', 'transfer-preview', invitationId],
     queryFn: () => redemptionApi.getVolunteerTransferPreview(invitationId),
+    meta: { showsOwnError: true },
   });
 
   if (previewQuery.isLoading) {

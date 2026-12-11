@@ -913,6 +913,7 @@ export function MySchedulePage({
           return { ...schedule, fetchedAt: now() };
         },
       }),
+    meta: { showsOwnError: true },
     ...cached,
     // A new filter keeps the last list on screen, dimmed, until its read lands.
     placeholderData: filtered ? keepPreviousData : cached.placeholderData,

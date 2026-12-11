@@ -45,6 +45,7 @@ export function useCallerCapabilities(): CallerCapabilitiesState {
       scope?.churchId,
     ],
     queryFn: () => callerCapabilitiesApi.getCallerCapabilities(),
+    meta: { showsOwnError: true },
     enabled: Boolean(scope?.userId && scope.churchId),
   });
 

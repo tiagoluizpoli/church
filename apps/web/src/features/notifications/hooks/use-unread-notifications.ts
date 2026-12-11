@@ -41,6 +41,7 @@ export function useUnreadNotifications(scope: NotificationScope | undefined) {
         unread: 'true',
         limit: UNREAD_LIMIT,
       }),
+    meta: { showsOwnError: true },
     enabled: scope !== undefined,
     refetchInterval: isOnline ? pollIntervalMs : false,
     refetchOnReconnect: true,

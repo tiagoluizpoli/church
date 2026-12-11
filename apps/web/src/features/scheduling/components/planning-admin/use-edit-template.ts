@@ -101,6 +101,7 @@ export function useEditTemplate({
       queryClient.fetchQuery({
         queryKey: templateUsageQueryKey({ templateId }),
         queryFn: () => adminApi.getEventTemplateUsage(templateId),
+        meta: { showsOwnError: true },
         staleTime: 0,
       }),
     onSuccess: (usage) => {

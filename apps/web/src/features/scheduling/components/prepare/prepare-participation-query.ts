@@ -56,5 +56,6 @@ export function prepareParticipationQuery({
         cycleId,
         filtered ? filters : { ministryId },
       ),
+    meta: { showsOwnError: true },
   };
 }

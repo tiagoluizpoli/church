@@ -100,6 +100,7 @@ function AvailabilityDetailContent({
   const query = useQuery({
     queryKey: ['availability-check', checkId],
     queryFn: () => volunteerApi.getAvailabilityCheck(checkId),
+    meta: { showsOwnError: true },
   });
   if (query.isLoading)
     return (

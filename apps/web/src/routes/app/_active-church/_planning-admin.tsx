@@ -11,6 +11,7 @@ export const Route = createFileRoute('/app/_active-church/_planning-admin')({
       await context.queryClient.ensureQueryData({
         queryKey: ['cycles'],
         queryFn: () => adminApi.listCycles(),
+        meta: { showsOwnError: true },
         staleTime: ENTRY_GATE_STALE_TIME_MS,
       });
     } catch (error) {

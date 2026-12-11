@@ -14,21 +14,21 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
-import { isConflict } from '@/shared/utils/http-status';
+import { isStaleRequest } from '@/shared/utils/http-status';
 import { volunteerApi } from '@/utils/api-instances';
 
 export interface SwapWithdrawButtonProps {
   assignmentId: string;
 }
 
-/** Withdraw behind one confirm. A 409 means the leader already acted: refetch and show the current state. */
+/** Withdraw behind one confirm. A 409 or 404 means the leader already acted: refetch and show the current state. */
 export function SwapWithdrawButton({ assignmentId }: SwapWithdrawButtonProps) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const mutation = useMutation({
     mutationFn: () => volunteerApi.withdrawSwapRequest(assignmentId),
     onSettled: (_data, error) => {
-      if (!error || isConflict(error)) {
+      if (!error || isStaleRequest(error)) {
         setOpen(false);
       }
       return Promise.all(
@@ -38,7 +38,7 @@ export function SwapWithdrawButton({ assignmentId }: SwapWithdrawButtonProps) {
       );
     },
   });
-  const failed = mutation.isError && !isConflict(mutation.error);
+  const failed = mutation.isError && !isStaleRequest(mutation.error);
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger

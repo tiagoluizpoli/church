@@ -702,16 +702,14 @@ describe('AssignmentDetailPage', () => {
     ).toBeVisible();
   });
 
-  it('refetches the current state when the request was already closed', async () => {
-    api.getAssignmentDetail
-      .mockResolvedValueOnce({ ...DETAIL, swapRequest: OPEN })
-      .mockResolvedValue({
-        ...DETAIL,
-        swapRequest: { ...OPEN, status: 'covered' },
-      });
+  it.each([
+    409, 404,
+  ])('refetches the current state when the request was already closed (%i)', async (status) => {
+    // A cover still inside its Undo window keeps reading as sent.
+    api.getAssignmentDetail.mockResolvedValue({ ...DETAIL, swapRequest: OPEN });
     api.withdrawSwapRequest.mockRejectedValue(
-      new AxiosError('conflict', '409', undefined, undefined, {
-        status: 409,
+      new AxiosError('refused', String(status), undefined, undefined, {
+        status,
         data: { error: 'SWAP_REQUEST_NOT_OPEN', message: 'closed' },
         statusText: '',
         headers: {},
@@ -728,6 +726,7 @@ describe('AssignmentDetailPage', () => {
       expect(api.getAssignmentDetail).toHaveBeenCalledTimes(2),
     );
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
   it('shows the server message and refetches when the request is refused', async () => {

@@ -8,9 +8,8 @@ import type {
   GetScheduleExportData200,
   GetScheduleExportDataParams,
   GetScheduleExportFileParams,
-  GetScheduleExportPreviewParams,
-  ListScheduleExportCycles200,
-  ListScheduleExportCyclesParams
+  GetScheduleExportPreview200,
+  GetScheduleExportPreviewParams
 } from './churchAPI.schemas';
 
 import { apiClient } from '../../utils/api-client';
@@ -20,21 +19,7 @@ import { apiClient } from '../../utils/api-client';
 
   export const getExport = () => {
 /**
- * Newest first, for the export's Cycle picker; `isCurrent` marks the one running on the Church's today. `q` keeps the Cycles where every word is found in the name, a date (DD/MM/YYYY or YYYY-MM-DD) or a month covered with its year, in the locale-cookie language, ignoring case and accents. For the Ministry's leaders and ChurchAdmins.
- * @summary The Cycles a Ministry has a Schedule in
- */
-const listScheduleExportCycles = (
-    ministryId: string,
-    params?: ListScheduleExportCyclesParams,
- ) => {
-      return apiClient<ListScheduleExportCycles200>(
-      {url: `/api/v1/export/ministries/${ministryId}/cycles`, method: 'GET',
-        params
-    },
-      );
-    }
-  /**
- * The Cycle, or its inclusive `from`/`to` days (an Event belongs by its Church-local start day), as one ordered tree of facts (parts → Events → time blocks → Shifts → Sectors → people), Church-local days and HH:mm times, with the draft, unsent-changes, single Sector/Role and duplicate-name facts. `split` gives the parts in order: `none`, or comma-separated cuts in priority order (`group,sector`), each part cut again by the next and carrying its cuts as `path`; Event groups as saved with the catch-all last, Monday-to-Sunday weeks kept inside the range by date, Sectors or Roles alphabetical, each holding only its own spots. Only Events and blocks the Ministry serves; hidden cancelled scopes are left out. Never ready-made text. For the Ministry's leaders and ChurchAdmins; 404 `EXPORT_SCHEDULE_NOT_FOUND` when the Ministry has no Schedule in the Cycle; 400 `INVALID_DATE_RANGE` when `from` is after `to`; 422 `EXPORT_RANGE_OUTSIDE_CYCLE` when either reaches past the Cycle.
+ * The Cycle, or its inclusive `from`/`to` days (an Event belongs by its Church-local start day), as one ordered tree of facts (parts → Events → time blocks → Shifts → Sectors → people), Church-local days and HH:mm times, with the draft, unsent-changes, single Sector/Role and duplicate-name facts. `split` gives the parts in order: `none`, or one or two comma-separated cuts in priority order (`group,sector`), each part of the first cut again by the second and carrying its cuts as `path`, a combination with no services left out; a third cut is 422; Event groups as saved with the catch-all last, Monday-to-Sunday weeks kept inside the range by date, Sectors or Roles alphabetical, each holding only its own spots. Only Events and blocks the Ministry serves; hidden cancelled scopes are left out. Never ready-made text. For the Ministry's leaders and ChurchAdmins; 404 `EXPORT_SCHEDULE_NOT_FOUND` when the Ministry has no Schedule in the Cycle; 400 `INVALID_DATE_RANGE` when `from` is after `to`; 422 `EXPORT_RANGE_OUTSIDE_CYCLE` when either reaches past the Cycle.
  * @summary A Ministry's Schedule for one Cycle as export data
  */
 const getScheduleExportData = (
@@ -49,7 +34,7 @@ const getScheduleExportData = (
       );
     }
   /**
- * The Cycle or its `from`/`to` days as an A4 landscape text PDF table (`pdf`, whatever the layout), every `split` part running on below the last, the repeating bar of each table naming its part; one part's (the 1-based `part`) whole grid in one PNG never cut by size (`png`); or with `layout=cards` the part's card image `page`: 1080 px wide, cut at most 1600 px tall only between cards, a taller card being an image of its own. Fixed text in the locale-cookie language, named "Escala - <Ministry> - <Cycle>", plus " - <part>" for a PNG of a split and " - parte N de M" when the part's cards make several images. `page` is 1-based, default 1; the PDF is one file. 404 past the last part or page, so a client reads every file in order until then. Same access, range, split and errors as the data.
+ * The Cycle or its `from`/`to` days in `layout` (`columns`, Datas em colunas, by default, and `rows`, Datas em linhas: 1600×1131 px landscape images; `wall`, Mural de cartões: the same images, one card per service 5 across, a card taller than an image cut by Shift and then Sectors; `phone`, Cartões para celular: 1080 px wide portrait images at most 1600 px tall, one card per service, a card too tall for one image cut by Shift and then by Sectors): as one text PDF whose pages are the images (`pdf`), or its image `page` (`png`). `per` is one choice per `split` level (or one for every level), an inner level never more separate than the one before it: `together` (Juntas, the default) runs the parts of that level on one after another, each under its name (repeated atop an image the part goes on to, never left last on an image), a new image only when the space runs out; `export` (Por imagem) starts each on a fresh image named in its header; `part` (Por arquivo) gives each its own file, the 1-based `part`, with its own count; otherwise "n / total" counts the whole file. Fixed text in the locale-cookie language, named "Escala - <Ministry> - <Cycle>", plus " - Rascunho" on a draft, " - <part>" for a file of the Por arquivo levels ("a · b" for two cuts) and " - parte N de M" when the image is one of several. `page` is 1-based, default 1; the PDF is one file. 404 past the last part or page, so a client reads every file in order until then. Same access, range, split and errors as the data.
  * @summary Download a Ministry's Schedule for one Cycle
  */
 const getScheduleExportFile = (
@@ -65,7 +50,7 @@ const getScheduleExportFile = (
       );
     }
   /**
- * Page `page` of the file `format` and `layout` name, for the Cycle or its `from`/`to` days and `split`, rendered as SVG from the same template and payload as the file: an A4 page of the PDF, its pages running through every part, the one page of the table image of `part`, or card image `page` of `part`. Fixed text in the locale-cookie language. 404 past the last page or part; otherwise the same access, range and errors as the data.
+ * As `svg`, image `page` of the file `format`, `layout`, `per` and `part` name, for the Cycle or its `from`/`to` days and `split`, rendered as SVG from the same template and payload as the file; the PDF's pages are the same images. Fixed text in the locale-cookie language. `imageCount` is how many images the file makes, as many as the PDF's pages: the whole export's, or with a Por arquivo level the file `part`'s own. 404 past the last page or part; otherwise the same access, range and errors as the data.
  * @summary One SVG page of a Ministry's Schedule export
  */
 const getScheduleExportPreview = (
@@ -73,15 +58,13 @@ const getScheduleExportPreview = (
     cycleId: string,
     params: GetScheduleExportPreviewParams,
  ) => {
-      return apiClient<Blob>(
+      return apiClient<GetScheduleExportPreview200>(
       {url: `/api/v1/export/ministries/${ministryId}/cycles/${cycleId}/preview`, method: 'GET',
-        params,
-        responseType: 'blob'
+        params
     },
       );
     }
-  return {listScheduleExportCycles,getScheduleExportData,getScheduleExportFile,getScheduleExportPreview}};
-export type ListScheduleExportCyclesResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getExport>['listScheduleExportCycles']>>>
+  return {getScheduleExportData,getScheduleExportFile,getScheduleExportPreview}};
 export type GetScheduleExportDataResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getExport>['getScheduleExportData']>>>
 export type GetScheduleExportFileResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getExport>['getScheduleExportFile']>>>
 export type GetScheduleExportPreviewResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getExport>['getScheduleExportPreview']>>>

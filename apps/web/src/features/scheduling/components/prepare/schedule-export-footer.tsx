@@ -1,53 +1,18 @@
-import { exportFileName } from '@church/domain-rules/export-file-name';
 import { m } from '@church/i18n/messages';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
-import type {
-  ExportFilesInput,
-  ScheduleExportFooterProps,
-} from '@/features/scheduling/components/prepare/schedule-export-footer.types';
+import { ScheduleExportDownloadChoice } from '@/features/scheduling/components/prepare/schedule-export-download-choice';
+import type { ExportDownloadRequest } from '@/features/scheduling/components/prepare/schedule-export-download-choice.types';
+import type { ScheduleExportFooterProps } from '@/features/scheduling/components/prepare/schedule-export-footer.types';
 import { EXPORT_FILE_TYPE } from '@/features/scheduling/hooks/use-schedule-export-files';
 import type { DownloadFormat } from '@/features/scheduling/hooks/use-schedule-export-files.types';
-
-/**
- * The files as the leader keeps or sends them: named, typed, a split's
- * after its part, and numbered inside their part when it has several.
- */
-function exportFiles({
-  files,
-  format,
-  name,
-  isDraft,
-  partNames,
-}: ExportFilesInput) {
-  const draft = isDraft ? [m.export_draft()] : [];
-  return files.map(({ blob, part, number }) => {
-    const partName = part ? partNames[part - 1] : null;
-    const count = files.filter((file) => file.part === part).length;
-    const suffixes = [
-      ...draft,
-      ...(partName ? [partName] : []),
-      ...(count > 1
-        ? [m.export_file_part({ part: String(number), count: String(count) })]
-        : []),
-    ];
-    const fileName = exportFileName({ name, suffixes });
-    return new File([blob], `${fileName}.${format}`, {
-      type: EXPORT_FILE_TYPE[format],
-    });
-  });
-}
-
-/** Hands a file to the browser under its own name. */
-function saveFile(file: File) {
-  const url = URL.createObjectURL(file);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = file.name;
-  link.click();
-  URL.revokeObjectURL(url);
-}
+import {
+  exportZipName,
+  nameExportFiles,
+  saveFile,
+} from '@/features/scheduling/utils/export/schedule-export-downloads';
 
 /**
  * Whether this device's share sheet takes files of the format. Never the
@@ -64,25 +29,34 @@ function canShareFormat(format: DownloadFormat): boolean {
 }
 
 /**
- * Baixar everywhere, Compartilhar where the share sheet takes the files
- * (#1251), never for Excel (#1252): both act on the prefetched files at once, so the share sheet
- * opens on the tap itself. Every file goes in one share call.
+ * Baixar everywhere; with Por arquivo, Baixar esta parte and Baixar todas
+ * as partes. Several files ask whether they land as one .zip or one by one;
+ * one file downloads at once. Compartilhar only on a phone whose share sheet
+ * takes the files (#1251), never for Excel (#1252): it acts on the
+ * prefetched files at once, so the share sheet opens on the tap itself, and
+ * sends the files themselves in one call, never a ZIP, only the part shown
+ * with Por arquivo.
  */
 export function ScheduleExportFooter({
   format,
   name,
   isDraft,
   files,
-  partNames,
+  partName,
+  readAllParts,
+  isMobile,
   isFetching,
   error,
-  formatLabel,
-  span,
+  summary,
   onDone,
 }: ScheduleExportFooterProps) {
   const named = files
-    ? exportFiles({ files, format, name, isDraft, partNames })
+    ? nameExportFiles({ files, format, name, isDraft, partName })
     : undefined;
+  // Several files ask how to land; one downloads straight away.
+  const [asking, setAsking] = useState(false);
+  const [request, setRequest] = useState<ExportDownloadRequest | null>(null);
+  const [readingAll, setReadingAll] = useState(false);
   const share = () => {
     if (!named) return;
     navigator.share({ files: named }).then(onDone, (refusal: unknown) => {
@@ -92,25 +66,43 @@ export function ScheduleExportFooter({
       toast.error(m.export_share_failed());
     });
   };
-  const download = () => {
-    if (!named) return;
-    for (const file of named) saveFile(file);
-    onDone();
+  // One file downloads at once; several ask first.
+  const download = (chosen: ExportDownloadRequest) => {
+    const [only] = chosen.files;
+    if (only && chosen.files.length === 1) {
+      saveFile(only);
+      onDone();
+      return;
+    }
+    setRequest(chosen);
+    setAsking(true);
   };
-  const sharable = canShareFormat(format);
-  const count = named?.length ?? 0;
-  const filesLabel =
-    count === 1
-      ? m.export_files_one()
-      : m.export_files_other({ count: String(count) });
+  const downloadAll = () => {
+    if (!readAllParts) return;
+    setReadingAll(true);
+    readAllParts()
+      .then(
+        // Every part: the ZIP is named after the export alone.
+        (all) =>
+          download({
+            files: all,
+            zipName: exportZipName({ name, isDraft, partName: null }),
+          }),
+        (failure: unknown) =>
+          toast.error(
+            failure instanceof Error && failure.message
+              ? failure.message
+              : m.export_download_failed(),
+          ),
+      )
+      .finally(() => setReadingAll(false));
+  };
+  const sharable = isMobile && canShareFormat(format);
+  const perPart = readAllParts !== null;
   return (
     <>
       <div className="space-y-1 text-xs sm:mr-auto sm:self-center">
-        {named ? (
-          <p data-export-summary>
-            {m.export_summary({ files: filesLabel, format: formatLabel, span })}
-          </p>
-        ) : null}
+        {summary ? <p data-export-summary>{summary}</p> : null}
         {isDraft ? (
           <p className="text-muted-foreground">{m.export_draft_notice()}</p>
         ) : null}
@@ -120,20 +112,47 @@ export function ScheduleExportFooter({
           </p>
         ) : null}
       </div>
-      {/* Where the share sheet takes the files, sending is the main action. */}
-      {sharable ? (
-        <Button disabled={!named} onClick={share}>
-          {m.export_share()}
+      <div className="schedule-export-actions">
+        {/* On a phone that shares the files, sending is the main action. */}
+        {sharable ? (
+          <Button disabled={!named} onClick={share}>
+            {m.export_share()}
+          </Button>
+        ) : null}
+        {perPart ? (
+          <Button
+            variant="outline"
+            data-all-parts
+            disabled={!named || readingAll}
+            onClick={downloadAll}
+          >
+            {readingAll ? <Spinner /> : null}
+            {m.export_download_all_parts()}
+          </Button>
+        ) : null}
+        <Button
+          variant={sharable ? 'outline' : 'default'}
+          // Without Compartilhar, Baixar takes a phone's whole row.
+          data-full-row={sharable ? undefined : ''}
+          disabled={!named}
+          onClick={() => {
+            if (named)
+              download({
+                files: named,
+                zipName: exportZipName({ name, isDraft, partName }),
+              });
+          }}
+        >
+          {isFetching ? <Spinner /> : null}
+          {perPart ? m.export_download_part() : m.export_download()}
         </Button>
-      ) : null}
-      <Button
-        variant={sharable ? 'outline' : 'default'}
-        disabled={!named}
-        onClick={download}
-      >
-        {isFetching ? <Spinner /> : null}
-        {m.export_download()}
-      </Button>
+      </div>
+      <ScheduleExportDownloadChoice
+        open={asking}
+        request={request}
+        onClose={() => setAsking(false)}
+        onDone={onDone}
+      />
     </>
   );
 }

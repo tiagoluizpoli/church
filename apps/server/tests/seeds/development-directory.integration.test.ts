@@ -2075,8 +2075,9 @@ describe('development seed recipe', () => {
         exists (select 1 from ${assignment} a where a.id = sr.assignment_id) as "assignmentExists",
         raiser.email as requester, looker.email as looker, closer.email as closer,
         ru.email as replacement,
-        exists (select 1 from ${assignment} a where a.shift_id = sr.shift_id
-          and a.volunteer_id = sr.replacement_volunteer_id and a.role_id = sr.role_id) as "replacementServes",
+        exists (select 1 from ${assignment} a where a.id = sr.replacement_assignment_id
+          and a.shift_id = sr.shift_id and a.volunteer_id = sr.replacement_volunteer_id
+          and a.role_id = sr.role_id) as "replacementServes",
         sr.raised_at::text as "raisedAt", sr.closed_at::text as "closedAt"
       from ${swapRequest} sr
       join ${shift} s on s.id = sr.shift_id

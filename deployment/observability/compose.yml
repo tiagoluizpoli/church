@@ -4,7 +4,7 @@
 # from the Dokploy environment as single-quoted literals (bcrypt hashes contain $).
 services:
   ntfy:
-    image: binwiederhier/ntfy:v2.38.3
+    image: binwiederhier/ntfy:v2.38.4
     command: serve
     restart: unless-stopped
     environment:
@@ -25,7 +25,7 @@ services:
       timeout: 10s
       retries: 3
   uptime-kuma:
-    image: louislam/uptime-kuma:2.5.12-slim
+    image: louislam/uptime-kuma:2.5.13-slim
     restart: unless-stopped
     # Tailnet only: host networking bound to the VPS tailnet address. Docker's
     # published ports go through FORWARD, which drops tailnet traffic here.

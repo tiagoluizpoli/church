@@ -17,6 +17,7 @@ import type {
   UseSwapRequestDraftInput,
 } from './swap-request-flow.types';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { useFormControlSize } from '@/components/ui/form-control-size';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
@@ -127,26 +128,47 @@ function LookingMark({ request }: SwapRequestProps) {
   const mine = Boolean(looking?.isMine);
   // 14px small print in the phone sheet, 12px in the desktop balloon.
   const small = useFormControlSize() === 'touch' ? 'text-sm' : 'text-xs';
-  const mark = useMutation({
-    mutationFn: () =>
-      mine
-        ? adminApi.unmarkSwapRequest(ministryId, request.id)
-        : adminApi.markSwapRequest(ministryId, request.id),
+  const settle = {
     // Someone resolved it meanwhile: show what happened instead.
-    onError: (error) => {
+    onError: (error: unknown) => {
       if (isStaleRequest(error)) onStale(request.id);
     },
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: ['ministry-swap-requests'] }),
+  };
+  const mark = useMutation({
+    mutationFn: () =>
+      mine
+        ? adminApi.unmarkSwapRequest(ministryId, request.id)
+        : // No `shared`: the server keeps or starts the sharing choice.
+          adminApi.markSwapRequest(ministryId, request.id, {}),
+    ...settle,
   });
-  const hint = looking
-    ? looking.isMine
-      ? m.swap_board_mark_hint_mine()
-      : m.swap_board_mark_hint_other({
-          name: looking.name,
-          since: formatInstantOf({ value: looking.since, timeZone }),
-        })
-    : m.swap_board_mark_hint({ name: firstName(request.volunteerName) });
+  const share = useMutation({
+    mutationFn: (shared: boolean) =>
+      adminApi.markSwapRequest(ministryId, request.id, { shared }),
+    ...settle,
+  });
+  const first = firstName(request.volunteerName);
+  const shareId = `swap-share-${request.id}`;
+  // A tick in flight already reads as the new choice.
+  const shared = share.isPending ? share.variables : Boolean(looking?.shared);
+  const since = looking
+    ? formatInstantOf({ value: looking.since, timeZone })
+    : '';
+  const hint = !looking
+    ? m.swap_board_mark_hint({ name: first })
+    : looking.isMine
+      ? shared
+        ? m.swap_board_mark_hint_mine_shared({ name: first })
+        : m.swap_board_mark_hint_mine({ name: first })
+      : looking.shared
+        ? m.swap_board_mark_hint_other_shared({
+            name: looking.name,
+            since,
+            requester: first,
+          })
+        : m.swap_board_mark_hint_other({ name: looking.name, since });
   return (
     <div className="space-y-2 border-t pt-3">
       <div className="flex items-center justify-between gap-3">
@@ -166,7 +188,22 @@ function LookingMark({ request }: SwapRequestProps) {
               : m.swap_board_mark()}
         </Button>
       </div>
-      {mark.isError && !isStaleRequest(mark.error) ? (
+      {mine ? (
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id={shareId}
+            checked={shared}
+            disabled={share.isPending || mark.isPending}
+            onCheckedChange={(checked) => share.mutate(checked === true)}
+          />
+          <Label htmlFor={shareId} className={small}>
+            {m.swap_board_mark_share({ name: first })}
+          </Label>
+        </div>
+      ) : null}
+      {[mark, share].some(
+        (mutation) => mutation.isError && !isStaleRequest(mutation.error),
+      ) ? (
         <p role="alert" className="text-destructive text-xs">
           {m.swap_board_mark_error()}
         </p>

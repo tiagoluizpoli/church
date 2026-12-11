@@ -1,4 +1,4 @@
-import type { CalendarDay, Locale } from '@church/time';
+import type { CalendarDay } from '@church/time';
 import type { ChurchId, CycleId, MinistryId } from '../../branded-ids';
 import type { IScheduleChangeReader } from './schedule-change-reader';
 import type { EventGroupRepository } from '@/domain/contracts/infrastructure/event-group.repository';
@@ -28,25 +28,15 @@ export interface ReadScheduleExportInput {
    * one. Empty or left out: one part.
    */
   split?: ScheduleExportSplit[];
+  /**
+   * `short`: each person's first and last word, checked for clashes across the
+   * whole export. Left out: full names.
+   */
+  names?: ScheduleExportNames;
 }
 
-export interface ListScheduleExportCyclesInput {
-  churchId: ChurchId;
-  ministryId: MinistryId;
-  /** Words each found in the name, a date or a month covered, ignoring case and accents. */
-  q?: string;
-  locale: Locale;
-}
-
-/** A Cycle the Ministry has a Schedule in, for the export's Cycle picker. */
-export interface ScheduleExportCycleOption {
-  id: string;
-  name: string;
-  startDate: CalendarDay;
-  endDate: CalendarDay;
-  /** The Church's today falls inside it. */
-  isCurrent: boolean;
-}
+/** How people's names read: as registered, or first and last word. */
+export type ScheduleExportNames = 'full' | 'short';
 
 /** A person serving, or an empty spot (`name: null`, drafts only). */
 export interface ScheduleExportPerson {
@@ -83,6 +73,24 @@ export interface ScheduleExportEvent {
   title: string;
   cancelled: boolean;
   timeBlocks: ScheduleExportTimeBlock[];
+}
+
+/**
+ * One service: an Event's time block, or a cancelled Event as a whole. A
+ * cancelled block keeps no times and no Shifts.
+ */
+export interface ScheduleExportService {
+  startDay: CalendarDay;
+  endDay: CalendarDay;
+  title: string;
+  /** The whole export uses the Event's title once: the service is named by it. */
+  oneOff: boolean;
+  cancelled: boolean;
+  /** Church-local `HH:mm` of the block's first Shift; null when cancelled. */
+  startTime: string | null;
+  /** Church-local `HH:mm` of the block's last Shift; null when cancelled. */
+  endTime: string | null;
+  shifts: ScheduleExportShift[];
 }
 
 /**
@@ -135,6 +143,11 @@ export interface ScheduleExportPart {
   singleRole: string | null;
   /** In the Ministry's order, the catch-all last; never an empty group. */
   groups: ScheduleExportGroup[];
+  /**
+   * Every service of the groups' Events in date and time order, whatever its
+   * Event group: what the layouts draw.
+   */
+  services: ScheduleExportService[];
 }
 
 export interface ScheduleExportMinistry {
@@ -189,10 +202,6 @@ export type ScheduleExportRenderContext = Pick<
   'creationTimestamp' | 'logoKey' | 'inputs'
 >;
 
-export interface MonthNamesInput {
-  locale: Locale;
-}
-
 export interface DbScheduleExportReaderDependencies {
   scheduleExportRepository: ScheduleExportRepository;
   eventGroupRepository: EventGroupRepository;
@@ -201,8 +210,12 @@ export interface DbScheduleExportReaderDependencies {
   typstRenderer: TypstRenderer;
 }
 
-/** `grid`: the table (every PDF); `cards`: the card images and their preview. */
-export type ScheduleExportLayout = 'grid' | 'cards';
+/**
+ * `columns`: Datas em colunas; `rows`: Datas em linhas; `wall`: Mural de
+ * cartões; `phone`: Cartões para celular. Each makes the images and the
+ * PDF's pages.
+ */
+export type ScheduleExportLayout = 'columns' | 'rows' | 'wall' | 'phone';
 
 export interface CountScheduleExportPagesInput {
   exported: ScheduleExport;
@@ -213,17 +226,13 @@ export interface CountScheduleExportPagesInput {
 
 export interface RenderScheduleExportFileInput
   extends CountScheduleExportPagesInput {
-  /** `svg` is one preview page of what the layout and payload's media lay out. */
+  /** `svg` is one preview page of what the layout lays out. */
   format: TypstFormat;
   /** 1-based page of a PNG or SVG; an empty file past the last page. */
   page?: number;
 }
 
 export interface IScheduleExportReader {
-  /** The Cycles the Ministry has a Schedule in, newest first. */
-  listCycles(
-    input: ListScheduleExportCyclesInput,
-  ): Promise<ScheduleExportCycleOption[]>;
   /**
    * Throws `ExportScheduleNotFoundError` when the Ministry has no Schedule in
    * the Cycle, `InvalidDateRangeError` when `from` is after `to` and
@@ -231,10 +240,11 @@ export interface IScheduleExportReader {
    */
   read(input: ReadScheduleExportInput): Promise<ScheduleExport>;
   /**
-   * The layout's file or page; a card page is 1080 px wide and at most
-   * 1600 px tall unless one card is taller. Throws `TypstRenderError` when it fails.
+   * The layout's file or page: a Datas em colunas, Datas em linhas or Mural
+   * image is 1600×1131 px, a card page 1080 px wide and at most 1600 px
+   * tall. Throws `TypstRenderError` when it fails.
    */
   renderFile(input: RenderScheduleExportFileInput): Promise<Uint8Array>;
-  /** How many pages (card images) the layout lays the payload out on. */
+  /** How many pages (images) the layout lays the payload out on. */
   countPages(input: CountScheduleExportPagesInput): Promise<number>;
 }

@@ -24,7 +24,7 @@ export function ScheduleExportGroups({
         ].join(' · ')
       : m.export_groups_none();
   return (
-    <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
+    <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm md:text-xs">
       <span className="text-muted-foreground">{m.export_groups_label()}</span>
       <span className="font-medium">{data ? names : null}</span>
       <Link

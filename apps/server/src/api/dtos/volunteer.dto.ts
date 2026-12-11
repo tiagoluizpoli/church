@@ -133,6 +133,7 @@ const dashboardAssignmentItemSchema = z.object({
   status: z.enum(['pending']),
   timingState: z.enum(['in_progress', 'upcoming']),
   swapRequested: z.boolean(),
+  replacing: z.boolean(),
 });
 type DashboardAssignmentItemResponse = z.infer<
   typeof dashboardAssignmentItemSchema
@@ -209,6 +210,7 @@ const volunteerScheduleAssignmentSchema = z.object({
   status: z.enum(['pending']),
   cancelled: z.boolean(),
   swapRequested: z.boolean(),
+  replacing: z.boolean(),
 });
 
 export const volunteerScheduleResponseSchema = z.object({
@@ -318,6 +320,14 @@ export const assignmentDetailResponseSchema = z.object({
       reply: z.string().nullable(),
       raisedAt: instantSchema,
       keptAt: instantSchema.nullable(),
+      lookingLeaderName: z.string().nullable(),
+    })
+    .nullable(),
+  // A cover put the caller in as the Replacement; never who asked or why.
+  replacing: z
+    .object({
+      arrangedByName: z.string().nullable(),
+      message: z.string().nullable(),
     })
     .nullable(),
 });
@@ -393,6 +403,7 @@ function dashboardAssignmentItemToResponse(
     status: item.status,
     timingState: item.timingState,
     swapRequested: item.swapRequested,
+    replacing: item.replacing,
   };
 }
 

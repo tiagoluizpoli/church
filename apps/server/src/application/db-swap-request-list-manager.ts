@@ -42,6 +42,7 @@ export class DbSwapRequestListManager implements ISwapRequestListManager {
           name: looking.name,
           isMine: looking.userId === input.userId,
           since: looking.since,
+          shared: looking.shared,
         },
       });
       schedules.set(cycleId, schedule);

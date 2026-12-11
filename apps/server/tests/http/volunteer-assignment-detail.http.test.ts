@@ -188,6 +188,7 @@ async function seedGraph() {
     } as never);
   signIn(me.volunteer.userId);
   return {
+    base,
     churchId,
     ministryId,
     period,
@@ -238,6 +239,7 @@ describe('Volunteer Assignment detail', () => {
       ],
       leftSchedule: false,
       swapRequest: null,
+      replacing: null,
     });
   });
 
@@ -379,8 +381,48 @@ describe('Volunteer Assignment detail after a cover (#1456)', () => {
         reply: 'Boa viagem',
         raisedAt: '2026-10-01T10:00:00.000Z',
         keptAt: null,
+        lookingLeaderName: null,
       },
+      replacing: null,
     });
+  });
+
+  it('tells the Replacement they stepped into a swap: who arranged it and the leader’s message, never who asked or why (#1521)', async () => {
+    const { theirs, other, signIn } = await coverMine();
+    await db
+      .update(swapRequest)
+      .set({
+        placedMessage: 'Obrigada por cobrir',
+        replacementVolunteerId: other.volunteer.id,
+        replacementAssignmentId: theirs.id,
+      })
+      .where(eq(swapRequest.status, 'covered'));
+    at('2026-10-12T12:00:00Z');
+    signIn(other.volunteer.userId);
+
+    const body = (await get(theirs.id)).json();
+
+    expect(body.swapRequest).toBeNull();
+    expect(body.replacing).toEqual({
+      arrangedByName: 'Ana Leader',
+      message: 'Obrigada por cobrir',
+    });
+    expect(JSON.stringify(body)).not.toMatch(/Maria|viajar/);
+  });
+
+  it('says nothing to the Replacement while the cover can still be undone (#1521)', async () => {
+    const { theirs, other, signIn } = await coverMine();
+    await db
+      .update(swapRequest)
+      .set({
+        replacementAssignmentId: theirs.id,
+        undoEndsAt: new Date('2026-10-12T12:00:10Z'),
+      })
+      .where(eq(swapRequest.status, 'covered'));
+    at('2026-10-12T12:00:00Z');
+    signIn(other.volunteer.userId);
+
+    expect((await get(theirs.id)).json().replacing).toBeNull();
   });
 
   it('gives today’s 404 once the Shift has ended, and to anyone else', async () => {
@@ -462,5 +504,111 @@ describe('Volunteer Assignment detail after a cover (#1456)', () => {
       leftSchedule: false,
       swapRequest: { status: 'covered', reply: null },
     });
+  });
+});
+
+describe('Volunteer Assignment detail: the shared “Vou ver” mark (#1527)', () => {
+  const get = async (id: string) =>
+    (await app.inject({ method: 'GET', url: `${ROOT}/${id}` })).json();
+  const lookingOf = async (id: string) =>
+    (await get(id)).swapRequest?.lookingLeaderName;
+
+  async function raiseMine() {
+    const graph = await seedGraph();
+    const { churchId, mine, me, leader } = graph;
+    const [row] = await db
+      .insert(swapRequest)
+      .values({
+        churchId,
+        assignmentId: mine.id,
+        status: 'open',
+        note: 'Vou viajar com a família',
+        raisedBy: me.volunteer.userId,
+        raisedAt: new Date('2026-10-01T10:00:00Z'),
+        lookingBy: leader.volunteer.userId,
+        lookingSince: new Date('2026-10-01T11:00:00Z'),
+      })
+      .returning();
+    const update = (values: Partial<typeof swapRequest.$inferInsert>) =>
+      db
+        .update(swapRequest)
+        .set(values)
+        .where(eq(swapRequest.id, (row as NonNullable<typeof row>).id));
+    at('2026-10-05T12:00:00Z');
+    return { ...graph, update };
+  }
+
+  it('names only the holder of a shared mark on an open request, with no id or time', async () => {
+    const { mine, update } = await raiseMine();
+    expect(await lookingOf(mine.id)).toBeNull();
+
+    await update({ lookingShared: true });
+    expect((await get(mine.id)).swapRequest).toEqual({
+      id: expect.any(String),
+      status: 'open',
+      note: 'Vou viajar com a família',
+      reply: null,
+      raisedAt: '2026-10-01T10:00:00.000Z',
+      keptAt: null,
+      lookingLeaderName: 'Ana Leader',
+    });
+  });
+
+  it('follows a takeover, and is null once the mark is cleared', async () => {
+    const { base, mine, update } = await raiseMine();
+    await update({ lookingBy: base.adminUserId, lookingShared: true });
+    expect(await lookingOf(mine.id)).toBe('Scheduling Admin');
+
+    await update({ lookingBy: null, lookingSince: null, lookingShared: false });
+    expect(await lookingOf(mine.id)).toBeNull();
+  });
+
+  it('is null once the request closes or expires, and back after an undo inside the Undo window', async () => {
+    const { mine, update } = await raiseMine();
+    await update({ lookingShared: true });
+
+    // Kept, its Undo window still open: the requester still reads it as sent.
+    await update({
+      status: 'kept',
+      closedAt: new Date('2026-10-05T11:59:00Z'),
+      undoKey: crypto.randomUUID(),
+      undoEndsAt: new Date('2026-10-05T12:05:00Z'),
+    });
+    expect(await lookingOf(mine.id)).toBe('Ana Leader');
+
+    at('2026-10-05T12:06:00Z');
+    expect(await lookingOf(mine.id)).toBeNull();
+    for (const status of ['covered', 'withdrawn'] as const) {
+      await update({ status });
+      expect(await lookingOf(mine.id)).toBeNull();
+    }
+
+    // Undone: open again with its mark kept.
+    await update({
+      status: 'open',
+      closedAt: null,
+      undoKey: null,
+      undoEndsAt: null,
+    });
+    expect(await lookingOf(mine.id)).toBe('Ana Leader');
+
+    at('2026-10-12T13:00:00Z');
+    expect((await get(mine.id)).swapRequest).toMatchObject({
+      status: 'expired',
+      lookingLeaderName: null,
+    });
+  });
+
+  it('never reaches the Replacement', async () => {
+    const { mine, theirs, other, signIn, update } = await raiseMine();
+    await update({
+      lookingShared: true,
+      status: 'covered',
+      replacementVolunteerId: other.volunteer.id,
+    });
+    expect(await lookingOf(mine.id)).toBeNull();
+
+    signIn(other.volunteer.userId);
+    expect((await get(theirs.id)).swapRequest).toBeNull();
   });
 });

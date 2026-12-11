@@ -16,6 +16,7 @@ const GUARD_LABELS = [
   'constitution-version',
   'list-order',
   'english-identifiers',
+  'migration-rollback',
 ];
 
 const webSteps = () =>

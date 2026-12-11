@@ -11,7 +11,10 @@ import { isOptimisticAssignmentId } from '../../../hooks/use-cycle-builder.optim
 import { AssignmentChip } from '../assignment/assignment-chip';
 import { AssignmentPicker } from '../assignment/assignment-picker';
 import { SwapRequestMarker } from '../swap-request/swap-request-balloon';
-import { useSwapCover } from '../swap-request/swap-request-context';
+import {
+  useSwapCover,
+  useSwapRequests,
+} from '../swap-request/swap-request-context';
 import { useBoardDragIdentity } from './board-drag-identity';
 import type {
   AssignmentButtonProps,
@@ -19,6 +22,7 @@ import type {
   AssignmentDropTargetProps,
   FailedAssignmentChipProps,
   RoleFocusButtonProps,
+  SplitChipProps,
 } from './cycle-builder-cell-parts.types';
 import { useRecentlyAdded } from './recently-added-context';
 import { Button } from '@/components/ui/button';
@@ -54,10 +58,11 @@ export function AssignmentButton({
   const covering = coveringAssignmentId === assignment.id;
   const swappedNow =
     covered.get(shiftRequirementId)?.volunteerId === assignment.volunteerId;
+  const volunteerName = assignment.volunteerName ?? assignment.volunteerId;
   const chip = (
     <AssignmentChip
       readOnly={isPending || !isEditable}
-      volunteerName={assignment.volunteerName ?? assignment.volunteerId}
+      volunteerName={volunteerName}
       volunteerMembership={assignment.membership}
       conflictStatus={isUnavailable ? 'unavailable' : undefined}
       syncState={isPending ? 'pending' : 'saved'}
@@ -93,33 +98,68 @@ export function AssignmentButton({
           </TooltipContent>
         </Tooltip>
       ) : null}
-      {isPending || !isEditable ? (
-        chip
-      ) : (
-        <AssignmentPicker
-          open={open}
-          onOpenChange={(nextOpen) => {
-            setOpen(nextOpen);
-            // Covering keeps its one outline on the chip, never the cell's focus tint too.
-            if (nextOpen && !covering) onFocus();
-          }}
-          trigger={chip}
-          rankFor={{ shift, roleId, withSuggestions: false }}
-          hasAssignment
-          onSelect={(volunteerId) => onSelect({ volunteerId })}
-          // While covering, only the cover takes the requester off: Só tirar, not a bare removal or move.
-          onRemove={covering ? undefined : onRemove}
-          moveTargets={covering ? undefined : moveTargets}
-          onMove={covering ? undefined : onMove}
-        />
-      )}
+      <SplitChip
+        assignmentId={assignment.id}
+        volunteerName={volunteerName}
+        isUnavailable={isUnavailable}
+      >
+        {isPending || !isEditable ? (
+          chip
+        ) : (
+          <AssignmentPicker
+            open={open}
+            onOpenChange={(nextOpen) => {
+              setOpen(nextOpen);
+              // Covering keeps its one outline on the chip, never the cell's focus tint too.
+              if (nextOpen && !covering) onFocus();
+            }}
+            trigger={chip}
+            rankFor={{ shift, roleId, withSuggestions: false }}
+            hasAssignment
+            onSelect={(volunteerId) => onSelect({ volunteerId })}
+            // While covering, only the cover takes the requester off: Só tirar, not a bare removal or move.
+            onRemove={covering ? undefined : onRemove}
+            moveTargets={covering ? undefined : moveTargets}
+            onMove={covering ? undefined : onMove}
+          />
+        )}
+        <SwapRequestMarker assignmentId={assignment.id} />
+      </SplitChip>
       {swappedNow ? (
         <span className="self-center px-1 text-muted-foreground text-xs">
           {m.swap_board_swapped_now()}
         </span>
       ) : null}
-      <SwapRequestMarker assignmentId={assignment.id} />
     </AssignmentDropTarget>
+  );
+}
+
+/**
+ * With an open Swap request, the name and its tag are one chip: one outline around two buttons
+ * (the name opens the picker, the tag the request), side by side, or the tag under the name when
+ * a narrow lane has no room for both. Without one, the chip draws its own outline. It reads the
+ * requests itself, so a change there re-renders only it, never the chip it holds.
+ */
+function SplitChip({
+  assignmentId,
+  volunteerName,
+  isUnavailable,
+  children,
+}: SplitChipProps) {
+  const joined = useSwapRequests().openRequestByAssignment.has(assignmentId);
+  if (!joined) return children;
+  return (
+    // A fieldset is the group element; min-w-0 lifts its min-content floor so it can wrap.
+    <fieldset
+      aria-label={volunteerName}
+      className={cn(
+        'assignment-split-chip radius-control inline-flex min-w-0 max-w-full flex-wrap overflow-hidden border',
+        isUnavailable && 'border-destructive/40',
+      )}
+      data-testid="assignment-split-chip"
+    >
+      {children}
+    </fieldset>
   );
 }
 

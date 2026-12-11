@@ -115,7 +115,7 @@ describe('CI E2E lane', () => {
       });
 
       it('reaches its RustFS service by name for the stored logo', () => {
-        expect(job?.services?.storage?.image).toBe('rustfs/rustfs:1.0.6');
+        expect(job?.services?.storage?.image).toBe('rustfs/rustfs:1.0.7');
         expect(job?.env?.S3_ENDPOINT).toBe('http://storage:9000');
         expect(job?.env?.STORAGE_PUBLIC_URL).toBe(
           'http://storage:9000/church-unspecified',

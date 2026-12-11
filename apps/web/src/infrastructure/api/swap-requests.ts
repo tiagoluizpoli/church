@@ -12,6 +12,7 @@ import type {
   KeepSwapRequestBody,
   ListMinistrySwapRequests200,
   ListMinistrySwapRequestsParams,
+  MarkSwapRequestBody,
   UndoSwapRequestBody
 } from './churchAPI.schemas';
 
@@ -97,15 +98,18 @@ const undoSwapRequest = (
       );
     }
   /**
- * Sets the “looking into it” mark to the caller, taking it over from anyone else. Sends nothing; the Volunteer never sees it. Only the Ministry’s leaders and ChurchAdmins may; anyone else, or an unknown request, gets 404. 409 when the request is closed or its Shift has started.
+ * Sets the “looking into it” mark to the caller, taking it over from anyone else. `shared` shows it to the Volunteer who raised the request: a fresh mark without it is unshared, a takeover keeps the current choice, and clearing the mark unshares it. Sends nothing; the Volunteer sees it only when shared. Only the Ministry’s leaders and ChurchAdmins may; anyone else, or an unknown request, gets 404. 409 when the request is closed or its Shift has started.
  * @summary Mark a Swap request as being looked into by the caller
  */
 const markSwapRequest = (
     ministryId: string,
     swapRequestId: string,
+    markSwapRequestBody: MarkSwapRequestBody,
  ) => {
       return apiClient<null>(
-      {url: `/api/v1/ministries/${ministryId}/swap-requests/${swapRequestId}/mark`, method: 'PUT'
+      {url: `/api/v1/ministries/${ministryId}/swap-requests/${swapRequestId}/mark`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: markSwapRequestBody
     },
       );
     }

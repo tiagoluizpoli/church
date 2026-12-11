@@ -26,6 +26,8 @@ const upcomingSchema = z.object({
   status: z.enum(['pending']),
   timingState: z.enum(['in_progress', 'upcoming']),
   swapRequested: z.boolean(),
+  // Absent in copies stored before the field existed.
+  replacing: z.boolean().default(false),
   eventId: z.string(),
   eventTitle: z.string(),
   ministryId: z.string(),

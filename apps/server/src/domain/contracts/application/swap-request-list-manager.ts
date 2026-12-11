@@ -22,11 +22,13 @@ export interface ListLeaderSwapRequestsCommand {
   userId: UserId;
 }
 
-/** Who is looking into a request; only leaders and ChurchAdmins ever see it. */
+/** Who is looking into a request; the requester sees it only when shared. */
 export interface LeaderSwapRequestLooking {
   name: string;
   isMine: boolean;
   since: Instant;
+  /** Whether its holder shows it to the requester. */
+  shared: boolean;
 }
 
 /** The leader/admin view of one request; the only read that carries the note. */

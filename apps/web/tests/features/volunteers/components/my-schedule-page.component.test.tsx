@@ -48,6 +48,7 @@ const item = (id: string, startTime: string, endTime: string) => ({
   status: 'pending' as const,
   cancelled: false,
   swapRequested: false,
+  replacing: false,
 });
 
 // 13:30Z is 10:30 in São Paulo. Shaped like a copy stored before `next` and `options`, which the page still reads.
@@ -215,6 +216,27 @@ describe('MySchedulePage', () => {
     ).toHaveTextContent('Teacher · Babies Room · Kids');
     // Mobile card and desktop row.
     expect(screen.getAllByText('Camera · Media')).toHaveLength(2);
+  });
+
+  it('tags only the Assignment a cover put them in as the Replacement (#1521)', async () => {
+    api.getPublishedVolunteerSchedule.mockResolvedValue({
+      ...DATA,
+      assignments: [
+        DATA.assignments[0],
+        { ...DATA.assignments[1], replacing: true },
+      ],
+    });
+    renderPage();
+    // One tag on the mobile row, one in the desktop table row.
+    const tags = await screen.findAllByText('Stepping in');
+    expect(tags).toHaveLength(2);
+    for (const tag of tags) {
+      expect(
+        within(
+          tag.closest('[role="listitem"], [role="row"]') as HTMLElement,
+        ).getByRole('link'),
+      ).toHaveAttribute('href', '/app/my-schedule/a-2');
+    }
   });
 
   it('tags only the Assignment that has a swap request', async () => {

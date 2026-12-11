@@ -1,23 +1,14 @@
-import {
-  compareCalendarDays,
-  formatMonthShort,
-  formatMonthYear,
-  now,
-  parseCalendarDay,
-  toDate,
-} from '@church/time';
+import { compareCalendarDays } from '@church/time';
 import { accentTextColor } from '../domain/church-settings';
 import type { IScheduleChangeReader } from '../domain/contracts/application/schedule-change-reader';
 import type {
   CountScheduleExportPagesInput,
   DbScheduleExportReaderDependencies,
   IScheduleExportReader,
-  ListScheduleExportCyclesInput,
-  MonthNamesInput,
   ReadScheduleExportInput,
   RenderScheduleExportFileInput,
   ScheduleExport,
-  ScheduleExportCycleOption,
+  ScheduleExportLayout,
   ScheduleExportRenderContext,
   ScheduleExportRenderContextInput,
 } from '../domain/contracts/application/schedule-export-reader';
@@ -33,25 +24,34 @@ import {
 import { duplicateNames } from '@/domain/services/scheduling/schedule-export/duplicate-names';
 import {
   buildPart,
+  oneOffTitles,
   splitParts,
 } from '@/domain/services/scheduling/schedule-export/schedule-export-tree';
-import { normalizeSearch } from '@/domain/services/scheduling/schedule-export/text-normalizer';
+import { shortNames } from '@/domain/services/scheduling/schedule-export/short-names';
 
-/** The Grid Typst template: the A4 landscape PDF table. */
-const TEMPLATES = { grid: 'schedule-grid', cards: 'schedule-cards' } as const;
-/** The cards page is 540pt wide: 1080 px at 144 ppi. */
-const CARDS_PPI = 144;
-
-/** The locale's 12 month names, long and short ("fevereiro fev"), January first. */
-function monthNames({ locale }: MonthNamesInput): string[] {
-  return Array.from({ length: 12 }, (_, index) => {
-    const month = String(index + 1).padStart(2, '0');
-    const day = parseCalendarDay({ value: `2000-${month}-01` });
-    const long = formatMonthYear({ day, locale }).replace(/ \d+$/, '');
-    const short = formatMonthShort({ day, locale });
-    return normalizeSearch({ value: `${long} ${short}` });
-  });
-}
+const TEMPLATES = {
+  columns: 'schedule-columns',
+  rows: 'schedule-rows',
+  wall: 'schedule-wall',
+  phone: 'schedule-phone-cards',
+} as const satisfies Record<ScheduleExportLayout, string>;
+/** Points per inch, as Typst counts them. */
+const POINTS_PER_INCH = 72;
+/** What WhatsApp delivers: an image 1600 px on its long side. */
+const IMAGE_LONG_SIDE_PX = 1600;
+/** An A4 page's long side in points. */
+const A4_LONG_SIDE_PT = 841.89;
+/** An A4 landscape page (841.89pt) is 1600 px wide and 1131 px tall. */
+const LANDSCAPE_PPI = (IMAGE_LONG_SIDE_PX * POINTS_PER_INCH) / A4_LONG_SIDE_PT;
+/** The 540pt phone card page is 1080 px wide and at most 1600 px tall. */
+const PHONE_PPI = 144;
+/** Each layout's PNG resolution. */
+const PPI = {
+  columns: LANDSCAPE_PPI,
+  rows: LANDSCAPE_PPI,
+  wall: LANDSCAPE_PPI,
+  phone: PHONE_PPI,
+} as const satisfies Record<ScheduleExportLayout, number>;
 
 export class DbScheduleExportReader implements IScheduleExportReader {
   private readonly scheduleExportRepository: ScheduleExportRepository;
@@ -85,7 +85,7 @@ export class DbScheduleExportReader implements IScheduleExportReader {
       template: TEMPLATES[layout],
       format,
       page,
-      ppi: layout === 'cards' ? CARDS_PPI : undefined,
+      ppi: PPI[layout],
       ...this.renderContext({ exported }),
       payload,
     });
@@ -118,23 +118,6 @@ export class DbScheduleExportReader implements IScheduleExportReader {
     };
   }
 
-  listCycles({
-    churchId,
-    ministryId,
-    q,
-    locale,
-  }: ListScheduleExportCyclesInput): Promise<ScheduleExportCycleOption[]> {
-    return this.scheduleExportRepository.listCycles({
-      churchId,
-      ministryId,
-      words: normalizeSearch({ value: q ?? '' })
-        .split(/\s+/)
-        .filter(Boolean),
-      monthNames: monthNames({ locale }),
-      now: toDate({ instant: now() }),
-    });
-  }
-
   async read(input: ReadScheduleExportInput): Promise<ScheduleExport> {
     const { from, to } = input;
     if (from && to && compareCalendarDays({ left: from, right: to }) > 0) {
@@ -153,11 +136,13 @@ export class DbScheduleExportReader implements IScheduleExportReader {
         throw new ExportRangeOutsideCycleError({ startDate, endDate });
       }
       // One transaction connection: its queries run one after another.
-      const rows = await this.scheduleExportRepository.listRows({
+      const listed = await this.scheduleExportRepository.listRows({
         ...scope,
         ...range,
         timeZone: facts.timeZone,
       });
+      const rows =
+        input.names === 'short' ? shortNames({ rows: listed }) : listed;
       const sectorIds =
         await this.scheduleExportRepository.listSectorIds(scope);
       const roleIds = await this.scheduleExportRepository.listRoleIds(scope);
@@ -171,6 +156,7 @@ export class DbScheduleExportReader implements IScheduleExportReader {
         withEmptySpots: !facts.published,
         timeZone: facts.timeZone,
         setup,
+        oneOffTitles: oneOffTitles({ rows }),
       };
       const whole = buildPart({ rows, context });
       const parts = splitParts({

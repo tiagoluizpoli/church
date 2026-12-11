@@ -1,3 +1,8 @@
+import type {
+  ExportPartPlace,
+  ExportPer,
+} from '@church/domain-rules/schedule-export-per';
+import type { ExportPartStepFacts } from '@church/domain-rules/schedule-export-wording';
 import type { Locale } from '@church/i18n/runtime';
 import type {
   ScheduleExportData,
@@ -9,19 +14,24 @@ export interface ScheduleExportTextInput {
   locale: Locale;
 }
 
-/**
- * `print`: A4 landscape pages (the PDF); `image`: one page as tall as the grid
- * (the table PNG); `cards`: the card images, which the cards template lays out.
- */
-export type ScheduleExportMedia = 'print' | 'image' | 'cards';
-
 export interface ScheduleExportRenderPayloadInput
   extends ScheduleExportTextInput {
-  media: ScheduleExportMedia;
+  /** Each Separar level's choice (`exportPerLevels`). */
+  per: ExportPer[];
 }
 
 export interface ScheduleExportPartNameInput {
   part: ScheduleExportPart;
+  locale: Locale;
+}
+
+export interface ScheduleExportPartTextInput
+  extends ScheduleExportPartNameInput {
+  place: ExportPartPlace;
+}
+
+export interface ScheduleExportStepsNameInput {
+  steps: readonly ExportPartStepFacts[];
   locale: Locale;
 }
 
@@ -31,6 +41,12 @@ export interface ScheduleExportPartText {
   name: string | null;
   /** The part's single Role and/or Sector line, when there is one. */
   single: string | null;
+  /** Its Por arquivo and Por imagem cuts, named in the image's header. */
+  header: string | null;
+  /** Its Juntas cuts, named over the part where it runs on. */
+  label: string | null;
+  /** Starts a fresh image. */
+  fresh: boolean;
 }
 
 export interface ScheduleExportColumnsText {
@@ -51,6 +67,12 @@ export interface ScheduleExportText {
   noService: string;
   cancelled: string;
   emptySpot: string;
+  /** Tags of a card cut across columns or images: its later pieces' heading. */
+  continued: string;
+  /** The end of a piece whose next piece is in the next column. */
+  continuesNextColumn: string;
+  /** The end of a piece whose next piece starts the next image. */
+  continuesNextImage: string;
   /** The catch-all Event group's default name. */
   catchAll: string;
   columns: ScheduleExportColumnsText;
@@ -61,7 +83,6 @@ export interface ScheduleExportText {
  * data's days and `HH:mm` times as they read in the locale.
  */
 export interface ScheduleExportRenderPayload {
-  media: ScheduleExportMedia;
   data: ScheduleExportData;
   text: ScheduleExportText;
   days: Record<string, string>;
@@ -69,8 +90,8 @@ export interface ScheduleExportRenderPayload {
 }
 
 export interface ScheduleExportFileNameInput extends ScheduleExportTextInput {
-  /** The image's one part, named after it unless it is the whole export. */
-  part?: ScheduleExportPart;
+  /** The Por arquivo cuts the file is named after; none for the whole export. */
+  path?: readonly ExportPartStepFacts[];
   /** After the part's name, such as ` - parte 2 de 3`. */
   suffixes?: string[];
 }

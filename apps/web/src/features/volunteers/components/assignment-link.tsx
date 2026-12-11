@@ -1,22 +1,13 @@
 import { m } from '@church/i18n/messages';
 import { compareInstants, now, parseInstant } from '@church/time';
+import type {
+  AssignmentInput,
+  AssignmentInZoneInput,
+  AssignmentRoleLineInput,
+} from './assignment-link.types';
 import { CancelledBadge } from '@/components/cancelled-badge';
 import { Badge } from '@/components/ui/badge';
-import type { GetPublishedVolunteerSchedule200AssignmentsItem as ScheduleAssignment } from '@/infrastructure/api/churchAPI.schemas';
 import { formatTimeOf } from '@/shared/utils/church-time';
-
-interface AssignmentInput {
-  assignment: ScheduleAssignment;
-}
-
-interface AssignmentInZoneInput extends AssignmentInput {
-  timeZone: string;
-}
-
-export interface AssignmentRoleLineInput extends AssignmentInput {
-  /** True when the Volunteer serves in more than one Ministry. */
-  showMinistry: boolean;
-}
 
 /** `10:30–12:00` in the Church Timezone. */
 export function assignmentTimeRange({
@@ -36,11 +27,11 @@ export function assignmentRoleLine({
   return [a.roleName, a.sectorName, ...ministry].join(' · ');
 }
 
-/** Amber marks a state that needs the Volunteer: an open Swap request. */
+/** Amber marks a swap state the Volunteer should know of: their open request, or stepping into one. */
 const attentionBadge =
   'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200';
 
-/** Cancelled, in-progress and open Swap request tags. */
+/** Cancelled, in-progress, open Swap request and Replacement tags. */
 export function AssignmentBadges({ assignment: a }: AssignmentInput) {
   const current = now();
   const inProgress =
@@ -61,6 +52,11 @@ export function AssignmentBadges({ assignment: a }: AssignmentInput) {
       {a.swapRequested ? (
         <Badge variant="outline" className={attentionBadge}>
           {m.my_schedule_swap_requested()}
+        </Badge>
+      ) : null}
+      {a.replacing ? (
+        <Badge variant="outline" className={attentionBadge}>
+          {m.my_schedule_replacing()}
         </Badge>
       ) : null}
     </>

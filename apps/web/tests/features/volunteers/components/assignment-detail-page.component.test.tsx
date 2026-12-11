@@ -59,6 +59,7 @@ const DETAIL: GetAssignmentDetail200 = {
   ],
   leftSchedule: false,
   swapRequest: null,
+  replacing: null,
 };
 
 beforeEach(() => {
@@ -343,6 +344,7 @@ describe('AssignmentDetailPage', () => {
     reply: null,
     raisedAt: '2026-10-01T10:00:00.000Z',
     keptAt: null,
+    lookingLeaderName: null,
   } as const;
 
   /** The banner's progress steps, in order, with the one still to come marked. */
@@ -374,6 +376,65 @@ describe('AssignmentDetailPage', () => {
     expect(
       screen.queryByRole('button', { name: 'Ask to swap' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('adds the step naming the leader who shares that they are looking, between sent and decision', async () => {
+    api.getAssignmentDetail.mockResolvedValue({
+      ...DETAIL,
+      swapRequest: { ...OPEN, lookingLeaderName: 'Bia Costa' },
+    });
+    renderPage();
+    const banner = await screen.findByRole('region', {
+      name: 'Swap request sent',
+    });
+    expect(progress()).toEqual([
+      'Sent',
+      'Bia Costa is looking into it',
+      "Leader's decision (next)",
+    ]);
+    expect(
+      within(banner).getByText(
+        'You stay on the schedule until Bia Costa changes it.',
+      ),
+    ).toBeVisible();
+  });
+
+  it('names the person looking, not the leader, even when the Assignment has no leader', async () => {
+    api.getAssignmentDetail.mockResolvedValue({
+      ...DETAIL,
+      leaderName: null,
+      swapRequest: { ...OPEN, lookingLeaderName: 'Bia Costa' },
+    });
+    renderPage();
+    expect(
+      await screen.findByText(
+        'You stay on the schedule until Bia Costa changes it.',
+      ),
+    ).toBeVisible();
+  });
+
+  it.each([
+    { status: 'kept', settled: 'Ana Leader kept you on the schedule' },
+    {
+      status: 'covered',
+      settled: 'Swap request covered · your leader made the change',
+    },
+    {
+      status: 'expired',
+      settled: 'Swap request expired · the shift has started',
+    },
+    { status: 'withdrawn', settled: 'Ask to swap' },
+  ] as const)('never says a leader is looking once the request is $status', async ({
+    status,
+    settled,
+  }) => {
+    api.getAssignmentDetail.mockResolvedValue({
+      ...DETAIL,
+      swapRequest: { ...OPEN, status, lookingLeaderName: 'Bia Costa' },
+    });
+    renderPage();
+    expect(await screen.findByText(settled)).toBeInTheDocument();
+    expect(screen.queryByText(/is looking into it/)).toBeNull();
   });
 
   it('says "your leader" in the sent banner when the Assignment has no leader', async () => {
@@ -526,6 +587,38 @@ describe('AssignmentDetailPage', () => {
       await screen.findByRole('region', { name: 'You left this schedule' }),
     ).toBeVisible();
     expect(screen.queryByText(/Message from your leader/)).toBeNull();
+  });
+
+  it('tells the Replacement they stepped into a swap: who arranged it and the leader’s message (#1521)', async () => {
+    api.getAssignmentDetail.mockResolvedValue({
+      ...DETAIL,
+      replacing: {
+        arrangedByName: 'Ana Leader',
+        message: 'Obrigada por cobrir',
+      },
+    });
+    renderPage();
+    const banner = await screen.findByRole('region', {
+      name: 'You stepped in for someone who asked to swap',
+    });
+    expect(within(banner).getByText('Arranged by Ana Leader.')).toBeVisible();
+    expect(within(banner).getByText('Obrigada por cobrir')).toBeVisible();
+    // Still their own shift: they may ask to swap it too.
+    expect(screen.getByRole('button', { name: 'Ask to swap' })).toBeVisible();
+  });
+
+  it('leaves out the leader and message lines the cover did not record, in pt-BR (#1521)', async () => {
+    overwriteGetLocale(() => 'pt-BR');
+    api.getAssignmentDetail.mockResolvedValue({
+      ...DETAIL,
+      replacing: { arrangedByName: null, message: null },
+    });
+    renderPage();
+    const banner = await screen.findByRole('region', {
+      name: 'Você entrou no lugar de alguém que pediu troca',
+    });
+    expect(within(banner).queryByText(/Quem organizou/)).toBeNull();
+    expect(within(banner).queryByRole('blockquote')).toBeNull();
   });
 
   it('keeps today’s covered line on a moved Assignment they still serve', async () => {

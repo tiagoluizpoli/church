@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type {
   ExportFormat,
   ScheduleExportSettings,
@@ -15,10 +16,18 @@ export interface ScheduleExportProps {
   onOpenChange?: (open: boolean) => void;
 }
 
-/** Formato: a file the server renders, or the workbook built here. */
+/** Arquivo: a file the server renders, or the workbook built here. */
 export type FormatChoice = ExportFormat | 'xlsx';
 
-/** What the preview and the files show: the settings of the last Atualizar prévia. */
+/** What the preview and the files show: the settings once they rested for the pause. */
+export interface FileCountInput {
+  format: FormatChoice;
+  /** The export's images; undefined until the preview reports them. */
+  count: number | undefined;
+  /** Por arquivo: the count is the part's. */
+  inPart?: boolean;
+}
+
 export interface AppliedExport {
   choice: FormatChoice;
   settings: ScheduleExportSettings;
@@ -41,4 +50,19 @@ export interface ExportSelectProps {
   options: readonly ExportSelectOption[];
   onChange: (value: string) => void;
   className?: string;
+  disabled?: boolean;
+  /** A short explanation under the select. */
+  hint?: string;
+}
+
+/** Datas: the whole Cycle, from the Church's today to its end, or Escolher. */
+export type ExportDates = 'whole' | 'ahead' | 'pick';
+
+export interface ExportGroupProps {
+  title: string;
+  /** The group's current values, shown while it is folded. */
+  summary: string;
+  /** Folds on a phone; a computer shows every group open. */
+  folds: boolean;
+  children: ReactNode;
 }

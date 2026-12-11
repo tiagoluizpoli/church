@@ -25,6 +25,7 @@ const assignmentSchema = z.object({
   // Absent in copies stored before the flags existed.
   cancelled: z.boolean().default(false),
   swapRequested: z.boolean().default(false),
+  replacing: z.boolean().default(false),
 });
 
 const scheduleSummarySchema = z.object({
@@ -139,7 +140,17 @@ export const cachedAssignmentDetailSchema = z.object({
       raisedAt: z.string(),
       // Absent in copies stored before the field existed.
       keptAt: z.string().nullable().default(null),
+      // Absent in copies stored before the field existed.
+      lookingLeaderName: z.string().nullable().default(null),
     })
     .nullable(),
+  // Absent in copies stored before the field existed.
+  replacing: z
+    .object({
+      arrangedByName: z.string().nullable(),
+      message: z.string().nullable(),
+    })
+    .nullable()
+    .default(null),
   fetchedAt: z.string(),
 }) satisfies z.ZodType<CachedAssignmentDetail>;

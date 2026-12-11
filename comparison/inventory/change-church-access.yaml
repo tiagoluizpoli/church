@@ -101,3 +101,12 @@ notes:
   - >-
     Verification pass: changed not-signed-in-or-no-church (several Churches land on Home after
     the lobby). The self last-admin path was checked on a render. Nothing added or removed.
+  - >-
+    Deep check: no leaf changed. Seen on a render: raise.confirmed ("Otávio Guimarães agora é
+    Administrador.", tab and chip updated). Server checked: a leader calling the change directly
+    is 403 before any lookup. Nobody is told when they become, or stop being, Administrador: the
+    change sends no notice (db-church-access-manager.ts); confirm that is intended.
+  - >-
+    Possible bug (CONFIRMED, minor): the confirmation can be closed with Escape while it is
+    saving; the change still lands and the toast appears afterwards. The other People dialogs
+    ignore closing while pending (church-access-control.tsx:121 passes setOpen straight through).

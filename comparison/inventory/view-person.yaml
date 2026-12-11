@@ -30,7 +30,7 @@ tree:
       - when: "The person cannot be loaded"
         leaf:
           id: view-person.load-failed
-          outcome: "“Não foi possível carregar este membro.” shows with “Tentar novamente”."
+          outcome: "A server error: after three quiet retries “Não foi possível carregar este membro.” shows with “Tentar novamente”, plus the toast “Algo deu errado. Tente novamente.”. No connection, or 502/503/504: the loading skeleton stays under “Sem conexão com o servidor, reconectando…” until the server answers."
           coverage: not-compared
           reason: 'transient failure: the person fails to load'
       - when: "The link is wrong, or the person left the Church or is in another Church"
@@ -56,7 +56,7 @@ tree:
           - when: "The person volunteers in another Church"
             leaf:
               id: view-person.admin.volunteers-elsewhere
-              outcome: "“Esta pessoa participa como voluntária em outra igreja, então não dá para adicionar aqui. Só ela pode pedir a transferência.” shows and there is no “Adicionar a um ministério”."
+              outcome: "“Esta pessoa participa como voluntária em outra igreja, então não dá para adicionar aqui. Só ela pode pedir a transferência.” shows above “Não serve em nenhum ministério que você possa ver.”, and there is no “Adicionar a um ministério”."
               coverage: harness
           - when: "The person already serves in every Ministry"
             leaf:
@@ -88,3 +88,13 @@ notes:
     Ministry is in scope; a one-Ministry leader sees "Já está em todos os ministérios em que
     você pode adicionar."; both seen on a render as Natália), leader.out-of-scope's branch text
     and signed-out (several Churches land on Home). Nothing added or removed.
+  - >-
+    Deep check: corrected load-failed (a 500 also shows the generic toast; no connection shows
+    the reconnecting banner, not the error); volunteers-elsewhere now names the empty-Ministries
+    line it shows with. Seen on renders: a wrong id ("not-a-member") is the not-found page, a
+    leader opening someone outside their Ministries (Sílvia, Vitória) gets not-found, and a
+    leader's own page offers only Editar funções. Server checked: a member id of another Church, even the
+    caller's own membership there, is 404; a Volunteer is 403. No phone overflow at 412 px.
+  - >-
+    Possible bug (CONFIRMED, minor): a 500 shows the page's error and the generic toast, two
+    retry buttons for one failure (people-queries.ts:59-71 sets no meta.showsOwnError).

@@ -400,6 +400,24 @@ describe('TemplateEditDialog', () => {
     expect(screen.getByTestId('template-name-input')).toHaveValue('Domingo');
     expect(navigate).not.toHaveBeenCalled();
   });
+
+  it('clears a save refusal once a block is added or removed', async () => {
+    updateEventTemplate.mockRejectedValue(httpError(409));
+    const user = await renderLoaded();
+    await user.type(screen.getByTestId('template-name-input'), ' 2');
+    await user.click(screen.getByTestId('create-template-button'));
+    await screen.findByTestId('template-form-error');
+
+    await removeVigil(user);
+
+    expect(screen.queryByTestId('template-form-error')).toBeNull();
+    await user.click(screen.getByTestId('create-template-button'));
+    await screen.findByTestId('template-form-error');
+
+    await user.click(screen.getByTestId('add-template-time-block-button'));
+
+    expect(screen.queryByTestId('template-form-error')).toBeNull();
+  });
 });
 
 describe('TemplateEditDialog loading', () => {

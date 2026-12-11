@@ -93,19 +93,25 @@ export function useTemplateForm({
         setRefusal({});
         setForm((current) => ({ ...current, name }));
       },
-      onRecurrenceChange: ({ recurrence }: RecurrenceChangeInput) =>
-        setForm((current) => ({ ...current, recurrence })),
+      onRecurrenceChange: ({ recurrence }: RecurrenceChangeInput) => {
+        setRefusal({});
+        setForm((current) => ({ ...current, recurrence }));
+      },
       onBlockChange,
-      onRemoveBlock: ({ blockKey }: RemoveBlockInput) =>
+      onRemoveBlock: ({ blockKey }: RemoveBlockInput) => {
+        setRefusal({});
         setForm((current) => ({
           ...current,
           blocks: current.blocks.filter((block) => block.key !== blockKey),
-        })),
-      onAddBlock: () =>
+        }));
+      },
+      onAddBlock: () => {
+        setRefusal({});
         setForm((current) => ({
           ...current,
           blocks: [...current.blocks, createEmptyTemplateTimeBlock()],
-        })),
+        }));
+      },
     },
   };
 }

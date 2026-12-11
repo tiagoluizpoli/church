@@ -61,7 +61,7 @@ tree:
           - when: "You type an address with or without https:// and save"
             leaf:
               id: church-identity-basics.website.saved
-              outcome: "“Configurações salvas”; https:// is added when missing, and the field shows the full address after a reload."
+              outcome: "“Configurações salvas”; https:// is added when missing, and the field shows the full address after a reload. The preview shows it and “Visíveis ao público” counts it, but no visitor ever sees it: the public page and the e-mails do not show the website."
               coverage:
                 spec: tests/church-identity/church-identity-journey.spec.ts
                 test: "Church Identity › a ChurchAdmin uploads a logo and saves the settings; a Member cannot reach the screen"
@@ -173,9 +173,14 @@ tree:
       - when: "You save (button or Ctrl+S) and the save fails for a reason that is not a field"
         leaf:
           id: church-identity-basics.save.failed
-          outcome: "“Não foi possível salvar. Tente de novo.”; your edits stay in the form."
+          outcome: "“Não foi possível salvar. Tente de novo.” as a toast; your edits stay in the form. The same toast shows when the session has ended (signed out on another tab): you are not sent to sign in."
           coverage: not-compared
           reason: 'transient failure: the save fails for a reason that is not a field'
+      - when: "You have unsaved changes and leave the page (a menu entry, a breadcrumb, the browser's back)"
+        leaf:
+          id: church-identity-basics.save.left-unsaved
+          outcome: "You leave at once with no warning; coming back shows the saved values and the edits are lost."
+          coverage: harness
       - when: "Nothing has changed since the last save"
         leaf:
           id: church-identity-basics.save.nothing-changed
@@ -192,7 +197,7 @@ tree:
           - when: "You have unsaved edits and save"
             leaf:
               id: church-identity-basics.other-admin.last-write-wins
-              outcome: "Your edits stay in the form while you work; saving stores the whole form, replacing the other admin's changes, with no warning."
+              outcome: "Your edits stay in the form while you work; saving stores the whole form, replacing the other admin's changes, with no warning: their name, website and colour go back to what you loaded, contacts, addresses and Social Links they added are removed, and the link changes only if you changed it. The logo is not touched."
               coverage: not-compared
               reason: 'race: another admin saves while the screen has unsaved edits'
       - when: "You look at the preview “Como sua igreja aparece”"
@@ -223,5 +228,26 @@ notes:
     sections.collapsed ("Recolher tudo"), logo.crop-small-image, logo.crop-transparent and
     logo.crop-whole; changed name.refused (error badges seen on a render). Nothing removed.
   - >-
-    Possible bug: two admins editing at once overwrite each other silently: the save sends the
-    whole form (last write wins) with no warning that the Church Identity changed meanwhile.
+    Possible bug (CONFIRMED, by design): two admins editing at once overwrite each other
+    silently: the save sends the whole form (last write wins) with no warning that the Church
+    Identity changed meanwhile.
+  - >-
+    Deep check: added save.left-unsaved (no warning when leaving with unsaved edits; other editors
+    of the app ask first). Changed website.saved (visitors never see the website),
+    save.failed (an ended session shows the same toast, no sign-in) and
+    other-admin.last-write-wins (what is lost). The last-write-wins suspect is real behaviour
+    but deliberate: the API documents the save as "last write wins". Nothing removed.
+  - >-
+    Possible bug (CONFIRMED): leaving Identidade da igreja with unsaved edits discards them with
+    no question.
+  - >-
+    Possible bug (CONFIRMED): the website is stored, shown in the preview "Como sua igreja
+    aparece" and counted under "Visíveis ao público", but appears nowhere a visitor can see (not
+    on the public page, not in e-mails).
+  - >-
+    Possible bug (CONFIRMED): a save made after the session ended elsewhere shows "Não foi
+    possível salvar. Tente de novo." instead of sending you to sign in.
+  - >-
+    Possible bug (CONFIRMED): over 50 contacts, Social Links or addresses, the save is refused
+    with "Nada foi salvo. Corrija o campo marcado abaixo" and "1 campo com erro", but no field is
+    marked and the server's "Valor inválido." shows nowhere.

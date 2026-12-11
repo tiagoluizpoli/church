@@ -46,6 +46,12 @@ tree:
           outcome: "“Não foi possível carregar a identidade da igreja.” with “Tentar de novo”, which reads it again."
           coverage: not-compared
           reason: 'transient failure: the Church Identity fails to load'
+      - when: "What you may do in this Church cannot be read (server error)"
+        leaf:
+          id: church-identity-access.admin.capabilities-failed
+          outcome: "After three quiet retries the page says “Você não tem acesso a esta página.” and the menu shows only “Início”, as if you were not an admin; a reload fixes it once the server answers."
+          coverage: not-compared
+          reason: 'transient failure: the caller capabilities fail to load'
   - when: "You lead a Ministry but are not a Church admin"
     personas: [ministry-admin, leader]
     branches:
@@ -73,3 +79,13 @@ notes:
     lobby, not on this screen; walked on a render) and tagged choose-church-first with
     church-owner, ministry-admin and member. The refusal text was checked on a render for a
     Volunteer and a Ministry leader. Nothing added or removed.
+  - >-
+    Deep check: walked every persona on a render (signed-out to /login with the page remembered,
+    no-church to “Sem acesso à Igreja”, Helena with no Church chosen to the lobby, admins open
+    it, leaders, Volunteer and Member refused); the server answers 403 to every Church Identity
+    read, save and logo call of a non-admin. Added admin.capabilities-failed. Nothing changed or
+    removed.
+  - >-
+    Possible bug (CONFIRMED): when the capabilities read fails, a Church admin is told “Você não
+    tem acesso a esta página.”; the gate ignores the read's error state (capability-gate.tsx
+    never reads isError).

@@ -413,6 +413,91 @@ describe('/app/ministries/$ministryId/event-groups', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
+  it('drops a template deleted elsewhere, with no unsaved changes, and saves', async () => {
+    const { queryClient, router } = renderTab();
+    await groupNames();
+    await router.navigate({
+      to: '/app/ministries/$ministryId/operational',
+      params: { ministryId: MINISTRY_ID },
+    });
+    // Santa Ceia is deleted while the tab is closed; the cache still holds it.
+    getEventGroups.mockResolvedValue({
+      ...GROUPED,
+      groups: [
+        { name: 'Domingos', templates: [SUNDAY] },
+        { name: 'Quartas', templates: [WEDNESDAY] },
+      ],
+      templates: [SUNDAY, WEDNESDAY],
+    });
+    await queryClient.invalidateQueries({ queryKey: ['ministries'] });
+
+    await router.navigate({
+      to: '/app/ministries/$ministryId/event-groups',
+      params: { ministryId: MINISTRY_ID },
+    });
+    const domingos = groupCard((await groupNames())[0] ?? '');
+    await waitFor(() =>
+      expect(
+        within(domingos)
+          .getAllByRole('listitem')
+          .map((item) => item.textContent),
+      ).toEqual([SUNDAY.name]),
+    );
+    // Nothing unsaved: leaving does not ask.
+    await router.navigate({
+      to: '/app/ministries/$ministryId/operational',
+      params: { ministryId: MINISTRY_ID },
+    });
+    expect(router.state.location.pathname).toContain('operational');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+
+    await router.navigate({
+      to: '/app/ministries/$ministryId/event-groups',
+      params: { ministryId: MINISTRY_ID },
+    });
+    await groupNames();
+    await save();
+
+    await waitFor(() =>
+      expect(saveEventGroups).toHaveBeenCalledWith(MINISTRY_ID, {
+        groups: [
+          { name: 'Domingos', templateIds: [SUNDAY.id] },
+          { name: 'Quartas', templateIds: [WEDNESDAY.id] },
+        ],
+        catchAllName: null,
+      }),
+    );
+  });
+
+  it('keeps unsaved edits when a template in them is deleted, dropping only it', async () => {
+    const { queryClient } = renderTab();
+    await groupNames();
+    const name = within(groupCard('Quartas')).getByLabelText(
+      m.event_groups_group_name_label(),
+    );
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Quartas e sextas');
+    getEventGroups.mockResolvedValue({
+      ...GROUPED,
+      groups: [
+        { name: 'Domingos', templates: [SUNDAY] },
+        { name: 'Quartas', templates: [WEDNESDAY] },
+      ],
+      templates: [SUNDAY, WEDNESDAY],
+    });
+
+    await queryClient.invalidateQueries({ queryKey: ['ministries'] });
+
+    await waitFor(() =>
+      expect(
+        within(groupCard('Domingos'))
+          .getAllByRole('listitem')
+          .map((item) => item.textContent),
+      ).toEqual([SUNDAY.name]),
+    );
+    expect(groupCard('Quartas e sextas')).toBeInTheDocument();
+  });
+
   it('has no back link when opened from the Ministry page', async () => {
     renderTab();
     await groupNames();

@@ -127,6 +127,7 @@ export function createChurchRepositoryFake() {
     getById: vi.fn<ChurchRepository['getById']>(),
     getBySlug: vi.fn<ChurchRepository['getBySlug']>(),
     listAdminUserIds: vi.fn<ChurchRepository['listAdminUserIds']>(),
+    listTimeZones: vi.fn<ChurchRepository['listTimeZones']>(),
     findMemberEmail: vi.fn<ChurchRepository['findMemberEmail']>(),
     findMemberContact: vi.fn<ChurchRepository['findMemberContact']>(),
     findUserName: vi.fn<ChurchRepository['findUserName']>(),
@@ -152,6 +153,8 @@ export function createCycleRepositoryFake() {
     findOverlapping: vi.fn<CycleRepository['findOverlapping']>(),
     findAnchors: vi.fn<CycleRepository['findAnchors']>(),
     resolveElapsed: vi.fn<CycleRepository['resolveElapsed']>(),
+    resolveElapsedInTimeZone:
+      vi.fn<CycleRepository['resolveElapsedInTimeZone']>(),
     countByState: vi.fn<CycleRepository['countByState']>(),
     countEvents: vi.fn<CycleRepository['countEvents']>(),
     findLatestEnd: vi.fn<CycleRepository['findLatestEnd']>(),

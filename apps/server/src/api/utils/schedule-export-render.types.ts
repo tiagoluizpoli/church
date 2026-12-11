@@ -64,7 +64,6 @@ export interface ScheduleExportText {
   /** Each part's header lines, in the parts' order. */
   parts: ScheduleExportPartText[];
   draft: string;
-  noService: string;
   cancelled: string;
   emptySpot: string;
   /** Tags of a card cut across columns or images: its later pieces' heading. */

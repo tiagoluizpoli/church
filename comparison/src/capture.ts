@@ -29,9 +29,16 @@ export const MASKS: string[] = [
   // Google's embed, a fixed-size box: its tiles (or, where the key refuses the
   // side's origin, an error naming that origin) come from Google, not the app.
   'iframe[src^="https://www.google.com/maps/embed/"]',
+];
+
+/**
+ * Text hidden (its space kept) in every capture: a mask would not do where the
+ * text's own width changes, since the mask's box would change with it.
+ */
+export const HIDDEN: string[] = [
   // The Schedule board's "Sincronizado há 10s" ticks with the clock: each side
-  // reads it at its own moment, so its line (a full-width block) is masked.
-  'p:has(> [data-testid="cycle-builder-synced-at"])',
+  // reads it at its own moment ("agora" on one, "há 10s" on the other).
+  '[data-testid="cycle-builder-synced-at"]',
 ];
 
 /** Playwright's own per-pixel colour tolerance; anti-aliased pixels are ignored. */
@@ -42,6 +49,7 @@ const MAX_HEIGHT = 16_000;
 const SETTLE_INTERVAL_MS = 400;
 const SETTLE_ATTEMPTS = 15;
 const NAVIGATION_TIMEOUT_MS = 60_000;
+const SCREENSHOT_TIMEOUT_MS = 60_000;
 
 type PngComparator = (
   actual: Buffer,
@@ -181,11 +189,16 @@ function replaceHost({
 async function screenshot(page: Page, host: string): Promise<Buffer> {
   await page.evaluate(replaceHost, { host, placeholder: HOST_PLACEHOLDER });
   return page.screenshot({
+    // A tall board under an open dialog's blurred backdrop takes a while to paint.
+    timeout: SCREENSHOT_TIMEOUT_MS,
     fullPage: true,
     animations: 'disabled',
     caret: 'hide',
     mask: MASKS.map((selector) => page.locator(selector)),
     maskColor: '#FF00FF',
+    style: HIDDEN.map((selector) => `${selector} { visibility: hidden; }`).join(
+      '\n',
+    ),
   });
 }
 

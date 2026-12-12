@@ -1116,6 +1116,26 @@ describe('CycleReviewCard cancelled scopes', () => {
   });
 });
 
+describe('CycleReviewCard block move on desktop', () => {
+  it('offers the move preview on a single active block of a sent Event, as on a phone', async () => {
+    const sent = twoEventCycleResponse({ state: 'sent' });
+    listCycles.mockResolvedValue({ cycles: [sent.cycle] });
+    getCycle.mockResolvedValue(sent);
+
+    render({ isReadOnly: false });
+    const user = await selectTheOnlyCycle();
+    await user.click(
+      await screen.findByRole('button', { name: m.cycle_review_expand_all() }),
+    );
+
+    const table = screen.getByRole('grid', { name: m.cycle_review_title() });
+    const items = await rowMenuItems(table, 'Worship');
+    expect(items.map((item) => item.textContent)).toContain(
+      m.event_move_preview_action(),
+    );
+  });
+});
+
 describe('CycleReviewCard actions on cancelled scopes', () => {
   it('offers no cancel, move or delete action on a cancelled Event or block', async () => {
     const sent = twoEventCycleResponse({ state: 'sent' });

@@ -72,9 +72,12 @@ import type { Event } from '../domain/entities/event';
 import type { EventTemplate } from '../domain/entities/event-template';
 import type { EventTimeBlock } from '../domain/entities/event-time-block';
 import {
+  EventCancelledError,
   IllegalStateTransitionError,
   LastRemainingEventTimeBlockError,
+  MoveUnchangedError,
   PublicInfoLockedError,
+  TimeInPastError,
 } from '../domain/errors';
 import { eventTimeBlockEnvelope } from '../domain/services/planning/cycle-event-generator';
 import type {
@@ -345,7 +348,7 @@ export class DbPlanningEventManager implements IPlanningEventManager {
     });
   }
 
-  /** Every stored winner/loser pair touching a selected template, with both templates loaded. */
+  /** The stored winner/loser pairs whose winner is selected, with both templates loaded. */
   private async loadPrecedencePairs({
     churchId,
     selected,
@@ -368,6 +371,7 @@ export class DbPlanningEventManager implements IPlanningEventManager {
     const known = new Map<string, EventTemplate>(
       selected.map((template) => [template.id, template]),
     );
+    const selectedIds = new Set(known.keys());
     const partnerIds = [...stored.values()]
       .flatMap(({ templateAId, templateBId }) => [templateAId, templateBId])
       .filter((id) => !known.has(id));
@@ -384,9 +388,12 @@ export class DbPlanningEventManager implements IPlanningEventManager {
         const a = known.get(templateAId);
         const b = known.get(templateBId);
         if (!a || !b || outcome === 'both') return [];
-        return outcome === 'a_wins'
-          ? [{ winner: a, loser: b }]
-          : [{ winner: b, loser: a }];
+        const pair =
+          outcome === 'a_wins'
+            ? { winner: a, loser: b }
+            : { winner: b, loser: a };
+        // A Precedence applies only when its winner is applied too.
+        return selectedIds.has(pair.winner.id) ? [pair] : [];
       },
     );
   }
@@ -415,11 +422,15 @@ export class DbPlanningEventManager implements IPlanningEventManager {
         });
       }
 
-      assertEventGraph({
-        graph: toProposedGraph(input),
-        cycle,
-        timeZone: church.timezone,
-      });
+      const graph = toProposedGraph(input);
+      assertEventGraph({ graph, cycle, timeZone: church.timezone });
+      // Leaders are told of a new Event, so a Sent one must still lie ahead.
+      if (
+        !isDraft &&
+        compareInstants({ left: graph.start, right: now() }) <= 0
+      ) {
+        throw new TimeInPastError();
+      }
 
       const event = await this.eventRepository.createEvent({
         churchId: input.churchId,
@@ -608,13 +619,16 @@ export class DbPlanningEventManager implements IPlanningEventManager {
         churchTimeZone: church.timezone,
         tx,
       });
-      await this.getCycleEvent({ input, tx });
+      const current = await this.getCycleEvent({ input, tx });
       // Draft Cycles keep the complete-graph edit; this is the Sent alternative.
       if (cycle.state !== 'sent') {
         throw new IllegalStateTransitionError({
           from: cycle.state,
           to: 'update-details',
         });
+      }
+      if (current.status === 'cancelled') {
+        throw new EventCancelledError();
       }
 
       const event = await this.eventRepository.updateEvent({
@@ -995,6 +1009,8 @@ export class DbPlanningEventManager implements IPlanningEventManager {
       await this.eventRepository.lockParticipations({ churchId, eventId, tx });
       const computed = await this.computeMove({ input, church, tx });
       const { proposal, clashes } = computed;
+      // Confirming the current start would tell leaders of a move that never happened.
+      if (proposal.deltaMs === 0) throw new MoveUnchangedError();
 
       // Kept Assignments stay on their Shifts, so their identity,
       // UnavailableShifts and open SwapRequests move with them.

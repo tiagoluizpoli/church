@@ -40,10 +40,8 @@ import type {
   MinistryRow,
   StatusFilter,
 } from '@/features/ministries/components/ministry-list-page.types';
-import {
-  type MinistryDirectoryFilters,
-  useMinistryDirectory,
-} from '@/features/ministries/ministry-queries';
+import { useMinistryDirectory } from '@/features/ministries/ministry-queries';
+import type { MinistryDirectoryFilters } from '@/features/ministries/ministry-queries.types';
 import { cn } from '@/lib/utils';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';

@@ -252,6 +252,22 @@ describe('ApplyTemplatesDialog', () => {
     expect(screen.queryByTestId('apply-templates-setup-link')).toBeNull();
   });
 
+  it('checks a template created elsewhere when the dialog opened with none', async () => {
+    listEventTemplates.mockResolvedValue({ templates: [] });
+    renderDialog();
+    await screen.findByTestId('apply-templates-setup-link');
+    listEventTemplates.mockResolvedValue({ templates: [SUNDAY] });
+
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+
+    const [sunday] = await checkboxes();
+    expect(sunday).toBeChecked();
+    expect(submit()).toBeEnabled();
+  });
+
   it('shows a load failure instead of an empty setup message', async () => {
     listEventTemplates.mockRejectedValue(new Error('down'));
     renderDialog();

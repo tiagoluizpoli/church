@@ -1,6 +1,7 @@
 import '@/components/dialog-list-fade.css';
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
+import { now, today } from '@church/time';
 import { type FormEvent, useEffect, useId, useState } from 'react';
 import type {
   CycleFormDialogProps,
@@ -13,6 +14,7 @@ import {
   CYCLE_NAME_MAX_LENGTH,
   canCreateCycle,
   conflictingCyclesOf,
+  isCycleAlreadyEnded,
   isCycleNameTooLong,
   isCycleRangeReversed,
   outsideEventsOf,
@@ -52,6 +54,7 @@ export function CycleFormDialog({
   title,
   description,
   submitLabel,
+  refusesEndedCycle = false,
   initialValues,
   onSubmit,
 }: CycleFormDialogProps) {
@@ -83,7 +86,13 @@ export function CycleFormDialog({
   };
   const nameTooLong = isCycleNameTooLong({ cycleForm });
   const rangeReversed = isCycleRangeReversed({ cycleForm });
-  const canSubmit = canCreateCycle({ cycleForm }) && !pending;
+  const alreadyEnded =
+    refusesEndedCycle &&
+    isCycleAlreadyEnded({
+      cycleForm,
+      today: today({ instant: now(), timeZone: churchTimezone }),
+    });
+  const canSubmit = canCreateCycle({ cycleForm }) && !alreadyEnded && !pending;
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -203,6 +212,11 @@ export function CycleFormDialog({
         {rangeReversed ? (
           <p role="alert" className="text-destructive text-sm">
             {m.error_invalid_date_range()}
+          </p>
+        ) : null}
+        {alreadyEnded ? (
+          <p role="alert" className="text-destructive text-sm">
+            {m.error_cycle_already_ended()}
           </p>
         ) : null}
         {failure ? (

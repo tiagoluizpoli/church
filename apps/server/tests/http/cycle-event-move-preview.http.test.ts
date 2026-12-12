@@ -1181,6 +1181,30 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/move', () => {
     expect(await writeSnapshot()).toEqual(before);
   });
 
+  it('refuses a move to the current start with MOVE_UNCHANGED and writes nothing', async () => {
+    const seed = await signIn();
+    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'sent' });
+    const { event: sunday } = await seedScheduledEvent({
+      churchId: seed.churchAId,
+      cycleId: cycle.id,
+    });
+    const before = await writeSnapshot();
+
+    const response = await confirm({
+      cycleId: cycle.id,
+      eventId: sunday.id,
+      start: at('09:00'),
+      locale: 'pt-BR',
+    });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toEqual({
+      error: 'MOVE_UNCHANGED',
+      message: m.error_move_unchanged({}, { locale: 'pt-BR' }),
+    });
+    expect(await writeSnapshot()).toEqual(before);
+  });
+
   it('records every moved block after Send, chaining each move from the previous one', async () => {
     const seed = await signIn();
     const cycle = await seedCycle({ churchId: seed.churchAId, state: 'sent' });

@@ -154,6 +154,15 @@ export class DrizzleChurchRepository implements ChurchRepository {
     return rows.map((row) => row.userId as UserId);
   }
 
+  async listTimeZones(): Promise<string[]> {
+    // list-order: DISTINCT over timezone, its own unique key
+    const rows = await getClient({ db: this.db })
+      .selectDistinct({ timeZone: church.timezone })
+      .from(church)
+      .orderBy(asc(church.timezone));
+    return rows.map(({ timeZone }) => timeZone);
+  }
+
   async findMemberEmail({
     id,
     userId,

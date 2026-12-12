@@ -73,6 +73,7 @@ import {
   type PlaceSuggestion,
 } from '@/features/church-settings/google-maps';
 import { useControlSizes } from '@/features/church-settings/use-control-sizes';
+import type { GetChurchAddressUsage200 } from '@/infrastructure/api/churchAPI.schemas';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatInstantOf } from '@/shared/utils/church-time';
 import { churchSettingsApi } from '@/utils/api-instances';
@@ -706,6 +707,26 @@ function AddressDialog({
 }
 
 const NO_PLACE = 'none';
+const REPLACEMENTS_FIELD = 'addressReplacements';
+
+/** Where any of these saved addresses is used, each use once; `undefined` when unread. */
+async function usageOf(
+  addressIds: string[],
+): Promise<GetChurchAddressUsage200 | undefined> {
+  const reads = addressIds.map((id) =>
+    churchSettingsApi.getChurchAddressUsage(id),
+  );
+  const usages = await Promise.all(reads).catch(() => undefined);
+  if (!usages) return undefined;
+  const once = <T extends { id: string }>(items: T[]) =>
+    items.filter(
+      (item, index) => items.findIndex(({ id }) => id === item.id) === index,
+    );
+  return {
+    templates: once(usages.flatMap(({ templates }) => templates)),
+    events: once(usages.flatMap(({ events }) => events)),
+  };
+}
 
 /** Lists where an address is used and proposes a replacement: the Main Address by default, another address, or *Sem local*. */
 function DeleteInUseDialog({
@@ -847,6 +868,7 @@ export function AddressSection({
   addresses,
   errors,
   replacements,
+  saved,
   onChange,
   onDelete,
 }: AddressSectionProps) {
@@ -862,6 +884,16 @@ export function AddressSection({
     editingKey === undefined
       ? undefined
       : (addresses.find((address) => address.key === editingKey) ?? null);
+
+  // A refused replacement concerns the deleted address it was chosen for.
+  const refusedReplacements = replacements.flatMap(({ addressId }, index) => {
+    const prefix = `${REPLACEMENTS_FIELD}.${index}.`;
+    const refused = Object.keys(errors).some((field) =>
+      field.startsWith(prefix),
+    );
+    const deleted = saved.find((address) => address.id === addressId);
+    return refused && deleted ? [deleted] : [];
+  });
 
   const update = ({ key, changes }: UpdateInput) =>
     onChange(
@@ -907,12 +939,17 @@ export function AddressSection({
     onChange(rest);
   };
 
-  // A saved address may be used by templates and Events not yet started: ask the server, then confirm a replacement.
+  /**
+   * A saved address may be used by templates and Events not yet started: ask the server, then
+   * confirm a replacement. Uses of earlier deletions that chose it as replacement count too.
+   */
   const requestRemove = async (address: AddressDraft) => {
-    if (!address.id) return remove(address.key);
-    const usage = await churchSettingsApi
-      .getChurchAddressUsage(address.id)
-      .catch(() => undefined);
+    const { id } = address;
+    if (!id) return remove(address.key);
+    const inherited = replacements.flatMap((entry) =>
+      entry.replacementAddressId === id ? [entry.addressId] : [],
+    );
+    const usage = await usageOf([id, ...inherited]);
     if (!usage) {
       toast.error(m.church_settings_address_usage_failed());
       return;
@@ -1076,6 +1113,13 @@ export function AddressSection({
           })}
         </ul>
       )}
+      {refusedReplacements.map((address) => (
+        <p key={address.key} className="text-destructive text-sm" role="alert">
+          {m.church_settings_address_replacement_refused({
+            name: address.label ?? addressSummary({ address }),
+          })}
+        </p>
+      ))}
       <Button variant="outline" onClick={() => setEditingKey(null)}>
         <Plus aria-hidden /> {m.church_settings_address_add()}
       </Button>

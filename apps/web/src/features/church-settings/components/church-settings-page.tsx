@@ -95,6 +95,14 @@ const CONTACTS_PREFIX = 'contacts.';
 /** A Contact row's refusal, or the list's own (too many). */
 const inContacts = (field: string) =>
   field === 'contacts' || field.startsWith(CONTACTS_PREFIX);
+
+/** The address list and the replacements of deleted addresses: the address section. */
+function isAddressField(field: string): boolean {
+  return (
+    field.startsWith('addresses') || field.startsWith('addressReplacements')
+  );
+}
+
 /** Below Tailwind's `md` breakpoint: the phone layout with touch targets. */
 const MOBILE_QUERY = '(max-width: 767px)';
 
@@ -285,9 +293,7 @@ function ChurchSettingsEditor({ saved }: ChurchSettingsEditorProps) {
     : undefined;
   const shownSlugError = errors.slug ?? typedSlugError;
   const churchAddress = `${saved.publicOrigin}/${form.slug.trim()}`;
-  const addressErrors = Object.keys(errors).filter((field) =>
-    field.startsWith('addresses'),
-  ).length;
+  const addressErrors = Object.keys(errors).filter(isAddressField).length;
   const contactErrors = Object.keys(errors).filter((field) =>
     inContacts(field),
   ).length;
@@ -411,9 +417,7 @@ function ChurchSettingsEditor({ saved }: ChurchSettingsEditorProps) {
           contacts:
             current.contacts ||
             Object.keys(refused).some((field) => inContacts(field)),
-          address:
-            current.address ||
-            Object.keys(refused).some((field) => field.startsWith('addresses')),
+          address: current.address || Object.keys(refused).some(isAddressField),
           social:
             current.social ||
             Object.keys(refused).some((field) =>
@@ -615,6 +619,7 @@ function ChurchSettingsEditor({ saved }: ChurchSettingsEditorProps) {
                 addresses={form.addresses}
                 errors={errors}
                 replacements={form.addressReplacements}
+                saved={savedForm.addresses}
                 onChange={(addresses) => patch({ addresses })}
                 onDelete={({ addresses, replacements }) =>
                   patch({ addresses, addressReplacements: replacements })

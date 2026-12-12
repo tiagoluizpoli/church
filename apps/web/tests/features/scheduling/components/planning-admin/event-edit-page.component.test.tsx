@@ -60,7 +60,7 @@ const SAO_PAULO = 'America/Sao_Paulo';
 
 interface CycleResponseInput {
   state?: 'draft' | 'sent' | 'past';
-  eventStatus?: 'draft' | 'scheduled';
+  eventStatus?: 'draft' | 'scheduled' | 'cancelled';
 }
 
 /**
@@ -616,6 +616,20 @@ describe('Edit Sent Event details', () => {
     );
     expect(titleInput()).toHaveValue('Sunday!');
     expect(toastSuccess).not.toHaveBeenCalled();
+  });
+
+  it('names a cancelled Event and says it was cancelled, with no edit copy', async () => {
+    getCycle.mockResolvedValue(
+      cycleResponse({ state: 'sent', eventStatus: 'cancelled' }),
+    );
+    renderPage();
+
+    expect(await screen.findByTestId('event-edit-not-draft')).toHaveTextContent(
+      m.event_editor_event_cancelled(),
+    );
+    expect(screen.getByText('Sunday')).toBeVisible();
+    expect(screen.queryByText(m.event_editor_edit_title())).toBeNull();
+    expect(screen.queryByText(m.event_editor_edit_description())).toBeNull();
   });
 
   it('is read-only in a Past Cycle', async () => {

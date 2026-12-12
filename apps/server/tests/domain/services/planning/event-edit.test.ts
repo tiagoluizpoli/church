@@ -14,6 +14,7 @@ import { EventTimeBlock } from '@/domain/entities/event-time-block';
 import { EditWindowClosedError } from '@/domain/errors/edit-window-closed';
 import { EventGraphRuleError } from '@/domain/errors/event-graph-rule';
 import { StaffedEventTimeBlockDropError } from '@/domain/errors/staffed-event-time-block-drop';
+import { TimeInPastError } from '@/domain/errors/time-in-past';
 import {
   findEditClashes,
   proposeEdit,
@@ -76,6 +77,7 @@ const stored = [
 interface ProposeInput {
   now?: ReturnType<typeof at>;
   staffedBlockIds?: EventTimeBlockId[];
+  start?: number;
   end?: number;
   blocks?: {
     id?: EventTimeBlockId;
@@ -88,6 +90,7 @@ interface ProposeInput {
 function propose({
   now = BEFORE,
   staffedBlockIds = [],
+  start = 12,
   end = 17,
   blocks = [
     { id: welcomeId, label: 'Welcome', start: 12, end: 13 },
@@ -98,7 +101,7 @@ function propose({
     event,
     eventTimeBlocks: stored,
     proposed: {
-      start: at(12),
+      start: at(start),
       end: at(end),
       eventTimeBlocks: blocks.map(({ id, label, start, end: blockEnd }) => ({
         id,
@@ -161,6 +164,41 @@ describe('proposeEdit', () => {
 
   it('refuses an Event that has ended', () => {
     expect(() => propose({ now: at(15) })).toThrow(EditWindowClosedError);
+  });
+
+  it('refuses moving the Event start to a time that already passed', () => {
+    expect(() =>
+      propose({
+        now: at(11),
+        start: 10,
+        blocks: [
+          { id: welcomeId, label: 'Welcome', start: 10, end: 13 },
+          { id: serviceId, label: 'Service', start: 13, end: 17 },
+        ],
+      }),
+    ).toThrow(TimeInPastError);
+  });
+
+  it('refuses retiming a block of a running Event to a time that already passed', () => {
+    expect(() =>
+      propose({
+        now: at(14),
+        blocks: [{ id: serviceId, label: 'Service', start: 12, end: 17 }],
+      }),
+    ).toThrow(TimeInPastError);
+  });
+
+  it('refuses adding a block that starts at a time that already passed', () => {
+    expect(() =>
+      propose({
+        now: at(14),
+        blocks: [
+          { id: welcomeId, label: 'Welcome', start: 12, end: 13 },
+          { id: serviceId, label: 'Service', start: 13, end: 14 },
+          { label: 'Lunch', start: 14, end: 17 },
+        ],
+      }),
+    ).toThrow(TimeInPastError);
   });
 
   it('refuses a proposal that breaks the final-graph rules', () => {

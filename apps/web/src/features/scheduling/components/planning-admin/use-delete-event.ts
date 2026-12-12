@@ -2,6 +2,7 @@ import { m } from '@church/i18n/messages';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
+import { announceStateConflict } from './announce-state-conflict';
 import { toEventSaveRefusal } from './event-editor.utils';
 import { adminApi } from '@/utils/api-instances';
 
@@ -29,6 +30,7 @@ export function useDeleteEvent({ cycleId, eventId }: UseDeleteEventInput) {
     },
     onError: async (error) => {
       if (toEventSaveRefusal({ error }).stateConflict) {
+        announceStateConflict({ error });
         await queryClient.invalidateQueries({
           queryKey: ['cycle-details', cycleId],
         });

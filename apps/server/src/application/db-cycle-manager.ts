@@ -51,6 +51,7 @@ import {
 } from '../domain/entities/cycle';
 import type { EventWithEventTimeBlocks } from '../domain/entities/event';
 import {
+  CycleAlreadyEndedError,
   DraftStaffingReconciliationRequiredError,
   EmptyCycleError,
   EventOutsideCycleError,
@@ -147,6 +148,18 @@ export class DbCycleManager implements ICycleManager {
         endDate: fromDateColumn({ date: input.endDate }),
       },
     });
+
+    // Past from its first read, it could never be edited or deleted.
+    const church = await this.churchRepository.getById({ id: input.churchId });
+    const churchToday = today({ instant: now(), timeZone: church.timezone });
+    if (
+      compareCalendarDays({
+        left: fromDateColumn({ date: input.endDate }),
+        right: churchToday,
+      }) < 0
+    ) {
+      throw new CycleAlreadyEndedError();
+    }
 
     return this.unitOfWork.run(async (tx) => {
       await this.cycleRepository.acquireChurchLock({

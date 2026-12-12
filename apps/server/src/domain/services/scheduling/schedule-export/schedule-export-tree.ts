@@ -43,7 +43,8 @@ const MONDAY = 1;
 /**
  * Folds the ordered rows into Events → time blocks → Shifts → Sectors →
  * people without sorting, so the SQL order is the export order. A cancelled
- * Event or block keeps no Shifts; a Sector with nobody in it is left out.
+ * Event or block keeps no Shifts; a Sector with nobody in it is left out,
+ * and so is a Shift left empty, unless its whole block is.
  */
 function buildEvents({
   rows,
@@ -145,9 +146,12 @@ function buildEvents({
           (sector: ScheduleExportSector) => sector.people.length > 0,
         );
       }
-      timeBlock.shifts = timeBlock.shifts.filter(
+      const staffed = timeBlock.shifts.filter(
         (eventShift) => eventShift.sectors.length > 0,
       );
+      // A block nobody fills still happens: it keeps its empty Shifts, for
+      // their times, rather than reading as cancelled.
+      if (staffed.length > 0) timeBlock.shifts = staffed;
     }
   }
   return events;

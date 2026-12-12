@@ -45,6 +45,12 @@ export interface ProposeEditInput {
   timeZone: string;
 }
 
+/** One time of an edit: as stored (absent when added) and as proposed. */
+export interface ChangedInstant {
+  previous: Instant | undefined;
+  proposed: Instant;
+}
+
 export interface ProposeShiftBoundsInput {
   previousBlock: InstantBounds;
   proposedBlock: InstantBounds;

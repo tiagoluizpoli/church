@@ -1,4 +1,4 @@
-import type { MinistryDirectoryFilters } from '@/features/ministries/ministry-queries';
+import type { MinistryDirectoryFilters } from '@/features/ministries/ministry-queries.types';
 
 export interface MinistryRow {
   id: string;

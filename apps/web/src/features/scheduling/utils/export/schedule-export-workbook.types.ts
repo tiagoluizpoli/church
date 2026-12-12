@@ -82,8 +82,6 @@ export interface EventTitleInput {
 
 export interface CancelledRowInput {
   title: string;
-  /** "Não haverá culto" or "Cancelado", where the volunteer would be. */
-  volunteer: string;
 }
 
 export interface EventRowsInput {

@@ -1445,6 +1445,25 @@ describe('Edit Sent Event details', () => {
     expect(response.json().event.location).toBeUndefined();
   });
 
+  it('refuses an Event cancelled meanwhile with EVENT_CANCELLED and writes nothing', async () => {
+    const { cycleId, fixture } = await seedEventIn('sent');
+    await db
+      .update(event)
+      .set({ status: 'cancelled' })
+      .where(eq(event.id, fixture.eventId));
+    const before = await storedGraph();
+
+    const response = await patchDetails({
+      cycleId,
+      eventId: fixture.eventId,
+      payload: { title: 'Renamed' },
+    });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json().error).toBe('EVENT_CANCELLED');
+    expect(await storedGraph()).toEqual(before);
+  });
+
   it('rejects a blank title', async () => {
     const { cycleId, fixture } = await seedEventIn('sent');
 

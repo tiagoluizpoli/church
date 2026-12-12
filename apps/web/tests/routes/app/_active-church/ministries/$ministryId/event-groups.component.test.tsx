@@ -128,6 +128,19 @@ describe('/app/ministries/$ministryId/event-groups', () => {
     expect(tab).toHaveAttribute('data-status', 'active');
   });
 
+  it('offers "Tentar novamente" when the groups fail to load', async () => {
+    getEventGroups.mockRejectedValueOnce(new Error('offline'));
+    renderTab();
+
+    const alert = await screen.findByTestId('event-groups-load-error');
+    expect(alert).toHaveTextContent(m.event_groups_load_failed());
+    await userEvent.click(
+      within(alert).getByRole('button', { name: m.event_templates_retry() }),
+    );
+
+    expect(await groupNames()).toContain('Domingos');
+  });
+
   it('shows the groups in order with the catch-all fixed last, renamable and not deletable', async () => {
     renderTab();
 
@@ -343,6 +356,46 @@ describe('/app/ministries/$ministryId/event-groups', () => {
     );
   });
 
+  it('saves a split with every group emptied as one plain list, asking first', async () => {
+    renderTab();
+    await groupNames();
+    for (const [template, group] of [
+      [SUNDAY, 'Domingos'],
+      [SUPPER, 'Domingos'],
+      [WEDNESDAY, 'Quartas'],
+    ] as const) {
+      await userEvent.click(
+        screen.getByRole('button', {
+          name: m.event_groups_remove_template({
+            template: template.name,
+            group,
+          }),
+        }),
+      );
+    }
+    await save();
+
+    const confirm = await screen.findByRole('alertdialog', {
+      name: m.event_groups_clear_title(),
+    });
+    expect(saveEventGroups).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(confirm).getByRole('button', {
+        name: m.event_groups_clear_confirm(),
+      }),
+    );
+
+    await waitFor(() =>
+      expect(saveEventGroups).toHaveBeenCalledExactlyOnceWith(MINISTRY_ID, {
+        groups: [],
+        catchAllName: null,
+      }),
+    );
+    expect(
+      await screen.findByRole('radio', { name: m.event_groups_mode_single() }),
+    ).toBeChecked();
+  });
+
   it('asks for a name before saving a nameless group', async () => {
     renderTab();
     await groupNames();
@@ -411,6 +464,91 @@ describe('/app/ministries/$ministryId/event-groups', () => {
       ),
     );
     expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('drops a template deleted elsewhere, with no unsaved changes, and saves', async () => {
+    const { queryClient, router } = renderTab();
+    await groupNames();
+    await router.navigate({
+      to: '/app/ministries/$ministryId/operational',
+      params: { ministryId: MINISTRY_ID },
+    });
+    // Santa Ceia is deleted while the tab is closed; the cache still holds it.
+    getEventGroups.mockResolvedValue({
+      ...GROUPED,
+      groups: [
+        { name: 'Domingos', templates: [SUNDAY] },
+        { name: 'Quartas', templates: [WEDNESDAY] },
+      ],
+      templates: [SUNDAY, WEDNESDAY],
+    });
+    await queryClient.invalidateQueries({ queryKey: ['ministries'] });
+
+    await router.navigate({
+      to: '/app/ministries/$ministryId/event-groups',
+      params: { ministryId: MINISTRY_ID },
+    });
+    const domingos = groupCard((await groupNames())[0] ?? '');
+    await waitFor(() =>
+      expect(
+        within(domingos)
+          .getAllByRole('listitem')
+          .map((item) => item.textContent),
+      ).toEqual([SUNDAY.name]),
+    );
+    // Nothing unsaved: leaving does not ask.
+    await router.navigate({
+      to: '/app/ministries/$ministryId/operational',
+      params: { ministryId: MINISTRY_ID },
+    });
+    expect(router.state.location.pathname).toContain('operational');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+
+    await router.navigate({
+      to: '/app/ministries/$ministryId/event-groups',
+      params: { ministryId: MINISTRY_ID },
+    });
+    await groupNames();
+    await save();
+
+    await waitFor(() =>
+      expect(saveEventGroups).toHaveBeenCalledWith(MINISTRY_ID, {
+        groups: [
+          { name: 'Domingos', templateIds: [SUNDAY.id] },
+          { name: 'Quartas', templateIds: [WEDNESDAY.id] },
+        ],
+        catchAllName: null,
+      }),
+    );
+  });
+
+  it('keeps unsaved edits when a template in them is deleted, dropping only it', async () => {
+    const { queryClient } = renderTab();
+    await groupNames();
+    const name = within(groupCard('Quartas')).getByLabelText(
+      m.event_groups_group_name_label(),
+    );
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Quartas e sextas');
+    getEventGroups.mockResolvedValue({
+      ...GROUPED,
+      groups: [
+        { name: 'Domingos', templates: [SUNDAY] },
+        { name: 'Quartas', templates: [WEDNESDAY] },
+      ],
+      templates: [SUNDAY, WEDNESDAY],
+    });
+
+    await queryClient.invalidateQueries({ queryKey: ['ministries'] });
+
+    await waitFor(() =>
+      expect(
+        within(groupCard('Domingos'))
+          .getAllByRole('listitem')
+          .map((item) => item.textContent),
+      ).toEqual([SUNDAY.name]),
+    );
+    expect(groupCard('Quartas e sextas')).toBeInTheDocument();
   });
 
   it('has no back link when opened from the Ministry page', async () => {

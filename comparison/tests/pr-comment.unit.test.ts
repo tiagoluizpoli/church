@@ -102,6 +102,18 @@ describe('renderComment', () => {
     );
   });
 
+  test('unstable captures are listed and never fail a passing run', () => {
+    const body = renderComment({
+      report: reportOf({ unstable: ['`/app` · member · phone (branch)'] }),
+      repo: 'o/r',
+      run: 'run1',
+      imageUrl,
+    });
+    expect(body).toContain('PASS');
+    expect(body).toContain('Unstable captures');
+    expect(body).toContain('- `/app` · member · phone (branch)');
+  });
+
   test('an unexplained difference fails and links its three images', () => {
     const body = renderComment({
       report: reportOf({ pass: false, unexplained: [finding()] }),

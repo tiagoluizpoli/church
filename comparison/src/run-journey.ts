@@ -27,7 +27,7 @@ import {
 import { claimSlot, ensureBrowser, poolDir, warmServer } from '@/pool';
 import { screensPersonas, seedPassword } from '@/screens-personas';
 import { renderDay, type SideInfo } from '@/side';
-import type { JourneyUnit, StepResult } from '@/unit';
+import { type JourneyUnit, type StepResult, unstableOf } from '@/unit';
 
 /**
  * One journeys-lane unit (#1564): a harness journey run on both sides and
@@ -413,19 +413,21 @@ async function runSteps({ journey, sides, out, keep }: RunStepsInput) {
       console.log(`run-journey ${journey.id} ${index} failed ${step.name}`);
       break;
     }
-    if (!before.stable || !after.stable) {
+    const unstable = unstableOf(before, after);
+    if (unstable.unstable) {
       console.warn(`run-journey ${journey.id} ${index}: never settled`);
     }
     const comparison = compareScreens(before.image, after.image);
     const status = comparison.same ? 'same' : 'diff';
     console.log(`run-journey ${journey.id} ${index} ${status} ${step.name}`);
     if (comparison.same && !keep) {
-      results.push({ ...base, status });
+      results.push({ ...base, status, ...unstable });
       continue;
     }
     results.push({
       ...base,
       status,
+      ...unstable,
       images: {
         baseline: write('baseline', name, before.image),
         branch: write('branch', name, after.image),

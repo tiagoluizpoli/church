@@ -17,7 +17,13 @@ import {
   whereOf,
 } from '@/decision';
 import type { Selection } from '@/journey-selection';
-import { countsLine, coverageSection, journeysSection } from '@/report-text';
+import {
+  countsLine,
+  coverageSection,
+  journeysSection,
+  unstableCaptures,
+  unstableSection,
+} from '@/report-text';
 import { parseRouteTree } from '@/routes';
 import { readLog } from '@/run-unit';
 import { screensPersonas } from '@/screens-personas';
@@ -32,7 +38,7 @@ import type { Unit } from '@/unit';
  * Each `--units` is a unit directory (holding unit.json) or a folder of them.
  * Applies the log and the route-tree coverage rule and writes report.json
  * {pass, commit, explained, unexplained, invalid?, pending, counts, journeys?,
- * coverage?} and report.md. Journeys' findings are listed per step; the
+ * coverage?, unstable} and report.md. Journeys' findings are listed per step; the
  * inventory coverage check (#1564) fails the run on its errors.
  */
 
@@ -73,6 +79,8 @@ export interface Report extends Decision {
   /** Which journeys ran and why; absent when the journeys lane did not run. */
   journeys?: Selection;
   coverage?: Coverage;
+  /** Captures that never settled (`unstableCaptures`); not a failure. */
+  unstable?: string[];
 }
 
 export type Lane = 'screens' | 'journeys';
@@ -118,6 +126,7 @@ export function renderMarkdown(
     ...(report.invalid ? ['', `**Invalid:** ${report.invalid}`] : []),
     ...journeysSection(report),
     ...coverageSection(report),
+    ...unstableSection(report),
     '',
     '## Unexplained',
     '',
@@ -200,6 +209,7 @@ export function writeReport(input: WriteReportInput): Report {
     },
     ...(input.journeys ? { journeys: input.journeys } : {}),
     ...(input.coverage ? { coverage: input.coverage } : {}),
+    unstable: unstableCaptures(units),
   };
   const dirOf = (finding: Finding) =>
     loaded.find(({ unit }) => unitHolds(unit, finding))?.dir;

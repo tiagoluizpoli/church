@@ -130,7 +130,9 @@ cd comparison && bun test
 - **Capture** (`src/capture.ts`): sign in and select the Active Church over the API, open the
   route (to `domcontentloaded`, never `load`, which Google's embed can hold up; also the
   journeys' `open`), wait for network idle, fonts and `aria-busy`, grow the viewport to the shell's
-  scroll height, then screenshot until two in a row match. Compared with Playwright's PNG
+  scroll height, then screenshot until two in a row match (one that never does is still
+  compared, flagged `unstable` in unit.json and listed under "Unstable captures" in the
+  report and PR comment, never a failure). Compared with Playwright's PNG
   comparator (threshold 0.2, `maxDiffPixels: 0`). Volatile regions go in `MASKS`; a
   flickering screen gets a mask or a settle wait, never a looser threshold.
 - **Decision** (`src/decision.ts`): a differing screen needs a `route:` key; a route only one

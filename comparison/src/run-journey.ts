@@ -285,6 +285,7 @@ function stepContext(side: JourneySide, sideName: Side): StepContext {
       await page.goto(`${side.info.baseUrl}${appPath}`, { waitUntil: 'load' });
     },
     signIn: (persona) => signInPersona({ context, side, persona }),
+    apiUrl: (apiPath) => `${side.journeyOrigin}${apiPath}`,
     api: ((request: ApiRequest | string, init: ApiInit = {}) =>
       typeof request === 'string'
         ? context.request.fetch(`${side.journeyOrigin}${request}`, {

@@ -1942,13 +1942,13 @@ Screens: `/app/ministries/$ministryId/event-groups`
         <br>`event-groups.cleared` · needs a harness journey
       - If you choose “Continuar editando” → Nothing is saved; your edits stay.
         <br>`event-groups.clear-cancelled` · needs a harness journey
-    - If you delete every group and save while still on “Separar em grupos” → The groups are removed without the confirmation, “Grupos salvos.” shows and the export becomes one list by date; but the tab still counts as unsaved, so leaving it asks “Sair sem salvar?”.
+    - If you delete every group and save while still on “Separar em grupos” → “Juntar tudo numa lista só?” asks first; “Apagar grupos e salvar” removes the groups, “Grupos salvos.” shows, the export becomes one list by date and leaving the tab asks nothing (#1607).
       <br>`event-groups.emptied` · needs a harness journey
   - If A group's name is left empty and you save → “Dê um nome a cada grupo.” shows and nothing is saved.
     <br>`event-groups.name-required` · needs a harness journey
   - If saving fails → “Não foi possível salvar os grupos. Tente novamente.” shows; your edits stay.
     <br>`event-groups.save-failed` · not compared: transient failure: saving fails
-  - If groups were saved with template T, T was deleted on Modelos de evento, and you come back to this tab within a few minutes → The form opens from the cached groups with T in its group; the refresh then drops T's name, so the group shows a nameless entry and the tab counts as unsaved. “Salvar grupos” fails every time with “Não foi possível salvar os grupos. Tente novamente.” until you remove the entry or reload.
+  - If groups were saved with template T, T was deleted on Modelos de evento, and you come back to this tab within a few minutes → The refresh drops T, so its group shows “Nenhum modelo neste grupo ainda.” and nothing counts as unsaved (#1607).
     <br>`event-groups.stale-after-template-delete` · needs a harness journey
   - If you try to leave with unsaved changes (another tab, the back link, or browser Back):
     - If you choose “Continuar editando” → You stay with your edits.
@@ -1961,10 +1961,10 @@ Screens: `/app/ministries/$ministryId/event-groups`
 **To confirm:**
 
 - Deleting every group while on “Separar em grupos” clears the saved groups without the “Juntar tudo numa lista só?” confirmation; confirm whether that is intended.
-- Bug (confirmed 2026-12-11): after saving with every group deleted on “Separar em grupos”, the tab stays “unsaved” and leaving asks “Sair sem salvar?” for changes already saved (event-groups.emptied).
+- Fixed by #1607 on the modules baseline. Bug (confirmed 2026-12-11): after saving with every group deleted on “Separar em grupos”, the tab stays “unsaved” and leaving asks “Sair sem salvar?” for changes already saved (event-groups.emptied).
 - Deep check: changed emptied (the false leave prompt) and load-failed (no retry in the panel; the generic toast has one). Checked against the server: the save replaces the whole list, the last save wins, a template sits in one group only (422) and a template of another Church is 404; deleting an Event template removes it from its group. A group with no template can be saved. The back link appears for any cycleId in the address, without checking the Cycle exists.
 - Closing or reloading the browser tab with unsaved changes shows the browser's own leave warning.
-- Bug (confirmed 2026-12-11): the tab seeds its form once from the cached groups, so after a grouped template is deleted it shows a nameless entry, a false unsaved state and a save that always fails (event-groups.stale-after-template-delete).
+- Fixed by #1607 on the modules baseline. Bug (confirmed 2026-12-11): the tab seeds its form once from the cached groups, so after a grouped template is deleted it shows a nameless entry, a false unsaved state and a save that always fails (event-groups.stale-after-template-delete).
 - Bug (confirmed 2026-12-11): a failed groups read shows its error twice, in the panel and as the generic toast (event-groups.load-failed).
 
 <a id="ministry-members"></a>

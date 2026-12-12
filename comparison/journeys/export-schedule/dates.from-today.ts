@@ -1,4 +1,5 @@
 import { CURRENT_CYCLE, sendCurrentCycle } from '../_lib/schedules';
+import { waitForOutbox } from '../_lib/scheduling';
 import { choose, openBoard, openExport } from './_export';
 import { act, defineJourney } from '@/journey';
 
@@ -9,6 +10,7 @@ export default defineJourney({
     act('the owner sends a Cycle holding today', async (context) => {
       await context.signIn('church-owner');
       await sendCurrentCycle(context);
+      await waitForOutbox(context);
       await context.signIn('leader');
       await openBoard(context, { ministry: 'Kids', cycle: CURRENT_CYCLE });
     }),

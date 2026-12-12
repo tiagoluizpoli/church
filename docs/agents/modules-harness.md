@@ -29,6 +29,12 @@ run, a wrapper run, or by hand) follows this page.
   differences with links to their baseline, branch and diff images. The run
   covers the screens lane, and the journeys lane once it exists.
 
+- Runs never share a machine (owner, 2026-12-12). A run refuses a machine whose
+  `harness.lock` names another live run, and waits or skips it.
+- Agents writing or proving journeys run the harness on their own machine only
+  (`--hosts` set to that machine). Only the coordinator starts runs that use all
+  three machines, and only while no agent is running one.
+
 ## When a child may merge
 
 A child merges only after a **clean report (PASS) for its final head commit**.

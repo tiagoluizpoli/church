@@ -140,4 +140,57 @@ describe('VolunteerTransferFlow confirm', () => {
       screen.queryByText(m.volunteer_transfer_password_mismatch()),
     ).toBeNull();
   });
+
+  it('says a confirm that got no answer failed, and keeps the button usable (#1578)', async () => {
+    const user = userEvent.setup();
+    api.getVolunteerTransferPreview.mockResolvedValue({
+      kind: 'reviewable',
+      sourceChurchName: 'Old',
+      destinationChurchName: 'New',
+      endedMemberships: [],
+      withdrawnAssignments: [],
+    });
+    api.confirmVolunteerTransfer.mockRejectedValue(
+      new AxiosError('Network Error', 'ERR_NETWORK'),
+    );
+    renderWithProviders(
+      <VolunteerTransferFlow
+        invitationId="inv-1"
+        sourceChurchName="Old"
+        destinationChurchName="New"
+        onContinueAsMember={vi.fn()}
+        onTransferred={vi.fn()}
+      />,
+    );
+    await user.click(
+      screen.getByRole('button', { name: m.volunteer_transfer_move_action() }),
+    );
+    await user.click(
+      await screen.findByRole('checkbox', {
+        name: m.volunteer_transfer_acknowledge(),
+      }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: m.volunteer_transfer_continue() }),
+    );
+    await user.type(
+      screen.getByLabelText(m.volunteer_transfer_password_label()),
+      'correct horse battery staple',
+    );
+    await user.type(
+      screen.getByLabelText(
+        m.volunteer_transfer_type_name({ churchName: 'New' }),
+      ),
+      'New',
+    );
+    const confirm = screen.getByRole('button', {
+      name: m.volunteer_transfer_confirm_title(),
+    });
+    await user.click(confirm);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      m.common_generic_error(),
+    );
+    expect(confirm).toBeEnabled();
+  });
 });

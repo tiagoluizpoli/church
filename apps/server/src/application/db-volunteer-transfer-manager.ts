@@ -121,6 +121,17 @@ export class DbVolunteerTransferManager implements IVolunteerTransferManager {
       now,
     });
     if (resolved.status === 'unavailable') {
+      // A repeat after a lost answer replays this person's own transfer (#1610).
+      const done = await this.volunteerTransferRepository.findTransfer({
+        userId,
+        ministryInvitationId,
+      });
+      if (done) {
+        return {
+          kind: 'already-transferred',
+          destinationVolunteerId: done.destinationVolunteerId,
+        };
+      }
       return { kind: 'terminal-failure', reason: 'INVITATION_UNAVAILABLE' };
     }
     if (resolved.status === 'identity-mismatch') {

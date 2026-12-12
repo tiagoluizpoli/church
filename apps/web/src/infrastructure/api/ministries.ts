@@ -127,7 +127,7 @@ const archiveMinistry = (
       );
     }
   /**
- * Create a Ministry Invitation granting a Ministry Access Level and Roles to someone outside the Church. It rides on a Church Invitation to the same address (an existing pending one is reused; `kind: chained`). An address that already belongs to a Church Member of this Church is refused with `ADD_CHURCH_MEMBER_INSTEAD`; add them to the Ministry instead. The exception is a Church Member who volunteers in another Church, whom no add can reach: they get an unpaired invitation (`kind: ministry-only`) by Notification and accept it as a Volunteer Transfer.
+ * Create a Ministry Invitation granting a Ministry Access Level and Roles to someone outside the Church. It rides on a Church Invitation to the same address (an existing pending one is reused; `kind: chained`). An address that already belongs to a Church Member of this Church is refused with `ADD_CHURCH_MEMBER_INSTEAD`; add them to the Ministry instead. The exception is a Church Member who volunteers in another Church, whom no add can reach: they get an unpaired invitation (`kind: ministry-only`) by Notification and accept it as a Volunteer Transfer. A Ministry leader never changes a pending Administrador offer: theirs pairs with a live one as it is, and an expired one is refused with `PENDING_CHURCH_INVITATION_EXISTS`.
  * @summary Mint a Ministry Invitation
  */
 const mintMinistryInvitation = (
@@ -142,7 +142,7 @@ const mintMinistryInvitation = (
       );
     }
   /**
- * Queue one fresh delivery of a pending or expired Ministry Invitation and restart its validity: the Ministry lifetime when standalone, or the Church lifetime for the Church Invitation and every still-pending Ministry Invitation sharing it. IDs, inviter, Access Levels and Roles are kept. A ChurchAdmin may resend any; a Ministry leader only volunteer-level invitations in Ministries they lead (403 INSUFFICIENT_INVITATION_AUTHORITY otherwise). Unmanaged, missing and other-Church targets are one 404. 409 INVITATION_NOT_PENDING when the invitation or its Church Invitation was already accepted, declined or revoked. 429 when the per-invitation cooldown or daily cap applies.
+ * Queue one fresh delivery of a pending or expired Ministry Invitation and restart its validity: the Ministry lifetime when standalone, or the Church lifetime for the Church Invitation and every still-pending Ministry Invitation sharing it. IDs, inviter, Access Levels and Roles are kept. A Ministry leader resending a half of a pending Administrador offer re-sends only their own invitation and restarts nothing; once that offer expired, 409 INVITATION_NOT_PENDING. A ChurchAdmin may resend any; a Ministry leader only volunteer-level invitations in Ministries they lead (403 INSUFFICIENT_INVITATION_AUTHORITY otherwise). Unmanaged, missing and other-Church targets are one 404. 409 INVITATION_NOT_PENDING when the invitation or its Church Invitation was already accepted, declined or revoked. 429 when the per-invitation cooldown or daily cap applies.
  * @summary Resend a Ministry Invitation
  */
 const resendMinistryInvitation = (
@@ -155,7 +155,7 @@ const resendMinistryInvitation = (
       );
     }
   /**
- * Revoke a pending or expired Ministry Invitation, recording the caller, the time and the reason `manual`; the body takes no actor or reason. Its Church Invitation is revoked too when no other pending Ministry Invitation still uses it. Accepted Memberships are untouched and no notice is sent. A ChurchAdmin may revoke any; a Ministry leader only volunteer-level invitations in Ministries they lead (403 INSUFFICIENT_INVITATION_AUTHORITY otherwise). Unmanaged, missing and other-Church targets are one 404. 409 INVITATION_NOT_PENDING when it was already accepted, declined or revoked.
+ * Revoke a pending or expired Ministry Invitation, recording the caller, the time and the reason `manual`; the body takes no actor or reason. Its Church Invitation is revoked too when no other pending Ministry Invitation still uses it, except an Administrador offer revoked by a Ministry leader, which stays pending. Accepted Memberships are untouched and no notice is sent. A ChurchAdmin may revoke any; a Ministry leader only volunteer-level invitations in Ministries they lead (403 INSUFFICIENT_INVITATION_AUTHORITY otherwise). Unmanaged, missing and other-Church targets are one 404. 409 INVITATION_NOT_PENDING when it was already accepted, declined or revoked.
  * @summary Revoke a Ministry Invitation
  */
 const revokeMinistryInvitation = (

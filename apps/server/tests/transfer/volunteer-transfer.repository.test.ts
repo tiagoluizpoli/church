@@ -404,6 +404,25 @@ describe('DrizzleVolunteerTransferRepository.executeTransfer', () => {
     expect(profiles).toHaveLength(2);
   });
 
+  it('finds the completed transfer for its own User only, for a confirm replay', async () => {
+    const input = {
+      userId: UserId.from(fixture.dualMemberAB),
+      ministryInvitationId: MinistryInvitationId.from(invitationId),
+    };
+    await expect(repository.findTransfer(input)).resolves.toBeNull();
+
+    const first = await runTransfer();
+    if (first.kind !== 'transferred') throw new Error('unreachable');
+
+    await expect(repository.findTransfer(input)).resolves.toEqual(first.result);
+    await expect(
+      repository.findTransfer({
+        ...input,
+        userId: UserId.from(fixture.adminA),
+      }),
+    ).resolves.toBeNull();
+  });
+
   it('is idempotent under real concurrency — a racing confirm gets the original outcome, not a false terminal failure', async () => {
     // Both calls target the same (userId, ministryInvitationId): the loser
     // blocks on the FOR UPDATE volunteer-row lock, wakes once the winner

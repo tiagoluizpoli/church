@@ -551,6 +551,13 @@ export class DbRedemptionManager implements IRedemptionManager {
         userId,
       });
     if (!addressed) {
+      const { ministryInvitation } = context;
+      // A dead invitation reads the same for every login: nothing to switch to (#1579).
+      if (
+        ministryInvitation.status !== 'accepted' &&
+        !isInvitationRedeemable({ ministryInvitation, now })
+      )
+        return { status: 'unavailable' };
       await this.securityLogRepository.recordIdentityMismatch({
         churchId: context.ministryInvitation.churchId,
         ministryInvitationId,
@@ -660,7 +667,8 @@ export class DbRedemptionManager implements IRedemptionManager {
           tx,
         }),
       );
-      if (accepted.kind === 'full-success') return accepted;
+      if (accepted.kind === 'full-success')
+        return { ...accepted, churchId: ministryInvitation.churchId };
       return this.churchOnlyOutcome({
         sourceChurchId: accepted.sourceChurchId,
         destinationChurchId: ministryInvitation.churchId,
@@ -836,9 +844,9 @@ export class DbRedemptionManager implements IRedemptionManager {
   }
 
   /**
-   * The Church Invitation preamble (ADR 0011 kept rules): identity first,
-   * logged on a mismatch, then the already-accepted retry, then the
-   * pending-and-unexpired gate.
+   * The Church Invitation preamble (ADR 0011 kept rules): a dead invitation
+   * is unavailable to every login (#1579), then identity, logged on a
+   * mismatch, then the already-accepted retry.
    */
   private async resolveChurchInvitation({
     churchInvitationId,
@@ -850,6 +858,12 @@ export class DbRedemptionManager implements IRedemptionManager {
       { churchInvitationId },
     );
     if (!context) return { status: 'unavailable' };
+    const dead =
+      context.status !== 'accepted' &&
+      (context.status !== 'pending' ||
+        !isUnexpired({ expiresAt: context.expiresAt, now }));
+    // A dead invitation reads the same for every login: nothing to switch to (#1579).
+    if (dead) return { status: 'unavailable' };
     const addressed =
       await this.invitationRepository.isChurchInvitationAddressedToUser({
         churchInvitationId,
@@ -869,11 +883,6 @@ export class DbRedemptionManager implements IRedemptionManager {
     }
     if (context.status === 'accepted')
       return { status: 'already-accepted', churchId: context.churchId };
-    if (
-      context.status !== 'pending' ||
-      !isUnexpired({ expiresAt: context.expiresAt, now })
-    )
-      return { status: 'unavailable' };
     return { status: 'redeemable', context };
   }
 

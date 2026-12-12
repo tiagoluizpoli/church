@@ -6503,6 +6503,7 @@ export const MintMinistryInvitation409Error = {
   PENDING_MINISTRY_INVITATION_EXISTS: 'PENDING_MINISTRY_INVITATION_EXISTS',
   INVITEE_ALREADY_MINISTRY_MEMBER: 'INVITEE_ALREADY_MINISTRY_MEMBER',
   ADD_CHURCH_MEMBER_INSTEAD: 'ADD_CHURCH_MEMBER_INSTEAD',
+  PENDING_CHURCH_INVITATION_EXISTS: 'PENDING_CHURCH_INVITATION_EXISTS',
 } as const;
 
 export type MintMinistryInvitation409ExistingInvitation = {
@@ -13348,6 +13349,7 @@ export type AcceptMinistryInvitationBody = {
 export type AcceptMinistryInvitation200 = {
   kind: 'full-success';
   volunteerId: string;
+  churchId: string;
 } | {
   kind: 'offer-changed';
 } | {

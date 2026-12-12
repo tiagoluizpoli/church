@@ -29,6 +29,10 @@ import { Label } from '@/components/ui/label';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import {
+  DeclinedNotice,
+  isPassingFailure,
+} from '@/features/invitations/components/invitation-review-parts';
 import { RedemptionCard } from '@/features/invitations/components/redemption-card';
 import type {
   PreviewChurchInvitation200ChurchAccessLevel,
@@ -48,6 +52,7 @@ import type {
 } from '@/routes/invitations/church/-church-invitation.types';
 import { finishRedemptionAtHome } from '@/shared/utils/active-church-switch';
 import { randomId } from '@/shared/utils/id';
+import { shouldRetry } from '@/utils/api';
 import { redemptionApi } from '@/utils/api-instances';
 
 export const Route = createFileRoute('/invitations/church/$invitationId')({
@@ -67,6 +72,9 @@ function joinFormSchema() {
 }
 
 type JoinFormValues = z.infer<ReturnType<typeof joinFormSchema>>;
+
+// In form order: a failed submit focuses the first invalid one.
+const JOIN_FIELDS = ['code', 'name', 'password'] as const;
 
 const CHURCH_ACCESS_LABELS: Record<
   PreviewChurchInvitation200ChurchAccessLevel,
@@ -100,7 +108,6 @@ function statusOf({ error }: StatusOfInput): number | undefined {
 
 function describeRedemptionOutcome({
   outcome,
-  paired,
 }: DescribeRedemptionOutcomeInput): RedemptionFailureDescription {
   // Retryable failures rolled every write back, so the same form can resubmit.
   if (outcome.kind === 'retryable-failure') {
@@ -117,15 +124,6 @@ function describeRedemptionOutcome({
       description: m.redemption_failure_code_description(),
       canRetry: true,
       clearCode: true,
-    };
-  }
-  if (outcome.reason === 'EMAIL_ALREADY_REGISTERED' && paired) {
-    return {
-      title: m.redemption_failure_registered_title(),
-      description: m.redemption_failure_registered_paired_description(),
-      canRetry: false,
-      clearCode: false,
-      offersSignedInReview: true,
     };
   }
   if (outcome.reason === 'EMAIL_ALREADY_REGISTERED') {
@@ -173,6 +171,10 @@ function ChurchInvitationJoinRoute() {
   const previewQuery = useQuery({
     queryKey: ['redemption', 'church-invitation', invitationId],
     queryFn: () => redemptionApi.previewChurchInvitation(invitationId),
+    // The page shows its own error and Retry, so nobody waits on a skeleton.
+    retry: (failureCount, error) =>
+      shouldRetry({ failureCount, error, serverErrorRetries: 1 }),
+    meta: { showsOwnError: true },
   });
 
   const requestCodeMutation = useMutation({
@@ -217,8 +219,7 @@ function ChurchInvitationJoinRoute() {
         });
         return;
       }
-      const paired = (previewQuery.data?.ministries.length ?? 0) > 0;
-      if (describeRedemptionOutcome({ outcome, paired }).clearCode) {
+      if (describeRedemptionOutcome({ outcome }).clearCode) {
         form.setFieldValue('code', '');
       }
     },
@@ -227,9 +228,16 @@ function ChurchInvitationJoinRoute() {
   const form = useForm({
     defaultValues: { code: '', name: '', password: '' },
     onSubmit: async ({ value }) => {
-      await redeemMutation.mutateAsync(value);
+      // A failed request shows through redeemMutation.isError; don't leak the rejection.
+      await redeemMutation.mutateAsync(value).catch(() => undefined);
     },
     validators: { onSubmit: joinFormSchema() },
+    onSubmitInvalid: ({ formApi }) => {
+      const firstInvalid = JOIN_FIELDS.find(
+        (name) => (formApi.getFieldMeta(name)?.errors.length ?? 0) > 0,
+      );
+      if (firstInvalid) document.getElementById(firstInvalid)?.focus();
+    },
   });
 
   if (previewQuery.isLoading) {
@@ -249,6 +257,17 @@ function ChurchInvitationJoinRoute() {
       <RedemptionCard>
         {statusOf({ error: previewQuery.error }) === 429 ? (
           <Notice title={m.join_too_many_requests()} />
+        ) : isPassingFailure(previewQuery.error) ? (
+          <Notice title={m.common_generic_error()}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={previewQuery.isFetching}
+              onClick={() => previewQuery.refetch()}
+            >
+              {m.common_retry()}
+            </Button>
+          </Notice>
         ) : (
           <UnavailableNotice />
         )}
@@ -289,22 +308,23 @@ function ChurchInvitationJoinRoute() {
   if (declineMutation.isSuccess) {
     return (
       <RedemptionCard>
-        <div className="space-y-1.5">
-          <h1 className="font-semibold text-2xl tracking-tight">
-            {m.join_declined_title()}
-          </h1>
-          <p className="text-muted-foreground text-sm">
-            {m.join_declined_description()}
-          </p>
-        </div>
+        {session.data ? (
+          <DeclinedNotice churchName={preview.churchName} />
+        ) : (
+          <div className="space-y-1.5">
+            <h1 className="font-semibold text-2xl tracking-tight">
+              {m.join_declined_title()}
+            </h1>
+            <p className="text-muted-foreground text-sm">
+              {m.join_declined_description()}
+            </p>
+          </div>
+        )}
       </RedemptionCard>
     );
   }
 
-  if (
-    declineMutation.isError &&
-    statusOf({ error: declineMutation.error }) !== 429
-  ) {
+  if (declineMutation.isError && !isPassingFailure(declineMutation.error)) {
     return (
       <RedemptionCard>
         <UnavailableNotice />
@@ -312,16 +332,17 @@ function ChurchInvitationJoinRoute() {
     );
   }
 
-  const failure = outcome
-    ? describeRedemptionOutcome({
-        outcome,
-        paired: reviewInvitationId !== undefined,
-      })
-    : null;
+  const failure = outcome ? describeRedemptionOutcome({ outcome }) : null;
   const cooldownSeconds = remainingCooldownSeconds({ codeSentAt, now });
-  const declineThrottled = declineMutation.isError;
+  // Only a real 429 says "too many requests"; any other passing failure is generic (#1581).
+  const passingFailures = [declineMutation, requestCodeMutation].filter(
+    (mutation) => mutation.isError,
+  );
   const codeRequestThrottled =
+    statusOf({ error: requestCodeMutation.error }) === 429;
+  const codeRequestFailed =
     requestCodeMutation.isError &&
+    !codeRequestThrottled &&
     statusOf({ error: requestCodeMutation.error }) !== 404;
   const codeRequestUnavailable =
     requestCodeMutation.isError &&
@@ -345,8 +366,16 @@ function ChurchInvitationJoinRoute() {
             <Label htmlFor="invitation-email">{m.join_email_label()}</Label>
             <Input id="invitation-email" value={preview.email} readOnly />
           </div>
-          {codeRequestThrottled || declineThrottled ? (
-            <Notice title={m.join_too_many_requests()} />
+          {passingFailures.length > 0 ? (
+            <Notice
+              title={
+                passingFailures.some(
+                  (mutation) => statusOf({ error: mutation.error }) === 429,
+                )
+                  ? m.join_too_many_requests()
+                  : m.common_generic_error()
+              }
+            />
           ) : null}
           <Button
             type="button"
@@ -414,6 +443,16 @@ function ChurchInvitationJoinRoute() {
             {m.join_code_sent({ email: preview.email })}
           </p>
 
+          {redeemMutation.isError ? (
+            <Notice
+              title={
+                statusOf({ error: redeemMutation.error }) === 429
+                  ? m.join_too_many_requests()
+                  : m.common_generic_error()
+              }
+            />
+          ) : null}
+
           {failure ? (
             <Notice title={failure.title} description={failure.description}>
               {failure.offersSignedInReview ? (
@@ -454,13 +493,21 @@ function ChurchInvitationJoinRoute() {
                   value={field.state.value}
                   onBlur={field.handleBlur}
                   onChange={(event) => field.handleChange(event.target.value)}
+                  aria-invalid={field.state.meta.errors.length > 0}
+                  aria-describedby={`${field.name}-messages`}
                 />
-                <FieldErrors errors={field.state.meta.errors} />
-                {codeRequestThrottled ? (
-                  <p className="text-destructive text-xs">
-                    {m.join_too_many_requests()}
-                  </p>
-                ) : null}
+                <FieldErrors
+                  id={`${field.name}-messages`}
+                  errors={field.state.meta.errors}
+                >
+                  {codeRequestThrottled || codeRequestFailed ? (
+                    <p role="alert" className="text-destructive text-xs">
+                      {codeRequestThrottled
+                        ? m.join_too_many_requests()
+                        : m.common_generic_error()}
+                    </p>
+                  ) : null}
+                </FieldErrors>
               </div>
             )}
           </form.Field>
@@ -476,8 +523,13 @@ function ChurchInvitationJoinRoute() {
                   value={field.state.value}
                   onBlur={field.handleBlur}
                   onChange={(event) => field.handleChange(event.target.value)}
+                  aria-invalid={field.state.meta.errors.length > 0}
+                  aria-describedby={`${field.name}-messages`}
                 />
-                <FieldErrors errors={field.state.meta.errors} />
+                <FieldErrors
+                  id={`${field.name}-messages`}
+                  errors={field.state.meta.errors}
+                />
               </div>
             )}
           </form.Field>
@@ -494,14 +546,19 @@ function ChurchInvitationJoinRoute() {
                   value={field.state.value}
                   onBlur={field.handleBlur}
                   onChange={(event) => field.handleChange(event.target.value)}
+                  aria-invalid={field.state.meta.errors.length > 0}
+                  aria-describedby={`${field.name}-messages`}
                 />
-                {field.state.meta.errors.length === 0 ? (
-                  <p className="text-muted-foreground text-xs">
-                    {m.join_password_hint()}
-                  </p>
-                ) : (
-                  <FieldErrors errors={field.state.meta.errors} />
-                )}
+                <FieldErrors
+                  id={`${field.name}-messages`}
+                  errors={field.state.meta.errors}
+                >
+                  {field.state.meta.errors.length === 0 ? (
+                    <p className="text-muted-foreground text-xs">
+                      {m.join_password_hint()}
+                    </p>
+                  ) : null}
+                </FieldErrors>
               </div>
             )}
           </form.Field>
@@ -602,12 +659,18 @@ function InvitationSummary({ preview }: InvitationSummaryProps) {
   );
 }
 
-function FieldErrors({ errors }: FieldErrorsProps) {
-  return errors.map((error) => (
-    <p key={error?.message} className="text-destructive text-xs">
-      {error?.message}
-    </p>
-  ));
+/** A field's messages, in one element its input names as its description. */
+function FieldErrors({ id, errors, children }: FieldErrorsProps) {
+  return (
+    <div id={id} className="space-y-2 empty:hidden">
+      {errors.map((error) => (
+        <p key={error?.message} className="text-destructive text-xs">
+          {error?.message}
+        </p>
+      ))}
+      {children}
+    </div>
+  );
 }
 
 function Notice({ title, description, children }: NoticeProps) {

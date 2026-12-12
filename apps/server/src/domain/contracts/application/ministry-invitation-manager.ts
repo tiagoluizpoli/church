@@ -141,6 +141,13 @@ export interface EnsureMintableScopeInput {
   actor?: AuthorityActor;
 }
 
+export interface CallerIsChurchAdminInput {
+  churchId: ChurchId;
+  callerId: UserId;
+  actor?: AuthorityActor;
+  tx?: TransactionContext;
+}
+
 export interface EnsureOfferAuthorityInput {
   churchId: ChurchId;
   ministryId: MinistryId;
@@ -163,6 +170,7 @@ export interface ResolveChainedChurchInvitationInput {
   churchId: MintMinistryInvitationInput['churchId'];
   email: string;
   inviterId: UserId;
+  actor?: AuthorityActor;
   tx: TransactionContext;
 }
 

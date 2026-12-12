@@ -4,7 +4,10 @@ import { act, defineJourney } from '@/journey';
 
 const ids = { ministry: {} as PerSide, church: {} as PerSide };
 
-/** Leaf `ministry-invitation.decline.no-church`: Lúcia declines and has no Church to go to. */
+/**
+ * Leaf `ministry-invitation.decline.no-church`: Lúcia declines and, with no Church to go
+ * to, stays on the invitation with "Convite recusado" and only "Sair".
+ */
 export default defineJourney({
   persona: 'no-church',
   steps: [
@@ -19,7 +22,7 @@ export default defineJourney({
     ),
     act('confirm Sim, recusar', async ({ page }) => {
       await page.getByRole('button', { name: 'Sim, recusar' }).click();
-      await page.waitForURL((url) => url.pathname === '/app/no-access');
+      await page.getByText('Convite recusado', { exact: true }).waitFor();
     }),
   ],
 });

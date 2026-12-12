@@ -98,7 +98,7 @@ tree:
                 stage “Publicada”) and the editor offers “Salvar”; saving is refused with “Esta
                 mudança não é permitida no estado atual.”
               coverage: not-compared
-              reason: 'not held deterministically: the baseline''s poller marks an ended Cycle ended at server start and every minute, and the harness keeps servers warm across journeys'
+              reason: 'unreachable: the baseline''s elapsed-Cycle poller marks an ended Cycle ended when the journey''s server starts, then every minute'
       - when: "The time block (or its Event) was cancelled"
         leaf:
           id: prepare-schedule.cancelled-block

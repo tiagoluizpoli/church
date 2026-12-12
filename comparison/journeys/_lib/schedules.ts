@@ -363,9 +363,9 @@ const OWNER = 'helena.duarte@igreja-semente.test';
 
 /**
  * A ChurchAdmin lists Ciclos, which marks every ended Cycle ended (Novembro
- * 2026). The baseline's poller also does it, at server start and each minute,
- * so a warm server's fresh database may hold it either way: journeys that show
- * an ended Cycle fix it first. Leaves the journey's persona signed in again.
+ * 2026), as the product does. The baseline's poller also marks it when the
+ * server starts, in the background: journeys that show an ended Cycle mark it
+ * first so no capture races that start. Leaves the persona signed in again.
  */
 export function markEndedCycles(persona: string): Step {
   return act('a ChurchAdmin opens Ciclos', async (context) => {

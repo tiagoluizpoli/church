@@ -17,6 +17,10 @@ export default defineJourney({
     act('press Aceitar', async ({ page }) => {
       await page.getByRole('button', { name: 'Aceitar' }).click();
       await page.waitForURL((url) => url.pathname === '/app');
+      // The toast is the leaf's message; it closes on a timer, so let it go.
+      const joined = page.getByText('Você entrou em Kids').first();
+      await joined.waitFor();
+      await joined.waitFor({ state: 'detached' });
     }),
   ],
 });

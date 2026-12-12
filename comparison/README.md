@@ -87,7 +87,11 @@ laptop in `zsh -lic`) and copies each unit's results back to
   `DATABASE_URL` pointed at the loopback copy), which becomes the run's template; the
   screens lane serves a copy (`CREATE DATABASE … TEMPLATE` refuses a template with open
   sessions) and each journey slot of the warm pool its own copy. Each machine drops the
-  run's databases when it ends, fails or is interrupted (`releaseScript`).
+  run's databases when it ends, fails or is interrupted (`releaseScript`). A machine
+  where `docker info` fails (no Docker, or not in its group) falls back to the shared
+  Postgres as before (`comparisonServerUrl`,
+  logged once), seeding the side worktree's own development database; `--sweep`
+  refuses there, since the shared server holds other machines' runs.
 
 ```sh
 bun comparison/src/databases.ts --prove  # one template copy on this machine's Postgres, then cleanup
@@ -196,12 +200,13 @@ bun comparison/src/coverage.ts [--strict]                                     # 
 - **Warm pool** (`src/pool.ts`): per machine and run, one browser (`launchServer`, which
   each journey connects to) and per side up to `slots` (`src/hosts.ts`, passed as
   `--pool-size`) API servers, started from the side's worktree on a free port of the
-  side's API host (`startServer` in `src/prepare-side.ts`) and kept across journeys. A
-  journey claims a free slot (`slot-<n>.claim`, freed when its process ends, also when
-  killed); before it starts, the slot's database (`comparison_<run>_<side>_journey_<n>`)
-  is dropped and copied again from the side's template, so it starts on clean data. The
-  server keeps running: its connection pool drops the connections the reset ended and
-  opens new ones. The run's release stops the pool and drops its databases
+  side's API host (`startServer` in `src/prepare-side.ts`). A journey claims a free slot
+  (`slot-<n>.claim`, freed when its process ends, also when killed); before it starts,
+  the slot's server stops, its database (`comparison_<run>_<side>_journey_<n>`) is
+  dropped and copied again from the side's template, and a new server boots on it. A
+  server kept across the reset showed the template's state before the app's boot-time
+  work (the elapsed-Cycle poller, #1588) for up to a minute, so the sides differed. The
+  browser stays warm. The run's release stops the pool and drops its databases
   (`pool.ts --release <run>`).
 - **Proof run**: when the branch is the baseline's commit (`--ref modules-baseline`), only
   the baseline side is prepared and its side.json plays both (`proofRun` in

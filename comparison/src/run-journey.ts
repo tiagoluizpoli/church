@@ -15,7 +15,7 @@ import {
   newSideContext,
   signIn,
 } from '@/capture';
-import { databaseUrl, LOCAL_SERVER_URL } from '@/databases';
+import { comparisonServerUrl, databaseUrl } from '@/databases';
 import {
   type ApiInit,
   type ApiRequest,
@@ -232,7 +232,7 @@ async function signInPersona(input: {
 async function activeChurchId(input: { side: JourneySide; slug: string }) {
   const sql = new SQL({
     url: databaseUrl({
-      serverUrl: LOCAL_SERVER_URL,
+      serverUrl: comparisonServerUrl(),
       database: input.side.database,
     }),
     max: 1,
@@ -285,7 +285,7 @@ function stepContext(side: JourneySide, sideName: Side): StepContext {
       await page.goto(`${side.info.baseUrl}${appPath}`, { waitUntil: 'load' });
     },
     signIn: (persona) => signInPersona({ context, side, persona }),
-    api: ((request: string | ApiRequest, init: ApiInit = {}) =>
+    api: ((request: ApiRequest | string, init: ApiInit = {}) =>
       typeof request === 'string'
         ? context.request.fetch(`${side.journeyOrigin}${request}`, {
             method: init.method ?? 'GET',
@@ -334,7 +334,10 @@ async function queryJourneyDatabase(
   values: unknown[],
 ): Promise<Record<string, unknown>[]> {
   const sql = new SQL({
-    url: databaseUrl({ serverUrl: LOCAL_SERVER_URL, database: side.database }),
+    url: databaseUrl({
+      serverUrl: comparisonServerUrl(),
+      database: side.database,
+    }),
     max: 1,
   });
   try {

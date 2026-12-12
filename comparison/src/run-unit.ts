@@ -11,7 +11,7 @@ import {
   newSideContext,
   signIn,
 } from '@/capture';
-import { databaseUrl, LOCAL_SERVER_URL } from '@/databases';
+import { comparisonServerUrl, databaseUrl } from '@/databases';
 import { type Entities, fillRoute, resolveEntities } from '@/params';
 import {
   type PlannedRoute,
@@ -211,7 +211,7 @@ export async function runUnit(input: RunUnitInput): Promise<ScreensUnit> {
   if (persona.kind === 'pending') throw new Error(persona.reason);
   const sql = new SQL({
     url: databaseUrl({
-      serverUrl: LOCAL_SERVER_URL,
+      serverUrl: comparisonServerUrl(),
       database: input.baseline.database,
     }),
     max: 1,

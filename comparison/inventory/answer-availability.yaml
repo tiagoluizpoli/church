@@ -59,7 +59,7 @@ tree:
                 The request stays listed as "Pendente" (or "Confirmada") and still counts in "Você tem N
                 consultas para responder."; opening it gives detail.nothing-left.
               coverage: not-compared
-              reason: 'not held deterministically: the baseline''s poller marks an ended Cycle ended at server start and every minute, and the harness keeps servers warm across journeys'
+              reason: 'unreachable: the baseline''s elapsed-Cycle poller marks an ended Cycle ended when the journey''s server starts, then every minute'
           - when: You have requests
             branches:
               - when: Some are not answered yet

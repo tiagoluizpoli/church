@@ -22,6 +22,7 @@ export function useMinistryRoles({ ministryId }: UseMinistryRolesInput) {
   return useQuery({
     queryKey: ministryRolesQueryKey({ churchId, ministryId }),
     queryFn: () => adminApi.listMinistryRoles(ministryId),
+    meta: { showsOwnError: true },
   });
 }
 

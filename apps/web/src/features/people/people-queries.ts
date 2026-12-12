@@ -47,6 +47,7 @@ export function usePeopleList({ filters }: UsePeopleListInput) {
       ),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
+    meta: { showsOwnError: true },
   });
 }
 
@@ -65,6 +66,7 @@ export function usePerson({
   return useQuery({
     queryKey: peopleDetailQueryKey({ churchId, memberId }),
     queryFn: () => peopleApi.getPerson(memberId),
+    meta: { showsOwnError: true },
     enabled,
     refetchOnMount,
   });
@@ -78,6 +80,7 @@ export function usePersonBreadcrumb({
   const person = useQuery({
     queryKey: peopleDetailQueryKey({ churchId, memberId: memberId ?? '' }),
     queryFn: () => peopleApi.getPerson(memberId ?? ''),
+    meta: { showsOwnError: true },
     enabled: memberId !== undefined,
   });
   if (memberId === undefined) return null;

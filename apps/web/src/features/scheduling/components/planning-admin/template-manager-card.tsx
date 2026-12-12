@@ -94,6 +94,7 @@ export function TemplateManagerCard() {
   const templatesQuery = useQuery({
     queryKey: TEMPLATE_LIST_QUERY_KEY,
     queryFn: () => adminApi.listEventTemplates(),
+    meta: { showsOwnError: true },
   });
   const templates = templatesQuery.data?.templates ?? [];
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);

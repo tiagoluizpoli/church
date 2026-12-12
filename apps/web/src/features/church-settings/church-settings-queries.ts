@@ -1,6 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import type {
+  CheckChurchSlugInput,
+  ChurchKeyInput,
+  FieldErrorsOfInput,
+  LogoErrorOfInput,
+  LogoRefusalBody,
+} from '@/features/church-settings/church-settings-queries.types';
+import type {
   GetChurchSettings200,
   RestoreChurchLogoBody,
   UpdateChurchSettings422,
@@ -17,10 +24,6 @@ const HTTP_SERVER_ERROR = 500;
 /** The shell and select-church read the Church's name and logo from here. */
 const ACTIVE_CHURCH_OPTIONS_KEY = ['active-church', 'options'] as const;
 
-interface ChurchKeyInput {
-  churchId: string | undefined;
-}
-
 export function churchSettingsQueryKey({ churchId }: ChurchKeyInput) {
   return ['church-settings', churchId] as const;
 }
@@ -30,6 +33,7 @@ export function useChurchSettings() {
   return useQuery({
     queryKey: churchSettingsQueryKey({ churchId }),
     queryFn: () => churchSettingsApi.getChurchSettings(),
+    meta: { showsOwnError: true },
   });
 }
 
@@ -47,10 +51,6 @@ export function useSaveChurchSettings() {
   });
 }
 
-interface FieldErrorsOfInput {
-  error: unknown;
-}
-
 /** The server's per-field refusals (`field` → message), or `null` when the save failed otherwise. */
 export function fieldErrorsOf({
   error,
@@ -62,10 +62,6 @@ export function fieldErrorsOf({
   return Object.fromEntries(
     fieldErrors.map(({ field, message }) => [field, message]),
   );
-}
-
-interface CheckChurchSlugInput {
-  slug: string;
 }
 
 export function checkChurchSlug({ slug }: CheckChurchSlugInput) {
@@ -109,15 +105,6 @@ export function useRestoreChurchLogo() {
       churchSettingsApi.restoreChurchLogo(body),
     onSuccess: useApplyLogo(),
   });
-}
-
-/** The worded body of a refused logo request. */
-interface LogoRefusalBody {
-  message?: string;
-}
-
-interface LogoErrorOfInput {
-  error: unknown;
 }
 
 /** The server's worded refusal of a logo (too big, too small, wrong type, ratio), if it gave one. */

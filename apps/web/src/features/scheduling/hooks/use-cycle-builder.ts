@@ -219,6 +219,7 @@ export function useCycleBuilder({
   const query = useQuery({
     queryKey: [...CYCLE_BUILDER_QUERY_KEY, cycleId, ministryId],
     queryFn: () => adminApi.getCycleBuilderData(cycleId, { ministryId }),
+    meta: { showsOwnError: true },
     refetchOnWindowFocus: true,
     refetchInterval: 30_000,
   });

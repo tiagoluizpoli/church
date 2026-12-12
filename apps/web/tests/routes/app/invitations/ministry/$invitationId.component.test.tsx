@@ -3,6 +3,7 @@ import { m } from '@church/i18n/messages';
 import { screen, waitFor, within } from '@testing-library/react';
 import { AxiosError } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { leaveHomeNotice } from '@/shared/utils/home-notice';
 import { resolvedActiveChurchStatus } from '@/tests/setup/active-church';
 import {
   callerCapabilitiesApiMock,
@@ -25,6 +26,13 @@ const listActiveChurchOptions = vi.fn();
 const selectActiveChurch = vi.fn();
 const getActiveChurchStatus = vi.fn();
 const getNotifications = vi.fn();
+
+// Home's notice travels outside the URL; the test reads what was left for it.
+vi.mock('@/shared/utils/home-notice', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@/shared/utils/home-notice')>();
+  return { ...actual, leaveHomeNotice: vi.fn(actual.leaveHomeNotice) };
+});
 
 vi.mock('@/components/ui/sonner', () => ({ Toaster: () => null }));
 
@@ -513,9 +521,7 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/app');
     });
-    expect(router.state.location.search).toMatchObject({
-      joinedMinistry: 'Care',
-    });
+    expect(leaveHomeNotice).toHaveBeenCalledWith({ joinedMinistry: 'Care' });
     expect(selectActiveChurch).toHaveBeenCalledWith({ churchId: 'church-1' });
   });
 
@@ -675,7 +681,7 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     return { router, user };
   }
 
-  it('after the transfer commits, continues to Home with the destination Church active', async () => {
+  it('after the transfer commits, continues to Home with the destination Church active and the joined Ministry announced', async () => {
     getVolunteerTransferPreview.mockResolvedValue({
       kind: 'reviewable',
       sourceChurchName: 'Riverside Fellowship',
@@ -718,6 +724,7 @@ describe('the existing-member Ministry Invitation redemption route', () => {
       expect(router.state.location.pathname).toBe('/app');
     });
     expect(selectActiveChurch).toHaveBeenCalledWith({ churchId: 'church-1' });
+    expect(leaveHomeNotice).toHaveBeenCalledWith({ joinedMinistry: 'Care' });
   });
 
   it('continuing as a member continues to Home with the destination Church active', async () => {
@@ -735,6 +742,7 @@ describe('the existing-member Ministry Invitation redemption route', () => {
       expect(router.state.location.pathname).toBe('/app');
     });
     expect(selectActiveChurch).toHaveBeenCalledWith({ churchId: 'church-1' });
+    expect(leaveHomeNotice).not.toHaveBeenCalled();
   });
 
   it('falls back to Home, selecting nothing, when an explicit Church is not among the caller options', async () => {
@@ -939,9 +947,7 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/app');
     });
-    expect(router.state.location.search).toMatchObject({
-      invitationDeclined: true,
-    });
+    expect(leaveHomeNotice).toHaveBeenCalledWith({ invitationDeclined: true });
   });
 
   it.each([

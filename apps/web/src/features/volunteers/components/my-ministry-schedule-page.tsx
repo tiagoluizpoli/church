@@ -377,6 +377,7 @@ export function MyMinistrySchedulePage({
             mine: params.mine ? 'true' : undefined,
           }),
       }),
+    meta: { showsOwnError: true },
     ...cached,
     // A new filter keeps the last dates on screen, dimmed, until its read lands.
     placeholderData: filtered ? keepPreviousData : cached.placeholderData,

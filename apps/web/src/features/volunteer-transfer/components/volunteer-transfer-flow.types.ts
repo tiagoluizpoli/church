@@ -41,6 +41,8 @@ export interface AffectedMembershipsListProps {
 
 export interface WithdrawnAssignmentsListProps {
   assignments: ReviewablePreview['withdrawnAssignments'];
+  /** The former Church's zone: the Shifts are that Church's. */
+  timeZone: string;
 }
 
 export interface TransferConfirmProps {

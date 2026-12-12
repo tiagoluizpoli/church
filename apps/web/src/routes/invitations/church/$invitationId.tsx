@@ -51,6 +51,7 @@ import type {
   StatusOfInput,
 } from '@/routes/invitations/church/-church-invitation.types';
 import { finishRedemptionAtHome } from '@/shared/utils/active-church-switch';
+import { leaveHomeNotice } from '@/shared/utils/home-notice';
 import { randomId } from '@/shared/utils/id';
 import { shouldRetry } from '@/utils/api';
 import { redemptionApi } from '@/utils/api-instances';
@@ -187,11 +188,14 @@ function ChurchInvitationJoinRoute() {
     },
   });
 
-  function finishAtHome(search?: ChurchOnlyWarningSearch): Promise<void> {
+  function finishAtHome(notice?: ChurchOnlyWarningSearch): Promise<void> {
     return finishRedemptionAtHome({
       queryClient,
       getSession: authClient.getSession,
-      navigateToHome: () => navigate({ to: '/app', search }),
+      navigateToHome: () => {
+        if (notice) leaveHomeNotice(notice);
+        void navigate({ to: '/app' });
+      },
     });
   }
 

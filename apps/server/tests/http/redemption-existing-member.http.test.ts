@@ -813,6 +813,7 @@ describe('Existing-member Ministry Invitation HTTP boundary', () => {
       expect(response.json()).toMatchObject({
         kind: 'reviewable',
         sourceChurchName: fixture.churchB.name,
+        sourceChurchTimezone: expect.any(String),
         destinationChurchName: fixture.churchA.name,
         endedMemberships: [{ ministryName: expect.any(String) }],
       });

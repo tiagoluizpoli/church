@@ -13467,6 +13467,7 @@ export type DeclineMinistryInvitation503 = {
 export type GetVolunteerTransferPreview200 = {
   kind: 'reviewable';
   sourceChurchName: string;
+  sourceChurchTimezone: string;
   destinationChurchName: string;
   endedMemberships: {
   ministryName: string;

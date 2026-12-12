@@ -133,3 +133,12 @@ export interface NavItemLinkProps {
 export interface ChurchNameProps {
   name: string | null;
 }
+
+export interface UnlistedPage {
+  pattern: RegExp;
+  name: () => string;
+}
+
+export interface UnlistedPageNameInput {
+  pathname: string;
+}

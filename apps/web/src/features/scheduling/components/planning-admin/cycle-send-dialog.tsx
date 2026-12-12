@@ -126,6 +126,7 @@ export function CycleSendDialog({
   const summary = useQuery({
     queryKey: ['cycle-send-summary', cycleId],
     queryFn: () => adminApi.getCycleSendSummary(cycleId),
+    meta: { showsOwnError: true },
     gcTime: 0,
   });
   const refreshCycle = useCallback(

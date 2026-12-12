@@ -132,7 +132,7 @@ function MinistryInvitationContent({
         // The invitation's Church, even when another one was active (#1574).
         await continueToChurch({
           churchId: outcome.churchId,
-          homeSearch: { joinedMinistry: statusQuery.data.ministryName },
+          homeNotice: { joinedMinistry: statusQuery.data.ministryName },
         });
         return;
       }
@@ -151,7 +151,7 @@ function MinistryInvitationContent({
       setConfirmingDecline(false);
       // Inside a Church: its Home announces it. Otherwise it ends in place (#1575).
       if (outcome.kind === 'declined' && gate?.status === 'resolved') {
-        await continueToChurch({ homeSearch: { invitationDeclined: true } });
+        await continueToChurch({ homeNotice: { invitationDeclined: true } });
       }
     },
   });
@@ -226,13 +226,19 @@ function MinistryInvitationContent({
     // A user action after accept: covers the already-member split, where the server leaves the Active Church alone; idempotent otherwise.
     const continueToDestination = (): Promise<void> =>
       continueToChurch({ churchId: split.destinationChurchId });
+    // The transfer also grants the Ministry: announce it as a plain accept does.
+    const continueAfterTransfer = (): Promise<void> =>
+      continueToChurch({
+        churchId: split.destinationChurchId,
+        homeNotice: { joinedMinistry: status.ministryName },
+      });
     return (
       <VolunteerTransferFlow
         invitationId={invitationId}
         sourceChurchName={split.sourceChurchName}
         destinationChurchName={split.destinationChurchName}
         onContinueAsMember={continueToDestination}
-        onTransferred={continueToDestination}
+        onTransferred={continueAfterTransfer}
       />
     );
   }

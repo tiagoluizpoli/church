@@ -58,6 +58,8 @@ import type {
   RailWalkInput,
   ResolveBreadcrumbLabelInput,
   ToggleIdInput,
+  UnlistedPage,
+  UnlistedPageNameInput,
 } from '@/components/app-shell.types';
 import {
   Breadcrumb,
@@ -565,6 +567,22 @@ function NavList({
   );
 }
 
+/** Pages outside the menu still name themselves in the phone header. */
+const UNLISTED_PAGES: UnlistedPage[] = [
+  {
+    pattern: /^\/app\/notifications\/?$/,
+    name: () => m.notification_inbox_title(),
+  },
+  { pattern: /^\/app\/no-access\/?$/, name: () => m.no_access_title() },
+  { pattern: /^\/app\/invitations\//, name: () => m.shell_invitation_title() },
+];
+
+function unlistedPageName({ pathname }: UnlistedPageNameInput): string | null {
+  return (
+    UNLISTED_PAGES.find(({ pattern }) => pattern.test(pathname))?.name() ?? null
+  );
+}
+
 export function AppShell({
   children,
   breadcrumbOverrides,
@@ -585,7 +603,7 @@ export function AppShell({
   const mobileSubtitle =
     flattenEntries(navTree)
       .find((entry) => isEntryActive({ pathname: location.pathname, entry }))
-      ?.label() ?? null;
+      ?.label() ?? unlistedPageName({ pathname: location.pathname });
   // Same query key as /select-church, so the cache is shared.
   const churchScope = useCallerCapabilitiesScope();
   const { data: churchOptions } = useQuery({

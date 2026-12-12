@@ -23,7 +23,10 @@ const STALL_AFTER_MS = 8000;
  * stays up through the reload (the boot script repaints it) until the new
  * Church is on screen.
  */
-export function useChooseChurch({ destination }: UseChooseChurchInput) {
+export function useChooseChurch({
+  destination,
+  destinationInChurch,
+}: UseChooseChurchInput) {
   const queryClient = useQueryClient();
   const [opening, setOpening] =
     useState<ListActiveChurchOptions200ChurchesItem>();
@@ -43,6 +46,7 @@ export function useChooseChurch({ destination }: UseChooseChurchInput) {
         churchId: church.churchId,
         churchName: church.name,
         destination,
+        destinationInChurch,
         navigate: async ({ destination: next }) => {
           // Leaving mid-morph would cut the one gesture short.
           await morphed;

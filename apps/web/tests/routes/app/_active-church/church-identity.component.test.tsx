@@ -227,6 +227,18 @@ describe('Church Identity screen', () => {
     );
   });
 
+  it('offers a retry, not "no access", when what the caller may do cannot be read', async () => {
+    const user = userEvent.setup();
+    getCallerCapabilities.mockRejectedValueOnce(new Error('down'));
+    renderSettings();
+
+    expect(await screen.findByText(m.shell_capabilities_error())).toBeVisible();
+    expect(screen.queryByText(m.shell_no_access())).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: m.common_retry() }));
+    expect(await nameField()).toBeVisible();
+  });
+
   it('refuses a Member who is not a ChurchAdmin without reading the settings', async () => {
     getCallerCapabilities.mockResolvedValue(
       callerCapabilitiesFixture({ ledMinistries: 1 }),
@@ -304,6 +316,30 @@ describe('Church Identity screen', () => {
     );
     expect(toastSuccess).toHaveBeenCalledWith(m.church_settings_saved());
     await waitFor(() => expect(saveBar()).not.toBeInTheDocument());
+  });
+
+  it('sends a save made after the session ended to sign in, not "could not save"', async () => {
+    const user = userEvent.setup();
+    const onSessionExpired = vi.fn();
+    updateChurchSettings.mockRejectedValue(
+      new AxiosError('Unauthorized', 'ERR_BAD_REQUEST', undefined, undefined, {
+        status: 401,
+        data: { error: 'UNAUTHORIZED' },
+      } as AxiosResponse),
+    );
+    renderRoute({
+      initialPath: '/app/church-identity',
+      churchTimezone: 'UTC',
+      onSessionExpired,
+    });
+
+    await user.type(await nameField(), ' Viva');
+    await user.click(
+      screen.getByRole('button', { name: m.church_settings_save() }),
+    );
+
+    await waitFor(() => expect(onSessionExpired).toHaveBeenCalledTimes(1));
+    expect(toastError).not.toHaveBeenCalled();
   });
 
   it('keeps unsaved edits when the settings are read again in the background', async () => {

@@ -16,6 +16,9 @@ import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilit
 import { CALLER_CAPABILITIES_QUERY_KEY } from '@/shared/hooks/use-caller-capabilities';
 import { adminApi } from '@/utils/api-instances';
 
+// Importers keep their path; the types live beside this file.
+export type { MinistryDirectoryFilters } from '@/features/ministries/ministry-queries.types';
+
 /** Root of every Ministry management read, scoped to the Active Church below it. */
 export const MINISTRIES_QUERY_KEY = ['ministries'] as const;
 
@@ -44,6 +47,7 @@ export function useMinistryList({ enabled }: UseMinistryListInput) {
   return useQuery({
     queryKey: ministryListQueryKey({ churchId }),
     queryFn: () => adminApi.listMinistries(),
+    meta: { showsOwnError: true },
     enabled,
   });
 }
@@ -157,5 +161,6 @@ export function useEventGroups({ ministryId }: UseMinistryInput) {
   return useQuery({
     queryKey: eventGroupsQueryKey({ churchId, ministryId }),
     queryFn: () => adminApi.getEventGroups(ministryId),
+    meta: { showsOwnError: true },
   });
 }

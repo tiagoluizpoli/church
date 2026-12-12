@@ -11,6 +11,7 @@ export const Route = createFileRoute('/app/_active-church/_planning-admin')({
       await context.queryClient.ensureQueryData({
         queryKey: ['cycles'],
         queryFn: () => adminApi.listCycles(),
+        meta: { showsOwnError: true },
         staleTime: ENTRY_GATE_STALE_TIME_MS,
         // Fail fast: an outage must reach the full-screen reconnecting state,
         // not retry forever behind the guard (#906).

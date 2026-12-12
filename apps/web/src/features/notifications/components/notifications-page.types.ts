@@ -29,6 +29,8 @@ export interface NotificationRowButtonsProps extends NotificationItemProps {
 
 export interface NotificationTextProps extends NotificationItemProps {
   className?: string;
+  /** Opens the target, as the row's eye does. */
+  onOpen: () => void;
   children: ReactNode;
 }
 

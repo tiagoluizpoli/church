@@ -13,7 +13,7 @@ race) that stays listed but that the harness does not run.
 To review: go journey by journey. Tick its box when the tree matches how the app
 works, or comment on the ticket with what is missing or wrong (quote the id).
 
-**71 journeys · 1256 paths · 165 checked by E2E · 814 need a harness journey · 277 not compared**
+**71 journeys · 1256 paths · 165 checked by E2E · 810 need a harness journey · 281 not compared**
 
 ## Who is who
 
@@ -99,7 +99,7 @@ works, or comment on the ticket with what is missing or wrong (quote the id).
 | [Resolve a Swap request](#resolve-swap-request) | Schedules (leaders) | 32 | 5 | 18 | 9 |
 | [Send Schedule updates after publishing](#send-schedule-updates) | Schedules (leaders) | 13 | 4 | 6 | 3 |
 | [Answer my availability](#answer-availability) | Serving (everyone, day to day) | 32 | 3 | 24 | 5 |
-| [See my Home](#home) | Serving (everyone, day to day) | 37 | 0 | 30 | 7 |
+| [See my Home](#home) | Serving (everyone, day to day) | 37 | 0 | 26 | 11 |
 | [See my schedule](#my-schedule) | Serving (everyone, day to day) | 34 | 8 | 17 | 9 |
 | [Read my notifications](#notifications) | Serving (everyone, day to day) | 29 | 9 | 15 | 5 |
 | [Ask for a swap](#request-swap) | Serving (everyone, day to day) | 30 | 7 | 16 | 7 |
@@ -151,7 +151,7 @@ Screens: `/app/invitations/ministry/$invitationId`
         <br>`ministry-invitation.decline.cancel` · needs a harness journey
       - If you confirm "Sim, recusar" and you belong to a Church → You land on Home with "Convite recusado". For a whole offer the Church invitation is declined too; for a single Ministry your Church access stays as it is.
         <br>`ministry-invitation.decline.to-home` · needs a harness journey
-      - If you confirm "Sim, recusar" and you belong to no Church _(Signed in, no Church)_ → The whole offer is declined and you land on "Sem acesso à Igreja".
+      - If you confirm "Sim, recusar" and you belong to no Church _(Signed in, no Church)_ → The whole offer is declined; the invitation shows "Convite recusado" with only "Sair", as there is no Church home to go to.
         <br>`ministry-invitation.decline.no-church` · needs a harness journey
       - If the invitation turns out to be for another login → "Este convite foi enviado para outro login" shows on the review; nothing is declined.
         <br>`ministry-invitation.decline.wrong-login` · not compared: race: the login changes while the page is open
@@ -163,7 +163,7 @@ Screens: `/app/invitations/ministry/$invitationId`
 **To confirm:**
 
 - ministry-invitation.accept.ministry-only: after a single-Ministry acceptance the app goes to Home without choosing the Church, so a person in several Churches whose Active Church is a different one lands on that other Church's Home with "Você entrou em {Ministério}". Owner to confirm.
-- ministry-invitation.decline.no-church: the "Convite recusado" message is lost because the person has no Church Home to land on. Owner to confirm.
+- ministry-invitation.decline.no-church: the lost "Convite recusado" message was fixed by #1575; the decline now ends on the invitation with only "Sair".
 - Accepting can also report "sent to another login"; the review then shows the generic "Este convite não está disponível" text, merged into ministry-invitation.accept.unavailable.
 - Verification pass: added open-failed, accept.request-failed and decline.request-failed; changed throttled (title "Tentativas demais"), unavailable ("Voltar") and the branch texts of unavailable and wrong-login (a cancelled or declined invitation sent to another login shows wrong-login; seen on a render). Nothing removed.
 - Possible bug: when the accept or the decline request itself fails (server error, no answer) the page shows no message. Possible bug: a dead invitation addressed to another login asks the person to sign in with that login (same as review-church-invitation).
@@ -3977,7 +3977,7 @@ Screens: `/app`, `/app/dashboard`
         <br>`home.serving.agenda-empty` · needs a harness journey
     - If your availability requests:
       - If one is past its Deadline and unanswered → An "Agora" card says "O prazo da sua disponibilidade para <Ministry> · <Cycle> passou, mas ainda dá para responder." with its Shift and day counts and "Responder"; any other unanswered requests are listed under "Disponibilidade para responder".
-        <br>`home.serving.check-overdue` · needs a harness journey
+        <br>`home.serving.check-overdue` · not compared: needs a past Deadline: since #1608 the API refuses one, the seed has none and a journey cannot let a day pass
       - If some are unanswered, none overdue → The "Agora" card asks "Responda sua disponibilidade para <Ministry> · <Cycle>." for the one with the nearest Deadline, with a countdown and "Responder"; the others are listed with their Deadlines.
         <br>`home.serving.check-pending` · needs a harness journey
       - If none is unanswered → "Nenhum pedido aberto · Quando um ministério pedir sua disponibilidade, o pedido aparece aqui."
@@ -4006,7 +4006,7 @@ Screens: `/app`, `/app/dashboard`
     - If the first thing waiting is people who have not answered availability → The "Agora" card says "N pessoa(s) ainda não respondeu a disponibilidade de <Cycle>." with "Ver escalas".
       <br>`home.leader.priority-unanswered` · needs a harness journey
     - If your own overdue availability comes first → The "Agora" card sits in "Servindo"; "Liderança" shows only its list, without a card.
-      <br>`home.leader.priority-own-overdue` · needs a harness journey
+      <br>`home.leader.priority-own-overdue` · not compared: needs a past Deadline: since #1608 the API refuses one, the seed has none and a journey cannot let a day pass
     - If no Schedule needs you → The attention list says "Nada precisa de você agora."
       <br>`home.leader.calm` · needs a harness journey
   - If you are a ChurchAdmin _(Church Owner, Church admin)_:
@@ -4023,13 +4023,13 @@ Screens: `/app`, `/app/dashboard`
     - If nothing is waiting and you do not serve _(Church admin)_ → An "Agora · Tudo em dia." line at the top.
       <br>`home.admin.calm` · not compared: the non-serving admin counts as without a Ministry herself, so people always wait
   - If you arrive on Home carrying a message:
-    - If A link pointed to a Church you cannot open → A notice "Este link não está disponível para sua conta. Você continua na sua igreja atual." It shows again on every reload or back while the address keeps that message.
+    - If A link pointed to a Church you cannot open → A notice "Este link não está disponível para sua conta. Você continua na sua igreja atual." It shows once: a reload or back does not bring it again.
       <br>`home.arrival.access-denied` · needs a harness journey
-    - If you were just removed from a Church and another one was selected → A notice names the Church you were removed from; it shows again on every reload or back while the address keeps that message.
-      <br>`home.arrival.removed` · needs a harness journey
-    - If you joined the Church but the Ministry invitation could not be applied → A notice says you joined the Church but not that Ministry; it shows again on every reload or back while the address keeps that message.
-      <br>`home.arrival.church-only` · needs a harness journey
-    - If you just accepted or declined a Ministry invitation → A message confirms you joined the Ministry, or says "Convite recusado"; the joined message shows again on every reload while the address keeps it.
+    - If you were just removed from a Church and another one was selected → A notice names the Church you were removed from, once; a reload does not bring it again.
+      <br>`home.arrival.removed` · not compared: no screen or API removes a Church Membership, and since #1604 the address cannot carry the notice
+    - If you joined the Church but the Ministry invitation could not be applied → A notice says you joined the Church but not that Ministry, once; a reload does not bring it again.
+      <br>`home.arrival.church-only` · not compared: the failed Ministry part cannot be built for a new login, and since #1604 the address cannot carry the notice
+    - If you just accepted or declined a Ministry invitation → A toast confirms you joined the Ministry, or says "Convite recusado", once; a reload does not bring it again.
       <br>`home.arrival.invitation-result` · needs a harness journey
 
 **To confirm:**

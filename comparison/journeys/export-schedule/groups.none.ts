@@ -1,0 +1,22 @@
+import { exportDialog, openBoard, openExport } from './_export';
+import { act, defineJourney } from '@/journey';
+
+/** Leaf `export-schedule.groups.none`: Kids has no Event groups: "Uma lista só", no Grupo split. */
+export default defineJourney({
+  persona: 'leader',
+  steps: [
+    act('open the Kids · Janeiro 2027 board', (context) => openBoard(context)),
+    act('press Exportar', async ({ page }) => {
+      await openExport(page);
+      await exportDialog(page).getByText('Uma lista só').waitFor();
+    }),
+    act('open Separar', async ({ page }) => {
+      await exportDialog(page)
+        .getByRole('combobox', { name: 'Separar' })
+        .click();
+      await page.getByRole('option', { name: 'Semana' }).waitFor();
+      if (await page.getByRole('option', { name: 'Grupo' }).count())
+        throw new Error('Grupo is offered');
+    }),
+  ],
+});

@@ -224,7 +224,9 @@ function overflowHeight(): number {
 }
 
 /** No request in flight, fonts loaded, nothing marked busy. */
-async function settle(page: Page) {
+async function settle(
+  page: Pick<Page, 'waitForLoadState' | 'evaluate' | 'waitForFunction'>,
+) {
   await page.waitForLoadState('networkidle', {
     timeout: NAVIGATION_TIMEOUT_MS,
   });
@@ -300,6 +302,29 @@ async function screenshot(page: Page, host: string): Promise<Buffer> {
   });
 }
 
+/**
+ * How far a navigation waits before the settle step takes over. Not `load`:
+ * that waits for Google's Maps embed and web fonts, which sometimes never
+ * finish, so the open timed out (#1564). The settle step decides when the
+ * page is ready to capture.
+ */
+export const OPEN_WAIT_UNTIL = 'domcontentloaded';
+
+/** Opens the URL and waits until the page has settled. */
+export async function openPage(
+  page: Pick<
+    Page,
+    'goto' | 'waitForLoadState' | 'evaluate' | 'waitForFunction'
+  >,
+  url: string,
+) {
+  await page.goto(url, {
+    waitUntil: OPEN_WAIT_UNTIL,
+    timeout: NAVIGATION_TIMEOUT_MS,
+  });
+  await settle(page);
+}
+
 export interface Capture {
   image: Buffer;
   finalUrl: string;
@@ -318,10 +343,7 @@ export async function capture(
 ): Promise<Capture> {
   const page = await context.newPage();
   try {
-    await page.goto(url, {
-      waitUntil: 'load',
-      timeout: NAVIGATION_TIMEOUT_MS,
-    });
+    await openPage(page, url);
     return await captureSettled({ page, viewport });
   } finally {
     await page.close();

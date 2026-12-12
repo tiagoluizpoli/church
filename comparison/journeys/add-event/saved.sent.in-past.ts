@@ -6,7 +6,7 @@ import { act, defineJourney } from '@/journey';
 export default defineJourney({
   persona: 'church-owner',
   steps: [
-    ...newEventOn('sent'),
+    ...newEventOn('current'),
     act('fill the title and an early start', async ({ page }) => {
       await page.getByLabel('Título').fill('Madrugada de oração');
       await typeTime(page.getByTestId('event-start-time'), '00:00');

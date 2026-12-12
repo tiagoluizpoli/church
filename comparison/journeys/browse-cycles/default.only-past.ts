@@ -1,6 +1,8 @@
 import {
+  api,
   COLHEITA_ADMIN,
   createCycle,
+  DRAFT,
   day,
   shown,
   signInWithForm,
@@ -15,8 +17,10 @@ export default defineJourney({
     act('sign in as the Igreja Colheita admin', ({ page }) =>
       signInWithForm(page, COLHEITA_ADMIN),
     ),
-    act('create a Cycle that is over', async (context) => {
-      await createCycle(context, {
+    // New Cycles must not be over, but a Draft can be moved into the past.
+    act('create a Cycle and move it into the past', async (context) => {
+      const id = await createCycle(context, DRAFT);
+      await api(context, 'PATCH', `/api/v1/admin/cycles/${id}`, {
         name: 'Ciclo antigo',
         startDate: day(-90),
         endDate: day(-80),
@@ -28,7 +32,9 @@ export default defineJourney({
     }),
     act('press Ver encerrados', async ({ page }) => {
       await page.getByRole('button', { name: 'Ver encerrados' }).click();
-      await page.waitForURL((url) => url.search.includes('status=past'));
+      await page.waitForURL(
+        (url) => url.searchParams.get('status')?.includes('past') === true,
+      );
       await shown(page, 'Ciclo antigo');
     }),
   ],

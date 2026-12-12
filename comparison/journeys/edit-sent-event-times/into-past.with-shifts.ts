@@ -22,6 +22,8 @@ const cycle = perSide<string>();
 export default defineJourney({
   persona: 'church-owner',
   steps: [
+    // shortcut: needs a Wednesday left in this month (the seed fills the next
+    // two); in a month's last days pick another weekday's template instead.
     setup('create a Sent Cycle with Shifts', cycle, async (context) => {
       const id = await createCycle(context, CURRENT);
       await applyTemplates(context, id, [

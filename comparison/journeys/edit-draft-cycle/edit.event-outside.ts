@@ -1,4 +1,4 @@
-import { day, fillCycleForm } from '../_planning/helpers';
+import { ahead, fillCycleForm } from '../_planning/helpers';
 import { editDraft } from './_draft';
 import { act, defineJourney } from '@/journey';
 
@@ -8,7 +8,7 @@ export default defineJourney({
   steps: [
     ...editDraft(),
     act('move the start day past the first Event', ({ page }) =>
-      fillCycleForm(page, { startDate: day(18) }),
+      fillCycleForm(page, { startDate: ahead(3) }),
     ),
     act('press Salvar alterações', async ({ page }) => {
       await page.getByRole('button', { name: 'Salvar alterações' }).click();

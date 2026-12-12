@@ -8,7 +8,7 @@ import { sentCycle } from '../_planning/sent';
 import { openEdit } from './_open';
 import { act, defineJourney } from '@/journey';
 
-const { steps } = sentCycle();
+const { steps } = sentCycle(undefined, { open: 'current' });
 
 /** Leaf `edit-sent-event-times.running`: the running Event gets a later end. */
 export default defineJourney({

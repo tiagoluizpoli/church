@@ -8,7 +8,8 @@ export function openSentEvent(event: 'conferencia' | 'oracao') {
     ...steps,
     act(`open the ${event} Event page`, async ({ open, page, side }) => {
       const sent = fixture.get(side);
-      await open(`/app/cycles/${sent.cycleId}/events/${sent[event].eventId}`);
+      const cycleId = event === 'oracao' ? sent.currentId : sent.cycleId;
+      await open(`/app/cycles/${cycleId}/events/${sent[event].eventId}`);
       await page.getByTestId('event-details-form').waitFor();
     }),
   ];

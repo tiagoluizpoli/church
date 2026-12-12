@@ -32,7 +32,11 @@ export default defineJourney({
         .getByRole('button', { name: 'Ocultar evento cancelado' })
         .click();
       await dialog.waitFor({ state: 'detached' });
-      await page.getByText('Oculto').first().waitFor();
+      await page
+        .getByText('Oculto')
+        .filter({ visible: true })
+        .first()
+        .waitFor();
     }),
     toastsGone(),
   ],

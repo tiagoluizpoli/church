@@ -1,11 +1,11 @@
 import {
   addEvent,
+  ahead,
   api,
   at,
   COLHEITA_ADMIN,
   createCycle,
   DRAFT,
-  day,
   openCycle,
   perSide,
   setup,
@@ -42,8 +42,8 @@ export default defineJourney({
         const cycleId = await createCycle(context, DRAFT);
         await addEvent(context, cycleId, {
           title: 'Culto de ação de graças',
-          start: at(day(16), '19:00'),
-          end: at(day(16), '21:00'),
+          start: at(ahead(2), '19:00'),
+          end: at(ahead(2), '21:00'),
         });
         return cycleId;
       },
@@ -56,7 +56,11 @@ export default defineJourney({
     act('confirm the send', async ({ page }) => {
       await page.getByTestId('confirm-cycle-send-button').click();
       await page.getByRole('dialog').waitFor({ state: 'detached' });
-      await page.getByText('Enviado').first().waitFor();
+      await page
+        .getByText('Enviado')
+        .filter({ visible: true })
+        .first()
+        .waitFor();
     }),
     toastsGone(),
   ],

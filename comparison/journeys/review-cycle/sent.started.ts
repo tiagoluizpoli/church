@@ -17,7 +17,7 @@ export default defineJourney({
     setup(
       'create a Sent Cycle with a running Event',
       cycle,
-      async (context) => (await sentWithEvents(context)).cycleId,
+      async (context) => (await sentWithEvents(context)).currentId,
     ),
     openCycle('open the Sent Cycle', cycle.get),
     act('open the running Event menu', ({ page }) =>

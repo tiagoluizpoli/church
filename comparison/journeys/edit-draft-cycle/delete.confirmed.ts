@@ -10,7 +10,7 @@ export default defineJourney({
     act('press Excluir ciclo', async ({ page }) => {
       await page.getByTestId('confirm-cycle-delete-button').click();
       await page.waitForURL((url) => url.pathname === '/app/cycles');
-      await page.getByRole('table').waitFor();
+      await page.getByRole('link', { name: /^Ver / }).first().waitFor();
     }),
     toastsGone(),
   ],

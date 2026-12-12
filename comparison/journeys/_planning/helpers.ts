@@ -32,8 +32,10 @@ export function day(offset: number): CalendarDay {
   return addCalendarDays({ day: TODAY, days: offset });
 }
 
-/** The first day of the seeded upcoming Sent Cycle. */
-export const UPCOMING_START = addCalendarMonths({ day: TODAY, months: 2 });
+/** A day of the seeded Sent Cycle two months ahead. */
+export const UPCOMING_START = firstOfMonth({
+  day: addCalendarMonths({ day: TODAY, months: 2 }),
+});
 
 /** An ISO instant for a Church-local day and `HH:mm`. */
 export function at(onDay: CalendarDay, time: string): string {
@@ -122,9 +124,14 @@ export async function addEvent(
     title: input.title,
     start: input.start,
     end: input.end,
-    eventTimeBlocks: input.blocks ?? [
-      { label: 'Culto', start: input.start, end: input.end },
-    ],
+    eventTimeBlocks: (
+      input.blocks ?? [{ label: 'Culto', start: input.start, end: input.end }]
+    ).map((block) => ({
+      label: block.label,
+      startTime: block.start,
+      endTime: block.end,
+      isPublic: block.isPublic,
+    })),
   });
   return {
     eventId: created.event.id,
@@ -230,80 +237,109 @@ export async function applyTemplates(
 }
 
 /**
- * The fixtures most planning journeys share. A Draft Cycle "Planejamento"
- * from 15 to 40 days ahead, before the seeded upcoming Cycle, and a Sent
- * Cycle "Ciclo atual" from today to 13 days ahead.
+ * The fixtures most planning journeys share. The development seed holds Sent
+ * Cycles for last month and the next two months, so the free days are the
+ * rest of this month and from three months ahead on.
+ *
+ * - DRAFT "Planejamento": the whole month three months ahead.
+ * - FUTURE "Ciclo enviado": the same month, Sent (never with DRAFT).
+ * - CURRENT "Ciclo atual": today to the end of this month, Sent, holding
+ *   "Dia de oração", which is running now.
  */
+const AHEAD = firstOfMonth({
+  day: addCalendarMonths({ day: TODAY, months: 3 }),
+});
+
+/** A day of the month three months ahead (0 is its first day). */
+export function ahead(offset: number): CalendarDay {
+  return addCalendarDays({ day: AHEAD, days: offset });
+}
+
+const AHEAD_END = addCalendarDays({
+  day: firstOfMonth({ day: addCalendarMonths({ day: TODAY, months: 4 }) }),
+  days: -1,
+});
+
 export const DRAFT = {
   name: 'Planejamento',
-  startDate: day(15),
-  endDate: day(40),
+  startDate: AHEAD,
+  endDate: AHEAD_END,
+};
+export const FUTURE = {
+  name: 'Ciclo enviado',
+  startDate: AHEAD,
+  endDate: AHEAD_END,
 };
 export const CURRENT = {
   name: 'Ciclo atual',
   startDate: TODAY,
-  endDate: day(13),
+  endDate: addCalendarDays({
+    day: firstOfMonth({ day: addCalendarMonths({ day: TODAY, months: 1 }) }),
+    days: -1,
+  }),
 };
 
-/** Two Draft Events: one with one block, one with two. */
+/** Two Draft Events: "Retiro de jovens" (two blocks) and "Vigília". */
 export async function draftWithEvents(context: StepContext) {
   const cycleId = await createCycle(context, DRAFT);
   const retiro = await addEvent(context, cycleId, {
     title: 'Retiro de jovens',
-    start: at(day(17), '19:00'),
-    end: at(day(17), '22:00'),
+    start: at(ahead(2), '19:00'),
+    end: at(ahead(2), '22:00'),
     blocks: [
       {
         label: 'Louvor',
-        start: at(day(17), '19:00'),
-        end: at(day(17), '20:00'),
+        start: at(ahead(2), '19:00'),
+        end: at(ahead(2), '20:00'),
       },
       {
         label: 'Palavra',
-        start: at(day(17), '20:00'),
-        end: at(day(17), '22:00'),
+        start: at(ahead(2), '20:00'),
+        end: at(ahead(2), '22:00'),
       },
     ],
   });
   const vigilia = await addEvent(context, cycleId, {
     title: 'Vigília',
-    start: at(day(20), '20:00'),
-    end: at(day(20), '23:00'),
+    start: at(ahead(5), '20:00'),
+    end: at(ahead(5), '23:00'),
   });
   return { cycleId, retiro, vigilia };
 }
 
 /**
- * A Sent "Ciclo atual": "Conferência" in two days (two blocks, not started)
- * and "Encontro de casais" in five days, then, added after sending,
- * "Dia de oração" running now (a block that started and one tomorrow).
+ * The Sent "Ciclo enviado": "Conferência" (blocks "Abertura" and "Plenária")
+ * and "Encontro de casais", none started; and the Sent "Ciclo atual" with
+ * "Dia de oração", running now: its "Vigília" block started at midnight and
+ * its "Manhã" block is tomorrow.
  */
 export async function sentWithEvents(context: StepContext) {
-  const cycleId = await createCycle(context, CURRENT);
+  const cycleId = await createCycle(context, FUTURE);
   const conferencia = await addEvent(context, cycleId, {
     title: 'Conferência',
-    start: at(day(2), '19:00'),
-    end: at(day(2), '22:00'),
+    start: at(ahead(2), '19:00'),
+    end: at(ahead(2), '22:00'),
     blocks: [
       {
         label: 'Abertura',
-        start: at(day(2), '19:00'),
-        end: at(day(2), '20:00'),
+        start: at(ahead(2), '19:00'),
+        end: at(ahead(2), '20:00'),
       },
       {
         label: 'Plenária',
-        start: at(day(2), '20:00'),
-        end: at(day(2), '22:00'),
+        start: at(ahead(2), '20:00'),
+        end: at(ahead(2), '22:00'),
       },
     ],
   });
   const casais = await addEvent(context, cycleId, {
     title: 'Encontro de casais',
-    start: at(day(5), '19:00'),
-    end: at(day(5), '21:00'),
+    start: at(ahead(5), '19:00'),
+    end: at(ahead(5), '21:00'),
   });
   await sendCycle(context, cycleId);
-  const oracao = await addEvent(context, cycleId, {
+  const currentId = await createCycle(context, CURRENT);
+  const oracao = await addEvent(context, currentId, {
     title: 'Dia de oração',
     start: at(TODAY, '00:00'),
     end: at(day(1), '23:00'),
@@ -312,7 +348,8 @@ export async function sentWithEvents(context: StepContext) {
       { label: 'Manhã', start: at(day(1), '08:00'), end: at(day(1), '12:00') },
     ],
   });
-  return { cycleId, conferencia, casais, oracao };
+  await sendCycle(context, currentId);
+  return { cycleId, conferencia, casais, currentId, oracao };
 }
 
 /** A setup step that stores a value per side. */
@@ -346,7 +383,12 @@ export function toastsGone(name = 'the toasts close') {
 }
 
 export async function shown(page: Page, text: string | RegExp) {
-  await page.getByText(text).first().waitFor();
+  // A failed read shows only after its quiet retries.
+  await page
+    .getByText(text)
+    .filter({ visible: true })
+    .first()
+    .waitFor({ timeout: 60_000 });
 }
 
 const WEEKDAYS = [
@@ -415,8 +457,10 @@ export async function openRowMenu(page: Page, name: string) {
 
 /** Expands an Event's row in the desktop review. */
 export async function expandEvent(page: Page, title: string) {
+  const collapse = page.getByRole('button', { name: `Recolher ${title}` });
+  if (await collapse.isVisible()) return;
   await page.getByRole('button', { name: `Expandir ${title}` }).click();
-  await page.getByRole('button', { name: `Recolher ${title}` }).waitFor();
+  await collapse.waitFor();
 }
 
 const REPO = path.join(import.meta.dir, '..', '..', '..');
@@ -638,16 +682,11 @@ export async function openNewTemplate(page: Page) {
   await page.getByTestId('template-create-dialog').waitFor();
 }
 
-/** The whole next calendar month: it always holds a first Sunday. */
+/** A whole free calendar month: it always holds a first Sunday. */
 export const NEXT_MONTH = {
   name: 'Mês que vem',
-  startDate: firstOfMonth({
-    day: addCalendarMonths({ day: TODAY, months: 1 }),
-  }),
-  endDate: addCalendarDays({
-    day: firstOfMonth({ day: addCalendarMonths({ day: TODAY, months: 2 }) }),
-    days: -1,
-  }),
+  startDate: AHEAD,
+  endDate: AHEAD_END,
 };
 
 /** A Ministry's id by name, as the admin list gives it. */

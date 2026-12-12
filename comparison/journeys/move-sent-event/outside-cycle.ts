@@ -1,4 +1,4 @@
-import { day } from '../_planning/helpers';
+import { ahead } from '../_planning/helpers';
 import { sentCycle } from '../_planning/sent';
 import { openMove, pressPreview, setStart } from './_open';
 import { defineJourney } from '@/journey';
@@ -11,7 +11,7 @@ export default defineJourney({
   steps: [
     ...steps,
     openMove('Conferência'),
-    setStart('pick a day after the Cycle', { day: day(20) }),
+    setStart('pick a day after the Cycle', { day: ahead(40) }),
     pressPreview(),
   ],
 });

@@ -11,7 +11,9 @@ export default defineJourney({
     }),
     act('press Ver encerrados', async ({ page }) => {
       await page.getByRole('button', { name: 'Ver encerrados' }).click();
-      await page.waitForURL((url) => url.search.includes('status=past'));
+      await page.waitForURL(
+        (url) => url.searchParams.get('status')?.includes('past') === true,
+      );
     }),
   ],
 });

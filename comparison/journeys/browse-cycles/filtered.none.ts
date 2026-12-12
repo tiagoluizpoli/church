@@ -16,7 +16,7 @@ export default defineJourney({
         .first()
         .click();
       await page.waitForURL((url) => !url.search.includes('search'));
-      await page.getByRole('table').waitFor();
+      await page.getByRole('link', { name: /^Ver / }).first().waitFor();
     }),
   ],
 });

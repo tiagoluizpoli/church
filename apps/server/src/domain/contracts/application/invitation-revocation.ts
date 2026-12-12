@@ -19,8 +19,8 @@ export interface RevokeMinistryHalfInput {
   /** The Church Invitation the half is paired with, if any. */
   churchInvitationId?: string | null;
   revocation: InvitationRevocation;
-  /** A non-admin revoker never cancels an Administrador offer (#1597). */
-  keepsAdminOffer?: boolean;
+  /** A Ministry leader's revoke, not a ChurchAdmin's: it never cancels an Administrador offer (#1597). */
+  revokedByLeader?: boolean;
   tx: TransactionContext;
 }
 

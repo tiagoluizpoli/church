@@ -36,6 +36,7 @@ import {
 } from '@/domain/branded-ids';
 import { InvitationNotPendingError } from '@/domain/errors/invitation-not-pending';
 import { InviteeAlreadyChurchMemberError } from '@/domain/errors/invitee-already-church-member';
+import { MinistryGrantWithoutChurchMembershipError } from '@/domain/errors/ministry-grant-without-church-membership';
 import {
   DrizzleInvitationVerificationCodeRepository,
   DrizzleRedemptionRepository,
@@ -825,7 +826,7 @@ describe('signed-in decline of a multi-Ministry offer', () => {
         userId: invitee.userId,
         acceptedAt: new Date(),
       }),
-    ).rejects.toThrow();
+    ).rejects.toBeInstanceOf(MinistryGrantWithoutChurchMembershipError);
 
     expect(await ministryRow(offer.worshipId)).toMatchObject({
       status: 'pending',

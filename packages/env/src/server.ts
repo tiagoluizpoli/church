@@ -44,6 +44,13 @@ export const env = createEnv({
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(1),
     OUTBOX_POLL_INTERVAL_MS: z.coerce.number().int().min(1000).default(5000),
     OUTBOX_DRAIN_BATCH_SIZE: z.coerce.number().int().min(1).default(10),
+    /** How often Cycles whose last day is over are marked Past. Cycles end at
+     * a Church's midnight; a minute late is close enough. */
+    ELAPSED_CYCLE_POLL_INTERVAL_MS: z.coerce
+      .number()
+      .int()
+      .min(1000)
+      .default(60_000),
     /** The undo window's length (UI: Desfazer), set by the Platform Operator
      * per environment; a restart applies it. Digits only: "2.5", "1e1" or
      * " 10" fail startup instead of being coerced. */

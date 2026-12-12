@@ -68,10 +68,14 @@ export function requireMergeBase({ cwd, ref }: RefInput): string {
 export const VALIDATE_BASE_CONFIG = 'validateBase';
 
 /**
- * Fallbacks after the CI base: `origin/develop-modules` first, since CI compares
+ * The integration branch every PR merges into, the fallbacks after the CI base:
+ * `origin/develop-modules` first, since CI compares
  * with it. Changed back to develop at the modules landing (#1534).
  */
-const DEVELOP_BASES = ['origin/develop-modules', 'develop-modules'] as const;
+const INTEGRATION_BASES = [
+  'origin/develop-modules',
+  'develop-modules',
+] as const;
 
 interface ResolveBaseInput {
   cwd?: string;
@@ -129,7 +133,7 @@ export function resolveBase({ cwd, explicit }: ResolveBaseInput = {}): string {
     return ciBase;
   }
 
-  const fallback = DEVELOP_BASES.find((ref) => isCommit({ cwd, ref }));
+  const fallback = INTEGRATION_BASES.find((ref) => isCommit({ cwd, ref }));
   if (fallback === undefined) {
     throw new Error(
       `No base ref found: set git config branch.<branch>.${VALIDATE_BASE_CONFIG} or pass --base, or ${MISSING_BASE_FIX}.`,

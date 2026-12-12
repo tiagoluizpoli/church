@@ -34,6 +34,7 @@ import type {
   DeclineChurchInvitationInput,
   DeclineChurchInvitationResult,
   DeclineMinistryInvitationInput,
+  IsChurchMemberInput,
   LockInvitedMinistriesInput,
   RecordChurchInvitationAcceptanceInput,
   RecordChurchOnlyPartialAcceptanceInput,
@@ -143,6 +144,10 @@ class FailOnceAfterCheckpointThreeRepository implements RedemptionRepository {
     return this.delegate.lockInvitedMinistries(input);
   }
 
+  async isChurchMember(input: IsChurchMemberInput): Promise<boolean> {
+    return this.delegate.isChurchMember(input);
+  }
+
   async acceptPendingMinistryInvitation(
     input: AcceptMinistryInvitationInput,
   ): Promise<AcceptedMinistryGrant> {
@@ -209,6 +214,7 @@ const relaxedLimit = {
 const suiteConfig = {
   ...appConfig,
   redemptionRateLimit: { perPerson: relaxedLimit, perIp: relaxedLimit },
+  volunteerTransferRateLimit: relaxedLimit,
 };
 
 const verificationCodeRepository =

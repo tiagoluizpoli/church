@@ -40,7 +40,8 @@ export interface ChurchRepository {
   /**
    * Overwrites the Church's editable identity and its addresses. A changed slug
    * is written with the old one recorded in the slug history; a slug someone
-   * else holds, live or in their history, throws `ChurchSlugTakenError`.
+   * else holds, live or in their history, throws `ChurchSlugTakenError` (the
+   * database's rule, so a racing save loses too; callers check availability first).
    * Throws `ChurchAddressesRefused` when the stored addresses make the save invalid.
    */
   saveSettings(input: SaveChurchSettingsInput): Promise<void>;
@@ -52,6 +53,10 @@ export interface ChurchRepository {
   slugAvailability(
     input: SlugAvailabilityInput,
   ): Promise<Exclude<ChurchSlugAvailability, 'reserved' | 'invalid'>>;
+  /** Whether another Church's legal profile holds this CNPJ. Never names it. */
+  legalDocumentHeldElsewhere(
+    input: LegalDocumentHeldElsewhereInput,
+  ): Promise<boolean>;
   /** Points the Church at a logo key, or at none; objects are never touched. */
   saveLogoKey(input: SaveChurchLogoKeyInput): Promise<void>;
   /**
@@ -113,6 +118,13 @@ export interface PublicChurchIdentity {
 export interface SlugAvailabilityInput {
   id: ChurchId;
   slug: string;
+  tx?: TransactionContext;
+}
+
+export interface LegalDocumentHeldElsewhereInput {
+  id: ChurchId;
+  cnpj: string;
+  tx?: TransactionContext;
 }
 
 export interface SaveChurchLogoKeyInput {
@@ -122,7 +134,8 @@ export interface SaveChurchLogoKeyInput {
 
 export interface GetChurchAddressUsageInput {
   id: ChurchId;
-  addressId: string;
+  /** Answers null when any of them is not the Church's. */
+  addressIds: string[];
   tx?: TransactionContext;
 }
 

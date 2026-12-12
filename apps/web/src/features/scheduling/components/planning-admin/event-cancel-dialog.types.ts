@@ -1,7 +1,3 @@
-export interface RefusalBody {
-  error?: string;
-}
-
 export interface EventCancelDialogProps {
   cycleId: string;
   eventId: string;

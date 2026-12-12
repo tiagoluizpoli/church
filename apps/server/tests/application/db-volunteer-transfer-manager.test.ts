@@ -155,6 +155,7 @@ function createHarness(overrides: HarnessOverrides = {}) {
     findPublicAddresses: vi.fn(),
     getPublicContactDetails: vi.fn(),
     getAddressUsage: vi.fn(),
+    legalDocumentHeldElsewhere: vi.fn(),
   } as ChurchRepository;
 
   const securityLogRepository: SecurityLogRepository = {

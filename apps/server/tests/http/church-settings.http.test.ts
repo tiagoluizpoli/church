@@ -1315,10 +1315,11 @@ describe('Deleting a Church Address in use', () => {
     return { sede, anexo, template, blocks, upcoming, publicBlock };
   }
 
-  function usage(addressId: string) {
+  function usage(...addressIds: string[]) {
     return app.inject({
-      method: 'GET',
-      url: `/api/v1/church-settings/addresses/${addressId}/usage`,
+      method: 'POST',
+      url: '/api/v1/church-settings/addresses/usage',
+      payload: { addressIds },
     });
   }
 
@@ -1388,10 +1389,75 @@ describe('Deleting a Church Address in use', () => {
     });
   });
 
+  it('lists the uses of several addresses together, each once, by name and by start', async () => {
+    const { sede, anexo, template, upcoming } = await seedUsage();
+    const { template: both } = await buildEventTemplate({
+      db,
+      churchId: CHURCH_A,
+      name: 'Aniversário',
+      recurrence: { kind: 'weekly', weekdays: [6] },
+      blocks: [
+        {
+          label: 'Festa',
+          startTime: parseTimeOfDay({ value: '18:00' }),
+          endTime: parseTimeOfDay({ value: '19:00' }),
+          placeAddressId: sede.id,
+        },
+        {
+          label: 'Jantar',
+          startTime: parseTimeOfDay({ value: '19:00' }),
+          endTime: parseTimeOfDay({ value: '20:00' }),
+          placeAddressId: anexo.id,
+        },
+      ],
+    });
+    const earlier = await buildEvent({
+      db,
+      churchId: CHURCH_A,
+      cycleId: upcoming.cycleId,
+      title: 'Culto de fevereiro',
+      start: parseInstant({ value: '2099-02-01T22:00:00.000Z' }),
+      end: parseInstant({ value: '2099-02-02T00:00:00.000Z' }),
+      status: 'scheduled',
+    });
+    await buildEventTimeBlock({
+      db,
+      churchId: CHURCH_A,
+      eventId: earlier.id,
+      start: parseInstant({ value: '2099-02-01T22:00:00.000Z' }),
+      end: parseInstant({ value: '2099-02-02T00:00:00.000Z' }),
+      isPublic: true,
+      placeAddressId: sede.id,
+    });
+
+    const res = await usage(anexo.id, sede.id);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      templates: [
+        { id: both.id, name: 'Aniversário' },
+        { id: template.id, name: 'Domingo' },
+      ],
+      events: [
+        {
+          id: earlier.id,
+          title: 'Culto de fevereiro',
+          start: '2099-02-01T22:00:00.000Z',
+        },
+        {
+          id: upcoming.id,
+          title: 'Culto de março',
+          start: '2099-03-01T22:00:00.000Z',
+        },
+      ],
+    });
+  });
+
   it('answers 404 for an address of another Church', async () => {
-    signIn();
-    const res = await usage('33333333-3333-4333-8333-333333333333');
-    expect(res.statusCode).toBe(404);
+    const { anexo } = await seedUsage();
+    const foreign = '33333333-3333-4333-8333-333333333333';
+    expect((await usage(foreign)).statusCode).toBe(404);
+    expect((await usage(anexo.id, foreign)).statusCode).toBe(404);
   });
 
   it('refuses deleting an address in use without a replacement, and changes nothing', async () => {

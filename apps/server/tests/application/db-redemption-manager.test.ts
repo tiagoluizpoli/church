@@ -144,6 +144,7 @@ function createHarness({
     .mockResolvedValue(undefined);
   const redemptionRepository: RedemptionRepository = {
     lockInvitedMinistries: async () => [],
+    isChurchMember: async () => true,
     async acceptPendingMinistryInvitation(input) {
       await persist();
       acceptedInputs.push(input);
@@ -190,6 +191,7 @@ function createHarness({
     findPublicAddresses: vi.fn(),
     getPublicContactDetails: vi.fn(),
     getAddressUsage: vi.fn(),
+    legalDocumentHeldElsewhere: vi.fn(),
   };
   return {
     acceptedInputs,

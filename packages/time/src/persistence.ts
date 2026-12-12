@@ -7,6 +7,7 @@ import {
   type TimeOfDay,
   type TimeValueInput,
 } from './brands';
+import { utcMidnightOf } from './utc-calendar';
 
 export interface ToDateInput {
   instant: Instant;
@@ -18,6 +19,10 @@ export interface FromDateInput {
 
 export interface FromDateColumnInput {
   date: Date;
+}
+
+export interface ToDateColumnInput {
+  day: CalendarDay;
 }
 
 /** Instant → `Date`, for driver boundaries (Drizzle timestamp columns stay in
@@ -45,6 +50,12 @@ export function fromDateColumn({ date }: FromDateColumnInput): CalendarDay {
     throw new InvalidTimeValueError({ kind: 'CalendarDay', value });
   }
   return value as CalendarDay;
+}
+
+/** CalendarDay → the `Date` a Postgres `date` column (`mode: 'date'`) takes:
+ * UTC midnight of that day, the inverse of `fromDateColumn`. */
+export function toDateColumn({ day }: ToDateColumnInput): Date {
+  return utcMidnightOf({ day });
 }
 
 const TIME_COLUMN_PATTERN = /^(\d{2}:\d{2}):00$/;

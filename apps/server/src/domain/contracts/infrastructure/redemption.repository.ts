@@ -13,6 +13,12 @@ export type MinistryAcceptanceAuditAction =
   | 'acceptance'
   | 'ministry_acceptance';
 
+export interface IsChurchMemberInput {
+  churchId: ChurchId;
+  userId: UserId;
+  tx?: TransactionContext;
+}
+
 export interface AcceptMinistryInvitationInput {
   churchId: ChurchId;
   ministryInvitationId: MinistryInvitationId;
@@ -86,6 +92,8 @@ export interface RedemptionRepository {
   lockInvitedMinistries(
     input: LockInvitedMinistriesInput,
   ): Promise<MinistryId[]>;
+  /** Whether the User is a member of the Church, read inside `tx`. */
+  isChurchMember(input: IsChurchMemberInput): Promise<boolean>;
   acceptPendingMinistryInvitation(
     input: AcceptMinistryInvitationInput,
   ): Promise<AcceptedMinistryGrant>;

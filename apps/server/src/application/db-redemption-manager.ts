@@ -24,6 +24,7 @@ import type {
   DeclineInvitationInput,
   DeclineInvitationOutcome,
   EnsureChurchInvitationPendingInput,
+  EnsureChurchMemberInput,
   GetAuthenticatedInvitationStatusInput,
   GetChurchInvitationReviewStatusInput,
   GetDebugInvitationLinkInput,
@@ -62,6 +63,7 @@ import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work
 import type { VerificationCodeInspector } from '../domain/contracts/infrastructure/verification-code-inspector';
 import { CrossChurchVolunteerConflictError } from '../domain/errors/cross-church-volunteer-conflict';
 import { InvitationNotPendingError } from '../domain/errors/invitation-not-pending';
+import { MinistryGrantWithoutChurchMembershipError } from '../domain/errors/ministry-grant-without-church-membership';
 import { PendingMinistryInvitationNotFoundError } from '../domain/errors/pending-ministry-invitation-not-found';
 import { VerificationCodeError } from '../domain/errors/verification-code-error';
 import { maskEmail } from '../domain/services/invitations/mask-email';
@@ -406,6 +408,11 @@ export class DbRedemptionManager implements IRedemptionManager {
       // Every pending half joins the one Volunteer profile in this transaction.
       const grants: AcceptedMinistryGrant[] = [];
       for (const half of preview.ministries) {
+        await this.ensureChurchMember({
+          ...grant,
+          ministryInvitationId: half.ministryInvitationId,
+          acceptedAt: now,
+        });
         grants.push(
           await this.redemptionRepository.acceptPendingMinistryInvitation({
             ...grant,
@@ -511,6 +518,13 @@ export class DbRedemptionManager implements IRedemptionManager {
       await this.lockInvitedSchedules({
         churchId,
         ministryInvitationIds: [ministryInvitationId],
+        tx,
+      });
+      await this.ensureChurchMember({
+        churchId,
+        userId,
+        ministryInvitationId,
+        acceptedAt,
         tx,
       });
       const grant =
@@ -769,6 +783,10 @@ export class DbRedemptionManager implements IRedemptionManager {
     const grants: AcceptedMinistryGrant[] = [];
     try {
       for (const half of bundle.ministries) {
+        await this.ensureChurchMember({
+          ...grant,
+          ministryInvitationId: half.ministryInvitationId,
+        });
         grants.push(
           await this.redemptionRepository.acceptPendingMinistryInvitation({
             ...grant,
@@ -802,6 +820,36 @@ export class DbRedemptionManager implements IRedemptionManager {
    * Share-locks the invited Ministries, then takes each one's Schedule locks
    * through the opener, before any grant write (class comment).
    */
+  /**
+   * A Ministry is never granted without Church Membership (#1576). A half that
+   * is missing, settled or expired is still reported as such first.
+   */
+  private async ensureChurchMember({
+    churchId,
+    userId,
+    ministryInvitationId,
+    acceptedAt,
+    tx,
+  }: EnsureChurchMemberInput): Promise<void> {
+    const isMember = await this.redemptionRepository.isChurchMember({
+      churchId,
+      userId,
+      tx,
+    });
+    if (isMember) return;
+    const half = await this.invitationRepository.findById({
+      churchId,
+      ministryInvitationId,
+      tx,
+    });
+    const acceptedInstant = fromDate({ date: acceptedAt });
+    const live =
+      half?.status === 'pending' &&
+      compareInstants({ left: half.expiresAt, right: acceptedInstant }) > 0;
+    if (!live) throw new PendingMinistryInvitationNotFoundError();
+    throw new MinistryGrantWithoutChurchMembershipError();
+  }
+
   private async lockInvitedSchedules({
     churchId,
     ministryInvitationIds,

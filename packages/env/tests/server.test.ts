@@ -220,3 +220,17 @@ describe('server env: undo window', () => {
     );
   });
 });
+
+describe('server env: elapsed Cycle poll', () => {
+  it('marks elapsed Cycles every minute unless set', async () => {
+    expect((await parse({})).ELAPSED_CYCLE_POLL_INTERVAL_MS).toBe(60_000);
+  });
+
+  it('reads the interval set, and refuses one under a second', async () => {
+    const env = await parse({ ELAPSED_CYCLE_POLL_INTERVAL_MS: '5000' });
+    expect(env.ELAPSED_CYCLE_POLL_INTERVAL_MS).toBe(5000);
+    expect(
+      await invalidIssues({ ELAPSED_CYCLE_POLL_INTERVAL_MS: '999' }),
+    ).toContain('ELAPSED_CYCLE_POLL_INTERVAL_MS');
+  });
+});

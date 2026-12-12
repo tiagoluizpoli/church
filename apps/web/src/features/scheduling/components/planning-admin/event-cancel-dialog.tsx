@@ -1,13 +1,9 @@
 import { m } from '@church/i18n/messages';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { isAxiosError } from 'axios';
 import { Ban } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import type {
-  EventCancelDialogProps,
-  RefusalBody,
-} from './event-cancel-dialog.types';
+import type { EventCancelDialogProps } from './event-cancel-dialog.types';
 import { refreshPlanning } from './refresh-planning';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -28,7 +24,10 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatInstantRangeOf } from '@/shared/utils/church-time';
 import { pluralMessage } from '@/shared/utils/plural';
-import { requestErrorMessage } from '@/shared/utils/request-error-message';
+import {
+  requestErrorCode,
+  requestErrorMessage,
+} from '@/shared/utils/request-error-message';
 import { adminApi } from '@/utils/api-instances';
 
 export type { EventCancelDialogProps } from './event-cancel-dialog.types';
@@ -79,8 +78,7 @@ export function EventCancelDialog({
   // Started or changed elsewhere: refresh so the review drops "Cancelar",
   // which unmounts this dialog, so its reason goes in a toast too.
   const refreshWhenRefused = (error: Error) => {
-    if (!isAxiosError<RefusalBody>(error)) return;
-    const code = error.response?.data?.error;
+    const code = requestErrorCode({ error });
     if (code && REFRESHING_REFUSALS.has(code)) {
       toast.error(requestErrorMessage(error));
       void refreshCancelled();

@@ -711,7 +711,8 @@ skips it. A second gate prints, and repeats every 30 seconds:
 That line means the gate is queued, not hung: it starts when the holder
 finishes. A holder whose process died is taken over (`Taking over the validate
 slot from dead holder …`) with no manual cleanup; the slot is released when
-the gate passes, fails, or gets SIGINT/SIGTERM. After 30 minutes
+the gate passes, fails, or gets SIGINT/SIGTERM. After 30 minutes in all,
+comparison harness wait included,
 (`CHURCH_VALIDATE_LOCK_TIMEOUT_MS` overrides) the run exits 75 naming the
 holder: nothing was validated, so run the gate again to keep waiting; it is
 not a check failure to repair.

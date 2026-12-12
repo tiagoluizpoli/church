@@ -6,6 +6,7 @@
  */
 import type {
   GetChurchAddressUsage200,
+  GetChurchAddressUsageBody,
   GetChurchSettings200,
   GetChurchSlugAvailability200,
   GetChurchSlugAvailabilityParams,
@@ -64,14 +65,16 @@ const getChurchSlugAvailability = (
       );
     }
   /**
- * The Event Templates and the Events with a time block not yet started that place the address (started blocks keep their place); shown before deleting it so a replacement can be chosen. ChurchAdmin only.
- * @summary Where a Church Address is used
+ * A read: the Event Templates and the Events with a time block not yet started that place any of the addresses, each once (started blocks keep their place); shown before deleting an address so a replacement can be chosen. Answers 404 when any address is not the Church's. ChurchAdmin only.
+ * @summary Where Church Addresses are used
  */
 const getChurchAddressUsage = (
-    addressId: string,
+    getChurchAddressUsageBody: GetChurchAddressUsageBody,
  ) => {
       return apiClient<GetChurchAddressUsage200>(
-      {url: `/api/v1/church-settings/addresses/${addressId}/usage`, method: 'GET'
+      {url: `/api/v1/church-settings/addresses/usage`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: getChurchAddressUsageBody
     },
       );
     }

@@ -32,6 +32,7 @@ beforeEach(() => {
     findPublicAddresses: vi.fn(),
     getPublicContactDetails: vi.fn(),
     getAddressUsage: vi.fn(),
+    legalDocumentHeldElsewhere: vi.fn(),
   } as unknown as ChurchRepository;
   storage = new InMemoryObjectStorage();
   manager = new DbChurchSettingsManager({

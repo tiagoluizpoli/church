@@ -5,5 +5,5 @@ import type { SessionGateway } from '../../domain/contracts/infrastructure';
 export interface VolunteerTransferControllerDependencies {
   volunteerTransferManager: IVolunteerTransferManager;
   sessionGateway: SessionGateway;
-  config: Pick<AppConfig, 'redemptionRateLimit'>;
+  config: Pick<AppConfig, 'volunteerTransferRateLimit'>;
 }

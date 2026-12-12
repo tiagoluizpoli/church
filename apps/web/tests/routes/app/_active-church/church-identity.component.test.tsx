@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
+  GetChurchAddressUsageBody,
   GetChurchSettings200,
   UpdateChurchSettingsBody,
 } from '@/infrastructure/api/churchAPI.schemas';
@@ -1887,7 +1888,7 @@ describe('Church Settings addresses', () => {
     );
 
     const dialog = await screen.findByRole('dialog');
-    expect(getChurchAddressUsage).toHaveBeenCalledWith('a2');
+    expect(getChurchAddressUsage).toHaveBeenCalledWith({ addressIds: ['a2'] });
     expect(
       within(dialog).getByText(
         m.church_settings_address_in_use_template({ name: 'Domingo' }),
@@ -1937,10 +1938,11 @@ describe('Church Settings addresses', () => {
       street: 'Avenida Brasil',
     };
     withAddresses(SEDE, CASA, ANEXO);
-    getChurchAddressUsage.mockImplementation(async (id: string) =>
-      id === 'a2'
-        ? { templates: [{ id: 't1', name: 'Domingo' }], events: [] }
-        : { templates: [], events: [] },
+    getChurchAddressUsage.mockImplementation(
+      async ({ addressIds }: GetChurchAddressUsageBody) =>
+        addressIds.includes('a2')
+          ? { templates: [{ id: 't1', name: 'Domingo' }], events: [] }
+          : { templates: [], events: [] },
     );
     renderSettings();
     await nameField();
@@ -1970,6 +1972,9 @@ describe('Church Settings addresses', () => {
       }),
     );
     const second = await screen.findByRole('dialog');
+    expect(getChurchAddressUsage).toHaveBeenLastCalledWith({
+      addressIds: ['a3', 'a2'],
+    });
     expect(
       within(second).getByText(
         m.church_settings_address_in_use_template({ name: 'Domingo' }),

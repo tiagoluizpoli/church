@@ -97,13 +97,16 @@ describe('pool availability with no Shift selected', () => {
     expect(statusOf(['unavailable', 'unavailable'])).toBe('unavailable');
   });
 
-  it('shows partial when available on one Shift and still unanswered on another', () => {
-    expect(statusOf(['unanswered', 'available'])).toBe('partial');
-  });
-
-  it('shows the open answer when unavailable on one Shift and unanswered on another', () => {
+  it('shows unanswered while any Shift is unanswered, as the server says pending', () => {
+    expect(statusOf(['unanswered', 'available'])).toBe('unanswered');
     expect(statusOf(['unanswered', 'unavailable'])).toBe('unanswered');
     expect(statusOf(['unavailable', 'unanswered'])).toBe('unanswered');
+  });
+
+  it('shows not asked without a check, and leaves Shifts not asked out of the count', () => {
+    expect(statusOf(['not_asked', 'not_asked'])).toBe('not_asked');
+    expect(statusOf(['not_asked', 'available'])).toBe('available');
+    expect(statusOf(['not_asked', 'unavailable'])).toBe('unavailable');
   });
 });
 

@@ -1,4 +1,5 @@
 import type { AppConfig } from '@church/app-config';
+import type { AnswerStatus } from '@church/domain-rules/answer-status';
 import type { CalendarDay, Instant } from '@church/time';
 import type { ChurchId, CycleId, MinistryId, RoleId } from '../../branded-ids';
 import type { AvailabilityCheckState } from '../../entities/availability-check';
@@ -56,17 +57,8 @@ export interface RemindScheduleResult {
   remindAvailableAt: Instant;
 }
 
-/**
- * Where an asked Volunteer stands: not confirmed, or confirmed and available for
- * every Shift, for some (partial), or for none (unavailable).
- */
-export const ANSWER_STATUS_OPTIONS = [
-  'pending',
-  'available',
-  'partial',
-  'unavailable',
-] as const;
-export type AnswerStatus = (typeof ANSWER_STATUS_OPTIONS)[number];
+export { ANSWER_STATUS_OPTIONS } from '@church/domain-rules/answer-status';
+export type { AnswerStatus };
 
 export interface ListCycleCheckStatusesInput {
   churchId: ChurchId;

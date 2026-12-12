@@ -63,6 +63,7 @@ import type {
   GetChurchBySlugInput,
   GetChurchSettingsInput,
   GetPublicContactDetailsInput,
+  LegalDocumentHeldElsewhereInput,
   ListChurchAdminUserIdsInput,
   PublicChurchIdentity,
   PublicContactDetails,
@@ -72,7 +73,6 @@ import type {
 } from '../../domain/contracts/infrastructure/church.repository';
 import type { Church } from '../../domain/entities/church';
 import { ChurchLegalDocumentTakenError } from '../../domain/errors/church-legal-document-taken';
-import { ChurchSettingsTakenError } from '../../domain/errors/church-settings-taken';
 import { ChurchSlugTakenError } from '../../domain/errors/church-slug-taken';
 import type { ChurchSocialLink } from '../../domain/social-link';
 import { mapChurch } from '../mappers/church.mapper';
@@ -86,7 +86,6 @@ import type {
   FindSlugAvailabilityInput,
   FreezeStartedBlockPlacesInput,
   GroupedRow,
-  LegalDocumentHeldElsewhereInput,
   ListAddressesInput,
   ListContactsInput,
   ReplaceDeletedAddressUsageInput,
@@ -363,11 +362,12 @@ export class DrizzleChurchRepository implements ChurchRepository {
   async slugAvailability({
     id,
     slug,
+    tx,
   }: SlugAvailabilityInput): Promise<
     Exclude<ChurchSlugAvailability, 'reserved' | 'invalid'>
   > {
     return this.findSlugAvailability({
-      client: getClient({ db: this.db }),
+      client: getClient({ db: this.db, tx }),
       id,
       slug,
     });
@@ -402,19 +402,6 @@ export class DrizzleChurchRepository implements ChurchRepository {
   }: SaveChurchSettingsInput): Promise<void> {
     const client = getClient({ db: this.db, tx });
     const { slug, contacts, contactGroups, ...fields } = changes;
-    // Both refusals in one answer, so the admin never fixes one only to meet the other.
-    if (
-      slug !== undefined &&
-      changes.legalProfile &&
-      (await this.findSlugAvailability({ client, id, slug })) === 'taken' &&
-      (await this.legalDocumentHeldElsewhere({
-        client,
-        id,
-        cnpj: changes.legalProfile.cnpj,
-      }))
-    ) {
-      throw new ChurchSettingsTakenError();
-    }
     await client
       .update(organization)
       .set({ name: fields.name })
@@ -578,18 +565,22 @@ export class DrizzleChurchRepository implements ChurchRepository {
 
   async getAddressUsage({
     id,
-    addressId,
+    addressIds,
     tx,
   }: GetChurchAddressUsageInput): Promise<ChurchAddressUsage | null> {
     const client = getClient({ db: this.db, tx });
-    // list-order: one address by primary key
-    const [address] = await client
+    const wanted = new Set(addressIds);
+    // list-order: read into a count of the Church's addresses among them
+    const found = await client
       .select({ id: churchAddress.id })
       .from(churchAddress)
       .where(
-        and(eq(churchAddress.id, addressId), eq(churchAddress.churchId, id)),
+        and(
+          inArray(churchAddress.id, [...wanted]),
+          eq(churchAddress.churchId, id),
+        ),
       );
-    if (!address) return null;
+    if (found.length < wanted.size) return null;
     const templates = await client
       .selectDistinct({ id: eventTemplate.id, name: eventTemplate.name })
       .from(templateTimeBlock)
@@ -597,7 +588,7 @@ export class DrizzleChurchRepository implements ChurchRepository {
         eventTemplate,
         eq(eventTemplate.id, templateTimeBlock.templateId),
       )
-      .where(eq(templateTimeBlock.placeAddressId, addressId))
+      .where(inArray(templateTimeBlock.placeAddressId, [...wanted]))
       .orderBy(asc(eventTemplate.name), asc(eventTemplate.id));
     const events = await client
       .selectDistinct({ id: event.id, title: event.title, start: event.start })
@@ -606,7 +597,7 @@ export class DrizzleChurchRepository implements ChurchRepository {
       .innerJoin(cycle, eq(cycle.id, event.cycleId))
       .where(
         and(
-          eq(eventTimeBlock.placeAddressId, addressId),
+          inArray(eventTimeBlock.placeAddressId, [...wanted]),
           gt(eventTimeBlock.startTime, nowAsDate()),
         ),
       )
@@ -760,13 +751,13 @@ export class DrizzleChurchRepository implements ChurchRepository {
       );
   }
 
-  private async legalDocumentHeldElsewhere({
-    client,
+  async legalDocumentHeldElsewhere({
     id,
     cnpj,
+    tx,
   }: LegalDocumentHeldElsewhereInput): Promise<boolean> {
     // list-order: existence check, at most one row by the unique document
-    const [held] = await client
+    const [held] = await getClient({ db: this.db, tx })
       .select({ churchId: churchLegalProfile.churchId })
       .from(churchLegalProfile)
       .where(
@@ -820,12 +811,15 @@ export class DrizzleChurchRepository implements ChurchRepository {
       .from(organization)
       .where(eq(organization.id, id));
     if (!current || current.slug === slug) return;
-    if ((await this.findSlugAvailability({ client, id, slug })) === 'taken') {
-      throw new ChurchSlugTakenError(slug);
-    }
+    // Takes back only this Church's own old slug; another Church's fails below (0070).
     await client
       .delete(churchSlugHistory)
-      .where(eq(churchSlugHistory.slug, slug));
+      .where(
+        and(
+          eq(churchSlugHistory.slug, slug),
+          eq(churchSlugHistory.churchId, id),
+        ),
+      );
     try {
       await client
         .insert(churchSlugHistory)

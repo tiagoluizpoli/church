@@ -57,6 +57,12 @@ Look at its images, then do exactly one of these:
    `owner decided` and a link to their answer; otherwise fix it as a
    regression.
 
+The log holds only changes that `modules-baseline` does not contain yet. When
+the baseline is re-snapshotted, rows whose commits are ancestors of the new
+tag (`git merge-base --is-ancestor <commit> modules-baseline`) move to
+[`docs/modules-behaviour-changes-in-baseline.md`](../modules-behaviour-changes-in-baseline.md),
+which the harness does not read, so they cannot explain a later regression.
+
 Never widen a key, loosen a threshold or mask a region to make a difference
 go away. A screen that flickers between identical runs is a harness problem:
 fix it on the prototype branch with a mask or a settle wait.

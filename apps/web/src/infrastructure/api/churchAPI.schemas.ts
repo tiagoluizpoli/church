@@ -5010,6 +5010,16 @@ export type GetChurchSlugAvailability503 = {
   message: string;
 };
 
+export type GetChurchAddressUsageBody = {
+  /**
+     * The addresses whose uses are listed together, each use once: the one being deleted and the deleted ones that chose it as their replacement.
+     * @minItems 1
+     * @maxItems 50
+     * @items.pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+     */
+  addressIds: string[];
+};
+
 export type GetChurchAddressUsage200TemplatesItem = {
   id: string;
   name: string;
@@ -5023,9 +5033,9 @@ export type GetChurchAddressUsage200EventsItem = {
 };
 
 export type GetChurchAddressUsage200 = {
-  /** Event Templates with a time block at this address, by name. */
+  /** Event Templates with a time block at any of these addresses, by name. */
   templates: GetChurchAddressUsage200TemplatesItem[];
-  /** Events with a time block here that has not started, any Cycle or visibility, by start. Started blocks keep their place and are not listed. */
+  /** Events with a time block at any of these addresses that has not started, any Cycle or visibility, by start. Started blocks keep their place and are not listed. */
   events: GetChurchAddressUsage200EventsItem[];
 };
 

@@ -5,6 +5,7 @@ import { z } from 'zod';
 import {
   addressReplacementsSchema,
   BRAZILIAN_UFS,
+  CHURCH_ADDRESS_MAX,
   ChurchAddressesRefused,
   type ChurchAddressRefusal,
   churchAddressesSchema,
@@ -136,20 +137,28 @@ export const updateChurchSettingsBodySchema = z.object({
   ),
 });
 
-export const churchAddressUsageParamsSchema = z.object({
-  addressId: idSchema,
+export const churchAddressUsageBodySchema = z.object({
+  addressIds: z
+    .array(idSchema)
+    .min(1)
+    .max(CHURCH_ADDRESS_MAX)
+    .describe(
+      'The addresses whose uses are listed together, each use once: the one being deleted and the deleted ones that chose it as their replacement.',
+    ),
 });
 
 export const churchAddressUsageResponseSchema = z.object({
   templates: z
     .array(z.object({ id: z.string(), name: z.string() }))
-    .describe('Event Templates with a time block at this address, by name.'),
+    .describe(
+      'Event Templates with a time block at any of these addresses, by name.',
+    ),
   events: z
     .array(
       z.object({ id: z.string(), title: z.string(), start: z.iso.datetime() }),
     )
     .describe(
-      'Events with a time block here that has not started, any Cycle or visibility, by start. Started blocks keep their place and are not listed.',
+      'Events with a time block at any of these addresses that has not started, any Cycle or visibility, by start. Started blocks keep their place and are not listed.',
     ),
 });
 

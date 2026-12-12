@@ -14,7 +14,6 @@ import type { ChurchIdentitySnapshotter } from '../domain/contracts/application/
 import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
 import type {
   AdminInvitation,
-  CallerIsChurchAdminInput,
   ChurchInvitationResend,
   DbMinistryInvitationManagerDependencies,
   EnqueueMemberNotificationInput,
@@ -435,10 +434,15 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
         tx,
       });
       if (existing?.status !== 'pending') throw new InvitationNotPendingError();
+      const callerIsChurchAdmin = await this.authorityManager.canManageChurch({
+        churchId,
+        userId: callerId,
+        actor,
+        tx,
+      });
       // A leader's resend never touches an Administrador offer (#1597).
-      const keepsAdminOffer =
-        parent?.churchAccessLevel === 'admin' &&
-        !(await this.callerIsChurchAdmin({ churchId, callerId, actor, tx }));
+      const leaderResendsAdminOffer =
+        parent?.churchAccessLevel === 'admin' && !callerIsChurchAdmin;
 
       const now = nowInstant();
       const throttleState: ResendThrottleState = {
@@ -449,13 +453,13 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
       this.ensureResendAllowed({ throttleState, now });
 
       if (
-        keepsAdminOffer &&
+        leaderResendsAdminOffer &&
         compareInstants({ left: existing.expiresAt, right: now }) <= 0
       ) {
         // Only an admin may revive the expired offer this half is part of.
         throw new InvitationNotPendingError();
       }
-      const expiresAt = keepsAdminOffer
+      const expiresAt = leaderResendsAdminOffer
         ? existing.expiresAt
         : this.expiryFrom({
             from: now,
@@ -465,7 +469,7 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
           });
       // The parent and every still-pending half restart together, so none
       // outlives another; their own resend counters stay untouched.
-      if (churchInvitationId && !keepsAdminOffer) {
+      if (churchInvitationId && !leaderResendsAdminOffer) {
         const aligned = await this.repo.alignPairedExpiry({
           churchId,
           churchInvitationId,
@@ -497,7 +501,7 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
       if (
         churchInvitationId &&
         parent?.churchAccessLevel === 'admin' &&
-        !keepsAdminOffer
+        !leaderResendsAdminOffer
       ) {
         // An upgraded offer's one T1 names the admin grant and every half.
         await this.repo.enqueueOutboxMessage({
@@ -566,18 +570,19 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
         ministryAccessLevel: target.ministryAccessLevel,
         tx,
       });
+      const callerIsChurchAdmin = await this.authorityManager.canManageChurch({
+        churchId,
+        userId: callerId,
+        actor,
+        tx,
+      });
       const revoked = await revokeMinistryHalf({
         repo: this.repo,
         churchId,
         ministryInvitationId,
         churchInvitationId: target.churchInvitationId,
         revocation: { actorId: callerId, at: nowAsDate(), reason: 'manual' },
-        keepsAdminOffer: !(await this.callerIsChurchAdmin({
-          churchId,
-          callerId,
-          actor,
-          tx,
-        })),
+        revokedByLeader: !callerIsChurchAdmin,
         tx,
       });
       if (!revoked) throw new InvitationNotPendingError();
@@ -738,9 +743,9 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
     // Only an admin revives an expired Administrador offer (#1597).
     if (
       existing.churchAccessLevel === 'admin' &&
-      !(await this.callerIsChurchAdmin({
+      !(await this.authorityManager.canManageChurch({
         churchId,
-        callerId: inviterId,
+        userId: inviterId,
         actor,
         tx,
       }))
@@ -811,21 +816,6 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
       actor,
     });
     if (!canManage) throw new MinistryInvitationNotFoundError();
-  }
-
-  /** Only a ChurchAdmin acts on an Administrador offer (#1597). */
-  private async callerIsChurchAdmin({
-    churchId,
-    callerId,
-    actor,
-    tx,
-  }: CallerIsChurchAdminInput): Promise<boolean> {
-    return this.authorityManager.canManageChurch({
-      churchId,
-      userId: callerId,
-      actor,
-      tx,
-    });
   }
 
   /** Within a manageable Ministry, a leader handles volunteer-level offers only. */

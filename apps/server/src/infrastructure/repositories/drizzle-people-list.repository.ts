@@ -443,11 +443,11 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
   }
 }
 
-/** Rows that are an active Ministry Membership of a current Volunteer in a live Ministry of the Church, within the scope. */
 /** Another membership of the card's Ministry, for the only-leader check. */
 const otherLeader = alias(ministryMembership, 'other_leader');
 const otherLeaderVolunteer = alias(volunteer, 'other_leader_volunteer');
 
+/** Rows that are an active Ministry Membership of a current Volunteer in a live Ministry of the Church, within the scope. */
 function activeMembershipVisible({
   churchId,
   scope,

@@ -1,6 +1,11 @@
 import { NotFoundError } from '@church/core';
 import { church, cycle, event } from '@church/db';
-import { type CalendarDay, fromDateColumn, nowAsDate } from '@church/time';
+import {
+  type CalendarDay,
+  fromDateColumn,
+  nowAsDate,
+  toDateColumn,
+} from '@church/time';
 import {
   and,
   count,
@@ -143,7 +148,7 @@ export class DrizzleCycleRepository implements CycleRepository {
           withChurchIsolation({ table: cycle, churchId: input.churchId }),
           ne(cycle.state, 'past'),
           // endDate is the Cycle's last day: it elapses on the following day.
-          lt(cycle.endDate, input.today),
+          lt(cycle.endDate, toDateColumn({ day: input.today })),
         ),
       );
   }
@@ -163,7 +168,7 @@ export class DrizzleCycleRepository implements CycleRepository {
           inArray(cycle.churchId, churchesInZone),
           ne(cycle.state, 'past'),
           // endDate is the Cycle's last day: it elapses on the following day.
-          lt(cycle.endDate, input.today),
+          lt(cycle.endDate, toDateColumn({ day: input.today })),
         ),
       );
   }
@@ -285,6 +290,7 @@ export class DrizzleCycleRepository implements CycleRepository {
       table: cycle,
       churchId: input.churchId,
     });
+    const today = toDateColumn({ day: input.today });
     const [[current], [next]] = await Promise.all([
       db
         .select()
@@ -292,8 +298,8 @@ export class DrizzleCycleRepository implements CycleRepository {
         .where(
           and(
             church,
-            lte(cycle.startDate, input.today),
-            gte(cycle.endDate, input.today),
+            lte(cycle.startDate, today),
+            gte(cycle.endDate, today),
             notInArray(cycle.state, ['draft', 'past']),
           ),
         )
@@ -302,13 +308,7 @@ export class DrizzleCycleRepository implements CycleRepository {
       db
         .select()
         .from(cycle)
-        .where(
-          and(
-            church,
-            gt(cycle.startDate, input.today),
-            ne(cycle.state, 'past'),
-          ),
-        )
+        .where(and(church, gt(cycle.startDate, today), ne(cycle.state, 'past')))
         .orderBy(cycle.startDate, cycle.id)
         .limit(1),
     ]);

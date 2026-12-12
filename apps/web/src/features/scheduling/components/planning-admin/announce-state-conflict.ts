@@ -1,6 +1,8 @@
-import { isAxiosError } from 'axios';
 import { toast } from 'sonner';
-import { requestErrorMessage } from '@/shared/utils/request-error-message';
+import {
+  requestErrorCode,
+  requestErrorMessage,
+} from '@/shared/utils/request-error-message';
 
 interface AnnounceStateConflictInput {
   error: unknown;
@@ -19,9 +21,7 @@ const STATE_CONFLICTS = new Set([
 export function announceStateConflict({
   error,
 }: AnnounceStateConflictInput): void {
-  const code = isAxiosError<{ error?: string }>(error)
-    ? error.response?.data?.error
-    : undefined;
+  const code = requestErrorCode({ error });
   if (code && STATE_CONFLICTS.has(code)) {
     toast.error(requestErrorMessage(error));
   }

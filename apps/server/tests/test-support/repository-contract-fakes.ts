@@ -136,6 +136,8 @@ export function createChurchRepositoryFake() {
     slugAvailability: vi.fn<ChurchRepository['slugAvailability']>(),
     saveLogoKey: vi.fn<ChurchRepository['saveLogoKey']>(),
     getAddressUsage: vi.fn<ChurchRepository['getAddressUsage']>(),
+    legalDocumentHeldElsewhere:
+      vi.fn<ChurchRepository['legalDocumentHeldElsewhere']>(),
     findPublicIdentityBySlug:
       vi.fn<ChurchRepository['findPublicIdentityBySlug']>(),
     findPublicAddresses: vi.fn<ChurchRepository['findPublicAddresses']>(),

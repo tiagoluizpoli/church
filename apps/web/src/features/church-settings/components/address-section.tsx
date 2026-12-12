@@ -73,7 +73,6 @@ import {
   type PlaceSuggestion,
 } from '@/features/church-settings/google-maps';
 import { useControlSizes } from '@/features/church-settings/use-control-sizes';
-import type { GetChurchAddressUsage200 } from '@/infrastructure/api/churchAPI.schemas';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatInstantOf } from '@/shared/utils/church-time';
 import { churchSettingsApi } from '@/utils/api-instances';
@@ -709,25 +708,6 @@ function AddressDialog({
 const NO_PLACE = 'none';
 const REPLACEMENTS_FIELD = 'addressReplacements';
 
-/** Where any of these saved addresses is used, each use once; `undefined` when unread. */
-async function usageOf(
-  addressIds: string[],
-): Promise<GetChurchAddressUsage200 | undefined> {
-  const reads = addressIds.map((id) =>
-    churchSettingsApi.getChurchAddressUsage(id),
-  );
-  const usages = await Promise.all(reads).catch(() => undefined);
-  if (!usages) return undefined;
-  const once = <T extends { id: string }>(items: T[]) =>
-    items.filter(
-      (item, index) => items.findIndex(({ id }) => id === item.id) === index,
-    );
-  return {
-    templates: once(usages.flatMap(({ templates }) => templates)),
-    events: once(usages.flatMap(({ events }) => events)),
-  };
-}
-
 /** Lists where an address is used and proposes a replacement: the Main Address by default, another address, or *Sem local*. */
 function DeleteInUseDialog({
   address,
@@ -949,7 +929,10 @@ export function AddressSection({
     const inherited = replacements.flatMap((entry) =>
       entry.replacementAddressId === id ? [entry.addressId] : [],
     );
-    const usage = await usageOf([id, ...inherited]);
+    // The server lists every use of these addresses once.
+    const usage = await churchSettingsApi
+      .getChurchAddressUsage({ addressIds: [id, ...inherited] })
+      .catch(() => undefined);
     if (!usage) {
       toast.error(m.church_settings_address_usage_failed());
       return;

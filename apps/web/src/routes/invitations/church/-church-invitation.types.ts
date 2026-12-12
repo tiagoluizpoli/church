@@ -35,8 +35,6 @@ interface JoinedKinds {
 
 export interface DescribeRedemptionOutcomeInput {
   outcome: Exclude<RedeemChurchInvitation200, JoinedKinds>;
-  /** A paired offer can be reviewed and accepted signed in. */
-  paired: boolean;
 }
 
 export interface SignedInReviewLinkProps {
@@ -54,7 +52,9 @@ export interface FieldError {
 }
 
 export interface FieldErrorsProps {
+  id: string;
   errors: ReadonlyArray<FieldError | undefined>;
+  children?: ReactNode;
 }
 
 export interface NoticeProps {

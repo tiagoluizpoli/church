@@ -36,6 +36,8 @@ export const mintMinistryInvitationConflictSchema = z.object({
     'PENDING_MINISTRY_INVITATION_EXISTS',
     'INVITEE_ALREADY_MINISTRY_MEMBER',
     'ADD_CHURCH_MEMBER_INSTEAD',
+    // A leader next to an expired Administrador offer, which only an admin revives.
+    'PENDING_CHURCH_INVITATION_EXISTS',
   ]),
   message: z.string(),
   existingInvitation: z

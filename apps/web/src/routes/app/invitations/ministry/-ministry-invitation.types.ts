@@ -82,6 +82,8 @@ export interface RedeemableInvitationCardProps {
   onRequestDecline: () => void;
   onCancelDecline: () => void;
   onConfirmDecline: () => void;
+  /** The accept or decline request failed outright: nothing changed (#1578). */
+  requestError: unknown;
 }
 
 export interface AcceptedInvitationReviewProps {

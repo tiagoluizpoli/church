@@ -1,6 +1,7 @@
 import { db } from '@church/db';
 import { env } from '@church/env/server';
 import { sql } from 'drizzle-orm';
+import type { IElapsedCyclePoller } from '../domain/contracts/application/elapsed-cycle-poller';
 import type { IOutboxPoller } from '../domain/contracts/application/outbox-poller';
 import { serializeError } from '../infrastructure/privacy/privacy';
 import { initErrorReporting } from '../infrastructure/services/sentry-error-reporter';
@@ -13,9 +14,6 @@ import { createFastify } from './fastify/setup';
 import { OutboxPoller } from './outbox-poller';
 import { createShutdown, logUnhandledRejection } from './shutdown';
 import type { LogEntry } from './shutdown.types';
-
-/** Cycles end at a Church's midnight; a minute late is close enough. */
-const ELAPSED_CYCLE_POLL_INTERVAL_MS = 60_000;
 
 async function start(): Promise<void> {
   const reportingDsn = initErrorReporting({
@@ -67,9 +65,9 @@ async function start(): Promise<void> {
     logError: (message) => app.log.error(message),
   });
   outboxPoller.start();
-  const elapsedCyclePoller = new ElapsedCyclePoller({
+  const elapsedCyclePoller: IElapsedCyclePoller = new ElapsedCyclePoller({
     resolver: root.elapsedCycleResolver,
-    intervalMs: ELAPSED_CYCLE_POLL_INTERVAL_MS,
+    intervalMs: env.ELAPSED_CYCLE_POLL_INTERVAL_MS,
     logError: (message) => app.log.error(message),
   });
   elapsedCyclePoller.start();

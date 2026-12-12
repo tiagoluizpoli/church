@@ -57,7 +57,8 @@ tree:
                 leaf:
                   id: change-ministry-level-from-person.demote.blocked
                   outcome: "The dialog stays with the list of upcoming Assignments and “Abrir na montagem da escala”; nothing changes."
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'unbuildable state: an archived Role with upcoming Assignments; archiving a Role is refused while an upcoming Schedule uses it'
           - when: "The Role they held was archived meanwhile"
             leaf:
               id: change-ministry-level-from-person.demote.role-archived-meanwhile

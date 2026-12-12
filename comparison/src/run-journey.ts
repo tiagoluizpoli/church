@@ -16,7 +16,13 @@ import {
   signIn,
 } from '@/capture';
 import { databaseUrl, LOCAL_SERVER_URL } from '@/databases';
-import { type Journey, loadJourney, type StepContext } from '@/journey';
+import {
+  type ApiInit,
+  type ApiRequest,
+  type Journey,
+  loadJourney,
+  type StepContext,
+} from '@/journey';
 import { claimSlot, ensureBrowser, poolDir, warmServer } from '@/pool';
 import { screensPersonas, seedPassword } from '@/screens-personas';
 import { renderDay, type SideInfo } from '@/side';
@@ -279,13 +285,19 @@ function stepContext(side: JourneySide, sideName: Side): StepContext {
       await page.goto(`${side.info.baseUrl}${appPath}`, { waitUntil: 'load' });
     },
     signIn: (persona) => signInPersona({ context, side, persona }),
-    api: (request) =>
-      callApi({
-        context,
-        origin: side.journeyOrigin,
-        baseUrl: side.info.baseUrl,
-        ...request,
-      }),
+    api: ((request: string | ApiRequest, init: ApiInit = {}) =>
+      typeof request === 'string'
+        ? context.request.fetch(`${side.journeyOrigin}${request}`, {
+            method: init.method ?? 'GET',
+            data: init.data,
+            headers: { Origin: side.info.baseUrl },
+          })
+        : callApi({
+            context,
+            origin: side.journeyOrigin,
+            baseUrl: side.info.baseUrl,
+            ...request,
+          })) as StepContext['api'],
     query: (text, values = []) => queryJourneyDatabase(side, text, values),
   };
 }

@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
-import type { Page } from '@playwright/test';
+import type { APIResponse, Page } from '@playwright/test';
 import type { Side } from '@/baseline';
 import type { Viewport } from '@/unit';
 
@@ -28,21 +28,31 @@ export interface StepContext {
   /** Signs in as a persona over the API (as the journey's start does). */
   signIn(persona: string): Promise<void>;
   /**
-   * Calls this side's API with the page's cookies (setup a leaf needs, such
-   * as an invitation): `{ method, path: '/api/v1/…', body }`. Throws unless
-   * the answer is 2xx; returns its JSON.
+   * Calls this side's API as the signed-in persona, on the journey's own
+   * server: for setup the seed lacks, on the fresh copy only. Two forms:
+   * `api('/api/v1/…', { method, data })` answers the response as it came;
+   * `api({ method, path, body })` throws unless it is 2xx and answers its JSON.
    */
-  api(request: {
-    method: string;
-    path: string;
-    body?: unknown;
-  }): Promise<Record<string, unknown>>;
+  api(request: ApiRequest): Promise<Record<string, unknown>>;
+  // Last: `ReturnType<StepContext['api']>` reads this form.
+  api(apiPath: string, init?: ApiInit): Promise<APIResponse>;
   /**
    * Reads this side's journey database (`$1` placeholders): only what the
    * app never shows, such as a password reset link's token. Build state
    * through the UI or `api`, never by writing here.
    */
   query(text: string, values?: unknown[]): Promise<Record<string, unknown>[]>;
+}
+
+export interface ApiInit {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  data?: unknown;
+}
+
+export interface ApiRequest {
+  method: string;
+  path: string;
+  body?: unknown;
 }
 
 export interface Step {

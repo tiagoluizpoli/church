@@ -389,6 +389,15 @@ export interface DbRedemptionManagerDependencies {
 
 export type LockInvitedSchedulesInput = LockInvitedMinistriesInput;
 
+export interface EnsureChurchMemberInput {
+  churchId: ChurchId;
+  userId: UserId;
+  /** The half about to be granted: a missing or dead one is reported first. */
+  ministryInvitationId: MinistryInvitationId;
+  acceptedAt: Date;
+  tx: TransactionContext;
+}
+
 export interface OpenGrantedChecksInput {
   churchId: ChurchId;
   grants: AcceptedMinistryGrant[];

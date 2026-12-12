@@ -34,6 +34,7 @@ import type {
   DeclineChurchInvitationInput,
   DeclineChurchInvitationResult,
   DeclineMinistryInvitationInput,
+  IsChurchMemberInput,
   LockInvitedMinistriesInput,
   RecordChurchInvitationAcceptanceInput,
   RecordChurchOnlyPartialAcceptanceInput,
@@ -141,6 +142,10 @@ class FailOnceAfterCheckpointThreeRepository implements RedemptionRepository {
     input: LockInvitedMinistriesInput,
   ): Promise<MinistryId[]> {
     return this.delegate.lockInvitedMinistries(input);
+  }
+
+  async isChurchMember(input: IsChurchMemberInput): Promise<boolean> {
+    return this.delegate.isChurchMember(input);
   }
 
   async acceptPendingMinistryInvitation(

@@ -18,6 +18,7 @@ import type {
   DeclineChurchInvitationInput,
   DeclineChurchInvitationResult,
   DeclineMinistryInvitationInput,
+  IsChurchMemberInput,
   LockInvitedMinistriesInput,
   RecordChurchInvitationAcceptanceInput,
   RecordChurchOnlyPartialAcceptanceInput,
@@ -91,6 +92,22 @@ export class DrizzleRedemptionRepository implements RedemptionRepository {
       .map(({ id }) => MinistryId.from(id));
   }
 
+  async isChurchMember({
+    churchId,
+    userId,
+    tx,
+  }: IsChurchMemberInput): Promise<boolean> {
+    // list-order: an existence check by the unique (church, user) pair
+    const [membership] = await getClient({ db: this.db, tx })
+      .select({ id: member.id })
+      .from(member)
+      .where(
+        and(eq(member.organizationId, churchId), eq(member.userId, userId)),
+      )
+      .limit(1);
+    return Boolean(membership);
+  }
+
   async acceptPendingMinistryInvitation({
     churchId,
     ministryInvitationId,
@@ -147,17 +164,6 @@ export class DrizzleRedemptionRepository implements RedemptionRepository {
     ) {
       throw new PendingMinistryInvitationNotFoundError();
     }
-    // A Ministry is never granted without Church Membership (#1576).
-    // list-order: an existence check by the unique (church, user) pair
-    const [membership] = await db
-      .select({ id: member.id })
-      .from(member)
-      .where(
-        and(eq(member.organizationId, churchId), eq(member.userId, userId)),
-      )
-      .limit(1);
-    if (!membership) throw new PendingMinistryInvitationNotFoundError();
-
     const invitationGrant: PersistedInvitationGrant = invitationRow;
     // list-order: a set of role ids, checked and granted; order unused
     const invitationRoles = await db

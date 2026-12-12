@@ -2,12 +2,14 @@ import {
   linkSync,
   mkdirSync,
   readFileSync,
+  rmdirSync,
+  statSync,
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { now } from '@church/time';
+import { now, nowAsDate } from '@church/time';
 import { ROOT } from '@/baseline';
 import { HARNESS_LOCK } from '@/distribute';
 
@@ -68,18 +70,51 @@ export function tryRunLock(input: {
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
       }
+      const seen = readLock(file);
       const holder = readHolder(file);
       if (holder && alive(holder.pid)) return holder;
-      // shortcut: two waiters taking over the same dead lock at the same instant can
-      // both win; move to flock(2) if runs are ever queued by more than one watcher.
-      try {
-        unlinkSync(file);
-      } catch {
-        // Another waiter took it over first.
-      }
+      if (seen !== undefined) takeOver({ file, seen });
     }
   } finally {
     unlinkSync(pending);
+  }
+}
+
+const TAKEOVER_STALE_MS = 10_000;
+
+function readLock(file: string): string | undefined {
+  try {
+    return readFileSync(file, 'utf8');
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Removes a dead holder's lock, one waiter at a time (the `.takeover`
+ * directory) and only while it still reads as `seen`: two waiters taking over
+ * the same dead lock can't both win, and none removes a lock just taken.
+ */
+export function takeOver({ file, seen }: { file: string; seen: string }) {
+  const guard = `${file}.takeover`;
+  try {
+    // A waiter killed mid-takeover leaves its guard behind.
+    const age = nowAsDate().getTime() - statSync(guard).mtimeMs;
+    if (age > TAKEOVER_STALE_MS) {
+      rmdirSync(guard);
+    }
+  } catch {
+    // No guard: nobody is taking it over.
+  }
+  try {
+    mkdirSync(guard);
+  } catch {
+    return; // Another waiter is taking it over.
+  }
+  try {
+    if (readLock(file) === seen) unlinkSync(file);
+  } finally {
+    rmdirSync(guard);
   }
 }
 

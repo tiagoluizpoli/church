@@ -1,12 +1,21 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import {
+  acquireGateSlot,
   acquireValidateLock,
   holdValidateLock,
   VALIDATE_SLOT_TIMEOUT_EXIT_CODE,
   type ValidateLock,
+  ValidateSlotTimeoutError,
   validateLockPath,
 } from '../../validation/validate-lock';
 
@@ -154,6 +163,41 @@ describe('validate lock', () => {
     first.release();
     const second = await take();
     expect(second.waitedMs).toBeLessThan(200);
+  });
+});
+
+describe('acquireGateSlot', () => {
+  it('spends one deadline across the harness wait and the slot wait', async () => {
+    const lockPath = join(dir, 'harness.lock');
+    const procDir = join(dir, 'proc');
+    const runPid = join(procDir, '4245');
+    mkdirSync(runPid, { recursive: true });
+    writeFileSync(join(runPid, 'cmdline'), 'bun\0comparison/src/run.ts\0');
+    writeFileSync(lockPath, 'run=504a3c99\n');
+    await spawnHolder();
+    const harnessMs = 400;
+    const timeoutMs = 600;
+    setTimeout(() => rmSync(lockPath), harnessMs);
+
+    const started = performance.now();
+    const attempt = acquireGateSlot({
+      dir,
+      harness: {
+        harnessDir: join(dir, 'cache'),
+        lockPath,
+        pollMs: 20,
+        procDir,
+      },
+      onWait: () => {},
+      pollMs: 20,
+      tier: 'affected',
+      timeoutMs,
+      worktree: '/wt/a',
+    });
+
+    await expect(attempt).rejects.toBeInstanceOf(ValidateSlotTimeoutError);
+    // Separate budgets would wait harnessMs + timeoutMs before giving up.
+    expect(performance.now() - started).toBeLessThan(timeoutMs + 150);
   });
 });
 

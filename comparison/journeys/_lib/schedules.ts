@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { PASSWORD } from './access';
 import { ministryId } from './invitations';
+import { waitForOutbox } from './scheduling';
 import { act, type Step, type StepContext } from '@/journey';
 import { renderDay } from '@/side';
 
@@ -103,6 +104,8 @@ export async function sendCurrentCycle(context: StepContext) {
     method: 'POST',
     path: `/api/v1/admin/cycles/${id}/send`,
   });
+  // Leaders hear of it through the outbox a moment later: let the bells settle.
+  await waitForOutbox(context);
   return id;
 }
 

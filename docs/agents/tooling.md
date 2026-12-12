@@ -1516,6 +1516,7 @@ a rule is added; a new mechanical rule lands with its check or an issue.
 | UI is built from shadcn components where one exists | Frontend | Judgement | — | Review: whether a component fits is a design call |
 | The web reads `appConfig` by direct import | Frontend | Judgement | — | Review: states the allowed path; there is no fixed pattern to forbid |
 | Parked UI is gated at the mount point, not with CSS | Frontend | Judgement | — | Review: hiding by CSS has many shapes |
+| The web makes ids with `randomId()`, never `crypto.randomUUID` (undefined outside a secure context) | Frontend | Mechanical | Grit plugin | Enforced: `tooling/biome/no-random-uuid.grit` in `apps/web/src` outside `shared/utils/id.ts`, with its fixture test |
 | Component tests flip parked switches with `withAllParkedOn` | Frontend | Judgement | — | Review: a mock of `@church/app-config` may stub other values for other reasons |
 | Component tests wait on UI state, not on a frame landing in time | Frontend | Judgement | — | Review: slow frames (`apps/web/tests/setup/slow-frames.ts`) make most such races fail, but not every delay-dependent one |
 | Read `CONTEXT.md` and the relevant ADRs; use the glossary's terms; flag ADR conflicts | Domain | Judgement | — | Review: vocabulary and conflicts need meaning |

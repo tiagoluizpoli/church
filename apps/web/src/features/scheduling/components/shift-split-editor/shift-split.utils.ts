@@ -1,79 +1,36 @@
 import { m } from '@church/i18n/messages';
-import {
-  parseTimeOfDay,
-  type TimeOfDay,
-  timeOfDayOffset,
-  timeOfDaySpan,
-} from '@church/time';
+import { parseTimeOfDay, timeOfDayOffset, timeOfDaySpan } from '@church/time';
+import type {
+  ChangeModeInput,
+  DraftInput,
+  IsShiftSplitValidInput,
+  ManualSpanDraft,
+  ProblemsInput,
+  ShiftSplitDraft,
+  ShiftSplitInput,
+  ShiftSplitProblems,
+  ShiftSplitValue,
+  SpanProblem,
+  SpanProblemsInput,
+  TimeRangeInput,
+  TimesInput,
+} from './shift-split.utils.types';
 import type { HeadcountGridShift } from '@/features/scheduling/components/headcount-grid/headcount-grid';
+import { randomId } from '@/shared/utils/id';
+
+export type {
+  ManualSpanDraft,
+  ShiftSplitBlockBounds,
+  ShiftSplitDraft,
+  ShiftSplitMode,
+  ShiftSplitProblems,
+  ShiftSplitSpan,
+  ShiftSplitValue,
+  SpanProblem,
+} from './shift-split.utils.types';
 
 /** Past this an equal split is a typo, and its grid would freeze the page. */
 export const MAX_EQUAL_SHIFTS = 50;
-
-export type ShiftSplitMode = 'whole' | 'equal' | 'manual';
-
-/** One manual Shift while it is edited; a half-entered time is `null`. */
-export interface ManualSpanDraft {
-  key: string;
-  label: string;
-  startTime: TimeOfDay | null;
-  endTime: TimeOfDay | null;
-}
-
-/** The editor's draft; `equalCount` stays text so invalid input is kept. */
-export interface ShiftSplitDraft {
-  mode: ShiftSplitMode;
-  equalCount: string;
-  spans: ManualSpanDraft[];
-}
-
-/** The recurring Time block the split lives in, as TimeOfDay (never Instants). */
-export interface ShiftSplitBlockBounds {
-  startTime: TimeOfDay;
-  endTime: TimeOfDay;
-}
-
-export interface ShiftSplitSpan {
-  label?: string;
-  startTime: string;
-  endTime: string;
-}
-
-/** The saved shape: the split discriminant the Usual setup API stores. */
-export type ShiftSplitValue =
-  | { kind: 'equal'; count: number }
-  | { kind: 'manual'; spans: ShiftSplitSpan[] };
-
-export type SpanProblem =
-  | 'incomplete'
-  | 'zeroDuration'
-  | 'outsideBlock'
-  | 'overlap';
-
-export interface ShiftSplitProblems {
-  count: boolean;
-  noSpans: boolean;
-  /** One entry per manual span, in order; `null` when that span is fine. */
-  spans: (SpanProblem | null)[];
-}
-
-interface DraftInput {
-  draft: ShiftSplitDraft;
-}
-
-interface ShiftSplitInput {
-  shiftSplit: ShiftSplitValue;
-}
-
-interface TimesInput {
-  startTime: TimeOfDay | null;
-  endTime: TimeOfDay | null;
-}
-
-interface TimeRangeInput {
-  startTime: string;
-  endTime: string;
-}
 
 /** `09:00–11:00`, marked when the end falls on the next day. */
 export function formatTimeRange({ startTime, endTime }: TimeRangeInput) {
@@ -88,7 +45,7 @@ export function newSpanDraft({
   startTime,
   endTime,
 }: TimesInput): ManualSpanDraft {
-  return { key: crypto.randomUUID(), label: '', startTime, endTime };
+  return { key: randomId(), label: '', startTime, endTime };
 }
 
 export function toShiftSplitDraft({
@@ -121,11 +78,6 @@ function parseEqualCount({ draft }: DraftInput): number | null {
   return count >= 1 && count <= MAX_EQUAL_SHIFTS ? count : null;
 }
 
-interface SpanProblemsInput {
-  spans: ManualSpanDraft[];
-  block: ShiftSplitBlockBounds;
-}
-
 /** Judged in minutes after the block's start, so overnight needs no dates. */
 function spanProblems({ spans, block }: SpanProblemsInput) {
   const blockMinutes = timeOfDaySpan({
@@ -152,10 +104,6 @@ function spanProblems({ spans, block }: SpanProblemsInput) {
   });
 }
 
-interface ProblemsInput extends DraftInput {
-  block: ShiftSplitBlockBounds;
-}
-
 /** Mirrors the API's refusals, so Save is disabled before a round trip. */
 export function shiftSplitProblems({
   draft,
@@ -175,10 +123,6 @@ export function shiftSplitProblems({
     noSpans: draft.spans.length === 0,
     spans: spanProblems({ spans: draft.spans, block }),
   };
-}
-
-interface IsShiftSplitValidInput {
-  problems: ShiftSplitProblems;
 }
 
 export function isShiftSplitValid({
@@ -247,11 +191,6 @@ export function splitShifts({
         ? m.usual_setup_whole_block_shift()
         : m.usual_setup_shift_label({ number: index + 1 }),
   }));
-}
-
-interface ChangeModeInput extends DraftInput {
-  mode: ShiftSplitMode;
-  block: ShiftSplitBlockBounds;
 }
 
 /** Switching mode keeps every other part of the draft, so it can be undone. */

@@ -133,8 +133,17 @@ done
 git -C ${clone} worktree prune 2>/dev/null || true`;
 }
 
+/**
+ * Takes the machine's harness.lock, unless it names another run still alive
+ * there (its sides, units or prepare run): then preparing fails and the queue
+ * drops the machine, so a run never takes over (and sweeps) another's sides.
+ */
 export function lockScript({ run }: { run: string }) {
-  return `mkdir -p "$(dirname ${HARNESS_LOCK})" && echo "run=${run} since=$(date -Iseconds)" > ${HARNESS_LOCK}`;
+  return `held=$(sed -n 's/^run=\\([^ ]*\\) .*/\\1/p' ${HARNESS_LOCK} 2>/dev/null)
+if [ -n "$held" ] && [ "$held" != ${run} ] && pgrep -f -- "/runs/$held/|--run $held" >/dev/null; then
+  echo "busy: run $held uses this machine" >&2; exit 1
+fi
+mkdir -p "$(dirname ${HARNESS_LOCK})" && echo "run=${run} since=$(date -Iseconds)" > ${HARNESS_LOCK}`;
 }
 
 /** Ends the run's prepare and units still running here, stops the sides it

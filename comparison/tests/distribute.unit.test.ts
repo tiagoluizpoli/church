@@ -184,6 +184,33 @@ describe('harness lock', () => {
     expect(existsSync(lock)).toBe(false);
   });
 
+  test("a run never takes a live run's lock, only an ended one's", async () => {
+    const home = mkdtempSync(path.join(tmpdir(), 'harness-lock-'));
+    const lock = path.join(home, HARNESS_LOCK);
+    await inHome(home, lockScript({ run: 'ff00ff00' }));
+    const side = Bun.spawn([
+      'bash',
+      '-c',
+      'exec -a "node /h/.cache/church-comparison/runs/ff00ff00/branch/server.ts" sleep 60',
+    ]);
+    await Bun.sleep(100);
+
+    const refused = Bun.spawn(
+      ['bash', '-c', `cd "$HOME" && ${lockScript({ run: 'ab12cd34' })}`],
+      { env: { ...process.env, HOME: home }, stderr: 'pipe' },
+    );
+    expect(await refused.exited).not.toBe(0);
+    expect(await new Response(refused.stderr).text()).toContain(
+      'busy: run ff00ff00',
+    );
+    expect(readFileSync(lock, 'utf8')).toStartWith('run=ff00ff00');
+
+    side.kill();
+    await side.exited;
+    await inHome(home, lockScript({ run: 'ab12cd34' }));
+    expect(readFileSync(lock, 'utf8')).toStartWith('run=ab12cd34');
+  });
+
   test("release ends the run's own prepare and units there, never another run's", async () => {
     const home = mkdtempSync(path.join(tmpdir(), 'harness-lock-'));
     const stand = (command: string) =>

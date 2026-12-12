@@ -322,7 +322,7 @@ async function queryJourneyDatabase(
   values: unknown[],
 ): Promise<Record<string, unknown>[]> {
   const sql = new SQL({
-    url: databaseUrl({ serverUrl: sharedServerUrl(), database: side.database }),
+    url: databaseUrl({ serverUrl: LOCAL_SERVER_URL, database: side.database }),
     max: 1,
   });
   try {

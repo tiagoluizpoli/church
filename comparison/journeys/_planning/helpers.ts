@@ -638,14 +638,17 @@ export async function openNewTemplate(page: Page) {
   await page.getByTestId('template-create-dialog').waitFor();
 }
 
-/** The whole next calendar month: it always holds a first Sunday. */
-export const NEXT_MONTH = {
-  name: 'Mês que vem',
+/**
+ * The whole calendar month three months ahead: after the seeded upcoming Sent
+ * Cycle (two months after the seed's anchor), and it always holds a first Sunday.
+ */
+export const LATER_MONTH = {
+  name: 'Mês livre',
   startDate: firstOfMonth({
-    day: addCalendarMonths({ day: TODAY, months: 1 }),
+    day: addCalendarMonths({ day: TODAY, months: 3 }),
   }),
   endDate: addCalendarDays({
-    day: firstOfMonth({ day: addCalendarMonths({ day: TODAY, months: 2 }) }),
+    day: firstOfMonth({ day: addCalendarMonths({ day: TODAY, months: 4 }) }),
     days: -1,
   }),
 };

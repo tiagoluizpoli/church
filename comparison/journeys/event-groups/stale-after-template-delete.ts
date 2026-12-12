@@ -5,7 +5,7 @@ import {
   saveGroups,
   templateId,
 } from '../_planning/helpers';
-import { openEventGroups, pressSave } from './_open';
+import { openEventGroups } from './_open';
 import { act, defineJourney } from '@/journey';
 
 const ensaio = perSide<string>();
@@ -13,7 +13,8 @@ const ensaio = perSide<string>();
 /**
  * Leaf `event-groups.stale-after-template-delete`: "Ensaio" is grouped, the
  * tab is opened, Ensaio is deleted on Modelos de evento, and the tab is
- * opened again from the app (its groups still cached).
+ * opened again from the app (its groups still cached). Since #1607 the
+ * refresh drops Ensaio and Sábado shows empty, with nothing unsaved.
  */
 export default defineJourney({
   persona: 'church-owner',
@@ -46,8 +47,10 @@ export default defineJourney({
     act('come back to the tab', async ({ page }) => {
       await page.goBack();
       await page.waitForURL((url) => url.pathname.endsWith('/event-groups'));
-      await page.getByRole('group', { name: 'Sábado' }).waitFor();
+      await page
+        .getByRole('group', { name: 'Sábado' })
+        .getByText('Nenhum modelo neste grupo ainda.')
+        .waitFor();
     }),
-    pressSave('error'),
   ],
 });

@@ -1,6 +1,6 @@
 import {
   createCycle,
-  NEXT_MONTH,
+  LATER_MONTH,
   openCycle,
   perSide,
   setup,
@@ -8,14 +8,14 @@ import {
 import type { StepContext } from '@/journey';
 import { act } from '@/journey';
 
-/** A Draft over next month (after `before`), opened, with "Aplicar modelo" pressed. */
+/** A Draft three months ahead (after `before`), opened, with "Aplicar modelo" pressed. */
 export function applyDialog(
   before?: (context: StepContext, cycleId: string) => Promise<void>,
 ) {
   const cycle = perSide<string>();
   return [
-    setup('create a Draft for next month', cycle, async (context) => {
-      const id = await createCycle(context, NEXT_MONTH);
+    setup('create a Draft three months ahead', cycle, async (context) => {
+      const id = await createCycle(context, LATER_MONTH);
       await before?.(context, id);
       return id;
     }),

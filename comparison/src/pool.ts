@@ -129,12 +129,52 @@ async function resetDatabase(input: { template: string; name: string }) {
   }
 }
 
-async function freePort(): Promise<number> {
+/** A port the OS calls free now: bound to 0, then released (so racy alone). */
+async function osFreePort(): Promise<number> {
   const server = Bun.serve({ port: 0, fetch: () => new Response() });
   const { port } = server;
   await server.stop(true);
   if (!port) throw new Error('no free port');
   return port;
+}
+
+const PORT_ATTEMPTS = 20;
+
+/** The ports the pool's live servers were handed (their member files). */
+export function poolPorts({ dir }: { dir: string }): Set<number> {
+  const ports = new Set<number>();
+  if (!existsSync(dir)) return ports;
+  for (const name of readdirSync(dir)) {
+    if (!name.endsWith('.json')) continue;
+    const port = readMember(path.join(dir, name))?.port;
+    if (port) ports.add(port);
+  }
+  return ports;
+}
+
+/**
+ * Starts a slot's server on a port no other live pool server was handed, and
+ * writes its member file, all under the pool's lock: two slots starting at
+ * once can't both take the port the OS just called free.
+ */
+export async function startOnFreePort(input: {
+  dir: string;
+  file: string;
+  start: (port: number) => number;
+  probe?: () => Promise<number>;
+}): Promise<number> {
+  const probe = input.probe ?? osFreePort;
+  return locked(input.dir, async () => {
+    const taken = poolPorts({ dir: input.dir });
+    for (let attempt = 1; attempt <= PORT_ATTEMPTS; attempt += 1) {
+      const port = await probe();
+      if (taken.has(port)) continue;
+      const pid = input.start(port);
+      writeFileSync(input.file, JSON.stringify({ pid, port } satisfies Member));
+      return port;
+    }
+    throw new Error(`no free port after ${PORT_ATTEMPTS} tries`);
+  });
 }
 
 export interface WarmServerInput {
@@ -167,16 +207,22 @@ export async function warmServer({ dir, slot, role, info }: WarmServerInput) {
   // up to a minute, differently on each side.
   await stopMember(file);
   await resetDatabase({ template, name: database });
-  const port = await freePort();
-  const pid = startServer({
-    worktree: info.worktree,
-    log: path.join(dir, `slot-${slot}-${role}-server.log`),
-    databaseUrl: databaseUrl({ serverUrl: comparisonServerUrl(), database }),
-    port,
-    // Journeys read the mail the app sends (codes, reset links).
-    captureEmail: true,
+  const port = await startOnFreePort({
+    dir,
+    file,
+    start: (free) =>
+      startServer({
+        worktree: info.worktree,
+        log: path.join(dir, `slot-${slot}-${role}-server.log`),
+        databaseUrl: databaseUrl({
+          serverUrl: comparisonServerUrl(),
+          database,
+        }),
+        port: free,
+        // Journeys read the mail the app sends (codes, reset links).
+        captureEmail: true,
+      }),
   });
-  writeFileSync(file, JSON.stringify({ pid, port } satisfies Member));
   await waitUntilAnswers(`http://127.0.0.1:${port}/api/auth/get-session`);
   return { port, database };
 }

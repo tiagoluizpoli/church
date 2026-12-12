@@ -1,0 +1,455 @@
+import path from 'node:path';
+import {
+  addCalendarDays,
+  type CalendarDay,
+  now,
+  parseCalendarDay,
+  parseTimeOfDay,
+  today,
+  toInstant,
+  weekdayIndex,
+} from '@church/time';
+import type { Locator, Page } from '@playwright/test';
+import type { Side } from '@/baseline';
+import { act, type Step, type StepContext, wait } from '@/journey';
+import { seedPassword } from '@/screens-personas';
+
+/**
+ * Shared setup for the planning journeys (#1564, J4). The development seed
+ * holds a closed Sent Cycle (last month) and an upcoming Sent Cycle (from two
+ * months ahead), no Draft. Journeys build what their leaf needs on their own
+ * fresh database copy, over the admin API, with days relative to today.
+ */
+
+export const TIME_ZONE = 'America/Sao_Paulo';
+
+/** Today in the Church Timezone; both sides render on the same day. */
+export const TODAY = today({ instant: now(), timeZone: TIME_ZONE });
+
+export function day(offset: number): CalendarDay {
+  return addCalendarDays({ day: TODAY, days: offset });
+}
+
+/** An ISO instant for a Church-local day and `HH:mm`. */
+export function at(onDay: CalendarDay, time: string): string {
+  return toInstant({
+    day: onDay,
+    time: parseTimeOfDay({ value: time }),
+    timeZone: TIME_ZONE,
+  });
+}
+
+/** Per-side values (ids differ between the two databases). */
+export function perSide<T>() {
+  const values = new Map<Side, T>();
+  return {
+    set: (side: Side, value: T) => values.set(side, value),
+    get: (side: Side): T => {
+      const value = values.get(side);
+      if (value === undefined) throw new Error(`nothing stored for ${side}`);
+      return value;
+    },
+  };
+}
+
+type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+
+/** One admin API call as the signed-in persona; throws with the answer on failure. */
+export async function api<T = unknown>(
+  { page, apiUrl }: StepContext,
+  method: Method,
+  path: string,
+  data?: unknown,
+): Promise<T> {
+  const response = await page.request.fetch(apiUrl(path), {
+    method,
+    ...(data === undefined ? {} : { data }),
+  });
+  const text = await response.text();
+  if (!response.ok()) {
+    throw new Error(`${method} ${path}: ${response.status()} ${text}`);
+  }
+  return (text ? JSON.parse(text) : undefined) as T;
+}
+
+export async function createCycle(
+  context: StepContext,
+  input: { name: string; startDate: string; endDate: string },
+): Promise<string> {
+  const cycle = await api<{ id: string }>(
+    context,
+    'POST',
+    '/api/v1/admin/cycles',
+    input,
+  );
+  return cycle.id;
+}
+
+export interface BlockInput {
+  label: string;
+  start: string;
+  end: string;
+  isPublic?: boolean;
+}
+
+export interface EventInput {
+  title: string;
+  start: string;
+  end: string;
+  blocks?: BlockInput[];
+}
+
+export interface CreatedEvent {
+  eventId: string;
+  blockIds: string[];
+}
+
+/** Adds an Event; without blocks it gets one block named "Culto" spanning it. */
+export async function addEvent(
+  context: StepContext,
+  cycleId: string,
+  input: EventInput,
+): Promise<CreatedEvent> {
+  const created = await api<{
+    event: { id: string };
+    eventTimeBlocks: { id: string }[];
+  }>(context, 'POST', `/api/v1/admin/cycles/${cycleId}/events`, {
+    title: input.title,
+    start: input.start,
+    end: input.end,
+    eventTimeBlocks: input.blocks ?? [
+      { label: 'Culto', start: input.start, end: input.end },
+    ],
+  });
+  return {
+    eventId: created.event.id,
+    blockIds: created.eventTimeBlocks.map(({ id }) => id),
+  };
+}
+
+export async function sendCycle(context: StepContext, cycleId: string) {
+  await api(context, 'POST', `/api/v1/admin/cycles/${cycleId}/send`, {});
+}
+
+export async function cancelEvent(
+  context: StepContext,
+  cycleId: string,
+  eventId: string,
+  hidden = false,
+) {
+  await api(
+    context,
+    'POST',
+    `/api/v1/admin/cycles/${cycleId}/events/${eventId}/cancel`,
+    { confirmation: 'cancelar', hidden },
+  );
+}
+
+export async function cancelBlock(
+  context: StepContext,
+  cycleId: string,
+  event: CreatedEvent,
+  blockIndex: number,
+  hidden = false,
+) {
+  await api(
+    context,
+    'POST',
+    `/api/v1/admin/cycles/${cycleId}/events/${event.eventId}/event-time-blocks/${event.blockIds[blockIndex]}/cancel`,
+    { confirmation: 'cancelar', hidden },
+  );
+}
+
+export interface Template {
+  id: string;
+  name: string;
+}
+
+export async function listTemplates(context: StepContext) {
+  const { templates } = await api<{ templates: Template[] }>(
+    context,
+    'GET',
+    '/api/v1/admin/event-templates',
+  );
+  return templates;
+}
+
+export async function templateId(context: StepContext, name: string) {
+  const found = (await listTemplates(context)).find((t) => t.name === name);
+  if (!found) throw new Error(`no template "${name}"`);
+  return found.id;
+}
+
+export async function deleteAllTemplates(context: StepContext) {
+  for (const { id } of await listTemplates(context)) {
+    await api(context, 'DELETE', `/api/v1/admin/event-templates/${id}`);
+  }
+}
+
+export async function createTemplate(
+  context: StepContext,
+  input: {
+    name: string;
+    weekdays: number[];
+    blocks: { label: string; startTime: string; endTime: string }[];
+    precedences?: { otherTemplateId: string; answer: string }[];
+  },
+): Promise<string> {
+  const created = await api<{ id: string }>(
+    context,
+    'POST',
+    '/api/v1/admin/event-templates',
+    {
+      name: input.name,
+      recurrence: { kind: 'weekly', weekdays: input.weekdays },
+      blocks: input.blocks,
+      precedences: input.precedences,
+    },
+  );
+  return created.id;
+}
+
+export async function applyTemplates(
+  context: StepContext,
+  cycleId: string,
+  templateIds: string[],
+) {
+  await api(
+    context,
+    'POST',
+    `/api/v1/admin/cycles/${cycleId}/apply-templates`,
+    {
+      templateIds,
+    },
+  );
+}
+
+/**
+ * The fixtures most planning journeys share. A Draft Cycle "Planejamento"
+ * from 15 to 40 days ahead, before the seeded upcoming Cycle, and a Sent
+ * Cycle "Ciclo atual" from today to 13 days ahead.
+ */
+export const DRAFT = {
+  name: 'Planejamento',
+  startDate: day(15),
+  endDate: day(40),
+};
+export const CURRENT = {
+  name: 'Ciclo atual',
+  startDate: TODAY,
+  endDate: day(13),
+};
+
+/** Two Draft Events: one with one block, one with two. */
+export async function draftWithEvents(context: StepContext) {
+  const cycleId = await createCycle(context, DRAFT);
+  const retiro = await addEvent(context, cycleId, {
+    title: 'Retiro de jovens',
+    start: at(day(17), '19:00'),
+    end: at(day(17), '22:00'),
+    blocks: [
+      {
+        label: 'Louvor',
+        start: at(day(17), '19:00'),
+        end: at(day(17), '20:00'),
+      },
+      {
+        label: 'Palavra',
+        start: at(day(17), '20:00'),
+        end: at(day(17), '22:00'),
+      },
+    ],
+  });
+  const vigilia = await addEvent(context, cycleId, {
+    title: 'Vigília',
+    start: at(day(20), '20:00'),
+    end: at(day(20), '23:00'),
+  });
+  return { cycleId, retiro, vigilia };
+}
+
+/**
+ * A Sent "Ciclo atual": "Conferência" in two days (two blocks, not started)
+ * and "Encontro de casais" in five days, then, added after sending,
+ * "Dia de oração" running now (a block that started and one tomorrow).
+ */
+export async function sentWithEvents(context: StepContext) {
+  const cycleId = await createCycle(context, CURRENT);
+  const conferencia = await addEvent(context, cycleId, {
+    title: 'Conferência',
+    start: at(day(2), '19:00'),
+    end: at(day(2), '22:00'),
+    blocks: [
+      {
+        label: 'Abertura',
+        start: at(day(2), '19:00'),
+        end: at(day(2), '20:00'),
+      },
+      {
+        label: 'Plenária',
+        start: at(day(2), '20:00'),
+        end: at(day(2), '22:00'),
+      },
+    ],
+  });
+  const casais = await addEvent(context, cycleId, {
+    title: 'Encontro de casais',
+    start: at(day(5), '19:00'),
+    end: at(day(5), '21:00'),
+  });
+  await sendCycle(context, cycleId);
+  const oracao = await addEvent(context, cycleId, {
+    title: 'Dia de oração',
+    start: at(TODAY, '00:00'),
+    end: at(day(1), '23:00'),
+    blocks: [
+      { label: 'Vigília', start: at(TODAY, '00:00'), end: at(TODAY, '23:59') },
+      { label: 'Manhã', start: at(day(1), '08:00'), end: at(day(1), '12:00') },
+    ],
+  });
+  return { cycleId, conferencia, casais, oracao };
+}
+
+/** A setup step that stores a value per side. */
+export function setup<T>(
+  name: string,
+  store: ReturnType<typeof perSide<T>>,
+  build: (context: StepContext) => Promise<T>,
+): Step {
+  return act(name, async (context) => {
+    store.set(context.side, await build(context));
+  });
+}
+
+export function openCycle(name: string, cycleOf: (side: Side) => string) {
+  return act(name, async (context) => {
+    await context.open(`/app/cycles/${cycleOf(context.side)}`);
+    await context.page.getByTestId('selected-cycle-name').waitFor();
+  });
+}
+
+/**
+ * Waits for the toast a step raises (it may come a moment after the screen)
+ * and until every toast is gone, so the capture never catches one fading.
+ */
+export function toastsGone(name = 'the toasts close') {
+  return wait(name, async ({ page }) => {
+    const toast = page.locator('[data-sonner-toast]').first();
+    await toast.waitFor({ timeout: 3_000 }).catch(() => {});
+    await toast.waitFor({ state: 'detached', timeout: 30_000 });
+  });
+}
+
+export async function shown(page: Page, text: string | RegExp) {
+  await page.getByText(text).first().waitFor();
+}
+
+const WEEKDAYS = [
+  'domingo',
+  'segunda-feira',
+  'terça-feira',
+  'quarta-feira',
+  'quinta-feira',
+  'sexta-feira',
+  'sábado',
+];
+const MONTHS = [
+  'janeiro',
+  'fevereiro',
+  'março',
+  'abril',
+  'maio',
+  'junho',
+  'julho',
+  'agosto',
+  'setembro',
+  'outubro',
+  'novembro',
+  'dezembro',
+];
+
+/** Drives the Calendar+Popover date picker as a person would. */
+export async function pickDate(page: Page, trigger: Locator, date: string) {
+  const [year, month, dayOfMonth] = date.split('-').map(Number) as [
+    number,
+    number,
+    number,
+  ];
+  const weekday =
+    WEEKDAYS[weekdayIndex({ day: parseCalendarDay({ value: date }) })];
+  const label = `${weekday}, ${dayOfMonth} de ${MONTHS[month - 1]} de ${year}`;
+  await trigger.click();
+  const popover = page.locator('[data-slot="popover-content"]');
+  await popover
+    .getByRole('combobox', { name: 'Choose the Month' })
+    .selectOption({ value: String(month - 1) });
+  await popover
+    .getByRole('combobox', { name: 'Choose the Year' })
+    .selectOption({ label: String(year) });
+  await popover.getByRole('button', { name: new RegExp(`${label}$`) }).click();
+  await popover.waitFor({ state: 'detached' });
+}
+
+/** Types `HH:mm` into the segmented time field, then closes its quick picks. */
+export async function typeTime(field: Locator, time: string) {
+  const [hours, minutes] = time.split(':');
+  await field.getByRole('spinbutton').first().click();
+  await field.page().keyboard.type(hours ?? '');
+  await field.page().keyboard.type(minutes ?? '');
+  await field.page().keyboard.press('Escape');
+}
+
+/** Opens a row's ⋯ menu ("Ações de {name}") and waits for its items. */
+export async function openRowMenu(page: Page, name: string) {
+  await page
+    .getByRole('button', { name: `Ações de ${name}`, exact: true })
+    .first()
+    .click();
+  await page.getByRole('menu').waitFor();
+}
+
+/** Expands an Event's row in the desktop review. */
+export async function expandEvent(page: Page, title: string) {
+  await page.getByRole('button', { name: `Expandir ${title}` }).click();
+  await page.getByRole('button', { name: `Recolher ${title}` }).waitFor();
+}
+
+const REPO = path.join(import.meta.dir, '..', '..', '..');
+
+/**
+ * Signs in on the sign-in page with a seeded User's e-mail, as a person would
+ * (e.g. Priscila, the admin of Igreja Colheita, whose Church plans nothing).
+ */
+export async function signInWithForm(page: Page, email: string) {
+  await page.getByLabel('E-mail').fill(email);
+  await page.getByLabel('Senha', { exact: true }).fill(seedPassword(REPO));
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await page.waitForURL((url) => url.pathname !== '/login');
+}
+
+export const COLHEITA_ADMIN = 'priscila.almeida@igreja-colheita.test';
+
+/** Opens the New/Edit Cycle dialog's date fields and fills them. */
+export async function fillCycleForm(
+  page: Page,
+  input: { name?: string; startDate?: string; endDate?: string },
+) {
+  const dialog = page.getByRole('dialog');
+  if (input.name !== undefined) {
+    await dialog.getByTestId('cycle-name-input').fill(input.name);
+  }
+  if (input.startDate) {
+    await pickDate(
+      page,
+      dialog.getByTestId('cycle-start-date-input'),
+      input.startDate,
+    );
+  }
+  if (input.endDate) {
+    await pickDate(
+      page,
+      dialog.getByTestId('cycle-end-date-input'),
+      input.endDate,
+    );
+  }
+}

@@ -31,6 +31,10 @@ export default defineJourney({
         .getByRole('button', { name: 'Adicionar', exact: true })
         .click();
       await dialog.waitFor({ state: 'detached' });
+      // The undo toast counts down the seconds: wait until it is gone.
+      const undo = page.getByText('Natália Viana agora faz parte de Recepção');
+      await undo.first().waitFor();
+      await undo.first().waitFor({ state: 'detached', timeout: 60_000 });
     }),
     signInAs('ministry-admin'),
     openPeople('open Pessoas as Natália'),

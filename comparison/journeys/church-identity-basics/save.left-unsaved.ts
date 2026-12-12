@@ -9,6 +9,10 @@ export default defineJourney({
     fillField('Nome da igreja', 'Igreja Semente Viva'),
     act('open Ministérios from the menu', async ({ page }) => {
       await page.getByRole('link', { name: 'Ministérios' }).click();
+      await page.getByText('Sair sem salvar?').waitFor();
+    }),
+    act('press Descartar e sair', async ({ page }) => {
+      await page.getByRole('button', { name: 'Descartar e sair' }).click();
       await page.waitForURL((url) => url.pathname === '/app/ministries');
     }),
     act('come back with the browser’s back', async ({ page }) => {

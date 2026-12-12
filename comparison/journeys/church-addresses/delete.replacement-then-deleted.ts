@@ -2,7 +2,7 @@ import {
   deleteAddress,
   inUseDialog,
   openIdentity,
-  saveRefused,
+  saveChanges,
 } from '../_shared/identity';
 import { act, defineJourney } from '@/journey';
 
@@ -23,10 +23,18 @@ export default defineJourney({
         .click();
       await dialog.waitFor({ state: 'detached' });
     }),
-    act('delete Célula na casa do Marcos', ({ page }) =>
-      deleteAddress(page, 'Célula na casa do Marcos'),
-    ),
-    saveRefused(),
-    saveRefused('save again'),
+    // Célula now holds Salão anexo's uses, so deleting it asks for a replacement too.
+    act('delete Célula na casa do Marcos', async ({ page }) => {
+      await deleteAddress(page, 'Célula na casa do Marcos');
+      await inUseDialog(page, 'Célula na casa do Marcos').waitFor();
+    }),
+    act('press Excluir e substituir', async ({ page }) => {
+      const dialog = inUseDialog(page, 'Célula na casa do Marcos');
+      await dialog
+        .getByRole('button', { name: 'Excluir e substituir' })
+        .click();
+      await dialog.waitFor({ state: 'detached' });
+    }),
+    saveChanges(),
   ],
 });

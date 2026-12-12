@@ -1,5 +1,10 @@
-import { fillInviteStep, openInvitations, sendInvite } from '../_shared/people';
-import { defineJourney } from '@/journey';
+import {
+  awayFromMinuteTurn,
+  fillInviteStep,
+  openInvitations,
+  sendInvite,
+} from '../_shared/people';
+import { defineJourney, wait } from '@/journey';
 
 /** Leaf `invite-to-church.ministry.add-instead.volunteers-elsewhere`: Vitória volunteers in Igreja Colheita. */
 export default defineJourney({
@@ -11,6 +16,8 @@ export default defineJourney({
       ministry: 'Kids',
       roles: ['Auxiliar'],
     }),
-    sendInvite(/Adicione-a ao ministério em vez de convidá-la/),
+    // The new row's expiry shows to the minute.
+    wait('the clock is clear of the minute turn', () => awayFromMinuteTurn()),
+    sendInvite('Convite enviado para vitoria.ribeiro@igreja-colheita.test'),
   ],
 });

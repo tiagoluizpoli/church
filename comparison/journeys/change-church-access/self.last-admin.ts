@@ -1,5 +1,5 @@
 import { openAccessOf, openPeople, removeAdmin } from '../_shared/people';
-import { act, defineJourney } from '@/journey';
+import { act, defineJourney, wait } from '@/journey';
 
 /** Leaf `change-church-access.self.last-admin`: the only Administrador cannot step down. */
 export default defineJourney({
@@ -15,17 +15,9 @@ export default defineJourney({
       await open('/app/people');
       await openAccessOf(page, 'Helena Duarte');
     }),
-    act('remove her own Administrador access', async ({ page }) => {
-      await page.getByRole('button', { name: 'Remover Administrador' }).click();
-      await page
-        .getByRole('alertdialog')
-        .getByRole('button', { name: 'Remover Administrador' })
-        .click();
-      const refused = page
-        .getByText(/^A Igreja precisa de pelo menos um Administrador/)
-        .first();
-      await refused.waitFor();
-      await refused.hover();
-    }),
+    // Remover Administrador is disabled for the only one, with the reason beside it.
+    wait('the only-Administrador reason shows', ({ page }) =>
+      page.getByText(/^O único Administrador desta Igreja\./).waitFor(),
+    ),
   ],
 });

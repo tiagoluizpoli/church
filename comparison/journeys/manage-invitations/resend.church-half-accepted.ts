@@ -1,7 +1,7 @@
-import { invite, openInvitations } from '../_shared/people';
+import { awayFromMinuteTurn, invite, openInvitations } from '../_shared/people';
 import { signInByForm } from '../_shared/sign-in';
 import type { Side } from '@/baseline';
-import { act, defineJourney, signInAs } from '@/journey';
+import { act, defineJourney, signInAs, wait } from '@/journey';
 
 const TULIO = 'tulio.moreira@igreja-colheita.test';
 /** Each side creates its own invitation id. */
@@ -16,6 +16,8 @@ export default defineJourney({
   steps: [
     // Setup: invite Túlio to Kids and keep the invitation's id.
     openInvitations(),
+    // Túlio's row shows its expiry to the minute.
+    wait('the clock is clear of the minute turn', () => awayFromMinuteTurn()),
     act('invite Túlio to Kids', async ({ page, side }) => {
       await invite(page, {
         email: TULIO,

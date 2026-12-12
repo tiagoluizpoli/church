@@ -131,3 +131,18 @@ export async function removeAdmin(page: Page, toast: string | RegExp) {
   await shown.waitFor();
   await shown.waitFor({ state: 'detached' });
 }
+
+/**
+ * Convites filtered to one Ministry. Two Ministry invitations of one address tie on
+ * expiry and then order by their ids, random per side: one Ministry shows one of them.
+ */
+export async function invitationsOfMinistry(
+  page: Page,
+  open: (path: string) => Promise<void>,
+  ministry: string,
+) {
+  await open('/app/people/invitations');
+  await page.getByRole('combobox', { name: 'Ministério' }).click();
+  await page.getByRole('option', { name: ministry, exact: true }).click();
+  await page.waitForURL((url) => url.search.includes('ministry'));
+}

@@ -1,17 +1,25 @@
-import { fillInviteStep, openInvitations, sendInvite } from '../_shared/people';
-import { defineJourney, navigate } from '@/journey';
+import {
+  fillInviteStep,
+  invitationsOfMinistry,
+  sendInvite,
+} from '../_shared/people';
+import { act, defineJourney } from '@/journey';
 
 /** Leaf `invite-to-church.ministry.joins-pending-offer`: Bruna’s waiting offer takes a Recepção invitation too. */
 export default defineJourney({
   persona: 'church-owner',
   steps: [
-    openInvitations(),
+    act('open Convites for Kids', ({ open, page }) =>
+      invitationsOfMinistry(page, open, 'Kids'),
+    ),
     fillInviteStep('fill the invitation', {
       email: 'bruna.campos@convidados.test',
       ministry: 'Recepção',
       roles: ['Recepcionista'],
     }),
     sendInvite(/^Convite enviado para/),
-    navigate('/app/people/invitations', 'look at Convites again'),
+    act('look at Convites for Recepção', ({ open, page }) =>
+      invitationsOfMinistry(page, open, 'Recepção'),
+    ),
   ],
 });

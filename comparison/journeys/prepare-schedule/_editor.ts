@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
 import {
   openSchedule,
-  restoreRandomUuid,
   schedulePath,
   sendCurrentCycle,
   toastGone,
@@ -16,7 +15,6 @@ export function openDecember(persona = 'leader', ministry = 'Kids'): Step[] {
       await context.signIn(persona);
     }),
     act(`open ${ministry} Dezembro 2026`, async (context) => {
-      await restoreRandomUuid(context.page);
       await openSchedule(context, { ministry, cycle: 'Dezembro 2026' });
     }),
   ];
@@ -25,7 +23,6 @@ export function openDecember(persona = 'leader', ministry = 'Kids'): Step[] {
 /** Opens a Schedule's Horários as the journey's persona. */
 export function openHorarios(ministry: string, cycle: string): Step {
   return act(`open ${ministry} ${cycle}`, async (context) => {
-    await restoreRandomUuid(context.page);
     await openSchedule(context, { ministry, cycle });
   });
 }

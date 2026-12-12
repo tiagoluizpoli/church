@@ -1,5 +1,16 @@
+import { createHash } from 'node:crypto';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs';
 import { createRequire } from 'node:module';
+import { homedir } from 'node:os';
+import path from 'node:path';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
+import { ROOT } from '@/baseline';
 import { RENDER_TIME_ZONE, type Viewport } from '@/unit';
 
 /**
@@ -74,7 +85,7 @@ export async function newSideContext(
   viewport: Viewport,
 ): Promise<BrowserContext> {
   const { width, height, isMobile } = VIEWPORTS[viewport];
-  return browser.newContext({
+  const context = await browser.newContext({
     viewport: { width, height },
     deviceScaleFactor: 1,
     isMobile,
@@ -85,6 +96,70 @@ export async function newSideContext(
     colorScheme: 'light',
     serviceWorkers: 'block',
   });
+  await context.route(GOOGLE_FONTS, async (route) => {
+    const font = await fontResponse({
+      url: route.request().url(),
+      // With the browser's own headers: Google picks the font format by user agent.
+      get: async () => {
+        const response = await route.fetch();
+        return {
+          ok: response.ok(),
+          contentType: response.headers()['content-type'] ?? 'text/css',
+          body: await response.body(),
+        };
+      },
+    });
+    await route.fulfill({
+      status: 200,
+      contentType: font.contentType,
+      headers: { 'access-control-allow-origin': '*' },
+      body: font.body,
+    });
+  });
+  return context;
+}
+
+/** The app's web fonts come from Google; the internet is not part of the comparison. */
+export const GOOGLE_FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
+
+/**
+ * A Google Fonts response from the machine's cache, fetched (with retries) the
+ * first time: a stylesheet that failed or came late once left a whole side in
+ * the fallback font. Both sides and every run get the same bytes.
+ */
+export interface FontFetch {
+  ok: boolean;
+  contentType: string;
+  body: Buffer;
+}
+
+export async function fontResponse(input: {
+  url: string;
+  get: () => Promise<FontFetch>;
+  cache?: string;
+}): Promise<{ contentType: string; body: Buffer }> {
+  const cache = input.cache ?? path.join(homedir(), ROOT, 'fonts');
+  const file = path.join(
+    cache,
+    createHash('sha256').update(input.url).digest('hex'),
+  );
+  if (!existsSync(file)) {
+    let fetched: FontFetch | undefined;
+    for (let attempt = 1; attempt <= 3 && !fetched?.ok; attempt += 1) {
+      fetched = await input.get().catch(() => undefined);
+    }
+    if (!fetched?.ok) throw new Error(`font fetch failed: ${input.url}`);
+    mkdirSync(cache, { recursive: true });
+    // Written aside, then renamed: a parallel unit never reads half a file.
+    const aside = `${file}.${process.pid}`;
+    writeFileSync(`${file}.type`, fetched.contentType);
+    writeFileSync(aside, fetched.body);
+    renameSync(aside, file);
+  }
+  return {
+    contentType: readFileSync(`${file}.type`, 'utf8'),
+    body: readFileSync(file),
+  };
 }
 
 export interface SignInInput {

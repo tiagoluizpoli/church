@@ -37,7 +37,7 @@ workspace's dependencies installed but no database or running app.
 ## Spreading a run (#1562)
 
 `src/distribute.ts` `distributeRun` replaces `run.ts`'s local unit loop. It prepares this
-PC first (so each side's template database is seeded once), then `src/queue.ts` hands
+PC first (each machine seeds its own side templates on its own Postgres), then `src/queue.ts` hands
 units to the machines in `src/hosts.ts` over ssh (plain scripts in a login shell; the
 laptop in `zsh -lic`) and copies each unit's results back to
 `~/.cache/church-comparison/runs/<run>/units/<id>`, the same path on every machine.
@@ -57,7 +57,7 @@ laptop in `zsh -lic`) and copies each unit's results back to
   and 80% memory, the laptop and homelab below 80%. Each machine has `slots` (most
   units at once); the homelab has one, and takes none while a `validate` gate or a
   `modules` deploy runs there (`pgrep -f`). At most 4 journeys (`journeyLimit`) run
-  against the shared Postgres at once, across all machines.
+  at once across all machines (it guarded the shared Postgres, which journeys no longer use).
 - A machine that can't be reached or prepared is dropped for the run, and its unit
   goes back to the queue, so a run completes on the PC alone.
 - Each machine keeps one baseline worktree at `~/.cache/church-comparison/baseline`,
@@ -80,14 +80,18 @@ laptop in `zsh -lic`) and copies each unit's results back to
   pid is gone is taken over. A side's prepare removes another run's branch worktree only
   when that machine's `harness.lock` no longer names its run.
 - `src/databases.ts` owns every harness database: `comparison_<run>_<side>_<template|screens|journey_N>`
-  on the shared Postgres. A side seeds into its template; the screens lane serves a
-  copy (`CREATE DATABASE … TEMPLATE` refuses a template with open sessions) and each
-  journey gets its own copy. The run's databases are dropped when it ends, fails or is
-  interrupted.
+  on a throwaway Postgres on the machine running them (`ensureLocalServer`: Docker
+  container `church-comparison-postgres`, `postgres:18-alpine` on `127.0.0.1:55432`,
+  no fsync, gone when it stops; started by prepare when absent), never on the homelab's
+  shared Postgres. A side's `db:reseed:dev` fills its development database there (its
+  `DATABASE_URL` pointed at the loopback copy), which becomes the run's template; the
+  screens lane serves a copy (`CREATE DATABASE … TEMPLATE` refuses a template with open
+  sessions) and each journey slot of the warm pool its own copy. Each machine drops the
+  run's databases when it ends, fails or is interrupted (`releaseScript`).
 
 ```sh
-bun comparison/src/databases.ts --prove  # one template copy on the shared Postgres, then cleanup
-bun comparison/src/databases.ts --sweep  # drop every comparison_ database (after a killed run)
+bun comparison/src/databases.ts --prove  # one template copy on this machine's Postgres, then cleanup
+bun comparison/src/databases.ts --sweep  # drop every comparison_ database here (after a killed run)
 ```
 
 ## Screens lane (#1561)
@@ -189,16 +193,28 @@ bun comparison/src/coverage.ts [--strict]                                     # 
 
 ### How it works
 
-- **Runner** (`src/run-journey.ts`, through `run-unit.ts --lane journey`): each side gets a
-  fresh copy of its run's template database (`comparison_<run>_<side>_journey_<n>`,
-  `src/databases.ts`) and its own API server, started from the side's worktree on a free
-  port of the side's API host (`startServer` in `src/prepare-side.ts`). The browser still
+- **Warm pool** (`src/pool.ts`): per machine and run, one browser (`launchServer`, which
+  each journey connects to) and per side up to `slots` (`src/hosts.ts`, passed as
+  `--pool-size`) API servers, started from the side's worktree on a free port of the
+  side's API host (`startServer` in `src/prepare-side.ts`) and kept across journeys. A
+  journey claims a free slot (`slot-<n>.claim`, freed when its process ends, also when
+  killed); before it starts, the slot's database (`comparison_<run>_<side>_journey_<n>`)
+  is dropped and copied again from the side's template, so it starts on clean data. The
+  server keeps running: its connection pool drops the connections the reset ended and
+  opens new ones. The run's release stops the pool and drops its databases
+  (`pool.ts --release <run>`).
+- **Proof run**: when the branch is the baseline's commit (`--ref modules-baseline`), only
+  the baseline side is prepared and its side.json plays both (`proofRun` in
+  `src/distribute.ts`): each journey runs twice on it, on two servers and two fresh
+  databases, and the captures are compared, which proves the journey repeats itself.
+  Two commits run as before.
+- **Runner** (`src/run-journey.ts`, through `run-unit.ts --lane journey`): each side plays
+  on its pool slot. The browser still
   calls the side's usual API origin; Playwright sends those requests on to the journey's
   port, so origins, cookies and pages are the screens lane's. The persona signs in over
   the API. Steps run in lockstep, each on both sides, then both screens are captured
   (`captureSettled` in `src/capture.ts`) and compared with the screens lane's comparator.
-  A step that throws stops the journey. Servers and databases go when the unit ends, also
-  on SIGTERM; the run's cleanup drops any left.
+  A step that throws stops the journey.
 - **Report**: each differing or failing step is listed with its baseline, branch and diff
   images, in report.md and in the PR comment. `journey:<leaf id>` log keys explain a
   journey's steps (`*` matches any part, as in `journey:browse-people.*`). A step that

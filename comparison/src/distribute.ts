@@ -3,7 +3,6 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { HARNESSES, harnessPath, runPath } from '@/baseline';
 import { parseProbe, probeScript } from '@/capacity';
-import { dropRunDatabases } from '@/databases';
 import { HOSTS, type HostConfig } from '@/hosts';
 import { HostOffline, type QueueHost, runQueue, type Unit } from '@/queue';
 
@@ -147,7 +146,8 @@ mkdir -p "$(dirname ${HARNESS_LOCK})" && echo "run=${run} since=$(date -Iseconds
 }
 
 /** Ends the run's prepare and units still running here, stops the sides it
- * served, then drops the run's lock (never another run's). */
+ * served and its warm pool, drops its databases on this machine, then drops
+ * the run's lock (never another run's). */
 export function releaseScript({
   host,
   plan,
@@ -169,12 +169,20 @@ export function releaseScript({
     ...own.map((pattern) => `pkill -f -- '${pattern}' || true`),
     stop('branch'),
     stop('baseline'),
+    `[ -d "$HOME/${out}" ] && (cd ${harnessDir({ host, plan })} && bun comparison/src/pool.ts --release ${plan.run}) || true`,
     `if grep -q '^run=${plan.run} ' ${HARNESS_LOCK} 2>/dev/null; then rm -f ${HARNESS_LOCK}; fi`,
   ].join('\n');
 }
 
+/** Baseline and branch at one commit: the run proves the harness repeats
+ * itself, so one side is prepared and plays both (#1564). */
+export function proofRun({ plan }: { plan: RunPlan }) {
+  return plan.baselineRef === plan.branchRef;
+}
+
 /**
- * Puts the harness at the run's commit and prepares both sides there.
+ * Puts the harness at the run's commit and prepares both sides there (in a
+ * proof run, the baseline alone, whose side.json also stands for the branch).
  * The side preparation is #1561's `prepare-side.ts`; `--run` lets it name
  * its template and screens databases with `databaseName` (seam addition).
  */
@@ -204,7 +212,9 @@ export function prepareScript({
     ...(host.ssh ? copy : [`cd ${harnessDir({ host, plan })}`]),
     `mkdir -p "$HOME/${out}/units"`,
     side('baseline', plan.baselineRef),
-    side('branch', plan.branchRef),
+    proofRun({ plan })
+      ? `mkdir -p "$HOME/${out}/branch" && cp "$HOME/${out}/baseline/side.json" "$HOME/${out}/branch/side.json"`
+      : side('branch', plan.branchRef),
   ].join('\n');
 }
 
@@ -219,7 +229,12 @@ export function unitScript({
 }) {
   const out = runPath({ run: plan.run });
   const touch = host.ssh ? `touch ${LAST_USED} && ` : '';
-  return `cd ${harnessDir({ host, plan })} && ${touch}bun comparison/src/run-unit.ts ${unit.args.map(shellQuote).join(' ')} \
+  // A journey's warm pool holds as many slots as the machine runs units.
+  const args =
+    unit.kind === 'journey'
+      ? [...unit.args, '--pool-size', String(host.slots)]
+      : unit.args;
+  return `cd ${harnessDir({ host, plan })} && ${touch}bun comparison/src/run-unit.ts ${args.map(shellQuote).join(' ')} \
 --baseline "$HOME/${out}/baseline/side.json" --branch "$HOME/${out}/branch/side.json" \
 --out "$HOME/${out}/units/${unit.id}"`;
 }
@@ -274,7 +289,6 @@ export interface DistributeInput {
    * prepared (the journeys lane reads the branch's worktree to choose).
    */
   units: Unit[] | (() => Promise<Unit[]>);
-  serverUrl: string;
   hosts?: HostConfig[];
   journeyLimit?: number;
   log?: (line: string) => void;
@@ -283,22 +297,20 @@ export interface DistributeInput {
 /**
  * The queue `run.ts` calls in place of its local unit loop. The first host
  * (this PC) is prepared before the queue starts, so its side templates are
- * seeded once before other hosts serve copies of them. The run's databases
- * are dropped afterwards, also when it fails or is interrupted.
+ * ready before the queue plans its units. Every host's sides, pool and
+ * databases are released afterwards, also when it fails or is interrupted.
  */
 export async function distributeRun(input: DistributeInput) {
   const [local, ...remote] = (input.hosts ?? HOSTS).map((host) =>
     sshHost({ host, plan: input.plan }),
   );
   if (!local) throw new Error('no hosts');
-  // Servers stop (and locks go) before their databases are dropped.
   const cleanup = async () => {
     await Promise.allSettled(
       (input.hosts ?? HOSTS).map((host) =>
         exec({ host, script: releaseScript({ host, plan: input.plan }) }),
       ),
     );
-    await dropRunDatabases({ serverUrl: input.serverUrl, run: input.plan.run });
   };
   return withCleanup({
     cleanup,

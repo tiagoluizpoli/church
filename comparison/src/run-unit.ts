@@ -11,7 +11,7 @@ import {
   newSideContext,
   signIn,
 } from '@/capture';
-import { databaseUrl, sharedServerUrl } from '@/databases';
+import { databaseUrl, LOCAL_SERVER_URL } from '@/databases';
 import { type Entities, fillRoute, resolveEntities } from '@/params';
 import {
   type PlannedRoute,
@@ -40,7 +40,8 @@ import type { RouteResult, ScreensUnit, Viewport } from '@/unit';
  * On the journeys lane: one harness journey (`src/run-journey.ts`).
  *
  *   bun comparison/src/run-unit.ts --lane journey --journey <leaf id>
- *     --index <n> --baseline <side.json> --branch <side.json> --out <dir> [--keep]
+ *     --baseline <side.json> --branch <side.json> --out <dir>
+ *     [--pool-size <n>] [--keep]
  *
  * The behaviour log and both route trees default to the sides' worktrees.
  * Writes `<out>/unit.json`; PNGs only for routes that differ (all with --keep).
@@ -210,7 +211,7 @@ export async function runUnit(input: RunUnitInput): Promise<ScreensUnit> {
   if (persona.kind === 'pending') throw new Error(persona.reason);
   const sql = new SQL({
     url: databaseUrl({
-      serverUrl: sharedServerUrl(),
+      serverUrl: LOCAL_SERVER_URL,
       database: input.baseline.database,
     }),
     max: 1,
@@ -271,23 +272,23 @@ export async function runUnit(input: RunUnitInput): Promise<ScreensUnit> {
 async function journeyMain(
   values: Record<string, string | boolean | undefined>,
 ) {
-  const index = Number(values.index);
+  const poolSize = Number(values['pool-size'] ?? 1);
   if (
     typeof values.journey !== 'string' ||
-    !Number.isInteger(index) ||
-    index < 1 ||
+    !Number.isInteger(poolSize) ||
+    poolSize < 1 ||
     typeof values.baseline !== 'string' ||
     typeof values.branch !== 'string' ||
     typeof values.out !== 'string'
   ) {
     console.error(
-      'usage: run-unit.ts --lane journey --journey <leaf id> --index <n> --baseline <side.json> --branch <side.json> --out <dir> [--keep]',
+      'usage: run-unit.ts --lane journey --journey <leaf id> --baseline <side.json> --branch <side.json> --out <dir> [--pool-size <n>] [--keep]',
     );
     process.exit(2);
   }
   const unit = await runJourney({
     id: values.journey,
-    index,
+    poolSize,
     baseline: readSide(values.baseline),
     branch: readSide(values.branch),
     out: path.resolve(values.out),
@@ -306,7 +307,7 @@ if (import.meta.main) {
       persona: { type: 'string' },
       viewport: { type: 'string' },
       journey: { type: 'string' },
-      index: { type: 'string' },
+      'pool-size': { type: 'string' },
       baseline: { type: 'string' },
       branch: { type: 'string' },
       out: { type: 'string' },

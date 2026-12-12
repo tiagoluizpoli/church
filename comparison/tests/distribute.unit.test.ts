@@ -15,6 +15,7 @@ import {
   hostCommand,
   lockScript,
   prepareScript,
+  proofRun,
   pruneHarnessesScript,
   type RunPlan,
   releaseScript,
@@ -114,13 +115,57 @@ describe('harness copy', () => {
     expect(existsSync(busy)).toBe(true);
     expect(existsSync(path.join(copies, 'old'))).toBe(false);
     running.kill();
-  });
+    // It reads every process's cwd: seconds on a busy machine.
+  }, 30_000);
 
   test('prune tolerates no copies yet', async () => {
     const home = mkdtempSync(path.join(tmpdir(), 'harness-prune-'));
     await inHome(
       home,
       `set -e\n${pruneHarnessesScript({ keep: 'h', clone: home })}`,
+    );
+  });
+});
+
+describe('proof run', () => {
+  test('one commit on both sides prepares the baseline alone, which plays both', () => {
+    const proof = { ...plan, branchRef: plan.baselineRef };
+    expect(proofRun({ plan: proof })).toBe(true);
+    const script = prepareScript({ host: pc, plan: proof });
+    expect(script).not.toContain('--side branch');
+    expect(script).toContain(
+      'cp "$HOME/.cache/church-comparison/runs/ab12cd34/baseline/side.json" "$HOME/.cache/church-comparison/runs/ab12cd34/branch/side.json"',
+    );
+  });
+
+  test('two commits prepare both sides', () => {
+    expect(proofRun({ plan })).toBe(false);
+    const script = prepareScript({ host: pc, plan });
+    expect(script).toContain('--side baseline --ref b');
+    expect(script).toContain('--side branch --ref r');
+  });
+});
+
+describe('warm pool', () => {
+  test('a journey unit sizes the pool from the machine slots', () => {
+    const host = { ...laptop, slots: 4 };
+    const journey = {
+      id: 'j',
+      kind: 'journey' as const,
+      args: ['--lane', 'journey', '--journey', 'a.b'],
+    };
+    expect(unitScript({ host, plan, unit: journey })).toContain(
+      "'--journey' 'a.b' '--pool-size' '4'",
+    );
+    const screens = { id: 's', kind: 'screens' as const, args: [] };
+    expect(unitScript({ host, plan, unit: screens })).not.toContain(
+      'pool-size',
+    );
+  });
+
+  test('release stops the run pool and drops its databases where it ran', () => {
+    expect(releaseScript({ host: pc, plan })).toContain(
+      '[ -d "$HOME/.cache/church-comparison/runs/ab12cd34" ] && (cd \'/work/my tree\' && bun comparison/src/pool.ts --release ab12cd34) || true',
     );
   });
 });

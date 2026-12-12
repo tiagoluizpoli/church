@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Page } from '@playwright/test';
-import type { StepContext } from '@/journey';
+import type { ApiInit, StepContext } from '@/journey';
 import { screensPersonas, seedPassword } from '@/screens-personas';
 
 /**
@@ -12,6 +12,25 @@ import { screensPersonas, seedPassword } from '@/screens-personas';
  */
 
 type Ctx = Pick<StepContext, 'query' | 'api'>;
+type ApiMethod = NonNullable<ApiInit['method']>;
+
+/** `ctx.api` that throws unless the answer is 2xx; returns its JSON. */
+export async function callApi(
+  ctx: Pick<StepContext, 'api'>,
+  input: { method: ApiMethod; path: string; body?: unknown },
+): Promise<Record<string, unknown>> {
+  const response = await ctx.api(input.path, {
+    method: input.method,
+    data: input.body,
+  });
+  const text = await response.text();
+  if (!response.ok()) {
+    throw new Error(
+      `${input.method} ${input.path}: ${response.status()} ${text.slice(0, 300)}`,
+    );
+  }
+  return text ? JSON.parse(text) : {};
+}
 
 async function one(ctx: Ctx, text: string, values: unknown[] = []) {
   const [row] = await ctx.query(text, values);
@@ -129,25 +148,28 @@ export async function sentCycle(
             to_char(f + interval '1 month' - interval '1 day', 'YYYY-MM-DD') as "endDate"
      from (select ${first} as f) as month`,
   );
-  const cycle = await ctx.api({
+  const cycle = await callApi(ctx, {
     method: 'POST',
     path: '/api/v1/admin/cycles',
     body: { name: 'Ciclo da jornada', ...range },
   });
   const id = cycle.id as string;
   if (input.templates ?? true) {
-    const { templates } = (await ctx.api({
+    const { templates } = (await callApi(ctx, {
       method: 'GET',
       path: '/api/v1/admin/event-templates',
     })) as { templates: { id: string }[] };
-    await ctx.api({
+    await callApi(ctx, {
       method: 'POST',
       path: `/api/v1/admin/cycles/${id}/apply-templates`,
       body: { templateIds: templates.map((template) => template.id) },
     });
   }
   if (input.send ?? true) {
-    await ctx.api({ method: 'POST', path: `/api/v1/admin/cycles/${id}/send` });
+    await callApi(ctx, {
+      method: 'POST',
+      path: `/api/v1/admin/cycles/${id}/send`,
+    });
   }
 }
 
@@ -156,7 +178,7 @@ export async function askAvailability(
   ctx: Ctx,
   input: { cycle: BoardInput['cycle']; ministry?: string },
 ) {
-  await ctx.api({
+  await callApi(ctx, {
     method: 'POST',
     path: `/api/v1/prepare/cycles/${await idOf(ctx, input.cycle)}/ask-availability`,
     body: { ministryId: await ministryId(ctx, input.ministry) },
@@ -170,7 +192,7 @@ export async function applySuggestion(
 ) {
   const ministry = await ministryId(ctx, input.ministry);
   const path = `/api/v1/assign/cycles/${await idOf(ctx, input.cycle)}/assignment-proposal`;
-  const proposal = (await ctx.api({
+  const proposal = (await callApi(ctx, {
     method: 'GET',
     path: `${path}?ministryId=${ministry}`,
   })) as {
@@ -184,7 +206,7 @@ export async function applySuggestion(
     }),
   );
   const kept = picks.slice(0, input.keep ?? picks.length);
-  await ctx.api({
+  await callApi(ctx, {
     method: 'POST',
     path: `${path}/apply?ministryId=${ministry}`,
     body: {
@@ -201,7 +223,7 @@ export async function publish(
   ctx: Ctx,
   input: { cycle: BoardInput['cycle']; ministry?: string },
 ) {
-  await ctx.api({
+  await callApi(ctx, {
     method: 'POST',
     path: `/api/v1/assign/cycles/${await idOf(ctx, input.cycle)}/publish?ministryId=${await ministryId(ctx, input.ministry)}`,
     body: { confirmBelowFull: true },
@@ -275,7 +297,7 @@ export async function place(
   },
 ) {
   const target = await firstPlace(ctx, input);
-  await ctx.api({
+  await callApi(ctx, {
     method: 'POST',
     path: `/api/v1/assign/shifts/${target.shiftId}/assignments`,
     body: {
@@ -324,7 +346,7 @@ export async function needRole(
   const roleId =
     (existingRole[0]?.id as string | undefined) ??
     ((
-      await ctx.api({
+      await callApi(ctx, {
         method: 'POST',
         path: `/api/v1/ministries/${id}/roles`,
         body: { name: input.role },
@@ -337,7 +359,7 @@ export async function needRole(
   const sectorId =
     (existingSector[0]?.id as string | undefined) ??
     ((
-      await ctx.api({
+      await callApi(ctx, {
         method: 'POST',
         path: `/api/v1/ministries/${id}/sectors/`,
         body: { name: 'Geral' },
@@ -353,7 +375,7 @@ export async function needRole(
     'select headcounts from usual_setup where ministry_id = $1 and source_template_time_block_id = $2',
     [id, block.id],
   );
-  await ctx.api({
+  await callApi(ctx, {
     method: 'PUT',
     path: `/api/v1/ministries/${id}/usual-setup/${block.id}`,
     body: {
@@ -382,7 +404,7 @@ export async function firstEvent(ctx: Ctx, cycle: BoardInput['cycle']) {
 /** As a ChurchAdmin: cancels the earliest Event ahead in a Cycle. */
 export async function cancelFirstEvent(ctx: Ctx, cycle: BoardInput['cycle']) {
   const { cycleId: id, eventId } = await firstEvent(ctx, cycle);
-  await ctx.api({
+  await callApi(ctx, {
     method: 'POST',
     path: `/api/v1/admin/cycles/${id}/events/${eventId}/cancel`,
     body: { confirmation: 'cancelar' },
@@ -462,7 +484,7 @@ export async function answerUnavailableForAll(
      where e.cycle_id = $1 and m.name = 'Kids' and m.church_id = e.church_id`,
     [id],
   );
-  await ctx.api({
+  await callApi(ctx, {
     method: 'PUT',
     path: `/api/v1/volunteer/availability-checks/${check.id}/answer`,
     body: { shiftIds: shifts.map((shift) => shift.id) },
@@ -486,7 +508,7 @@ export async function addMember(
     'select id from role where ministry_id = $1 and name = any($2)',
     [id, input.roles],
   );
-  await ctx.api({
+  await callApi(ctx, {
     method: 'POST',
     path: `/api/v1/ministries/${id}/members`,
     body: {
@@ -509,7 +531,7 @@ export async function moveFirstEventLater(
        'YYYY-MM-DD"T"HH24:MI:SS"Z"') as start from event where id = $1`,
     [eventId],
   );
-  await ctx.api({
+  await callApi(ctx, {
     method: 'POST',
     path: `/api/v1/admin/cycles/${id}/events/${eventId}/move`,
     body: { start: row.start },
@@ -558,7 +580,7 @@ export async function raiseSwap(
   input: { name: string; ministry?: string },
 ) {
   const { id } = await assignmentOf(ctx, input);
-  await ctx.api({
+  await callApi(ctx, {
     method: 'POST',
     path: `/api/v1/volunteer/assignments/${id}/swap-requests`,
     body: { note: 'Vou viajar com a família nesse fim de semana.' },
@@ -582,7 +604,7 @@ export async function answerSwap(
   input: { name: string; answer: 'keep' | 'cover'; replacement?: string },
 ) {
   const request = await openRequestOf(ctx, input.name);
-  await ctx.api({
+  await callApi(ctx, {
     method: 'POST',
     path: `/api/v1/ministries/${request.ministryId}/swap-requests/${request.id}/${input.answer}`,
     body: {

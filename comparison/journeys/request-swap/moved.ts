@@ -1,4 +1,4 @@
-import { assignmentOf, raiseSwap, shiftPath } from '../_schedules';
+import { assignmentOf, callApi, raiseSwap, shiftPath } from '../_schedules';
 import { act, defineJourney, signInAs } from '@/journey';
 
 /** Leaf `request-swap.moved`: the leader moved you to another spot; the request reads as handled. */
@@ -19,11 +19,11 @@ export default defineJourney({
         [id],
       );
       if (!target) throw new Error('no Maternal Auxiliar on that Shift');
-      await ctx.api({
+      await callApi(ctx, {
         method: 'DELETE',
         path: `/api/v1/assign/assignments/${target.occupant}`,
       });
-      await ctx.api({
+      await callApi(ctx, {
         method: 'PATCH',
         path: `/api/v1/assign/assignments/${id}/move`,
         body: { shiftRequirementId: target.requirement },

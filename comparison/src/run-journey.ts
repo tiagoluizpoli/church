@@ -271,49 +271,25 @@ async function openJourneySide(input: {
 
 function stepContext(side: JourneySide, sideName: Side): StepContext {
   const page = side.page as Page;
-  const context = side.context as BrowserContext;
   return {
     page,
     side: sideName,
     open: async (appPath) => {
       await page.goto(`${side.info.baseUrl}${appPath}`, { waitUntil: 'load' });
     },
-    signIn: (persona) => signInPersona({ context, side, persona }),
-    api: (request) =>
-      callApi({
-        context,
-        origin: side.journeyOrigin,
-        baseUrl: side.info.baseUrl,
-        ...request,
-      }),
+    signIn: (persona) =>
+      signInPersona({ context: side.context as BrowserContext, side, persona }),
+    api: (apiPath, init = {}) =>
+      (side.context as BrowserContext).request.fetch(
+        `${side.journeyOrigin}${apiPath}`,
+        {
+          method: init.method ?? 'GET',
+          data: init.data,
+          headers: { Origin: side.info.baseUrl },
+        },
+      ),
     query: (text, values = []) => queryJourneyDatabase(side, text, values),
   };
-}
-
-/** An API call with the page's cookies, straight to the journey's server. */
-export async function callApi(input: {
-  context: BrowserContext;
-  origin: string;
-  baseUrl: string;
-  method: string;
-  path: string;
-  body?: unknown;
-}): Promise<Record<string, unknown>> {
-  const response = await input.context.request.fetch(
-    `${input.origin}${input.path}`,
-    {
-      method: input.method,
-      headers: { Origin: input.baseUrl },
-      ...(input.body === undefined ? {} : { data: input.body }),
-    },
-  );
-  const text = await response.text();
-  if (!response.ok()) {
-    throw new Error(
-      `${input.method} ${input.path}: ${response.status()} ${text.slice(0, 300)}`,
-    );
-  }
-  return text ? JSON.parse(text) : {};
 }
 
 async function queryJourneyDatabase(

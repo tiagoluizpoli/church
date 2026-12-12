@@ -27,7 +27,8 @@ tree:
         leaf:
           id: add-ministry-member.everyone-here
           outcome: "“Todo mundo da igreja já está em …” shows with “Quem ainda não é da igreja entra por convite.” and a “Convidar em Pessoas” link to the People page."
-          coverage: harness
+          coverage: not-compared
+          reason: 'unbuildable state: Vitória Ribeiro volunteers in Igreja Colheita, so she can never join a Semente Ministry, and nothing removes a Church Member'
       - when: "Your search finds nobody outside the Ministry"
         leaf:
           id: add-ministry-member.no-match

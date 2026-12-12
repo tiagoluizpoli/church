@@ -62,7 +62,7 @@ beforeEach(() => {
   api.getCycleAvailabilityStatus.mockResolvedValue({
     asked: 151,
     confirmed: 1,
-    counts: { pending: 150, available: 1, unavailable: 0 },
+    counts: { pending: 150, available: 1, partial: 0, unavailable: 0 },
     answerBy: null,
     remindAvailableAt: null,
     statuses: [],
@@ -299,7 +299,7 @@ it('counts the served days, blocks of all and Shifts beside the stage and "preci
   api.getCycleAvailabilityStatus.mockResolvedValue({
     asked: 18,
     confirmed: 12,
-    counts: { pending: 6, available: 10, unavailable: 2 },
+    counts: { pending: 6, available: 10, partial: 2, unavailable: 0 },
     answerBy: '2027-01-02',
     remindAvailableAt: null,
     statuses: [],
@@ -1085,6 +1085,54 @@ it('keeps the selected Deadline and localized refusal visible so a failed Ask ca
   ).not.toBeInTheDocument();
 });
 
+it('keeps the refusal on screen when another tab already asked, then shows the asked Schedule', async () => {
+  const user = userEvent.setup();
+  api.askScheduleAvailability.mockImplementation(async () => {
+    api.getSchedule.mockResolvedValue({
+      ...SCHEDULE,
+      stage: 'asking',
+      asking: { confirmed: 0, asked: 34 },
+    });
+    throw {
+      isAxiosError: true,
+      response: {
+        status: 409,
+        data: {
+          error: 'ILLEGAL_STATE_TRANSITION',
+          message: 'Esta escala já foi consultada.',
+        },
+      },
+    };
+  });
+  renderRoute({
+    initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
+    churchTimezone: 'America/Sao_Paulo',
+  });
+  const ask = await screen.findByRole('button', { name: m.prepare_ask() });
+  await waitFor(() => expect(ask).toBeEnabled());
+  await user.click(ask);
+  const dialog = await screen.findByRole('dialog');
+  await user.click(
+    within(dialog).getByRole('button', { name: m.prepare_ask() }),
+  );
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'Esta escala já foi consultada.',
+  );
+  // Give a refresh the chance to unmount the dialog before checking it stays.
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  await user.click(
+    within(dialog).getByRole('button', { name: m.prepare_ask_cancel() }),
+  );
+  expect(await screen.findByText(m.schedules_asking_stage())).toBeVisible();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: m.prepare_ask() }),
+  ).not.toBeInTheDocument();
+});
+
 it('shows the authoritative flagged-block refusal inside the dialog when another tab changes a Shift', async () => {
   const user = userEvent.setup();
   api.askScheduleAvailability.mockRejectedValue({
@@ -1219,39 +1267,6 @@ it.each([
   expect(
     within(dialog).getByRole('button', { name: m.prepare_ask_cancel() }),
   ).toBeVisible();
-});
-
-it('refreshes the stage after another tab has already Asked so the dialog cannot reopen', async () => {
-  const user = userEvent.setup();
-  api.askScheduleAvailability.mockImplementation(async () => {
-    api.getSchedule.mockResolvedValue({ ...SCHEDULE, stage: 'asking' });
-    throw {
-      isAxiosError: true,
-      response: {
-        status: 409,
-        data: {
-          error: 'ILLEGAL_STATE_TRANSITION',
-          message: 'A disponibilidade já foi solicitada.',
-        },
-      },
-    };
-  });
-  renderRoute({
-    initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
-    churchTimezone: 'America/Sao_Paulo',
-  });
-  const ask = await screen.findByRole('button', { name: m.prepare_ask() });
-  await waitFor(() => expect(ask).toBeEnabled());
-  await user.click(ask);
-  const dialog = await screen.findByRole('dialog');
-  await user.click(
-    within(dialog).getByRole('button', { name: m.prepare_ask() }),
-  );
-  expect(await screen.findByText(m.schedules_asking_stage())).toBeVisible();
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  expect(
-    screen.queryByRole('button', { name: m.prepare_ask() }),
-  ).not.toBeInTheDocument();
 });
 
 it('restores validated URL filters on entry and clears them without losing unrelated search state', async () => {

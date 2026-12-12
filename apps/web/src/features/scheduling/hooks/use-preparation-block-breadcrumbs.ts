@@ -27,12 +27,15 @@ export function usePreparationBlockBreadcrumbs(): PreparationBreadcrumbOverride[
       }),
     enabled,
   });
-  if (!enabled || schedules.isError || participation.isError) return [];
+  if (!enabled) return [];
+  // "slots" has no page of its own: hide it even while the block loads, fails or is unknown.
+  const hiddenSlots = { segment: 'slots', label: null };
+  if (schedules.isError || participation.isError) return [hiddenSlots];
   const schedule = schedules.data;
   const block = participation.data?.events
     .flatMap((event) => event.eventTimeBlocks)
     .find((candidate) => candidate.eventTimeBlock.id === timeSlotId);
-  if (!schedule || !block) return [];
+  if (!schedule || !block) return [hiddenSlots];
   const { startTime, endTime } = block.eventTimeBlock;
   const label = formatInstantRangeOf({
     start: startTime,
@@ -42,7 +45,7 @@ export function usePreparationBlockBreadcrumbs(): PreparationBreadcrumbOverride[
   return [
     { segment: ministryId, label: schedule.ministry.name },
     { segment: cycleId, label: schedule.cycle.name },
-    { segment: 'slots', label: null },
+    hiddenSlots,
     { segment: timeSlotId, label },
   ];
 }

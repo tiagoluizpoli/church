@@ -446,7 +446,7 @@ describe('Availability checks list', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(m.availability_list_error());
     expect(m.availability_list_error()).toBe(
-      'Não foi possível carregar as consultas de disponibilidade. Verifique sua conexão.',
+      'Não foi possível carregar as consultas de disponibilidade. O problema é do nosso lado; tente novamente.',
     );
     expect(
       screen.queryByText(m.availability_list_description(), { exact: false }),

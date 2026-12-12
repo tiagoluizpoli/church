@@ -1,6 +1,7 @@
 import { NotFoundError } from '@church/core';
 import {
   addMilliseconds,
+  compareCalendarDays,
   type Instant,
   millisecondsBetween,
   now,
@@ -20,6 +21,7 @@ import type {
   CompareRowsInput,
   CycleCheckStatuses,
   DbAvailabilityCheckManagerDependencies,
+  EnsureAnswerByAheadInput,
   EnsureCycleAskableInput,
   FlaggedBlocksOfInput,
   GetAskPreviewInput,
@@ -50,6 +52,7 @@ import type { MinistryParticipationRepository } from '../domain/contracts/infras
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import { deriveScheduleStage } from '../domain/entities/ministry-participation';
 import { IllegalStateTransitionError } from '../domain/errors';
+import { AnswerByPastError } from '../domain/errors/answer-by-past';
 import {
   AskBlockedFlaggedShiftsError,
   type FlaggedBlock,
@@ -92,12 +95,23 @@ function ensureCycleAskable({
   }
 }
 
+/** A Deadline must be the Church's today or later. */
+function ensureAnswerByAhead({ answerBy, timeZone }: EnsureAnswerByAheadInput) {
+  if (!answerBy) return;
+  const churchToday = today({ instant: now(), timeZone });
+  if (compareCalendarDays({ left: answerBy, right: churchToday }) < 0) {
+    throw new AnswerByPastError();
+  }
+}
+
 function answerStatusOf({
   state,
   unavailableShiftCount,
+  shiftCount,
 }: CheckStatusRow): AnswerStatus {
   if (state !== 'confirmed') return 'pending';
-  return unavailableShiftCount > 0 ? 'unavailable' : 'available';
+  if (unavailableShiftCount === 0) return 'available';
+  return unavailableShiftCount >= shiftCount ? 'unavailable' : 'partial';
 }
 
 function compareRows({ left, right }: CompareRowsInput): number {
@@ -229,6 +243,7 @@ export class DbAvailabilityCheckManager implements IAvailabilityCheckManager {
         tx,
       });
       ensureCycleAskable({ cycle, timeZone, transition: ASK_TRANSITION });
+      ensureAnswerByAhead({ answerBy, timeZone });
 
       // Locked so a concurrent repeat Ask sees the moved state and refuses.
       const participations =
@@ -485,6 +500,7 @@ export class DbAvailabilityCheckManager implements IAvailabilityCheckManager {
         timeZone,
         transition: DEADLINE_TRANSITION,
       });
+      ensureAnswerByAhead({ answerBy, timeZone });
 
       await this.availabilityCheckRepository.setAnswerBy({
         ...scope,
@@ -575,6 +591,7 @@ export class DbAvailabilityCheckManager implements IAvailabilityCheckManager {
     const counts: Record<AnswerStatus, number> = {
       pending: 0,
       available: 0,
+      partial: 0,
       unavailable: 0,
     };
     for (const row of statuses) counts[answerStatusOf(row)] += 1;
@@ -588,7 +605,7 @@ export class DbAvailabilityCheckManager implements IAvailabilityCheckManager {
 
     return {
       asked: statuses.length,
-      confirmed: counts.available + counts.unavailable,
+      confirmed: statuses.length - counts.pending,
       remindable,
       answerBy,
       remindAvailableAt: this.remindAvailableAt({

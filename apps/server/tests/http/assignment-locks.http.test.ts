@@ -416,6 +416,27 @@ it('reverting a replacement leaves only the replacement told at once to update, 
   await assertNoChanges();
 });
 
+it('refuses to hard-delete a cancelled Assignment kept for history', async () => {
+  const seed = await seedLockedAssignment();
+  await db
+    .update(assignment)
+    .set({ status: 'cancelled' })
+    .where(eq(assignment.id, seed.current.id));
+  const response = await app.inject({
+    method: 'DELETE',
+    url: `/api/v1/assign/assignments/${seed.current.id}`,
+    headers: seed.headers,
+  });
+  expect(response.statusCode).toBe(409);
+  expect(response.json()).toMatchObject({ error: 'ILLEGAL_STATE_TRANSITION' });
+  expect(
+    await db
+      .select()
+      .from(assignment)
+      .where(eq(assignment.id, seed.current.id)),
+  ).toEqual([expect.objectContaining({ status: 'cancelled' })]);
+});
+
 async function readBackendPid(client: pg.Client): Promise<number> {
   const { rows } = await client.query<{ pid: number }>(
     'SELECT pg_backend_pid() AS pid',

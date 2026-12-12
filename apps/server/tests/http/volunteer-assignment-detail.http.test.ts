@@ -387,6 +387,25 @@ describe('Volunteer Assignment detail after a cover (#1456)', () => {
     });
   });
 
+  it('keeps the requester on the Schedule while the cover can still be undone, as the notice does', async () => {
+    const { mine } = await coverMine();
+    await db
+      .update(swapRequest)
+      .set({
+        undoKey: crypto.randomUUID(),
+        undoEndsAt: new Date('2026-10-12T12:00:10Z'),
+      })
+      .where(eq(swapRequest.status, 'covered'));
+    at('2026-10-12T12:00:00Z');
+
+    const body = (await get(mine.id)).json();
+
+    expect(body).toMatchObject({
+      leftSchedule: false,
+      swapRequest: { status: 'open', reply: null },
+    });
+  });
+
   it('tells the Replacement they stepped into a swap: who arranged it and the leader’s message, never who asked or why (#1521)', async () => {
     const { theirs, other, signIn } = await coverMine();
     await db

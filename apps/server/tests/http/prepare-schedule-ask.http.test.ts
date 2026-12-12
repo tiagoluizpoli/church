@@ -549,6 +549,23 @@ describe('POST /prepare/cycles/:cycleId/ask-availability', () => {
     expect(record?.answerBy).toBe('2026-09-05');
   });
 
+  it('refuses a Deadline before the Church day with 422 and writes nothing (#1608)', async () => {
+    const { ministryId, cycleId } = await seedAskable();
+
+    const response = await ask({
+      cycleId,
+      ministryId,
+      answerBy: '2026-09-01',
+    });
+
+    expect(response.statusCode).toBe(422);
+    expect(response.json()).toMatchObject({
+      error: 'VALIDATION_ERROR',
+      reason: 'ANSWER_BY_PAST',
+    });
+    await expectNothingWritten({ ministryId });
+  });
+
   it('refuses a malformed Deadline with 422 and writes nothing', async () => {
     const { ministryId, cycleId } = await seedAskable();
 
@@ -1313,6 +1330,26 @@ describe('PUT /prepare/cycles/:cycleId/availability-deadline', () => {
     expect(outboxBefore).toHaveLength(1);
     expect(await listChecks()).toEqual(checksBefore);
     expect(await listParticipationStates(ministryId)).toEqual(statesBefore);
+  });
+
+  it('refuses a past Deadline and keeps today (#1608)', async () => {
+    const { ministryId, cycleId } = await seedAsked();
+
+    const past = await putDeadline({
+      cycleId,
+      ministryId,
+      answerBy: '2026-09-01',
+    });
+    expect(past.statusCode).toBe(422);
+    expect(past.json()).toMatchObject({ reason: 'ANSWER_BY_PAST' });
+    expect((await listAskRecords())[0]?.answerBy).toBeNull();
+
+    const today = await putDeadline({
+      cycleId,
+      ministryId,
+      answerBy: '2026-09-02',
+    });
+    expect(today.statusCode).toBe(200);
   });
 
   it('leaves another Schedule of the Cycle alone', async () => {

@@ -6,11 +6,14 @@ import {
   today,
 } from '@church/time';
 import { CircleCheck, Clock } from 'lucide-react';
+import type {
+  AvailabilityCountersProps,
+  AvailabilityDetailHeaderProps,
+} from './availability-detail-header.types';
 import { MyScheduleLink } from './published-notice';
 import { SECONDARY_TONE } from './style';
 import { HeaderStatChip } from '@/components/header-stat-chip';
 import { WorkspaceIntroPanel } from '@/components/workspace-page';
-import type { AvailabilityAnswer } from '@/features/volunteers/hooks/use-availability-answer';
 import { formatDeadlineCountdown } from '@/features/volunteers/lib/availability-format';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import {
@@ -18,16 +21,12 @@ import {
   formatDayOf,
 } from '@/shared/utils/church-time';
 
-export interface AvailabilityDetailHeaderProps {
-  answer: AvailabilityAnswer;
-}
-
 /** The standard workspace header: title, one instruction, and where the check stands. */
 export function AvailabilityDetailHeader({
   answer,
 }: AvailabilityDetailHeaderProps) {
   const { churchTimezone } = useTimezone();
-  const { check, confirmed, allPublished } = answer;
+  const { check, confirmed, allPublished, canEdit } = answer;
   const daysLeft = check.answerBy
     ? calendarDaysBetween({
         start: today({ instant: now(), timeZone: churchTimezone }),
@@ -40,12 +39,14 @@ export function AvailabilityDetailHeader({
     ? m.availability_detail_read_only()
     : allPublished
       ? m.availability_detail_help_locked()
-      : [
-          m.availability_detail_help_covers(),
-          overdue ? m.availability_detail_overdue_hint() : null,
-        ]
-          .filter(Boolean)
-          .join(' ');
+      : !canEdit
+        ? m.availability_detail_nothing_open()
+        : [
+            m.availability_detail_help_covers(),
+            overdue ? m.availability_detail_overdue_hint() : null,
+          ]
+            .filter(Boolean)
+            .join(' ');
 
   return (
     <WorkspaceIntroPanel
@@ -136,11 +137,6 @@ export function AvailabilityDetailHeader({
       }
     />
   );
-}
-
-/** Where the cycle stands; the server counts the days, the live toggles fill in "available". */
-interface AvailabilityCountersProps {
-  answer: AvailabilityAnswer;
 }
 
 function AvailabilityCounters({ answer }: AvailabilityCountersProps) {

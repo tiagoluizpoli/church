@@ -224,24 +224,29 @@ export function useCycleBuilder({
     refetchInterval: 30_000,
   });
 
+  const refreshSentState = () =>
+    Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: [...CYCLE_BUILDER_QUERY_KEY, cycleId, ministryId],
+      }),
+      queryClient.invalidateQueries({ queryKey: ['prepare-schedules'] }),
+      queryClient.invalidateQueries({
+        queryKey: ['prepare-cycle-participation', ministryId, cycleId],
+      }),
+    ]);
   const sendUpdates = useMutation({
     mutationFn: () => adminApi.sendScheduleUpdates(cycleId, { ministryId }),
     onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: [...CYCLE_BUILDER_QUERY_KEY, cycleId, ministryId],
-        }),
-        queryClient.invalidateQueries({ queryKey: ['prepare-schedules'] }),
-        queryClient.invalidateQueries({
-          queryKey: ['prepare-cycle-participation', ministryId, cycleId],
-        }),
-      ]);
+      await refreshSentState();
       toast.success(m.schedule_updates_sent());
     },
-    onError: (error) =>
+    // Another tab may have sent them already: refresh so the button goes.
+    onError: (error) => {
+      void refreshSentState();
       toast.error(
         builderErrorMessage({ error, fallback: m.schedule_updates_failed() }),
-      ),
+      );
+    },
   });
 
   const queryKey = [...CYCLE_BUILDER_QUERY_KEY, cycleId, ministryId];

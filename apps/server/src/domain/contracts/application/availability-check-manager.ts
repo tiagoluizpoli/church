@@ -56,10 +56,14 @@ export interface RemindScheduleResult {
   remindAvailableAt: Instant;
 }
 
-/** Where an asked Volunteer stands: not confirmed, confirmed with no marks, or confirmed with some Shifts marked unavailable. */
+/**
+ * Where an asked Volunteer stands: not confirmed, or confirmed and available for
+ * every Shift, for some (partial), or for none (unavailable).
+ */
 export const ANSWER_STATUS_OPTIONS = [
   'pending',
   'available',
+  'partial',
   'unavailable',
 ] as const;
 export type AnswerStatus = (typeof ANSWER_STATUS_OPTIONS)[number];
@@ -150,6 +154,11 @@ export interface DbAvailabilityCheckManagerDependencies {
 
 export interface RemindAvailableAtInput {
   lastRemindedAt: Instant | null;
+}
+
+export interface EnsureAnswerByAheadInput {
+  answerBy?: CalendarDay | null;
+  timeZone: string;
 }
 
 export interface EnsureCycleAskableInput {

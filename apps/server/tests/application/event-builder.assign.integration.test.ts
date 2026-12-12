@@ -985,6 +985,8 @@ interface SeedStaffedShiftInput {
   sectorId: string;
   peopleNeeded: number;
   volunteerIds: string[];
+  /** Defaults to the Event's start. */
+  startTime?: Date;
 }
 
 /** One Shift in the block, asking `peopleNeeded` and holding those Assignments. */
@@ -994,7 +996,7 @@ async function seedStaffedShift(input: SeedStaffedShiftInput): Promise<void> {
     churchId,
     participationId,
     eventTimeBlockId: input.eventTimeBlockId,
-    startTime: EVENT_START,
+    startTime: input.startTime ?? EVENT_START,
     endTime: EVENT_END,
   });
   const requirement = await buildShiftRequirement({
@@ -1176,6 +1178,47 @@ describe('Schedule completion and publish (integration)', () => {
 
     expect(result.published).toBe(false);
     expect(result.gapCount).toBe(1);
+  });
+
+  it('publishes mid-period without confirmation when only a started Shift has a gap', async () => {
+    const seed = await seedSchedulingPhase3Base();
+    const { graph, shiftBase, publishInput } = await seedCompletionSchedule({
+      seed,
+    });
+    await seedStaffedShift({
+      ...shiftBase,
+      startTime: new Date('2026-08-02T12:30:00.000Z'),
+      peopleNeeded: 1,
+      volunteerIds: [],
+    });
+    await seedStaffedShift({
+      ...shiftBase,
+      startTime: new Date('2026-08-02T14:00:00.000Z'),
+      peopleNeeded: 1,
+      volunteerIds: [seed.adminVolunteerId],
+    });
+    // The first Shift has started; the second has not.
+    setTestClock({
+      instant: parseInstant({ value: '2026-08-02T13:00:00.000Z' }),
+    });
+
+    const result =
+      await createParticipationModules().schedulePublisher.publishCycle(
+        publishInput,
+      );
+
+    expect(result).toStrictEqual({
+      published: true,
+      belowFull: false,
+      participations: [
+        {
+          participationId: graph.participation.id,
+          state: 'published',
+          peopleNeeded: 1,
+          assignedCount: 1,
+        },
+      ],
+    });
   });
 
   it('publishes without confirmation, leaving out a wholly cancelled Event', async () => {

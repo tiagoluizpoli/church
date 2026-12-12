@@ -47,7 +47,7 @@ export function AvailabilityShiftRow({
           ) : null}
         </p>
       </div>
-      {/* An open spot on a published Schedule stays answerable to a not-confirmed check. */}
+      {/* An open spot on a published Schedule stays answerable to every check. */}
       {shift.answerable ? (
         <label
           htmlFor={id}

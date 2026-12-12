@@ -215,7 +215,8 @@ export class DbScheduleChangeReader implements IScheduleChangeReader {
       this.shiftRepository.listRequirementsByParticipation({
         churchId,
         participationId,
-        requirements: 'live',
+        // Started Shifts are past filling: the Schedules list leaves them out too.
+        requirements: 'upcoming',
         tx,
       }),
       this.assignmentRepository.listByParticipation({

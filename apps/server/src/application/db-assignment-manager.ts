@@ -25,6 +25,7 @@ import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.r
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import type { Assignment } from '../domain/entities/assignment';
 import type { AssignmentAudit } from '../domain/entities/assignment-audit';
+import { IllegalStateTransitionError } from '../domain/errors/illegal-state-transition';
 
 export class DbAssignmentManager implements IAssignmentManager {
   private readonly assignmentRepo: AssignmentRepository;
@@ -122,6 +123,18 @@ export class DbAssignmentManager implements IAssignmentManager {
         participationId: assignment.participationId,
         tx,
       });
+      // A cancelled Assignment is kept for history: never hard-deleted.
+      const locked = await this.assignmentRepo.getById({
+        churchId,
+        assignmentId,
+        tx,
+      });
+      if (locked.status === 'cancelled') {
+        throw new IllegalStateTransitionError({
+          from: 'cancelled',
+          to: 'deleted',
+        });
+      }
       const shift = await this.shiftRepository.getById({
         churchId,
         shiftId: assignment.shiftId,

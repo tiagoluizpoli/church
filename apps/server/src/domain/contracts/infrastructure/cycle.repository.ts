@@ -31,16 +31,16 @@ export interface ListCyclesInput {
 
 export interface ResolveElapsedCyclesInput {
   churchId: ChurchId;
-  /** The Church's today, as the Date at its UTC midnight. */
-  today: Date;
+  /** The Church's today. */
+  today: CalendarDay;
   tx?: TransactionContext;
 }
 
 export interface ResolveElapsedCyclesInTimeZoneInput {
   /** Resolves the Cycles of every Church that keeps its days in this zone. */
   timeZone: string;
-  /** Today in that zone, as the Date at its UTC midnight. */
-  today: Date;
+  /** Today in that zone. */
+  today: CalendarDay;
 }
 
 export interface CountCycleEventsInput {
@@ -98,8 +98,8 @@ export interface DeleteCycleInput {
 
 export interface FindCycleAnchorsInput {
   churchId: ChurchId;
-  /** The Church's today, as the Date at its UTC midnight. */
-  today: Date;
+  /** The Church's today. */
+  today: CalendarDay;
   tx?: TransactionContext;
 }
 

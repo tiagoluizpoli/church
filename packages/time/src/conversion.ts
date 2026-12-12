@@ -5,6 +5,7 @@ import {
   parseTimeOfDay,
   type TimeOfDay,
 } from './brands';
+import { compareCalendarDays } from './comparison';
 import { fromDate, toDate } from './persistence';
 import { assertTimeZone } from './time-zone';
 import { DAY_MS, MINUTE_MS, utcMidnightOf } from './utc-calendar';
@@ -116,6 +117,20 @@ export function today({
 }: InstantInTimeZoneInput): CalendarDay {
   const { year, month, day } = churchWallClock({ instant, timeZone });
   return `${year}-${month}-${day}` as CalendarDay;
+}
+
+export interface DayBeforeTodayInput extends InstantInTimeZoneInput {
+  day: CalendarDay;
+}
+
+/** Whether `day` is over by `instant` in the Church Timezone: before its today. */
+export function isDayBeforeToday({
+  day,
+  instant,
+  timeZone,
+}: DayBeforeTodayInput): boolean {
+  const churchToday = today({ instant, timeZone });
+  return compareCalendarDays({ left: day, right: churchToday }) < 0;
 }
 
 /** The TimeOfDay an Instant reads as on the Church Timezone's wall clock. */

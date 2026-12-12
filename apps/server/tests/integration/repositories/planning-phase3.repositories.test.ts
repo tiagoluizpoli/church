@@ -1,3 +1,4 @@
+import { parseCalendarDay } from '@church/time';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ChurchId, CycleId } from '@/domain/branded-ids';
 import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
@@ -83,7 +84,7 @@ describe('Phase 3 planning repositories', () => {
 
     await repository.resolveElapsed({
       churchId,
-      today: new Date('2026-08-31T00:00:00.000Z'),
+      today: parseCalendarDay({ value: '2026-08-31' }),
     });
 
     expect(

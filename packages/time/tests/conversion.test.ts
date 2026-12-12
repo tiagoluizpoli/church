@@ -2,16 +2,19 @@ import { describe, expect, it } from 'vitest';
 import {
   calendarDayBounds,
   fromDate,
+  fromDateColumn,
   fromTimeColumn,
   type Instant,
   InvalidTimeValueError,
   isCalendarDay,
+  isDayBeforeToday,
   isInstant,
   isTimeOfDay,
   parseCalendarDay,
   parseInstant,
   parseTimeOfDay,
   toDate,
+  toDateColumn,
   today,
   toInstant,
   toTimeOfDay,
@@ -141,6 +144,24 @@ describe('today / toTimeOfDay', () => {
   });
 });
 
+describe('isDayBeforeToday', () => {
+  // 02:00 UTC on Jan 5 is still Jan 4 in New York.
+  const instant = parseInstant({ value: '2027-01-05T02:00:00.000Z' });
+  const timeZone = 'America/New_York';
+  const before = (value: string) =>
+    isDayBeforeToday({
+      day: parseCalendarDay({ value }),
+      instant,
+      timeZone,
+    });
+
+  it("is true only for days before the Church Timezone's today", () => {
+    expect(before('2027-01-03')).toBe(true);
+    expect(before('2027-01-04')).toBe(false);
+    expect(before('2027-01-05')).toBe(false);
+  });
+});
+
 describe('Church Timezone validation', () => {
   const day = parseCalendarDay({ value: '2027-01-04' });
   const time = parseTimeOfDay({ value: '10:00' });
@@ -194,6 +215,13 @@ describe('persistence bridge', () => {
     expect(() => fromDate({ date: new Date('nope') })).toThrow(
       InvalidTimeValueError,
     );
+  });
+
+  it('round-trips a CalendarDay through a date column at UTC midnight', () => {
+    const day = parseCalendarDay({ value: '2027-01-04' });
+    const date = toDateColumn({ day });
+    expect(date.toISOString()).toBe('2027-01-04T00:00:00.000Z');
+    expect(fromDateColumn({ date })).toBe(day);
   });
 
   it('reads a database time column into a TimeOfDay', () => {

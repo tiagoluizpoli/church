@@ -236,7 +236,7 @@ describe('DbCycleManager', () => {
     }
     expect(harness.cycleRepository.findAnchors).toHaveBeenCalledWith({
       churchId,
-      today: new Date('2026-11-10T00:00:00.000Z'),
+      today: parseCalendarDay({ value: '2026-11-10' }),
     });
   });
 

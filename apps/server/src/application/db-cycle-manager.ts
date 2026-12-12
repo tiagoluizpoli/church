@@ -4,11 +4,9 @@ import {
   compareCalendarDays,
   firstOfMonth,
   fromDateColumn,
+  isDayBeforeToday,
   now,
-  parseTimeOfDay,
-  toDate,
   today,
-  toInstant,
 } from '@church/time';
 import type { MinistryId, UserId } from '../domain/branded-ids';
 import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
@@ -151,12 +149,13 @@ export class DbCycleManager implements ICycleManager {
 
     // Past from its first read, it could never be edited or deleted.
     const church = await this.churchRepository.getById({ id: input.churchId });
-    const churchToday = today({ instant: now(), timeZone: church.timezone });
+    const lastDay = fromDateColumn({ date: input.endDate });
     if (
-      compareCalendarDays({
-        left: fromDateColumn({ date: input.endDate }),
-        right: churchToday,
-      }) < 0
+      isDayBeforeToday({
+        day: lastDay,
+        instant: now(),
+        timeZone: church.timezone,
+      })
     ) {
       throw new CycleAlreadyEndedError();
     }
@@ -190,16 +189,9 @@ export class DbCycleManager implements ICycleManager {
     const churchToday = today({ instant: now(), timeZone: church.timezone });
     // Resolved before the state filter, so a Cycle that elapsed while still
     // stored as Draft or Sent is found and counted as Past.
-    const todayDate = toDate({
-      instant: toInstant({
-        day: churchToday,
-        time: parseTimeOfDay({ value: '00:00' }),
-        timeZone: 'UTC',
-      }),
-    });
     await this.cycleRepository.resolveElapsed({
       churchId: input.churchId,
-      today: todayDate,
+      today: churchToday,
     });
     const [cycles, counts] = await Promise.all([
       this.cycleRepository.list({
@@ -234,7 +226,7 @@ export class DbCycleManager implements ICycleManager {
         : counts.past,
       this.cycleRepository.findAnchors({
         churchId: input.churchId,
-        today: todayDate,
+        today: churchToday,
       }),
     ]);
 
@@ -256,13 +248,7 @@ export class DbCycleManager implements ICycleManager {
     // Both anchors end on or after today, so neither needs lazy Past resolution.
     return this.cycleRepository.findAnchors({
       churchId: input.churchId,
-      today: toDate({
-        instant: toInstant({
-          day: churchToday,
-          time: parseTimeOfDay({ value: '00:00' }),
-          timeZone: 'UTC',
-        }),
-      }),
+      today: churchToday,
     });
   }
 

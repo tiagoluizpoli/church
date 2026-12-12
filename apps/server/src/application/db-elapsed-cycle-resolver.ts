@@ -1,4 +1,4 @@
-import { now, parseTimeOfDay, toDate, today, toInstant } from '@church/time';
+import { now, today } from '@church/time';
 import type {
   DbElapsedCycleResolverDependencies,
   IElapsedCycleResolver,
@@ -20,15 +20,12 @@ export class DbElapsedCycleResolver implements IElapsedCycleResolver {
 
   async resolveAll(): Promise<void> {
     const instant = now();
-    const midnight = parseTimeOfDay({ value: '00:00' });
     const timeZones = await this.churchRepository.listTimeZones();
     for (const timeZone of timeZones) {
       const day = today({ instant, timeZone });
-      // The repository compares date columns, read at UTC midnight.
-      const dayStart = toInstant({ day, time: midnight, timeZone: 'UTC' });
       await this.cycleRepository.resolveElapsedInTimeZone({
         timeZone,
-        today: toDate({ instant: dayStart }),
+        today: day,
       });
     }
   }

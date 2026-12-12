@@ -2,8 +2,8 @@ import { NotFoundError } from '@church/core';
 import { answerStatus } from '@church/domain-rules/answer-status';
 import {
   addMilliseconds,
-  compareCalendarDays,
   type Instant,
+  isDayBeforeToday,
   millisecondsBetween,
   now,
   toDate,
@@ -99,8 +99,7 @@ function ensureCycleAskable({
 /** A Deadline must be the Church's today or later. */
 function ensureAnswerByAhead({ answerBy, timeZone }: EnsureAnswerByAheadInput) {
   if (!answerBy) return;
-  const churchToday = today({ instant: now(), timeZone });
-  if (compareCalendarDays({ left: answerBy, right: churchToday }) < 0) {
+  if (isDayBeforeToday({ day: answerBy, instant: now(), timeZone })) {
     throw new AnswerByPastError();
   }
 }

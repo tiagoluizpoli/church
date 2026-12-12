@@ -1,4 +1,5 @@
 import { NotFoundError } from '@church/core';
+import { parseCalendarDay } from '@church/time';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ChurchId, CycleId } from '@/domain/branded-ids';
 import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
@@ -48,7 +49,7 @@ describe('DrizzleCycleRepository (extra coverage)', () => {
 
   describe('findAnchors', () => {
     const day = (value: string) => new Date(`${value}T00:00:00.000Z`);
-    const today = day('2026-11-17');
+    const today = parseCalendarDay({ value: '2026-11-17' });
 
     it('picks the running Sent Cycle and the earliest later non-Past one, Drafts included', async () => {
       const seed = await seedSchedulingPhase3Base();

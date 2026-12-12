@@ -341,7 +341,11 @@ tree:
               outcome: >-
                 The full cell is offered, then the move is refused with "Este Turno já tem todas as
                 pessoas necessárias…" and the "Não salvo" chip.
-              coverage: harness
+              coverage: not-compared
+              reason: >-
+                not reachable on modules-baseline: a chip whose sibling Sector cells are all full
+                offers neither "Mover" nor its drag grip (no move targets), so the screen never
+                offers the full cell
           - when: You choose "Remover escala" on their chip
             branches:
               - when: You confirm "Remover escala" in "Remover esta escala?"

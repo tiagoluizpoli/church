@@ -25,11 +25,10 @@ export default defineJourney({
       await page.getByRole('button', { name: 'Só tirar' }).click();
       await modal(page, 'Trocar Aline').waitFor();
     }),
-    act('press Confirmar troca', async ({ page }) => {
+    // The undo window can end while a step's screen is captured: confirm and
+    // undo in one step.
+    act('press Confirmar troca, then Desfazer', async ({ page }) => {
       await page.getByRole('button', { name: 'Confirmar troca' }).click();
-      await toastCame(page, 'Aline saiu. A vaga ficou aberta.');
-    }),
-    act('press Desfazer', async ({ page }) => {
       const toast = await toastCame(page, 'Aline saiu. A vaga ficou aberta.');
       await toast.getByRole('button', { name: 'Desfazer' }).click();
       await toastGone(page, 'Aline saiu. A vaga ficou aberta.');

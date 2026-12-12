@@ -13,7 +13,7 @@ race) that stays listed but that the harness does not run.
 To review: go journey by journey. Tick its box when the tree matches how the app
 works, or comment on the ticket with what is missing or wrong (quote the id).
 
-**71 journeys · 1256 paths · 165 checked by E2E · 813 need a harness journey · 278 not compared**
+**71 journeys · 1256 paths · 165 checked by E2E · 812 need a harness journey · 279 not compared**
 
 ## Who is who
 
@@ -91,7 +91,7 @@ works, or comment on the ticket with what is missing or wrong (quote the id).
 | [Hide or show a cancelled Event or time block](#show-hide-cancelled) | Planning (Cycles and Event templates) | 5 | 0 | 4 | 1 |
 | [Change which Event template wins on shared days](#template-precedences) | Planning (Cycles and Event templates) | 4 | 0 | 2 | 2 |
 | [Ask for availability](#ask-for-availability) | Schedules (leaders) | 26 | 4 | 18 | 4 |
-| [Assign Volunteers on the Schedule board](#assign-volunteers) | Schedules (leaders) | 57 | 12 | 34 | 11 |
+| [Assign Volunteers on the Schedule board](#assign-volunteers) | Schedules (leaders) | 57 | 12 | 33 | 12 |
 | [Browse the Schedules list](#browse-schedules) | Schedules (leaders) | 36 | 5 | 26 | 5 |
 | [Export a Schedule](#export-schedule) | Schedules (leaders) | 34 | 1 | 27 | 6 |
 | [Prepare a Schedule](#prepare-schedule) | Schedules (leaders) | 37 | 7 | 27 | 3 |
@@ -3266,7 +3266,7 @@ Screens: `/app/schedules/$ministryId/$cycleId/assign`, `/app/schedules`, `/app/s
     - If you choose "Mover" on their chip, or drag it, to another Sector's cell for the same Role in the same Shift → The person moves to that cell and a message says "<Nome> foi movido".
       <br>`assign-volunteers.change.move` · needs a harness journey
     - If you choose "Mover" on their chip, or drag it, to a sibling Sector's cell that is already full → The full cell is offered, then the move is refused with "Este Turno já tem todas as pessoas necessárias…" and the "Não salvo" chip.
-      <br>`assign-volunteers.change.move-refused-full` · needs a harness journey
+      <br>`assign-volunteers.change.move-refused-full` · not compared: not reachable on modules-baseline: a chip whose sibling Sector cells are all full offers neither "Mover" nor its drag grip (no move targets), so the screen never offers the full cell
     - If you choose "Remover escala" on their chip:
       - If you confirm "Remover escala" in "Remover esta escala?" → The spot opens again and a message says "<Nome> foi removido(a) desta função".
         <br>`assign-volunteers.change.remove` · needs a harness journey

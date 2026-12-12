@@ -11,6 +11,11 @@ import { act, defineJourney, wait } from '@/journey';
 /** Leaf `assign-volunteers.add.after-publish`: someone never told is placed on a published Schedule and told at once. */
 export default defineJourney({
   persona: 'leader',
+  // Alice's new Assignment has a fresh random id, and chips go by id: her
+  // place among Vinícius's six colleagues changes from run to run.
+  masks: [
+    '[data-testid^="cycle-requirement-"]:has-text("Ricardo Fernandes"):has-text("Sabrina Machado")',
+  ],
   steps: [
     act('open the published board', (ctx) =>
       openBoard(ctx, { cycle: 'published' }),

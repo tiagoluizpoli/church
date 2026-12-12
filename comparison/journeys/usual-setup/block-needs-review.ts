@@ -1,5 +1,6 @@
 import { toastCloses } from '../_people';
 import {
+  count,
   makeKidsBlockNeedReview,
   openBlock,
   openUsualSetup,
@@ -18,6 +19,10 @@ export default defineJourney({
     openBlock('Culto 10:30'),
     act('choose Um Turno para todo o Horário', ({ page }) =>
       page.getByRole('radio', { name: 'Um Turno para todo o Horário' }).check(),
+    ),
+    // The whole-block Shift starts with no one needed; Salvar waits for a count.
+    act('need one Auxiliar in Kids', ({ page }) =>
+      count(page, 'Auxiliar em Kids, Horário inteiro').fill('1'),
     ),
     act('press Salvar', async ({ page }) => {
       await saveButton(page).click();

@@ -15,6 +15,10 @@ export default defineJourney({
         .getByRole('navigation', { name: 'Seções do ministério' })
         .getByRole('link', { name: 'Membros', exact: true })
         .click();
+      await page.getByText('Sair sem salvar?').waitFor();
+    }),
+    act('press Descartar e sair', async ({ page }) => {
+      await page.getByRole('button', { name: 'Descartar e sair' }).click();
       await page.waitForURL((url) => url.pathname.endsWith('/members'));
     }),
     act('go back to the block', async ({ page }) => {

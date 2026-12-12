@@ -15,6 +15,10 @@ export default defineJourney({
         .getByRole('main')
         .getByRole('button', { name: 'Cancelar' })
         .click();
+      await page.getByText('Sair sem salvar?').waitFor();
+    }),
+    act('press Descartar e sair', async ({ page }) => {
+      await page.getByRole('button', { name: 'Descartar e sair' }).click();
       await page
         .getByRole('grid', { name: 'Configuração padrão por horário' })
         .waitFor();

@@ -1,15 +1,15 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { SQL } from 'bun';
 import type { Side } from '@/baseline';
 
 /**
- * Every database a comparison run owns on the shared Postgres (#1562), in
- * one place: names, creation, template copies and cleanup. Each side seeds
- * once into its template; the screens lane serves a copy (Postgres refuses
- * to copy a template anyone is connected to), and each journey gets a fresh
- * copy. Names sit outside the `church_` worktree namespace, so `db:prune`
- * and worktree removal never touch them, and `dropRunDatabases` removes them.
+ * Every database a comparison run owns (#1562), in one place: names,
+ * creation, template copies and cleanup. They live on a throwaway Postgres on
+ * the machine running them (#1564), never on the homelab's shared one. Each
+ * side seeds into its template; the screens lane serves a copy (Postgres
+ * refuses to copy a template anyone is connected to), and each journey slot
+ * of the warm pool (`src/pool.ts`) a copy it resets between journeys. Names
+ * sit outside the `church_` worktree namespace, and `dropRunDatabases`
+ * removes a run's.
  */
 
 export const PREFIX = 'comparison_';
@@ -38,23 +38,62 @@ export function databaseName({ run, side, purpose }: NameInput): string {
   return name;
 }
 
-/** The shared server URL from this clone's `church-shared.env` (shared mode). */
-export function sharedServerUrl(): string {
-  const common = Bun.spawnSync([
-    'git',
-    'rev-parse',
-    '--path-format=absolute',
-    '--git-common-dir',
-  ])
-    .stdout.toString()
-    .trim();
-  const env = readFileSync(path.join(common, 'church-shared.env'), 'utf8');
-  const url = env.match(/^CHURCH_SHARED_DATABASE_URL=(.+)$/m)?.[1]?.trim();
-  if (!url)
-    throw new Error(
-      'church-shared.env does not set CHURCH_SHARED_DATABASE_URL',
-    );
-  return url;
+const LOCAL_CONTAINER = 'church-comparison-postgres';
+const LOCAL_IMAGE = 'postgres:18-alpine';
+const LOCAL_PORT = 55432;
+const LOCAL_READY_MS = 120_000;
+
+/** This machine's throwaway comparison Postgres: loopback only, superuser. */
+export const LOCAL_SERVER_URL = `postgresql://postgres:comparison@127.0.0.1:${LOCAL_PORT}`;
+
+/** `docker run` for the local server: nothing it holds must survive a crash,
+ * so it skips durability and loses its data when it stops. */
+export function localServerCommand() {
+  return [
+    'docker',
+    'run',
+    '-d',
+    '--rm',
+    '--name',
+    LOCAL_CONTAINER,
+    '-p',
+    `127.0.0.1:${LOCAL_PORT}:5432`,
+    '-e',
+    'POSTGRES_PASSWORD=comparison',
+    LOCAL_IMAGE,
+    '-c',
+    'fsync=off',
+    '-c',
+    'synchronous_commit=off',
+    '-c',
+    'full_page_writes=off',
+    '-c',
+    'max_connections=300',
+  ];
+}
+
+async function localAnswers() {
+  return withAdmin({ serverUrl: LOCAL_SERVER_URL, run: (sql) => sql`select 1` })
+    .then(() => true)
+    .catch(() => false);
+}
+
+/** Starts this machine's comparison Postgres unless it already answers. */
+export async function ensureLocalServer(): Promise<string> {
+  if (await localAnswers()) return LOCAL_SERVER_URL;
+  const started = Bun.spawnSync(localServerCommand(), { stderr: 'pipe' });
+  const error = started.stderr.toString();
+  // Another prepare on this machine may have started it a moment ago.
+  if (started.exitCode !== 0 && !error.includes('is already in use')) {
+    throw new Error(`could not start ${LOCAL_CONTAINER}: ${error.trim()}`);
+  }
+  const deadline = performance.now() + LOCAL_READY_MS;
+  while (!(await localAnswers())) {
+    if (performance.now() > deadline)
+      throw new Error(`${LOCAL_CONTAINER} never answered`);
+    await Bun.sleep(1_000);
+  }
+  return LOCAL_SERVER_URL;
 }
 
 /** A database's URL on the server, for a side's DATABASE_URL. */
@@ -126,6 +165,21 @@ export async function copyDatabase(input: {
 
 /** A side checkout's own development database, which its `db:reseed:dev` alone may seed. */
 const SEEDED_SOURCE = /^church_[a-z0-9_]+_dev$/;
+
+/** The side's development database on the local server, for its reseed to fill. */
+export async function ensureSeedSource({
+  sql,
+  name,
+}: {
+  sql: SQL;
+  name: string;
+}) {
+  if (!SEEDED_SOURCE.test(name)) {
+    throw new Error(`not a worktree development database: "${name}"`);
+  }
+  if (!(await databaseExists({ sql, name })))
+    await sql.unsafe(`create database "${name}"`);
+}
 
 /**
  * Copies the side's freshly seeded development database into the run's
@@ -241,7 +295,7 @@ export async function proveTemplateCopy({ serverUrl }: { serverUrl: string }) {
 }
 
 if (import.meta.main) {
-  const serverUrl = sharedServerUrl();
+  const serverUrl = await ensureLocalServer();
   if (process.argv.includes('--prove')) {
     console.log(await proveTemplateCopy({ serverUrl }));
     const left = await withAdmin({

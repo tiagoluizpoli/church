@@ -1,6 +1,7 @@
 import { m } from '@church/i18n/messages';
 import { QueryCache, QueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
+import type { CreateQueryClientInput, RetryInput } from './api.types';
 import { isOutageError } from '@/shared/utils/outage';
 import { toastRequestError } from '@/shared/utils/toast-request-error';
 
@@ -8,22 +9,12 @@ export const SERVER_ERROR_RETRIES = 3;
 const QUERY_ERROR_TOAST_ID = 'query-error';
 const QUIET_STATUSES = new Set([404, 409, 410]);
 
-interface CreateQueryClientInput {
-  onSessionExpired?: () => void;
-}
-
 /** Hard navigation: the session is gone, so every cached answer is stale. */
 function redirectToLogin() {
   const { pathname, search, hash } = window.location;
   if (pathname === '/login') return;
   const redirect = encodeURIComponent(`${pathname}${search}${hash}`);
   window.location.assign(`/login?redirect=${redirect}`);
-}
-
-interface RetryInput {
-  failureCount: number;
-  error: Error;
-  serverErrorRetries: number;
 }
 
 /** Outages retry forever (React Query's default backoff caps at 30s) and

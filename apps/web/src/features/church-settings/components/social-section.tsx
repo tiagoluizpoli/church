@@ -7,6 +7,17 @@ import {
 import { m } from '@church/i18n/messages';
 import { ArrowDown, ArrowUp, Link2, Plus, Trash2, Type } from 'lucide-react';
 import * as React from 'react';
+import type {
+  AddMenuProps,
+  DetectedNetworkInput,
+  FieldErrors,
+  MoveInput,
+  NetworkLabelProps,
+  RowErrorsInput,
+  SocialSectionProps,
+  SwitchNetworkInput,
+  UpdateInput,
+} from './social-section.types';
 import { IconInputField } from '@/components/icon-input-field';
 import { networkIcon } from '@/components/social-network-icons';
 import { Button } from '@/components/ui/button';
@@ -29,23 +40,12 @@ import type { SocialLinkDraft } from '@/features/church-settings/church-settings
 import { GroupField } from '@/features/church-settings/components/group-field';
 import { useControlSizes } from '@/features/church-settings/use-control-sizes';
 
-type FieldErrors = Record<string, string>;
-
-interface DetectedNetworkInput {
-  url: string;
-}
-
 /** The network a typed URL belongs to, or `null` while it is empty, unfinished or refused; the row's selector shows this and nothing else. */
 export function detectedNetwork({
   url,
 }: DetectedNetworkInput): SocialNetwork | null {
   const detection = detectSocialNetwork({ url });
   return 'network' in detection ? detection.network : null;
-}
-
-interface SwitchNetworkInput {
-  url: string;
-  to: SocialNetwork;
 }
 
 /** The link once a network is picked on its row: an empty or untouched link takes the network's address start, a handle typed after the current start moves to the new one, and anything else stays as typed. */
@@ -61,11 +61,6 @@ export function switchNetwork({ url, to }: SwitchNetworkInput): string {
   return SOCIAL_NETWORKS[to].prefix + url.slice(start.length);
 }
 
-interface RowErrorsInput {
-  errors: FieldErrors;
-  index: number;
-}
-
 /** The refusals of one row, keyed by field name (`socialLinks.2.url` → `url`). */
 function rowErrors({ errors, index }: RowErrorsInput): FieldErrors {
   const prefix = `socialLinks.${index}.`;
@@ -74,19 +69,6 @@ function rowErrors({ errors, index }: RowErrorsInput): FieldErrors {
       .filter(([field]) => field.startsWith(prefix))
       .map(([field, message]) => [field.slice(prefix.length), message]),
   );
-}
-
-interface MoveInput {
-  index: number;
-  by: -1 | 1;
-}
-
-interface SocialSectionProps {
-  links: SocialLinkDraft[];
-  /** The existing Contact Groups, suggested on each row. */
-  groups: string[];
-  errors: FieldErrors;
-  onChange: (links: SocialLinkDraft[]) => void;
 }
 
 /** The Church's Social Links: always public, staged into the screen's save bar. */
@@ -279,15 +261,6 @@ export function SocialSection({
   );
 }
 
-interface UpdateInput {
-  key: string;
-  changes: Partial<SocialLinkDraft>;
-}
-
-interface AddMenuProps {
-  onAdd: (url: string) => void;
-}
-
 /** *+ Rede social*: pick a network (its address start is pre-filled) or paste a link. */
 function AddMenu({ onAdd }: AddMenuProps) {
   return (
@@ -315,10 +288,6 @@ function AddMenu({ onAdd }: AddMenuProps) {
 
 function isSocialNetwork(value: unknown): value is SocialNetwork {
   return SOCIAL_NETWORK_KEYS.some((key) => key === value);
-}
-
-interface NetworkLabelProps {
-  network: SocialNetwork;
 }
 
 /** A network's icon and name, as the menu, the options and the picked value show it. */

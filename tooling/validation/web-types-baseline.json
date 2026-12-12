@@ -17,9 +17,7 @@
   "apps/web/src/features/church-settings/church-settings-queries.ts": 5,
   "apps/web/src/features/church-settings/components/accent-picker.tsx": 2,
   "apps/web/src/features/church-settings/components/church-preview.tsx": 6,
-  "apps/web/src/features/church-settings/components/contacts-section.tsx": 3,
   "apps/web/src/features/church-settings/components/legal-section.tsx": 2,
-  "apps/web/src/features/church-settings/components/social-section.tsx": 9,
   "apps/web/src/features/church-settings/contact-groups.ts": 7,
   "apps/web/src/features/church-settings/google-maps.ts": 26,
   "apps/web/src/features/church-settings/logo-crop.ts": 19,
@@ -28,13 +26,11 @@
   "apps/web/src/features/home/lib/home-query-keys.ts": 3,
   "apps/web/src/features/ministries/components/ministry-name-form.tsx": 2,
   "apps/web/src/features/ministries/components/ministry-settings.tsx": 2,
-  "apps/web/src/features/ministries/components/usual-setup/usual-setup-block-editor.tsx": 5,
   "apps/web/src/features/ministries/components/usual-setup/usual-setup.utils.ts": 8,
   "apps/web/src/features/ministries/ministry-name.ts": 5,
   "apps/web/src/features/ministries/ministry-queries.ts": 8,
   "apps/web/src/features/ministries/usual-setup-queries.ts": 3,
   "apps/web/src/features/people/authority-refresh.ts": 2,
-  "apps/web/src/features/people/components/church-access-control.tsx": 2,
   "apps/web/src/features/public-church/components/public-addresses-section.tsx": 3,
   "apps/web/src/features/public-church/components/public-contacts-section.tsx": 4,
   "apps/web/src/features/public-church/components/public-events-section.tsx": 3,
@@ -118,6 +114,5 @@
   "apps/web/src/shared/utils/ministry-invitation-result.ts": 2,
   "apps/web/src/shared/utils/recurrence-phrase.ts": 9,
   "apps/web/src/shared/utils/span-description.ts": 3,
-  "apps/web/src/shared/utils/toast-request-error.ts": 2,
-  "apps/web/src/utils/api.ts": 2
+  "apps/web/src/shared/utils/toast-request-error.ts": 2
 }

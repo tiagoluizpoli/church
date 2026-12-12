@@ -10,9 +10,15 @@ import {
   formatWeekday,
   toGridValues,
   toIndexedHeadcounts,
-  type UsualSetupBlock,
   type UsualSetupEntry,
 } from './usual-setup.utils';
+import type {
+  MissingCatalogsProps,
+  SaveErrorBody,
+  SaveErrorMessageInput,
+  UsualSetupBlockEditorProps,
+  UsualSetupBlockFormProps,
+} from './usual-setup-block-editor.types';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -27,7 +33,6 @@ import {
 } from '@/features/ministries/usual-setup-queries';
 import {
   HeadcountGrid,
-  type HeadcountGridCatalogItem,
   type HeadcountGridValues,
   headcountGridKey,
   normalizeHeadcountGrid,
@@ -46,11 +51,6 @@ import { LeaveGuard } from '@/shared/components/leave-guard';
 import { adminApi } from '@/utils/api-instances';
 
 const WHOLE_BLOCK: UsualSetupEntry['shiftSplit'] = { kind: 'equal', count: 1 };
-
-interface UsualSetupBlockEditorProps {
-  ministryId: string;
-  blockId: string;
-}
 
 /** The nested page for one Time block: loads what the form needs, then hands over. */
 export function UsualSetupBlockEditor({
@@ -129,26 +129,11 @@ export function UsualSetupBlockEditor({
   );
 }
 
-interface UsualSetupBlockFormProps {
-  ministryId: string;
-  block: UsualSetupBlock;
-  sectors: HeadcountGridCatalogItem[];
-  roles: HeadcountGridCatalogItem[];
-}
-
-interface SaveErrorMessageInput {
-  error: unknown;
-}
-
 function saveErrorMessage({ error }: SaveErrorMessageInput): string {
   const message = isAxiosError(error)
     ? (error.response?.data as SaveErrorBody | undefined)?.message
     : undefined;
   return message ?? m.usual_setup_save_failed();
-}
-
-interface SaveErrorBody {
-  message?: string;
 }
 
 function UsualSetupBlockForm({
@@ -383,12 +368,6 @@ function UsualSetupBlockForm({
       </form>
     </>
   );
-}
-
-interface MissingCatalogsProps {
-  ministryId: string;
-  hasSectors: boolean;
-  hasRoles: boolean;
 }
 
 /** Prerequisite shortcuts open in a new tab, so this draft stays put. */

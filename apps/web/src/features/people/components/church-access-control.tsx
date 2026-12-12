@@ -4,6 +4,10 @@ import { useNavigate } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import type {
+  ChurchAccessControlProps,
+  RefusalBody,
+} from './church-access-control.types';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,17 +22,9 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { resetAfterSelfDemotion } from '@/features/people/authority-refresh';
 import { peopleQueryKey } from '@/features/people/people-queries';
-import type {
-  GetPerson200,
-  GetPerson200ChurchAccess,
-} from '@/infrastructure/api/churchAPI.schemas';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { CALLER_CAPABILITIES_QUERY_KEY } from '@/shared/hooks/use-caller-capabilities';
 import { peopleApi } from '@/utils/api-instances';
-
-interface RefusalBody {
-  error?: string;
-}
 
 /** Refusals that mean the shown access was stale; each refreshes the detail. */
 const REFUSALS: Record<string, () => string> = {
@@ -39,11 +35,6 @@ const REFUSALS: Record<string, () => string> = {
 
 /** The visible "only Admin" note that explains the disabled removal. */
 export const LAST_ADMIN_NOTE_ID = 'person-last-admin-note';
-
-interface ChurchAccessControlProps {
-  person: GetPerson200;
-  churchAccess: GetPerson200ChurchAccess;
-}
 
 /** Make admin / Remove admin behind a confirmation; the server enforces who may and the last-admin rule. */
 export function ChurchAccessControl({

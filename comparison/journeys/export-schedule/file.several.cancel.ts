@@ -1,4 +1,10 @@
-import { chooseLayout, exportDialog, openBoard, openExport } from './_export';
+import {
+  ACTION_TIMEOUT_MS,
+  chooseLayout,
+  exportDialog,
+  openBoard,
+  openExport,
+} from './_export';
 import { act, defineJourney } from '@/journey';
 
 /** Leaf `export-schedule.file.several.cancel`: Cancelar saves nothing and keeps Exportar open. */
@@ -11,14 +17,18 @@ export default defineJourney({
       chooseLayout(page, 'Cartões para celular'),
     ),
     act('press Baixar', async ({ page }) => {
-      await page.getByRole('button', { name: 'Baixar', exact: true }).click();
-      await page.getByRole('alertdialog').waitFor();
+      await page
+        .getByRole('button', { name: 'Baixar', exact: true })
+        .click({ timeout: ACTION_TIMEOUT_MS });
+      await page
+        .getByRole('alertdialog')
+        .waitFor({ timeout: ACTION_TIMEOUT_MS });
     }),
     act('choose Cancelar', async ({ page }) => {
       await page
         .getByRole('alertdialog')
         .getByRole('button', { name: 'Cancelar' })
-        .click();
+        .click({ timeout: ACTION_TIMEOUT_MS });
       await page.getByRole('alertdialog').waitFor({ state: 'detached' });
       await exportDialog(page).waitFor();
     }),

@@ -17,7 +17,7 @@ const PREVIEW_PAUSE_MS = 800;
  * The preview renders on the page's thread and stalls it on a busy machine.
  * Distinct values, so a timeout names the wait.
  */
-const ACTION_TIMEOUT_MS = 30_000;
+export const ACTION_TIMEOUT_MS = 30_000;
 const CALENDAR_TIMEOUT_MS = 35_000;
 const TOOLTIP_TIMEOUT_MS = 40_000;
 

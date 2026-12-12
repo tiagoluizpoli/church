@@ -1,4 +1,5 @@
 import {
+  ACTION_TIMEOUT_MS,
   choose,
   choosePer,
   download,
@@ -27,7 +28,7 @@ export default defineJourney({
         .getByRole('group', { name: 'Partes' })
         .getByRole('button')
         .nth(1)
-        .click();
+        .click({ timeout: ACTION_TIMEOUT_MS });
       await exportSettled(page);
     }),
     act('press Baixar esta parte', ({ page }) =>

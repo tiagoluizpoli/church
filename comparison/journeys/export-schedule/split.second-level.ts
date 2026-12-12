@@ -1,4 +1,5 @@
 import {
+  ACTION_TIMEOUT_MS,
   choose,
   choosePer,
   exportDialog,
@@ -21,7 +22,7 @@ export default defineJourney({
     act('press Separar também por', async ({ page }) => {
       await exportDialog(page)
         .getByRole('button', { name: '+ Separar também por…' })
-        .click();
+        .click({ timeout: ACTION_TIMEOUT_MS });
       await exportSettled(page);
     }),
     act('choose Semana as the second split', ({ page }) =>

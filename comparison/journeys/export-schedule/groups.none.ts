@@ -1,4 +1,9 @@
-import { exportDialog, openBoard, openExport } from './_export';
+import {
+  ACTION_TIMEOUT_MS,
+  exportDialog,
+  openBoard,
+  openExport,
+} from './_export';
 import { act, defineJourney } from '@/journey';
 
 /** Leaf `export-schedule.groups.none`: Kids has no Event groups: "Uma lista só", no Grupo split. */
@@ -13,7 +18,7 @@ export default defineJourney({
     act('open Separar', async ({ page }) => {
       await exportDialog(page)
         .getByRole('combobox', { name: 'Separar' })
-        .click();
+        .click({ timeout: ACTION_TIMEOUT_MS });
       await page.getByRole('option', { name: 'Semana' }).waitFor();
       if (await page.getByRole('option', { name: 'Grupo' }).count())
         throw new Error('Grupo is offered');

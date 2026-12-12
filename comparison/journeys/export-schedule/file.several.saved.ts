@@ -1,4 +1,9 @@
-import { chooseLayout, openBoard, openExport } from './_export';
+import {
+  ACTION_TIMEOUT_MS,
+  chooseLayout,
+  openBoard,
+  openExport,
+} from './_export';
 import { act, defineJourney } from '@/journey';
 
 /** Leaf `export-schedule.file.several.saved`: several images saved as one .zip; Exportar closes. */
@@ -11,14 +16,18 @@ export default defineJourney({
       chooseLayout(page, 'Cartões para celular'),
     ),
     act('press Baixar', async ({ page }) => {
-      await page.getByRole('button', { name: 'Baixar', exact: true }).click();
-      await page.getByRole('alertdialog').waitFor();
+      await page
+        .getByRole('button', { name: 'Baixar', exact: true })
+        .click({ timeout: ACTION_TIMEOUT_MS });
+      await page
+        .getByRole('alertdialog')
+        .waitFor({ timeout: ACTION_TIMEOUT_MS });
     }),
     act('choose Um arquivo .zip', async ({ page }) => {
       await page
         .getByRole('alertdialog')
         .getByRole('button', { name: 'Um arquivo .zip' })
-        .click();
+        .click({ timeout: ACTION_TIMEOUT_MS });
       await page
         .getByRole('dialog', { name: 'Exportar escala' })
         .waitFor({ state: 'detached', timeout: 60_000 });

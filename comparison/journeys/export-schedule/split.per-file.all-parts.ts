@@ -1,4 +1,5 @@
 import {
+  ACTION_TIMEOUT_MS,
   choose,
   choosePer,
   exportDialog,
@@ -22,14 +23,14 @@ export default defineJourney({
     act('press Baixar todas as partes', async ({ page }) => {
       await exportDialog(page)
         .getByRole('button', { name: 'Baixar todas as partes' })
-        .click();
+        .click({ timeout: ACTION_TIMEOUT_MS });
       await page.getByRole('alertdialog').waitFor({ timeout: 60_000 });
     }),
     act('choose Um arquivo .zip', async ({ page }) => {
       await page
         .getByRole('alertdialog')
         .getByRole('button', { name: 'Um arquivo .zip' })
-        .click();
+        .click({ timeout: ACTION_TIMEOUT_MS });
       await exportDialog(page).waitFor({ state: 'detached', timeout: 60_000 });
     }),
   ],

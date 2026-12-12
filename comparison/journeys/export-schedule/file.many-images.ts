@@ -1,4 +1,5 @@
 import {
+  ACTION_TIMEOUT_MS,
   choose,
   choosePer,
   exportDialog,
@@ -30,7 +31,7 @@ export default defineJourney({
     act('press Usar PDF', async ({ page }) => {
       await exportDialog(page)
         .getByRole('button', { name: 'Usar PDF' })
-        .click();
+        .click({ timeout: ACTION_TIMEOUT_MS });
       await exportSettled(page);
     }),
   ],

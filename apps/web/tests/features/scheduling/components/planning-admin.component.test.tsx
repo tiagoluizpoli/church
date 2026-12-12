@@ -1,5 +1,6 @@
 import { m } from '@church/i18n/messages';
-import { screen, waitFor, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
 import { describe, expect, it, vi } from 'vitest';
@@ -684,6 +685,37 @@ describe('Cycle edit', () => {
       endDate: '2026-08-31',
     });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('drops the name and Draft actions once a refetch finds the Draft deleted', async () => {
+    listCycles.mockResolvedValue({ cycles: [draft] });
+    getCycle.mockResolvedValue({
+      cycle: draft,
+      events: [],
+      counts: { eventCount: 0, eventTimeBlockCount: 0 },
+    });
+    const user = userEvent.setup();
+    renderCycles();
+    await user.click(
+      (await screen.findAllByRole('link', { name: /^Ver / }))[0],
+    );
+    await screen.findByTestId('edit-cycle-button');
+    const gone = new AxiosError('not found');
+    gone.response = { status: 404, data: {} } as AxiosResponse;
+    getCycle.mockRejectedValue(gone);
+
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+
+    expect(
+      await screen.findByTestId('cycle-review-not-found'),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('edit-cycle-button')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('delete-cycle-button')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('add-event-link')).not.toBeInTheDocument();
+    expect(screen.queryByText('August 2026')).not.toBeInTheDocument();
   });
 
   it('does not offer Edit on a sent Cycle', async () => {

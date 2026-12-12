@@ -43,7 +43,7 @@
       if later { linebreak(); text(size: 6.5pt, weight: "bold", fill: mfg, t.continued) }
     })
   let rows = if c {
-    (block(width: 100%, fill: des-bg, inset: 6pt, align(center, text(size: 8.5pt, weight: "bold", fill: des, t.noService))),)
+    (block(width: 100%, fill: des-bg, inset: 6pt, align(center, text(size: 8.5pt, weight: "bold", fill: des, t.cancelled))),)
   } else {
     // A light time box heads each Shift when a time block has several, or
     // runs over several days.

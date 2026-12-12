@@ -3,6 +3,10 @@ import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  eventGroupsQueryKey,
+  MINISTRIES_QUERY_KEY,
+} from '@/features/ministries/ministry-queries';
 import { TemplateDeleteDialog } from '@/features/scheduling/components/planning-admin/template-delete-dialog';
 import {
   TEMPLATE_LIST_QUERY_KEY,
@@ -158,6 +162,29 @@ describe('TemplateDeleteDialog', () => {
     for (const queryKey of [TEMPLATE_LIST_QUERY_KEY, USUAL_SETUP_QUERY_KEY]) {
       expect(invalidateQueries).toHaveBeenCalledWith({ queryKey });
     }
+  });
+
+  it("marks every Ministry's Event groups stale, and no other Ministry read", async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const eventGroups = ['ministry-1', 'ministry-2'].map((ministryId) =>
+      eventGroupsQueryKey({ churchId: 'church-1', ministryId }),
+    );
+    const ministryList = [...MINISTRIES_QUERY_KEY, 'church-1', 'list'];
+    for (const queryKey of [...eventGroups, ministryList]) {
+      queryClient.setQueryData(queryKey, {});
+    }
+    const user = renderDialog(queryClient);
+    await waitFor(async () => expect(await confirmButton()).toBeEnabled());
+
+    await user.click(screen.getByTestId('confirm-template-delete-button'));
+
+    await waitFor(() => expect(onDeleted).toHaveBeenCalled());
+    for (const queryKey of eventGroups) {
+      expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(true);
+    }
+    expect(queryClient.getQueryState(ministryList)?.isInvalidated).toBe(false);
   });
 
   it('shows recoverable feedback when the delete fails and allows another attempt', async () => {

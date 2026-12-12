@@ -7,7 +7,9 @@ import {
 import type { EventTimeBlock } from '../../entities/event-time-block';
 import { EditWindowClosedError } from '../../errors/edit-window-closed';
 import { StaffedEventTimeBlockDropError } from '../../errors/staffed-event-time-block-drop';
+import { TimeInPastError } from '../../errors/time-in-past';
 import type {
+  ChangedInstant,
   EditedBlockBounds,
   EditProposal,
   FindEditClashesInput,
@@ -22,7 +24,8 @@ import type { InstantBounds, InstantPair, MoveClash } from './event-move.types';
 
 /**
  * Computes an edit of a sent Event: allowed until the Event ends (a running
- * Event included), the proposal passes the final-graph rules, every named
+ * Event included), every new or changed time is in the future (a past one
+ * may only stay as stored), the proposal passes the final-graph rules, every named
  * block is one of the Event's active blocks and no staffed block is left out
  * (removing one is a cancel). Pure: reads nothing persisted.
  */
@@ -47,6 +50,23 @@ export function proposeEdit({
     }
   }
   assertEventGraph({ graph: proposed, cycle, timeZone });
+
+  const isPast = ({ previous, proposed: instant }: ChangedInstant) =>
+    previous !== instant && compareInstants({ left: instant, right: now }) <= 0;
+  const changed: ChangedInstant[] = [
+    { previous: event.start, proposed: proposed.start },
+    { previous: event.end, proposed: proposed.end },
+    ...proposed.eventTimeBlocks.flatMap(({ id, startTime, endTime }) => {
+      const stored = id ? activeById.get(id) : undefined;
+      return [
+        { previous: stored?.startTime, proposed: startTime },
+        { previous: stored?.endTime, proposed: endTime },
+      ];
+    }),
+  ];
+  if (changed.some(isPast)) {
+    throw new TimeInPastError();
+  }
 
   const keptIds = new Set(proposed.eventTimeBlocks.map(({ id }) => id));
   const dropped = active.filter(({ id }) => !keptIds.has(id));

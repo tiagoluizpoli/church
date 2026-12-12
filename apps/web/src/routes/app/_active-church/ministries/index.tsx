@@ -2,7 +2,7 @@ import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { useCallback } from 'react';
 import { z } from 'zod';
 import { MinistryListPage } from '@/features/ministries/components/ministry-list-page';
-import type { MinistryDirectoryFilters } from '@/features/ministries/ministry-queries';
+import type { MinistryDirectoryFilters } from '@/features/ministries/ministry-queries.types';
 import { CapabilityGate } from '@/shared/components/capability-gate';
 import { isAdminOrLeader } from '@/shared/hooks/use-caller-capabilities';
 

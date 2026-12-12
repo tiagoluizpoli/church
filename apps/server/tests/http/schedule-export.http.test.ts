@@ -809,7 +809,8 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
       / Auxiliar 09h00–10h30 • Ana Souza .* Berçário Professor 09h00–10h30 • Carla Dias .* Maternal Professor 09h00–10h30 • Bruno Lima /,
     );
     // The cancelled Event and the cancelled block: a red strip each.
-    expect(raw.match(/Não haverá culto/g)).toHaveLength(2);
+    expect(raw.match(/Cancelado/g)).toHaveLength(2);
+    expect(raw).not.toContain('Não haverá culto');
     // A regular service is known by its day and time, not its title; Event
     // groups, block labels and Shift names add nothing.
     for (const unexpected of [
@@ -818,7 +819,6 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
       'Manhã',
       'Louvor',
       'Turno 1',
-      'Cancelado',
       'Davi Rocha',
       'Ensaio',
       'Palavra',
@@ -832,7 +832,7 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     const pdf = (await readPdf({ locale: 'en' })).rawPayload;
     const text = poppler('pdftotext', pdf).replace(/\s+/g, ' ');
 
-    expect(poppler('pdftotext', pdf, { raw: true })).toMatch(/No\s+service/);
+    expect(poppler('pdftotext', pdf, { raw: true })).toMatch(/Cancelled/);
     expect(text).toContain('19:30–21:00');
     expect(text).not.toContain('19h30');
   });
@@ -858,7 +858,23 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     );
     expect(draft).toContain('• Vaga');
     expect(single).toContain('Berçário Professor');
-    expect(single).not.toContain('Todos servem');
+  });
+
+  it('says once in the header that everyone serves as the one Role in the one Sector, in every layout', async () => {
+    for (const layout of ['columns', 'rows', 'wall', 'phone']) {
+      const response = await app.inject({
+        method: 'GET',
+        url: `${exportUrl('file', { cycleId: fixture.novemberId })}?format=pdf&layout=${layout}`,
+        cookies: { [appConfig.localeCookieName]: 'pt-BR' },
+      });
+      const text = poppler('pdftotext', response.rawPayload).replace(
+        /\s+/g,
+        ' ',
+      );
+
+      expect(text, layout).toContain('Todos servem como Professor em Berçário');
+      expect(text.match(/Todos servem/g), layout).toHaveLength(1);
+    }
   });
 
   it('suffixes a draft file name with Rascunho, in the locale', async () => {
@@ -1015,7 +1031,8 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
       /Berçário Maternal .* DOM 4 out .* QUA 7 out .* DOM 11 out .* QUA 14 out .* SÁB 24 out – DOM 25 out/,
     );
     // The cancelled Event and the cancelled block: a red row each.
-    expect(raw.match(/Não haverá culto/g)).toHaveLength(2);
+    expect(raw.match(/Cancelado/g)).toHaveLength(2);
+    expect(raw).not.toContain('Não haverá culto');
     const preview = await app.inject({
       method: 'GET',
       url: `${exportUrl('preview')}?format=png&layout=rows&page=2`,
@@ -1136,8 +1153,8 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
         // One Shift: no box, the time block says its time.
         'QUA 7 out 19h30–21h00 Maternal Professor • Bruno Lima',
         // The cancelled Event and the cancelled block: a red card each.
-        'DOM 11 out Não haverá culto',
-        'QUA 14 out Não haverá culto',
+        'DOM 11 out Cancelado',
+        'QUA 14 out Cancelado',
         // A multi-day Event: its day span, its one-off title, each Shift's day.
         'SÁB 24 out – DOM 25 out 08h00–12h00 Retiro',
         'sáb 24 out · 08h00–12h00 Berçário Professor • Carla Dias',
@@ -1319,17 +1336,20 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
       ['sex 11 dez', 'SEX 11 dez'],
       ['qua 16 dez', 'QUA 16 dez'],
     ];
-    // Every image: the Schedule, then its dates and n / total, then its card.
+    const single = 'Todos servem como Professor em Berçário';
+    // Every image: the Schedule, then its dates, the one Role and Sector
+    // everyone serves and n / total, then its card.
     expect(heads(whole.pages)).toEqual(
       days.map(
-        ([shows, card], index) => `${header} ${shows} ${index + 1} / 5 ${card}`,
+        ([shows, card], index) =>
+          `${header} ${shows} ${single} ${index + 1} / 5 ${card}`,
       ),
     );
     // A split export's PDF holds every part, each image naming its part.
     expect(heads(week.pages)).toEqual(
       days.map(
         ([shows, card], index) =>
-          `${header} ${index < 4 ? 'Semana 07–13 dez' : 'Semana 14–20 dez'} Rascunho ${shows} ${index + 1} / 5 ${card}`,
+          `${header} ${index < 4 ? 'Semana 07–13 dez' : 'Semana 14–20 dez'} Rascunho ${shows} ${single} ${index + 1} / 5 ${card}`,
       ),
     );
   });

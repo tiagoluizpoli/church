@@ -40,9 +40,12 @@ const conflictingCyclesSchema = z.array(
   }),
 );
 
-/** A 409 `OVERLAPPING_CYCLE`: the localized envelope plus each colliding Cycle. */
-export const overlappingCycleResponseSchema = errorResponseSchema.extend({
-  conflictingCycles: conflictingCyclesSchema,
+/**
+ * A 409 to a create: `OVERLAPPING_CYCLE` with `conflictingCycles`, or a bare
+ * `CYCLE_ALREADY_ENDED` envelope.
+ */
+export const createCycleConflictResponseSchema = errorResponseSchema.extend({
+  conflictingCycles: conflictingCyclesSchema.optional(),
 });
 
 /**

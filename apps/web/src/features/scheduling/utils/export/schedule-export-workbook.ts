@@ -126,33 +126,19 @@ function eventRows({ event, locale }: EventRowsInput): WorkbookRow[] {
     day: event.startDay,
     weekday: weekday({ day: event.startDay, locale }),
   };
-  const cancelled = ({ title, volunteer }: CancelledRowInput): WorkbookRow => ({
+  const cancelled = ({ title }: CancelledRowInput): WorkbookRow => ({
     ...base,
     event: title,
     time: '',
     sector: null,
     role: '',
-    volunteer,
+    volunteer: m.export_block_cancelled({}, { locale }),
     tone: 'cancelled',
   });
-  if (event.cancelled) {
-    return [
-      cancelled({
-        title: event.title,
-        volunteer: m.export_no_service({}, { locale }),
-      }),
-    ];
-  }
+  if (event.cancelled) return [cancelled({ title: event.title })];
   return event.timeBlocks.flatMap((block) => {
     const title = eventTitle({ title: event.title, label: block.label });
-    if (block.cancelled) {
-      return [
-        cancelled({
-          title,
-          volunteer: m.export_block_cancelled({}, { locale }),
-        }),
-      ];
-    }
+    if (block.cancelled) return [cancelled({ title })];
     return block.shifts.flatMap((shift) =>
       shift.sectors.flatMap((sector) =>
         sector.people.map(

@@ -2,22 +2,18 @@ import { m } from '@church/i18n/messages';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { toast } from 'sonner';
+import { announceStateConflict } from './announce-state-conflict';
 import {
   CycleFormDialog,
   type CycleFormSubmitInput,
-  type CycleFormValues,
 } from './cycle-form-dialog';
+import type { EditCycleDialogProps } from './edit-cycle-dialog.types';
 import { adminApi } from '@/utils/api-instances';
 
-export interface EditCycleDialogCycle extends CycleFormValues {
-  id: string;
-}
-
-export interface EditCycleDialogProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  cycle: EditCycleDialogCycle;
-}
+export type {
+  EditCycleDialogCycle,
+  EditCycleDialogProps,
+} from './edit-cycle-dialog.types';
 
 /** Renames or re-dates a Draft in place; the detail route stays selected. */
 export function EditCycleDialog({
@@ -45,6 +41,7 @@ export function EditCycleDialog({
       await adminApi.updateCycle(id, values);
     } catch (error) {
       // A refusal may come from a state this page has not seen yet.
+      announceStateConflict({ error });
       await refresh();
       throw error;
     }

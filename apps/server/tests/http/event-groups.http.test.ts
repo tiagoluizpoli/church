@@ -621,9 +621,9 @@ describe('Event groups in the export', () => {
       // The cancelled Sunday and the 21 fev Noite block, each in its date
       // order: the Noite strip stays after that day's Tarde.
       expect(page).toMatch(
-        /SÁB 13 fev .*DOM 14 fev Não haverá culto .*DOM 21 fev .*14h00–17h00 .*DOM 21 fev Não haverá culto/,
+        /SÁB 13 fev .*DOM 14 fev Cancelado .*DOM 21 fev .*14h00–17h00 .*DOM 21 fev Cancelado/,
       );
-      expect(page.match(/Não haverá culto/g)).toHaveLength(2);
+      expect(page.match(/Cancelado/g)).toHaveLength(2);
     }
   });
 });

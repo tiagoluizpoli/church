@@ -89,8 +89,9 @@ Official docs, fetched on demand. These cover everything the export uses:
   WhatsApp delivers. Names are 8pt (the floor), 4.5pt between names, 5pt
   inside rows; every other size is in proportion. Every page repeats the
   same two-line `page(header:)`: logo · Ministry · Cycle · dates, the part's
-  name and Rascunho; then the first and last date on that page and
-  "n / total", "1 / 1" included.
+  name and Rascunho; then the first and last date on that page, the
+  part's "Todos servem como … / em …" line when the parts sharing the
+  image have one (`section-single`), and "n / total", "1 / 1" included.
 - **Page header facts come from marks in the body.** Each row carries a
   `metadata(<iso day>) <export-row>`; the header queries the marks on its
   own page for the dates it shows. Each part starts with
@@ -115,7 +116,7 @@ Official docs, fetched on demand. These cover everything the export uses:
     keeps a full table's column width instead of stretching.
   - `table.header(repeat: true, …)` repeats the date header, and above it
     the part's band when it runs on under a label (Juntas). A cancelled
-    service writes "Não haverá culto" in its header cell, so every page
+    service writes "Cancelado" in its header cell, so every page
     says so; its body is one `rowspan` strip with `breakable: true`, or it
     would glue the whole table into one block.
   - A Role row taller than a whole image is cut between names into rows that
@@ -140,7 +141,7 @@ Official docs, fetched on demand. These cover everything the export uses:
   - A time column appears when a service in the part has several Shifts,
     one row per Shift; a one-Shift service spans it. A firm accent line
     separates days, a light one services of one day and Shift rows.
-  - A cancelled service is one red row saying "Não haverá culto".
+  - A cancelled service is one red row saying "Cancelado".
 - **Mural de cartões break rules** (`schedule-wall`):
   - One card per service, 5 across, in date and time order. Cards are
     measured and packed by hand: left to right, row after row, each column
@@ -157,7 +158,7 @@ Official docs, fetched on demand. These cover everything the export uses:
     every piece but the last ends with "continua na próxima coluna →" or
     "continua na próxima imagem →", by where the next piece landed. A piece
     is measured with the taller of the two, so it fits whichever it gets.
-  - A cancelled service is a red card saying "Não haverá culto".
+  - A cancelled service is a red card saying "Cancelado".
 - **Cartões para celular break rules** (`schedule-phone-cards`):
   - Portrait pages 540pt wide at 144 ppi (1080 px), `height: auto`, at most
     800pt (1600 px). Names at 8pt are 16 px; Sectors 3 across. One card per

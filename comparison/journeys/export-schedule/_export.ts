@@ -99,7 +99,9 @@ export async function choose(
 
 /** Chooses a Layout tile. */
 export async function chooseLayout(page: Page, layout: string) {
-  await exportDialog(page).getByRole('radio', { name: layout }).click();
+  await exportDialog(page)
+    .getByRole('radio', { name: layout })
+    .click({ timeout: ACTION_TIMEOUT_MS });
   await exportSettled(page);
 }
 
@@ -108,7 +110,7 @@ export async function choosePer(page: Page, level: string, per: string) {
   await exportDialog(page)
     .getByRole('radiogroup', { name: `Como sai cada ${level}` })
     .getByRole('radio', { name: per })
-    .click();
+    .click({ timeout: ACTION_TIMEOUT_MS });
   await exportSettled(page);
 }
 

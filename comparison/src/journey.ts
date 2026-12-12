@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
-import type { Page } from '@playwright/test';
+import type { APIResponse, Page } from '@playwright/test';
 import type { Side } from '@/baseline';
 import type { Viewport } from '@/unit';
 
@@ -32,6 +32,16 @@ export interface StepContext {
    * seed lacks through `page.request` (it carries the signed-in cookies).
    */
   apiUrl(apiPath: string): string;
+  /**
+   * Calls this side's API (`/api/v1/...`) as the signed-in persona, on the
+   * journey's own server: for setup the seed lacks, on the fresh copy only.
+   */
+  api(apiPath: string, init?: ApiInit): Promise<APIResponse>;
+}
+
+export interface ApiInit {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  data?: unknown;
 }
 
 export interface Step {

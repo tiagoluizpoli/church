@@ -1,4 +1,4 @@
-import { openAddPerson, openMembers } from '../_members';
+import { openAddPerson, openMembers, selectCandidate } from '../_members';
 import { createMinistry } from '../_people';
 import { act, defineJourney } from '@/journey';
 
@@ -13,10 +13,7 @@ export default defineJourney({
     openAddPerson(),
     act('pick Alice Martins', async ({ page }) => {
       const dialog = page.getByRole('dialog');
-      await dialog
-        .getByRole('searchbox', { name: 'Quem entra' })
-        .fill('Alice Martins');
-      await dialog.getByRole('radio', { name: /^Alice Martins / }).check();
+      await selectCandidate(page, 'Alice Martins');
       await dialog
         .getByText(
           'Este ministério ainda não tem funções. Crie as funções em Estrutura.',

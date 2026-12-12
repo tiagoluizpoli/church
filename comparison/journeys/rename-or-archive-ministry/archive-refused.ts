@@ -11,9 +11,7 @@ export default defineJourney({
     act('press Arquivar', async ({ page }) => {
       await page.getByRole('button', { name: 'Arquivar', exact: true }).click();
       await page
-        .getByText(
-          /Este ministério ainda participa de eventos que não terminaram/,
-        )
+        .getByText(/Este ministério ainda serve em eventos que não terminaram/)
         .waitFor();
       await page
         .getByRole('alertdialog')

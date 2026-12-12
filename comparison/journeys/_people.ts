@@ -15,7 +15,9 @@ export function signInThroughForm(email: string): Step {
     await page.getByRole('textbox', { name: 'E-mail' }).fill(email);
     await page.getByRole('textbox', { name: 'Senha' }).fill(SEED_PASSWORD);
     await page.getByRole('button', { name: 'Entrar' }).click();
-    await page.waitForURL((url) => url.pathname !== '/login');
+    await page
+      .getByRole('button', { name: 'Entrar' })
+      .waitFor({ state: 'detached' });
   });
 }
 

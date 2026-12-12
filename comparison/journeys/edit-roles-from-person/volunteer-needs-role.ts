@@ -1,5 +1,5 @@
 import { openPerson } from '../_people';
-import { chooseRowAction, confirmRefused, setRole } from '../_person-actions';
+import { chooseRowAction, refusedUpFront, setRole } from '../_person-actions';
 import { defineJourney } from '@/journey';
 
 /** Leaf `edit-roles-from-person.volunteer-needs-role`: a Volunteer keeps at least one Role. */
@@ -9,9 +9,9 @@ export default defineJourney({
     openPerson('Beatriz Ferreira'),
     chooseRowAction('Kids', 'Editar funções'),
     setRole('Auxiliar', false),
-    confirmRefused(
+    refusedUpFront(
       'Salvar funções',
-      'Um voluntário deste ministério precisa manter pelo menos uma função.',
+      'Um voluntário deste ministério precisa manter pelo menos uma função ativa.',
     ),
   ],
 });

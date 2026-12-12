@@ -1,5 +1,5 @@
 import { memberAction, openMembers } from '../_members';
-import { confirmRefused, setRole } from '../_person-actions';
+import { refusedUpFront, setRole } from '../_person-actions';
 import { defineJourney } from '@/journey';
 
 /** Leaf `change-ministry-member.roles.required`: a Volunteer keeps at least one Role. */
@@ -9,9 +9,9 @@ export default defineJourney({
     openMembers('Kids'),
     memberAction('Beatriz Ferreira', 'Editar funções'),
     setRole('Auxiliar', false),
-    confirmRefused(
+    refusedUpFront(
       'Salvar funções',
-      'Um voluntário deste ministério precisa manter pelo menos uma função.',
+      'Um voluntário deste ministério precisa manter pelo menos uma função ativa.',
     ),
   ],
 });

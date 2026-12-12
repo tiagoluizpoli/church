@@ -10,7 +10,7 @@ export default defineJourney({
     memberAction('Sérgio Lacerda', 'Tornar voluntário'),
     confirmRefused(
       'Tornar voluntário',
-      'Um voluntário deste ministério precisa manter pelo menos uma função.',
+      'Um voluntário deste ministério precisa manter pelo menos uma função ativa.',
     ),
   ],
 });

@@ -1,4 +1,9 @@
-import { openAddPerson, openMembers, pickCandidate } from '../_members';
+import {
+  addButton,
+  openAddPerson,
+  openMembers,
+  pickCandidate,
+} from '../_members';
 import { act, defineJourney } from '@/journey';
 
 /** Leaf `add-ministry-member.admin.role-required`: Voluntário with no Role stays disabled. */
@@ -13,9 +18,7 @@ export default defineJourney({
         .getByRole('dialog')
         .getByText('Marque pelo menos uma função.')
         .waitFor();
-      const add = page
-        .getByRole('dialog')
-        .getByRole('button', { name: 'Adicionar Alice Martins' });
+      const add = addButton(page, 'Alice Martins');
       if (await add.isEnabled()) throw new Error('Adicionar is enabled');
     }),
   ],

@@ -22,9 +22,6 @@ export default defineJourney({
       },
     ),
     chooseRowAction('Recepção', 'Remover do ministério'),
-    confirmWithToast(
-      'Remover',
-      'Sílvia Tavares não faz mais parte de Recepção.',
-    ),
+    confirmWithToast('Remover', 'Você não faz mais parte de Recepção.'),
   ],
 });

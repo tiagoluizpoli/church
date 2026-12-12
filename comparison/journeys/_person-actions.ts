@@ -45,6 +45,18 @@ export function confirmRefused(button: string, text: string | RegExp): Step {
   });
 }
 
+/** The dialog refuses before any press: the text shows and the button is disabled. */
+export function refusedUpFront(button: string, text: string | RegExp): Step {
+  return act(`see ${button} disabled`, async ({ page }) => {
+    await dialogOf(page).getByText(text).first().waitFor();
+    const save = dialogOf(page).getByRole('button', {
+      name: button,
+      exact: true,
+    });
+    if (await save.isEnabled()) throw new Error(`${button} is enabled`);
+  });
+}
+
 export function setRole(role: string, ticked: boolean): Step {
   return act(`${ticked ? 'tick' : 'untick'} ${role}`, ({ page }) =>
     dialogOf(page).getByRole('checkbox', { name: role }).setChecked(ticked),

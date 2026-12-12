@@ -71,20 +71,32 @@ export function findCandidate(
   });
 }
 
+/** Searches for a person and clicks their row (its label covers the radio). */
+export async function selectCandidate(page: Page, name: string) {
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('searchbox', { name: 'Quem entra' }).fill(name);
+  await dialog.getByRole('radiogroup').getByText(name, { exact: true }).click();
+  await dialog
+    .getByRole('radio', { name: new RegExp(`^${name} `), checked: true })
+    .waitFor();
+}
+
+/** The dialog's add button: "Adicionar <first name>". */
+export function addButton(page: Page, name: string) {
+  return page
+    .getByRole('dialog')
+    .getByRole('button', { name: `Adicionar ${name.split(' ')[0]}` });
+}
+
 export function pickCandidate(name: string): Step {
   return act(`pick ${name}`, async ({ page }) => {
-    const dialog = page.getByRole('dialog');
-    await dialog.getByRole('searchbox', { name: 'Quem entra' }).fill(name);
-    await dialog.getByRole('radio', { name: new RegExp(`^${name} `) }).check();
-    await dialog.getByRole('button', { name: `Adicionar ${name}` }).waitFor();
+    await selectCandidate(page, name);
+    await addButton(page, name).waitFor();
   });
 }
 
 export async function pressAddNamed(page: Page, name: string) {
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: `Adicionar ${name}` })
-    .click();
+  await addButton(page, name).click();
 }
 
 export function addAndWaitWindow(

@@ -1,4 +1,5 @@
-import { emailOf, shiftPath, signInThroughForm } from '../_schedules';
+import { emailOf, signInThroughForm } from '../_lib/access';
+import { shiftPath } from '../_schedules';
 import { act, defineJourney } from '@/journey';
 
 /** Leaf `request-swap.signed-out`: a Shift link signs you in, then opens the Shift page. */

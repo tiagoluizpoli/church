@@ -1,7 +1,7 @@
 import { today } from '@church/time';
+import { listedMinistryId } from '../_people';
 import {
   api,
-  ministryId,
   openCycle,
   perSide,
   seededCycle,
@@ -56,7 +56,7 @@ export function clashOnUpcomingCycle() {
     steps: [
       setup('find the upcoming Cycle and Kids', ids, async (context) => ({
         cycleId: await seededCycle(context, 'sent'),
-        kids: await ministryId(context, 'Kids'),
+        kids: await listedMinistryId(context.api, 'Kids'),
       })),
       signInAs('ministry-admin'),
       setup(

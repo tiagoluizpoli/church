@@ -32,6 +32,8 @@ export default defineJourney({
       await page.getByRole('button', { name: 'Sair' }).click();
       await page.waitForURL((url) => url.pathname === '/login');
     }),
-    act('sign in as Lúcia', ({ page }) => signInThroughForm(page, 'no-church')),
+    act('sign in as Lúcia', ({ page }) =>
+      signInThroughForm(page, emailOf('no-church')),
+    ),
   ],
 });

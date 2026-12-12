@@ -23,7 +23,11 @@ export function openList(query = '', name = 'open the Schedules list'): Step {
 }
 
 /** Picks an option of one of the list's filters and waits for the list. */
-export async function pickFilter(page: Page, filter: string, option: string) {
+export async function pickListFilter(
+  page: Page,
+  filter: string,
+  option: string,
+) {
   await page.getByRole('combobox', { name: filter }).click();
   await page.getByRole('option', { name: option, exact: true }).click();
   await page.waitForURL(() => true);

@@ -1,9 +1,9 @@
 import {
   answerUnavailableForAll,
-  askAvailability,
+  askSeedAvailability,
   modal,
   openBoard,
-  sentCycle,
+  sendJourneyCycle,
 } from '../_schedules';
 import { act, defineJourney, signInAs } from '@/journey';
 
@@ -12,8 +12,8 @@ export default defineJourney({
   persona: 'church-owner',
   steps: [
     act("send a new Cycle and ask Kids' availability", async (ctx) => {
-      await sentCycle(ctx, { month: 'next-free' });
-      await askAvailability(ctx, { cycle: 'journey' });
+      await sendJourneyCycle(ctx, { month: 'next-free' });
+      await askSeedAvailability(ctx, { cycle: 'journey' });
     }),
     signInAs('volunteer'),
     act('Rafael Moura answers unavailable for every Shift', (ctx) =>

@@ -1,4 +1,5 @@
-import { pickFilter, waitForInbox } from '../_lib/notifications';
+import { waitForInbox } from '../_lib/notifications';
+import { pickFilter } from '../_people';
 import { act, defineJourney, navigate } from '@/journey';
 
 /**

@@ -1,4 +1,4 @@
-import { needRole, openBoard, sentCycle } from '../_schedules';
+import { needRole, openBoard, sendJourneyCycle } from '../_schedules';
 import { act, defineJourney } from '@/journey';
 
 /** Leaf `assign-volunteers.board.no-candidates`: a Ministry where nobody holds the Role its Shifts need. */
@@ -10,7 +10,7 @@ export default defineJourney({
         ministry: 'Recepção',
         role: 'Recepcionista',
       });
-      await sentCycle(ctx, { month: 'next-free' });
+      await sendJourneyCycle(ctx, { month: 'next-free' });
     }),
     act("open Recepção's board", async (ctx) => {
       await openBoard(ctx, { ministry: 'Recepção', cycle: 'journey' });

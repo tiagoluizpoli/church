@@ -1,4 +1,4 @@
-import { openInvitations, rowAction } from '../_shared/people';
+import { invitationRowAction, openInvitations } from '../_shared/people';
 import { act, defineJourney } from '@/journey';
 
 /** Leaf `manage-invitations.resend.cooldown`: a second resend within a minute is refused. */
@@ -7,7 +7,11 @@ export default defineJourney({
   steps: [
     openInvitations(),
     act('resend Bruna’s invitation', async ({ page }) => {
-      await rowAction(page, 'bruna.campos@convidados.test', 'Reenviar');
+      await invitationRowAction(
+        page,
+        'bruna.campos@convidados.test',
+        'Reenviar',
+      );
       const toast = page.getByText(
         'E-mail do convite para bruna.campos@convidados.test na fila',
       );
@@ -15,7 +19,11 @@ export default defineJourney({
       await toast.waitFor({ state: 'detached' });
     }),
     act('resend it again', async ({ page }) => {
-      await rowAction(page, 'bruna.campos@convidados.test', 'Reenviar');
+      await invitationRowAction(
+        page,
+        'bruna.campos@convidados.test',
+        'Reenviar',
+      );
       const refused = page
         .getByText('Aguarde um minuto antes de reenviar.')
         .first();

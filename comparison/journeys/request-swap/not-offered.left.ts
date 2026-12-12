@@ -1,6 +1,6 @@
 import {
   answerSwap,
-  assignmentOf,
+  assignmentByName,
   raiseSwap,
   undoWindowsOver,
 } from '../_schedules';
@@ -13,7 +13,9 @@ export default defineJourney({
   persona: 'volunteer',
   steps: [
     act('ask for a swap', async (ctx) => {
-      shift[ctx.side] = (await assignmentOf(ctx, { name: 'Rafael Moura' })).id;
+      shift[ctx.side] = (
+        await assignmentByName(ctx, { name: 'Rafael Moura' })
+      ).id;
       await raiseSwap(ctx, { name: 'Rafael Moura' });
     }),
     signInAs('leader'),

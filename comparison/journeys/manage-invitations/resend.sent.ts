@@ -1,7 +1,7 @@
 import {
   awayFromMinuteTurn,
+  invitationRowAction,
   openInvitations,
-  rowAction,
 } from '../_shared/people';
 import { act, defineJourney, wait } from '@/journey';
 
@@ -12,7 +12,7 @@ export default defineJourney({
     openInvitations(),
     wait('the clock is clear of the minute turn', () => awayFromMinuteTurn()),
     act('resend Fábio’s expired invitation', async ({ page }) => {
-      await rowAction(page, 'fabio.lima@convidados.test', 'Reenviar');
+      await invitationRowAction(page, 'fabio.lima@convidados.test', 'Reenviar');
       const toast = page.getByText(
         'E-mail do convite para fabio.lima@convidados.test na fila',
       );

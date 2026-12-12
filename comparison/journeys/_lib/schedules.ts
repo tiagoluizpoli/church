@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { PASSWORD } from './access';
 import { ministryId } from './invitations';
-import { addToMinistry, waitForOutbox } from './scheduling';
+import { addToMinistry, cycleId, waitForOutbox } from './scheduling';
 import { act, type Step, type StepContext } from '@/journey';
 import { renderDay } from '@/side';
 
@@ -11,19 +11,8 @@ import { renderDay } from '@/side';
  * Setup that needs a ChurchAdmin signs in as one first.
  */
 
-export { ministryId };
-
-/** A Cycle of Igreja Semente, by name. */
-export async function cycleId({ query }: StepContext, name: string) {
-  const rows = await query(
-    `select c.id from cycle c join organization o on o.id = c.church_id
-     where o.slug = 'igreja-semente' and c.name = $1`,
-    [name],
-  );
-  const id = rows[0]?.id as string | undefined;
-  if (!id) throw new Error(`no Cycle "${name}"`);
-  return id;
-}
+export { toastGone } from '../_shared/toasts';
+export { cycleId, ministryId };
 
 /** The app path of a Schedule's Horários (or, with `assign`, its board). */
 export async function schedulePath(
@@ -110,14 +99,6 @@ export async function sendCurrentCycle(context: StepContext) {
 }
 
 export const CURRENT_CYCLE = 'Dezembro 2026';
-
-/** Waits until a toast is gone, so the capture holds no timer. */
-export async function toastGone(page: Page, text: string | RegExp) {
-  await page
-    .getByText(text)
-    .first()
-    .waitFor({ state: 'detached', timeout: 30_000 });
-}
 
 /** Applies the automatic proposal to a Schedule: every addition it suggests. */
 export async function fillSchedule(
@@ -420,7 +401,7 @@ export async function placeFirstSuggestion(
 }
 
 /** Adds someone to a Ministry (they are told, and asked if it is asking). */
-export async function addMember(
+export async function addToMinistryAndWaitOutbox(
   context: StepContext,
   input: Parameters<typeof addToMinistry>[1],
 ) {

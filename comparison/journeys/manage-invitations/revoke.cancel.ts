@@ -1,4 +1,8 @@
-import { openInvitations, revokeDialog, rowAction } from '../_shared/people';
+import {
+  invitationRowAction,
+  openInvitations,
+  revokeDialog,
+} from '../_shared/people';
 import { act, defineJourney } from '@/journey';
 
 /** Leaf `manage-invitations.revoke.cancel`: “Cancelar” changes nothing. */
@@ -7,7 +11,7 @@ export default defineJourney({
   steps: [
     openInvitations(),
     act('choose Revogar for Diego', async ({ page }) => {
-      await rowAction(page, 'diego.nunes@convidados.test', 'Revogar');
+      await invitationRowAction(page, 'diego.nunes@convidados.test', 'Revogar');
       await revokeDialog(page, 'diego.nunes@convidados.test').waitFor();
     }),
     act('press Cancelar', async ({ page }) => {

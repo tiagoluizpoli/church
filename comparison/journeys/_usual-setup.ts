@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { ministryId, openMinistry } from './_people';
+import { listedMinistryId, openMinistry } from './_people';
 import { act, type Step, type StepContext } from '@/journey';
 
 /** Usual setup (Configuração padrão) helpers. */
@@ -43,7 +43,7 @@ interface TemplateBlock {
  * saved Shifts no longer fit and the block needs review.
  */
 export async function makeKidsBlockNeedReview(api: Api) {
-  const kids = await ministryId(api, 'Kids');
+  const kids = await listedMinistryId(api, 'Kids');
   const { blocks } = await call<{ blocks: UsualSetupBlock[] }>(
     api,
     `/api/v1/ministries/${kids}/usual-setup`,

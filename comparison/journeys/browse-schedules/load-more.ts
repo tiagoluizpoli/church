@@ -1,5 +1,5 @@
 import { markEndedCycles } from '../_lib/schedules';
-import { openList, pickFilter } from './_list';
+import { openList, pickListFilter } from './_list';
 import { act, defineJourney } from '@/journey';
 
 /** Leaf `browse-schedules.load-more`: with three more Ministries, Todos holds more than a page. */
@@ -18,7 +18,7 @@ export default defineJourney({
     }),
     openList(),
     act('switch Período to Todos', ({ page }) =>
-      pickFilter(page, 'Período', 'Todos'),
+      pickListFilter(page, 'Período', 'Todos'),
     ),
     act('press Carregar mais', async ({ page }) => {
       const rows = await page.getByRole('row').count();

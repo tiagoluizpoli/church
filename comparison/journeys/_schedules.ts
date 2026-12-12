@@ -1,7 +1,7 @@
-import path from 'node:path';
 import type { Page } from '@playwright/test';
+import { signInThroughForm } from './_lib/access';
+import { ministryId } from './_lib/invitations';
 import type { ApiInit, StepContext } from '@/journey';
-import { screensPersonas, seedPassword } from '@/screens-personas';
 
 /**
  * Schedule state for the schedules journeys (#1564): ids read from the
@@ -10,6 +10,13 @@ import { screensPersonas, seedPassword } from '@/screens-personas';
  * month (Kids published, with open Swap requests) and the month after (every
  * Schedule asking for availability, all answered).
  */
+
+export { ministryId } from './_lib/invitations';
+export { openBell } from './_lib/notifications';
+export { toastCame, toastGone } from './_shared/toasts';
+
+/** The Ministry these helpers mean when a caller names none. */
+const KIDS = 'Kids';
 
 type Ctx = Pick<StepContext, 'query' | 'api'>;
 type ApiMethod = NonNullable<ApiInit['method']>;
@@ -38,20 +45,10 @@ async function one(ctx: Ctx, text: string, values: unknown[] = []) {
   return row;
 }
 
-export async function ministryId(ctx: Ctx, name = 'Kids') {
-  const row = await one(
-    ctx,
-    `select m.id from ministry m join organization o on o.id = m.church_id
-     where o.slug = 'igreja-semente' and m.name = $1`,
-    [name],
-  );
-  return row.id as string;
-}
-
 /** The seed's Cycles, by what Kids' Schedule holds in them. */
 export type SeedCycle = 'past' | 'published' | 'asking' | 'journey';
 
-export async function cycleId(ctx: Ctx, which: SeedCycle) {
+export async function seedCycleId(ctx: Ctx, which: SeedCycle) {
   const where = {
     past: 'c.end_date < current_date',
     published: `c.end_date >= current_date and p.state = 'published' and c.name <> 'Ciclo da jornada'`,
@@ -77,16 +74,17 @@ export interface BoardInput {
 }
 
 async function idOf(ctx: Ctx, cycle: BoardInput['cycle']) {
-  return typeof cycle === 'string' ? cycleId(ctx, cycle) : cycle.id;
+  return typeof cycle === 'string' ? seedCycleId(ctx, cycle) : cycle.id;
 }
 
 /** The Schedule page of a Ministry's Cycle: `/app/schedules/<ministry>/<cycle>`. */
-export async function schedulePath(ctx: Ctx, input: BoardInput) {
-  return `/app/schedules/${await ministryId(ctx, input.ministry)}/${await idOf(ctx, input.cycle)}`;
+export async function seedSchedulePath(ctx: Ctx, input: BoardInput) {
+  const ministry = await ministryId(ctx, input.ministry ?? KIDS);
+  return `/app/schedules/${ministry}/${await idOf(ctx, input.cycle)}`;
 }
 
 export async function boardPath(ctx: Ctx, input: BoardInput) {
-  return `${await schedulePath(ctx, input)}/assign`;
+  return `${await seedSchedulePath(ctx, input)}/assign`;
 }
 
 /** Waits until the board has loaded (its Cycle heading shows). */
@@ -104,31 +102,13 @@ export async function openBoard(ctx: StepContext, input: BoardInput) {
   await boardLoaded(ctx.page);
 }
 
-/** Waits for a toast with this text to show, then to go (it closes on a timer). */
-export async function toastCame(page: Page, text: string | RegExp) {
-  const toast = page
-    .locator('[data-sonner-toast]')
-    .filter({ hasText: text })
-    .first();
-  await toast.waitFor();
-  return toast;
-}
-
-export async function toastGone(page: Page, text: string | RegExp) {
-  await page
-    .locator('[data-sonner-toast]')
-    .filter({ hasText: text })
-    .first()
-    .waitFor({ state: 'detached', timeout: 30_000 });
-}
-
 /**
  * As a ChurchAdmin: creates a Cycle, fills it from every Event template and
  * sends it, so each serving Ministry's Schedule is preparing. `month` is
  * 'current' (it holds today: its first days have started) or 'next-free' (the
  * month after the seed's last Cycle).
  */
-export async function sentCycle(
+export async function sendJourneyCycle(
   ctx: Ctx,
   input: {
     month: 'current' | 'next-free';
@@ -174,14 +154,14 @@ export async function sentCycle(
 }
 
 /** Asks a Ministry's Schedule for availability (as its leader or a ChurchAdmin). */
-export async function askAvailability(
+export async function askSeedAvailability(
   ctx: Ctx,
   input: { cycle: BoardInput['cycle']; ministry?: string },
 ) {
   await callApi(ctx, {
     method: 'POST',
     path: `/api/v1/prepare/cycles/${await idOf(ctx, input.cycle)}/ask-availability`,
-    body: { ministryId: await ministryId(ctx, input.ministry) },
+    body: { ministryId: await ministryId(ctx, input.ministry ?? KIDS) },
   });
 }
 
@@ -190,7 +170,7 @@ export async function applySuggestion(
   ctx: Ctx,
   input: { cycle: BoardInput['cycle']; ministry?: string; keep?: number },
 ) {
-  const ministry = await ministryId(ctx, input.ministry);
+  const ministry = await ministryId(ctx, input.ministry ?? KIDS);
   const path = `/api/v1/assign/cycles/${await idOf(ctx, input.cycle)}/assignment-proposal`;
   const proposal = (await callApi(ctx, {
     method: 'GET',
@@ -223,9 +203,10 @@ export async function publish(
   ctx: Ctx,
   input: { cycle: BoardInput['cycle']; ministry?: string },
 ) {
+  const ministry = await ministryId(ctx, input.ministry ?? KIDS);
   await callApi(ctx, {
     method: 'POST',
-    path: `/api/v1/assign/cycles/${await idOf(ctx, input.cycle)}/publish?ministryId=${await ministryId(ctx, input.ministry)}`,
+    path: `/api/v1/assign/cycles/${await idOf(ctx, input.cycle)}/publish?ministryId=${ministry}`,
     body: { confirmBelowFull: true },
   });
 }
@@ -240,24 +221,6 @@ export async function volunteerId(ctx: Ctx, name: string) {
     [name],
   );
   return row.id as string;
-}
-
-/** The seed persona password, from this checkout (both sides seed the same). */
-const PASSWORD = seedPassword(path.join(import.meta.dir, '..', '..'));
-
-export function emailOf(persona: string) {
-  const found = screensPersonas().find(({ key }) => key === persona);
-  if (!found || found.kind !== 'signed-in') {
-    throw new Error(`no seed user for persona "${persona}"`);
-  }
-  return found.email;
-}
-
-/** Fills and sends the sign-in form on screen; the caller waits for where it leads. */
-export async function signInThroughForm(page: Page, email: string) {
-  await page.getByRole('textbox', { name: 'E-mail' }).fill(email);
-  await page.getByLabel('Senha', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
 }
 
 /** The earliest place for a Role in a Sector of a Ministry's Schedule. */
@@ -276,7 +239,7 @@ export async function firstPlace(
        and s.start_time > now() and e.status <> 'cancelled'
      order by s.start_time, r.id offset $5 limit 1`,
     [
-      await ministryId(ctx, input.ministry),
+      await ministryId(ctx, input.ministry ?? KIDS),
       await idOf(ctx, input.cycle),
       input.role,
       input.sector,
@@ -338,7 +301,7 @@ export async function needRole(
   ctx: Ctx,
   input: { ministry: string; role: string },
 ) {
-  const id = await ministryId(ctx, input.ministry);
+  const id = await ministryId(ctx, input.ministry ?? KIDS);
   const existingRole = await ctx.query(
     'select id from role where ministry_id = $1 and name = $2',
     [id, input.role],
@@ -446,16 +409,6 @@ export async function signInAsPerson(ctx: StepContext, name: string) {
   await ctx.page.waitForURL((url) => url.pathname.startsWith('/app'));
 }
 
-/** Opens the bell in the top bar and waits for its panel. */
-export async function openBell(page: Page) {
-  await page
-    .getByRole('button', { name: /^Notificações/ })
-    .locator('visible=true')
-    .first()
-    .click();
-  await page.getByRole('dialog').waitFor();
-}
-
 /** A dialog (or alert dialog) by its heading. */
 export function modal(page: Page, title: string) {
   return page
@@ -495,11 +448,11 @@ export async function answerUnavailableForAll(
 }
 
 /** As a ChurchAdmin or the Ministry's leader: adds a Church Member to a Ministry with Roles. */
-export async function addMember(
+export async function addVolunteerByName(
   ctx: Ctx,
   input: { ministry: string; name: string; roles: string[] },
 ) {
-  const id = await ministryId(ctx, input.ministry);
+  const id = await ministryId(ctx, input.ministry ?? KIDS);
   const member = await one(
     ctx,
     `select m.id from member m join "user" u on u.id = m.user_id
@@ -542,7 +495,7 @@ export async function moveFirstEventLater(
 }
 
 /** A person's Assignment in Igreja Semente: their earliest one ahead, or latest one ended. */
-export async function assignmentOf(
+export async function assignmentByName(
   ctx: Ctx,
   input: { name: string; when?: 'ahead' | 'ended'; ministry?: string },
 ) {
@@ -572,9 +525,9 @@ export async function assignmentOf(
 /** The Shift page of a person's Assignment. */
 export async function shiftPath(
   ctx: Ctx,
-  input: Parameters<typeof assignmentOf>[1],
+  input: Parameters<typeof assignmentByName>[1],
 ) {
-  return `/app/my-schedule/${(await assignmentOf(ctx, input)).id}`;
+  return `/app/my-schedule/${(await assignmentByName(ctx, input)).id}`;
 }
 
 /** As the Volunteer: asks for a swap on their Assignment. */
@@ -582,7 +535,7 @@ export async function raiseSwap(
   ctx: Ctx,
   input: { name: string; ministry?: string },
 ) {
-  const { id } = await assignmentOf(ctx, input);
+  const { id } = await assignmentByName(ctx, input);
   await callApi(ctx, {
     method: 'POST',
     path: `/api/v1/volunteer/assignments/${id}/swap-requests`,
@@ -592,7 +545,7 @@ export async function raiseSwap(
 
 /** The open Swap request on a person's earliest Assignment ahead. */
 export async function openRequestOf(ctx: Ctx, name: string) {
-  const { id, ministryId: ministry } = await assignmentOf(ctx, { name });
+  const { id, ministryId: ministry } = await assignmentByName(ctx, { name });
   const row = await one(
     ctx,
     `select id from swap_request where assignment_id = $1 and status = 'open'`,

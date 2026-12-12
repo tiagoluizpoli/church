@@ -1,4 +1,4 @@
-import { assignmentOf, callApi, raiseSwap, shiftPath } from '../_schedules';
+import { assignmentByName, callApi, raiseSwap, shiftPath } from '../_schedules';
 import { act, defineJourney, signInAs } from '@/journey';
 
 /** Leaf `request-swap.moved`: the leader moved you to another spot; the request reads as handled. */
@@ -8,7 +8,7 @@ export default defineJourney({
     act('ask for a swap', (ctx) => raiseSwap(ctx, { name: 'Rafael Moura' })),
     signInAs('leader'),
     act('the leader moves Rafael Moura to Maternal', async (ctx) => {
-      const { id } = await assignmentOf(ctx, { name: 'Rafael Moura' });
+      const { id } = await assignmentByName(ctx, { name: 'Rafael Moura' });
       // Make room in the same Shift's Maternal Auxiliar, then move him there.
       const [target] = await ctx.query(
         `select r.id as requirement, (select a2.id from assignment a2

@@ -1,4 +1,4 @@
-import { addMember } from '../_lib/schedules';
+import { addToMinistryAndWaitOutbox } from '../_lib/schedules';
 import { openKids, pressRemind } from './_ask';
 import { act, defineJourney, signInAs } from '@/journey';
 
@@ -7,7 +7,7 @@ export default defineJourney({
   persona: 'church-owner',
   steps: [
     act('add a newcomer to Kids, who has not answered', (context) =>
-      addMember(context, {
+      addToMinistryAndWaitOutbox(context, {
         email: 'silvia.tavares@igreja-semente.test',
         ministry: 'Kids',
         roles: ['Auxiliar'],

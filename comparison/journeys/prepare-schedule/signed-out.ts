@@ -1,4 +1,4 @@
-import { signInThroughForm } from '../_lib/access';
+import { emailOf, signInThroughForm } from '../_lib/access';
 import { schedulePath } from '../_lib/schedules';
 import { act, defineJourney } from '@/journey';
 
@@ -16,7 +16,7 @@ export default defineJourney({
       await context.page.waitForURL((url) => url.pathname === '/login');
     }),
     act('sign in as the Kids leader', async ({ page }) => {
-      await signInThroughForm(page, 'leader');
+      await signInThroughForm(page, emailOf('leader'));
       await page
         .getByRole('heading', { level: 1, name: /Fevereiro 2027/ })
         .waitFor();

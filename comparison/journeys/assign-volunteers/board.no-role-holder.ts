@@ -1,4 +1,4 @@
-import { needRole, openBoard, sentCycle } from '../_schedules';
+import { needRole, openBoard, sendJourneyCycle } from '../_schedules';
 import { act, defineJourney } from '@/journey';
 
 /** Leaf `assign-volunteers.board.no-role-holder`: Kids needs a Recreador nobody is qualified for. */
@@ -7,7 +7,7 @@ export default defineJourney({
   steps: [
     act('give Kids a Recreador place on Wednesdays', async (ctx) => {
       await needRole(ctx, { ministry: 'Kids', role: 'Recreador' });
-      await sentCycle(ctx, { month: 'next-free' });
+      await sendJourneyCycle(ctx, { month: 'next-free' });
     }),
     act("open Kids' board", async (ctx) => {
       await openBoard(ctx, { cycle: 'journey' });

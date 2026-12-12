@@ -1,4 +1,5 @@
-import { ministryId, perSide, setup } from '../_planning/helpers';
+import { listedMinistryId } from '../_people';
+import { perSide, setup } from '../_planning/helpers';
 import type { StepContext } from '@/journey';
 import { act } from '@/journey';
 
@@ -13,7 +14,7 @@ export function openEventGroups(
 ) {
   return [
     setup('find Kids', kids, async (context) => {
-      const id = await ministryId(context, 'Kids');
+      const id = await listedMinistryId(context.api, 'Kids');
       await before?.(context, id);
       return id;
     }),

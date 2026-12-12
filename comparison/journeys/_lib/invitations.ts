@@ -29,7 +29,7 @@ export async function inviteAdmin(
 
 /** The id of a Ministry of the Active Church, by name. */
 export async function ministryId(
-  { query }: StepContext,
+  { query }: Pick<StepContext, 'query'>,
   name: string,
   church = 'igreja-semente',
 ): Promise<string> {

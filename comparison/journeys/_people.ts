@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { signInThroughForm } from './_lib/access';
 import { act, type Step, type StepContext } from '@/journey';
 
 /**
@@ -6,19 +7,11 @@ import { act, type Step, type StepContext } from '@/journey';
  * Names and ids come from the `development` seed; see inventory/personas.yaml.
  */
 
-/** SEED_PERSONA_PASSWORD of the development seed, for sign-ins through the form. */
-export const SEED_PASSWORD = 'dev-password-123';
-
-/** Signs in through the login form the app sent a signed-out visitor to. */
-export function signInThroughForm(email: string): Step {
-  return act(`sign in as ${email}`, async ({ page }) => {
-    await page.getByRole('textbox', { name: 'E-mail' }).fill(email);
-    await page.getByRole('textbox', { name: 'Senha' }).fill(SEED_PASSWORD);
-    await page.getByRole('button', { name: 'Entrar' }).click();
-    await page
-      .getByRole('button', { name: 'Entrar' })
-      .waitFor({ state: 'detached' });
-  });
+/** A step: signs in through the login form the app sent a signed-out visitor to. */
+export function signInThroughFormStep(email: string): Step {
+  return act(`sign in as ${email}`, ({ page }) =>
+    signInThroughForm(page, email),
+  );
 }
 
 /** Waits until the People list shows its rows (or its empty or error state). */
@@ -107,15 +100,19 @@ export async function toastCloses(page: Page, text: string | RegExp) {
 }
 
 /** Opens a person's ⋯ menu on their row of one Ministry. */
-export async function openRowMenu(page: Page, ministry: string) {
+export async function openMinistryRowMenu(page: Page, ministry: string) {
   await page
     .getByRole('button', { name: new RegExp(`^Ações de .+ em ${ministry}$`) })
     .click();
 }
 
 /** Opens a person's ⋯ menu on one Ministry row and picks an item. */
-export async function rowAction(page: Page, ministry: string, item: string) {
-  await openRowMenu(page, ministry);
+export async function ministryRowAction(
+  page: Page,
+  ministry: string,
+  item: string,
+) {
+  await openMinistryRowMenu(page, ministry);
   await page.getByRole('menuitem', { name: item }).click();
 }
 
@@ -130,8 +127,11 @@ async function json<T>(response: Awaited<ReturnType<Api>>): Promise<T> {
   return (await response.json()) as T;
 }
 
-/** A Ministry's id by its name, as the persona sees the Ministries. */
-export async function ministryId(api: Api, name: string): Promise<string> {
+/** A Ministry's id by its name, as the API lists the persona's Ministries. */
+export async function listedMinistryId(
+  api: Api,
+  name: string,
+): Promise<string> {
   const { ministries } = await json<{
     ministries: { id: string; name: string }[];
   }>(await api('/api/v1/ministries'));
@@ -149,12 +149,12 @@ export async function createMinistry(api: Api, name: string): Promise<string> {
 }
 
 /** The ids of a Ministry's active Roles, by name. */
-export async function roleIds(
+export async function listedRoleIds(
   api: Api,
   ministry: string,
   names: string[],
 ): Promise<string[]> {
-  const id = await ministryId(api, ministry);
+  const id = await listedMinistryId(api, ministry);
   const { roles } = await json<{ roles: { id: string; name: string }[] }>(
     await api(`/api/v1/ministries/${id}/roles`),
   );
@@ -175,14 +175,14 @@ export async function addMember(
     roles?: string[];
   },
 ) {
-  const id = await ministryId(api, input.ministry);
+  const id = await listedMinistryId(api, input.ministry);
   await json(
     await api(`/api/v1/ministries/${id}/members`, {
       method: 'POST',
       data: {
         memberId: input.memberId,
         ministryAccessLevel: input.level,
-        roleIds: await roleIds(api, input.ministry, input.roles ?? []),
+        roleIds: await listedRoleIds(api, input.ministry, input.roles ?? []),
       },
     }),
   );
@@ -197,7 +197,7 @@ export function shownMemberId(page: Page): string {
 
 /** Creates a Sector in a Ministry over the API (setup the seed lacks). */
 export async function createSector(api: Api, ministry: string, name: string) {
-  const id = await ministryId(api, ministry);
+  const id = await listedMinistryId(api, ministry);
   await json(
     await api(`/api/v1/ministries/${id}/sectors`, {
       method: 'POST',

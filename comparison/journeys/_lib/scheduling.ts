@@ -17,7 +17,8 @@ import { renderDay } from '@/side';
 
 const FOCUS_CYCLE = 'Fevereiro 2027';
 
-async function cycleId({ query }: StepContext, name = FOCUS_CYCLE) {
+/** A Cycle of Igreja Semente, by name. */
+export async function cycleId({ query }: StepContext, name: string) {
   const rows = await query(
     `select c.id from cycle c join organization o on o.id = c.church_id
      where o.slug = 'igreja-semente' and c.name = $1`,
@@ -33,7 +34,7 @@ export async function fillFocusSchedule(
   context: StepContext,
   ministry: string,
 ) {
-  const cycle = await cycleId(context);
+  const cycle = await cycleId(context, FOCUS_CYCLE);
   const id = await ministryId(context, ministry);
   const path = `/api/v1/assign/cycles/${cycle}/assignment-proposal`;
   const proposal = await context.api({
@@ -71,7 +72,7 @@ export async function setDeadline(
 ) {
   await context.api({
     method: 'PUT',
-    path: `/api/v1/prepare/cycles/${await cycleId(context)}/availability-deadline`,
+    path: `/api/v1/prepare/cycles/${await cycleId(context, FOCUS_CYCLE)}/availability-deadline`,
     body: {
       ministryId: await ministryId(context, input.ministry),
       answerBy: input.answerBy,
@@ -145,7 +146,7 @@ export async function publishFocusSchedule(
   const id = await ministryId(context, ministry);
   await context.api({
     method: 'POST',
-    path: `/api/v1/assign/cycles/${await cycleId(context)}/publish?ministryId=${id}`,
+    path: `/api/v1/assign/cycles/${await cycleId(context, FOCUS_CYCLE)}/publish?ministryId=${id}`,
     body: { confirmBelowFull: false },
   });
 }

@@ -1,4 +1,5 @@
-import { ministryId, perSide, seededCycle, setup } from '../_planning/helpers';
+import { listedMinistryId } from '../_people';
+import { perSide, seededCycle, setup } from '../_planning/helpers';
 import { act, defineJourney } from '@/journey';
 
 const ids = perSide<{ kids: string; cycle: string }>();
@@ -8,7 +9,7 @@ export default defineJourney({
   persona: 'church-owner',
   steps: [
     setup('find Kids and the upcoming Cycle', ids, async (context) => ({
-      kids: await ministryId(context, 'Kids'),
+      kids: await listedMinistryId(context.api, 'Kids'),
       cycle: await seededCycle(context, 'sent'),
     })),
     act('open the tab from the export', async ({ open, page, side }) => {

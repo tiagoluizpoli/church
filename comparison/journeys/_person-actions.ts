@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { rowAction, toastCloses } from './_people';
+import { ministryRowAction, toastCloses } from './_people';
 import { act, type Step } from '@/journey';
 
 /** Steps for the ⋯ actions on a person's Ministry rows (and on a Ministry's Membros tab). */
@@ -10,7 +10,7 @@ export function chooseRowAction(
   stepName = `choose ${item} on ${ministry}`,
 ): Step {
   return act(stepName, async ({ page }) => {
-    await rowAction(page, ministry, item);
+    await ministryRowAction(page, ministry, item);
     await page.getByRole('dialog').or(page.getByRole('alertdialog')).waitFor();
   });
 }

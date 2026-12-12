@@ -698,16 +698,6 @@ export const LATER_MONTH = {
   endDate: AHEAD_END,
 };
 
-/** A Ministry's id by name, as the admin list gives it. */
-export async function ministryId(context: StepContext, name: string) {
-  const { ministries } = await api<{
-    ministries: { id: string; name: string }[];
-  }>(context, 'GET', '/api/v1/ministries/');
-  const found = ministries.find((ministry) => ministry.name === name);
-  if (!found) throw new Error(`no Ministry "${name}"`);
-  return found.id;
-}
-
 /** Saves a Ministry's Event groups (template names) over the API. */
 export async function saveGroups(
   context: StepContext,

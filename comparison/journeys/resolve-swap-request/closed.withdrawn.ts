@@ -1,5 +1,5 @@
 import {
-  assignmentOf,
+  assignmentByName,
   boardPath,
   callApi,
   modal,
@@ -14,7 +14,7 @@ export default defineJourney({
   steps: [
     act('ask for a swap, then withdraw it', async (ctx) => {
       await raiseSwap(ctx, { name: 'Rafael Moura' });
-      const { id } = await assignmentOf(ctx, { name: 'Rafael Moura' });
+      const { id } = await assignmentByName(ctx, { name: 'Rafael Moura' });
       await callApi(ctx, {
         method: 'DELETE',
         path: `/api/v1/volunteer/assignments/${id}/swap-requests/current`,

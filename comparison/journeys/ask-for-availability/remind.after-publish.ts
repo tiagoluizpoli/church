@@ -1,5 +1,5 @@
 import {
-  addMember,
+  addToMinistryAndWaitOutbox,
   placeFirstSuggestion,
   publishSchedule,
 } from '../_lib/schedules';
@@ -14,7 +14,7 @@ export default defineJourney({
       'publish Kids Fevereiro 2027 with an open spot and a newcomer pending',
       async (context) => {
         const schedule = { ministry: 'Kids', cycle: 'Fevereiro 2027' };
-        await addMember(context, {
+        await addToMinistryAndWaitOutbox(context, {
           email: 'silvia.tavares@igreja-semente.test',
           ministry: 'Kids',
           roles: ['Auxiliar'],

@@ -1,4 +1,4 @@
-import { answerSwap, assignmentOf, raiseSwap } from '../_schedules';
+import { answerSwap, assignmentByName, raiseSwap } from '../_schedules';
 import { act, defineJourney } from '@/journey';
 
 const shift: Record<string, string> = {};
@@ -11,7 +11,9 @@ export default defineJourney({
   persona: 'volunteer',
   steps: [
     act('ask for a swap', async (ctx) => {
-      shift[ctx.side] = (await assignmentOf(ctx, { name: 'Rafael Moura' })).id;
+      shift[ctx.side] = (
+        await assignmentByName(ctx, { name: 'Rafael Moura' })
+      ).id;
       await raiseSwap(ctx, { name: 'Rafael Moura' });
     }),
     // One step: the page must be captured before the window ends.

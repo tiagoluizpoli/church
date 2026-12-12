@@ -1,5 +1,5 @@
 import { signInAsColheitaAdmin } from '../_lib/invitations';
-import { openList, pickFilter } from './_list';
+import { openList, pickListFilter } from './_list';
 import { act, defineJourney } from '@/journey';
 
 /**
@@ -43,7 +43,7 @@ export default defineJourney({
     }),
     openList(),
     act('switch Período to Passados', ({ page }) =>
-      pickFilter(page, 'Período', 'Passados'),
+      pickListFilter(page, 'Período', 'Passados'),
     ),
   ],
 });

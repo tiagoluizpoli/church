@@ -1,8 +1,8 @@
 import {
+  invitationRowAction,
   invitationsOfMinistry,
   invite,
   revokeDialog,
-  rowAction,
 } from '../_shared/people';
 import { act, defineJourney } from '@/journey';
 
@@ -25,7 +25,11 @@ export default defineJourney({
       invitationsOfMinistry(page, open, 'Kids'),
     ),
     act('choose Revogar for Bruna’s Kids invitation', async ({ page }) => {
-      await rowAction(page, 'bruna.campos@convidados.test', 'Revogar');
+      await invitationRowAction(
+        page,
+        'bruna.campos@convidados.test',
+        'Revogar',
+      );
       await revokeDialog(page, 'bruna.campos@convidados.test').waitFor();
     }),
     act('press Revogar convite', async ({ page }) => {

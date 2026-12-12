@@ -1,4 +1,4 @@
-import { addMember, markEndedCycles } from '../_lib/schedules';
+import { addToMinistryAndWaitOutbox, markEndedCycles } from '../_lib/schedules';
 import { personaEmail } from '../_lib/scheduling';
 import { openList } from './_list';
 import { act, defineJourney, signInAs } from '@/journey';
@@ -9,7 +9,7 @@ export default defineJourney({
   steps: [
     markEndedCycles('church-owner'),
     act('make the Kids leader a Projeção leader too', (context) =>
-      addMember(context, {
+      addToMinistryAndWaitOutbox(context, {
         email: personaEmail('leader'),
         ministry: 'Projeção',
         level: 'leader',

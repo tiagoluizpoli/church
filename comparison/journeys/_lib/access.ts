@@ -30,10 +30,10 @@ export async function fillSignIn(
   await page.getByRole('textbox', { name: 'Senha' }).fill(password);
 }
 
-/** Signs in through the form as a persona and waits to leave /login. */
-export async function signInThroughForm(page: Page, persona: string) {
-  await fillSignIn(page, { email: emailOf(persona), password: PASSWORD });
-  await page.getByRole('button', { name: 'Entrar' }).click();
+/** Signs in through the form on screen as a seed User and waits to leave /login. */
+export async function signInThroughForm(page: Page, email: string) {
+  await fillSignIn(page, { email, password: PASSWORD });
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await page.waitForURL((url) => url.pathname !== '/login');
 }
 

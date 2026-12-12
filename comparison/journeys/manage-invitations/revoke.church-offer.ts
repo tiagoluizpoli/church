@@ -1,8 +1,8 @@
 import {
+  invitationRowAction,
   invite,
   openInvitations,
   revokeDialog,
-  rowAction,
 } from '../_shared/people';
 import { act, defineJourney, navigate } from '@/journey';
 
@@ -22,7 +22,7 @@ export default defineJourney({
       'list the Administrador offers',
     ),
     act('choose Revogar for Renata’s offer', async ({ page }) => {
-      await rowAction(page, RENATA, 'Revogar');
+      await invitationRowAction(page, RENATA, 'Revogar');
       await revokeDialog(page, RENATA).waitFor();
     }),
     act('press Revogar convite', async ({ page }) => {

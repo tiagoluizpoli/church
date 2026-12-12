@@ -70,7 +70,7 @@ export async function awayFromMinuteTurn() {
 }
 
 /** The ⋯ menu of an invitation row, then one of its items. */
-export async function rowAction(
+export async function invitationRowAction(
   page: Page,
   email: string,
   item: 'Reenviar' | 'Revogar',
@@ -86,7 +86,7 @@ export const revokeDialog = (page: Page, email: string) =>
 
 /** ⋯ “Revogar” and “Revogar convite”, until the toast is held. */
 export async function revoke(page: Page, email: string, hold = true) {
-  await rowAction(page, email, 'Revogar');
+  await invitationRowAction(page, email, 'Revogar');
   await revokeDialog(page, email)
     .getByRole('button', { name: 'Revogar convite' })
     .click();

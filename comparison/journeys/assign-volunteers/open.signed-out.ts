@@ -1,9 +1,5 @@
-import {
-  boardLoaded,
-  boardPath,
-  emailOf,
-  signInThroughForm,
-} from '../_schedules';
+import { emailOf, signInThroughForm } from '../_lib/access';
+import { boardLoaded, boardPath } from '../_schedules';
 import { act, defineJourney } from '@/journey';
 
 /** Leaf `assign-volunteers.open.signed-out`: the board's link signs you in, then opens the board. */

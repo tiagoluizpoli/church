@@ -1,4 +1,4 @@
-import { signInThroughForm } from '../_lib/access';
+import { emailOf, signInThroughForm } from '../_lib/access';
 import { act, defineJourney, navigate } from '@/journey';
 
 /**
@@ -10,7 +10,7 @@ export default defineJourney({
   steps: [
     navigate('/login'),
     act('sign in as the Church owner', ({ page }) =>
-      signInThroughForm(page, 'church-owner'),
+      signInThroughForm(page, emailOf('church-owner')),
     ),
     navigate('/app', 'open the app'),
   ],

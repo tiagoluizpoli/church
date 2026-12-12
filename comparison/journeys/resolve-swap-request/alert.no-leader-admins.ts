@@ -1,6 +1,6 @@
 import {
-  addMember,
-  askAvailability,
+  addVolunteerByName,
+  askSeedAvailability,
   modal,
   needRole,
   notified,
@@ -8,7 +8,7 @@ import {
   place,
   publish,
   raiseSwap,
-  sentCycle,
+  sendJourneyCycle,
 } from '../_schedules';
 import { act, defineJourney, signInAs } from '@/journey';
 
@@ -18,13 +18,16 @@ export default defineJourney({
   steps: [
     act('publish a Recepção Schedule with Sílvia Tavares', async (ctx) => {
       await needRole(ctx, { ministry: 'Recepção', role: 'Recepcionista' });
-      await addMember(ctx, {
+      await addVolunteerByName(ctx, {
         ministry: 'Recepção',
         name: 'Sílvia Tavares',
         roles: ['Recepcionista'],
       });
-      await sentCycle(ctx, { month: 'next-free' });
-      await askAvailability(ctx, { ministry: 'Recepção', cycle: 'journey' });
+      await sendJourneyCycle(ctx, { month: 'next-free' });
+      await askSeedAvailability(ctx, {
+        ministry: 'Recepção',
+        cycle: 'journey',
+      });
       await place(ctx, {
         ministry: 'Recepção',
         cycle: 'journey',

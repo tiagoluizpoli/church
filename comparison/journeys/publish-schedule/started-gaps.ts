@@ -1,11 +1,11 @@
 import {
-  addMember,
-  askAvailability,
+  addVolunteerByName,
+  askSeedAvailability,
   modal,
   needRole,
   openBoard,
   place,
-  sentCycle,
+  sendJourneyCycle,
   toastCame,
   toastGone,
 } from '../_schedules';
@@ -22,13 +22,16 @@ export default defineJourney({
       'Recepção serves Wednesdays this month, its ahead places filled',
       async (ctx) => {
         await needRole(ctx, { ministry: 'Recepção', role: 'Recepcionista' });
-        await addMember(ctx, {
+        await addVolunteerByName(ctx, {
           ministry: 'Recepção',
           name: 'Sílvia Tavares',
           roles: ['Recepcionista'],
         });
-        await sentCycle(ctx, { month: 'current' });
-        await askAvailability(ctx, { ministry: 'Recepção', cycle: 'journey' });
+        await sendJourneyCycle(ctx, { month: 'current' });
+        await askSeedAvailability(ctx, {
+          ministry: 'Recepção',
+          cycle: 'journey',
+        });
         const ahead = await ctx.query(
           `select count(*)::int as n from shift s
          join ministry_participation p on p.id = s.participation_id

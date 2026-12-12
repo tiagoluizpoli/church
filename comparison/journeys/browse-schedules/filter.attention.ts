@@ -1,5 +1,5 @@
 import { markEndedCycles } from '../_lib/schedules';
-import { openList, pickFilter } from './_list';
+import { openList, pickListFilter } from './_list';
 import { act, defineJourney } from '@/journey';
 
 /** Leaf `browse-schedules.filter.attention`: unpublished serving rows and Swap requests stay. */
@@ -9,7 +9,7 @@ export default defineJourney({
     markEndedCycles('church-owner'),
     openList(),
     act('pick Precisa de atenção', ({ page }) =>
-      pickFilter(page, 'Situação', 'Precisa de atenção'),
+      pickListFilter(page, 'Situação', 'Precisa de atenção'),
     ),
   ],
 });

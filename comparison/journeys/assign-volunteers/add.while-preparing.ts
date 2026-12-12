@@ -1,11 +1,18 @@
-import { openBoard, sentCycle, toastCame, toastGone } from '../_schedules';
+import {
+  openBoard,
+  sendJourneyCycle,
+  toastCame,
+  toastGone,
+} from '../_schedules';
 import { act, defineJourney, navigate, wait } from '@/journey';
 
 /** Leaf `assign-volunteers.add.while-preparing`: a placement before asking keeps the Schedule "A preparar". */
 export default defineJourney({
   persona: 'church-owner',
   steps: [
-    act('send a new Cycle', (ctx) => sentCycle(ctx, { month: 'next-free' })),
+    act('send a new Cycle', (ctx) =>
+      sendJourneyCycle(ctx, { month: 'next-free' }),
+    ),
     act("open Kids' board for it", (ctx) =>
       openBoard(ctx, { cycle: 'journey' }),
     ),

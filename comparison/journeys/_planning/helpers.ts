@@ -425,6 +425,9 @@ export async function pickDate(page: Page, trigger: Locator, date: string) {
   const weekday =
     WEEKDAYS[weekdayIndex({ day: parseCalendarDay({ value: date }) })];
   const label = `${weekday}, ${dayOfMonth} de ${MONTHS[month - 1]} de ${year}`;
+  // Picking the day already set would toggle it off and keep the popover open.
+  const shown = `${String(dayOfMonth).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
+  if ((await trigger.textContent())?.includes(shown)) return;
   await trigger.click();
   const popover = page.locator('[data-slot="popover-content"]');
   await popover
@@ -579,7 +582,7 @@ export async function confirmCancel(
 /** Closes the done cancel dialog with "Fechar". */
 export async function closeCancelDone(page: Page) {
   const dialog = page.getByTestId('event-cancel-dialog');
-  await dialog.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await footerButton(dialog, 'Fechar').click();
   await dialog.waitFor({ state: 'detached' });
 }
 
@@ -615,7 +618,10 @@ export async function setEditEdge(
 
 /** "Prever" in the open edit or move dialog, waiting for its answer. */
 export async function preview(dialog: Locator) {
-  await dialog.getByRole('button', { name: 'Prever', exact: true }).click();
+  const run = dialog.getByRole('button', { name: 'Prever', exact: true });
+  // A form the screen already refuses keeps Prever disabled.
+  if (await run.isDisabled()) return;
+  await run.click();
   await dialog
     .getByRole('button', { name: 'Verificando…' })
     .waitFor({ state: 'detached' });
@@ -719,4 +725,11 @@ export async function saveGroups(
     })),
     catchAllName,
   });
+}
+
+/** A dialog's own footer button (its corner ✕ shares some names, e.g. "Fechar"). */
+export function footerButton(dialog: Locator, name: string) {
+  return dialog
+    .locator('[data-slot="dialog-footer"]')
+    .getByRole('button', { name, exact: true });
 }

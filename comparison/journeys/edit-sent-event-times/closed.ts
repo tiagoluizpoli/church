@@ -1,4 +1,4 @@
-import { editDialog, setEditEdge } from '../_planning/helpers';
+import { editDialog, footerButton, setEditEdge } from '../_planning/helpers';
 import { sentCycle } from '../_planning/sent';
 import { openEdit } from './_open';
 import { act, defineJourney } from '@/journey';
@@ -16,7 +16,7 @@ export default defineJourney({
     ),
     act('press Fechar', async ({ page }) => {
       const dialog = editDialog(page);
-      await dialog.getByRole('button', { name: 'Fechar', exact: true }).click();
+      await footerButton(dialog, 'Fechar').click();
       await dialog.waitFor({ state: 'detached' });
     }),
   ],

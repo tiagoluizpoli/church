@@ -28,7 +28,7 @@ export default defineJourney({
     }),
     act('open Cycles', async ({ open, page }) => {
       await open('/app/cycles');
-      await shown(page, 'Só um ciclo encerrado corresponde a estes filtros.');
+      await page.getByRole('button', { name: 'Ver encerrados' }).waitFor();
     }),
     act('press Ver encerrados', async ({ page }) => {
       await page.getByRole('button', { name: 'Ver encerrados' }).click();

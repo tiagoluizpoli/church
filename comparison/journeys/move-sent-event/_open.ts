@@ -31,7 +31,10 @@ export function confirmMove() {
     act('press Confirmar alteração', async ({ page }) => {
       const dialog = moveDialog(page);
       await dialog.getByRole('button', { name: 'Confirmar alteração' }).click();
-      await dialog.getByTestId('move-result').waitFor();
+      // Done, or refused (an unchanged start) with the reason in the dialog.
+      await dialog
+        .getByRole('button', { name: 'Alterando…' })
+        .waitFor({ state: 'detached' });
     }),
     toastsGone(),
   ];

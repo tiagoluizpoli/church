@@ -1,4 +1,4 @@
-import { ahead, moveDialog } from '../_planning/helpers';
+import { ahead, footerButton, moveDialog } from '../_planning/helpers';
 import { sentCycle } from '../_planning/sent';
 import { openMove, setStart } from './_open';
 import { act, defineJourney } from '@/journey';
@@ -14,7 +14,7 @@ export default defineJourney({
     setStart('pick the next day', { day: ahead(3) }),
     act('press Fechar', async ({ page }) => {
       const dialog = moveDialog(page);
-      await dialog.getByRole('button', { name: 'Fechar', exact: true }).click();
+      await footerButton(dialog, 'Fechar').click();
       await dialog.waitFor({ state: 'detached' });
     }),
   ],

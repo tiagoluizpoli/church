@@ -1,4 +1,5 @@
 import { NotFoundError } from '@church/core';
+import { answerStatus } from '@church/domain-rules/answer-status';
 import {
   addMilliseconds,
   compareCalendarDays,
@@ -109,9 +110,8 @@ function answerStatusOf({
   unavailableShiftCount,
   shiftCount,
 }: CheckStatusRow): AnswerStatus {
-  if (state !== 'confirmed') return 'pending';
-  if (unavailableShiftCount === 0) return 'available';
-  return unavailableShiftCount >= shiftCount ? 'unavailable' : 'partial';
+  const confirmed = state === 'confirmed';
+  return answerStatus({ confirmed, unavailableShiftCount, shiftCount });
 }
 
 function compareRows({ left, right }: CompareRowsInput): number {

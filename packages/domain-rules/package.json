@@ -30,6 +30,10 @@
     "./schedule-export-per": {
       "types": "./src/schedule-export-per.ts",
       "default": "./src/schedule-export-per.ts"
+    },
+    "./answer-status": {
+      "types": "./src/answer-status.ts",
+      "default": "./src/answer-status.ts"
     }
   },
   "scripts": {

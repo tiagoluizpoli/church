@@ -7,13 +7,13 @@ export default defineJourney({
   steps: [
     // The harness origins are plain http, where browsers offer no clipboard: give the
     // page one that accepts, as a secure origin's would.
-    act('use a browser that lets the page copy', ({ page }) =>
-      page.addInitScript(() => {
+    act('use a browser that lets the page copy', async ({ page }) => {
+      await page.addInitScript(() => {
         Object.defineProperty(navigator, 'clipboard', {
           get: () => ({ writeText: () => Promise.resolve() }),
         });
-      }),
-    ),
+      });
+    }),
     navigate('/igreja-semente', 'open Igreja Semente’s page'),
     act('tap Copiar endereço on Templo', async ({ page }) => {
       await page

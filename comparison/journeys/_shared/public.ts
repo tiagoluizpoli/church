@@ -33,10 +33,13 @@ export const USER_AGENTS = {
 } as const;
 
 export const actAsDevice = (device: keyof typeof USER_AGENTS): Step =>
-  act(`use an ${device === 'ios' ? 'iPhone' : 'Android phone'}`, ({ page }) =>
-    page.addInitScript((agent) => {
-      Object.defineProperty(navigator, 'userAgent', { get: () => agent });
-    }, USER_AGENTS[device]),
+  act(
+    `use an ${device === 'ios' ? 'iPhone' : 'Android phone'}`,
+    async ({ page }) => {
+      await page.addInitScript((agent) => {
+        Object.defineProperty(navigator, 'userAgent', { get: () => agent });
+      }, USER_AGENTS[device]);
+    },
   );
 
 /** Hovering a toast pauses its timer, so the capture sees it steady. */

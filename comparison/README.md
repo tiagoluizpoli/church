@@ -28,7 +28,7 @@ never one an E2E test covers; when unsure, it stays `harness`.
 ```sh
 bun comparison/src/inventory.ts           # check ids, personas, E2E tests; print counts
 bun comparison/src/inventory.ts --review  # same, then regenerate inventory/REVIEW.md
-cd comparison && bun test                 # the reader's unit test
+cd comparison && bun test                 # unit tests, and tsc --noEmit over the harness
 ```
 
 The E2E check lists tests with `playwright test --list` in `apps/web`, so it needs the
@@ -194,7 +194,8 @@ bun comparison/src/coverage.ts [--strict]                                     # 
    branch first; the other machines run the harness from a copy at HEAD):
    `bun comparison/src/run.ts --ref modules-baseline --lanes journeys --journey <id> --hosts pc`.
    Never loosen a threshold for a flicker: add a wait or a mask (`MASKS` in `src/capture.ts`).
-5. `cd comparison && bun test` checks every journey file covers a `harness` leaf and loads.
+5. `cd comparison && bun test` checks every journey file covers a `harness` leaf, loads and
+   type-checks (`tsc --noEmit -p comparison`).
 
 ### How it works
 

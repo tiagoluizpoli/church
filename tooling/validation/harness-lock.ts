@@ -24,16 +24,33 @@ const STATUS_EVERY_MS = 30_000;
 
 export class HarnessWaitTimeoutError extends Error {}
 
-export interface WaitForHarnessLockInput {
+/** Where to look for the harness: overridable so tests use their own lock and /proc. */
+export interface HarnessProbe {
   harnessDir?: string;
   lockPath?: string;
-  onWait?: (line: string) => void;
   pollMs?: number;
   procDir?: string;
+}
+
+export interface WaitForHarnessLockInput extends HarnessProbe {
+  onWait?: (line: string) => void;
   timeoutMs: number;
 }
 
-function readRun({ lockPath }: { lockPath: string }): string | null {
+export interface HarnessWait {
+  waitedMs: number;
+}
+
+interface ReadRunInput {
+  lockPath: string;
+}
+
+interface HarnessRunsHereInput {
+  harnessDir: string;
+  procDir: string;
+}
+
+function readRun({ lockPath }: ReadRunInput): string | null {
   try {
     return readFileSync(lockPath, 'utf8').split(' ')[0]?.trim() || 'run=?';
   } catch {
@@ -45,10 +62,7 @@ function readRun({ lockPath }: { lockPath: string }): string | null {
 function harnessRunsHere({
   harnessDir,
   procDir,
-}: {
-  harnessDir: string;
-  procDir: string;
-}): boolean {
+}: HarnessRunsHereInput): boolean {
   let pids: string[];
   try {
     pids = readdirSync(procDir).filter((name) => /^\d+$/.test(name));
@@ -84,7 +98,7 @@ export async function waitForHarnessLock({
   pollMs = 5_000,
   procDir = '/proc',
   timeoutMs,
-}: WaitForHarnessLockInput): Promise<{ waitedMs: number }> {
+}: WaitForHarnessLockInput): Promise<HarnessWait> {
   const started = performance.now();
   let lastStatus: number | null = null;
   for (;;) {

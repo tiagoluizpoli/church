@@ -863,7 +863,7 @@ describe('decline endpoints', () => {
       });
     };
 
-    const { maxRequests } = appConfig.redemptionRateLimit.perPerson;
+    const { maxRequests } = appConfig.volunteerTransferRateLimit;
     for (let attempt = 0; attempt < maxRequests; attempt += 1) {
       expect((await confirmAs('usr_guessing')).statusCode).toBe(200);
     }

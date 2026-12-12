@@ -214,6 +214,7 @@ const relaxedLimit = {
 const suiteConfig = {
   ...appConfig,
   redemptionRateLimit: { perPerson: relaxedLimit, perIp: relaxedLimit },
+  volunteerTransferRateLimit: relaxedLimit,
 };
 
 const verificationCodeRepository =

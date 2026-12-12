@@ -39,6 +39,11 @@ export const appConfigSchema = z.object({
     /** Loose flood guard per client IP, above a congregation on one Wi-Fi. */
     perIp: z.object({ windowMs: positiveInt, maxRequests: positiveInt }),
   }),
+  /** Volunteer Transfer reviews and confirms, per signed-in account. */
+  volunteerTransferRateLimit: z.object({
+    windowMs: positiveInt,
+    maxRequests: positiveInt,
+  }),
   /** Sign-in-free Public Church Profile reads, per client IP. */
   publicProfileRateLimit: z.object({
     windowMs: positiveInt,
@@ -152,6 +157,7 @@ export const appConfig = appConfigSchema.parse({
     perPerson: { windowMs: MINUTE_MS, maxRequests: 30 },
     perIp: { windowMs: MINUTE_MS, maxRequests: 1_000 },
   },
+  volunteerTransferRateLimit: { windowMs: MINUTE_MS, maxRequests: 30 },
   publicProfileRateLimit: { windowMs: MINUTE_MS, maxRequests: 60 },
   errorReportTunnel: {
     path: '/api/error-reports',

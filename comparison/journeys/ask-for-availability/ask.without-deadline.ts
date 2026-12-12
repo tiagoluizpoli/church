@@ -8,7 +8,7 @@ export default defineJourney({
   steps: [
     ...openDecember(),
     act('open Pedir disponibilidade', ({ page }) => openAsk(page)),
-    act('ask without a Deadline', ({ page }) => confirmAsk(page)),
+    act('ask without a Deadline', (context) => confirmAsk(context)),
     act('open Montar escala', (context) =>
       openSchedule(context, {
         ministry: 'Kids',

@@ -1,4 +1,4 @@
-import { addToMinistry } from '../_lib/scheduling';
+import { addMember } from '../_lib/schedules';
 import { openKids, pressRemind } from './_ask';
 import { act, defineJourney, signInAs } from '@/journey';
 
@@ -7,7 +7,7 @@ export default defineJourney({
   persona: 'church-owner',
   steps: [
     act('add a newcomer to Kids, who has not answered', (context) =>
-      addToMinistry(context, {
+      addMember(context, {
         email: 'silvia.tavares@igreja-semente.test',
         ministry: 'Kids',
         roles: ['Auxiliar'],
@@ -15,7 +15,7 @@ export default defineJourney({
     ),
     signInAs('leader'),
     openKids('Fevereiro 2027', 'assign'),
-    act('press Lembrar', ({ page }) => pressRemind(page)),
+    act('press Lembrar', (context) => pressRemind(context)),
     act('reload the board', async ({ page }) => {
       await page.reload();
       await page

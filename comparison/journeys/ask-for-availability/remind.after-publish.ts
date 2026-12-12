@@ -1,5 +1,8 @@
-import { placeFirstSuggestion, publishSchedule } from '../_lib/schedules';
-import { addToMinistry } from '../_lib/scheduling';
+import {
+  addMember,
+  placeFirstSuggestion,
+  publishSchedule,
+} from '../_lib/schedules';
 import { openKids, pressRemind } from './_ask';
 import { act, defineJourney, signInAs } from '@/journey';
 
@@ -11,7 +14,7 @@ export default defineJourney({
       'publish Kids Fevereiro 2027 with an open spot and a newcomer pending',
       async (context) => {
         const schedule = { ministry: 'Kids', cycle: 'Fevereiro 2027' };
-        await addToMinistry(context, {
+        await addMember(context, {
           email: 'silvia.tavares@igreja-semente.test',
           ministry: 'Kids',
           roles: ['Auxiliar'],
@@ -22,6 +25,6 @@ export default defineJourney({
     ),
     signInAs('leader'),
     openKids('Fevereiro 2027', 'assign'),
-    act('press Lembrar', ({ page }) => pressRemind(page)),
+    act('press Lembrar', (context) => pressRemind(context)),
   ],
 });

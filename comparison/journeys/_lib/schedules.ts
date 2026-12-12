@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { PASSWORD } from './access';
 import { ministryId } from './invitations';
-import { waitForOutbox } from './scheduling';
+import { addToMinistry, waitForOutbox } from './scheduling';
 import { act, type Step, type StepContext } from '@/journey';
 import { renderDay } from '@/side';
 
@@ -148,6 +148,11 @@ export async function fillSchedule(
   });
 }
 
+/**
+ * Setup helpers that make the app tell someone (a bell, an e-mail) wait for
+ * the outbox to send it, so both sides capture the same unread count.
+ */
+
 /** Publishes a Schedule, also below full. */
 export async function publishSchedule(
   context: StepContext,
@@ -159,6 +164,7 @@ export async function publishSchedule(
     path: `/api/v1/assign/cycles/${await cycleId(context, input.cycle)}/publish?ministryId=${ministry}`,
     body: { confirmBelowFull: true },
   });
+  await waitForOutbox(context);
 }
 
 /** Asks a Schedule's Volunteers for their availability. */
@@ -174,6 +180,7 @@ export async function askAvailability(
       ...(input.answerBy ? { answerBy: input.answerBy } : {}),
     },
   });
+  await waitForOutbox(context);
 }
 
 /** Someone's active Ministry Membership (and Church Member id), by e-mail. */
@@ -207,6 +214,7 @@ export async function setMinistryAccess(
     path: `/api/v1/people/${memberId}/ministry-memberships/${id}/access`,
     body: { accessLevel: input.level },
   });
+  await waitForOutbox(context);
 }
 
 /** Ends someone's Ministry Membership (a ChurchAdmin signed in). */
@@ -220,6 +228,7 @@ export async function removeFromMinistry(
     path: `/api/v1/people/${memberId}/ministry-memberships/${id}`,
     body: {},
   });
+  await waitForOutbox(context);
 }
 
 /** E-mails of a Ministry's active members, by name. */
@@ -274,6 +283,7 @@ export async function answerCheck(
     path: `/api/v1/volunteer/availability-checks/${input.checkId}/answer`,
     body: { shiftIds: input.unavailableShiftIds },
   });
+  await waitForOutbox(context);
 }
 
 /** Active Assignments of a Schedule in start order, with who holds them. */
@@ -407,4 +417,13 @@ export async function placeFirstSuggestion(
       shiftRequirementId: first.shiftRequirementId,
     },
   });
+}
+
+/** Adds someone to a Ministry (they are told, and asked if it is asking). */
+export async function addMember(
+  context: StepContext,
+  input: Parameters<typeof addToMinistry>[1],
+) {
+  await addToMinistry(context, input);
+  await waitForOutbox(context);
 }

@@ -28,6 +28,6 @@ export default defineJourney({
       await openAsk(page);
       await page.getByText(/^Ninguém tem a Função Fotógrafo/).waitFor();
     }),
-    act('ask anyway', ({ page }) => confirmAsk(page)),
+    act('ask anyway', (context) => confirmAsk(context)),
   ],
 });

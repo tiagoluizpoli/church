@@ -1,7 +1,8 @@
 import { now } from '@church/time';
 import type { Page } from '@playwright/test';
 import { openSchedule, sendCurrentCycle, toastGone } from '../_lib/schedules';
-import { act, type Step } from '@/journey';
+import { waitForOutbox } from '../_lib/scheduling';
+import { act, type Step, type StepContext } from '@/journey';
 
 /** The owner sends this month's Cycle; then `persona` opens a Ministry's Schedule of it. */
 export function openDecember(
@@ -45,7 +46,8 @@ export async function openAsk(page: Page) {
 }
 
 /** Asks from the open dialog and waits for the toast to come and go. */
-export async function confirmAsk(page: Page) {
+export async function confirmAsk(context: StepContext) {
+  const { page } = context;
   await page
     .getByRole('dialog', { name: 'Pedir disponibilidade' })
     .getByRole('button', { name: 'Pedir disponibilidade' })
@@ -53,6 +55,7 @@ export async function confirmAsk(page: Page) {
   await page.mouse.move(0, 0);
   await page.getByText('Disponibilidade solicitada.').first().waitFor();
   await toastGone(page, 'Disponibilidade solicitada.');
+  await waitForOutbox(context);
 }
 
 /** Opens "Ver respostas" on the board. */
@@ -68,7 +71,8 @@ export async function openAnswers(page: Page) {
  * "Lembrar às HH:MM" names a minute: press only early in a minute, so both
  * sides (pressing in lockstep) name the same one.
  */
-export async function pressRemind(page: Page) {
+export async function pressRemind(context: StepContext) {
+  const { page } = context;
   // An Instant is an ISO string: its seconds sit at 17–19.
   while (Number(now().slice(17, 19)) > 40) await page.waitForTimeout(1_000);
   await page

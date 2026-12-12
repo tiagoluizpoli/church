@@ -72,8 +72,11 @@ export async function boardPath(ctx: Ctx, input: BoardInput) {
 
 /** Waits until the board has loaded (its Cycle heading shows). */
 export async function boardLoaded(page: Page) {
-  await page.getByRole('heading', { level: 1 }).waitFor();
-  await page.getByRole('navigation', { name: 'Telas da escala' }).waitFor();
+  // A big board (Kids: 151 people) takes a while on a loaded machine.
+  await page.getByRole('heading', { level: 1 }).waitFor({ timeout: 60_000 });
+  await page
+    .getByRole('navigation', { name: 'Telas da escala' })
+    .waitFor({ timeout: 60_000 });
 }
 
 /** Opens a Schedule board and waits for it. */
@@ -146,7 +149,6 @@ export async function sentCycle(
   if (input.send ?? true) {
     await ctx.api({ method: 'POST', path: `/api/v1/admin/cycles/${id}/send` });
   }
-  return { id };
 }
 
 /** Asks a Ministry's Schedule for availability (as its leader or a ChurchAdmin). */
@@ -273,7 +275,7 @@ export async function place(
   },
 ) {
   const target = await firstPlace(ctx, input);
-  return ctx.api({
+  await ctx.api({
     method: 'POST',
     path: `/api/v1/assign/shifts/${target.shiftId}/assignments`,
     body: {
@@ -363,4 +365,268 @@ export async function needRole(
       ],
     },
   });
+}
+
+/** The earliest Event of a Cycle that is still ahead. */
+export async function firstEvent(ctx: Ctx, cycle: BoardInput['cycle']) {
+  const id = await idOf(ctx, cycle);
+  const row = await one(
+    ctx,
+    `select e.id from event e where e.cycle_id = $1 and e.start > now()
+     and e.status <> 'cancelled' order by e.start limit 1`,
+    [id],
+  );
+  return { cycleId: id, eventId: row.id as string };
+}
+
+/** As a ChurchAdmin: cancels the earliest Event ahead in a Cycle. */
+export async function cancelFirstEvent(ctx: Ctx, cycle: BoardInput['cycle']) {
+  const { cycleId: id, eventId } = await firstEvent(ctx, cycle);
+  await ctx.api({
+    method: 'POST',
+    path: `/api/v1/admin/cycles/${id}/events/${eventId}/cancel`,
+    body: { confirmation: 'cancelar' },
+  });
+}
+
+export async function emailOfName(ctx: Ctx, name: string) {
+  const row = await one(ctx, `select email from "user" where name = $1`, [
+    name,
+  ]);
+  return row.email as string;
+}
+
+/** Waits until the server has delivered a notification of this kind to a person. */
+export async function notified(
+  ctx: Ctx,
+  input: { name: string; kind: string },
+) {
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    const rows = await ctx.query(
+      `select 1 from notification n join "user" u on u.id = n.user_id
+       where u.name = $1 and n.kind = $2`,
+      [input.name, input.kind],
+    );
+    if (rows.length > 0) return;
+    await Bun.sleep(1_000);
+  }
+  throw new Error(`${input.name} never got a ${input.kind} notification`);
+}
+
+/** Signs out and back in through the form as a seed person (not a persona). */
+export async function signInAsPerson(ctx: StepContext, name: string) {
+  await ctx.page.context().clearCookies();
+  await ctx.open('/login');
+  await signInThroughForm(ctx.page, await emailOfName(ctx, name));
+  await ctx.page.waitForURL((url) => url.pathname.startsWith('/app'));
+}
+
+/** Opens the bell in the top bar and waits for its panel. */
+export async function openBell(page: Page) {
+  await page
+    .getByRole('button', { name: /^Notificações/ })
+    .locator('visible=true')
+    .first()
+    .click();
+  await page.getByRole('dialog').waitFor();
+}
+
+/** A dialog (or alert dialog) by its heading. */
+export function modal(page: Page, title: string) {
+  return page
+    .locator('[role="dialog"], [role="alertdialog"]')
+    .filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+}
+
+/**
+ * As the signed-in Volunteer: answers their availability check on a Cycle,
+ * unavailable for every Kids Shift in it.
+ */
+export async function answerUnavailableForAll(
+  ctx: Ctx,
+  input: { name: string; cycle: BoardInput['cycle'] },
+) {
+  const id = await idOf(ctx, input.cycle);
+  const check = await one(
+    ctx,
+    `select c.id from availability_check c
+     join ministry_membership mm on mm.id = c.ministry_membership_id
+     join volunteer v on v.id = mm.volunteer_id join "user" u on u.id = v.user_id
+     join ministry m on m.id = mm.ministry_id
+     where c.cycle_id = $1 and u.name = $2 and m.name = 'Kids'`,
+    [id, input.name],
+  );
+  const shifts = await ctx.query(
+    `select s.id from shift s join ministry_participation p on p.id = s.participation_id
+     join event e on e.id = p.event_id join ministry m on m.id = p.ministry_id
+     where e.cycle_id = $1 and m.name = 'Kids' and m.church_id = e.church_id`,
+    [id],
+  );
+  await ctx.api({
+    method: 'PUT',
+    path: `/api/v1/volunteer/availability-checks/${check.id}/answer`,
+    body: { shiftIds: shifts.map((shift) => shift.id) },
+  });
+}
+
+/** As a ChurchAdmin or the Ministry's leader: adds a Church Member to a Ministry with Roles. */
+export async function addMember(
+  ctx: Ctx,
+  input: { ministry: string; name: string; roles: string[] },
+) {
+  const id = await ministryId(ctx, input.ministry);
+  const member = await one(
+    ctx,
+    `select m.id from member m join "user" u on u.id = m.user_id
+     join organization o on o.id = m.organization_id
+     where o.slug = 'igreja-semente' and u.name = $1`,
+    [input.name],
+  );
+  const roles = await ctx.query(
+    'select id from role where ministry_id = $1 and name = any($2)',
+    [id, input.roles],
+  );
+  await ctx.api({
+    method: 'POST',
+    path: `/api/v1/ministries/${id}/members`,
+    body: {
+      memberId: member.id,
+      ministryAccessLevel: 'volunteer',
+      roleIds: roles.map((role) => role.id),
+    },
+  });
+}
+
+/** As a ChurchAdmin: moves the earliest Event ahead in a Cycle an hour later. */
+export async function moveFirstEventLater(
+  ctx: Ctx,
+  cycle: BoardInput['cycle'],
+) {
+  const { cycleId: id, eventId } = await firstEvent(ctx, cycle);
+  const row = await one(
+    ctx,
+    `select to_char((start + interval '1 hour') at time zone 'UTC',
+       'YYYY-MM-DD"T"HH24:MI:SS"Z"') as start from event where id = $1`,
+    [eventId],
+  );
+  await ctx.api({
+    method: 'POST',
+    path: `/api/v1/admin/cycles/${id}/events/${eventId}/move`,
+    body: { start: row.start },
+  });
+}
+
+/** A person's Assignment in Igreja Semente: their earliest one ahead, or latest one ended. */
+export async function assignmentOf(
+  ctx: Ctx,
+  input: { name: string; when?: 'ahead' | 'ended'; ministry?: string },
+) {
+  const ahead = (input.when ?? 'ahead') === 'ahead';
+  const row = await one(
+    ctx,
+    `select a.id, p.ministry_id, e.cycle_id from assignment a
+     join volunteer v on v.id = a.volunteer_id join "user" u on u.id = v.user_id
+     join shift s on s.id = a.shift_id
+     join ministry_participation p on p.id = a.participation_id
+     join ministry m on m.id = p.ministry_id
+     join event e on e.id = p.event_id
+     where u.name = $1 and m.name = $2 and a.status <> 'cancelled'
+       and (case when $3 then s.start_time > now() else s.end_time < now() end)
+     order by case when $3 then s.start_time end asc,
+              case when $3 then null else s.start_time end desc
+     limit 1`,
+    [input.name, input.ministry ?? 'Kids', ahead],
+  );
+  return {
+    id: row.id as string,
+    ministryId: row.ministry_id as string,
+    cycleId: row.cycle_id as string,
+  };
+}
+
+/** The Shift page of a person's Assignment. */
+export async function shiftPath(
+  ctx: Ctx,
+  input: Parameters<typeof assignmentOf>[1],
+) {
+  return `/app/my-schedule/${(await assignmentOf(ctx, input)).id}`;
+}
+
+/** As the Volunteer: asks for a swap on their Assignment. */
+export async function raiseSwap(
+  ctx: Ctx,
+  input: { name: string; ministry?: string },
+) {
+  const { id } = await assignmentOf(ctx, input);
+  await ctx.api({
+    method: 'POST',
+    path: `/api/v1/volunteer/assignments/${id}/swap-requests`,
+    body: { note: 'Vou viajar com a família nesse fim de semana.' },
+  });
+}
+
+/** The open Swap request on a person's earliest Assignment ahead. */
+export async function openRequestOf(ctx: Ctx, name: string) {
+  const { id, ministryId: ministry } = await assignmentOf(ctx, { name });
+  const row = await one(
+    ctx,
+    `select id from swap_request where assignment_id = $1 and status = 'open'`,
+    [id],
+  );
+  return { id: row.id as string, ministryId: ministry };
+}
+
+/** As a leader: keeps, or covers (with nobody, or a replacement), a person's open request. */
+export async function answerSwap(
+  ctx: Ctx,
+  input: { name: string; answer: 'keep' | 'cover'; replacement?: string },
+) {
+  const request = await openRequestOf(ctx, input.name);
+  await ctx.api({
+    method: 'POST',
+    path: `/api/v1/ministries/${request.ministryId}/swap-requests/${request.id}/${input.answer}`,
+    body: {
+      reply: 'Combinado, obrigado por avisar.',
+      ...(input.replacement
+        ? { replacementVolunteerId: await volunteerId(ctx, input.replacement) }
+        : {}),
+    },
+  });
+}
+
+/** Waits until every Swap request's undo window has ended (its notices go out then). */
+export async function undoWindowsOver(ctx: Ctx) {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const rows = await ctx.query(
+      `select 1 from swap_request where undo_ends_at > now() - interval '1 second'`,
+    );
+    if (rows.length === 0) return;
+    await Bun.sleep(500);
+  }
+  throw new Error('an undo window never ended');
+}
+
+/** A person's latest Swap request (of any status) on an Assignment in Kids' published Cycle. */
+export async function requestIdOf(
+  ctx: Ctx,
+  input: { name: string; status?: string },
+) {
+  const row = await one(
+    ctx,
+    `select sr.id from swap_request sr join assignment a on a.id = sr.assignment_id
+     join volunteer v on v.id = a.volunteer_id join "user" u on u.id = v.user_id
+     where u.name = $1 and ($2::text is null or sr.status = $2)
+     order by sr.raised_at desc limit 1`,
+    [input.name, input.status ?? null],
+  );
+  return row.id as string;
+}
+
+/** Opens a Swap request's balloon on its spot from the board's "Troca" tag. */
+export async function openRequestTag(page: Page, name: string) {
+  await page
+    .getByRole('button', { name: new RegExp(`^Pedido de troca de ${name}`) })
+    .first()
+    .click();
+  await modal(page, 'Pedido de troca').waitFor();
 }

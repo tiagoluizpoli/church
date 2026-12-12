@@ -1,4 +1,8 @@
-import { fillSchedule, publishSchedule } from '../_lib/schedules';
+import {
+  fillSchedule,
+  markEndedCycles,
+  publishSchedule,
+} from '../_lib/schedules';
 import { waitForOutbox } from '../_lib/scheduling';
 import { openList, search } from './_list';
 import { act, defineJourney } from '@/journey';
@@ -7,6 +11,7 @@ import { act, defineJourney } from '@/journey';
 export default defineJourney({
   persona: 'church-owner',
   steps: [
+    markEndedCycles('church-owner'),
     act('fill and publish Estacionamento Fevereiro 2027', async (context) => {
       const schedule = { ministry: 'Estacionamento', cycle: 'Fevereiro 2027' };
       await fillSchedule(context, schedule);

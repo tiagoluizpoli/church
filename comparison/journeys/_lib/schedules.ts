@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { PASSWORD } from './access';
 import { ministryId } from './invitations';
-import type { StepContext } from '@/journey';
+import { act, type Step, type StepContext } from '@/journey';
 import { renderDay } from '@/side';
 
 /**
@@ -353,5 +353,22 @@ export async function restoreRandomUuid(page: Page) {
         return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
       },
     });
+  });
+}
+
+const OWNER = 'helena.duarte@igreja-semente.test';
+
+/**
+ * A ChurchAdmin lists Ciclos, which marks every ended Cycle ended (Novembro
+ * 2026). The baseline's poller also does it, at server start and each minute,
+ * so a warm server's fresh database may hold it either way: journeys that show
+ * an ended Cycle fix it first. Leaves the journey's persona signed in again.
+ */
+export function markEndedCycles(persona: string): Step {
+  return act('a ChurchAdmin opens Ciclos', async (context) => {
+    await signInAsUser(context, OWNER);
+    await context.api({ method: 'GET', path: '/api/v1/admin/cycles' });
+    await context.page.context().clearCookies();
+    if (persona !== 'signed-out') await context.signIn(persona);
   });
 }

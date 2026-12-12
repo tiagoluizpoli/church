@@ -1,4 +1,8 @@
-import { memberEmails, removeFromMinistry } from '../_lib/schedules';
+import {
+  markEndedCycles,
+  memberEmails,
+  removeFromMinistry,
+} from '../_lib/schedules';
 import { openList, search } from './_list';
 import { act, defineJourney } from '@/journey';
 
@@ -6,6 +10,7 @@ import { act, defineJourney } from '@/journey';
 export default defineJourney({
   persona: 'church-owner',
   steps: [
+    markEndedCycles('church-owner'),
     act('remove everyone from Projeção', async (context) => {
       for (const email of await memberEmails(context, {
         ministry: 'Projeção',

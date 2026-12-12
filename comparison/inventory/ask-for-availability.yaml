@@ -39,7 +39,7 @@ tree:
               id: ask-for-availability.ask.ended-unmarked
               outcome: "“Pedir disponibilidade” still shows; asking is refused with the server's state-refusal message in the dialog."
               coverage: not-compared
-              reason: 'unreachable: the baseline''s elapsed-Cycle poller marks an ended Cycle ended when the server starts, so no Cycle stays ended but unmarked'
+              reason: 'not held deterministically: the baseline''s poller marks an ended Cycle ended at server start and every minute, and the harness keeps servers warm across journeys'
           - when: "The preview of the ask cannot load"
             leaf:
               id: ask-for-availability.ask.preview-failed
@@ -133,7 +133,7 @@ tree:
               id: ask-for-availability.deadline.ended-unmarked
               outcome: "“Editar prazo” still shows; saving is refused with the server's state-refusal message."
               coverage: not-compared
-              reason: 'unreachable: the baseline''s elapsed-Cycle poller marks an ended Cycle ended when the server starts, so no Cycle stays ended but unmarked'
+              reason: 'not held deterministically: the baseline''s poller marks an ended Cycle ended at server start and every minute, and the harness keeps servers warm across journeys'
       - when: "Reminding who has not confirmed (“Lembrar”)"
         branches:
           - when: "The Cycle is marked ended (Past), or nobody it would reach is left (everyone confirmed, or after publishing nobody pending could fill an open spot)"
@@ -146,7 +146,7 @@ tree:
               id: ask-for-availability.remind.ended-unmarked
               outcome: "“Lembrar” still shows; reminding is refused with the server's state-refusal message."
               coverage: not-compared
-              reason: 'unreachable: the baseline''s elapsed-Cycle poller marks an ended Cycle ended when the server starts, so no Cycle stays ended but unmarked'
+              reason: 'not held deterministically: the baseline''s poller marks an ended Cycle ended at server start and every minute, and the harness keeps servers warm across journeys'
           - when: "Before publishing, some Volunteers have not confirmed, and you press “Lembrar (N)”"
             leaf:
               id: ask-for-availability.remind.before-publish

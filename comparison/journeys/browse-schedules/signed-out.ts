@@ -1,4 +1,5 @@
 import { signInThroughForm } from '../_lib/access';
+import { markEndedCycles } from '../_lib/schedules';
 import { listLoaded } from './_list';
 import { act, defineJourney, navigate } from '@/journey';
 
@@ -6,6 +7,7 @@ import { act, defineJourney, navigate } from '@/journey';
 export default defineJourney({
   persona: 'signed-out',
   steps: [
+    markEndedCycles('signed-out'),
     navigate('/app/schedules'),
     act('sign in as a Church admin', async ({ page }) => {
       await page.waitForURL((url) => url.pathname === '/login');

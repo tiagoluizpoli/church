@@ -1,3 +1,4 @@
+import { markEndedCycles } from '../_lib/schedules';
 import { openList, pickFilter } from './_list';
 import { act, defineJourney } from '@/journey';
 
@@ -5,6 +6,7 @@ import { act, defineJourney } from '@/journey';
 export default defineJourney({
   persona: 'church-owner',
   steps: [
+    markEndedCycles('church-owner'),
     act('create three Ministries', async ({ api }) => {
       for (const name of ['Louvor', 'Som', 'Zeladoria']) {
         await api({

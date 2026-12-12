@@ -1,5 +1,6 @@
 import {
   fillSchedule,
+  markEndedCycles,
   publishSchedule,
   removeFirstAssignment,
 } from '../_lib/schedules';
@@ -11,6 +12,7 @@ import { act, defineJourney } from '@/journey';
 export default defineJourney({
   persona: 'church-owner',
   steps: [
+    markEndedCycles('church-owner'),
     act(
       'publish Estacionamento Fevereiro 2027, then take one person off',
       async (context) => {

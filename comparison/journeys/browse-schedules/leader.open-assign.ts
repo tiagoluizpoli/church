@@ -1,3 +1,4 @@
+import { markEndedCycles } from '../_lib/schedules';
 import { openList } from './_list';
 import { act, defineJourney } from '@/journey';
 
@@ -5,6 +6,7 @@ import { act, defineJourney } from '@/journey';
 export default defineJourney({
   persona: 'leader',
   steps: [
+    markEndedCycles('leader'),
     openList(),
     act('press Montar escala on Kids Fevereiro 2027', async ({ page }) => {
       await page

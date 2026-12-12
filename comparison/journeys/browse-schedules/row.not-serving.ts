@@ -1,3 +1,4 @@
+import { markEndedCycles } from '../_lib/schedules';
 import { openList, search } from './_list';
 import { act, defineJourney } from '@/journey';
 
@@ -5,6 +6,7 @@ import { act, defineJourney } from '@/journey';
 export default defineJourney({
   persona: 'church-owner',
   steps: [
+    markEndedCycles('church-owner'),
     openList(),
     act('search Recepção', ({ page }) => search(page, 'Recepção')),
   ],

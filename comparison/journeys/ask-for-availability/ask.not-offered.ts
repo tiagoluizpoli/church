@@ -1,3 +1,4 @@
+import { markEndedCycles } from '../_lib/schedules';
 import { openKids } from './_ask';
 import { defineJourney } from '@/journey';
 
@@ -5,6 +6,7 @@ import { defineJourney } from '@/journey';
 export default defineJourney({
   persona: 'leader',
   steps: [
+    markEndedCycles('leader'),
     openKids('Fevereiro 2027'),
     openKids('Janeiro 2027'),
     openKids('Novembro 2026'),

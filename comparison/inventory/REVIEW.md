@@ -13,7 +13,7 @@ race) that stays listed but that the harness does not run.
 To review: go journey by journey. Tick its box when the tree matches how the app
 works, or comment on the ticket with what is missing or wrong (quote the id).
 
-**71 journeys · 1256 paths · 165 checked by E2E · 808 need a harness journey · 283 not compared**
+**71 journeys · 1256 paths · 165 checked by E2E · 807 need a harness journey · 284 not compared**
 
 ## Who is who
 
@@ -93,7 +93,7 @@ works, or comment on the ticket with what is missing or wrong (quote the id).
 | [Ask for availability](#ask-for-availability) | Schedules (leaders) | 26 | 4 | 15 | 7 |
 | [Assign Volunteers on the Schedule board](#assign-volunteers) | Schedules (leaders) | 57 | 12 | 35 | 10 |
 | [Browse the Schedules list](#browse-schedules) | Schedules (leaders) | 36 | 5 | 25 | 6 |
-| [Export a Schedule](#export-schedule) | Schedules (leaders) | 34 | 1 | 27 | 6 |
+| [Export a Schedule](#export-schedule) | Schedules (leaders) | 34 | 1 | 26 | 7 |
 | [Prepare a Schedule](#prepare-schedule) | Schedules (leaders) | 37 | 7 | 26 | 4 |
 | [Publish a Schedule](#publish-schedule) | Schedules (leaders) | 17 | 3 | 9 | 5 |
 | [Resolve a Swap request](#resolve-swap-request) | Schedules (leaders) | 32 | 5 | 18 | 9 |
@@ -3501,7 +3501,7 @@ Screens: `/app/schedules/$ministryId/$cycleId/assign`, `/app/ministries/$ministr
       <br>`export-schedule.file.excel` · needs a harness journey
     - If on a phone whose share sheet takes the files, you press "Compartilhar":
       - If you send them from the share sheet → The files themselves (never a .zip) go to the chosen app and Exportar closes; closing the share sheet just returns to Exportar.
-        <br>`export-schedule.file.share.sent` · needs a harness journey
+        <br>`export-schedule.file.share.sent` · not compared: no share sheet: the harness's headless Chromium has no navigator.canShare, so Compartilhar is never offered; only a stub would show it
       - If sharing fails → A message says the Schedule could not be shared; Exportar stays open.
         <br>`export-schedule.file.share.failed` · not compared: transient failure: the share sheet fails
   - If something goes wrong:

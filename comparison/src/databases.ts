@@ -107,17 +107,31 @@ export function pickServerUrl(input: {
     : { url: input.shared(), local: false };
 }
 
+/** Docker is installed and this user may talk to it (in the docker group). */
+function dockerUsable(): boolean {
+  if (Bun.which('docker') === null) return false;
+  const info = Bun.spawnSync(
+    ['docker', 'info', '--format', '{{.ServerVersion}}'],
+    {
+      stdout: 'ignore',
+      stderr: 'ignore',
+      timeout: 10_000,
+    },
+  );
+  return info.exitCode === 0;
+}
+
 let picked: { url: string; local: boolean } | undefined;
 
 function pickedServer() {
   if (!picked) {
     picked = pickServerUrl({
-      docker: Bun.which('docker') !== null,
+      docker: dockerUsable(),
       shared: sharedServerUrl,
     });
     if (!picked.local) {
       console.error(
-        'comparison: docker is not available here; using the shared Postgres',
+        'comparison: docker is not usable here; using the shared Postgres',
       );
     }
   }

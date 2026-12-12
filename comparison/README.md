@@ -88,7 +88,8 @@ laptop in `zsh -lic`) and copies each unit's results back to
   screens lane serves a copy (`CREATE DATABASE … TEMPLATE` refuses a template with open
   sessions) and each journey slot of the warm pool its own copy. Each machine drops the
   run's databases when it ends, fails or is interrupted (`releaseScript`). A machine
-  without `docker` falls back to the shared Postgres as before (`comparisonServerUrl`,
+  where `docker info` fails (no Docker, or not in its group) falls back to the shared
+  Postgres as before (`comparisonServerUrl`,
   logged once), seeding the side worktree's own development database; `--sweep`
   refuses there, since the shared server holds other machines' runs.
 

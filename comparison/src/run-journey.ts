@@ -15,16 +15,9 @@ import {
   newSideContext,
   signIn,
 } from '@/capture';
-import {
-  copyDatabase,
-  databaseName,
-  databaseUrl,
-  dropDatabase,
-  sharedServerUrl,
-  withAdmin,
-} from '@/databases';
+import { databaseUrl, LOCAL_SERVER_URL } from '@/databases';
 import { type Journey, loadJourney, type StepContext } from '@/journey';
-import { startServer, stopSide, waitUntilAnswers } from '@/prepare-side';
+import { claimSlot, ensureBrowser, poolDir, warmServer } from '@/pool';
 import { screensPersonas, seedPassword } from '@/screens-personas';
 import { renderDay, type SideInfo } from '@/side';
 import type { JourneyUnit, StepResult } from '@/unit';
@@ -34,23 +27,23 @@ import type { JourneyUnit, StepResult } from '@/unit';
  * compared after every step.
  *
  *   bun comparison/src/run-unit.ts --lane journey --journey <leaf id>
- *     --index <n> --baseline <side.json> --branch <side.json> --out <dir> [--keep]
+ *     --baseline <side.json> --branch <side.json> --out <dir>
+ *     [--pool-size <n>] [--keep]
  *
- * Each side gets a fresh copy of its run's template database
- * (`comparison_<run>_<side>_journey_<n>`) and its own API server on a free
- * port of the side's API host, started from the side's worktree. The browser
- * keeps talking to the side's usual API origin; its requests are sent on to
- * the journey's port, so pages, origins and cookies are the screens lane's
- * own. Steps run in lockstep: each step on both sides, then both screens are
- * captured and compared. A step that throws stops the journey. Servers and
- * databases go when the unit ends, also on SIGTERM.
+ * The journey claims a slot of this machine's warm pool (`src/pool.ts`): per
+ * side, an API server on a free port of the side's API host, started from the
+ * side's worktree and kept across journeys, on a database just copied from
+ * the side's template; and the pool's browser. The browser keeps talking to
+ * the side's usual API origin; its requests are sent on to the slot's port,
+ * so pages, origins and cookies are the screens lane's own. Steps run in
+ * lockstep: each step on both sides, then both screens are captured and
+ * compared. A step that throws stops the journey. The slot is freed when the
+ * unit ends, also when it is killed.
  */
 
 /** A step's actions fail fast: a missing button should not take a minute. */
 const ACTION_TIMEOUT_MS = 15_000;
 const NAVIGATION_TIMEOUT_MS = 60_000;
-const COPY_ATTEMPTS = 3;
-const COPY_RETRY_MS = 2_000;
 
 interface JourneySide {
   info: SideInfo;
@@ -58,17 +51,8 @@ interface JourneySide {
   /** The API origin the browser uses (from the build) and the journey's own. */
   apiOrigin: string;
   journeyOrigin: string;
-  serverPid?: number;
   context?: BrowserContext;
   page?: Page;
-}
-
-async function freePort(): Promise<number> {
-  const server = Bun.serve({ port: 0, fetch: () => new Response() });
-  const { port } = server;
-  await server.stop(true);
-  if (!port) throw new Error('no free port');
-  return port;
 }
 
 /** The side's API origin on another port: same host, so its cookies apply. */
@@ -97,27 +81,6 @@ export function rerouted({
   return url.startsWith(from) ? `${to}${url.slice(from.length)}` : url;
 }
 
-async function copyJourneyDatabase(input: {
-  serverUrl: string;
-  template: string;
-  name: string;
-}) {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      await withAdmin({
-        serverUrl: input.serverUrl,
-        run: (sql) =>
-          copyDatabase({ sql, template: input.template, name: input.name }),
-      });
-      return;
-    } catch (error) {
-      // Another journey's copy of the same template may hold it a moment.
-      if (attempt >= COPY_ATTEMPTS) throw error;
-      await Bun.sleep(COPY_RETRY_MS);
-    }
-  }
-}
-
 const SIDES = ['baseline', 'branch'] as const;
 
 function fileName(step: Pick<StepResult, 'index' | 'name'>) {
@@ -144,8 +107,8 @@ function firstLine(error: unknown): string {
 
 export interface RunJourneyInput {
   id: string;
-  /** Unique in the run: names the journey's databases. */
-  index: number;
+  /** Most journeys this machine runs at once: its pool's slots. */
+  poolSize: number;
   baseline: SideInfo;
   branch: SideInfo;
   out: string;
@@ -158,26 +121,19 @@ export async function runJourney(input: RunJourneyInput): Promise<JourneyUnit> {
   if (!persona)
     throw new Error(`${journey.id}: unknown persona "${journey.persona}"`);
   if (persona.kind === 'pending') throw new Error(persona.reason);
-  const serverUrl = sharedServerUrl();
   mkdirSync(input.out, { recursive: true });
+  const dir = poolDir({ run: input.baseline.run });
+  mkdirSync(dir, { recursive: true });
   const sides: Record<Side, JourneySide> = {
-    baseline: sideOf(input.baseline, input.index),
-    branch: sideOf(input.branch, input.index),
+    baseline: sideOf(input.baseline),
+    branch: sideOf(input.branch),
   };
+  const { slot, release } = claimSlot({ dir, size: input.poolSize });
   let browser: Browser | undefined;
   const cleanup = async () => {
+    // Disconnects: the pool's browser stays, this journey's contexts go.
     await browser?.close().catch(() => {});
-    for (const side of Object.values(sides)) {
-      if (side.serverPid) stopSide({ ...side.info, pids: [side.serverPid] });
-    }
-    await withAdmin({
-      serverUrl,
-      run: async (sql) => {
-        for (const side of Object.values(sides)) {
-          await dropDatabase({ sql, name: side.database });
-        }
-      },
-    });
+    release();
   };
   const interrupted = async () => {
     await cleanup().catch(() => {});
@@ -186,31 +142,19 @@ export async function runJourney(input: RunJourneyInput): Promise<JourneyUnit> {
   process.once('SIGTERM', interrupted);
   process.once('SIGINT', interrupted);
   try {
-    await Promise.all(
-      SIDES.map(async (name) => {
-        const side = sides[name];
-        const template = databaseName({
-          run: side.info.run,
-          side: name,
-          purpose: 'template',
-        });
-        await copyJourneyDatabase({ serverUrl, template, name: side.database });
-        const port = await freePort();
+    const [wsEndpoint] = await Promise.all([
+      ensureBrowser({ dir }),
+      ...SIDES.map(async (role) => {
+        const side = sides[role];
+        const warm = await warmServer({ dir, slot, role, info: side.info });
+        side.database = warm.database;
         side.journeyOrigin = journeyOrigin({
           serverUrl: side.info.serverUrl,
-          port,
+          port: warm.port,
         });
-        side.serverPid = startServer({
-          worktree: side.info.worktree,
-          log: path.join(input.out, `${name}-server.log`),
-          databaseUrl: databaseUrl({ serverUrl, database: side.database }),
-          port,
-          captureEmail: true,
-        });
-        await waitUntilAnswers(`http://127.0.0.1:${port}/api/auth/get-session`);
       }),
-    );
-    browser = await chromium.launch({ headless: true });
+    ]);
+    browser = await chromium.connect(wsEndpoint);
     const start = renderDay();
     for (const name of SIDES) {
       await openJourneySide({
@@ -247,14 +191,10 @@ export async function runJourney(input: RunJourneyInput): Promise<JourneyUnit> {
   }
 }
 
-function sideOf(info: SideInfo, index: number): JourneySide {
+function sideOf(info: SideInfo): JourneySide {
   return {
     info,
-    database: databaseName({
-      run: info.run,
-      side: info.side,
-      purpose: { journey: index },
-    }),
+    database: '',
     apiOrigin: new URL(info.serverUrl).origin,
     journeyOrigin: '',
   };
@@ -286,7 +226,7 @@ async function signInPersona(input: {
 async function activeChurchId(input: { side: JourneySide; slug: string }) {
   const sql = new SQL({
     url: databaseUrl({
-      serverUrl: sharedServerUrl(),
+      serverUrl: LOCAL_SERVER_URL,
       database: input.side.database,
     }),
     max: 1,

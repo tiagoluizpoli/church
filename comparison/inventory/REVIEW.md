@@ -13,7 +13,7 @@ race) that stays listed but that the harness does not run.
 To review: go journey by journey. Tick its box when the tree matches how the app
 works, or comment on the ticket with what is missing or wrong (quote the id).
 
-**71 journeys · 1256 paths · 165 checked by E2E · 810 need a harness journey · 281 not compared**
+**71 journeys · 1256 paths · 165 checked by E2E · 807 need a harness journey · 284 not compared**
 
 ## Who is who
 
@@ -54,14 +54,14 @@ works, or comment on the ticket with what is missing or wrong (quote the id).
 | [Add a person to a Ministry from their page](#add-to-ministry-from-person) | People | 21 | 0 | 12 | 9 |
 | [Find someone in People](#browse-people) | People | 18 | 2 | 15 | 1 |
 | [Make someone an Administrador, or remove it](#change-church-access) | People | 15 | 1 | 9 | 5 |
-| [Make someone a Ministry leader, or a Volunteer again, from their page](#change-ministry-level-from-person) | People | 13 | 0 | 9 | 4 |
+| [Make someone a Ministry leader, or a Volunteer again, from their page](#change-ministry-level-from-person) | People | 13 | 0 | 8 | 5 |
 | [Change someone's Roles in a Ministry from their page](#edit-roles-from-person) | People | 14 | 1 | 9 | 4 |
 | [Invite someone to the Church](#invite-to-church) | People | 28 | 3 | 20 | 5 |
 | [Follow up on invitations](#manage-invitations) | People | 31 | 3 | 21 | 7 |
 | [Take someone out of a Ministry from their page](#remove-from-ministry-from-person) | People | 9 | 0 | 7 | 2 |
 | [Look at one person](#view-person) | People | 12 | 1 | 10 | 1 |
-| [Add a Church Member to a Ministry](#add-ministry-member) | Ministries | 23 | 1 | 14 | 8 |
-| [Find and open a Ministry](#browse-ministries) | Ministries | 17 | 4 | 10 | 3 |
+| [Add a Church Member to a Ministry](#add-ministry-member) | Ministries | 23 | 1 | 13 | 9 |
+| [Find and open a Ministry](#browse-ministries) | Ministries | 17 | 4 | 9 | 4 |
 | [Change someone's place in a Ministry](#change-ministry-member) | Ministries | 18 | 0 | 13 | 5 |
 | [Create a Ministry](#create-ministry) | Ministries | 6 | 0 | 5 | 1 |
 | [Group a Ministry's Events for the exported Schedule](#event-groups) | Ministries | 17 | 0 | 14 | 3 |
@@ -1376,7 +1376,7 @@ Screens: `/app/people/$memberId/`
       - If you confirm without ticking an active Role → “Um voluntário deste ministério precisa manter pelo menos uma função.” shows under the Roles; nothing changes.
         <br>`change-ministry-level-from-person.demote.role-required` · needs a harness journey
       - If you untick an archived Role that upcoming Assignments depend on → The dialog stays with the list of upcoming Assignments and “Abrir na montagem da escala”; nothing changes.
-        <br>`change-ministry-level-from-person.demote.blocked` · needs a harness journey
+        <br>`change-ministry-level-from-person.demote.blocked` · not compared: unbuildable state: an archived Role with upcoming Assignments; archiving a Role is refused while an upcoming Schedule uses it
     - If the Role they held was archived meanwhile → The dialog now asks for Roles with “Um voluntário deste ministério precisa manter pelo menos uma função.”; you tick one and confirm again.
       <br>`change-ministry-level-from-person.demote.role-archived-meanwhile` · not compared: race: the held Role is archived while the dialog is open
     - If it is your own row → The dialog reads “Tornar você voluntário em …?”; after confirming, “Você agora é voluntário em ….” shows and you stay on the page (you are still Administrador); nobody is notified.
@@ -1710,7 +1710,7 @@ Screens: `/app/ministries/$ministryId/members`
   <br>`add-ministry-member.invite-instead` · needs a harness journey
 - If you press “Adicionar pessoa” _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If everyone in the Church is already in this Ministry → “Todo mundo da igreja já está em …” shows with “Quem ainda não é da igreja entra por convite.” and a “Convidar em Pessoas” link to the People page.
-    <br>`add-ministry-member.everyone-here` · needs a harness journey
+    <br>`add-ministry-member.everyone-here` · not compared: unbuildable state: Vitória Ribeiro volunteers in Igreja Colheita, so she can never join a Semente Ministry, and nothing removes a Church Member
   - If your search finds nobody outside the Ministry → “Ninguém da igreja com “…” fora de ….” shows with the same invite hint.
     <br>`add-ministry-member.no-match` · needs a harness journey
   - If the people cannot be loaded → “Não foi possível carregar as pessoas.” shows with “Tentar novamente”.
@@ -1786,7 +1786,7 @@ Screens: `/app/ministries`
   - If the list cannot be loaded → “Não foi possível carregar os ministérios.” shows with “Tentar novamente”; trying again reloads the list.
     <br>`browse-ministries.load-failed` · not compared: transient failure: the list fails to load
   - If there is no Ministry at all _(Church Owner, Church admin)_ → “Nenhum ministério ainda.” shows; the “Novo ministério” button is there to create the first one.
-    <br>`browse-ministries.admin.none` · needs a harness journey
+    <br>`browse-ministries.admin.none` · not compared: unbuildable state: a Church with no Ministry; Kids, Intercessão, Estacionamento and Projeção take part in upcoming Events, so archiving them is refused, and no persona can create a Church
   - If you are a Church admin and the Church has Ministries _(Church Owner, Church admin)_:
     - If you just look → Every active Ministry is listed with its Sector and Role counts, the header counts (Ministérios, Precisa revisar, Sem setores) cover the whole Church, and “Novo ministério” is offered.
       <br>`browse-ministries.admin.all` · needs a harness journey

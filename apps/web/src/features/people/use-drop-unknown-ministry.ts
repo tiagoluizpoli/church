@@ -1,6 +1,6 @@
-import { isAxiosError } from 'axios';
 import { useEffect } from 'react';
 import type { UseDropUnknownMinistryInput } from './use-drop-unknown-ministry.types';
+import { requestErrorCode } from '@/shared/utils/request-error-message';
 
 /**
  * A link to a Ministry the server does not know (deleted, archived, foreign) drops that filter and loads
@@ -11,8 +11,7 @@ export function useDropUnknownMinistry<
 >({ error, filters, onFiltersChange }: UseDropUnknownMinistryInput<Filters>) {
   const unknownMinistry =
     Boolean(filters.ministryId) &&
-    isAxiosError<{ error?: string }>(error) &&
-    error.response?.data?.error === 'MINISTRY_NOT_FOUND';
+    requestErrorCode({ error }) === 'MINISTRY_NOT_FOUND';
   useEffect(() => {
     if (!unknownMinistry) return;
     const { ministryId: _unknown, ...rest } = filters;

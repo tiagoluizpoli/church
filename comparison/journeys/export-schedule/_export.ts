@@ -63,13 +63,13 @@ export async function openBoard(
   await openSchedule(context, { ...schedule, screen: 'assign' });
   await context.page
     .getByRole('button', { name: 'Exportar', exact: true })
-    .waitFor();
+    .waitFor({ timeout: ACTION_TIMEOUT_MS });
 }
 
 /** Presses Exportar on the board's work bar and waits for the preview. */
 export async function openExport(page: Page) {
   await page.getByRole('button', { name: 'Exportar', exact: true }).click();
-  await exportDialog(page).waitFor();
+  await exportDialog(page).waitFor({ timeout: ACTION_TIMEOUT_MS });
   await exportSettled(page);
 }
 

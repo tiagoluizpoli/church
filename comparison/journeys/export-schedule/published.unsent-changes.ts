@@ -1,5 +1,11 @@
 import { removeFirstAssignment } from '../_lib/schedules';
-import { exportDialog, KIDS_JANUARY, openBoard, openExport } from './_export';
+import {
+  ACTION_TIMEOUT_MS,
+  exportDialog,
+  KIDS_JANUARY,
+  openBoard,
+  openExport,
+} from './_export';
 import { act, defineJourney } from '@/journey';
 
 /**
@@ -18,7 +24,7 @@ export default defineJourney({
       await openExport(page);
       await exportDialog(page)
         .getByText('Há mudanças ainda não enviadas aos voluntários')
-        .waitFor();
+        .waitFor({ timeout: ACTION_TIMEOUT_MS });
     }),
   ],
 });

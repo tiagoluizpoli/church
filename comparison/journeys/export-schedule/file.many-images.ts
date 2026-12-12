@@ -26,7 +26,7 @@ export default defineJourney({
       await choosePer(page, 'semana', 'Por imagem');
       await exportDialog(page)
         .getByRole('button', { name: 'Usar PDF' })
-        .waitFor();
+        .waitFor({ timeout: ACTION_TIMEOUT_MS });
     }),
     act('press Usar PDF', async ({ page }) => {
       await exportDialog(page)

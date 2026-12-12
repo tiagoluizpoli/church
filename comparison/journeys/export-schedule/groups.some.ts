@@ -40,13 +40,15 @@ export default defineJourney({
       await openExport(page);
       await exportDialog(page)
         .getByText('Domingos · Quartas · Outros')
-        .waitFor();
+        .waitFor({ timeout: ACTION_TIMEOUT_MS });
     }),
     act('open Separar', async ({ page }) => {
       await exportDialog(page)
         .getByRole('combobox', { name: 'Separar' })
         .click({ timeout: ACTION_TIMEOUT_MS });
-      await page.getByRole('option', { name: 'Grupo' }).waitFor();
+      await page
+        .getByRole('option', { name: 'Grupo' })
+        .waitFor({ timeout: ACTION_TIMEOUT_MS });
     }),
   ],
 });

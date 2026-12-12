@@ -1,4 +1,5 @@
 import {
+  ACTION_TIMEOUT_MS,
   choose,
   exportDialog,
   openBoard,
@@ -18,7 +19,10 @@ export default defineJourney({
     act('pick De 20', async ({ page }) => {
       await pickDay(page, 'De', 20, false);
       // The server refuses the range: no preview, no file.
-      await exportDialog(page).getByRole('alert').first().waitFor();
+      await exportDialog(page)
+        .getByRole('alert')
+        .first()
+        .waitFor({ timeout: ACTION_TIMEOUT_MS });
       await page.waitForTimeout(800);
     }),
   ],

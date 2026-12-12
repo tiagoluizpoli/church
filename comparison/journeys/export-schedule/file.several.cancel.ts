@@ -29,8 +29,10 @@ export default defineJourney({
         .getByRole('alertdialog')
         .getByRole('button', { name: 'Cancelar' })
         .click({ timeout: ACTION_TIMEOUT_MS });
-      await page.getByRole('alertdialog').waitFor({ state: 'detached' });
-      await exportDialog(page).waitFor();
+      await page
+        .getByRole('alertdialog')
+        .waitFor({ state: 'detached', timeout: ACTION_TIMEOUT_MS });
+      await exportDialog(page).waitFor({ timeout: ACTION_TIMEOUT_MS });
     }),
   ],
 });

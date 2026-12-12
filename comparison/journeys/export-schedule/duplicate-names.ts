@@ -1,4 +1,9 @@
-import { exportDialog, openBoard, openExport } from './_export';
+import {
+  ACTION_TIMEOUT_MS,
+  exportDialog,
+  openBoard,
+  openExport,
+} from './_export';
 import { act, defineJourney } from '@/journey';
 
 /**
@@ -22,7 +27,7 @@ export default defineJourney({
       await openExport(page);
       await exportDialog(page)
         .getByText('Dois voluntários com o mesmo nome')
-        .waitFor();
+        .waitFor({ timeout: ACTION_TIMEOUT_MS });
     }),
   ],
 });

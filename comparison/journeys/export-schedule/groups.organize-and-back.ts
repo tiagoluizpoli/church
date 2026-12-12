@@ -20,14 +20,14 @@ export default defineJourney({
       await page.waitForURL((url) => url.pathname.endsWith('/event-groups'));
       await page
         .getByRole('link', { name: '← Voltar à escala e exportar' })
-        .waitFor();
+        .waitFor({ timeout: ACTION_TIMEOUT_MS });
     }),
     act('follow Voltar à escala e exportar', async ({ page }) => {
       await page
         .getByRole('link', { name: '← Voltar à escala e exportar' })
         .click({ timeout: ACTION_TIMEOUT_MS });
       await page.waitForURL((url) => url.pathname.endsWith('/assign'));
-      await exportDialog(page).waitFor();
+      await exportDialog(page).waitFor({ timeout: ACTION_TIMEOUT_MS });
       await exportSettled(page);
     }),
   ],

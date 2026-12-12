@@ -3,7 +3,7 @@ import {
   templateDialog,
   toastsGone,
 } from '../_planning/helpers';
-import { openTemplate, pressSave } from './_open';
+import { openTemplate } from './_open';
 import { act, defineJourney } from '@/journey';
 
 /** Leaf `edit-event-template.collision-gone`: Culto de Domingo moved to Saturday loses its Precedence. */
@@ -19,28 +19,15 @@ export default defineJourney({
         .getByTestId('template-weekday-toggle-0')
         .click();
     }),
-    act('debug the save button', async ({ page }) => {
-      const button = templateDialog(page).getByRole('button', {
-        name: 'Salvar alterações',
-      });
-      const count = await button.count();
-      const box = await button.first().boundingBox();
-      const info = await page.evaluate(
-        ({ x, y }) => {
-          const el = document.elementFromPoint(x, y);
-          return `${el?.outerHTML.slice(0, 300)} disabled=${(el as HTMLButtonElement)?.disabled}`;
-        },
-        { x: (box?.x ?? 0) + 5, y: (box?.y ?? 0) + 5 },
-      );
-      const enabled = await button.first().isEnabled();
-      throw new Error(
-        `DEBUG count=${count} enabled=${enabled} box=${JSON.stringify(box)} top=${info}`.replaceAll(
-          '\n',
-          ' ',
-        ),
-      );
+    // Its third block card overlaps the dialog footer, so a pointer click on
+    // Salvar alterações never lands (both sides); a keyboard press does.
+    act('press Salvar alterações', async ({ page }) => {
+      await templateDialog(page)
+        .getByRole('button', { name: 'Salvar alterações' })
+        .press('Enter');
+      await page.waitForURL((url) => url.pathname.endsWith('/event-templates'));
+      await templateDialog(page).waitFor({ state: 'detached' });
     }),
-    pressSave('list'),
     toastsGone(),
     act('open its Prioridades', async ({ page }) => {
       await chooseMenuItem(page, 'Culto de Domingo', 'Prioridades');

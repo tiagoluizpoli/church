@@ -74,6 +74,8 @@ import {
 } from '@/features/church-settings/google-maps';
 import { useControlSizes } from '@/features/church-settings/use-control-sizes';
 import type { GetChurchAddressUsage200 } from '@/infrastructure/api/churchAPI.schemas';
+import { useTimezone } from '@/shared/hooks/use-timezone';
+import { formatInstantOf } from '@/shared/utils/church-time';
 import { churchSettingsApi } from '@/utils/api-instances';
 
 export const BRAZILIAN_UFS = [
@@ -734,6 +736,7 @@ function DeleteInUseDialog({
   onCancel,
   onConfirm,
 }: DeleteInUseDialogProps) {
+  const { churchTimezone } = useTimezone();
   const [choice, setChoice] = React.useState<string>(
     () => options.find((option) => option.isMain)?.id ?? NO_PLACE,
   );
@@ -766,7 +769,13 @@ function DeleteInUseDialog({
           ))}
           {usage.events.map((item) => (
             <li key={item.id}>
-              {m.church_settings_address_in_use_event({ title: item.title })}
+              {m.church_settings_address_in_use_event({
+                title: item.title,
+                when: formatInstantOf({
+                  value: item.start,
+                  timeZone: churchTimezone,
+                }),
+              })}
             </li>
           ))}
         </ul>
@@ -971,6 +980,11 @@ export function AddressSection({
 
   return (
     <div className="space-y-3">
+      {errors.addresses ? (
+        <p className="text-destructive text-sm" role="alert">
+          {errors.addresses}
+        </p>
+      ) : null}
       {addresses.length === 0 ? (
         <p className="rounded-lg border border-dashed p-4 text-muted-foreground text-sm">
           {m.church_settings_address_empty()}
@@ -984,6 +998,7 @@ export function AddressSection({
             const own = rowErrors({ errors, index });
             const ownCount = Object.keys(own).length;
             const mainBlocked = address.isMain && addresses.length > 1;
+            const mainPrivate = address.isMain && !address.isPublic;
             return (
               <li
                 key={address.key}
@@ -999,7 +1014,27 @@ export function AddressSection({
                   <p className="truncate text-muted-foreground text-sm">
                     {addressSummary({ address })}
                   </p>
-                  {ownCount ? (
+                  {mainPrivate ? (
+                    <p
+                      id={`${address.key}-main-private`}
+                      className="text-muted-foreground text-xs"
+                    >
+                      {m.church_settings_address_main_private_hint()}
+                    </p>
+                  ) : null}
+                  {mainBlocked ? (
+                    <p
+                      id={`${address.key}-main-blocked`}
+                      className="text-muted-foreground text-xs"
+                    >
+                      {m.church_settings_address_delete_main_blocked()}
+                    </p>
+                  ) : null}
+                  {own.id ? (
+                    <p className="text-destructive text-sm" role="alert">
+                      {m.church_settings_address_row_gone()}
+                    </p>
+                  ) : ownCount ? (
                     <p className="text-destructive text-sm" role="alert">
                       {ownCount === 1
                         ? m.church_settings_address_row_errors_one()
@@ -1014,6 +1049,9 @@ export function AddressSection({
                     aria-label={m.church_settings_address_public_toggle({
                       name,
                     })}
+                    aria-describedby={
+                      mainPrivate ? `${address.key}-main-private` : undefined
+                    }
                     checked={address.isPublic}
                     onCheckedChange={(isPublic) =>
                       update({ key: address.key, changes: { isPublic } })
@@ -1061,10 +1099,8 @@ export function AddressSection({
                     variant="ghost"
                     size={sizes.icon}
                     aria-label={m.church_settings_address_delete({ name })}
-                    title={
-                      mainBlocked
-                        ? m.church_settings_address_delete_main_blocked()
-                        : undefined
+                    aria-describedby={
+                      mainBlocked ? `${address.key}-main-blocked` : undefined
                     }
                     disabled={mainBlocked}
                     onClick={() => requestRemove(address)}

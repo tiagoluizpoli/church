@@ -59,3 +59,16 @@ export function fromTimeColumn({ value }: TimeValueInput): TimeOfDay {
   }
   return hourAndMinute as TimeOfDay;
 }
+
+export interface FromHttpDateInput {
+  value: string | undefined;
+}
+
+/** An HTTP `Date` header (whole seconds) → Instant; undefined when absent or unreadable. */
+export function fromHttpDate({
+  value,
+}: FromHttpDateInput): Instant | undefined {
+  if (!value) return undefined;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? undefined : fromDate({ date });
+}

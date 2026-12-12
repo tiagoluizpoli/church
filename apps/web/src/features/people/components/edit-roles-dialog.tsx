@@ -39,10 +39,14 @@ export function EditRolesDialog({
   const [selected, setSelected] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<MembershipFailure | null>(null);
-  const [required, setRequired] = useState(false);
   const [shownOpen, setShownOpen] = useState(false);
   const names = { name: personName, ministry: card.ministryName };
   const heldArchived = card.roles.filter((role) => role.archived);
+  const archivedIds = new Set(heldArchived.map((role) => role.id));
+  // A volunteer keeps an active Role (decision 6): archived ones do not count.
+  const noActiveRole =
+    card.ministryAccessLevel === 'volunteer' &&
+    selected.every((id) => archivedIds.has(id));
 
   // Each opening starts from the Roles held now.
   if (open !== shownOpen) {
@@ -50,17 +54,12 @@ export function EditRolesDialog({
     if (open) {
       setSelected(card.roles.map((role) => role.id));
       setFailure(null);
-      setRequired(false);
     }
   }
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (pending) return;
-    if (card.ministryAccessLevel === 'volunteer' && selected.length === 0) {
-      setRequired(true);
-      return;
-    }
+    if (pending || noActiveRole) return;
     setPending(true);
     setFailure(null);
     try {
@@ -103,7 +102,11 @@ export function EditRolesDialog({
           >
             {m.people_access_cancel()}
           </Button>
-          <Button type="submit" form={formId} disabled={pending}>
+          <Button
+            type="submit"
+            form={formId}
+            disabled={pending || noActiveRole}
+          >
             {pending ? <Spinner /> : null}
             {pending ? m.people_access_saving() : m.people_roles_save()}
           </Button>
@@ -118,11 +121,8 @@ export function EditRolesDialog({
           roles={{
             value: selected,
             heldArchived,
-            error: required ? m.error_ministry_role_required() : undefined,
-            onChange: (next) => {
-              setRequired(false);
-              setSelected(next);
-            },
+            error: noActiveRole ? m.error_ministry_role_required() : undefined,
+            onChange: setSelected,
           }}
         >
           {failure?.kind === 'message' ? (

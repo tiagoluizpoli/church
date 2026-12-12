@@ -21,6 +21,7 @@ export const publicChurchProfileResponseSchema = z.strictObject({
   name: z.string(),
   logoUrl: z.string().nullable(),
   accentColor: z.string().nullable(),
+  website: z.string().nullable(),
   contactGroups: z.array(
     z.strictObject({
       name: z.string().nullable(),

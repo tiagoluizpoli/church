@@ -292,7 +292,7 @@ export class MinistryController implements FastifyController {
           params: ministryParamsSchema,
           summary: 'Mint a Ministry Invitation',
           description:
-            'Create a Ministry Invitation granting a Ministry Access Level and Roles to someone outside the Church. Paired-only: it always rides on a Church Invitation to the same address (an existing pending one is reused). An address that already belongs to a Church Member of this Church is refused with `ADD_CHURCH_MEMBER_INSTEAD`; add them to the Ministry instead. A Ministry leader never changes a pending Administrador offer: theirs pairs with a live one as it is, and an expired one is refused with `PENDING_CHURCH_INVITATION_EXISTS`.',
+            'Create a Ministry Invitation granting a Ministry Access Level and Roles to someone outside the Church. It rides on a Church Invitation to the same address (an existing pending one is reused; `kind: chained`). An address that already belongs to a Church Member of this Church is refused with `ADD_CHURCH_MEMBER_INSTEAD`; add them to the Ministry instead. The exception is a Church Member who volunteers in another Church, whom no add can reach: they get an unpaired invitation (`kind: ministry-only`) by Notification and accept it as a Volunteer Transfer. A Ministry leader never changes a pending Administrador offer: theirs pairs with a live one as it is, and an expired one is refused with `PENDING_CHURCH_INVITATION_EXISTS`.',
           body: mintMinistryInvitationBodySchema,
           response: {
             201: ministryInvitationResponseSchema,

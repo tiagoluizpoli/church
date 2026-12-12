@@ -427,6 +427,29 @@ describe('Invitation page', () => {
     ).toBeNull();
   });
 
+  it('keeps the cancel confirmation open while it is cancelling', async () => {
+    const user = userEvent.setup();
+    getInvitation.mockResolvedValue(invitation());
+    revokeMinistryInvitation.mockReturnValue(new Promise(() => {}));
+    open();
+
+    await user.click(
+      await screen.findByRole('button', { name: m.invitations_revoke() }),
+    );
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent(m.invitations_revoke_description());
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: m.invitations_revoke_confirm(),
+      }),
+    );
+    await within(dialog).findByRole('button', {
+      name: m.invitations_revoking(),
+    });
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('alertdialog')).toBeVisible();
+  });
+
   it('invalidates the Convites list after an action', async () => {
     const user = userEvent.setup();
     getInvitation.mockResolvedValue(invitation());

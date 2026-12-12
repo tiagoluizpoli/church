@@ -229,6 +229,39 @@ describe('/app/ministries/$ministryId/operational (sectors panel)', () => {
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
   });
 
+  it('says the Sector could not be archived and lets the admin retry', async () => {
+    const user = userEvent.setup();
+    archiveSector
+      .mockRejectedValueOnce(
+        new AxiosError('boom', '500', undefined, undefined, {
+          status: 500,
+          data: { error: 'INTERNAL', message: 'Algo deu errado.' },
+        } as AxiosResponse),
+      )
+      .mockResolvedValue(undefined);
+    renderSectors();
+
+    await chooseRowAction({
+      user,
+      record: 'stage',
+      action: m.sectors_archive(),
+    });
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(
+      within(dialog).getByRole('button', { name: m.sectors_archive_confirm() }),
+    );
+    expect(
+      await within(dialog).findByText(m.sectors_archive_failed()),
+    ).toBeVisible();
+    expect(within(dialog).queryByText('Algo deu errado.')).toBeNull();
+
+    await user.click(
+      within(dialog).getByRole('button', { name: m.sectors_archive_confirm() }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(archiveSector).toHaveBeenCalledTimes(2);
+  });
+
   it('shows blocker locations as new-tab links and leaves the Sector in place', async () => {
     const user = userEvent.setup();
     archiveSector.mockRejectedValue(

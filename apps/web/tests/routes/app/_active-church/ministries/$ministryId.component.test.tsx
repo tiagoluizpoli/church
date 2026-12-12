@@ -510,14 +510,41 @@ describe('Ministry setup guide and tab bar', () => {
     ).toBeNull();
   });
 
-  it('falls back to the dismissal flag alone when a read fails', async () => {
+  it('shows a retryable load error instead of the guide when a read fails', async () => {
     asAdmin();
     listSectors.mockRejectedValue(new Error('offline'));
+    listMinistryRoles.mockResolvedValue({
+      roles: [{ id: BASS, name: 'Baixo' }],
+    });
     renderWorkspace('/operational');
 
     expect(
-      await screen.findByText(m.ministry_setup_guide_title()),
+      await screen.findByText(m.ministry_setup_check_failed()),
     ).toBeVisible();
+    expect(screen.queryByText(m.ministry_setup_guide_title())).toBeNull();
+
+    listSectors.mockResolvedValue({ sectors: [{ id: 's1', name: 'Som' }] });
+    const alert = screen
+      .getByText(m.ministry_setup_check_failed())
+      .closest('[role="alert"]') as HTMLElement;
+    await userEvent.click(
+      within(alert).getByRole('button', { name: m.common_retry() }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText(m.ministry_setup_check_failed())).toBeNull(),
+    );
+    expect(screen.queryByText(m.ministry_setup_guide_title())).toBeNull();
+  });
+
+  it('says the one Ministry could not be loaded, in the singular', async () => {
+    asAdmin();
+    getMinistry.mockRejectedValue(new Error('offline'));
+    renderWorkspace('/operational');
+
+    expect(await screen.findByText(m.ministry_load_failed())).toBeVisible();
+    expect(m.ministry_load_failed()).toBe(
+      'Não foi possível carregar o ministério.',
+    );
   });
 
   it('scrolls only the tab bar to the active tab on mount, never the page', async () => {
@@ -733,13 +760,16 @@ describe('Ministry archive', () => {
     await confirmArchive();
 
     expect(await screen.findByText(m.error_ministry_in_use())).toBeVisible();
-    const link = screen.getByRole('link', { name: 'June' });
+    const link = screen.getByRole('link', { name: /^June/ });
     expect(link).toHaveAttribute(
       'href',
       `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
     );
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noreferrer');
+    expect(link).toHaveAccessibleName(
+      expect.stringContaining(m.sectors_opens_new_tab()),
+    );
     expect(screen.getByLabelText(m.ministries_name_label())).toBeVisible();
   });
 
@@ -940,6 +970,19 @@ describe('/app/ministries/$ministryId/members', () => {
     expect(router.state.location.search).toEqual({ level: 'leader' });
   });
 
+  it('never shows "Todas" while a Role filter is applied but the Roles failed to load', async () => {
+    asAdmin();
+    listMinistryRoles.mockRejectedValue(new Error('offline'));
+    renderWorkspace(`/members?roleId=${BASS}`);
+
+    await waitFor(() =>
+      expect(lastQuery()).toEqual([MINISTRY_ID, { roleId: BASS }]),
+    );
+    const role = await screen.findByLabelText(m.ministry_members_filter_role());
+    expect(role).not.toHaveTextContent(m.ministry_members_filter_all_roles());
+    expect(role).toHaveTextContent(m.ministry_members_filter_role_unknown());
+  });
+
   it('says the Ministry has no one yet, with no clear-filters button', async () => {
     asAdmin();
     listMinistryMembers.mockResolvedValue(
@@ -1110,6 +1153,7 @@ describe('/app/ministries/$ministryId/members: row actions', () => {
           ministryId: MINISTRY_ID,
           ministryName: 'Worship',
           ministryAccessLevel: 'volunteer',
+          isLastLeader: false,
           roles: [{ id: BASS, name: 'Baixo', archived: false }],
           canEditRoles: true,
           canChangeMinistryAccess: true,
@@ -1208,6 +1252,23 @@ describe('/app/ministries/$ministryId/members: row actions', () => {
       await within(menu).findByText(m.ministry_members_actions_none()),
     ).toBeVisible();
     expect(within(menu).queryAllByRole('menuitem')).toHaveLength(0);
+  });
+
+  it('says the person already left and refreshes the stale list', async () => {
+    asLeader();
+    getPerson.mockResolvedValue({ ...anaDetail(), ministries: [] });
+    const { menu } = await openMenu();
+    const reads = listMinistryMembers.mock.calls.length;
+
+    expect(
+      await within(menu).findByText(m.ministry_members_actions_left()),
+    ).toBeVisible();
+    expect(
+      within(menu).queryByText(m.ministry_members_actions_none()),
+    ).toBeNull();
+    await waitFor(() =>
+      expect(listMinistryMembers.mock.calls.length).toBeGreaterThan(reads),
+    );
   });
 
   it('edits Roles without leaving the Ministry, then refreshes its list', async () => {
@@ -1773,6 +1834,27 @@ describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
         m.ministry_add_member_everyone_here({ ministry: 'Worship' }),
       ),
     ).toBeVisible();
+  });
+
+  it('says the person could not be added when the server fails, not its generic message', async () => {
+    asAdmin();
+    addMinistryMember.mockRejectedValue(
+      refusal(500, { error: 'INTERNAL', message: 'Algo deu errado.' }),
+    );
+    const { user, dialog } = await openDialog();
+    const list = await candidateList(dialog);
+    await user.click(within(list).getByRole('radio', { name: /Carla Dias/ }));
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Baixo' }));
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: m.ministry_add_member_submit_named({ name: 'Carla' }),
+      }),
+    );
+
+    expect(
+      await within(dialog).findByText(m.ministry_add_member_failed()),
+    ).toBeVisible();
+    expect(within(dialog).queryByText('Algo deu errado.')).toBeNull();
   });
 
   it("shows the server's refusal in the dialog and keeps it open", async () => {

@@ -82,6 +82,8 @@ export const personDetailResponseSchema = z.object({
       ministryId: z.string(),
       ministryName: z.string(),
       ministryAccessLevel: z.enum(MINISTRY_ACCESS_LEVEL_OPTIONS),
+      /** A leader with no other active leader here; demoting or removing leaves the Ministry leaderless. */
+      isLastLeader: z.boolean(),
       roles: z.array(personDetailRoleSchema),
       /** Gatekeeper-derived hint for the Edit Roles action; the mutation authorizes on its own. */
       canEditRoles: z.boolean(),

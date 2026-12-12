@@ -4896,6 +4896,9 @@ export const UpdateChurchSettings422FieldErrorsItemCode = {
   CONTACT_EMAIL_INVALID: 'CONTACT_EMAIL_INVALID',
   CONTACT_DESCRIPTION_TOO_LONG: 'CONTACT_DESCRIPTION_TOO_LONG',
   CONTACT_GROUP_TOO_LONG: 'CONTACT_GROUP_TOO_LONG',
+  CONTACTS_TOO_MANY: 'CONTACTS_TOO_MANY',
+  ADDRESSES_TOO_MANY: 'ADDRESSES_TOO_MANY',
+  SOCIAL_LINKS_TOO_MANY: 'SOCIAL_LINKS_TOO_MANY',
   INVALID: 'INVALID',
 } as const;
 
@@ -12659,6 +12662,7 @@ export type GetPerson200MinistriesItem = {
   ministryId: string;
   ministryName: string;
   ministryAccessLevel: GetPerson200MinistriesItemMinistryAccessLevel;
+  isLastLeader: boolean;
   roles: GetPerson200MinistriesItemRolesItem[];
   canEditRoles: boolean;
   canEndMembership: boolean;
@@ -13728,6 +13732,8 @@ export type GetPublicChurchProfile200 = {
   logoUrl: string | null;
   /** @nullable */
   accentColor: string | null;
+  /** @nullable */
+  website: string | null;
   contactGroups: GetPublicChurchProfile200ContactGroupsItem[];
   /** @nullable */
   legalProfile: GetPublicChurchProfile200LegalProfile;

@@ -223,6 +223,14 @@ describe('/app/ministries', () => {
     ).getAllByRole('listitem');
     const [kids, empty, worship] = items;
     expect(kids).toHaveTextContent('1 setor · 1 função');
+    // Marked in words, not by colour alone, with the filter's wording.
+    expect(kids).toHaveTextContent('Precisa de revisão');
+    expect(m.ministries_filter_review()).toBe('Precisa de revisão');
+    expect(empty).not.toHaveTextContent('Precisa de revisão');
+    const table = screen.getByRole('grid', { name: m.nav_ministries() });
+    expect(within(table).getByRole('row', { name: /kids/ })).toHaveTextContent(
+      'Precisa de revisão',
+    );
     // Revisar is the row's other action, so it lives in the ⋯ menu after the eye.
     await userEvent.setup().click(
       within(kids as HTMLElement).getByRole('button', {

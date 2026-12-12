@@ -19,7 +19,7 @@ import {
   nowAsDate,
   toDate,
 } from '@church/time';
-import { and, asc, desc, eq, gt, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, isNull, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import {
   type ChurchId,
@@ -70,6 +70,7 @@ import type {
   ResolveRecipientEmailInput,
   SupersedeUnsentChainedOutboxInput,
   UpgradeChurchInvitationToAdminInput,
+  VolunteersInAnotherChurchInput,
 } from '../../domain/contracts/infrastructure/ministry-invitation.repository';
 import type {
   PublicRedemptionMinistry,
@@ -151,6 +152,26 @@ export class DrizzleMinistryInvitationRepository
       )
       .limit(1);
     return row ? (row.userId as UserId) : null;
+  }
+
+  async volunteersInAnotherChurch({
+    churchId,
+    userId,
+    tx,
+  }: VolunteersInAnotherChurchInput): Promise<boolean> {
+    // list-order: existence check, one row is enough
+    const [row] = await getClient({ db: this.db, tx })
+      .select({ id: volunteer.id })
+      .from(volunteer)
+      .where(
+        and(
+          eq(volunteer.userId, userId),
+          ne(volunteer.churchId, churchId),
+          isNull(volunteer.leftAt),
+        ),
+      )
+      .limit(1);
+    return Boolean(row);
   }
 
   async findPendingForAddress(

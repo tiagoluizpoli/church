@@ -271,6 +271,8 @@ export function InviteDialog({
   ) : null;
   const noMinistry =
     !asAdmin && ministriesQuery.isSuccess && ministries.length === 0;
+  // The failed-list alert (with retry) replaces the Ministry field, so a send has nothing to fix.
+  const ministriesFailed = !asAdmin && ministriesQuery.isError;
 
   return (
     <>
@@ -314,7 +316,7 @@ export function InviteDialog({
             <Button
               type="submit"
               form={formId}
-              disabled={pending || noMinistry}
+              disabled={pending || noMinistry || ministriesFailed}
             >
               {pending ? <Spinner /> : null}
               {pending

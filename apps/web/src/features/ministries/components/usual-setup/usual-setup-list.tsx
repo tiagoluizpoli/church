@@ -182,7 +182,6 @@ export function UsualSetupList({ ministryId }: UsualSetupListProps) {
                   ministryId,
                   blockId: block.sourceTemplateTimeBlockId,
                 }}
-                aria-label={block.label}
                 className="surface-subtle flex items-center gap-3 p-3"
               >
                 <div className="min-w-0 flex-1 space-y-0.5">

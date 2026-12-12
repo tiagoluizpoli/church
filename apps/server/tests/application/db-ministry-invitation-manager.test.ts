@@ -29,6 +29,7 @@ const repo = {
   acquireMintLock: vi.fn(),
   acquireChurchOfferLock: vi.fn(),
   findChurchMemberByEmail: vi.fn(),
+  volunteersInAnotherChurch: vi.fn(),
   findPendingForAddress: vi.fn(),
   alignPairedExpiry: vi.fn(),
   supersedeUnsentChainedOutbox: vi.fn(),
@@ -83,6 +84,7 @@ beforeEach(() => {
   authorityManager.canManageInvitations.mockResolvedValue([true]);
   roleRepository.lockActiveForUse.mockResolvedValue([{ id: roleId }]);
   repo.findChurchMemberByEmail.mockResolvedValue(null);
+  repo.volunteersInAnotherChurch.mockResolvedValue(false);
   repo.findPendingChurchInvitationByEmail.mockResolvedValue(null);
   repo.createChurchInvitation.mockResolvedValue({
     id: 'church-invitation-1',

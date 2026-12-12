@@ -35,4 +35,6 @@ export interface ArchiveSectorDialogProps {
 export interface Refusal {
   message: string;
   blockers: ArchiveBlocker[];
+  /** A failure, not a rule refusal: the dialog keeps its confirm button to try again. */
+  retryable: boolean;
 }

@@ -46,12 +46,13 @@ function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] ?? name;
 }
 
-/** The server's localized refusal, else a plain retry message. */
+/** The server's localized refusal (a 4xx), else a plain retry message. */
 export function refusalMessage(error: unknown): string {
-  const body = isAxiosError<Partial<AddMinistryMember409>>(error)
-    ? error.response?.data
+  const response = isAxiosError<Partial<AddMinistryMember409>>(error)
+    ? error.response
     : undefined;
-  return body?.message ?? m.ministry_add_member_failed();
+  const refused = response && response.status >= 400 && response.status < 500;
+  return (refused && response.data?.message) || m.ministry_add_member_failed();
 }
 
 function Initials({ name }: InitialsProps) {

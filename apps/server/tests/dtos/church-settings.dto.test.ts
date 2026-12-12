@@ -98,3 +98,43 @@ describe('Church Settings body', () => {
     });
   });
 });
+
+describe('Church Settings list limits', () => {
+  it('words a list past its limit with the limit, on the list itself', () => {
+    const tooMany = Array.from({ length: 51 }, () => ({}));
+    const result = updateChurchSettingsBodySchema.safeParse({
+      name: 'Igreja Viva',
+      contacts: tooMany,
+      addresses: tooMany,
+      socialLinks: tooMany,
+    });
+    const listIssues = (result.error?.issues ?? [])
+      .filter(({ path }) => path.length === 1)
+      .map(({ path, message }) => ({
+        instancePath: `/${String(path[0])}`,
+        message,
+      }));
+
+    expect(
+      toChurchSettingsFieldErrors({ issues: listIssues, locale: 'en' }).filter(
+        ({ field }) => ['contacts', 'addresses', 'socialLinks'].includes(field),
+      ),
+    ).toEqual([
+      {
+        field: 'contacts',
+        code: 'CONTACTS_TOO_MANY',
+        message: 'At most 50 contacts.',
+      },
+      {
+        field: 'addresses',
+        code: 'ADDRESSES_TOO_MANY',
+        message: 'At most 50 addresses.',
+      },
+      {
+        field: 'socialLinks',
+        code: 'SOCIAL_LINKS_TOO_MANY',
+        message: 'At most 50 social links.',
+      },
+    ]);
+  });
+});

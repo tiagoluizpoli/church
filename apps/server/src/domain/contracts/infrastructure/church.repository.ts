@@ -107,6 +107,7 @@ export interface PublicChurchIdentity {
   name: string;
   accentColor: string | null;
   logoKey: string | null;
+  website: string | null;
 }
 
 export interface SlugAvailabilityInput {

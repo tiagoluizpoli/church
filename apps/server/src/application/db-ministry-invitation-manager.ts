@@ -28,6 +28,7 @@ import type {
   MinistryInvitationDeliveryStatus,
   MintAdminInvitationInput,
   MintChainedInput,
+  MintForMemberInput,
   MintMinistryInvitationInput,
   ResendChurchInvitationInput,
   ResendMinistryInvitationInput,
@@ -182,8 +183,24 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
         });
       }
 
-      // Paired-only (ADR-0019): a Church Member is added to the Ministry instead.
-      if (inviteeUserId) throw new AddChurchMemberInsteadError();
+      if (inviteeUserId) {
+        // ADR-0019: a Church Member is added instead, unless they volunteer in
+        // another Church: no add can reach them, so they get the invitation and
+        // accept it as a Volunteer Transfer (#1611).
+        const elsewhere = await this.repo.volunteersInAnotherChurch({
+          churchId,
+          userId: inviteeUserId,
+          tx,
+        });
+        if (!elsewhere) throw new AddChurchMemberInsteadError();
+        return this.mintForMember({
+          ...input,
+          email,
+          roleIds,
+          inviteeUserId,
+          tx,
+        });
+      }
 
       return this.mintChained({ ...input, email, roleIds, tx });
     });
@@ -613,6 +630,36 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
       to: [{ userId, churchId }],
       data: { ministryInvitationId },
     });
+  }
+
+  private async mintForMember({
+    churchId,
+    ministryId,
+    ministryAccessLevel,
+    inviterId,
+    inviteeUserId,
+    roleIds,
+    tx,
+  }: MintForMemberInput): Promise<MinistryInvitation> {
+    const invitation = await this.repo.create({
+      churchId,
+      ministryId,
+      ministryAccessLevel,
+      inviterId,
+      inviteeUserId,
+      roleIds,
+      expiresAt: toDate({
+        instant: this.expiryFrom({ milliseconds: this.invitationTtlMs }),
+      }),
+      tx,
+    });
+    await this.enqueueMemberNotification({
+      churchId,
+      userId: inviteeUserId,
+      ministryInvitationId: invitation.id,
+      tx,
+    });
+    return invitation;
   }
 
   private async mintChained(

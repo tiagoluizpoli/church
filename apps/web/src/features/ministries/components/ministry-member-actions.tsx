@@ -1,6 +1,7 @@
 import { m } from '@church/i18n/messages';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type {
   MinistryMemberActionsProps,
   OpenMembershipAction,
@@ -12,11 +13,13 @@ import {
 } from '@/components/row-actions';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
+import { ministryMembersQueryKey } from '@/features/ministries/ministry-members-queries';
 import { ChangeMinistryAccessDialog } from '@/features/people/components/change-ministry-access-dialog';
 import { EditRolesDialog } from '@/features/people/components/edit-roles-dialog';
 import type { MinistryCardAction } from '@/features/people/components/ministry-card.types';
 import { RemoveFromMinistryDialog } from '@/features/people/components/remove-from-ministry-dialog';
 import { usePerson } from '@/features/people/people-queries';
+import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 
 /**
  * The row's actions, last and right-aligned (DESIGN.md, row actions): the eye
@@ -30,12 +33,22 @@ export function MinistryMemberActions({
   member,
   view = true,
 }: MinistryMemberActionsProps) {
+  const queryClient = useQueryClient();
+  const churchId = useCallerCapabilitiesScope()?.churchId;
   const [menuOpen, setMenuOpen] = useState(false);
   const [opened, setOpened] = useState<OpenMembershipAction | null>(null);
   const person = usePerson({ memberId: member.id, enabled: menuOpen });
   const card = person.data?.ministries.find(
     (membership) => membership.ministryId === ministryId,
   );
+  // A fresh read without this Ministry: the row is stale, so the list refetches.
+  const left = person.isSuccess && !card;
+  useEffect(() => {
+    if (!left) return;
+    void queryClient.invalidateQueries({
+      queryKey: ministryMembersQueryKey({ churchId, ministryId }),
+    });
+  }, [left, queryClient, churchId, ministryId]);
   const allowed: MinistryCardAction[] = card
     ? [
         ...(card.canEditRoles ? (['roles'] as const) : []),
@@ -96,6 +109,10 @@ export function MinistryMemberActions({
               {m.common_retry()}
             </DropdownMenuItem>
           </>
+        ) : !card ? (
+          <p className="px-2 py-1.5 text-muted-foreground text-sm">
+            {m.ministry_members_actions_left()}
+          </p>
         ) : allowed.length === 0 ? (
           <p className="px-2 py-1.5 text-muted-foreground text-sm">
             {m.ministry_members_actions_none()}

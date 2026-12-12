@@ -187,8 +187,10 @@ function FilterBar({
         >
           <SelectTrigger id="ministry-members-role" className={TRIGGER}>
             <SelectValue>
-              {roles.find((role) => role.id === filters.roleId)?.name ??
-                m.ministry_members_filter_all_roles()}
+              {filters.roleId
+                ? (roles.find((role) => role.id === filters.roleId)?.name ??
+                  m.ministry_members_filter_role_unknown())
+                : m.ministry_members_filter_all_roles()}
             </SelectValue>
           </SelectTrigger>
           <SelectContent>

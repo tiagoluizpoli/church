@@ -145,6 +145,13 @@ export function ChangeMinistryAccessDialog({
                 : { from: levels.leader, to: levels.volunteer },
             )}
           </p>
+          {!promoting && card.isLastLeader ? (
+            <Alert role="status">
+              <AlertDescription>
+                {m.people_last_leader_warning(names)}
+              </AlertDescription>
+            </Alert>
+          ) : null}
           {needsRoles ? (
             <>
               <p className="text-sm">

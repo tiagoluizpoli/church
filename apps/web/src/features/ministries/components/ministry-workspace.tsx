@@ -66,9 +66,10 @@ export function MinistryWorkspace({ ministryId }: MinistryWorkspaceProps) {
   const isConfigured =
     (sectors.data?.sectors.length ?? 0) > 0 &&
     (roles.data?.roles.length ?? 0) > 0;
-  // Until both reads settle we cannot tell; a failed read falls back to dismissal alone.
+  // Until both reads settle we cannot tell; a failed read says so instead of guiding a set-up Ministry.
   const isUndecided = sectors.isPending || roles.isPending;
-  const canGuide = !isConfigured && !isUndecided;
+  const setupCheckFailed = !isConfigured && (sectors.isError || roles.isError);
+  const canGuide = !isConfigured && !isUndecided && !setupCheckFailed;
   const guideOpen = dismissedOpen && canGuide;
   const tabList = useRef<HTMLUListElement>(null);
   useActiveTabInView({
@@ -98,7 +99,7 @@ export function MinistryWorkspace({ ministryId }: MinistryWorkspaceProps) {
       return (
         <Alert variant="destructive">
           <AlertDescription className="flex items-center gap-3">
-            <span>{m.ministries_load_failed()}</span>
+            <span>{m.ministry_load_failed()}</span>
             <Button
               type="button"
               size="sm"
@@ -193,6 +194,24 @@ export function MinistryWorkspace({ ministryId }: MinistryWorkspaceProps) {
           {m.ministry_setup_guide_open()}
         </Button>
       )}
+      {setupCheckFailed ? (
+        <Alert variant="destructive">
+          <AlertDescription className="flex items-center gap-3">
+            <span>{m.ministry_setup_check_failed()}</span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                if (sectors.isError) void sectors.refetch();
+                if (roles.isError) void roles.refetch();
+              }}
+            >
+              {m.common_retry()}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      ) : null}
       <MinistrySetupGuide open={guideOpen} onDismiss={dismissGuide} />
       <nav aria-label={m.ministry_tabs_label()}>
         <ul

@@ -79,4 +79,4 @@ const socialLinkChangeSchema = z
 /** The Church's Social Links in display order; always public. */
 export const socialLinksSchema = z
   .array(socialLinkChangeSchema)
-  .max(SOCIAL_LINK_MAX);
+  .max(SOCIAL_LINK_MAX, 'SOCIAL_LINKS_TOO_MANY');

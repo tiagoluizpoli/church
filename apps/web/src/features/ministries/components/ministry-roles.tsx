@@ -10,6 +10,7 @@ import type {
   RoleActionsProps,
   SaveInput,
 } from './ministry-roles.types';
+import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { RowActions, RowActionsMenu } from '@/components/row-actions';
 import {
   AlertDialog,
@@ -22,14 +23,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { DialogFooter } from '@/components/ui/dialog';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
 import {
@@ -152,60 +146,56 @@ export function MinistryRoles({ ministryId }: MinistryRolesProps) {
             )
           }
           emptyContent={
-            <p className="text-muted-foreground text-sm">
+            <p className="text-muted-foreground text-sm" role="status">
               {m.ministry_roles_empty()}
             </p>
           }
         />
       )}
-      <Dialog
+      <ResponsiveFormSurface
         open={nameDialog !== null}
         onOpenChange={(open) => {
           if (!open) setNameDialog(null);
         }}
+        title={
+          nameDialog?.mode === 'rename'
+            ? m.ministry_roles_rename_title()
+            : m.ministry_roles_add_title()
+        }
+        description={
+          nameDialog?.mode === 'add'
+            ? m.ministry_roles_add_description()
+            : undefined
+        }
       >
-        <DialogContent showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle>
-              {nameDialog?.mode === 'rename'
-                ? m.ministry_roles_rename_title()
-                : m.ministry_roles_add_title()}
-            </DialogTitle>
-            {nameDialog?.mode === 'add' ? (
-              <DialogDescription>
-                {m.ministry_roles_add_description()}
-              </DialogDescription>
-            ) : null}
-          </DialogHeader>
-          {nameDialog ? (
-            <MinistryNameForm
-              initialName={
-                nameDialog.mode === 'rename' ? nameDialog.role.name : ''
-              }
-              autoFocus
-              onSave={save}
-              renderActions={(pending) => (
-                <DialogFooter>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={pending}
-                    onClick={() => setNameDialog(null)}
-                  >
-                    {m.ministries_cancel()}
-                  </Button>
-                  <Button type="submit" disabled={pending}>
-                    {pending ? <Spinner /> : null}
-                    {nameDialog.mode === 'rename'
-                      ? m.ministry_roles_rename_submit()
-                      : m.ministry_roles_add_submit()}
-                  </Button>
-                </DialogFooter>
-              )}
-            />
-          ) : null}
-        </DialogContent>
-      </Dialog>
+        {nameDialog ? (
+          <MinistryNameForm
+            initialName={
+              nameDialog.mode === 'rename' ? nameDialog.role.name : ''
+            }
+            autoFocus
+            onSave={save}
+            renderActions={(pending) => (
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={pending}
+                  onClick={() => setNameDialog(null)}
+                >
+                  {m.ministries_cancel()}
+                </Button>
+                <Button type="submit" disabled={pending}>
+                  {pending ? <Spinner /> : null}
+                  {nameDialog.mode === 'rename'
+                    ? m.ministry_roles_rename_submit()
+                    : m.ministry_roles_add_submit()}
+                </Button>
+              </DialogFooter>
+            )}
+          />
+        ) : null}
+      </ResponsiveFormSurface>
       {archiving ? (
         <ArchiveRoleDialog
           ministryId={ministryId}

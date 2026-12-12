@@ -154,7 +154,8 @@ export async function createFastify({
       'X-Requested-With',
       'traceparent',
     ],
-    exposedHeaders: ['x-request-id'],
+    // `date` lets the web count server deadlines on a device with a wrong clock.
+    exposedHeaders: ['x-request-id', 'date'],
     credentials: true,
     maxAge: 86400,
   });

@@ -72,6 +72,7 @@ import type {
 } from '../../domain/contracts/infrastructure/church.repository';
 import type { Church } from '../../domain/entities/church';
 import { ChurchLegalDocumentTakenError } from '../../domain/errors/church-legal-document-taken';
+import { ChurchSettingsTakenError } from '../../domain/errors/church-settings-taken';
 import { ChurchSlugTakenError } from '../../domain/errors/church-slug-taken';
 import type { ChurchSocialLink } from '../../domain/social-link';
 import { mapChurch } from '../mappers/church.mapper';
@@ -85,6 +86,7 @@ import type {
   FindSlugAvailabilityInput,
   FreezeStartedBlockPlacesInput,
   GroupedRow,
+  LegalDocumentHeldElsewhereInput,
   ListAddressesInput,
   ListContactsInput,
   ReplaceDeletedAddressUsageInput,
@@ -400,6 +402,19 @@ export class DrizzleChurchRepository implements ChurchRepository {
   }: SaveChurchSettingsInput): Promise<void> {
     const client = getClient({ db: this.db, tx });
     const { slug, contacts, contactGroups, ...fields } = changes;
+    // Both refusals in one answer, so the admin never fixes one only to meet the other.
+    if (
+      slug !== undefined &&
+      changes.legalProfile &&
+      (await this.findSlugAvailability({ client, id, slug })) === 'taken' &&
+      (await this.legalDocumentHeldElsewhere({
+        client,
+        id,
+        cnpj: changes.legalProfile.cnpj,
+      }))
+    ) {
+      throw new ChurchSettingsTakenError();
+    }
     await client
       .update(organization)
       .set({ name: fields.name })
@@ -745,6 +760,24 @@ export class DrizzleChurchRepository implements ChurchRepository {
       );
   }
 
+  private async legalDocumentHeldElsewhere({
+    client,
+    id,
+    cnpj,
+  }: LegalDocumentHeldElsewhereInput): Promise<boolean> {
+    // list-order: existence check, at most one row by the unique document
+    const [held] = await client
+      .select({ churchId: churchLegalProfile.churchId })
+      .from(churchLegalProfile)
+      .where(
+        and(
+          eq(churchLegalProfile.documentNumber, cnpj),
+          ne(churchLegalProfile.churchId, id),
+        ),
+      );
+    return Boolean(held);
+  }
+
   /** No profile deletes the stored one; a CNPJ another Church holds throws without naming it. */
   private async replaceLegalProfile({
     client,
@@ -828,6 +861,7 @@ export class DrizzleChurchRepository implements ChurchRepository {
         name: organization.name,
         accentColor: church.accentColor,
         logoKey: church.logoKey,
+        website: church.website,
       })
       .from(church)
       .innerJoin(organization, eq(organization.id, church.id))

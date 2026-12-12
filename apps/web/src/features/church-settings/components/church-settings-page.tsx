@@ -80,6 +80,7 @@ import { SocialSection } from '@/features/church-settings/components/social-sect
 import { groupOrder } from '@/features/church-settings/contact-groups';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
+import { LeaveGuard } from '@/shared/components/leave-guard';
 
 const SECTIONS: readonly SectionKey[] = [
   'info',
@@ -91,6 +92,9 @@ const SECTIONS: readonly SectionKey[] = [
 
 const INFO_FIELDS = ['name', 'slug', 'website', 'accentColor'];
 const CONTACTS_PREFIX = 'contacts.';
+/** A Contact row's refusal, or the list's own (too many). */
+const inContacts = (field: string) =>
+  field === 'contacts' || field.startsWith(CONTACTS_PREFIX);
 
 /** The address list and the replacements of deleted addresses: the address section. */
 function isAddressField(field: string): boolean {
@@ -266,12 +270,17 @@ function ChurchSettingsEditor({ saved }: ChurchSettingsEditorProps) {
   const adoptNextRead = React.useRef(false);
   React.useEffect(() => {
     const previous = JSON.stringify(lastSaved.current);
+    const previousSlug = lastSaved.current.slug;
     lastSaved.current = savedForm;
     const adopt = adoptNextRead.current;
     adoptNextRead.current = false;
-    setForm((current) =>
-      adopt || JSON.stringify(current) === previous ? savedForm : current,
-    );
+    setForm((current) => {
+      if (adopt || JSON.stringify(current) === previous) return savedForm;
+      // An untouched slug follows another admin's change, so a save never reverts it.
+      return current.slug === previousSlug && savedForm.slug !== previousSlug
+        ? { ...current, slug: savedForm.slug }
+        : current;
+    });
   }, [savedForm]);
 
   const groups = groupOrder({ form });
@@ -286,7 +295,7 @@ function ChurchSettingsEditor({ saved }: ChurchSettingsEditorProps) {
   const churchAddress = `${saved.publicOrigin}/${form.slug.trim()}`;
   const addressErrors = Object.keys(errors).filter(isAddressField).length;
   const contactErrors = Object.keys(errors).filter((field) =>
-    field.startsWith(CONTACTS_PREFIX),
+    inContacts(field),
   ).length;
   const socialErrors = Object.keys(errors).filter((field) =>
     field.startsWith('socialLinks'),
@@ -407,9 +416,7 @@ function ChurchSettingsEditor({ saved }: ChurchSettingsEditorProps) {
           info: current.info || INFO_FIELDS.some((field) => field in refused),
           contacts:
             current.contacts ||
-            Object.keys(refused).some((field) =>
-              field.startsWith(CONTACTS_PREFIX),
-            ),
+            Object.keys(refused).some((field) => inContacts(field)),
           address: current.address || Object.keys(refused).some(isAddressField),
           social:
             current.social ||
@@ -711,6 +718,10 @@ function ChurchSettingsEditor({ saved }: ChurchSettingsEditorProps) {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+        <LeaveGuard
+          shouldBlock={() => dirty || saveSettings.isPending}
+          description={m.church_settings_leave_description()}
+        />
         {dirty ? (
           <SaveBar
             errorCount={errorCount}

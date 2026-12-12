@@ -208,18 +208,82 @@ describe('Church access control', () => {
     expect(changeChurchAccess).toHaveBeenCalledTimes(1);
   });
 
-  it('explains a last-admin refusal and refreshes the authoritative access', async () => {
-    const user = userEvent.setup();
+  it('disables "Remover Administrador" for the last admin and says why', async () => {
     getPerson.mockResolvedValue(
       detail({ accessLevel: 'admin', isLastAdmin: true }),
     );
+    open();
+
+    const section = await accessSection();
+    const remove = within(section).getByRole('button', {
+      name: m.people_remove_admin(),
+    });
+    expect(remove).toBeDisabled();
+    expect(remove).toHaveAccessibleDescription(m.people_last_admin_note());
+    expect(within(section).getByText(m.people_last_admin_note())).toBeVisible();
+  });
+
+  it('closes on Escape only once the change is no longer pending', async () => {
+    const user = userEvent.setup();
+    getPerson.mockResolvedValue(detail());
+    changeChurchAccess.mockReturnValue(new Promise(() => {}));
+    open();
+
+    await user.click(
+      within(await accessSection()).getByRole('button', {
+        name: m.people_make_admin(),
+      }),
+    );
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(
+      within(dialog).getByRole('button', { name: m.people_make_admin() }),
+    );
+    await within(dialog).findByRole('button', {
+      name: m.people_access_saving(),
+    });
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('alertdialog')).toBeVisible();
+  });
+
+  it('says nothing changed when someone else already made the same change', async () => {
+    const user = userEvent.setup();
+    getPerson.mockResolvedValue(detail());
+    changeChurchAccess.mockResolvedValue({
+      memberId: 'mem-1',
+      accessLevel: 'admin',
+      changed: false,
+    });
+    open();
+
+    await user.click(
+      within(await accessSection()).getByRole('button', {
+        name: m.people_make_admin(),
+      }),
+    );
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: m.people_make_admin(),
+      }),
+    );
+
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith(
+        m.people_access_already_changed_toast({ name: 'Ana Souza' }),
+      ),
+    );
+    expect(toastSuccess).toHaveBeenCalledTimes(1);
+  });
+
+  it('explains a last-admin refusal and refreshes the authoritative access', async () => {
+    const user = userEvent.setup();
+    // A stale read: another admin left after this page loaded.
+    getPerson.mockResolvedValue(detail({ accessLevel: 'admin' }));
     changeChurchAccess.mockRejectedValue(refusal(409, 'LAST_CHURCH_ADMIN'));
     open();
 
     const section = await accessSection();
     await waitFor(() => expect(getPerson).toHaveBeenCalled());
     const readsBefore = getPerson.mock.calls.length;
-    expect(within(section).getByText(m.people_last_admin_note())).toBeVisible();
     await user.click(
       within(section).getByRole('button', { name: m.people_remove_admin() }),
     );

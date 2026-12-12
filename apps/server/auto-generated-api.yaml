@@ -10996,6 +10996,9 @@ paths:
                             - CONTACT_EMAIL_INVALID
                             - CONTACT_DESCRIPTION_TOO_LONG
                             - CONTACT_GROUP_TOO_LONG
+                            - CONTACTS_TOO_MANY
+                            - ADDRESSES_TOO_MANY
+                            - SOCIAL_LINKS_TOO_MANY
                             - INVALID
                         message:
                           type: string
@@ -14137,13 +14140,16 @@ paths:
       tags:
         - ministries
       description: "Create a Ministry Invitation granting a Ministry Access Level and
-        Roles to someone outside the Church. Paired-only: it always rides on a
-        Church Invitation to the same address (an existing pending one is
-        reused). An address that already belongs to a Church Member of this
-        Church is refused with `ADD_CHURCH_MEMBER_INSTEAD`; add them to the
-        Ministry instead. A Ministry leader never changes a pending
-        Administrador offer: theirs pairs with a live one as it is, and an
-        expired one is refused with `PENDING_CHURCH_INVITATION_EXISTS`."
+        Roles to someone outside the Church. It rides on a Church Invitation to
+        the same address (an existing pending one is reused; `kind: chained`).
+        An address that already belongs to a Church Member of this Church is
+        refused with `ADD_CHURCH_MEMBER_INSTEAD`; add them to the Ministry
+        instead. The exception is a Church Member who volunteers in another
+        Church, whom no add can reach: they get an unpaired invitation (`kind:
+        ministry-only`) by Notification and accept it as a Volunteer Transfer. A
+        Ministry leader never changes a pending Administrador offer: theirs
+        pairs with a live one as it is, and an expired one is refused with
+        `PENDING_CHURCH_INVITATION_EXISTS`."
       requestBody:
         required: true
         content:
@@ -29513,6 +29519,8 @@ paths:
                           enum:
                             - leader
                             - volunteer
+                        isLastLeader:
+                          type: boolean
                         roles:
                           type: array
                           items:
@@ -29540,6 +29548,7 @@ paths:
                         - ministryId
                         - ministryName
                         - ministryAccessLevel
+                        - isLastLeader
                         - roles
                         - canEditRoles
                         - canEndMembership
@@ -32170,6 +32179,9 @@ paths:
                   accentColor:
                     nullable: true
                     type: string
+                  website:
+                    nullable: true
+                    type: string
                   contactGroups:
                     type: array
                     items:
@@ -32482,6 +32494,7 @@ paths:
                   - name
                   - logoUrl
                   - accentColor
+                  - website
                   - contactGroups
                   - legalProfile
                   - programme

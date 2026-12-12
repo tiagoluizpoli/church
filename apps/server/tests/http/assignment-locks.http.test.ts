@@ -73,7 +73,10 @@ import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildSector } from '@/seeds/builders/ministry';
-import { buildAssignment } from '@/seeds/builders/scheduling';
+import {
+  buildAssignment,
+  buildParticipationInclusions,
+} from '@/seeds/builders/scheduling';
 import { buildAvailabilityCheck } from '@/seeds/builders/unavailable-shift';
 import { buildVolunteerWithMembership } from '@/seeds/builders/volunteer';
 import {
@@ -1567,6 +1570,13 @@ it('Apply queued behind Ministry archive refuses the archived Ministry and write
 
 it('Ministry archive queued behind Apply sees its participation and refuses', async () => {
   const seed = await seedMixedWriters();
+  // Only a participation that serves a block blocks archiving (#1596).
+  await buildParticipationInclusions({
+    db,
+    churchId: seed.churchAId,
+    participationId: seed.graph.participation.id,
+    eventTimeBlockIds: [seed.graph.eventTimeBlock.id],
+  });
   const key = randomUUID();
 
   const [applied, archived] = await raceBehindOwner({

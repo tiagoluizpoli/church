@@ -1,6 +1,7 @@
 import path from 'node:path';
 import {
   addCalendarDays,
+  addCalendarMonths,
   type CalendarDay,
   now,
   parseCalendarDay,
@@ -29,6 +30,9 @@ export const TODAY = today({ instant: now(), timeZone: TIME_ZONE });
 export function day(offset: number): CalendarDay {
   return addCalendarDays({ day: TODAY, days: offset });
 }
+
+/** The first day of the seeded upcoming Sent Cycle. */
+export const UPCOMING_START = addCalendarMonths({ day: TODAY, months: 2 });
 
 /** An ISO instant for a Church-local day and `HH:mm`. */
 export function at(onDay: CalendarDay, time: string): string {
@@ -452,4 +456,84 @@ export async function fillCycleForm(
       input.endDate,
     );
   }
+}
+
+/** The id of the first seeded Cycle in a state (`sent` is the upcoming one). */
+export async function seededCycle(
+  context: StepContext,
+  state: 'sent' | 'past',
+): Promise<string> {
+  const { cycles } = await api<{ cycles: { id: string }[] }>(
+    context,
+    'GET',
+    `/api/v1/admin/cycles?state=${state}`,
+  );
+  const id = cycles[0]?.id;
+  if (!id) throw new Error(`no ${state} Cycle in the seed`);
+  return id;
+}
+
+/** The first Event of a Cycle, as the admin read gives it. */
+export async function firstEventOf(context: StepContext, cycleId: string) {
+  const { events } = await api<{ events: { event: { id: string } }[] }>(
+    context,
+    'GET',
+    `/api/v1/admin/cycles/${cycleId}`,
+  );
+  const id = events[0]?.event.id;
+  if (!id) throw new Error(`Cycle ${cycleId} has no Event`);
+  return id;
+}
+
+/** Presses a header button and waits for its dialog. */
+export async function openDialog(page: Page, button: string) {
+  await page.getByRole('button', { name: button, exact: true }).first().click();
+  await page
+    .getByRole('dialog')
+    .or(page.getByRole('alertdialog'))
+    .first()
+    .waitFor();
+}
+
+/** Closes whatever dialog is open with one of its buttons. */
+export async function closeDialogWith(page: Page, button: string) {
+  const dialog = page
+    .getByRole('dialog')
+    .or(page.getByRole('alertdialog'))
+    .first();
+  await dialog.getByRole('button', { name: button, exact: true }).click();
+  await dialog.waitFor({ state: 'detached' });
+}
+
+/** Chooses an item of a row's ⋯ menu and waits for the menu to go. */
+export async function chooseMenuItem(page: Page, row: string, item: string) {
+  await openRowMenu(page, row);
+  await page.getByRole('menuitem', { name: item, exact: true }).click();
+  await page.getByRole('menu').waitFor({ state: 'detached' });
+}
+
+/** The open cancel dialog, once it shows who will be told. */
+export async function cancelDialogReady(page: Page) {
+  const dialog = page.getByTestId('event-cancel-dialog');
+  await dialog.getByTestId('event-cancel-impact').waitFor();
+  return dialog;
+}
+
+/** Types "cancelar" (and ticks hide), confirms, and waits for the done message. */
+export async function confirmCancel(
+  page: Page,
+  { confirm, hide = false }: { confirm: string; hide?: boolean },
+) {
+  const dialog = await cancelDialogReady(page);
+  if (hide) await dialog.getByRole('checkbox').click();
+  await dialog.getByLabel('Digite cancelar para confirmar').fill('cancelar');
+  await dialog.getByRole('button', { name: confirm, exact: true }).click();
+  await dialog.getByTestId('event-cancel-done').waitFor();
+}
+
+/** Closes the done cancel dialog with "Fechar". */
+export async function closeCancelDone(page: Page) {
+  const dialog = page.getByTestId('event-cancel-dialog');
+  await dialog.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await dialog.waitFor({ state: 'detached' });
 }

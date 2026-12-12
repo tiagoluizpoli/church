@@ -1,6 +1,7 @@
 /** Each limited surface counts in its own bucket, so windows never share a key. */
 export type RateLimitBucket =
   | InvitationRateLimitBucket
+  | SignedInInvitationRateLimitBucket
   | 'invitation-flood'
   | 'public-church-profile'
   | 'public-church-events'
@@ -46,6 +47,12 @@ export type InvitationRateLimitBucket =
   | 'invitation-code'
   | 'invitation-redeem'
   | 'invitation-decline';
+
+/** A signed-in invitation action, each with its own budget per account. */
+export type SignedInInvitationRateLimitBucket =
+  | 'invitation-church-accept'
+  | 'invitation-ministry-accept'
+  | 'invitation-ministry-decline';
 
 export interface InvitationRateLimitInput {
   bucket: InvitationRateLimitBucket;

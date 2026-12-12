@@ -1,3 +1,4 @@
+import type { AppConfig } from '@church/app-config';
 import type { IRedemptionManager } from '../../domain/contracts/application/redemption-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
 import type { FastifyTypedInstance } from '../../main/fastify/types';
@@ -9,10 +10,12 @@ import {
   declineOutcomeResponseSchema,
   existingMemberOutcomeResponseSchema,
   ministryInvitationRedemptionParamsSchema,
+  rateLimitedResponseSchema,
   redemptionMapper,
   unauthorizedResponseSchema,
 } from '../dtos/redemption.dto';
 import { serviceUnavailableResponseSchema } from '../dtos/service-unavailable.dto';
+import { assertNotRateLimited } from '../utils/rate-limit';
 import type { MinistryInvitationRedemptionControllerDependencies } from './ministry-invitation-redemption-controller.types';
 
 /**
@@ -26,13 +29,16 @@ export class MinistryInvitationRedemptionController
 
   private readonly redemptionManager: IRedemptionManager;
   private readonly sessionGateway: SessionGateway;
+  private readonly rateLimit: AppConfig['redemptionRateLimit']['perPerson'];
 
   constructor({
     redemptionManager,
     sessionGateway,
+    config,
   }: MinistryInvitationRedemptionControllerDependencies) {
     this.sessionGateway = sessionGateway;
     this.redemptionManager = redemptionManager;
+    this.rateLimit = config.redemptionRateLimit.perPerson;
   }
 
   // named-parameters-ignore: Fastify plugin signature (instance, opts); registered through app.register
@@ -88,6 +94,7 @@ export class MinistryInvitationRedemptionController
           response: {
             200: existingMemberOutcomeResponseSchema,
             401: unauthorizedResponseSchema,
+            429: rateLimitedResponseSchema,
             503: serviceUnavailableResponseSchema,
           },
         },
@@ -96,6 +103,12 @@ export class MinistryInvitationRedemptionController
         const redeemer = await requireRedeemer({
           sessionGateway: this.sessionGateway,
           request,
+        });
+        // Once signed in, the account is the key (#1583).
+        assertNotRateLimited({
+          bucket: 'invitation-ministry-accept',
+          key: redeemer.userId,
+          limit: this.rateLimit,
         });
         const params = request.params;
         const body = request.body;
@@ -123,6 +136,7 @@ export class MinistryInvitationRedemptionController
           response: {
             200: declineOutcomeResponseSchema,
             401: unauthorizedResponseSchema,
+            429: rateLimitedResponseSchema,
             503: serviceUnavailableResponseSchema,
           },
         },
@@ -133,6 +147,12 @@ export class MinistryInvitationRedemptionController
         const redeemer = await requireRedeemer({
           sessionGateway: this.sessionGateway,
           request,
+        });
+        // Once signed in, the account is the key (#1583).
+        assertNotRateLimited({
+          bucket: 'invitation-ministry-decline',
+          key: redeemer.userId,
+          limit: this.rateLimit,
         });
         const outcome = await this.redemptionManager.declineInvitation({
           ministryInvitationId: request.params.invitationId,

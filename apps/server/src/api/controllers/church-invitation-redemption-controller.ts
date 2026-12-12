@@ -21,7 +21,10 @@ import {
   verificationCodeRequestedResponseSchema,
 } from '../dtos/redemption.dto';
 import { serviceUnavailableResponseSchema } from '../dtos/service-unavailable.dto';
-import { assertInvitationNotRateLimited } from '../utils/rate-limit';
+import {
+  assertInvitationNotRateLimited,
+  assertNotRateLimited,
+} from '../utils/rate-limit';
 import { RefusalError } from '../utils/refusal-error';
 import type { ChurchInvitationRedemptionControllerDependencies } from './church-invitation-redemption-controller.types';
 
@@ -252,6 +255,7 @@ export class ChurchInvitationRedemptionController implements FastifyController {
           response: {
             200: churchInvitationAcceptOutcomeResponseSchema,
             401: unauthorizedResponseSchema,
+            429: rateLimitedResponseSchema,
             503: serviceUnavailableResponseSchema,
           },
         },
@@ -260,6 +264,12 @@ export class ChurchInvitationRedemptionController implements FastifyController {
         const redeemer = await requireRedeemer({
           sessionGateway: this.sessionGateway,
           request,
+        });
+        // Once signed in, the account is the key (#1583).
+        assertNotRateLimited({
+          bucket: 'invitation-church-accept',
+          key: redeemer.userId,
+          limit: this.rateLimit.perPerson,
         });
         const params = request.params;
         const body = request.body;

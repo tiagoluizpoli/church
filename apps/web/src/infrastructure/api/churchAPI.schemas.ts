@@ -13279,6 +13279,18 @@ export type AcceptChurchInvitation422 = {
   [key: string]: unknown;
 };
 
+export type AcceptChurchInvitation429Error = typeof AcceptChurchInvitation429Error[keyof typeof AcceptChurchInvitation429Error];
+
+
+export const AcceptChurchInvitation429Error = {
+  RATE_LIMITED: 'RATE_LIMITED',
+} as const;
+
+export type AcceptChurchInvitation429 = {
+  error: AcceptChurchInvitation429Error;
+  message: string;
+};
+
 export type AcceptChurchInvitation503Error = typeof AcceptChurchInvitation503Error[keyof typeof AcceptChurchInvitation503Error];
 
 
@@ -13430,6 +13442,18 @@ export type AcceptMinistryInvitation422 = {
   [key: string]: unknown;
 };
 
+export type AcceptMinistryInvitation429Error = typeof AcceptMinistryInvitation429Error[keyof typeof AcceptMinistryInvitation429Error];
+
+
+export const AcceptMinistryInvitation429Error = {
+  RATE_LIMITED: 'RATE_LIMITED',
+} as const;
+
+export type AcceptMinistryInvitation429 = {
+  error: AcceptMinistryInvitation429Error;
+  message: string;
+};
+
 export type AcceptMinistryInvitation503Error = typeof AcceptMinistryInvitation503Error[keyof typeof AcceptMinistryInvitation503Error];
 
 
@@ -13480,6 +13504,18 @@ export type DeclineMinistryInvitation422 = {
   error: string;
   message: string;
   [key: string]: unknown;
+};
+
+export type DeclineMinistryInvitation429Error = typeof DeclineMinistryInvitation429Error[keyof typeof DeclineMinistryInvitation429Error];
+
+
+export const DeclineMinistryInvitation429Error = {
+  RATE_LIMITED: 'RATE_LIMITED',
+} as const;
+
+export type DeclineMinistryInvitation429 = {
+  error: DeclineMinistryInvitation429Error;
+  message: string;
 };
 
 export type DeclineMinistryInvitation503Error = typeof DeclineMinistryInvitation503Error[keyof typeof DeclineMinistryInvitation503Error];

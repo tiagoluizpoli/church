@@ -78,6 +78,36 @@ environment's `DATABASE_URL`, `CHURCH_ENVIRONMENT` and `MAILPIT_API_URL`. Only
 After `clean`, run `operator setup-identity` and then `operator
 provision-church` for each Church, as in the deployment README.
 
+## The modules target
+
+`modules` is the homelab stack `develop-modules` deploys to while the modules
+effort runs ([#1534](https://github.com/tiagoluizpoli/church/issues/1534));
+its landing removes it. It runs the development app
+(`CHURCH_ENVIRONMENT=development`) on its own database and role
+`church_modules`, with backups under `modules/pre-deployment`. It has no
+Mailpit of its own and sends into development's inbox, so its reset never
+empties that inbox; it does empty its own storage bucket.
+
+Seed it with `demo`, the development recipe. Reseed it the same way whenever a
+migration cannot apply to its data: the deploy then fails in `migrate` and the
+old containers keep running. Data there is disposable before production, so
+dropping it is allowed. Reset first, then re-run the failed deploy workflow.
+
+```sh
+compose="docker compose -f compose.yml -f compose.shared-mailpit.yml"
+$compose stop web server
+DOKPLOY_URL=… DOKPLOY_API_KEY=… CHURCH_BACKUP_ID=<modules backup id> \
+$compose run --rm --no-deps \
+  -e DOKPLOY_URL -e DOKPLOY_API_KEY -e CHURCH_BACKUP_ID \
+  server bun run environment:reset demo --environment modules
+$compose start server web
+```
+
+A reset cannot undo an applied migration. If the database holds a migration
+the branch no longer has, recreate `church_modules` empty instead (drop and
+create it owned by `church_modules`, with `btree_gist`), re-run the deploy so
+`migrate` applies every migration, then reset with `demo`.
+
 ## Failure recovery
 
 | What failed | State | What to do |

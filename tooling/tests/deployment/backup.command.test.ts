@@ -292,6 +292,23 @@ describe('backup create', () => {
     expect(triggeredBackups()).toEqual([]);
   });
 
+  it('backs up the modules target in its own pool', async () => {
+    state.backups['recovery-id'] = recoveryBackup({
+      database: 'church_modules',
+      prefix: 'modules/pre-deployment',
+    });
+    state.poolFiles['church-postgres/modules/pre-deployment/'] = 5;
+
+    const result = await runBackup([
+      'create',
+      '--environment=modules',
+      '--database=church_modules',
+    ]);
+
+    expect(result.exitCode).toBe(0);
+    expect(triggeredBackups()).toHaveLength(1);
+  });
+
   it('creates a backup in a pool that does not yet hold five', async () => {
     state.poolFiles = {};
 

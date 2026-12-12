@@ -47,3 +47,27 @@ describe('deployment compose', () => {
     );
   });
 });
+
+// #1567: modules has no Mailpit of its own; it sends into development's.
+describe('shared Mailpit overlay', () => {
+  const overlay = Bun.YAML.parse(
+    readFileSync(
+      resolve(ROOT, 'deployment/compose.shared-mailpit.yml'),
+      'utf8',
+    ),
+  ) as Compose;
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: a compose interpolation, not a template
+  const ADDRESS = '${MAILPIT_TAILSCALE_IP:?MAILPIT_TAILSCALE_IP is required}';
+
+  it("points the server at development's Mailpit on its Tailscale address", () => {
+    expect(overlay.services.server?.environment).toMatchObject({
+      SMTP_HOST: ADDRESS,
+      SMTP_PORT: '1025',
+      MAILPIT_API_URL: `http://${ADDRESS}:8025`,
+    });
+  });
+
+  it('adds no Mailpit service of its own', () => {
+    expect(Object.keys(overlay.services)).toEqual(['server']);
+  });
+});

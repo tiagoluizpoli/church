@@ -17,7 +17,13 @@ import { parseArgs } from 'node:util';
  * See docs/operations/backups.md.
  */
 
-const ENVIRONMENTS = ['development', 'staging', 'production'] as const;
+// modules: develop-modules' deploy target until the #1534 landing removes it.
+const ENVIRONMENTS = [
+  'development',
+  'staging',
+  'production',
+  'modules',
+] as const;
 type Environment = (typeof ENVIRONMENTS)[number];
 
 type Pool = 'pre-deployment' | 'scheduled';

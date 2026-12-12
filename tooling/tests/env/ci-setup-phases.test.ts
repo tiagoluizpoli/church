@@ -268,8 +268,9 @@ describe('pull request triggers and bases (#1558)', () => {
     ]);
   });
 
-  it('pushes stay develop only', () => {
-    expect(workflow.on.push?.branches).toEqual(['develop']);
+  // #1567: a develop-modules push runs the Fast Gate its deploy waits for.
+  it('pushes run on develop and develop-modules only', () => {
+    expect(workflow.on.push?.branches).toEqual(['develop', 'develop-modules']);
   });
 
   it('runs the develop jobs for a develop or develop-modules base', () => {

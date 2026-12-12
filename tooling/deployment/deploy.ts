@@ -55,8 +55,19 @@ import { parseArgs } from 'node:util';
  * Nothing here seeds or provisions data. See docs/operations/deployments.md.
  */
 
-const ENVIRONMENTS = ['development', 'staging', 'production'] as const;
+// modules: develop-modules' deploy target until the #1534 landing removes it.
+const ENVIRONMENTS = [
+  'development',
+  'staging',
+  'production',
+  'modules',
+] as const;
 type Environment = (typeof ENVIRONMENTS)[number];
+
+/** The CHURCH_ENVIRONMENT a target runs as: modules runs the development app. */
+function runtimeEnvironment(environment: Environment): string {
+  return environment === 'modules' ? 'development' : environment;
+}
 
 const REVISION = /^[0-9a-f]{40}$/;
 const IMAGE_DIGEST = /^[^\s@]+@sha256:[0-9a-f]{64}$/;
@@ -912,9 +923,10 @@ async function rollout(command: RolloutCommand): Promise<void> {
   }
   const env = compose.env ?? '';
   const targetEnvironment = envValue(env, 'CHURCH_ENVIRONMENT');
-  if (targetEnvironment !== environment) {
+  const runtime = runtimeEnvironment(environment);
+  if (targetEnvironment !== runtime) {
     throw new DeployFailure(
-      `Dokploy compose ${composeId} is configured for CHURCH_ENVIRONMENT=${targetEnvironment ?? '(unset)'}, not ${environment}; refusing.`,
+      `Dokploy compose ${composeId} is configured for CHURCH_ENVIRONMENT=${targetEnvironment ?? '(unset)'}, not ${runtime}; refusing.`,
     );
   }
   assertDatabaseTarget({

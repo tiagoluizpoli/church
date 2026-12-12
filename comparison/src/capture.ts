@@ -47,9 +47,8 @@ export const MASKS: string[] = [
   // A typed verification code is random: each side's server sends its own.
   'input[autocomplete="one-time-code"]',
   // The Schedule board's "Sincronizado há 10s" ticks with the clock and
-  // flips to "Atualizando…" on its 30s refetch; its line, not the label,
-  // whose width follows the text.
-  'p:has(> [data-testid="cycle-builder-synced-at"])',
+  // flips to "Atualizando…" on its 30s refetch (SCREENSHOT_STYLE pins its width).
+  '[data-testid="cycle-builder-synced-at"]',
 ];
 
 /** Playwright's own per-pixel colour tolerance; anti-aliased pixels are ignored. */
@@ -61,6 +60,9 @@ const SETTLE_INTERVAL_MS = 400;
 const SETTLE_ATTEMPTS = 15;
 const NAVIGATION_TIMEOUT_MS = 60_000;
 const SCREENSHOT_TIMEOUT_MS = 60_000;
+/** A fixed box for the masked sync label, whose width otherwise follows its text. */
+const SCREENSHOT_STYLE =
+  '[data-testid="cycle-builder-synced-at"] { display: inline-block; width: 12rem; }';
 
 type PngComparator = (
   actual: Buffer,
@@ -300,6 +302,7 @@ async function screenshot(page: Page, host: string): Promise<Buffer> {
     caret: 'hide',
     mask: MASKS.map((selector) => page.locator(selector)),
     maskColor: '#FF00FF',
+    style: SCREENSHOT_STYLE,
     // A Schedule board grows to ~15 000 px; one full-page shot outlasts the
     // 15 s action timeout on a busy machine.
     timeout: SCREENSHOT_TIMEOUT_MS,

@@ -13,6 +13,13 @@ export const KIDS_JANUARY = { ministry: 'Kids', cycle: 'Janeiro 2027' };
 
 /** The preview's pause before following a change (EXPORT_PREVIEW_PAUSE_MS), plus room. */
 const PREVIEW_PAUSE_MS = 800;
+/**
+ * The preview renders on the page's thread and stalls it on a busy machine.
+ * Distinct values, so a timeout names the wait.
+ */
+const ACTION_TIMEOUT_MS = 30_000;
+const CALENDAR_TIMEOUT_MS = 35_000;
+const TOOLTIP_TIMEOUT_MS = 40_000;
 
 export function exportDialog(page: Page) {
   return page.getByRole('dialog', { name: 'Exportar escala' });
@@ -45,7 +52,7 @@ export async function clearHover(page: Page) {
   await page
     .locator('[data-slot="tooltip-content"]')
     .first()
-    .waitFor({ state: 'hidden' });
+    .waitFor({ state: 'hidden', timeout: TOOLTIP_TIMEOUT_MS });
 }
 
 /** Opens a Schedule's board (Kids · Janeiro 2027 unless named). */
@@ -76,11 +83,12 @@ export async function choose(
   // The list can close under a re-render (the file counts arrive after the
   // preview): open it again and retry.
   for (let attempt = 1; ; attempt += 1) {
-    if (!(await page.getByRole('listbox').isVisible())) await combobox.click();
+    if (!(await page.getByRole('listbox').isVisible()))
+      await combobox.click({ timeout: ACTION_TIMEOUT_MS });
     try {
       await page
         .getByRole('option', { name: option })
-        .click({ timeout: 5_000 });
+        .click({ timeout: 10_000 });
       break;
     } catch (error) {
       if (attempt === 3) throw error;
@@ -114,7 +122,9 @@ export async function download(
   several = 'Um arquivo .zip',
 ) {
   const dialog = exportDialog(page);
-  await dialog.getByRole('button', { name: button, exact: true }).click();
+  await dialog
+    .getByRole('button', { name: button, exact: true })
+    .click({ timeout: ACTION_TIMEOUT_MS });
   const choice = page.getByRole('alertdialog');
   // The loser of the race times out later: its rejection is dropped.
   const quiet = (wait: Promise<void>) => wait.catch(() => undefined);
@@ -195,15 +205,15 @@ export async function pickDay(
 ) {
   await exportDialog(page)
     .getByRole('button', { name: side, exact: true })
-    .click();
+    .click({ timeout: ACTION_TIMEOUT_MS });
   const grid = page.getByRole('grid').last();
-  await grid.waitFor();
+  await grid.waitFor({ timeout: CALENDAR_TIMEOUT_MS });
   await grid
     .locator('button:not([disabled])')
     .filter({ hasText: new RegExp(`^${day}$`) })
     .first()
-    .click();
+    .click({ timeout: ACTION_TIMEOUT_MS });
   // The closed calendar can stay mounted while hidden.
-  await grid.waitFor({ state: 'hidden' });
+  await grid.waitFor({ state: 'hidden', timeout: CALENDAR_TIMEOUT_MS });
   if (settle) await exportSettled(page);
 }

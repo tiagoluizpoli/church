@@ -13,6 +13,7 @@ export default defineJourney({
         await openList(context);
         await context.page
           .getByText(/Prazo passou/)
+          .filter({ visible: true })
           .first()
           .waitFor();
       },

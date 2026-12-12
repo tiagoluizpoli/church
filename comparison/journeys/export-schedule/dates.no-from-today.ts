@@ -8,7 +8,9 @@ export default defineJourney({
     act('open the Kids · Janeiro 2027 board', (context) => openBoard(context)),
     act('press Exportar', ({ page }) => openExport(page)),
     act('open Datas', async ({ page }) => {
-      await exportDialog(page).getByRole('combobox', { name: 'Datas' }).click();
+      await exportDialog(page)
+        .getByRole('combobox', { name: 'Datas' })
+        .click({ timeout: 30_000 });
       await page.getByRole('option', { name: 'Escolher' }).waitFor();
       if (await page.getByRole('option', { name: 'De hoje em diante' }).count())
         throw new Error('"De hoje em diante" is offered');

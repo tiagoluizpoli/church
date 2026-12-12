@@ -206,7 +206,8 @@ tree:
                 leaf:
                   id: export-schedule.file.share.sent
                   outcome: The files themselves (never a .zip) go to the chosen app and Exportar closes; closing the share sheet just returns to Exportar.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'no share sheet: the harness''s headless Chromium has no navigator.canShare, so Compartilhar is never offered; only a stub would show it'
               - when: Sharing fails
                 leaf:
                   id: export-schedule.file.share.failed

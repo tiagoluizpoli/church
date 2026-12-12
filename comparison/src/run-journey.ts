@@ -333,6 +333,7 @@ async function runSteps({ journey, sides, out, keep }: RunStepsInput) {
           page: sides[name].page as Page,
           viewport: journey.viewport,
           journeyStep: true,
+          masks: journey.masks,
         }),
       ),
     );

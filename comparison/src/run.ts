@@ -1,10 +1,10 @@
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { BASELINE_TAG, runPath, sideWorktree } from '@/baseline';
+import { BASELINE_TAG, runPath } from '@/baseline';
 import { VIEWPORTS } from '@/capture';
 import { coverageFor, coverageSummary, GAPS_FAIL_BY_DEFAULT } from '@/coverage';
-import { newRunId, sharedServerUrl } from '@/databases';
+import { newRunId } from '@/databases';
 import { distributeRun } from '@/distribute';
 import { HOSTS } from '@/hosts';
 import { planJourneys, type Selection } from '@/journey-selection';
@@ -25,7 +25,8 @@ import { readSide, renderDay } from '@/side';
  *
  * This machine runs the harness from this checkout, the others from a copy at
  * its HEAD (so it must be pushed). Each prepares `modules-baseline` and the
- * commit and takes units from the queue (`src/distribute.ts`): persona × viewport units on the screens
+ * commit (only the baseline when they are one commit: a proof run) and takes
+ * units from the queue (`src/distribute.ts`): persona × viewport units on the screens
  * lane first, then one unit per journey. Journeys: every registered one (full
  * mode), only those the commit's changes since `--base` affect
  * (`src/journey-selection.ts`), or the ones named. The coverage check runs
@@ -118,14 +119,10 @@ async function main() {
       ids: values.journey,
       base: values.base,
       commit: branchRef,
-      baselineWorktree: path.join(
-        homedir(),
-        sideWorktree({ side: 'baseline', run }),
-      ),
-      branchWorktree: path.join(
-        homedir(),
-        sideWorktree({ side: 'branch', run }),
-      ),
+      // In a proof run the baseline's worktree plays the branch too.
+      baselineWorktree: readSide(path.join(out, 'baseline', 'side.json'))
+        .worktree,
+      branchWorktree: readSide(path.join(out, 'branch', 'side.json')).worktree,
     });
     const fallback = journeys.fallback
       ? ` (every journey: ${journeys.fallback})`
@@ -138,17 +135,10 @@ async function main() {
     }
     return [
       ...screensUnits,
-      ...journeys.selected.map(({ id }, index) => ({
+      ...journeys.selected.map(({ id }) => ({
         id: `journey-${id}`,
         kind: 'journey' as const,
-        args: [
-          '--lane',
-          'journey',
-          '--journey',
-          id,
-          '--index',
-          String(index + 1),
-        ],
+        args: ['--lane', 'journey', '--journey', id],
       })),
     ];
   };
@@ -164,7 +154,6 @@ async function main() {
     },
     units,
     hosts,
-    serverUrl: sharedServerUrl(),
     log: (line) => console.log(`queue ${line}`),
   });
   const perHost = Object.groupBy(outcome.results, (result) => result.host);

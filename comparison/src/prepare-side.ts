@@ -17,7 +17,8 @@ import {
   databaseExists,
   databaseName,
   databaseUrl,
-  sharedServerUrl,
+  ensureLocalServer,
+  ensureSeedSource,
   withAdmin,
 } from '@/databases';
 import { owningRun, runAlive } from '@/run-lock';
@@ -34,8 +35,10 @@ import { RENDER_TIME_ZONE } from '@/unit';
  *   bun comparison/src/prepare-side.ts --stop <side.json>
  *
  * Creates or reuses the side's worktree, bootstraps it with its own tooling,
- * seeds its own `development` recipe with the anchor, copies that into the
- * run's template once and the template into the run's screens database, builds
+ * seeds its own `development` recipe with the anchor into its development
+ * database on this machine's comparison Postgres (`ensureLocalServer`),
+ * copies that into the run's template once and the template into the run's
+ * screens database, builds
  * the web app (once per commit), then serves the API and the built app from
  * that screens database and writes `<out>/side.json`. Serving reuses running
  * processes that already match.
@@ -146,8 +149,8 @@ interface SeedInput {
 }
 
 /**
- * The run's template is seeded once (the first machine to prepare the side);
- * the screens copy is made once from it and shared, since the lane only reads.
+ * The run's template is seeded once per machine, on its own Postgres; the
+ * screens copy is made once from it and shared, since the lane only reads.
  */
 async function ensureScreensDatabase({
   side,
@@ -162,7 +165,18 @@ async function ensureScreensDatabase({
   const exists = (name: string) =>
     withAdmin({ serverUrl, run: (sql) => databaseExists({ sql, name }) });
   if (!(await exists(template))) {
-    run(['bun', 'run', 'db:reseed:dev', '--', `--anchor=${anchor}`], worktree);
+    await withAdmin({
+      serverUrl,
+      run: (sql) => ensureSeedSource({ sql, name: env.developmentDatabase }),
+    });
+    // Varlock never overrides it: the reseed fills the local copy, a loopback
+    // database its guard accepts, and the homelab's Postgres is left alone.
+    run(['bun', 'run', 'db:reseed:dev', '--', `--anchor=${anchor}`], worktree, {
+      DATABASE_URL: databaseUrl({
+        serverUrl,
+        database: env.developmentDatabase,
+      }),
+    });
     await withAdmin({
       serverUrl,
       run: (sql) =>
@@ -250,7 +264,7 @@ function alive(pid: number): boolean {
 }
 
 /** Starts a detached process group that outlives this command. */
-function startDetached(
+export function startDetached(
   command: string[],
   cwd: string,
   log: string,
@@ -401,7 +415,7 @@ export async function prepareSide(input: PrepareInput): Promise<SideInfo> {
   mkdirSync(input.out, { recursive: true });
   run(['bun', 'run', 'worktree:bootstrap'], worktree);
   const env = readSideEnv(worktree);
-  const serverUrl = sharedServerUrl();
+  const serverUrl = await ensureLocalServer();
   const database = await ensureScreensDatabase({
     side: input.side,
     run: input.run,

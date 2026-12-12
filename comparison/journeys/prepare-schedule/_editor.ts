@@ -46,7 +46,7 @@ export async function editorShown(page: Page) {
 }
 
 /** Opens the time block of the `nth` row with this text (0 is the first). */
-export async function openRow(page: Page, text: string, nth = 0) {
+export async function openRow(page: Page, text: string | RegExp, nth = 0) {
   await page
     .getByRole('row')
     .filter({ hasText: text })

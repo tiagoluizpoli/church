@@ -6,7 +6,9 @@ import { act, defineJourney } from '@/journey';
 export default defineJourney({
   persona: 'church-owner',
   steps: [
-    act('send a Cycle for this month', (context) => sendCurrentCycle(context)),
+    act('send a Cycle for this month', async (context) => {
+      await sendCurrentCycle(context);
+    }),
     openList(),
   ],
 });

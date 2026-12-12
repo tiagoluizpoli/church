@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
-import type { Page } from '@playwright/test';
+import type { APIResponse, Page } from '@playwright/test';
 import type { Side } from '@/baseline';
 import type { Viewport } from '@/unit';
 
@@ -32,17 +32,29 @@ export interface StepContext {
    * as an invitation): `{ method, path: '/api/v1/…', body }`. Throws unless
    * the answer is 2xx; returns its JSON.
    */
-  api(request: {
-    method: string;
-    path: string;
-    body?: unknown;
-  }): Promise<Record<string, unknown>>;
+  api(request: ApiRequest): Promise<Record<string, unknown>>;
   /**
    * Reads this side's journey database (`$1` placeholders): only what the
    * app never shows, such as a password reset link's token. Build state
    * through the UI or `api`, never by writing here.
    */
   query(text: string, values?: unknown[]): Promise<Record<string, unknown>[]>;
+  /**
+   * Calls this side's API (`/api/v1/...`) as the signed-in persona, on the
+   * journey's own server: for setup the seed lacks, on the fresh copy only.
+   */
+  api(apiPath: string, init?: ApiInit): Promise<APIResponse>;
+}
+
+export interface ApiRequest {
+  method: string;
+  path: string;
+  body?: unknown;
+}
+
+export interface ApiInit {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  data?: unknown;
 }
 
 export interface Step {

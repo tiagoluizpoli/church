@@ -537,3 +537,59 @@ export async function closeCancelDone(page: Page) {
   await dialog.getByRole('button', { name: 'Fechar', exact: true }).click();
   await dialog.waitFor({ state: 'detached' });
 }
+
+/** The "Editar horários" dialog. */
+export function editDialog(page: Page) {
+  return page.getByTestId('event-edit-preview');
+}
+
+/**
+ * Sets one edge of a time pair in "Editar horários" (`event-edit` or
+ * `event-edit-block-N`, `start` or `end`), revealing its day when hidden.
+ */
+export async function setEditEdge(
+  page: Page,
+  input: { pair: string; edge: 'start' | 'end'; day?: string; time?: string },
+) {
+  const dialog = editDialog(page);
+  const prefix = `${input.pair}-${input.edge}`;
+  if (input.day) {
+    const date = dialog.getByTestId(`${prefix}-date`);
+    if (!(await date.isVisible())) {
+      const other =
+        input.pair === 'event-edit'
+          ? 'Outro dia para o fim do evento'
+          : `Outro dia para o bloco ${input.pair.split('-').pop()}`;
+      await dialog.getByRole('button', { name: other }).click();
+    }
+    await pickDate(page, date, input.day);
+  }
+  if (input.time)
+    await typeTime(dialog.getByTestId(`${prefix}-time`), input.time);
+}
+
+/** "Prever" in the open edit or move dialog, waiting for its answer. */
+export async function preview(dialog: Locator) {
+  await dialog.getByRole('button', { name: 'Prever', exact: true }).click();
+  await dialog
+    .getByRole('button', { name: 'Verificando…' })
+    .waitFor({ state: 'detached' });
+}
+
+/** The "Prever alteração de horário" dialog. */
+export function moveDialog(page: Page) {
+  return page
+    .getByTestId('event-move-preview')
+    .or(page.getByTestId('block-move-preview'));
+}
+
+/** Sets the new start in the move dialog. */
+export async function setMoveStart(
+  page: Page,
+  input: { day?: string; time?: string },
+) {
+  const dialog = moveDialog(page);
+  if (input.day)
+    await pickDate(page, dialog.locator('#event-move-start-date'), input.day);
+  if (input.time) await typeTime(dialog, input.time);
+}

@@ -1,5 +1,6 @@
 import { nowAsDate } from '@church/time';
 import type {
+  InvitationRateLimitInput,
   RateLimitHitInput,
   RateLimitInput,
   RateLimitStore,
@@ -51,4 +52,19 @@ export function isRateLimited({
 /** Counts this attempt as `isRateLimited` does and refuses it with RATE_LIMITED (429) when over. */
 export function assertNotRateLimited(input: RateLimitInput): void {
   if (isRateLimited(input)) throw new RefusalError({ code: 'RATE_LIMITED' });
+}
+
+/** Refuses a public invitation action over its invitation's budget or the IP flood guard. */
+export function assertInvitationNotRateLimited({
+  bucket,
+  invitationId,
+  ip,
+  limit,
+}: InvitationRateLimitInput): void {
+  assertNotRateLimited({
+    bucket: 'invitation-flood',
+    key: ip,
+    limit: limit.perIp,
+  });
+  assertNotRateLimited({ bucket, key: invitationId, limit: limit.perPerson });
 }

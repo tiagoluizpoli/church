@@ -1,6 +1,7 @@
 /** Each limited surface counts in its own bucket, so windows never share a key. */
 export type RateLimitBucket =
-  | 'redemption'
+  | InvitationRateLimitBucket
+  | 'invitation-flood'
   | 'public-church-profile'
   | 'public-church-events'
   | 'public-church-page'
@@ -37,4 +38,19 @@ export interface RateLimitStore {
   hit(input: RateLimitHitInput): boolean;
   /** How many keys the store holds. */
   readonly size: number;
+}
+
+/** A public invitation action, each with its own budget per invitation. */
+export type InvitationRateLimitBucket =
+  | 'invitation-preview'
+  | 'invitation-code'
+  | 'invitation-redeem'
+  | 'invitation-decline';
+
+export interface InvitationRateLimitInput {
+  bucket: InvitationRateLimitBucket;
+  invitationId: string;
+  /** The client IP, counted only against the loose flood guard. */
+  ip: string;
+  limit: { perPerson: RateLimitPolicy; perIp: RateLimitPolicy };
 }

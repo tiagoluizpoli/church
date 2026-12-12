@@ -32,9 +32,12 @@ export const appConfigSchema = z.object({
     maxAttempts: positiveInt,
   }),
   passwordReset: z.object({ ttlMs: positiveInt }),
+  /** Invitation links: limits follow the person, not the network (#1583). */
   redemptionRateLimit: z.object({
-    windowMs: positiveInt,
-    maxRequests: positiveInt,
+    /** Per invitation and action, or per account once signed in. */
+    perPerson: z.object({ windowMs: positiveInt, maxRequests: positiveInt }),
+    /** Loose flood guard per client IP, above a congregation on one Wi-Fi. */
+    perIp: z.object({ windowMs: positiveInt, maxRequests: positiveInt }),
   }),
   /** Sign-in-free Public Church Profile reads, per client IP. */
   publicProfileRateLimit: z.object({
@@ -145,7 +148,10 @@ export const appConfig = appConfigSchema.parse({
     maxAttempts: 5,
   },
   passwordReset: { ttlMs: HOUR_MS },
-  redemptionRateLimit: { windowMs: MINUTE_MS, maxRequests: 30 },
+  redemptionRateLimit: {
+    perPerson: { windowMs: MINUTE_MS, maxRequests: 30 },
+    perIp: { windowMs: MINUTE_MS, maxRequests: 1_000 },
+  },
   publicProfileRateLimit: { windowMs: MINUTE_MS, maxRequests: 60 },
   errorReportTunnel: {
     path: '/api/error-reports',

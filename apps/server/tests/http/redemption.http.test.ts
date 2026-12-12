@@ -198,13 +198,17 @@ interface RedemptionUrlInput {
 }
 
 /**
- * The per-IP public limit lives in module state for the whole file; this suite
- * tests redemption, not throttling (redemption-public-decline covers 429), so
- * it must not trip the limit as tests accumulate.
+ * The public limits live in module state for the whole file; this suite tests
+ * redemption, not throttling (redemption-public-decline covers 429), so it must
+ * not trip them as tests accumulate.
  */
+const relaxedLimit = {
+  ...appConfig.redemptionRateLimit.perPerson,
+  maxRequests: 1_000,
+};
 const suiteConfig = {
   ...appConfig,
-  redemptionRateLimit: { ...appConfig.redemptionRateLimit, maxRequests: 1_000 },
+  redemptionRateLimit: { perPerson: relaxedLimit, perIp: relaxedLimit },
 };
 
 const verificationCodeRepository =
@@ -1571,7 +1575,6 @@ describe('admin Church Invitations from the Invite dialog over HTTP (Spec 15)', 
   async function redeem(churchInvitationId: string) {
     const { app } = await createHarness();
     const url = redemptionUrl({ invitationId: churchInvitationId });
-    // Own client address: the file's earlier tests spend the shared per-IP rate limit.
     const remoteAddress = '203.0.113.7';
     await app.inject({ method: 'POST', url: `${url}/code`, remoteAddress });
     const response = await app.inject({

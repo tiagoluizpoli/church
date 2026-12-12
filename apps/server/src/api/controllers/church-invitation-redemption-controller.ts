@@ -21,7 +21,7 @@ import {
   verificationCodeRequestedResponseSchema,
 } from '../dtos/redemption.dto';
 import { serviceUnavailableResponseSchema } from '../dtos/service-unavailable.dto';
-import { assertNotRateLimited } from '../utils/rate-limit';
+import { assertInvitationNotRateLimited } from '../utils/rate-limit';
 import { RefusalError } from '../utils/refusal-error';
 import type { ChurchInvitationRedemptionControllerDependencies } from './church-invitation-redemption-controller.types';
 
@@ -70,9 +70,10 @@ export class ChurchInvitationRedemptionController implements FastifyController {
         },
       },
       async (request, reply) => {
-        assertNotRateLimited({
-          bucket: 'redemption',
-          key: request.ip,
+        assertInvitationNotRateLimited({
+          bucket: 'invitation-preview',
+          invitationId: request.params.invitationId,
+          ip: request.ip,
           limit: this.rateLimit,
         });
         const params = request.params;
@@ -103,9 +104,10 @@ export class ChurchInvitationRedemptionController implements FastifyController {
         },
       },
       async (request, reply) => {
-        assertNotRateLimited({
-          bucket: 'redemption',
-          key: request.ip,
+        assertInvitationNotRateLimited({
+          bucket: 'invitation-code',
+          invitationId: request.params.invitationId,
+          ip: request.ip,
           limit: this.rateLimit,
         });
         const params = request.params;
@@ -143,9 +145,10 @@ export class ChurchInvitationRedemptionController implements FastifyController {
         },
       },
       async (request, reply) => {
-        assertNotRateLimited({
-          bucket: 'redemption',
-          key: request.ip,
+        assertInvitationNotRateLimited({
+          bucket: 'invitation-redeem',
+          invitationId: request.params.invitationId,
+          ip: request.ip,
           limit: this.rateLimit,
         });
         const params = request.params;
@@ -185,9 +188,10 @@ export class ChurchInvitationRedemptionController implements FastifyController {
         },
       },
       async (request, reply) => {
-        assertNotRateLimited({
-          bucket: 'redemption',
-          key: request.ip,
+        assertInvitationNotRateLimited({
+          bucket: 'invitation-decline',
+          invitationId: request.params.invitationId,
+          ip: request.ip,
           limit: this.rateLimit,
         });
         const params = request.params;

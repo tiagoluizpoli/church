@@ -1,3 +1,4 @@
+import { waitForOutbox } from '../_lib/scheduling';
 import { assignmentByName, callApi, raiseSwap, shiftPath } from '../_schedules';
 import { act, defineJourney, signInAs } from '@/journey';
 
@@ -28,6 +29,9 @@ export default defineJourney({
         path: `/api/v1/assign/assignments/${id}/move`,
         body: { shiftRequirementId: target.requirement },
       });
+      // The move's notices reach Rafael's bell through the outbox: let them all
+      // land before his Shift page is captured, or its badge count flickers.
+      await waitForOutbox(ctx);
     }),
     signInAs('volunteer'),
     act('open the Shift page', async (ctx) => {

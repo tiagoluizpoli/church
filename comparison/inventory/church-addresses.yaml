@@ -149,7 +149,7 @@ tree:
           - when: "It replaced another deleted address, nothing else uses it yet, and you delete it too, then save"
             leaf:
               id: church-addresses.delete.replacement-then-deleted
-              outcome: "Nothing is saved; “Nada foi salvo. Corrija o campo marcado abaixo e salve de novo.” and “1 campo com erro”, with no badge, no marked field and no reason. Saving again fails the same way; only “Descartar” gets out."
+              outcome: "Deleting the replacement asks again where its uses go (“Excluir e substituir”), and saving succeeds."
               coverage: harness
       - when: "You give an address a “Nome do local” (optional, e.g. Templo) or leave it empty, and save"
         leaf:

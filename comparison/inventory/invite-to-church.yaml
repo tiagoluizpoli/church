@@ -163,7 +163,7 @@ tree:
           - when: "They volunteer in another Church"
             leaf:
               id: invite-to-church.ministry.add-instead.volunteers-elsewhere
-              outcome: "The same “Adicione-a ao ministério em vez de convidá-la.” shows, but adding is impossible: Membros → “Adicionar pessoa” shows them disabled with “Participa como voluntário em outra igreja”, their person page says only they can ask for the transfer, and a leader cannot open that page at all."
+              outcome: "The invitation is sent (“Convite enviado para …”) and lists as pending; accepting it is a Volunteer Transfer."
               coverage: harness
       - when: "A ticked Role was archived while the form was open"
         leaf:

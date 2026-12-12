@@ -762,7 +762,7 @@ Screens: `/app/church-identity`
         <br>`church-addresses.delete.in-use-cancelled` · needs a harness journey
     - If the app cannot tell where it is used → “Não foi possível ver onde este endereço é usado. Tente de novo.”; the address stays.
       <br>`church-addresses.delete.usage-failed` · not compared: transient failure: the address's usage fails to load
-    - If it replaced another deleted address, nothing else uses it yet, and you delete it too, then save → Nothing is saved; “Nada foi salvo. Corrija o campo marcado abaixo e salve de novo.” and “1 campo com erro”, with no badge, no marked field and no reason. Saving again fails the same way; only “Descartar” gets out.
+    - If it replaced another deleted address, nothing else uses it yet, and you delete it too, then save → Deleting the replacement asks again where its uses go (“Excluir e substituir”), and saving succeeds.
       <br>`church-addresses.delete.replacement-then-deleted` · needs a harness journey
   - If you give an address a “Nome do local” (optional, e.g. Templo) or leave it empty, and save → The row, the preview and the public page head the address with that name; without one the row says “Endereço {n}” and the public page heads it with the street.
     <br>`church-addresses.named` · needs a harness journey
@@ -967,7 +967,7 @@ Screens: `/app/church-identity`
     <br>`church-identity-basics.save.discarded` · needs a harness journey
   - If you save (button or Ctrl+S) and the save fails for a reason that is not a field → “Não foi possível salvar. Tente de novo.” as a toast; your edits stay in the form. The same toast shows when the session has ended (signed out on another tab): you are not sent to sign in.
     <br>`church-identity-basics.save.failed` · not compared: transient failure: the save fails for a reason that is not a field
-  - If you have unsaved changes and leave the page (a menu entry, a breadcrumb, the browser's back) → You leave at once with no warning; coming back shows the saved values and the edits are lost.
+  - If you have unsaved changes and leave the page (a menu entry, a breadcrumb, the browser's back) → Leaving asks “Sair sem salvar?”; “Descartar e sair” leaves, and coming back shows the saved values.
     <br>`church-identity-basics.save.left-unsaved` · needs a harness journey
   - If nothing has changed since the last save → No “Alterações não salvas” bar shows and Ctrl+S does nothing.
     <br>`church-identity-basics.save.nothing-changed` · needs a harness journey
@@ -1326,7 +1326,7 @@ Screens: `/app/people/$memberId/access`
     - If meanwhile every other Administrador lost that access, so this is now the last one → “A Igreja precisa de pelo menos um Administrador. Torne outra pessoa Administrador primeiro.” shows and the page refreshes.
       <br>`change-church-access.lower.became-last` · not compared: race: the other Administradores lose access while the dialog is open
   - If it is your own page:
-    - If you are the only Administrador → The tab says “O único Administrador desta Igreja.”; choosing “Remover Administrador” and confirming shows “A Igreja precisa de pelo menos um Administrador. Torne outra pessoa Administrador primeiro.” and nothing changes.
+    - If you are the only Administrador → The tab says “O único Administrador desta Igreja.” beside a disabled “Remover Administrador”, so the only Administrador cannot be removed.
       <br>`change-church-access.self.last-admin` · needs a harness journey
     - If there is another Administrador and you confirm “Remover seu próprio acesso de Administrador?”:
       - If you still lead a Ministry → “Você não é mais Administrador desta Igreja.” shows; you stay on your page, now without the Acesso tab, seeing only the Ministries you lead.
@@ -1499,7 +1499,7 @@ Screens: `/app/people`, `/app/people/invitations`
   - If the address belongs to a Church Member who does not serve in this Ministry:
     - If they volunteer in no other Church → The form stays open with “Esta pessoa já faz parte da igreja. Adicione-a ao ministério em vez de convidá-la.” An admin can add them from their person page or the Ministry's Membros tab; a leader only from Membros → “Adicionar pessoa”, since Pessoas hides Church Members outside the leader's Ministries.
       <br>`invite-to-church.ministry.add-instead` · needs a harness journey
-    - If they volunteer in another Church → The same “Adicione-a ao ministério em vez de convidá-la.” shows, but adding is impossible: Membros → “Adicionar pessoa” shows them disabled with “Participa como voluntário em outra igreja”, their person page says only they can ask for the transfer, and a leader cannot open that page at all.
+    - If they volunteer in another Church → The invitation is sent (“Convite enviado para …”) and lists as pending; accepting it is a Volunteer Transfer.
       <br>`invite-to-church.ministry.add-instead.volunteers-elsewhere` · needs a harness journey
   - If A ticked Role was archived while the form was open → The form stays open with “Uma ou mais funções não pertencem a este ministério.”
     <br>`invite-to-church.ministry.role-archived` · not compared: race: a ticked Role is archived while the form is open
@@ -1538,7 +1538,7 @@ Screens: `/app/people/invitations`, `/app/people/invitations_/$invitationKind/$i
 - If you are a Church admin or a Ministry leader on the Convites list _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If the list cannot be loaded → A server error: after three quiet retries “Não foi possível carregar os convites.” shows with “Tentar novamente”, plus the toast “Algo deu errado. Tente novamente.”. No connection: the list waits under “Sem conexão com o servidor, reconectando…”.
     <br>`manage-invitations.list.load-failed` · not compared: transient failure: the list fails to load
-  - If you open a link whose Ministry id is well formed but unknown, archived, or (for a leader) a Ministry you do not lead → “Não foi possível carregar os convites.” shows with “Tentar novamente”, which fails again every time; the Pendentes and Expirados counts and the Convites tab count are gone and there is no “Limpar filtros”.
+  - If you open a link whose Ministry id is well formed but unknown, archived, or (for a leader) a Ministry you do not lead → Convites loads with its list instead of an error.
     <br>`manage-invitations.list.unknown-ministry-link` · needs a harness journey
   - If nothing is waiting and no filter is set:
     - If you are a Church admin _(Church Owner, Church admin)_ → “Nenhum convite pendente. Convites oferecem acesso à igreja ou a um ministério.” shows; Pendentes and Expirados count 0.
@@ -3667,7 +3667,7 @@ Screens: `/app/schedules/$ministryId/$cycleId/assign`
     - If some places are still open:
       - If you confirm "Publicar escala" → The dialog says "<n> vaga(s) ainda precisa(m) de pessoas. Publicar mesmo assim?" (plus how many people have not answered, if any); after confirming, "Escala publicada" shows and the open places stay open.
         <br>`publish-schedule.below-full` · checked by E2E: `tests/scheduling/us4-schedule-publish.spec.ts` › “DL4-US4 leader applies a proposal over realistic availability, publishes below full, volunteer sees published slice, sibling ministry stays unpublished”
-    - If the Cycle is running and a Shift that has started still has an open place → The dialog says "Todos os turnos incluídos atingiram a meta de voluntários.", then publishing is not done: the dialog asks again with a count of open places that includes the started Shifts nobody can fill any more; confirming publishes below full.
+    - If the Cycle is running and a Shift that has started still has an open place → The dialog says "Todos os turnos incluídos atingiram a meta de voluntários."; started Shifts are left out of the count, so confirming publishes at once ("Escala publicada") without asking again (owner decided 2026-12-12: no warning for places nobody can fill).
       <br>`publish-schedule.started-gaps` · needs a harness journey
     - If the dialog said every place was filled, but a place opened meanwhile → Nothing is published yet; the dialog stays open and now says how many places are open, and confirming again publishes below full.
       <br>`publish-schedule.gaps-recounted` · not compared: race: a place opens while the publish dialog is open
@@ -3695,7 +3695,7 @@ Screens: `/app/schedules/$ministryId/$cycleId/assign`
 - Deep check: publishing with an open place was rendered (API publish with confirmBelowFull, then the board). The failure messages come from builderErrorMessage (schedule-publish.tsx:89-92): a cut connection shows "Publicação falhou", but a server error shows the server's "Algo deu errado. Tente novamente." (added server-error; the same helper was rendered for Enviar atualizações). The old-data note is settled by code: a new Event takes the state the Schedule's other live Events hold (drizzle-planning-event.repository.ts:369-412). No other leaf changed.
 - Deep check (render, part 2), phone sweep: on Kids Fevereiro 2027 as leader. "Publicar escala" stays in the work bar. "Publicar esta escala?" opens as a bottom sheet with "162 vagas ainda precisam de pessoas. Publicar mesmo assim?", Cancelar and Publicar escala, without desktop's Fechar button. No overflow (sw-publish-dialog-phone.png).
 - Bug (confirmed 2026-12-11): an ended Cycle is marked ended only when a ChurchAdmin lists or opens Cycles, so until then "Publicar escala" still shows and fails with a vague message (publish-schedule.ended-unmarked).
-- Bug (confirmed 2026-12-11): mid-Cycle the dialog says "all filled" and then asks again, counting open places on started Shifts that nobody can fill (publish-schedule.started-gaps).
+- Fixed on modules-baseline: mid-Cycle the dialog no longer asks again about open places on started Shifts; they are left out of the count (publish-schedule.started-gaps).
 
 <a id="resolve-swap-request"></a>
 ### Resolve a Swap request

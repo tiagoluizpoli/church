@@ -187,7 +187,7 @@ tree:
       - when: "You have unsaved changes and leave the page (a menu entry, a breadcrumb, the browser's back)"
         leaf:
           id: church-identity-basics.save.left-unsaved
-          outcome: "You leave at once with no warning; coming back shows the saved values and the edits are lost."
+          outcome: "Leaving asks “Sair sem salvar?”; “Descartar e sair” leaves, and coming back shows the saved values."
           coverage: harness
       - when: "Nothing has changed since the last save"
         leaf:

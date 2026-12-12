@@ -1,5 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { useBlocker } from '@tanstack/react-router';
+import type { LeaveGuardProps } from './leave-guard.types';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,14 +16,7 @@ import {
  * Asks before any navigation away (a link, browser Back, closing the tab) while `shouldBlock()`: "Sair sem salvar?",
  * with "Continuar editando" or "Descartar e sair".
  */
-export function LeaveGuard({
-  shouldBlock,
-  description,
-}: {
-  /** Read at navigation time, so a save that navigates on success can let itself out. */
-  shouldBlock: () => boolean;
-  description: string;
-}) {
+export function LeaveGuard({ shouldBlock, description }: LeaveGuardProps) {
   const blocker = useBlocker({
     shouldBlockFn: shouldBlock,
     enableBeforeUnload: shouldBlock,

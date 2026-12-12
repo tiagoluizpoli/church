@@ -5,6 +5,7 @@ import {
   millisecondsBetween,
   now,
 } from '@church/time';
+import type { RecordServerDateInput } from './server-clock.types';
 
 /** How far the server's clock is ahead of this device's, in ms; 0 while unknown or within the header's precision. */
 let offsetMs = 0;
@@ -16,10 +17,7 @@ const TRUSTED_GAP_MS = 2000;
 export function recordServerDate({
   header,
   receivedAt,
-}: {
-  header: string | undefined;
-  receivedAt: Instant;
-}) {
+}: RecordServerDateInput) {
   const server = fromHttpDate({ value: header });
   const gap = server
     ? millisecondsBetween({ start: receivedAt, end: server })

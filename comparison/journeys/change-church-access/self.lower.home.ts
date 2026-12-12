@@ -22,14 +22,15 @@ export default defineJourney({
         .getByRole('alertdialog')
         .getByRole('button', { name: 'Remover Administrador' })
         .click();
-      await page.waitForURL(
-        (url) => url.pathname === '/app' || url.pathname === '/app/',
-      );
+      // The toast shows before the slow reset and redirect: hold it at once.
       const toast = page
         .getByText('Você não é mais Administrador desta Igreja.')
         .first();
       await toast.waitFor();
       await toast.hover();
+      await page.waitForURL(
+        (url) => url.pathname === '/app' || url.pathname === '/app/',
+      );
     }),
   ],
 });

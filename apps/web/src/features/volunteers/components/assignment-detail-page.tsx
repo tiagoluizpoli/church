@@ -282,7 +282,7 @@ function SwapStatus({ detail, timeZone }: SwapStatusProps) {
             {reason}
           </blockquote>
         ) : null}
-        {/* Read-only once a cover took them off, even while it is still untold. */}
+        {/* Read-only once a cover took them off; while it can be undone it reads as sent. */}
         {detail.leftSchedule ? null : (
           <div className="pt-1">
             <SwapWithdrawButton assignmentId={detail.assignmentId} />
@@ -323,7 +323,11 @@ function SwapStatus({ detail, timeZone }: SwapStatusProps) {
   return (
     <SwapBanner
       tone={swapTone[status]}
-      title={status === 'covered' ? m.swap_covered() : m.swap_expired()}
+      title={
+        status === 'covered'
+          ? m.swap_covered({ role: detail.roleName, sector: detail.sectorName })
+          : m.swap_expired()
+      }
       icon={status === 'covered' ? CheckCircle2 : ArrowLeftRight}
     />
   );

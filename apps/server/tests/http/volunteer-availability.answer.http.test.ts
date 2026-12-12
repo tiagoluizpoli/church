@@ -763,8 +763,9 @@ describe('Volunteer answers through PostgreSQL', () => {
 });
 
 /**
- * A Schedule published with spots still unfilled: the not-confirmed check stays
- * answerable for its open-spot Shifts only (CONTEXT.md, AvailabilityCheck; #1423).
+ * A Schedule published with spots still unfilled: every check, confirmed or not,
+ * stays answerable for its open-spot Shifts only (CONTEXT.md, AvailabilityCheck;
+ * #1423, #1600).
  */
 async function seedPublishedWithOpenSpot() {
   const seeded = await seedAnswer();
@@ -839,7 +840,7 @@ interface VolunteerCheckBody {
   days: { shifts: { shiftId: string; answerable: boolean }[] }[];
 }
 
-describe('A not-confirmed check after publishing', () => {
+describe('A check after publishing', () => {
   it('marks open-spot Shifts answerable and filled or started ones closed', async () => {
     const { check, filled, openSpot } = await seedPublishedWithOpenSpot();
     expect(await readCheckShifts({ checkId: check.id })).toEqual([
@@ -854,7 +855,7 @@ describe('A not-confirmed check after publishing', () => {
     ]);
   });
 
-  it('accepts an answer for an open-spot Shift, confirms the check, then refuses later answers', async () => {
+  it('accepts an answer for an open-spot Shift, confirms the check, and keeps it open', async () => {
     const { check, openSpot, filled } = await seedPublishedWithOpenSpot();
     const late = await app.inject({
       method: 'PUT',
@@ -865,22 +866,16 @@ describe('A not-confirmed check after publishing', () => {
     expect(late.json()).toMatchObject({
       state: 'confirmed',
       confirmedAt: '2026-09-06T12:00:00.000Z',
-      counts: { openDays: 0, publishedDays: 2, openShifts: 0 },
+      counts: { openDays: 1, publishedDays: 1, openShifts: 1 },
     });
     expect(await readCheckShifts({ checkId: check.id })).toEqual([
       expect.objectContaining({
         shiftId: openSpot.id,
         available: false,
-        answerable: false,
+        answerable: true,
       }),
       expect.objectContaining({ shiftId: filled.id, answerable: false }),
     ]);
-    const again = await app.inject({
-      method: 'PUT',
-      url: `${ROOT}/${check.id}/answer`,
-      payload: { shiftIds: [] },
-    });
-    expect(again.statusCode).toBe(200);
     const changed = await app.inject({
       method: 'PUT',
       url: `${ROOT}/${check.id}/answer`,
@@ -889,7 +884,7 @@ describe('A not-confirmed check after publishing', () => {
     expect(changed.statusCode).toBe(409);
     expect(changed.json()).toMatchObject({
       error: 'SHIFT_PUBLISHED',
-      shiftIds: [openSpot.id, filled.id],
+      shiftIds: [filled.id],
     });
     const marks = await db.select().from(unavailableShift);
     expect(marks.map((mark) => mark.shiftId)).toEqual([openSpot.id]);
@@ -924,27 +919,40 @@ describe('A not-confirmed check after publishing', () => {
     expect(await db.select().from(unavailableShift)).toEqual([]);
   });
 
-  it('keeps a check confirmed before publishing frozen for every Shift', async () => {
-    const { check, openSpot, filled } = await seedPublishedWithOpenSpot();
+  it('lets a check confirmed before publishing offer for an open spot only', async () => {
+    const { check, churchId, openSpot, filled } =
+      await seedPublishedWithOpenSpot();
     const confirmedAt = new Date('2026-09-01T10:00:00Z');
     await db
       .update(availabilityCheck)
       .set({ state: 'confirmed', confirmedAt })
       .where(eq(availabilityCheck.id, check.id));
+    await buildUnavailableShift({
+      db,
+      churchId,
+      availabilityCheckId: check.id,
+      shiftId: openSpot.id,
+    });
     expect(await readCheckShifts({ checkId: check.id })).toEqual([
-      expect.objectContaining({ shiftId: openSpot.id, answerable: false }),
+      expect.objectContaining({ shiftId: openSpot.id, answerable: true }),
       expect.objectContaining({ shiftId: filled.id, answerable: false }),
     ]);
-    const response = await app.inject({
+    const refused = await app.inject({
       method: 'PUT',
       url: `${ROOT}/${check.id}/answer`,
-      payload: { shiftIds: [openSpot.id] },
+      payload: { shiftIds: [filled.id] },
     });
-    expect(response.statusCode).toBe(409);
-    expect(response.json()).toMatchObject({
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({
       error: 'SHIFT_PUBLISHED',
-      shiftIds: [openSpot.id],
+      shiftIds: [filled.id],
     });
+    const offered = await app.inject({
+      method: 'PUT',
+      url: `${ROOT}/${check.id}/answer`,
+      payload: { shiftIds: [] },
+    });
+    expect(offered.statusCode, offered.body).toBe(200);
     const [stored] = await db
       .select()
       .from(availabilityCheck)
@@ -971,7 +979,7 @@ describe('A not-confirmed check after publishing', () => {
     expect(answers.json()).toMatchObject({
       asked: 1,
       confirmed: 1,
-      counts: { pending: 0, available: 0, unavailable: 1 },
+      counts: { pending: 0, available: 0, partial: 1, unavailable: 0 },
       statuses: [
         {
           volunteerId: member.volunteer.id,

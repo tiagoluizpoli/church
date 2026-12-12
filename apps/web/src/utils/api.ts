@@ -1,7 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
-import type { CreateQueryClientInput, RetryInput } from './api.types';
 import { isOutageError } from '@/shared/utils/outage';
 import { toastRequestError } from '@/shared/utils/toast-request-error';
 import type { CreateQueryClientInput, RetryInput } from '@/utils/api.types';

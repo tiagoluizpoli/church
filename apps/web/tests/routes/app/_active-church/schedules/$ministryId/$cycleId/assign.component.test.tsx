@@ -561,18 +561,29 @@ describe('date strip selection in the URL', () => {
 it.each([
   'Volunteer',
   'TeamLeader',
-])('shows the no-access page for a %s receiving 403', async () => {
+])('says only leaders open the board, with a way home, for a %s receiving 403 (#1608)', async () => {
   getCycleBuilderData.mockRejectedValue(
     new AxiosError('Forbidden', undefined, undefined, undefined, {
       status: 403,
     } as AxiosResponse),
   );
+  // A swap alert link: consuming its search must not leave the page.
+  const path = '/app/schedules/ministry-1/cycle-1/assign';
   const { router } = renderRoute({
-    initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+    initialPath: `${path}?swapRequest=swap-1`,
     churchTimezone: 'UTC',
   });
-  expect(await screen.findByText(m.no_access_title())).toBeVisible();
-  expect(router.state.location.pathname).toBe('/app/no-access');
+  expect(
+    await screen.findByRole('heading', {
+      name: m.builder_leaders_only_title(),
+    }),
+  ).toBeVisible();
+  expect(
+    screen.getByRole('link', { name: m.shell_error_go_home() }),
+  ).toHaveAttribute('href', '/app');
+  expect(screen.queryByText(m.no_access_title())).not.toBeInTheDocument();
+  await waitFor(() => expect(router.state.location.search).toEqual({}));
+  expect(router.state.location.pathname).toBe(path);
 });
 
 it('shows indistinguishable not found for a foreign Ministry leader receiving 404', async () => {
@@ -1094,6 +1105,40 @@ describe('Assign board route: send updates', () => {
       expect(sendScheduleUpdates).toHaveBeenCalledExactlyOnceWith('cycle-1', {
         ministryId: 'ministry-1',
       }),
+    );
+  });
+
+  it('drops Enviar atualizações once another tab already sent them', async () => {
+    getSchedule.mockResolvedValue({ ...SCHEDULE, stage: 'published' });
+    const board = publishableBoard({
+      assignedVolunteerIds: ['ana'],
+      state: 'published',
+    });
+    getCycleBuilderData.mockResolvedValue({
+      ...board,
+      affectedVolunteerCount: 2,
+    });
+    sendScheduleUpdates.mockImplementation(async () => {
+      getCycleBuilderData.mockResolvedValue({
+        ...board,
+        affectedVolunteerCount: 0,
+      });
+      throw {
+        isAxiosError: true,
+        response: { status: 409, data: { error: 'NO_UNSENT_CHANGES' } },
+      };
+    });
+    const user = userEvent.setup();
+    renderRoute({
+      initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+      churchTimezone: 'UTC',
+    });
+    const name = m.builder_send_updates({ count: 2 });
+
+    await user.click(await screen.findByRole('button', { name }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument(),
     );
   });
 });

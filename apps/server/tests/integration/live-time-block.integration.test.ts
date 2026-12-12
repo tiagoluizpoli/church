@@ -791,8 +791,9 @@ describe('availability checks', () => {
       })),
     ).toEqual([
       {
+        // Its open spot stays answerable after publishing (#1600).
         date: '2026-10-18',
-        state: 'published',
+        state: 'open',
         shifts: [
           {
             eventTitle: 'Sunday',
@@ -802,10 +803,10 @@ describe('availability checks', () => {
       },
     ]);
     expect(check.counts).toEqual({
-      openDays: 0,
+      openDays: 1,
       pastDays: 0,
-      publishedDays: 1,
-      openShifts: 0,
+      publishedDays: 0,
+      openShifts: 1,
     });
   });
 });

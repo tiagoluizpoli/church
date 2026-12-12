@@ -2662,6 +2662,7 @@ paths:
                       - DUPLICATE_EVENT_TIME_BLOCK_ID
                       - ASK_NO_ELIGIBLE_VOLUNTEERS
                       - ASK_NO_LIVE_SHIFTS
+                      - ANSWER_BY_PAST
                       - CANCEL_CONFIRMATION
                       - PLACE_ADDRESS_NOT_FOUND
                   field:
@@ -3830,6 +3831,7 @@ paths:
                       - DUPLICATE_EVENT_TIME_BLOCK_ID
                       - ASK_NO_ELIGIBLE_VOLUNTEERS
                       - ASK_NO_LIVE_SHIFTS
+                      - ANSWER_BY_PAST
                       - CANCEL_CONFIRMATION
                       - PLACE_ADDRESS_NOT_FOUND
                   field:
@@ -4461,6 +4463,7 @@ paths:
                       - DUPLICATE_EVENT_TIME_BLOCK_ID
                       - ASK_NO_ELIGIBLE_VOLUNTEERS
                       - ASK_NO_LIVE_SHIFTS
+                      - ANSWER_BY_PAST
                       - CANCEL_CONFIRMATION
                       - PLACE_ADDRESS_NOT_FOUND
                   field:
@@ -4982,6 +4985,7 @@ paths:
                       - DUPLICATE_EVENT_TIME_BLOCK_ID
                       - ASK_NO_ELIGIBLE_VOLUNTEERS
                       - ASK_NO_LIVE_SHIFTS
+                      - ANSWER_BY_PAST
                       - CANCEL_CONFIRMATION
                       - PLACE_ADDRESS_NOT_FOUND
                   field:
@@ -5317,6 +5321,7 @@ paths:
                       - DUPLICATE_EVENT_TIME_BLOCK_ID
                       - ASK_NO_ELIGIBLE_VOLUNTEERS
                       - ASK_NO_LIVE_SHIFTS
+                      - ANSWER_BY_PAST
                       - CANCEL_CONFIRMATION
                       - PLACE_ADDRESS_NOT_FOUND
                   field:
@@ -5766,6 +5771,7 @@ paths:
                       - DUPLICATE_EVENT_TIME_BLOCK_ID
                       - ASK_NO_ELIGIBLE_VOLUNTEERS
                       - ASK_NO_LIVE_SHIFTS
+                      - ANSWER_BY_PAST
                       - CANCEL_CONFIRMATION
                       - PLACE_ADDRESS_NOT_FOUND
                   field:
@@ -5994,6 +6000,7 @@ paths:
                       - DUPLICATE_EVENT_TIME_BLOCK_ID
                       - ASK_NO_ELIGIBLE_VOLUNTEERS
                       - ASK_NO_LIVE_SHIFTS
+                      - ANSWER_BY_PAST
                       - CANCEL_CONFIRMATION
                       - PLACE_ADDRESS_NOT_FOUND
                   field:
@@ -6239,6 +6246,7 @@ paths:
                       - DUPLICATE_EVENT_TIME_BLOCK_ID
                       - ASK_NO_ELIGIBLE_VOLUNTEERS
                       - ASK_NO_LIVE_SHIFTS
+                      - ANSWER_BY_PAST
                       - CANCEL_CONFIRMATION
                       - PLACE_ADDRESS_NOT_FOUND
                   field:
@@ -6417,6 +6425,7 @@ paths:
                       - DUPLICATE_EVENT_TIME_BLOCK_ID
                       - ASK_NO_ELIGIBLE_VOLUNTEERS
                       - ASK_NO_LIVE_SHIFTS
+                      - ANSWER_BY_PAST
                       - CANCEL_CONFIRMATION
                       - PLACE_ADDRESS_NOT_FOUND
                   field:
@@ -6602,6 +6611,7 @@ paths:
                       - DUPLICATE_EVENT_TIME_BLOCK_ID
                       - ASK_NO_ELIGIBLE_VOLUNTEERS
                       - ASK_NO_LIVE_SHIFTS
+                      - ANSWER_BY_PAST
                       - CANCEL_CONFIRMATION
                       - PLACE_ADDRESS_NOT_FOUND
                   field:
@@ -6910,6 +6920,7 @@ paths:
                       - DUPLICATE_EVENT_TIME_BLOCK_ID
                       - ASK_NO_ELIGIBLE_VOLUNTEERS
                       - ASK_NO_LIVE_SHIFTS
+                      - ANSWER_BY_PAST
                       - CANCEL_CONFIRMATION
                       - PLACE_ADDRESS_NOT_FOUND
                   field:
@@ -7255,6 +7266,7 @@ paths:
                       - DUPLICATE_EVENT_TIME_BLOCK_ID
                       - ASK_NO_ELIGIBLE_VOLUNTEERS
                       - ASK_NO_LIVE_SHIFTS
+                      - ANSWER_BY_PAST
                       - CANCEL_CONFIRMATION
                       - PLACE_ADDRESS_NOT_FOUND
                   field:
@@ -7620,6 +7632,7 @@ paths:
                       - DUPLICATE_EVENT_TIME_BLOCK_ID
                       - ASK_NO_ELIGIBLE_VOLUNTEERS
                       - ASK_NO_LIVE_SHIFTS
+                      - ANSWER_BY_PAST
                       - CANCEL_CONFIRMATION
                       - PLACE_ADDRESS_NOT_FOUND
                   field:
@@ -8014,6 +8027,7 @@ paths:
                       - DUPLICATE_EVENT_TIME_BLOCK_ID
                       - ASK_NO_ELIGIBLE_VOLUNTEERS
                       - ASK_NO_LIVE_SHIFTS
+                      - ANSWER_BY_PAST
                       - CANCEL_CONFIRMATION
                       - PLACE_ADDRESS_NOT_FOUND
                   field:
@@ -8263,6 +8277,7 @@ paths:
                       - DUPLICATE_EVENT_TIME_BLOCK_ID
                       - ASK_NO_ELIGIBLE_VOLUNTEERS
                       - ASK_NO_LIVE_SHIFTS
+                      - ANSWER_BY_PAST
                       - CANCEL_CONFIRMATION
                       - PLACE_ADDRESS_NOT_FOUND
                   field:
@@ -8590,6 +8605,7 @@ paths:
                       - DUPLICATE_EVENT_TIME_BLOCK_ID
                       - ASK_NO_ELIGIBLE_VOLUNTEERS
                       - ASK_NO_LIVE_SHIFTS
+                      - ANSWER_BY_PAST
                       - CANCEL_CONFIRMATION
                       - PLACE_ADDRESS_NOT_FOUND
                   field:
@@ -8953,6 +8969,7 @@ paths:
                       - DUPLICATE_EVENT_TIME_BLOCK_ID
                       - ASK_NO_ELIGIBLE_VOLUNTEERS
                       - ASK_NO_LIVE_SHIFTS
+                      - ANSWER_BY_PAST
                       - CANCEL_CONFIRMATION
                       - PLACE_ADDRESS_NOT_FOUND
                   field:
@@ -9202,6 +9219,7 @@ paths:
                       - DUPLICATE_EVENT_TIME_BLOCK_ID
                       - ASK_NO_ELIGIBLE_VOLUNTEERS
                       - ASK_NO_LIVE_SHIFTS
+                      - ANSWER_BY_PAST
                       - CANCEL_CONFIRMATION
                       - PLACE_ADDRESS_NOT_FOUND
                   field:
@@ -9465,6 +9483,7 @@ paths:
                       - DUPLICATE_EVENT_TIME_BLOCK_ID
                       - ASK_NO_ELIGIBLE_VOLUNTEERS
                       - ASK_NO_LIVE_SHIFTS
+                      - ANSWER_BY_PAST
                       - CANCEL_CONFIRMATION
                       - PLACE_ADDRESS_NOT_FOUND
                   field:
@@ -9718,6 +9737,7 @@ paths:
                       - DUPLICATE_EVENT_TIME_BLOCK_ID
                       - ASK_NO_ELIGIBLE_VOLUNTEERS
                       - ASK_NO_LIVE_SHIFTS
+                      - ANSWER_BY_PAST
                       - CANCEL_CONFIRMATION
                       - PLACE_ADDRESS_NOT_FOUND
                   field:
@@ -14334,6 +14354,7 @@ paths:
                       - DUPLICATE_EVENT_TIME_BLOCK_ID
                       - ASK_NO_ELIGIBLE_VOLUNTEERS
                       - ASK_NO_LIVE_SHIFTS
+                      - ANSWER_BY_PAST
                       - CANCEL_CONFIRMATION
                       - PLACE_ADDRESS_NOT_FOUND
                   field:
@@ -20028,6 +20049,7 @@ paths:
                           - DUPLICATE_EVENT_TIME_BLOCK_ID
                           - ASK_NO_ELIGIBLE_VOLUNTEERS
                           - ASK_NO_LIVE_SHIFTS
+                          - ANSWER_BY_PAST
                           - CANCEL_CONFIRMATION
                           - PLACE_ADDRESS_NOT_FOUND
                       issues:
@@ -20265,6 +20287,7 @@ paths:
                           - DUPLICATE_EVENT_TIME_BLOCK_ID
                           - ASK_NO_ELIGIBLE_VOLUNTEERS
                           - ASK_NO_LIVE_SHIFTS
+                          - ANSWER_BY_PAST
                           - CANCEL_CONFIRMATION
                           - PLACE_ADDRESS_NOT_FOUND
                       issues:
@@ -20459,6 +20482,7 @@ paths:
                           - DUPLICATE_EVENT_TIME_BLOCK_ID
                           - ASK_NO_ELIGIBLE_VOLUNTEERS
                           - ASK_NO_LIVE_SHIFTS
+                          - ANSWER_BY_PAST
                           - CANCEL_CONFIRMATION
                           - PLACE_ADDRESS_NOT_FOUND
                       issues:
@@ -20705,6 +20729,7 @@ paths:
             enum:
               - pending
               - available
+              - partial
               - unavailable
           in: query
           name: status
@@ -20772,6 +20797,10 @@ paths:
                         type: integer
                         minimum: -9007199254740991
                         maximum: 9007199254740991
+                      partial:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
                       unavailable:
                         type: integer
                         minimum: -9007199254740991
@@ -20779,6 +20808,7 @@ paths:
                     required:
                       - pending
                       - available
+                      - partial
                       - unavailable
                     additionalProperties: false
                   nextCursor:
@@ -22938,7 +22968,8 @@ paths:
       summary: Delete an Assignment
       tags:
         - assign
-      description: Remove a Volunteer Assignment from its Shift.
+      description: Remove a Volunteer Assignment from its Shift. A cancelled one is
+        kept for history.
       parameters:
         - schema:
             type: string
@@ -23029,7 +23060,7 @@ paths:
                     required:
                       - error
                       - message
-                    additionalProperties: {}
+                    additionalProperties: false
         "422":
           description: Default Response
           content:

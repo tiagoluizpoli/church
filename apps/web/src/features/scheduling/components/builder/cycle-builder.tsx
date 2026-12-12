@@ -482,6 +482,10 @@ export function CycleBuilder({
   const unsentCount = data.affectedVolunteerCount ?? 0;
   // Enviar atualizações never shows on a past Cycle.
   const sendableCount = pastCycle ? 0 : unsentCount;
+  const sendUpdatesLabel =
+    unsentCount === 1
+      ? m.builder_send_updates_one()
+      : m.builder_send_updates({ count: unsentCount });
   const sendUpdatesButton =
     sendableCount > 0 ? (
       <Button
@@ -491,7 +495,7 @@ export function CycleBuilder({
         onClick={onSendUpdates}
       >
         {isSendingUpdates ? <Spinner /> : <SendIcon />}
-        {m.builder_send_updates({ count: unsentCount })}
+        {sendUpdatesLabel}
       </Button>
     ) : null;
   const scheduleActions: WorkBarAction[] = [];
@@ -526,7 +530,7 @@ export function CycleBuilder({
   if (sendableCount > 0 && hasPublish)
     scheduleActions.push({
       id: 'send-updates',
-      label: m.builder_send_updates({ count: unsentCount }),
+      label: sendUpdatesLabel,
       icon: <SendIcon />,
       onSelect: () => onSendUpdates?.(),
       disabled: !onSendUpdates || isSendingUpdates || actions.isSaving,

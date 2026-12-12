@@ -9,8 +9,8 @@ import {
   shift,
   shiftRequirement,
 } from '@church/db';
-import { toDate } from '@church/time';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { nowAsDate, toDate } from '@church/time';
+import { and, asc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import type {
   CreateShiftsInput,
   DeleteShiftInput,
@@ -386,7 +386,16 @@ export class DrizzleShiftRepository implements ShiftRepository {
             table: shiftRequirement,
             churchId: input.churchId,
           }),
-          input.requirements === 'live' ? liveEventTimeBlock() : undefined,
+          input.requirements === 'all' || !input.requirements
+            ? undefined
+            : liveEventTimeBlock(),
+          input.requirements === 'upcoming'
+            ? and(
+                gt(shift.startTime, nowAsDate()),
+                isNull(sector.archivedAt),
+                isNull(role.archivedAt),
+              )
+            : undefined,
         ),
       )
       .orderBy(

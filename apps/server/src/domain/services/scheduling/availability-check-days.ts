@@ -22,24 +22,22 @@ export function hasShiftEnded({ shift, now }: ShiftEndedInput): boolean {
 /**
  * The Volunteer can still change an answer on a Shift that has not ended, in a
  * check that is not read-only, while the Shift is unpublished. After publishing,
- * a not-confirmed check stays answerable for a Shift with an unfilled spot that
- * has not started (CONTEXT.md, AvailabilityCheck).
+ * every check, confirmed or not, stays answerable for a Shift with an unfilled
+ * spot that has not started (CONTEXT.md, AvailabilityCheck).
  */
 export function isShiftAnswerable({
   readOnly,
-  checkState,
   shift,
   now,
 }: ShiftAnswerableInput): boolean {
   if (readOnly || hasShiftEnded({ shift, now })) return false;
   if (!shift.published) return true;
-  return checkState === 'pending' && shift.openSpot;
+  return shift.openSpot;
 }
 
 /** Groups a check's Shifts by the Church-local day they start on, keeping their order, and counts the days by state. */
 export function groupCheckDays<TShift extends CheckDayShiftInput>({
   readOnly,
-  checkState,
   shifts,
   now,
   timeZone,
@@ -50,7 +48,7 @@ export function groupCheckDays<TShift extends CheckDayShiftInput>({
     const dayShifts = shiftsByDate.get(date) ?? [];
     dayShifts.push({
       ...shift,
-      answerable: isShiftAnswerable({ readOnly, checkState, shift, now }),
+      answerable: isShiftAnswerable({ readOnly, shift, now }),
     });
     shiftsByDate.set(date, dayShifts);
   }

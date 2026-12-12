@@ -337,7 +337,7 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
     return body.affectedVolunteerCount;
   };
   const otherName = journey.personas.other.name;
-  const sendLabel = m.builder_send_updates({ count: 1 }, { locale: 'pt-BR' });
+  const sendLabel = m.builder_send_updates_one({}, { locale: 'pt-BR' });
   await choose({ from: volunteerName, name: otherName });
   await expect.poll(affectedCount).toBe(1);
   await expect(page.getByRole('button', { name: sendLabel })).toBeVisible();

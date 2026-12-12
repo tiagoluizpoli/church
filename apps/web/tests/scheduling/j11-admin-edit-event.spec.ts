@@ -90,7 +90,7 @@ test('J11 admin edit: extend a sent Event and its block, keep the Assignment and
   // The leader's Send updates carries the new time to the Volunteer.
   await leaderPage.goto(assignBuilderPath({ ministryId, cycleId }));
   await leaderPage
-    .getByRole('button', { name: m.builder_send_updates({ count: 1 }, locale) })
+    .getByRole('button', { name: m.builder_send_updates_one({}, locale) })
     .click();
   await expect(
     leaderPage.getByText(m.schedule_updates_sent({}, locale)),

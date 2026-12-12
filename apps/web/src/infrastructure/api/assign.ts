@@ -152,7 +152,7 @@ const createParticipationAssignment = (
       );
     }
   /**
- * Remove a Volunteer Assignment from its Shift.
+ * Remove a Volunteer Assignment from its Shift. A cancelled one is kept for history.
  * @summary Delete an Assignment
  */
 const deleteParticipationAssignment = (

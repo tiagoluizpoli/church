@@ -1,3 +1,4 @@
+import { now, today } from '@church/time';
 import '@/components/dialog-list-fade.css';
 import { m } from '@church/i18n/messages';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -65,8 +66,17 @@ export function ScheduleAsk({ ministryId, cycleId }: ScheduleAskProps) {
       await refreshSchedule();
       toast.success(m.prepare_ask_sent());
     },
-    onError: refreshSchedule,
+    // Only the preview while the dialog is open: a refreshed Schedule that was
+    // asked elsewhere unmounts Ask before its refusal could show.
+    onError: () =>
+      queryClient.invalidateQueries({
+        queryKey: ['prepare-ask-preview', ministryId, cycleId],
+      }),
   });
+  function close() {
+    setOpen(false);
+    if (ask.isError) void refreshSchedule();
+  }
   const errorData: unknown = isAxiosError<unknown>(ask.error)
     ? ask.error.response?.data
     : undefined;
@@ -148,7 +158,9 @@ export function ScheduleAsk({ ministryId, cycleId }: ScheduleAskProps) {
         <ResponsiveFormSurface
           open={open}
           onOpenChange={(nextOpen) => {
-            if (!ask.isPending) setOpen(nextOpen);
+            if (ask.isPending) return;
+            if (nextOpen) setOpen(true);
+            else close();
           }}
           title={m.prepare_ask()}
           description={askCounts(preview.data)}
@@ -158,7 +170,7 @@ export function ScheduleAsk({ ministryId, cycleId }: ScheduleAskProps) {
               <Button
                 variant="outline"
                 disabled={ask.isPending}
-                onClick={() => setOpen(false)}
+                onClick={close}
               >
                 {m.prepare_ask_cancel()}
               </Button>
@@ -203,6 +215,7 @@ export function ScheduleAsk({ ministryId, cycleId }: ScheduleAskProps) {
                   invalidDeadline ? `${deadlineId}-error` : `${deadlineId}-hint`
                 }
                 value={answerBy}
+                minDate={today({ instant: now(), timeZone: churchTimezone })}
                 disabled={ask.isPending}
                 onChange={setAnswerBy}
                 onClear={() => setAnswerBy('')}

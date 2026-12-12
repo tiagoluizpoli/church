@@ -51,7 +51,7 @@ beforeEach(() => {
     confirmed: 0,
     answerBy: null,
     remindAvailableAt: null,
-    counts: { pending: 1, available: 0, unavailable: 0 },
+    counts: { pending: 1, available: 0, partial: 0, unavailable: 0 },
     nextCursor: null,
     statuses: [
       {

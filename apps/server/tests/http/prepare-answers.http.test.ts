@@ -436,7 +436,7 @@ async function seedAsked() {
       shiftId: shift.id,
     });
   }
-  await buildConfirmedAvailabilityCheck({
+  const caioCheck = await buildConfirmedAvailabilityCheck({
     ...inCycle,
     id: randomUUID(),
     ministryMembershipId: caio.membership.id,
@@ -485,6 +485,8 @@ async function seedAsked() {
     ana,
     bia,
     caio,
+    caioCheckId: caioCheck.id,
+    morningShiftId: morning.id,
   };
 }
 
@@ -516,7 +518,7 @@ describe('GET /prepare/cycles/:cycleId/availability-status', () => {
       remindable: 1,
       answerBy: '2026-08-20',
       remindAvailableAt: null,
-      counts: { pending: 1, available: 1, unavailable: 1 },
+      counts: { pending: 1, available: 1, partial: 1, unavailable: 0 },
       nextCursor: null,
     });
     expect(sortByName<AnswersRow>({ statuses })).toEqual([
@@ -551,16 +553,17 @@ describe('GET /prepare/cycles/:cycleId/availability-status', () => {
     signIn({ userId: leaderUserId, churchId });
     const base = `/api/v1/prepare/cycles/${cycleId}/availability-status?ministryId=${ministryId}`;
 
-    const unavailable = (
-      await app.inject({ method: 'GET', url: `${base}&status=unavailable` })
+    const partial = (
+      await app.inject({ method: 'GET', url: `${base}&status=partial` })
     ).json();
-    expect(unavailable.statuses.map(names)).toEqual(['Bia']);
-    expect(unavailable.counts).toEqual({
+    expect(partial.statuses.map(names)).toEqual(['Bia']);
+    expect(partial.counts).toEqual({
       pending: 1,
       available: 1,
-      unavailable: 1,
+      partial: 1,
+      unavailable: 0,
     });
-    expect(unavailable.asked).toBe(3);
+    expect(partial.asked).toBe(3);
 
     const pending = (
       await app.inject({ method: 'GET', url: `${base}&status=pending` })
@@ -576,6 +579,38 @@ describe('GET /prepare/cycles/:cycleId/availability-status', () => {
       await app.inject({ method: 'GET', url: `${base}&q=Ana&status=available` })
     ).json();
     expect(none.statuses).toEqual([]);
+  });
+
+  it('tells apart off every Shift, off some and off none (#1614)', async () => {
+    const {
+      churchId,
+      leaderUserId,
+      cycleId,
+      ministryId,
+      caioCheckId,
+      morningShiftId,
+    } = await seedAsked();
+    await buildUnavailableShift({
+      db,
+      churchId,
+      availabilityCheckId: caioCheckId,
+      shiftId: morningShiftId,
+    });
+    signIn({ userId: leaderUserId, churchId });
+    const base = `/api/v1/prepare/cycles/${cycleId}/availability-status?ministryId=${ministryId}`;
+
+    const unavailable = (
+      await app.inject({ method: 'GET', url: `${base}&status=unavailable` })
+    ).json();
+    expect(unavailable.statuses.map(names)).toEqual(['Caio']);
+    expect(unavailable).toMatchObject({
+      confirmed: 2,
+      counts: { pending: 1, available: 0, partial: 1, unavailable: 1 },
+    });
+    const partial = (
+      await app.inject({ method: 'GET', url: `${base}&status=partial` })
+    ).json();
+    expect(partial.statuses.map(names)).toEqual(['Bia']);
   });
 
   it('pages by name then id with an opaque cursor and refuses a bad one', async () => {
@@ -633,7 +668,7 @@ describe('GET /prepare/cycles/:cycleId/availability-status', () => {
       remindable: 0,
       answerBy: null,
       remindAvailableAt: null,
-      counts: { pending: 0, available: 0, unavailable: 0 },
+      counts: { pending: 0, available: 0, partial: 0, unavailable: 0 },
       nextCursor: null,
       statuses: [],
     });

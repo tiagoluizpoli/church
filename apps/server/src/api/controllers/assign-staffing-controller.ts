@@ -181,11 +181,13 @@ export class AssignStaffingController implements FastifyController {
           tags: ['assign'],
           operationId: 'deleteParticipationAssignment',
           summary: 'Delete an Assignment',
-          description: 'Remove a Volunteer Assignment from its Shift.',
+          description:
+            'Remove a Volunteer Assignment from its Shift. A cancelled one is kept for history.',
           response: {
             204: z.null(),
             ...authErrorResponses,
             404: errorResponseSchema,
+            409: errorResponseSchema,
           },
         },
       },

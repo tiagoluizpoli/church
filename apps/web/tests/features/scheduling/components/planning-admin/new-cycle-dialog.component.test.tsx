@@ -1,5 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { overwriteGetLocale } from '@church/i18n/runtime';
+import { parseInstant, resetClock, setTestClock } from '@church/time';
 import { QueryClient } from '@tanstack/react-query';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -77,8 +78,15 @@ function createdCycle(id = 'cycle-9') {
 beforeEach(() => {
   createCycle.mockReset();
   navigate.mockReset();
+  // Noon of 2026-10-01 in São Paulo: the October days below lie ahead.
+  setTestClock({
+    instant: parseInstant({ value: '2026-10-01T15:00:00.000Z' }),
+  });
 });
-afterEach(() => overwriteGetLocale(() => 'pt-BR'));
+afterEach(() => {
+  overwriteGetLocale(() => 'pt-BR');
+  resetClock();
+});
 
 describe('NewCycleDialog', () => {
   it('opens as plain dialog state with the submit disabled until the form is valid', async () => {
@@ -140,6 +148,23 @@ describe('NewCycleDialog', () => {
 
     expect(screen.getByText(m.error_invalid_date_range())).toBeInTheDocument();
     expect(screen.getByTestId('create-cycle-button')).toBeDisabled();
+  });
+
+  it('refuses a Cycle that already ended inline, accepting one ending today', async () => {
+    const { user } = await openDialog();
+    await user.type(screen.getByTestId('cycle-name-input'), 'Setembro');
+
+    pickRange({ start: '2026-09-01', end: '2026-09-30' });
+
+    expect(screen.getByText(m.error_cycle_already_ended())).toBeInTheDocument();
+    expect(screen.getByTestId('create-cycle-button')).toBeDisabled();
+
+    pickRange({ start: '2026-09-01', end: '2026-10-01' });
+
+    expect(
+      screen.queryByText(m.error_cycle_already_ended()),
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId('create-cycle-button')).toBeEnabled();
   });
 
   it('refuses a name longer than 255 characters inline', async () => {

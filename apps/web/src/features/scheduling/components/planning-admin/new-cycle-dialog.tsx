@@ -46,6 +46,7 @@ export function NewCycleDialog({
       title={m.cycles_form_title_new()}
       description={m.cycles_form_description_new()}
       submitLabel={m.cycles_form_submit_new()}
+      refusesEndedCycle
       initialValues={initialValues}
       onSubmit={createCycle}
     />

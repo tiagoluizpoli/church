@@ -1,9 +1,10 @@
 import { m } from '@church/i18n/messages';
+import { parseInstant, resetClock, setTestClock } from '@church/time';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EventCreatePage } from '@/features/scheduling/components/planning-admin/event-create-page';
 import { pickCalendarDate } from '@/tests/setup/date-picker';
 import { renderWithProviders } from '@/tests/setup/render';
@@ -133,7 +134,13 @@ function setDay({ user, testId, date }: SetDayInput) {
 beforeEach(() => {
   vi.clearAllMocks();
   getCycle.mockResolvedValue(cycleResponse());
+  // Before the Cycle starts, so "Novo evento" defaults to its first day.
+  setTestClock({
+    instant: parseInstant({ value: '2026-10-01T15:00:00.000Z' }),
+  });
 });
+
+afterEach(() => resetClock());
 
 describe('Público and place visibility', () => {
   it('hides the controls from a non-admin', async () => {

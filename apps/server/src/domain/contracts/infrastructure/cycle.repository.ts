@@ -36,6 +36,13 @@ export interface ResolveElapsedCyclesInput {
   tx?: TransactionContext;
 }
 
+export interface ResolveElapsedCyclesInTimeZoneInput {
+  /** Resolves the Cycles of every Church that keeps its days in this zone. */
+  timeZone: string;
+  /** Today in that zone, as the Date at its UTC midnight. */
+  today: Date;
+}
+
 export interface CountCycleEventsInput {
   churchId: ChurchId;
   cycleIds: string[];
@@ -117,6 +124,9 @@ export interface CycleRepository {
   count(input: ListCyclesInput): Promise<number>;
   /** Marks every Draft or Sent Cycle that ended before today as Past. */
   resolveElapsed(input: ResolveElapsedCyclesInput): Promise<void>;
+  resolveElapsedInTimeZone(
+    input: ResolveElapsedCyclesInTimeZoneInput,
+  ): Promise<void>;
   countByState(input: CountCyclesByStateInput): Promise<CycleStateCounts>;
   /** The last day of the Church's latest-ending Cycle; null with no Cycle. */
   findLatestEnd(input: FindLatestCycleEndInput): Promise<CalendarDay | null>;

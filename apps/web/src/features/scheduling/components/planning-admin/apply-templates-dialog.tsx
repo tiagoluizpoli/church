@@ -34,16 +34,18 @@ import { requestErrorMessage } from '@/shared/utils/request-error-message';
 import { adminApi } from '@/utils/api-instances';
 
 /**
- * Entry checks every template. Later lists keep the admin's choices, drop
- * vanished ids and offer new templates unchecked, so a refetch never changes
- * what a click would apply.
+ * Entry checks every template, and so does the first list with any when the
+ * dialog opened on none. Later lists keep the admin's choices, drop vanished
+ * ids and offer new templates unchecked, so a refetch never changes what a
+ * click would apply.
  */
 function reconcileSelection({
   selection,
   templateIds,
 }: ReconcileSelectionInput): Record<string, boolean> {
+  const entry = selection === null || Object.keys(selection).length === 0;
   return Object.fromEntries(
-    templateIds.map((id) => [id, selection === null ? true : !!selection[id]]),
+    templateIds.map((id) => [id, entry || !!selection[id]]),
   );
 }
 

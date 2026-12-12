@@ -9,6 +9,7 @@ import {
   DbChurchAccessManager,
   DbChurchSettingsManager,
   DbCycleManager,
+  DbElapsedCycleResolver,
   DbEventGroupManager,
   DbEventManager,
   DbEventTemplateManager,
@@ -291,6 +292,10 @@ export function buildManagers({
       volunteerTransferRepository,
       availabilityOpener,
     });
+  const elapsedCycleResolver = new DbElapsedCycleResolver({
+    churchRepository,
+    cycleRepository,
+  });
   const outboxDrainer =
     overrides.outboxDrainer ??
     new DbOutboxDrainer({
@@ -620,6 +625,7 @@ export function buildManagers({
     redemptionManager,
     volunteerTransferManager,
     outboxDrainer,
+    elapsedCycleResolver,
     undoWindows,
     cycleManager,
     planningEventManager,

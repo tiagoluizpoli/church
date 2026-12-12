@@ -2,7 +2,7 @@ import { m } from '@church/i18n/messages';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useBlocker } from '@tanstack/react-router';
 import { ArrowDownIcon, ArrowUpIcon, Trash2Icon, XIcon } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { toast } from 'sonner';
 import type {
   CatchAllCardProps,
@@ -15,7 +15,6 @@ import type {
   Mode,
   TemplateAddition,
 } from './event-groups-editor.types';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -48,7 +47,9 @@ import {
   eventGroupsQueryKey,
   useEventGroups,
 } from '@/features/ministries/ministry-queries';
+import { RetryAlert } from '@/features/scheduling/components/planning-admin/retry-alert';
 import { useMediaQuery } from '@/hooks/use-media-query';
+import type { GetEventGroups200 } from '@/infrastructure/api/churchAPI.schemas';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { adminApi } from '@/utils/api-instances';
 
@@ -83,9 +84,11 @@ export function EventGroupsEditor({
   }
   if (query.isError) {
     return (
-      <Alert variant="destructive">
-        <AlertDescription>{m.event_groups_load_failed()}</AlertDescription>
-      </Alert>
+      <RetryAlert
+        message={m.event_groups_load_failed()}
+        testId="event-groups-load-error"
+        onRetry={() => query.refetch()}
+      />
     );
   }
   return (
@@ -107,20 +110,13 @@ export function EventGroupsEditor({
 function EventGroupsForm({ ministryId, saved }: EventGroupsFormProps) {
   const queryClient = useQueryClient();
   const churchId = useCallerCapabilitiesScope()?.churchId;
-  const nextKey = useRef(saved.groups.length);
-  const [mode, setMode] = useState<Mode>(
-    saved.groups.length > 0 ? 'split' : 'single',
-  );
-  const [groups, setGroups] = useState<DraftGroup[]>(() =>
-    saved.groups.map((group, key) => ({
-      key,
-      name: group.name,
-      templateIds: group.templates.map((template) => template.id),
-    })),
-  );
+  const [mode, setMode] = useState<Mode>(savedMode(saved));
+  const [groups, setGroups] = useState<DraftGroup[]>(() => savedGroups(saved));
   const [catchAllName, setCatchAllName] = useState(saved.catchAllName ?? '');
   const [nameMissing, setNameMissing] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
+  // The saved data the draft was last compared with; a refetch can replace it.
+  const [baseline, setBaseline] = useState(saved);
   const draft = (current: typeof groups) =>
     JSON.stringify(
       current.map(({ name, templateIds }) => ({
@@ -129,17 +125,32 @@ function EventGroupsForm({ ministryId, saved }: EventGroupsFormProps) {
       })),
     );
   const dirty =
-    mode !== (saved.groups.length > 0 ? 'split' : 'single') ||
-    catchAllName.trim() !== (saved.catchAllName ?? '') ||
-    (mode === 'split' &&
-      draft(groups) !==
-        draft(
-          saved.groups.map((group, key) => ({
-            key,
-            name: group.name,
-            templateIds: group.templates.map((template) => template.id),
-          })),
-        ));
+    mode !== savedMode(baseline) ||
+    catchAllName.trim() !== (baseline.catchAllName ?? '') ||
+    (mode === 'split' && draft(groups) !== draft(savedGroups(baseline)));
+  if (saved !== baseline) {
+    // Newer saved data, e.g. after a deleted EventTemplate (#1593): take it
+    // whole when nothing is edited, else drop only templates that are gone.
+    setBaseline(saved);
+    if (dirty) {
+      const kept = new Set(saved.templates.map((template) => template.id));
+      setGroups(
+        groups.map((group) => ({
+          ...group,
+          templateIds: group.templateIds.filter((id) => kept.has(id)),
+        })),
+      );
+    } else {
+      setMode(savedMode(saved));
+      setGroups(savedGroups(saved));
+      setCatchAllName(saved.catchAllName ?? '');
+    }
+  }
+  // A split whose groups are all empty saves as one plain list.
+  const savedAs: Mode =
+    mode === 'split' && groups.every((group) => group.templateIds.length === 0)
+      ? 'single'
+      : mode;
   const templateById = new Map(
     saved.templates.map((template) => [template.id, template]),
   );
@@ -148,7 +159,7 @@ function EventGroupsForm({ ministryId, saved }: EventGroupsFormProps) {
     mutationFn: () =>
       adminApi.saveEventGroups(ministryId, {
         groups:
-          mode === 'single'
+          savedAs === 'single'
             ? []
             : groups.map((group) => ({
                 name: group.name.trim(),
@@ -157,6 +168,7 @@ function EventGroupsForm({ ministryId, saved }: EventGroupsFormProps) {
         catchAllName: catchAllName.trim() || null,
       }),
     onSuccess: (data) => {
+      setMode(savedMode(data));
       queryClient.setQueryData(
         eventGroupsQueryKey({ churchId, ministryId }),
         data,
@@ -177,7 +189,7 @@ function EventGroupsForm({ ministryId, saved }: EventGroupsFormProps) {
     setGroups((current) => [
       ...current,
       {
-        key: nextKey.current++,
+        key: Math.max(-1, ...current.map((group) => group.key)) + 1,
         name: m.event_groups_new_group_name(),
         templateIds: [],
       },
@@ -219,11 +231,11 @@ function EventGroupsForm({ ministryId, saved }: EventGroupsFormProps) {
 
   function submit() {
     const unnamed =
-      mode === 'split' && groups.some((group) => group.name.trim() === '');
+      savedAs === 'split' && groups.some((group) => group.name.trim() === '');
     setNameMissing(unnamed);
     if (unnamed) return;
     // Going back to one list deletes the saved groups: confirm it first.
-    if (mode === 'single' && saved.groups.length > 0) setConfirmClear(true);
+    if (savedAs === 'single' && saved.groups.length > 0) setConfirmClear(true);
     else save.mutate();
   }
 
@@ -365,6 +377,18 @@ function EventGroupsForm({ ministryId, saved }: EventGroupsFormProps) {
       </AlertDialog>
     </div>
   );
+}
+
+function savedMode(saved: GetEventGroups200): Mode {
+  return saved.groups.length > 0 ? 'split' : 'single';
+}
+
+function savedGroups(saved: GetEventGroups200): DraftGroup[] {
+  return saved.groups.map((group, key) => ({
+    key,
+    name: group.name,
+    templateIds: group.templates.map((template) => template.id),
+  }));
 }
 
 function GroupCard({

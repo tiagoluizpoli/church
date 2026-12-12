@@ -178,6 +178,7 @@ function createHarness({
       .mockResolvedValue({ name: 'Riverside Fellowship' } as Church),
     getBySlug: vi.fn(),
     listAdminUserIds: vi.fn(),
+    listTimeZones: vi.fn(),
     findMemberEmail: vi.fn(),
     findMemberContact: vi.fn(),
     findUserName: vi.fn(),

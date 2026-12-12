@@ -5,6 +5,7 @@ import type { IOutboxPoller } from '../domain/contracts/application/outbox-polle
 import { serializeError } from '../infrastructure/privacy/privacy';
 import { initErrorReporting } from '../infrastructure/services/sentry-error-reporter';
 import { createCompositionRoot } from './di/composition-root';
+import { ElapsedCyclePoller } from './elapsed-cycle-poller';
 import { registerErrorReportTunnel } from './fastify/error-report-tunnel';
 import { registerReadiness } from './fastify/readiness';
 import { registerControllers } from './fastify/register-controllers';
@@ -12,6 +13,9 @@ import { createFastify } from './fastify/setup';
 import { OutboxPoller } from './outbox-poller';
 import { createShutdown, logUnhandledRejection } from './shutdown';
 import type { LogEntry } from './shutdown.types';
+
+/** Cycles end at a Church's midnight; a minute late is close enough. */
+const ELAPSED_CYCLE_POLL_INTERVAL_MS = 60_000;
 
 async function start(): Promise<void> {
   const reportingDsn = initErrorReporting({
@@ -63,10 +67,18 @@ async function start(): Promise<void> {
     logError: (message) => app.log.error(message),
   });
   outboxPoller.start();
+  const elapsedCyclePoller = new ElapsedCyclePoller({
+    resolver: root.elapsedCycleResolver,
+    intervalMs: ELAPSED_CYCLE_POLL_INTERVAL_MS,
+    logError: (message) => app.log.error(message),
+  });
+  elapsedCyclePoller.start();
 
   const shutdown = createShutdown({
     closeApp: () => app.close(),
-    stopPoller: () => outboxPoller.stop(),
+    stopPoller: async () => {
+      await Promise.all([outboxPoller.stop(), elapsedCyclePoller.stop()]);
+    },
     closeDatabase: () => db.$client.end(),
     exit: (code) => process.exit(code),
     log,

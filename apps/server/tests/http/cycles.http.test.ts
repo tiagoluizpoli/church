@@ -382,6 +382,32 @@ describe('POST /admin/cycles', () => {
     expect(await storedRanges()).toEqual([]);
   });
 
+  it('refuses a Cycle whose last day already passed in the Church with a localized CYCLE_ALREADY_ENDED, accepting one ending today', async () => {
+    await signIn();
+
+    const ended = await postCycle({
+      payload: {
+        name: 'Wrong year',
+        startDate: '2026-09-01',
+        endDate: '2026-09-30',
+      },
+    });
+    const endingToday = await createCycle({
+      startDate: '2026-09-15',
+      endDate: '2026-10-01',
+    });
+
+    expect(ended.statusCode).toBe(409);
+    expect(ended.json()).toEqual({
+      error: 'CYCLE_ALREADY_ENDED',
+      message: m.error_cycle_already_ended({}, { locale: 'pt-BR' }),
+    });
+    expect(endingToday.statusCode).toBe(201);
+    expect(await storedRanges()).toMatchObject([
+      { startDate: '2026-09-15', endDate: '2026-10-01' },
+    ]);
+  });
+
   it('trims the name and accepts one of exactly the maximum length', async () => {
     await signIn();
     const longest = 'x'.repeat(MAX_NAME_LENGTH);

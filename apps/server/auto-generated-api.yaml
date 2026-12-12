@@ -468,7 +468,9 @@ paths:
         - planning
       description: Create a new Cycle over an inclusive CalendarDay range for the
         Church. A one-day Cycle starts and ends on the same day; a range sharing
-        any day with another Cycle of the Church is refused.
+        any day with another Cycle of the Church is refused (OVERLAPPING_CYCLE),
+        and so is one whose last day is before today in the Church Timezone
+        (CYCLE_ALREADY_ENDED).
       requestBody:
         required: true
         content:
@@ -618,7 +620,6 @@ paths:
                     required:
                       - error
                       - message
-                      - conflictingCycles
                     additionalProperties: false
         "422":
           description: Default Response
@@ -4499,10 +4500,11 @@ paths:
         - planning
       description: Generate one Event per matching CalendarDay in the Cycle for each
         selected EventTemplate, with one EventTimeBlock per TemplateTimeBlock. A
-        loser of a Template Precedence skips only its blocks overlapping the
-        winner’s on days the winner’s Recurrence names; blocks already in the
-        Cycle that would now lose are listed in `leftoverEventTimeBlocks` and
-        never deleted.
+        loser of a Template Precedence applied together with its winner skips
+        only its blocks overlapping the winner’s on days the winner’s Recurrence
+        names (applied alone, it keeps every block); blocks already in the Cycle
+        that would now lose are listed in `leftoverEventTimeBlocks` and never
+        deleted.
       requestBody:
         required: true
         content:
@@ -4697,7 +4699,8 @@ paths:
         scheduled Event, every active Ministry starts Not served at its Schedule
         stage, and affected leaders get an N10 Notification. Its Church-local
         start day must fall within the inclusive Cycle; its end may spill past
-        it.
+        it. A Sent Cycle refuses a start that is not in the future
+        (TIME_IN_PAST).
       requestBody:
         required: true
         content:
@@ -5494,7 +5497,8 @@ paths:
         - planning
       description: Change only the title and location of an Event in a Sent Cycle;
         omitting the location clears it. EventTimeBlocks, Shifts and Assignments
-        are untouched and no Notification is created. Past Cycles are read-only.
+        are untouched and no Notification is created. Past Cycles are read-only,
+        and a cancelled Event is refused (EVENT_CANCELLED).
       requestBody:
         required: true
         content:
@@ -6960,7 +6964,8 @@ paths:
         is deleted. Kept Assignments keep their identity, UnavailableShifts and
         open SwapRequests; last-told snapshots are untouched, so Send updates
         tells Volunteers. Returns the moved graph and the actual withdrawals.
-        Refuses as preview does."
+        Refuses as preview does, and a start equal to the current one
+        (MOVE_UNCHANGED)."
       requestBody:
         required: true
         content:
@@ -7306,11 +7311,12 @@ paths:
         (touching ends are compatible; of two of the Event's own, the earlier is
         kept). Advisory only: a later apply recalculates. Allowed while the
         Event runs. Refuses a Past Cycle or non-scheduled Event
-        (ILLEGAL_STATE_TRANSITION), an ended Event (EDIT_WINDOW_CLOSED), a
-        proposal breaking the final-graph rules (VALIDATION_ERROR,
-        EVENT_OUTSIDE_CYCLE), a dropped block with active Assignments
-        (STAFFED_EVENT_TIME_BLOCK_DROP: cancel it instead) and an unknown or
-        foreign block (404)."
+        (ILLEGAL_STATE_TRANSITION), an ended Event (EDIT_WINDOW_CLOSED), a new
+        or changed time that is not in the future (TIME_IN_PAST: a past time may
+        only stay as stored), a proposal breaking the final-graph rules
+        (VALIDATION_ERROR, EVENT_OUTSIDE_CYCLE), a dropped block with active
+        Assignments (STAFFED_EVENT_TIME_BLOCK_DROP: cancel it instead) and an
+        unknown or foreign block (404)."
       requestBody:
         required: true
         content:
@@ -8639,7 +8645,8 @@ paths:
         Only that block and its Shifts move; the Event bounds stretch, never
         shrink. Withdraws only the active Assignments of the block that would
         strictly overlap another active Assignment, with established removal
-        behavior. Returns the moved graph and the actual withdrawals.
+        behavior. Returns the moved graph and the actual withdrawals. Refuses a
+        start equal to the current one (MOVE_UNCHANGED).
       requestBody:
         required: true
         content:

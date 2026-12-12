@@ -23,6 +23,7 @@ import {
   eventSpanLabel,
   eventStatusBadgeVariant,
   groupRowsByWeek,
+  isNotFoundError,
   stateBadgeProps,
   suggestCycleName,
   templateBlockErrors,
@@ -172,6 +173,28 @@ describe('conflictingCyclesOf', () => {
 
   it('finds none in any other failure', () => {
     expect(conflictingCyclesOf({ error: new Error('boom') })).toEqual([]);
+  });
+});
+
+describe('isNotFoundError', () => {
+  function failure(status: number, data: unknown) {
+    const error = new AxiosError('failed');
+    error.response = { status, data } as AxiosResponse;
+    return error;
+  }
+
+  it('reads a 404 and a malformed id refused with 422 as not found', () => {
+    expect(isNotFoundError({ error: failure(404, {}) })).toBe(true);
+    expect(
+      isNotFoundError({
+        error: failure(422, { error: 'VALIDATION_ERROR', issues: [] }),
+      }),
+    ).toBe(true);
+  });
+
+  it('reads any other failure as a retryable error', () => {
+    expect(isNotFoundError({ error: failure(500, {}) })).toBe(false);
+    expect(isNotFoundError({ error: new Error('offline') })).toBe(false);
   });
 });
 

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { announceStateConflict } from './announce-state-conflict';
 import type {
   CycleSendActionProps,
   CycleSendDialogProps,
@@ -142,8 +143,9 @@ export function CycleSendDialog({
   }, [summary.error, refreshCycle]);
   const send = useMutation({
     mutationFn: () => adminApi.sendCycle(cycleId),
-    onError: async () => {
+    onError: async (error) => {
       // A refusal may come from a state this page has not seen yet.
+      announceStateConflict({ error });
       await Promise.all([refreshCycle(), summary.refetch()]);
     },
     onSuccess: async () => {

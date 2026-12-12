@@ -1,29 +1,21 @@
 import { m } from '@church/i18n/messages';
-import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { getSelectedCycleIdOrThrow } from './planning-admin.utils';
+import type {
+  CreatePlanningMutationInput,
+  DeleteEventTimeBlockInput,
+  UsePlanningAdminMutationsProps,
+  UsePlanningAdminMutationsResult,
+} from './use-planning-admin-mutations.types';
 import { toastRequestError } from '@/shared/utils/toast-request-error';
 import { adminApi } from '@/utils/api-instances';
 
-export interface UsePlanningAdminMutationsProps {
-  queryClient: QueryClient;
-  selectedCycleId: string | null;
-}
-
-export interface DeleteEventTimeBlockInput {
-  eventId: string;
-  eventTimeBlockId: string;
-}
-
-interface CreatePlanningMutationInput<TVariables, TResult> {
-  mutationFn: (variables: TVariables) => Promise<TResult>;
-  invalidateQueryKeys?: QueryKey[] | ((data: TResult) => QueryKey[]);
-  successMessage?: string | ((data: TResult) => string);
-  onSuccess?: (data: TResult) => void | Promise<void>;
-  onError?: (error: Error) => void;
-  queryClient: QueryClient;
-}
+export type {
+  DeleteEventTimeBlockInput,
+  UsePlanningAdminMutationsProps,
+  UsePlanningAdminMutationsResult,
+} from './use-planning-admin-mutations.types';
 
 function usePlanningMutation<TVariables, TResult>({
   mutationFn,
@@ -56,19 +48,22 @@ function usePlanningMutation<TVariables, TResult>({
         toast.success(message);
       }
     },
-    onError: (error) => {
+    onError: async (error) => {
       if (onError) {
         onError(error as Error);
       } else {
         toastRequestError({ error });
       }
+      // A refusal means the Cycle changed elsewhere: reread it too.
+      if (Array.isArray(invalidateQueryKeys)) {
+        await Promise.all(
+          invalidateQueryKeys.map((queryKey) =>
+            queryClient.invalidateQueries({ queryKey }),
+          ),
+        );
+      }
     },
   });
-}
-
-export interface UsePlanningAdminMutationsResult {
-  deleteEventTimeBlockPending: boolean;
-  handleDeleteEventTimeBlock: (input: DeleteEventTimeBlockInput) => void;
 }
 
 export function usePlanningAdminMutations({

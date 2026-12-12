@@ -1,3 +1,4 @@
+import { waitForOutbox } from '../_lib/scheduling';
 import {
   awayFromMinuteTurn,
   invitationRowAction,
@@ -34,7 +35,10 @@ export default defineJourney({
       await toast.waitFor();
       await toast.waitFor({ state: 'detached' });
     }),
-    act('open Renata’s invitation', async ({ page }) => {
+    act('open Renata’s invitation', async (context) => {
+      const { page } = context;
+      // The detail shows the e-mail's delivery state: capture it once sent.
+      await waitForOutbox(context);
       await page
         .getByRole('link', {
           name: 'Ver o convite para renata.alves@convidados.test',

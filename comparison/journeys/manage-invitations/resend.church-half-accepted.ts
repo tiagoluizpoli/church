@@ -1,3 +1,4 @@
+import { waitForOutbox } from '../_lib/scheduling';
 import { awayFromMinuteTurn, invite, openInvitations } from '../_shared/people';
 import { signInByForm } from '../_shared/sign-in';
 import type { Side } from '@/baseline';
@@ -18,12 +19,15 @@ export default defineJourney({
     openInvitations(),
     // Túlio's row shows its expiry to the minute.
     wait('the clock is clear of the minute turn', () => awayFromMinuteTurn()),
-    act('invite Túlio to Kids', async ({ page, side }) => {
+    act('invite Túlio to Kids', async (context) => {
+      const { page, side } = context;
       await invite(page, {
         email: TULIO,
         ministry: 'Kids',
         roles: ['Auxiliar'],
       });
+      // The detail shows the e-mail's delivery state: capture it once sent.
+      await waitForOutbox(context);
       await page
         .getByRole('link', { name: `Ver o convite para ${TULIO}` })
         .click();

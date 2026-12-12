@@ -2,11 +2,12 @@ name: CI
 
 on:
   push:
-    # develop: Fast Gate is the required check deploy-development.yml waits
-    # for before deploying the pushed revision (#881). Not master: only
+    # develop and develop-modules (#1567): Fast Gate is the required check
+    # deploy-development.yml waits for before deploying the pushed revision
+    # (#881). Not master: only
     # release PRs land there, already fully validated by the Release Gate,
     # and releases deploy from a published release, not from this run.
-    branches: [develop]
+    branches: [develop, develop-modules]
   pull_request:
     branches: [master, develop, develop-modules]
 

@@ -669,6 +669,39 @@ describe('deploy rollout', () => {
     expect(result.output).not.toContain('rejected');
   });
 
+  it('deploys the modules target: a development runtime on its own database and backups', async () => {
+    state.environment = 'modules';
+    state.compose.env = composeEnv('development', 'church_modules');
+
+    const result = await runDeploy(rolloutArgs({ environment: 'modules' }));
+
+    expect(result.exitCode).toBe(0);
+    expect(downstreamCalls()).toEqual([
+      '/api/backup.manualBackupPostgres',
+      '/api/compose.update',
+      '/api/compose.deploy',
+    ]);
+    const record = requests.find((r) => r.path === RECORDS && r.body);
+    expect(JSON.parse(record?.body ?? '{}')).toMatchObject({
+      environment: 'verified-modules',
+      payload: { environment: 'modules' },
+    });
+  });
+
+  it.each([
+    ['labelled modules', composeEnv('modules')],
+    ['on the development database', composeEnv('development')],
+  ])('refuses a modules compose %s', async (_, env) => {
+    state.environment = 'modules';
+    state.compose.env = env;
+
+    const result = await runDeploy(rolloutArgs({ environment: 'modules' }));
+
+    expect(result.exitCode).toBe(1);
+    expect(result.output).toContain('refusing');
+    expect(downstreamCalls()).toEqual([]);
+  });
+
   it('refuses a Dokploy compose configured for another environment', async () => {
     state.compose.env = 'CHURCH_ENVIRONMENT=staging\n';
 

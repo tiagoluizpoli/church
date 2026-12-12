@@ -14,6 +14,8 @@ export const CONNECTED_IDENTITY_QUERY =
 export interface AssertConnectedToInput {
   requested: string;
   connected: ConnectedEnvironment;
+  /** The CHURCH_ENVIRONMENT label the target runs as; `requested` by default. */
+  runtime?: string;
 }
 
 /**
@@ -24,8 +26,9 @@ export interface AssertConnectedToInput {
 export function assertConnectedTo({
   requested,
   connected,
+  runtime = requested,
 }: AssertConnectedToInput): void {
-  if (requested !== connected.environment) {
+  if (runtime !== connected.environment) {
     throw new Error(
       `Refusing target "${requested}": this process is connected to "${connected.environment}".`,
     );

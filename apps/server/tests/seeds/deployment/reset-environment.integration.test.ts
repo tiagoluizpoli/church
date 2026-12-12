@@ -190,6 +190,28 @@ describe('environment reset', () => {
     ]);
   });
 
+  it("clean on modules runs as development against its own database, keeping development's shared inbox", async () => {
+    const result = await run({
+      argv: ['clean', '--environment', 'modules'],
+      runtimeEnvironment: 'development',
+      connectedAs: 'church_modules',
+    });
+
+    expect(result).toEqual({
+      mode: 'clean',
+      environment: 'modules',
+      database: 'church_modules',
+    });
+    expect(backups).toEqual([
+      { environment: 'modules', database: 'church_modules' },
+    ]);
+    expect(events).toEqual([
+      'storage-check',
+      `backup with ${seededUsers} users`,
+      'storage-delete',
+    ]);
+  });
+
   it('clean: explicit Platform Operator setup and Church provisioning work afterward', async () => {
     await run({ argv: ['clean', '--environment', 'staging'] });
 
@@ -275,6 +297,22 @@ describe('environment reset', () => {
       expect(backups).toEqual([]);
       expect(await countOf(user)).toBe(seededUsers);
       expect(await countOf(session)).toBe(1);
+    });
+
+    it.each([
+      ['the development database', 'development', 'church_development'],
+      ['a modules runtime label', 'modules', 'church_modules'],
+    ])('a modules target connected to %s', async (_label, runtimeEnvironment, connectedAs) => {
+      await expect(
+        run({
+          argv: ['clean', '--environment', 'modules'],
+          runtimeEnvironment,
+          connectedAs,
+        }),
+      ).rejects.toThrow(/Refusing target "modules"/);
+
+      expect(events).toEqual([]);
+      expect(await countOf(user)).toBe(seededUsers);
     });
 
     it('while the server is still connected', async () => {

@@ -3,6 +3,8 @@
 How a revision reaches a deployed environment. Development is automatic:
 every push to `develop` that passes CI deploys to the homelab
 ([deploy-development.yml](../../.github/workflows/deploy-development.yml)).
+While the modules effort runs, every push to `develop-modules` deploys the
+same way to the `modules` target (see [the modules target](#the-modules-target)).
 Staging follows published release candidates, and a published stable
 release promotes the verified candidate to production
 ([releases.md](releases.md)).
@@ -108,6 +110,29 @@ credential that can pull the private `ghcr.io` images.
 
 A missing variable stops the rollout with its name before Dokploy is
 touched.
+
+## The modules target
+
+Until the [#1534](https://github.com/tiagoluizpoli/church/issues/1534) landing
+removes it, the same workflow maps each pushed branch to a target:
+
+| Branch | Target (GitHub Environment, concurrency group) | Runtime | Database | Mail |
+| --- | --- | --- | --- | --- |
+| `develop` | `development`, `deploy-development` | `CHURCH_ENVIRONMENT=development` | `church_development` | its own Mailpit (`compose.mailpit.yml`) |
+| `develop-modules` | `modules`, `deploy-modules` | `CHURCH_ENVIRONMENT=development` | `church_modules` | development's Mailpit (`compose.shared-mailpit.yml`) |
+
+CI runs its `Fast Gate` on a push to either branch, and the checks wait for
+it on the pushed branch. The rollout for `modules` refuses a compose whose
+`CHURCH_ENVIRONMENT` is not `development` or whose `DATABASE_URL` is not role
+and database `church_modules`, backs up under `modules/pre-deployment`, and
+records verified rollouts in `verified-modules`. The `modules` GitHub
+Environment has the same variable names as `development`; its Dokploy compose
+`church-modules` holds `MAILPIT_TAILSCALE_IP`. `development` keeps deploying
+only from `develop`, so it shows the frozen baseline next to the live branch.
+
+The target is seeded with the development recipe. When a migration cannot
+apply to its data, reseed it: see
+[the modules target](environment-reset.md#the-modules-target).
 
 ## Running it by hand
 

@@ -17,7 +17,8 @@ export default defineJourney({
         page.getByRole('link', { name: 'Abrir modelos de evento' }).click(),
       ]);
       await tab.waitForURL((url) => url.pathname === '/app/event-templates');
-      await tab.close();
+      // Left open: closing it mid-journey lets its unload-time session check
+      // escape the journey-server reroute, and the shared server clears the cookie.
     }),
     act('create a template in the other tab', (context) =>
       createTemplate(context, {

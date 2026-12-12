@@ -47,12 +47,14 @@ tree:
                 leaf:
                   id: church-addresses.search.maps-picked
                   outcome: "The fields and a pin “Sugerido pelo resultado do Google” are filled; you confirm the number and complement."
-                  coverage: harness
+                  coverage: not-compared
+                  reason: "external service: Google Places refuses the harness origins' browser key, so no suggestion is ever offered"
               - when: "Nothing matches"
                 leaf:
                   id: church-addresses.search.maps-none
                   outcome: "“Nada encontrado. Confira o que digitou ou adicione o endereço manualmente.”"
-                  coverage: harness
+                  coverage: not-compared
+                  reason: "external service: Google Places refuses the harness origins' browser key, so the search never runs"
               - when: "Google search or the map does not load"
                 leaf:
                   id: church-addresses.search.maps-failed
@@ -63,7 +65,8 @@ tree:
             leaf:
               id: church-addresses.search.cep-only
               outcome: "“Digite o CEP com 8 números ou adicione o endereço manualmente.”"
-              coverage: harness
+              coverage: not-compared
+              reason: "build setting: both sides are built with a Google Maps browser key, so the no-key search is never offered"
           - when: "You press “Adicionar endereço manualmente”"
             leaf:
               id: church-addresses.search.manual

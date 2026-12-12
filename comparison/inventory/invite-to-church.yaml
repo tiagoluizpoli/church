@@ -85,12 +85,14 @@ tree:
             leaf:
               id: invite-to-church.admin.no-ministry
               outcome: "“Crie um ministério primeiro.” shows with “Criar ministério” (opens in a new tab); “Enviar convite” stays disabled."
-              coverage: harness
+              coverage: not-compared
+              reason: "no Ministry: every seeded Ministry serves in Events that have not ended, so none can be archived"
           - when: "You switch to Administrador"
             leaf:
               id: invite-to-church.admin.no-ministry.as-admin
               outcome: "The Ministry part goes away and you can send the Administrador invitation."
-              coverage: harness
+              coverage: not-compared
+              reason: "no Ministry: every seeded Ministry serves in Events that have not ended, so none can be archived"
   - when: "You are a Ministry leader"
     personas: [ministry-admin, leader]
     branches:

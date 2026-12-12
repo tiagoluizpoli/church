@@ -13,6 +13,7 @@ import {
   captureSettled,
   compareScreens,
   newSideContext,
+  openPage,
   signIn,
 } from '@/capture';
 import { comparisonServerUrl, databaseUrl } from '@/databases';
@@ -281,9 +282,7 @@ function stepContext(side: JourneySide, sideName: Side): StepContext {
   return {
     page,
     side: sideName,
-    open: async (appPath) => {
-      await page.goto(`${side.info.baseUrl}${appPath}`, { waitUntil: 'load' });
-    },
+    open: (appPath) => openPage(page, `${side.info.baseUrl}${appPath}`),
     signIn: (persona) => signInPersona({ context, side, persona }),
     apiUrl: (apiPath) => `${side.journeyOrigin}${apiPath}`,
     api: ((request: ApiRequest | string, init: ApiInit = {}) =>

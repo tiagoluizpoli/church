@@ -13,7 +13,7 @@ race) that stays listed but that the harness does not run.
 To review: go journey by journey. Tick its box when the tree matches how the app
 works, or comment on the ticket with what is missing or wrong (quote the id).
 
-**71 journeys · 1256 paths · 165 checked by E2E · 801 need a harness journey · 290 not compared**
+**71 journeys · 1256 paths · 165 checked by E2E · 796 need a harness journey · 295 not compared**
 
 ## Who is who
 
@@ -44,7 +44,7 @@ works, or comment on the ticket with what is missing or wrong (quote the id).
 | [Move my Volunteer profile to another Church](#volunteer-transfer) | Getting in | 16 | 2 | 9 | 5 |
 | [Find my way around the app](#app-navigation) | The app as a whole | 13 | 0 | 12 | 1 |
 | [Keep using the app when the connection or the server fails](#app-shell-resilience) | The app as a whole | 12 | 6 | 0 | 6 |
-| [Keep the Church's addresses](#church-addresses) | The Church | 27 | 0 | 24 | 3 |
+| [Keep the Church's addresses](#church-addresses) | The Church | 27 | 0 | 21 | 6 |
 | [Keep the Church's contacts](#church-contacts) | The Church | 20 | 0 | 20 | 0 |
 | [Open the Church Identity screen](#church-identity-access) | The Church | 8 | 2 | 4 | 2 |
 | [Change the Church's name, link, logo, website and colour](#church-identity-basics) | The Church | 36 | 2 | 28 | 6 |
@@ -56,7 +56,7 @@ works, or comment on the ticket with what is missing or wrong (quote the id).
 | [Make someone an Administrador, or remove it](#change-church-access) | People | 15 | 1 | 9 | 5 |
 | [Make someone a Ministry leader, or a Volunteer again, from their page](#change-ministry-level-from-person) | People | 13 | 0 | 8 | 5 |
 | [Change someone's Roles in a Ministry from their page](#edit-roles-from-person) | People | 14 | 1 | 9 | 4 |
-| [Invite someone to the Church](#invite-to-church) | People | 28 | 3 | 20 | 5 |
+| [Invite someone to the Church](#invite-to-church) | People | 28 | 3 | 18 | 7 |
 | [Follow up on invitations](#manage-invitations) | People | 31 | 3 | 21 | 7 |
 | [Take someone out of a Ministry from their page](#remove-from-ministry-from-person) | People | 9 | 0 | 7 | 2 |
 | [Look at one person](#view-person) | People | 12 | 1 | 10 | 1 |
@@ -723,13 +723,13 @@ Screens: `/app/church-identity`
       <br>`church-addresses.search.cep-incomplete` · needs a harness journey
     - If the app has Google search, and you type a street or place name:
       - If you pick one of the suggestions → The fields and a pin “Sugerido pelo resultado do Google” are filled; you confirm the number and complement.
-        <br>`church-addresses.search.maps-picked` · needs a harness journey
+        <br>`church-addresses.search.maps-picked` · not compared: external service: Google Places refuses the harness origins' browser key, so no suggestion is ever offered
       - If nothing matches → “Nada encontrado. Confira o que digitou ou adicione o endereço manualmente.”
-        <br>`church-addresses.search.maps-none` · needs a harness journey
+        <br>`church-addresses.search.maps-none` · not compared: external service: Google Places refuses the harness origins' browser key, so the search never runs
       - If google search or the map does not load → “A busca e o mapa do Google não carregaram. Use o CEP ou preencha o endereço.”
         <br>`church-addresses.search.maps-failed` · not compared: transient failure: Google search or the map fails to load
     - If the app has no Google search, and you type something that is not a CEP → “Digite o CEP com 8 números ou adicione o endereço manualmente.”
-      <br>`church-addresses.search.cep-only` · needs a harness journey
+      <br>`church-addresses.search.cep-only` · not compared: build setting: both sides are built with a Google Maps browser key, so the no-key search is never offered
     - If you press “Adicionar endereço manualmente” → The empty fields open; “Adicionar” stays off until street, number (or “Sem número”), bairro, city and UF are filled.
       <br>`church-addresses.search.manual` · needs a harness journey
     - If you press “Cancelar” → Nothing is added.
@@ -1470,9 +1470,9 @@ Screens: `/app/people`, `/app/people/invitations`
     <br>`invite-to-church.admin.as-volunteer.new` · needs a harness journey
   - If the Church has no Ministry yet:
     - If you keep Voluntário or Líder do ministério → “Crie um ministério primeiro.” shows with “Criar ministério” (opens in a new tab); “Enviar convite” stays disabled.
-      <br>`invite-to-church.admin.no-ministry` · needs a harness journey
+      <br>`invite-to-church.admin.no-ministry` · not compared: no Ministry: every seeded Ministry serves in Events that have not ended, so none can be archived
     - If you switch to Administrador → The Ministry part goes away and you can send the Administrador invitation.
-      <br>`invite-to-church.admin.no-ministry.as-admin` · needs a harness journey
+      <br>`invite-to-church.admin.no-ministry.as-admin` · not compared: no Ministry: every seeded Ministry serves in Events that have not ended, so none can be archived
 - If you are a Ministry leader _(Ministry admin, Leader)_:
   - If you lead exactly one Ministry → There is no “Entra como” choice: the form says “Entra como voluntário.”, your Ministry is already picked, and after you tick Roles and send, “Convite enviado para …” shows and the invitation is listed under Convites.
     <br>`invite-to-church.leader.one-ministry` · checked by E2E: `tests/identity/invitation-journey.spec.ts` › “J4 — invite a leader, who invites a Volunteer, and both join › the admin invites a leader; the leader invites a Volunteer with Roles; both join with the intended authority”

@@ -139,7 +139,7 @@ git -C ${clone} worktree prune 2>/dev/null || true`;
  * drops the machine, so a run never takes over (and sweeps) another's sides.
  */
 export function lockScript({ run }: { run: string }) {
-  return `held=$(sed -n 's/^run=\\([^ ]*\\) .*/\\1/p' ${HARNESS_LOCK} 2>/dev/null)
+  return `held=$(sed -n 's/^run=\\([^ ]*\\) .*/\\1/p' ${HARNESS_LOCK} 2>/dev/null || true)
 if [ -n "$held" ] && [ "$held" != ${run} ] && pgrep -f -- "/runs/$held/|--run $held" >/dev/null; then
   echo "busy: run $held uses this machine" >&2; exit 1
 fi

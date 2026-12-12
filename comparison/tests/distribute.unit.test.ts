@@ -187,7 +187,7 @@ describe('harness lock', () => {
   test("a run never takes a live run's lock, only an ended one's", async () => {
     const home = mkdtempSync(path.join(tmpdir(), 'harness-lock-'));
     const lock = path.join(home, HARNESS_LOCK);
-    await inHome(home, lockScript({ run: 'ff00ff00' }));
+    await inHome(home, `set -e\n${lockScript({ run: 'ff00ff00' })}`);
     const side = Bun.spawn([
       'bash',
       '-c',

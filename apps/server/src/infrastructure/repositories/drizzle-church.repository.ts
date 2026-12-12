@@ -578,18 +578,22 @@ export class DrizzleChurchRepository implements ChurchRepository {
 
   async getAddressUsage({
     id,
-    addressId,
+    addressIds,
     tx,
   }: GetChurchAddressUsageInput): Promise<ChurchAddressUsage | null> {
     const client = getClient({ db: this.db, tx });
-    // list-order: one address by primary key
-    const [address] = await client
+    const wanted = new Set(addressIds);
+    // list-order: read into a count of the Church's addresses among them
+    const found = await client
       .select({ id: churchAddress.id })
       .from(churchAddress)
       .where(
-        and(eq(churchAddress.id, addressId), eq(churchAddress.churchId, id)),
+        and(
+          inArray(churchAddress.id, [...wanted]),
+          eq(churchAddress.churchId, id),
+        ),
       );
-    if (!address) return null;
+    if (found.length < wanted.size) return null;
     const templates = await client
       .selectDistinct({ id: eventTemplate.id, name: eventTemplate.name })
       .from(templateTimeBlock)
@@ -597,7 +601,7 @@ export class DrizzleChurchRepository implements ChurchRepository {
         eventTemplate,
         eq(eventTemplate.id, templateTimeBlock.templateId),
       )
-      .where(eq(templateTimeBlock.placeAddressId, addressId))
+      .where(inArray(templateTimeBlock.placeAddressId, [...wanted]))
       .orderBy(asc(eventTemplate.name), asc(eventTemplate.id));
     const events = await client
       .selectDistinct({ id: event.id, title: event.title, start: event.start })
@@ -606,7 +610,7 @@ export class DrizzleChurchRepository implements ChurchRepository {
       .innerJoin(cycle, eq(cycle.id, event.cycleId))
       .where(
         and(
-          eq(eventTimeBlock.placeAddressId, addressId),
+          inArray(eventTimeBlock.placeAddressId, [...wanted]),
           gt(eventTimeBlock.startTime, nowAsDate()),
         ),
       )

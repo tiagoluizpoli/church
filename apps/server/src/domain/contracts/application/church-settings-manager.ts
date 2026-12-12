@@ -39,7 +39,7 @@ export interface UpdateChurchSettingsInput {
 
 export interface GetChurchAddressUsageInput {
   churchId: ChurchId;
-  addressId: string;
+  addressIds: string[];
 }
 
 export interface SlugAvailabilityInput {

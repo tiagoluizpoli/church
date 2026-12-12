@@ -122,7 +122,8 @@ export interface SaveChurchLogoKeyInput {
 
 export interface GetChurchAddressUsageInput {
   id: ChurchId;
-  addressId: string;
+  /** Answers null when any of them is not the Church's. */
+  addressIds: string[];
   tx?: TransactionContext;
 }
 

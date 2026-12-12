@@ -14,7 +14,7 @@ import { createChurchAdminHook } from '../auth/authority-access';
 import type { FastifyController } from '../contracts/fastify-controller';
 import {
   type ChurchSettingsValidationIssue,
-  churchAddressUsageParamsSchema,
+  churchAddressUsageBodySchema,
   churchAddressUsageResponseSchema,
   churchSettingsResponseSchema,
   churchSettingsValidationError,
@@ -124,16 +124,16 @@ export class ChurchSettingsController implements FastifyController {
       },
     );
 
-    app.get(
-      '/addresses/:addressId/usage',
+    app.post(
+      '/addresses/usage',
       {
         schema: {
           tags: ['church-settings'],
           operationId: 'getChurchAddressUsage',
-          summary: 'Where a Church Address is used',
+          summary: 'Where Church Addresses are used',
           description:
-            'The Event Templates and the Events with a time block not yet started that place the address (started blocks keep their place); shown before deleting it so a replacement can be chosen. ChurchAdmin only.',
-          params: churchAddressUsageParamsSchema,
+            "A read: the Event Templates and the Events with a time block not yet started that place any of the addresses, each once (started blocks keep their place); shown before deleting an address so a replacement can be chosen. Answers 404 when any address is not the Church's. ChurchAdmin only.",
+          body: churchAddressUsageBodySchema,
           response: {
             200: churchAddressUsageResponseSchema,
             ...authErrorResponses,
@@ -145,7 +145,7 @@ export class ChurchSettingsController implements FastifyController {
       async (request, reply) => {
         const usage = await this.churchSettingsManager.getAddressUsage({
           churchId: request.churchId,
-          addressId: request.params.addressId,
+          addressIds: request.body.addressIds,
         });
         return reply.send(usage);
       },

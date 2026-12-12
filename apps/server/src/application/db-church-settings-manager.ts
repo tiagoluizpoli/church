@@ -55,14 +55,16 @@ export class DbChurchSettingsManager implements IChurchSettingsManager {
 
   async getAddressUsage({
     churchId,
-    addressId,
+    addressIds,
   }: GetChurchAddressUsageInput): Promise<ChurchAddressUsage> {
     const usage = await this.churchRepository.getAddressUsage({
       id: churchId,
-      addressId,
+      addressIds,
     });
     if (!usage)
-      throw new NotFoundError(`Church Address not found: ${addressId}`);
+      throw new NotFoundError(
+        `Church Address not found: ${addressIds.join(', ')}`,
+      );
     return usage;
   }
 

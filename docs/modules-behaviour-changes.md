@@ -13,8 +13,9 @@ which the harness does not read.
 
 - **Change**: what changed, in one plain sentence.
 - **Child**: the child issue or pull request that made it, as `#<number>`.
-- **Reason**: exactly `no other way` or `owner decided`, followed by a
-  Markdown link to the spec line or owner decision behind it.
+- **Reason**: exactly `no other way`, `owner decided` or `code review #1535`,
+  followed by a Markdown link to the spec line, owner decision or review
+  finding behind it.
 - **Explains**: one or more keys, separated by `<br>`, each in one of the
   formats below.
 
@@ -49,3 +50,4 @@ Example row, for the format only:
 
 | Change | Child | Reason | Explains |
 | --- | --- | --- | --- |
+| Deleting an address that earlier deleted addresses chose as their replacement lists all their templates by name and all their Events by start in one list, instead of address by address | #1535 | code review #1535 ([spec](https://github.com/tiagoluizpoli/church/issues/1535)) | `journey:church-addresses.delete.replacement-then-deleted` |

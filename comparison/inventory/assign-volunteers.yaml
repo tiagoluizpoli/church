@@ -123,7 +123,11 @@ tree:
                 The board looks live: no "Este ciclo já terminou", and "Publicar escala" and "Sugerir
                 escalas" still show. Publishing is refused with "Esta mudança não é permitida no estado
                 atual."; "Enviar atualizações" has nothing to send, since every Shift has started.
-              coverage: harness
+              coverage: not-compared
+              reason: >-
+                needs an ended Cycle with an unpublished Schedule: the seed's only ended Cycle
+                (last month) has every Schedule published, and a Cycle cannot be created already
+                ended
           - when: Nobody in the Ministry is qualified for any Role a Shift needs
             leaf:
               id: assign-volunteers.board.no-candidates

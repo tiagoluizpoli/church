@@ -13,7 +13,7 @@ race) that stays listed but that the harness does not run.
 To review: go journey by journey. Tick its box when the tree matches how the app
 works, or comment on the ticket with what is missing or wrong (quote the id).
 
-**71 journeys · 1256 paths · 165 checked by E2E · 823 need a harness journey · 268 not compared**
+**71 journeys · 1256 paths · 165 checked by E2E · 816 need a harness journey · 275 not compared**
 
 ## Who is who
 
@@ -91,18 +91,18 @@ works, or comment on the ticket with what is missing or wrong (quote the id).
 | [Hide or show a cancelled Event or time block](#show-hide-cancelled) | Planning (Cycles and Event templates) | 5 | 0 | 4 | 1 |
 | [Change which Event template wins on shared days](#template-precedences) | Planning (Cycles and Event templates) | 4 | 0 | 2 | 2 |
 | [Ask for availability](#ask-for-availability) | Schedules (leaders) | 26 | 4 | 18 | 4 |
-| [Assign Volunteers on the Schedule board](#assign-volunteers) | Schedules (leaders) | 57 | 12 | 35 | 10 |
+| [Assign Volunteers on the Schedule board](#assign-volunteers) | Schedules (leaders) | 57 | 12 | 34 | 11 |
 | [Browse the Schedules list](#browse-schedules) | Schedules (leaders) | 36 | 5 | 26 | 5 |
 | [Export a Schedule](#export-schedule) | Schedules (leaders) | 34 | 1 | 27 | 6 |
 | [Prepare a Schedule](#prepare-schedule) | Schedules (leaders) | 37 | 7 | 27 | 3 |
-| [Publish a Schedule](#publish-schedule) | Schedules (leaders) | 17 | 3 | 9 | 5 |
-| [Resolve a Swap request](#resolve-swap-request) | Schedules (leaders) | 32 | 5 | 18 | 9 |
-| [Send Schedule updates after publishing](#send-schedule-updates) | Schedules (leaders) | 13 | 4 | 6 | 3 |
+| [Publish a Schedule](#publish-schedule) | Schedules (leaders) | 17 | 3 | 8 | 6 |
+| [Resolve a Swap request](#resolve-swap-request) | Schedules (leaders) | 32 | 5 | 16 | 11 |
+| [Send Schedule updates after publishing](#send-schedule-updates) | Schedules (leaders) | 13 | 4 | 4 | 5 |
 | [Answer my availability](#answer-availability) | Serving (everyone, day to day) | 32 | 3 | 24 | 5 |
 | [See my Home](#home) | Serving (everyone, day to day) | 37 | 0 | 31 | 6 |
 | [See my schedule](#my-schedule) | Serving (everyone, day to day) | 34 | 8 | 18 | 8 |
 | [Read my notifications](#notifications) | Serving (everyone, day to day) | 29 | 9 | 16 | 4 |
-| [Ask for a swap](#request-swap) | Serving (everyone, day to day) | 30 | 7 | 16 | 7 |
+| [Ask for a swap](#request-swap) | Serving (everyone, day to day) | 30 | 7 | 15 | 8 |
 
 ## Getting in
 
@@ -3206,7 +3206,7 @@ Screens: `/app/schedules/$ministryId/$cycleId/assign`, `/app/schedules`, `/app/s
     - If the Cycle is marked ended (Past) → The header says "Este ciclo já terminou. A escala fica só para consulta."; there is no "Sugerir escalas", "Publicar escala" or "Enviar atualizações", and every Shift is read-only.
       <br>`assign-volunteers.board.past-cycle` · needs a harness journey
     - If the Cycle has ended but is not marked ended yet (no ChurchAdmin has opened Ciclos since) → The board looks live: no "Este ciclo já terminou", and "Publicar escala" and "Sugerir escalas" still show. Publishing is refused with "Esta mudança não é permitida no estado atual."; "Enviar atualizações" has nothing to send, since every Shift has started.
-      <br>`assign-volunteers.board.ended-unmarked` · needs a harness journey
+      <br>`assign-volunteers.board.ended-unmarked` · not compared: needs an ended Cycle with an unpublished Schedule: the seed's only ended Cycle (last month) has every Schedule published, and a Cycle cannot be created already ended
     - If nobody in the Ministry is qualified for any Role a Shift needs → The Volunteer list says "Ainda não há voluntários elegíveis para este ciclo."
       <br>`assign-volunteers.board.no-candidates` · needs a harness journey
     - If nobody holds one Role a Shift needs → That Role's cell says "Ninguém possui a função <Role>" with links to Pessoas and Convites; filtering the list by that Role says "Nenhum voluntário é qualificado para <Role>."
@@ -3654,7 +3654,7 @@ Screens: `/app/schedules/$ministryId/$cycleId/assign`
   - If the Cycle is marked ended (Past) → There is no "Publicar escala" button; the board is read-only.
     <br>`publish-schedule.past-cycle` · needs a harness journey
   - If the Cycle has ended but is not marked ended yet (no ChurchAdmin has opened Ciclos since), and you publish → "Publicar escala" still shows; publishing is refused with "Esta mudança não é permitida no estado atual." (as in state-changed, but every time), the dialog stays open and nothing is published.
-    <br>`publish-schedule.ended-unmarked` · needs a harness journey
+    <br>`publish-schedule.ended-unmarked` · not compared: needs an ended Cycle with an unpublished Schedule: the seed's only ended Cycle (last month) has every Schedule published, and a Cycle cannot be created already ended
   - If the Schedule is already published → "Publicar escala" and "Sugerir escalas" are gone; later changes go out through "Enviar atualizações".
     <br>`publish-schedule.already-published` · needs a harness journey
   - If the Schedule is asking for availability or being assigned, and you press "Publicar escala":
@@ -3725,7 +3725,7 @@ Screens: `/app/schedules/$ministryId/$cycleId/assign`
     - If the Volunteer withdrew it → The balloon shows "O voluntário desistiu do pedido", read-only.
       <br>`resolve-swap-request.closed.withdrawn` · needs a harness journey
     - If the Shift already started → The request has expired; the balloon shows "O turno já começou", read-only, and it no longer counts as open.
-      <br>`resolve-swap-request.closed.expired` · needs a harness journey
+      <br>`resolve-swap-request.closed.expired` · not compared: needs a Shift to start while its request is open: a request cannot be raised on a started Shift, and a journey cannot wait for a Shift to start
     - If the request cannot be found (unknown or another Ministry's) → A message says "Não encontramos este pedido de troca." and the board shows with nothing open.
       <br>`resolve-swap-request.closed.not-found` · needs a harness journey
   - If you open an open request (from the alert, its "Troca" tag on the spot, or "Pedidos de troca · Ver próximo"):
@@ -3777,7 +3777,7 @@ Screens: `/app/schedules/$ministryId/$cycleId/assign`
     - If you put someone else in their place → The request counts as covered at once; the Volunteer and the new person are both told at once, outside "Enviar atualizações".
       <br>`resolve-swap-request.board.reassigned` · needs a harness journey
   - If nobody answers and the Shift starts → The request expires; its tag leaves the board and the Volunteer stays assigned.
-    <br>`resolve-swap-request.expired` · needs a harness journey
+    <br>`resolve-swap-request.expired` · not compared: needs a Shift to start while its request is open: a request cannot be raised on a started Shift, and a journey cannot wait for a Shift to start
   - If A ChurchAdmin cancels the Event or time block → The request closes with the cancellation; nothing is sent about the request itself.
     <br>`resolve-swap-request.event-cancelled` · needs a harness journey
 
@@ -3806,7 +3806,7 @@ Screens: `/app/schedules/$ministryId/$cycleId/assign`, `/app/schedules`
   - If the Schedule is not published yet → There is no "Enviar atualizações"; every change so far goes out with the publish notice.
     <br>`send-schedule-updates.not-published` · needs a harness journey
   - If part of the Schedule is published and part is not, and there are changes to send → "Publicar escala" holds the work bar's main slot and "Enviar atualizações" sits in "Mais ações" beside it.
-    <br>`send-schedule-updates.partly-published` · needs a harness journey
+    <br>`send-schedule-updates.partly-published` · not compared: needs a Schedule holding both published and unpublished Events: publishing takes every live Event and a new Event joins at the Schedule's stage, so only old data holds one
   - If the Cycle is already over → The board shows no "Enviar atualizações" and no unsent count. Once the Cycle is over every Shift has started, so there is nothing left to send anyway.
     <br>`send-schedule-updates.past-cycle` · needs a harness journey
   - If the Schedule is published and you change who serves:
@@ -3817,7 +3817,7 @@ Screens: `/app/schedules/$ministryId/$cycleId/assign`, `/app/schedules`
     - If you undo a change before sending, putting the person back where they were told → That person drops out of the count, since nothing changed for them; anyone else touched on the way still counts.
       <br>`send-schedule-updates.netted-out` · checked by E2E: `tests/scheduling/us4-schedule-publish.spec.ts` › “DL4-US4 leader applies a proposal over realistic availability, publishes below full, volunteer sees published slice, sibling ministry stays unpublished”
     - If the change is on a Shift that has already started → It is never counted or listed in an update.
-      <br>`send-schedule-updates.started-ignored` · needs a harness journey
+      <br>`send-schedule-updates.started-ignored` · not compared: needs an unsent change whose Shift starts afterwards: the board refuses changes to a started Shift, and a journey cannot wait for a Shift to start
     - If the change came from covering a Swap request → The requester and the Replacement are told by the Swap request's own notices; it is never listed in an update.
       <br>`send-schedule-updates.swap-cover` · needs a harness journey
     - If A ChurchAdmin moved an Event or Time block after the Cycle was sent → The moved Assignments count as changes; their Volunteers learn of it only when updates are sent.
@@ -4293,7 +4293,7 @@ Screens: `/app/my-schedule/$assignmentId`
       - If withdrawing fails for another reason → The dialog stays open with "Não foi possível retirar seu pedido. Tente novamente."
         <br>`request-swap.withdraw.error` · not compared: transient failure: withdrawing fails for another reason
     - If the Shift starts before the leader decides → "Pedido de troca vencido · o turno já começou"; you stay on the Shift and can no longer withdraw.
-      <br>`request-swap.expired` · needs a harness journey
+      <br>`request-swap.expired` · not compared: needs a Shift to start while its request is open: a request cannot be raised on a started Shift, and a journey cannot wait for a Shift to start
     - If the Event is cancelled while the request is open → The request closes without an answer and the Shift shows as "Cancelado" in your list with nothing to open.
       <br>`request-swap.event-cancelled` · checked by E2E: `tests/scheduling/j10-admin-cancel.spec.ts` › “J10 admin cancellation: impact, typed gate, N9 and N10, closed SwapRequest, nothing left for Send updates”
     - If an admin moves the Event while the request is open → The request stays open and the Shift keeps its place at the new time.

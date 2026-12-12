@@ -1,6 +1,7 @@
 import { appConfig } from '@church/app-config';
 import { env } from '@church/env/web';
 import { z } from 'zod';
+import { randomId } from '@/shared/utils/id';
 
 /** A reference code is this many leading characters of a trace id. */
 export const REFERENCE_CODE_LENGTH = 8;
@@ -77,7 +78,7 @@ export interface ReportCrashInput {
 export function reportCrash({ error }: ReportCrashInput): string | undefined {
   const sentry = sentrySdk;
   if (!sentry?.isEnabled()) return undefined;
-  const traceId = crypto.randomUUID().replaceAll('-', '');
+  const traceId = randomId().replaceAll('-', '');
   sentry.withScope((scope) => {
     scope.setPropagationContext({ traceId, sampleRand: Math.random() });
     scope.setTag('trace_id', traceId);

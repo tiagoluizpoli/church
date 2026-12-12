@@ -16,6 +16,7 @@ import type {
   TimesInput,
 } from './shift-split.utils.types';
 import type { HeadcountGridShift } from '@/features/scheduling/components/headcount-grid/headcount-grid';
+import { randomId } from '@/shared/utils/id';
 
 export type {
   ManualSpanDraft,
@@ -44,7 +45,7 @@ export function newSpanDraft({
   startTime,
   endTime,
 }: TimesInput): ManualSpanDraft {
-  return { key: crypto.randomUUID(), label: '', startTime, endTime };
+  return { key: randomId(), label: '', startTime, endTime };
 }
 
 export function toShiftSplitDraft({

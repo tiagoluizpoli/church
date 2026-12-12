@@ -33,6 +33,7 @@ import {
 import type {
   ExecuteVolunteerTransferInput,
   ExecuteVolunteerTransferOutcome,
+  FindVolunteerTransferInput,
   GetTransferDigestDetailsInput,
   GetTransferImpactInput,
   TransferDigest,
@@ -500,6 +501,18 @@ export class DrizzleVolunteerTransferRepository
         ministryMembershipId: newMembershipId,
       },
     };
+  }
+
+  async findTransfer({
+    userId,
+    ministryInvitationId,
+  }: FindVolunteerTransferInput): Promise<VolunteerTransferResult | null> {
+    const existing = await findExistingTransfer({
+      db: this.db,
+      userId,
+      ministryInvitationId,
+    });
+    return existing ? toResult(existing) : null;
   }
 
   async getDigestDetails({

@@ -576,6 +576,52 @@ describe('POST .../resend — shared Church offer', () => {
     ]);
   });
 
+  it('lets a leader re-send only their own half of a live Administrador offer, restarting nothing (#1597)', async () => {
+    await churchOffer({
+      id: 'ci-admin',
+      email: 'admin@resend.test',
+      role: 'admin',
+    });
+    const target = await ministryOffer({ churchInvitationId: 'ci-admin' });
+    const parentBefore = await churchRow('ci-admin');
+    signIn('worshipLeader');
+
+    expect((await resend(fx.worshipId, target)).statusCode).toBe(200);
+
+    expect(await churchRow('ci-admin')).toEqual(parentBefore);
+    expect(await invitationRow(target)).toMatchObject({
+      expiresAt: FUTURE,
+      resendCount: 1,
+    });
+    expect(await outboxRows()).toEqual([
+      expect.objectContaining({
+        kind: 'invitation.chained',
+        payload: expect.objectContaining({ ministryInvitationId: target }),
+      }),
+    ]);
+  });
+
+  it("never revives an expired Administrador offer from a leader's resend (#1597)", async () => {
+    await churchOffer({
+      id: 'ci-admin-old',
+      email: 'old-admin@resend.test',
+      role: 'admin',
+      expiresAt: PAST,
+    });
+    const target = await ministryOffer({
+      churchInvitationId: 'ci-admin-old',
+      expiresAt: PAST,
+    });
+    signIn('worshipLeader');
+    const before = await snapshot();
+
+    const res = await resend(fx.worshipId, target);
+
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error).toBe('INVITATION_NOT_PENDING');
+    expect(await snapshot()).toEqual(before);
+  });
+
   it('uses the injected lifetimes: Ministry for a standalone offer, Church for a paired one', async () => {
     const config: AppConfig = {
       ...appConfig,

@@ -789,3 +789,47 @@ describe('Church-only acceptance races', () => {
     expect(await rolesOf(invitee.userId)).toEqual([]);
   });
 });
+
+describe('signed-in decline of a multi-Ministry offer', () => {
+  it('rejects the Church Invitation and every Ministry half, like the public decline', async () => {
+    const offer = await sharedOffer({ halves: 2 });
+    const invitee = await signedInInvitee();
+
+    await expect(
+      redemptionManager.declineInvitation({
+        ministryInvitationId: offer.worshipId,
+        userId: invitee.userId,
+        sessionCookie: invitee.sessionCookie,
+      }),
+    ).resolves.toEqual({ kind: 'declined' });
+
+    expect(await churchRow(offer.churchInvitationId)).toMatchObject({
+      status: 'rejected',
+    });
+    expect(await ministryRow(offer.worshipId)).toMatchObject({
+      status: 'rejected',
+    });
+    expect(await ministryRow(offer.secondId as string)).toMatchObject({
+      status: 'rejected',
+    });
+  });
+
+  it('never grants a Ministry half to someone who is not a Church member', async () => {
+    const offer = await sharedOffer({ halves: 1 });
+    const invitee = await signedInInvitee();
+
+    await expect(
+      redemptionManager.acceptPendingMinistryInvitation({
+        churchId,
+        ministryInvitationId: offer.worshipId,
+        userId: invitee.userId,
+        acceptedAt: new Date(),
+      }),
+    ).rejects.toThrow();
+
+    expect(await ministryRow(offer.worshipId)).toMatchObject({
+      status: 'pending',
+    });
+    expect(await membershipMinistries(invitee.userId)).toEqual([]);
+  });
+});

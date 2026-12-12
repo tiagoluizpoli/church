@@ -441,6 +441,32 @@ describe('Existing-member Ministry Invitation HTTP boundary', () => {
       ]);
       expect(response.json().kind).toBe('identity-mismatch');
     });
+
+    it('answers unavailable, not identity-mismatch, for a dead invitation opened by another login', async () => {
+      const invitation = await invitationManager.mint({
+        churchId: ChurchId.from(fixture.churchA.id),
+        ministryId: MinistryId.from(fixture.ministryTwoA),
+        inviterId: UserId.from(fixture.adminA),
+        email: `${fixture.adminB}@fixture.test`,
+        ministryAccessLevel: 'leader',
+        roleIds: [],
+      });
+      await testDb
+        .update(ministryInvitation)
+        .set({ status: 'canceled' })
+        .where(eq(ministryInvitation.id, invitation.id));
+      const other = await createSessionCookie({
+        userId: fixture.existingChurchMemberA,
+      });
+
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/v1/redemption/ministry/${invitation.id}`,
+        headers: { cookie: other },
+      });
+
+      expect(response.json()).toEqual({ kind: 'unavailable' });
+    });
   });
 
   describe('POST /redemption/ministry/:invitationId/accept', () => {
@@ -482,7 +508,10 @@ describe('Existing-member Ministry Invitation HTTP boundary', () => {
         }),
       });
 
-      expect(response.json()).toMatchObject({ kind: 'full-success' });
+      expect(response.json()).toMatchObject({
+        kind: 'full-success',
+        churchId: fixture.churchA.id,
+      });
       expect(await activeChurchOf(cookie)).toBe(fixture.churchA.id);
       expect(
         await testDb

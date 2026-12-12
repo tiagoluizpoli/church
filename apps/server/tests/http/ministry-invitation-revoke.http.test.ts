@@ -609,6 +609,23 @@ describe('POST .../revoke — shared Church offer', () => {
     });
   });
 
+  it('keeps a pending Administrador offer when a leader revokes its last half (#1597)', async () => {
+    await churchOffer({
+      id: 'ci-admin-leader',
+      email: 'leader-half@revoke.test',
+      role: 'admin',
+    });
+    const id = await ministryOffer({ churchInvitationId: 'ci-admin-leader' });
+    signIn('worshipLeader');
+
+    expect((await revoke(fx.worshipId, id)).statusCode).toBe(204);
+    expect(await invitationRow(id)).toMatchObject(revokedBy('worshipLeader'));
+    expect(await churchRow('ci-admin-leader')).toMatchObject({
+      status: 'pending',
+      role: 'admin',
+    });
+  });
+
   it('rolls back the half when revoking its Church Invitation fails', async () => {
     const failing = await buildApp({
       wrapRepo: (repo) =>

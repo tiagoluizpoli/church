@@ -1,8 +1,4 @@
-import {
-  fillSchedule,
-  publishSchedule,
-  removeFirstAssignment,
-} from '../_lib/schedules';
+import { placeFirstSuggestion, publishSchedule } from '../_lib/schedules';
 import { addToMinistry } from '../_lib/scheduling';
 import { openKids, pressRemind } from './_ask';
 import { act, defineJourney, signInAs } from '@/journey';
@@ -20,8 +16,7 @@ export default defineJourney({
           ministry: 'Kids',
           roles: ['Auxiliar'],
         });
-        await fillSchedule(context, schedule);
-        await removeFirstAssignment(context, schedule);
+        await placeFirstSuggestion(context, schedule);
         await publishSchedule(context, schedule);
       },
     ),

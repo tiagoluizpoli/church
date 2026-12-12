@@ -372,3 +372,36 @@ export function markEndedCycles(persona: string): Step {
     if (persona !== 'signed-out') await context.signIn(persona);
   });
 }
+
+/**
+ * Places only the proposal's first suggestion, through the one-Shift route.
+ * A board lists a Role's people by placement time, and a whole proposal lands
+ * at once, so boards that show names place them one by one.
+ */
+export async function placeFirstSuggestion(
+  context: StepContext,
+  input: { ministry: string; cycle: string },
+) {
+  const ministry = await ministryId(context, input.ministry);
+  const proposal = await context.api({
+    method: 'GET',
+    path: `/api/v1/assign/cycles/${await cycleId(context, input.cycle)}/assignment-proposal?ministryId=${ministry}`,
+  });
+  const [first] = proposal.additions as {
+    volunteerId: string;
+    shiftRequirementId: string;
+  }[];
+  if (!first) throw new Error('the proposal suggests nobody');
+  const rows = await context.query(
+    'select shift_id from shift_requirement where id = $1',
+    [first.shiftRequirementId],
+  );
+  await context.api({
+    method: 'POST',
+    path: `/api/v1/assign/shifts/${rows[0]?.shift_id}/assignments`,
+    body: {
+      volunteerId: first.volunteerId,
+      shiftRequirementId: first.shiftRequirementId,
+    },
+  });
+}

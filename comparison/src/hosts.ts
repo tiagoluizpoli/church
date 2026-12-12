@@ -44,11 +44,18 @@ const VALIDATE_GATE: Blocker = {
   pattern: '[t]ooling/validation/(affected|validate)\\.ts',
 };
 
-// shortcut: guessed from Dokploy's build commands; confirm against a real
-// `modules` deploy once that environment exists (#1535 item 6).
-const MODULES_DEPLOY: Blocker = {
+/** The homelab's Dokploy compose of the `modules` environment (church-modules). */
+export const MODULES_COMPOSE = 'compose-synthesize-haptic-capacitor-29it3i';
+
+// Confirmed 2026-12-12 on the homelab (Dokploy v0.30.7, church-modules'
+// deployment logs and Dokploy's own code): a deploy runs, in the Dokploy
+// container, `env -i PATH="$PATH" docker compose -p <app> --env-file .env
+// -f docker-compose.yml up -d --build --remove-orphans`, pulling prebuilt
+// images (it builds none). The host's pgrep sees that docker CLI and the
+// compose plugin it starts (`docker-compose compose -p <app> … up …`).
+export const MODULES_DEPLOY: Blocker = {
   name: 'modules deploy',
-  pattern: '[d]ocker.* build.*modules|[n]ixpacks build.*modules',
+  pattern: `[d]ocker.*compose -p ${MODULES_COMPOSE} .*up( |$)`,
 };
 
 export const HOSTS: HostConfig[] = [

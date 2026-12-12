@@ -56,8 +56,10 @@ laptop in `zsh -lic`) and copies each unit's results back to
   core and `(MemTotal - MemAvailable) / MemTotal`. The PC takes a unit below 70% CPU
   and 80% memory, the laptop and homelab below 80%. Each machine has `slots` (most
   units at once); the homelab has one, and takes none while a `validate` gate or a
-  `modules` deploy runs there (`pgrep -f`). At most 4 journeys (`journeyLimit`) run
-  at once across all machines (it guarded the shared Postgres, which journeys no longer use).
+  `modules` deploy runs there (`pgrep -f`; a deploy is Dokploy's `docker compose -p
+  <church-modules app> … up`, `MODULES_DEPLOY` in `src/hosts.ts`). At most 4 journeys
+  (`journeyLimit`) run at once across all machines (it guarded the shared Postgres, which
+  journeys no longer use).
 - A machine that can't be reached or prepared is dropped for the run, and its unit
   goes back to the queue, so a run completes on the PC alone.
 - Each machine keeps one baseline worktree at `~/.cache/church-comparison/baseline`,

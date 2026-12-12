@@ -15,6 +15,9 @@ export default defineJourney({
       await openOffer(context, idOf(ids.ministry, context.side));
       await context.page.getByRole('button', { name: 'Aceitar' }).click();
       await context.page.waitForURL((url) => url.pathname === '/app');
+      const joined = context.page.getByText('Você entrou em Kids').first();
+      await joined.waitFor();
+      await joined.waitFor({ state: 'detached' });
     }),
     act('open the invitation again', async (context) => {
       await context.open(

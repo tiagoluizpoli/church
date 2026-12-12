@@ -145,6 +145,16 @@ export function eventGroupsQueryKey({
   ] as const;
 }
 
+/** Every Ministry's Event groups, e.g. after an EventTemplate is deleted. */
+export async function invalidateEventGroupsReads({
+  queryClient,
+}: InvalidateMinistryReadsInput): Promise<void> {
+  await queryClient.invalidateQueries({
+    queryKey: MINISTRIES_QUERY_KEY,
+    predicate: ({ queryKey }) => queryKey[2] === 'event-groups',
+  });
+}
+
 /** The Ministry's Event groups and every EventTemplate they can hold. */
 export function useEventGroups({ ministryId }: UseMinistryInput) {
   const churchId = useCallerCapabilitiesScope()?.churchId;

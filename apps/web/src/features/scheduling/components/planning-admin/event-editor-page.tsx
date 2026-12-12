@@ -1,6 +1,11 @@
 import { m } from '@church/i18n/messages';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import type {
+  BackToCycleProps,
+  CancelToCycleProps,
+  EventEditorPageProps,
+} from './event-editor-page.types';
 import { isNotFoundError } from './planning-admin.utils';
 import { RetryAlert } from './retry-alert';
 import { buttonVariants } from '@/components/ui/button';
@@ -14,15 +19,9 @@ import {
 } from '@/components/ui/card';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
-import type {
-  BackToCycleProps,
-  CancelToCycleProps,
-  EventEditorPageProps,
-} from '@/features/scheduling/components/planning-admin/event-editor-page.types';
 import { adminApi } from '@/utils/api-instances';
 
-// Importers keep their path; the types live beside this file.
-export type { EventEditorPageProps } from '@/features/scheduling/components/planning-admin/event-editor-page.types';
+export type { EventEditorPageProps } from './event-editor-page.types';
 
 export function BackToCycle({ cycleId }: BackToCycleProps) {
   return (
@@ -67,6 +66,12 @@ export function EventEditorPage({
     meta: { showsOwnError: true },
   });
   const { data: details } = cycleQuery;
+  const shownTitle =
+    typeof title === 'string'
+      ? title
+      : details
+        ? title(details)
+        : m.event_editor_loading();
   const shownDescription =
     typeof description === 'string'
       ? description
@@ -75,7 +80,7 @@ export function EventEditorPage({
   return (
     <Card className="surface-panel" data-testid={`${testId}-page`}>
       <CardHeader>
-        <CardTitle>{title}</CardTitle>
+        <CardTitle>{shownTitle}</CardTitle>
         {shownDescription ? (
           <CardDescription>{shownDescription}</CardDescription>
         ) : null}

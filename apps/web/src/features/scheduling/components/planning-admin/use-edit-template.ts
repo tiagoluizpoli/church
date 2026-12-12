@@ -13,26 +13,26 @@ import {
   templateUsageQueryKey,
   USUAL_SETUP_QUERY_KEY,
 } from './template-query-keys';
-import { useTemplateCollisions } from './use-template-collisions';
-import { toSaveRefusal, useTemplateForm } from './use-template-form';
-import { useTemplateLeaveGuard } from './use-template-leave-guard';
 import type {
   RemovedBlockUsage,
   UseEditTemplateInput,
   UseEditTemplateResult,
-} from '@/features/scheduling/components/planning-admin/use-edit-template.types';
+} from './use-edit-template.types';
+import { useTemplateCollisions } from './use-template-collisions';
+import { toSaveRefusal, useTemplateForm } from './use-template-form';
+import { useTemplateLeaveGuard } from './use-template-leave-guard';
 import { adminApi } from '@/utils/api-instances';
 
-// Importers keep their path; the types live beside this file.
 export type {
   RemovedBlockUsage,
   UseEditTemplateInput,
   UseEditTemplateResult,
-} from '@/features/scheduling/components/planning-admin/use-edit-template.types';
+} from './use-edit-template.types';
 
 /**
  * Edit-page state prefilled from the scoped detail read. Save sends the
- * complete desired state with persisted block ids; when persisted blocks were
+ * complete desired state with persisted block ids (an unchanged form only
+ * returns to the list); when persisted blocks were
  * removed it first reads fresh usage and asks for confirmation if any removed
  * block still carries Usual setup.
  */
@@ -116,6 +116,11 @@ export function useEditTemplate({
   function onSave() {
     if (pending) return;
     setRefusal({});
+    if (!dirty) {
+      // Nothing to send: leave as Cancel would, never claiming an update.
+      void navigate({ to: '/app/event-templates', replace: true });
+      return;
+    }
     if (removedBlocks.length === 0) {
       save.mutate();
     } else {

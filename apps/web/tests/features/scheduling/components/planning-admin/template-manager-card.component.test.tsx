@@ -225,7 +225,7 @@ describe('TemplateManagerCard table view (US1)', () => {
     expect(deleteEventTemplate).not.toHaveBeenCalled();
   });
 
-  it('puts Excluir last in the ⋯ menu, styled destructive, after Precedências', async () => {
+  it('puts Excluir last in the ⋯ menu, styled destructive, after Prioridades', async () => {
     listEventTemplates.mockResolvedValue({
       templates: [
         {
@@ -248,7 +248,7 @@ describe('TemplateManagerCard table view (US1)', () => {
 
     const items = await screen.findAllByRole('menuitem');
     expect(items.map((item) => item.textContent)).toEqual([
-      'Precedências',
+      'Prioridades',
       'Excluir',
     ]);
     expect(items[1]).toHaveAttribute('data-variant', 'destructive');
@@ -426,7 +426,7 @@ describe('TemplateManagerCard precedences', () => {
     );
     await user.click(await screen.findByTestId('template-precedences-button'));
     const dialog = await screen.findByRole('dialog', {
-      name: 'Precedências de Sunday Service',
+      name: 'Prioridades de Sunday Service',
     });
     return { user, dialog };
   }
@@ -472,7 +472,7 @@ describe('TemplateManagerCard precedences', () => {
       ),
     );
     expect(updateEventTemplate).not.toHaveBeenCalled();
-    expect(toastSuccess).toHaveBeenCalledWith('Precedência atualizada');
+    expect(toastSuccess).toHaveBeenCalledWith('Prioridade atualizada');
   });
 
   it('shows an empty state when there are no precedences, and closes', async () => {

@@ -139,7 +139,7 @@ test.describe('Cycles table view — desktop (US1/US2)', () => {
       name: new RegExp(templateName),
     });
     await expect(templateRow).toBeVisible();
-    // The eye opens the template; its ⋯ menu holds Precedências, then Excluir.
+    // The eye opens the template; its ⋯ menu holds Prioridades, then Excluir.
     await expect(
       templateRow.getByRole('link', { name: `Ver ${templateName}` }),
     ).toBeVisible();
@@ -147,7 +147,7 @@ test.describe('Cycles table view — desktop (US1/US2)', () => {
       .getByRole('button', { name: `Ações de ${templateName}` })
       .click();
     await expect(
-      page.getByRole('menuitem', { name: 'Precedências' }),
+      page.getByRole('menuitem', { name: 'Prioridades' }),
     ).toBeVisible();
     await expect(page.getByRole('menuitem', { name: 'Excluir' })).toBeVisible();
     await page.keyboard.press('Escape');

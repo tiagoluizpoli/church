@@ -14,6 +14,14 @@ const previewPlanningEventCancellation = vi.fn();
 const cancelPlanningEvent = vi.fn();
 const previewPlanningEventTimeBlockCancellation = vi.fn();
 const cancelPlanningEventTimeBlock = vi.fn();
+const toastError = vi.fn();
+
+vi.mock('sonner', () => ({
+  toast: {
+    success: vi.fn(),
+    error: (...args: unknown[]) => toastError(...args),
+  },
+}));
 
 vi.mock('@/utils/api-instances', () => ({
   adminApi: {
@@ -91,6 +99,7 @@ beforeEach(() => {
   cancelPlanningEvent.mockReset();
   previewPlanningEventTimeBlockCancellation.mockReset();
   cancelPlanningEventTimeBlock.mockReset();
+  toastError.mockReset();
 });
 
 afterEach(() => overwriteGetLocale(() => 'pt-BR'));
@@ -238,27 +247,20 @@ describe('EventCancelDialog', () => {
   });
 
   it.each([
-    'preview',
-    'confirm',
-  ] as const)('refreshes the planning reads when %s finds the window closed', async (step) => {
-    const windowClosed = new AxiosError(
-      'Conflict',
-      '409',
-      undefined,
-      undefined,
-      {
-        status: 409,
-        data: {
-          error: 'ADMIN_CANCELLATION_WINDOW_CLOSED',
-          message: 'Já começou',
-        },
-      } as AxiosResponse,
-    );
+    ['preview', 'ADMIN_CANCELLATION_WINDOW_CLOSED'],
+    ['confirm', 'ADMIN_CANCELLATION_WINDOW_CLOSED'],
+    ['preview', 'ILLEGAL_STATE_TRANSITION'],
+    ['confirm', 'ILLEGAL_STATE_TRANSITION'],
+  ] as const)('refreshes the planning reads and keeps the reason when %s is refused with %s', async (step, code) => {
+    const refusal = new AxiosError('Conflict', '409', undefined, undefined, {
+      status: 409,
+      data: { error: code, message: 'Já mudou' },
+    } as AxiosResponse);
     if (step === 'preview') {
-      previewPlanningEventCancellation.mockRejectedValue(windowClosed);
+      previewPlanningEventCancellation.mockRejectedValue(refusal);
     } else {
       previewPlanningEventCancellation.mockResolvedValue(impact());
-      cancelPlanningEvent.mockRejectedValue(windowClosed);
+      cancelPlanningEvent.mockRejectedValue(refusal);
     }
     const queryClient = new QueryClient();
     for (const queryKey of READERS) queryClient.setQueryData(queryKey, {});
@@ -274,10 +276,12 @@ describe('EventCancelDialog', () => {
       await user.click(confirmButton());
     }
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Já começou');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Já mudou');
     for (const queryKey of READERS) {
       expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(true);
     }
+    // The refresh drops the row's "Cancelar", so the reason outlives the dialog.
+    expect(toastError).toHaveBeenCalledWith('Já mudou');
   });
 
   it('shows the preview refusal, offering no confirm', async () => {

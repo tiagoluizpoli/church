@@ -3,21 +3,21 @@ import { useCallback, useMemo, useState } from 'react';
 import {
   getSelectedCycleIdOrThrow,
   isForbiddenError,
+  isNotFoundError,
 } from './planning-admin.utils';
 import { TEMPLATE_LIST_QUERY_KEY } from './template-query-keys';
-import { usePlanningAdminMutations } from './use-planning-admin-mutations';
 import type {
   SelectCycleInput,
   UsePlanningAdminResult,
-} from '@/features/scheduling/components/planning-admin/use-planning-admin.types';
+} from './use-planning-admin.types';
+import { usePlanningAdminMutations } from './use-planning-admin-mutations';
 import { ENTRY_GATE_STALE_TIME_MS } from '@/shared/utils/entry-gate-cache';
 import { adminApi } from '@/utils/api-instances';
 
-// Importers keep their path; the types live beside this file.
 export type {
   SelectCycleInput,
   UsePlanningAdminResult,
-} from '@/features/scheduling/components/planning-admin/use-planning-admin.types';
+} from './use-planning-admin.types';
 
 export function usePlanningAdmin(): UsePlanningAdminResult {
   const queryClient = useQueryClient();
@@ -43,8 +43,12 @@ export function usePlanningAdmin(): UsePlanningAdminResult {
 
   const cycles = cyclesQuery.data?.cycles ?? [];
   const templates = templatesQuery.data?.templates ?? [];
-  const selectedCycle = cycleDetailsQuery.data?.cycle ?? null;
-  const cycleEvents = cycleDetailsQuery.data?.events ?? [];
+  // A refetch that finds the Cycle gone must not leave its old data on screen.
+  const cycleDetails = isNotFoundError({ error: cycleDetailsQuery.error })
+    ? undefined
+    : cycleDetailsQuery.data;
+  const selectedCycle = cycleDetails?.cycle ?? null;
+  const cycleEvents = cycleDetails?.events ?? [];
 
   const isAccessDenied = useMemo(
     () =>
@@ -71,7 +75,7 @@ export function usePlanningAdmin(): UsePlanningAdminResult {
     selectedCycleId,
     selectedCycle,
     cycleEvents,
-    plannedCounts: cycleDetailsQuery.data?.counts ?? null,
+    plannedCounts: cycleDetails?.counts ?? null,
     cyclesLoading: cyclesQuery.isLoading,
     cyclesError: cyclesQuery.isError && !isAccessDenied,
     refetchCycles: () => void cyclesQuery.refetch(),

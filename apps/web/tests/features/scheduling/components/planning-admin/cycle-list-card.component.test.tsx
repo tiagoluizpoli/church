@@ -215,6 +215,19 @@ describe('CycleListCard', () => {
     expect(onFiltersChange).toHaveBeenLastCalledWith({});
   });
 
+  it('words the default view with only Past Cycles without filters and offers them', async () => {
+    listCycles.mockResolvedValue({ cycles: [], pastMatching: 1 });
+    render({ filters: {} });
+
+    const empty = await screen.findByTestId('cycles-empty');
+    expect(empty).toHaveTextContent(m.cycles_empty_current());
+    expect(empty).toHaveTextContent(m.cycles_past_hidden_one());
+    expect(empty).not.toHaveTextContent(m.cycles_empty_past_match_one());
+    expect(
+      within(empty).getByRole('button', { name: m.cycles_past_show() }),
+    ).toBeVisible();
+  });
+
   it('says when only Past Cycles match and offers them, keeping the search', async () => {
     listCycles.mockResolvedValue({ cycles: [], pastMatching: 2 });
     const onFiltersChange = vi.fn();

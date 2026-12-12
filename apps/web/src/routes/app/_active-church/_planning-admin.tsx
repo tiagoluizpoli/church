@@ -13,6 +13,9 @@ export const Route = createFileRoute('/app/_active-church/_planning-admin')({
         queryFn: () => adminApi.listCycles(),
         meta: { showsOwnError: true },
         staleTime: ENTRY_GATE_STALE_TIME_MS,
+        // Fail fast: an outage must reach the full-screen reconnecting state,
+        // not retry forever behind the guard (#906).
+        retry: false,
       });
     } catch (error) {
       if (isForbiddenError({ error })) {

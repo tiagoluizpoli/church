@@ -157,7 +157,7 @@ export class EventTimeBlockAdminController implements FastifyController {
           operationId: 'movePlanningEventTimeBlock',
           summary: 'Move an EventTimeBlock',
           description:
-            'Move one EventTimeBlock of a scheduled Event in a Sent Cycle to a new start under the same Church lock and recalculation as an Event move. Only that block and its Shifts move; the Event bounds stretch, never shrink. Withdraws only the active Assignments of the block that would strictly overlap another active Assignment, with established removal behavior. Returns the moved graph and the actual withdrawals.',
+            'Move one EventTimeBlock of a scheduled Event in a Sent Cycle to a new start under the same Church lock and recalculation as an Event move. Only that block and its Shifts move; the Event bounds stretch, never shrink. Withdraws only the active Assignments of the block that would strictly overlap another active Assignment, with established removal behavior. Returns the moved graph and the actual withdrawals. Refuses a start equal to the current one (MOVE_UNCHANGED).',
           body: movePlanningEventBodySchema,
           response: {
             200: eventMoveResponseSchema,

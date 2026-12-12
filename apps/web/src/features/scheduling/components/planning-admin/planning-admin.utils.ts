@@ -4,12 +4,10 @@ import {
   compareInstants,
   formatMonthYear,
   instantSpan,
-  type Locale,
   now,
   parseCalendarDay,
   parseInstant,
   parseTimeOfDay,
-  type TimeOfDay,
   timeOfDaySpan,
   weekdayIndex,
 } from '@church/time';
@@ -18,87 +16,62 @@ import type {
   CycleCalendarEventTimeBlockRow,
   CycleCalendarTableRow,
   CycleCalendarWeek,
-  CycleEventGroup,
-  CycleFormState,
-  CycleSummary,
   CyclesTableRow,
-  PlanningTemplateSummary,
-  SelectedCycle,
   TemplateFormState,
   TemplateLibraryTableRow,
   TemplateTimeBlockDraft,
 } from './planning-admin.types';
 import type {
-  GetCycle200EventsItemEventStatus,
-  ListCycles200CyclesItemState,
-  UpdateEventTemplateBody,
-} from '@/infrastructure/api/churchAPI.schemas';
+  CanCancelEventInput,
+  CanCancelEventTimeBlockInput,
+  CanEditEventInput,
+  CompareRowsInput,
+  ConflictingCycle,
+  CycleCalendarTableRowInput,
+  CycleEndValidityInput,
+  CycleFormValidityInput,
+  CycleStateLabelInput,
+  CycleStateVariantInput,
+  CyclesTableRowInput,
+  DescribeTemplateInput,
+  DescribeTemplateTimeBlockSpanInput,
+  ErrorMessageInput,
+  ErrorStatusInput,
+  EventSpanLabelInput,
+  EventStatusLabelInput,
+  EventStatusVariantInput,
+  ForbiddenErrorInput,
+  GroupRowsByWeekInput,
+  HasStartedInput,
+  OutsideEvent,
+  SelectedCycleIdInput,
+  SelectedCycleInput,
+  StateBadgeProps,
+  SuggestCycleNameInput,
+  TemplateBlockErrors,
+  TemplateFormFromTemplateInput,
+  TemplateFormValidityInput,
+  TemplateLibraryTableRowInput,
+  TemplateRequestBlocksInput,
+  TemplateRequestBodyInput,
+  TimeBlockCountInput,
+} from './planning-admin.utils.types';
+import type { UpdateEventTemplateBody } from '@/infrastructure/api/churchAPI.schemas';
 import { dayOf, formatCalendarDateOnly } from '@/shared/utils/church-time';
 import { pluralMessage } from '@/shared/utils/plural';
 import { describeRecurrence } from '@/shared/utils/recurrence-phrase';
 import { describeSpan } from '@/shared/utils/span-description';
 
+export type {
+  ConflictingCycle,
+  DescribeTemplateTimeBlockSpanInput,
+  EventSpanLabelInput,
+  OutsideEvent,
+  StateBadgeProps,
+  TemplateBlockErrors,
+} from './planning-admin.utils.types';
+
 let templateTemplateTimeBlockDraftCounter = 0;
-
-interface DescribeTemplateInput {
-  template: PlanningTemplateSummary;
-  locale: Locale;
-}
-
-interface TemplateFormFromTemplateInput {
-  template: PlanningTemplateSummary;
-}
-
-interface ErrorMessageInput {
-  error: unknown;
-}
-
-interface ForbiddenErrorInput {
-  error: unknown;
-}
-
-interface SelectedCycleIdInput {
-  selectedCycleId: string | null;
-}
-
-interface TemplateRequestBlocksInput {
-  blocks: TemplateTimeBlockDraft[];
-}
-
-interface CycleStateVariantInput {
-  state: ListCycles200CyclesItemState;
-}
-
-interface EventStatusVariantInput {
-  status: GetCycle200EventsItemEventStatus;
-}
-
-interface CycleFormValidityInput {
-  cycleForm: CycleFormState;
-}
-
-interface TemplateFormValidityInput {
-  templateForm: TemplateFormState;
-}
-
-interface SelectedCycleInput {
-  cycle: SelectedCycle | null | undefined;
-}
-
-interface CyclesTableRowInput {
-  cycle: CycleSummary;
-  /** The Sent Cycle running today, as the server named it. */
-  currentCycleId?: string | null;
-}
-
-interface TemplateLibraryTableRowInput {
-  template: PlanningTemplateSummary;
-  locale: Locale;
-}
-
-interface CycleCalendarTableRowInput {
-  eventGroup: CycleEventGroup;
-}
 
 export function createEmptyTemplateTimeBlock(): TemplateTimeBlockDraft {
   templateTemplateTimeBlockDraftCounter += 1;
@@ -171,11 +144,6 @@ export function describeTemplate({
   return `${day} · ${blockCount}`;
 }
 
-export interface DescribeTemplateTimeBlockSpanInput {
-  startTime: TimeOfDay;
-  endTime: TimeOfDay;
-}
-
 /** `Runs 4h · ends next day` for a block whose end crosses midnight, or
  * `Runs 30m` for a same-day span (ADR-0003's computed-span confirmation). */
 export function describeTemplateTimeBlockSpan({
@@ -209,11 +177,6 @@ export function toTemplateRequestBlocks({
   });
 }
 
-interface TemplateRequestBodyInput {
-  form: TemplateFormState;
-  precedences?: UpdateEventTemplateBody['precedences'];
-}
-
 /** The complete desired state sent by both create and edit. */
 export function toTemplateRequestBody({
   form,
@@ -225,13 +188,6 @@ export function toTemplateRequestBody({
     blocks: toTemplateRequestBlocks({ blocks: form.blocks }),
     ...(precedences?.length ? { precedences } : {}),
   };
-}
-
-export interface TemplateBlockErrors {
-  /** Row keys whose label repeats another row's, ignoring case and spacing. */
-  duplicateLabelKeys: Set<string>;
-  /** Row keys whose start equals their end. */
-  equalTimeKeys: Set<string>;
 }
 
 /** Inline validation the editor can show before the server is asked. */
@@ -256,11 +212,6 @@ export function templateBlockErrors({
     }
   }
   return { duplicateLabelKeys, equalTimeKeys };
-}
-
-export interface StateBadgeProps {
-  variant: 'secondary' | 'outline';
-  className?: string;
 }
 
 /**
@@ -315,6 +266,14 @@ export function isCycleRangeReversed({
   );
 }
 
+/** The last day is chosen and before `today`: the Cycle would already be Past. */
+export function isCycleAlreadyEnded({
+  cycleForm,
+  today,
+}: CycleEndValidityInput): boolean {
+  return cycleForm.endDate !== '' && cycleForm.endDate < today;
+}
+
 export function canCreateCycle({ cycleForm }: CycleFormValidityInput): boolean {
   return (
     cycleForm.name.trim() !== '' &&
@@ -325,11 +284,6 @@ export function canCreateCycle({ cycleForm }: CycleFormValidityInput): boolean {
   );
 }
 
-interface SuggestCycleNameInput {
-  startDate: string;
-  locale: Locale;
-}
-
 /** `October 2026` / `Outubro 2026` for the start month; empty until chosen. */
 export function suggestCycleName({
   startDate,
@@ -338,13 +292,6 @@ export function suggestCycleName({
   return startDate === ''
     ? ''
     : formatMonthYear({ day: parseCalendarDay({ value: startDate }), locale });
-}
-
-export interface ConflictingCycle {
-  id: string;
-  name: string;
-  startDate: string;
-  endDate: string;
 }
 
 /** The Cycles a 409 `OVERLAPPING_CYCLE` response names; none for any other failure. */
@@ -358,13 +305,6 @@ export function conflictingCyclesOf({
     Array.isArray(data.conflictingCycles)
     ? data.conflictingCycles
     : [];
-}
-
-export interface OutsideEvent {
-  id: string;
-  title: string;
-  start: string;
-  end: string;
 }
 
 /** The Events a 409 `EVENT_OUTSIDE_CYCLE` edit refusal names; none for any other failure. */
@@ -405,18 +345,10 @@ export function cycleIsReadOnly({ cycle }: SelectedCycleInput): boolean {
   return Boolean(cycle) && cycle?.state !== 'draft';
 }
 
-interface CycleStateLabelInput {
-  state: SelectedCycle['state'];
-}
-
 export function cycleStateLabel({ state }: CycleStateLabelInput): string {
   if (state === 'sent') return m.cycle_state_sent();
   if (state === 'past') return m.cycle_state_past();
   return m.cycle_state_draft();
-}
-
-interface EventStatusLabelInput {
-  status: CycleEventGroup['event']['status'];
 }
 
 export function eventStatusLabel({ status }: EventStatusLabelInput): string {
@@ -424,10 +356,6 @@ export function eventStatusLabel({ status }: EventStatusLabelInput): string {
   if (status === 'cancelled') return m.event_status_cancelled();
   if (status === 'past') return m.event_status_past();
   return m.event_status_draft();
-}
-
-interface TimeBlockCountInput {
-  count: number;
 }
 
 export function timeBlockCountLabel({ count }: TimeBlockCountInput): string {
@@ -438,20 +366,14 @@ export function timeBlockCountLabel({ count }: TimeBlockCountInput): string {
   });
 }
 
-interface ErrorStatusInput {
-  error: unknown;
-}
-
+/** A missing record, or a malformed id in its link: a read by id refuses
+ * that with 422 before looking, and no retry can find it. */
 export function isNotFoundError({ error }: ErrorStatusInput): boolean {
-  return isAxiosError(error) && error.response?.status === 404;
+  const status = isAxiosError(error) ? error.response?.status : undefined;
+  return status === 404 || status === 422;
 }
 
 const DAYS_IN_WEEK = 7;
-
-interface CompareRowsInput {
-  left: CycleCalendarTableRow;
-  right: CycleCalendarTableRow;
-}
 
 /** Start ascending; equal starts fall back to end, title, then id so the
  * order never depends on the response order. */
@@ -462,11 +384,6 @@ function compareReviewRows({ left, right }: CompareRowsInput): number {
     left.title.localeCompare(right.title) ||
     left.eventId.localeCompare(right.eventId)
   );
-}
-
-interface GroupRowsByWeekInput {
-  rows: CycleCalendarTableRow[];
-  timeZone: string;
 }
 
 /** Groups Events by the Sunday-first Church-local week of their start day
@@ -496,12 +413,6 @@ export function groupRowsByWeek({
   }
 
   return [...weeks.values()];
-}
-
-export interface EventSpanLabelInput {
-  start: string;
-  end: string;
-  timeZone: string;
 }
 
 /** Label key for an Event: `day_based` when its start and end fall on
@@ -574,28 +485,11 @@ export function toCycleCalendarTableRow({
   };
 }
 
-interface CanCancelEventTimeBlockInput {
-  /** The Event allows block cancellation: Sent Cycle, scheduled Event. */
-  eventAllows: boolean;
-  status: string;
-  start: string;
-}
-
-interface HasStartedInput {
-  start: string;
-}
-
 /** Admin cancellation's window closes at the scope's start. */
 function hasStarted({ start }: HasStartedInput): boolean {
   const currentInstant = now();
   const startInstant = parseInstant({ value: start });
   return compareInstants({ left: currentInstant, right: startInstant }) >= 0;
-}
-
-interface CanEditEventInput {
-  cycleState: string;
-  eventStatus: string;
-  end: string;
 }
 
 /** A scheduled Event of a Sent Cycle until it ends; a running one included. */
@@ -626,12 +520,6 @@ export function canCancelEventBlocks({
   eventStatus,
 }: Omit<CanCancelEventInput, 'start'>): boolean {
   return cycleState === 'sent' && eventStatus === 'scheduled';
-}
-
-interface CanCancelEventInput {
-  cycleState: string;
-  eventStatus: string;
-  start: string;
 }
 
 /** A scheduled Event of a Sent Cycle that has not started; the server decides. */

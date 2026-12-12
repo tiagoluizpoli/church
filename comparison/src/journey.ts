@@ -27,6 +27,11 @@ export interface StepContext {
   open(appPath: string): Promise<void>;
   /** Signs in as a persona over the API (as the journey's start does). */
   signIn(persona: string): Promise<void>;
+  /**
+   * An API path (`/api/v1/…`) on this side's journey server, for setup the
+   * seed lacks through `page.request` (it carries the signed-in cookies).
+   */
+  apiUrl(apiPath: string): string;
 }
 
 export interface Step {

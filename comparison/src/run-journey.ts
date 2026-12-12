@@ -338,6 +338,7 @@ function stepContext(side: JourneySide, sideName: Side): StepContext {
     },
     signIn: (persona) =>
       signInPersona({ context: side.context as BrowserContext, side, persona }),
+    apiUrl: (apiPath) => `${side.journeyOrigin}${apiPath}`,
   };
 }
 

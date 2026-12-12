@@ -40,7 +40,7 @@ services:
   # Same config as the homelab's (homelab.compose.yml), held equal by
   # tooling/tests/deployment/observability-compose.test.ts.
   alloy:
-    image: grafana/alloy:v1.22.0
+    image: grafana/alloy:v1.22.1
     restart: unless-stopped
     mem_limit: 256m
     network_mode: host

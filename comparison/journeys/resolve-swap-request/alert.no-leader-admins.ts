@@ -40,7 +40,11 @@ export default defineJourney({
     ),
     signInAs('church-owner'),
     act('open Início as Helena Duarte', async (ctx) => {
-      await notified(ctx, { name: 'Helena Duarte', kind: 'swap_request' });
+      await notified(ctx, {
+        name: 'Helena Duarte',
+        kind: 'swap_request',
+        about: 'Sílvia Tavares',
+      });
       await ctx.open('/app');
       await ctx.page.getByRole('heading', { level: 1 }).first().waitFor();
     }),

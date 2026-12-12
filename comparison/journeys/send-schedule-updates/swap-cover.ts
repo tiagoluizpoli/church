@@ -27,10 +27,10 @@ export default defineJourney({
     }),
     act('press Confirmar troca', async ({ page }) => {
       await page.getByRole('button', { name: 'Confirmar troca' }).click();
-      await toastCame(page, 'Aline Leal saiu. A vaga ficou aberta.');
+      await toastCame(page, 'Aline saiu. A vaga ficou aberta.');
     }),
     wait('the undo window ends', ({ page }) =>
-      toastGone(page, 'Aline Leal saiu. A vaga ficou aberta.'),
+      toastGone(page, 'Aline saiu. A vaga ficou aberta.'),
     ),
   ],
 });

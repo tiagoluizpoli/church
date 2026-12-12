@@ -51,17 +51,13 @@ export default defineJourney({
     ),
     act('press Publicar escala', async ({ page }) => {
       await page.getByRole('button', { name: 'Publicar escala' }).click();
-      await modal(page, 'Publicar esta escala?').waitFor();
-    }),
-    act('confirm, and the dialog asks again', async ({ page }) => {
       await modal(page, 'Publicar esta escala?')
-        .getByRole('button', { name: 'Publicar escala' })
-        .click();
-      await modal(page, 'Publicar esta escala?')
-        .getByText(/vagas? ainda precisa/)
+        .getByText('Todos os turnos incluídos atingiram a meta de voluntários.')
         .waitFor();
     }),
-    act('confirm again', async ({ page }) => {
+    // modules-baseline leaves started Shifts out of the server's count too
+    // (readParticipationCompletion, 'upcoming'): the first confirm publishes.
+    act('confirm', async ({ page }) => {
       await modal(page, 'Publicar esta escala?')
         .getByRole('button', { name: 'Publicar escala' })
         .click();

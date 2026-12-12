@@ -27,15 +27,12 @@ export default defineJourney({
     }),
     act('press Confirmar troca', async ({ page }) => {
       await page.getByRole('button', { name: 'Confirmar troca' }).click();
-      await toastCame(page, 'Aline Leal saiu. A vaga ficou aberta.');
+      await toastCame(page, 'Aline saiu. A vaga ficou aberta.');
     }),
     act('press Desfazer', async ({ page }) => {
-      const toast = await toastCame(
-        page,
-        'Aline Leal saiu. A vaga ficou aberta.',
-      );
+      const toast = await toastCame(page, 'Aline saiu. A vaga ficou aberta.');
       await toast.getByRole('button', { name: 'Desfazer' }).click();
-      await toastGone(page, 'Aline Leal saiu. A vaga ficou aberta.');
+      await toastGone(page, 'Aline saiu. A vaga ficou aberta.');
       await page
         .getByRole('button', { name: /^Pedido de troca de Aline Leal/ })
         .first()

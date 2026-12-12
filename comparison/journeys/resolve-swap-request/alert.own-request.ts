@@ -7,7 +7,11 @@ export default defineJourney({
   steps: [
     act('ask for a swap on his own Shift', async (ctx) => {
       await raiseSwap(ctx, { name: 'Otávio Guimarães' });
-      await notified(ctx, { name: 'Otávio Guimarães', kind: 'swap_request' });
+      await notified(ctx, {
+        name: 'Otávio Guimarães',
+        kind: 'swap_request',
+        about: 'Otávio Guimarães',
+      });
       await ctx.open('/app');
       await ctx.page.getByRole('heading', { level: 1 }).first().waitFor();
     }),

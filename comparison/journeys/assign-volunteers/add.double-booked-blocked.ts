@@ -26,6 +26,13 @@ export default defineJourney({
           name: 'Mostrar primeiro os voluntários para Auxiliar',
         })
         .click();
+      await page.getByText('Melhores para esta função').waitFor();
+    }),
+    act('look Bruno Dias up in the list', async ({ page }) => {
+      // The list draws only the cards in view: Bruno, greyed out, sits far down.
+      await page
+        .getByRole('textbox', { name: 'Buscar voluntários por nome' })
+        .fill('Bruno Dias');
       await page
         .getByText(/Já está servindo em Projeção/)
         .first()

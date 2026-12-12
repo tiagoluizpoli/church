@@ -28,10 +28,10 @@ export default defineJourney({
         .getByRole('button', { name: /^Manter/ })
         .last()
         .click();
-      await toastCame(page, 'Aline Leal continua na escala.');
+      await toastCame(page, 'Aline continua na escala.');
     }),
     wait('the undo window ends', ({ page }) =>
-      toastGone(page, 'Aline Leal continua na escala.'),
+      toastGone(page, 'Aline continua na escala.'),
     ),
   ],
 });

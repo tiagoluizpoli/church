@@ -421,13 +421,16 @@ export async function emailOfName(ctx: Ctx, name: string) {
 /** Waits until the server has delivered a notification of this kind to a person. */
 export async function notified(
   ctx: Ctx,
-  input: { name: string; kind: string },
+  // about: the person the alert names (`data.volunteerName`), when the seed
+  // already holds alerts of that kind for the recipient.
+  input: { name: string; kind: string; about?: string },
 ) {
   for (let attempt = 0; attempt < 60; attempt += 1) {
     const rows = await ctx.query(
       `select 1 from notification n join "user" u on u.id = n.user_id
-       where u.name = $1 and n.kind = $2`,
-      [input.name, input.kind],
+       where u.name = $1 and n.kind = $2
+         and ($3::text is null or n.data->>'volunteerName' = $3)`,
+      [input.name, input.kind, input.about ?? null],
     );
     if (rows.length > 0) return;
     await Bun.sleep(1_000);

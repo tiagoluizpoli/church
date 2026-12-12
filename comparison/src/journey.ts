@@ -28,10 +28,30 @@ export interface StepContext {
   /** Signs in as a persona over the API (as the journey's start does). */
   signIn(persona: string): Promise<void>;
   /**
+   * An API path (`/api/v1/…`) on this side's journey server, for setup the
+   * seed lacks through `page.request` (it carries the signed-in cookies).
+   */
+  apiUrl(apiPath: string): string;
+  /**
    * Calls this side's API (`/api/v1/...`) as the signed-in persona, on the
    * journey's own server: for setup the seed lacks, on the fresh copy only.
+   * Two forms: `api({ method, path, body })` throws unless the answer is 2xx
+   * and returns its JSON; `api(path, init)` returns Playwright's response.
    */
+  api(request: ApiRequest): Promise<Record<string, unknown>>;
   api(apiPath: string, init?: ApiInit): Promise<APIResponse>;
+  /**
+   * Reads this side's journey database (`$1` placeholders): only what the
+   * app never shows, such as a password reset link's token. Build state
+   * through the UI or `api`, never by writing here.
+   */
+  query(text: string, values?: unknown[]): Promise<Record<string, unknown>[]>;
+}
+
+export interface ApiRequest {
+  method: string;
+  path: string;
+  body?: unknown;
 }
 
 export interface ApiInit {

@@ -69,7 +69,8 @@ tree:
                   outcome: >-
                     You join the Ministry and land on Home with the message "Você entrou em
                     {Ministério}".
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'a Ministry-only invitation cannot be minted (paired-only, ADR-0019); seed has none'
               - when: It is a whole offer (Church and Ministries), and it works
                 leaf:
                   id: ministry-invitation.accept.whole-offer
@@ -143,7 +144,8 @@ tree:
                 leaf:
                   id: ministry-invitation.decline.no-church
                   outcome: >-
-                    The whole offer is declined and you land on "Sem acesso à Igreja".
+                    The whole offer is declined; the invitation shows "Convite recusado" with only
+                    "Sair", as there is no Church home to go to.
                   coverage: harness
               - when: The invitation turns out to be for another login
                 leaf:
@@ -174,8 +176,8 @@ notes:
     without choosing the Church, so a person in several Churches whose Active Church is a different
     one lands on that other Church's Home with "Você entrou em {Ministério}". Owner to confirm.
   - >-
-    ministry-invitation.decline.no-church: the "Convite recusado" message is lost because the person
-    has no Church Home to land on. Owner to confirm.
+    ministry-invitation.decline.no-church: the lost "Convite recusado" message was fixed by
+    #1575; the decline now ends on the invitation with only "Sair".
   - >-
     Accepting can also report "sent to another login"; the review then shows the generic
     "Este convite não está disponível" text, merged into ministry-invitation.accept.unavailable.

@@ -130,7 +130,8 @@ tree:
                       outcome: >-
                         It is marked read, the Notifications page opens, and a message says "Esse item não está
                         mais disponível, então mostramos as suas notificações."
-                      coverage: harness
+                      coverage: not-compared
+                      reason: 'every kind the server sends is known to the app; only a database write makes another'
                   - when: Where it points is gone (request withdrawn, Shift removed)
                     leaf:
                       id: notifications.open.target-gone

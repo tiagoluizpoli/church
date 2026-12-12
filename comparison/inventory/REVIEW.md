@@ -13,7 +13,7 @@ race) that stays listed but that the harness does not run.
 To review: go journey by journey. Tick its box when the tree matches how the app
 works, or comment on the ticket with what is missing or wrong (quote the id).
 
-**71 journeys · 1256 paths · 165 checked by E2E · 815 need a harness journey · 276 not compared**
+**71 journeys · 1256 paths · 165 checked by E2E · 802 need a harness journey · 289 not compared**
 
 ## Who is who
 
@@ -32,16 +32,16 @@ works, or comment on the ticket with what is missing or wrong (quote the id).
 
 | Journey | Area | Paths | E2E | Harness | Not compared |
 |---|---|---|---|---|---|
-| [Review and accept a Ministry invitation](#ministry-invitation) | Getting in | 20 | 4 | 7 | 9 |
-| [Open the app](#open-app-entry) | Getting in | 11 | 3 | 8 | 0 |
+| [Review and accept a Ministry invitation](#ministry-invitation) | Getting in | 20 | 4 | 6 | 10 |
+| [Open the app](#open-app-entry) | Getting in | 11 | 3 | 5 | 3 |
 | [Recover a forgotten password](#recover-password) | Getting in | 12 | 0 | 9 | 3 |
-| [Join a Church from an invitation link](#redeem-church-invitation) | Getting in | 26 | 5 | 9 | 12 |
+| [Join a Church from an invitation link](#redeem-church-invitation) | Getting in | 26 | 5 | 8 | 13 |
 | [Review and accept a Church invitation while signed in](#review-church-invitation) | Getting in | 16 | 2 | 6 | 8 |
 | [Choose a Church in the Church lobby](#select-church) | Getting in | 8 | 1 | 3 | 4 |
 | [Sign in](#sign-in) | Getting in | 13 | 3 | 9 | 1 |
 | [Sign out](#sign-out) | Getting in | 5 | 0 | 4 | 1 |
 | [Switch the Active Church](#switch-church) | Getting in | 16 | 1 | 8 | 7 |
-| [Move my Volunteer profile to another Church](#volunteer-transfer) | Getting in | 16 | 2 | 10 | 4 |
+| [Move my Volunteer profile to another Church](#volunteer-transfer) | Getting in | 16 | 2 | 9 | 5 |
 | [Find my way around the app](#app-navigation) | The app as a whole | 13 | 0 | 12 | 1 |
 | [Keep using the app when the connection or the server fails](#app-shell-resilience) | The app as a whole | 12 | 6 | 0 | 6 |
 | [Keep the Church's addresses](#church-addresses) | The Church | 27 | 0 | 21 | 6 |
@@ -99,9 +99,9 @@ works, or comment on the ticket with what is missing or wrong (quote the id).
 | [Resolve a Swap request](#resolve-swap-request) | Schedules (leaders) | 32 | 5 | 18 | 9 |
 | [Send Schedule updates after publishing](#send-schedule-updates) | Schedules (leaders) | 13 | 4 | 6 | 3 |
 | [Answer my availability](#answer-availability) | Serving (everyone, day to day) | 32 | 3 | 24 | 5 |
-| [See my Home](#home) | Serving (everyone, day to day) | 37 | 0 | 31 | 6 |
-| [See my schedule](#my-schedule) | Serving (everyone, day to day) | 34 | 8 | 18 | 8 |
-| [Read my notifications](#notifications) | Serving (everyone, day to day) | 29 | 9 | 16 | 4 |
+| [See my Home](#home) | Serving (everyone, day to day) | 37 | 0 | 26 | 11 |
+| [See my schedule](#my-schedule) | Serving (everyone, day to day) | 34 | 8 | 17 | 9 |
+| [Read my notifications](#notifications) | Serving (everyone, day to day) | 29 | 9 | 15 | 5 |
 | [Ask for a swap](#request-swap) | Serving (everyone, day to day) | 30 | 7 | 16 | 7 |
 
 ## Getting in
@@ -131,7 +131,7 @@ Screens: `/app/invitations/ministry/$invitationId`
   - If it is waiting for you (Church, Church access, then per Ministry its access, Roles, who invited and when it expires):
     - If you tap "Aceitar":
       - If it is an invitation to a Ministry of a Church you already belong to, and it works → You join the Ministry and land on Home with the message "Você entrou em {Ministério}".
-        <br>`ministry-invitation.accept.ministry-only` · needs a harness journey
+        <br>`ministry-invitation.accept.ministry-only` · not compared: a Ministry-only invitation cannot be minted (paired-only, ADR-0019); seed has none
       - If it is a whole offer (Church and Ministries), and it works → You join the Church and every listed Ministry in one go and land on that Church's Home, now your Active Church, with "Você entrou em {Ministério}".
         <br>`ministry-invitation.accept.whole-offer` · needs a harness journey
       - If the offer changed after you opened the page (for example the Church access was raised) → Nothing is granted; "Este convite mudou" shows above the refreshed offer, and "Aceitar" then accepts the new offer and lands you on that Church's Home.
@@ -151,7 +151,7 @@ Screens: `/app/invitations/ministry/$invitationId`
         <br>`ministry-invitation.decline.cancel` · needs a harness journey
       - If you confirm "Sim, recusar" and you belong to a Church → You land on Home with "Convite recusado". For a whole offer the Church invitation is declined too; for a single Ministry your Church access stays as it is.
         <br>`ministry-invitation.decline.to-home` · needs a harness journey
-      - If you confirm "Sim, recusar" and you belong to no Church _(Signed in, no Church)_ → The whole offer is declined and you land on "Sem acesso à Igreja".
+      - If you confirm "Sim, recusar" and you belong to no Church _(Signed in, no Church)_ → The whole offer is declined; the invitation shows "Convite recusado" with only "Sair", as there is no Church home to go to.
         <br>`ministry-invitation.decline.no-church` · needs a harness journey
       - If the invitation turns out to be for another login → "Este convite foi enviado para outro login" shows on the review; nothing is declined.
         <br>`ministry-invitation.decline.wrong-login` · not compared: race: the login changes while the page is open
@@ -163,7 +163,7 @@ Screens: `/app/invitations/ministry/$invitationId`
 **To confirm:**
 
 - ministry-invitation.accept.ministry-only: after a single-Ministry acceptance the app goes to Home without choosing the Church, so a person in several Churches whose Active Church is a different one lands on that other Church's Home with "Você entrou em {Ministério}". Owner to confirm.
-- ministry-invitation.decline.no-church: the "Convite recusado" message is lost because the person has no Church Home to land on. Owner to confirm.
+- ministry-invitation.decline.no-church: the lost "Convite recusado" message was fixed by #1575; the decline now ends on the invitation with only "Sair".
 - Accepting can also report "sent to another login"; the review then shows the generic "Este convite não está disponível" text, merged into ministry-invitation.accept.unavailable.
 - Verification pass: added open-failed, accept.request-failed and decline.request-failed; changed throttled (title "Tentativas demais"), unavailable ("Voltar") and the branch texts of unavailable and wrong-login (a cancelled or declined invitation sent to another login shows wrong-login; seen on a render). Nothing removed.
 - Possible bug: when the accept or the decline request itself fails (server error, no answer) the page shows no message. Possible bug: a dead invitation addressed to another login asks the person to sign in with that login (same as review-church-invitation).
@@ -196,11 +196,11 @@ Screens: `/`, `/app`, `/app/no-access`, `/login`
     <br>`open-app-entry.signed-in.no-church` · needs a harness journey
   - If your access to the Church you were in was removed since your last visit:
     - If you belong to no other Church → You land on "Sem acesso à Igreja" saying "Você não tem mais acesso a {Igreja}. Seu acesso à Igreja foi removido."
-      <br>`open-app-entry.removed.no-other` · needs a harness journey
+      <br>`open-app-entry.removed.no-other` · not compared: no screen or API removes a Church Membership; only a database write builds it
     - If you belong to exactly one other Church → You land on Home of your other Church, which becomes active, with the same "Você não tem mais acesso a {Igreja}" notice on top.
-      <br>`open-app-entry.removed.one-other` · needs a harness journey
+      <br>`open-app-entry.removed.one-other` · not compared: no screen or API removes a Church Membership; only a database write builds it
     - If you belong to two or more other Churches → You land in the Church lobby with the "Você não tem mais acesso a {Igreja}" notice above the list.
-      <br>`open-app-entry.removed.several-others` · needs a harness journey
+      <br>`open-app-entry.removed.several-others` · not compared: no API removes a Church Membership and the seed has two Churches only
   - If you open an app address that does not exist → You see "Esta página não existe" with "Ir para o início".
     <br>`open-app-entry.signed-in.unknown-page` · needs a harness journey
 
@@ -316,7 +316,7 @@ Screens: `/invitations/church/$invitationId`
       - If something failed for a moment → "Algo deu errado" shows with "Tente novamente"; nothing was created, so sending again is safe.
         <br>`redeem-church-invitation.join.retryable` · not compared: transient failure: joining fails for a moment ("Algo deu errado")
       - If you join and the invitation is for the Church only as "Membro" → Your login is created, you become a Church Member and land on Home with that Church active.
-        <br>`redeem-church-invitation.join.member` · needs a harness journey
+        <br>`redeem-church-invitation.join.member` · not compared: no API mints a Church-only Membro invitation and the seed has no pending one
       - If you join and the invitation is for the Church only as "Administrador" (for example the first ChurchAdmin of a newly set-up Church, from the printed link) → Your login is created, you become a ChurchAdmin and land on Home with that Church active, as its only Church.
         <br>`redeem-church-invitation.join.admin` · checked by E2E: `tests/identity/first-admin-onboarding.spec.ts` › “J0→J1 — the first ChurchAdmin joins a provisioned Church › opens the printed link, verifies a code, joins and lands on Home with the Church active”
       - If you join and the invitation also brings Ministries → Your login is created, you become a Church Member and a Volunteer (or leader) of each Ministry with the offered Roles, and land on Home with that Church active.
@@ -575,7 +575,7 @@ Screens: `/app/invitations/ministry/$invitationId`
         - If the invitation is for another login → "Este convite pertence a outra conta." shows; nothing moves.
           <br>`volunteer-transfer.confirm.wrong-login` · needs a harness journey
         - If you are no longer a Volunteer anywhere else → "Não há nada para transferir." shows; nothing moves.
-          <br>`volunteer-transfer.confirm.nothing-to-move` · needs a harness journey
+          <br>`volunteer-transfer.confirm.nothing-to-move` · not compared: a Volunteer profile ends only inside the 10 s undo of its add; too short to drive
         - If the invitation stopped working meanwhile → "Este convite não está mais disponível." shows; nothing moves.
           <br>`volunteer-transfer.confirm.unavailable` · not compared: race: the invitation stops working while the form is open
         - If the request itself fails (server error, no answer or too many requests) → Nothing is shown: the button stops spinning and can be pressed again, with no message; nothing moves.
@@ -1942,13 +1942,13 @@ Screens: `/app/ministries/$ministryId/event-groups`
         <br>`event-groups.cleared` · needs a harness journey
       - If you choose “Continuar editando” → Nothing is saved; your edits stay.
         <br>`event-groups.clear-cancelled` · needs a harness journey
-    - If you delete every group and save while still on “Separar em grupos” → The groups are removed without the confirmation, “Grupos salvos.” shows and the export becomes one list by date; but the tab still counts as unsaved, so leaving it asks “Sair sem salvar?”.
+    - If you delete every group and save while still on “Separar em grupos” → “Juntar tudo numa lista só?” asks first; “Apagar grupos e salvar” removes the groups, “Grupos salvos.” shows, the export becomes one list by date and leaving the tab asks nothing (#1607).
       <br>`event-groups.emptied` · needs a harness journey
   - If A group's name is left empty and you save → “Dê um nome a cada grupo.” shows and nothing is saved.
     <br>`event-groups.name-required` · needs a harness journey
   - If saving fails → “Não foi possível salvar os grupos. Tente novamente.” shows; your edits stay.
     <br>`event-groups.save-failed` · not compared: transient failure: saving fails
-  - If groups were saved with template T, T was deleted on Modelos de evento, and you come back to this tab within a few minutes → The form opens from the cached groups with T in its group; the refresh then drops T's name, so the group shows a nameless entry and the tab counts as unsaved. “Salvar grupos” fails every time with “Não foi possível salvar os grupos. Tente novamente.” until you remove the entry or reload.
+  - If groups were saved with template T, T was deleted on Modelos de evento, and you come back to this tab within a few minutes → The refresh drops T, so its group shows “Nenhum modelo neste grupo ainda.” and nothing counts as unsaved (#1607).
     <br>`event-groups.stale-after-template-delete` · needs a harness journey
   - If you try to leave with unsaved changes (another tab, the back link, or browser Back):
     - If you choose “Continuar editando” → You stay with your edits.
@@ -1961,10 +1961,10 @@ Screens: `/app/ministries/$ministryId/event-groups`
 **To confirm:**
 
 - Deleting every group while on “Separar em grupos” clears the saved groups without the “Juntar tudo numa lista só?” confirmation; confirm whether that is intended.
-- Bug (confirmed 2026-12-11): after saving with every group deleted on “Separar em grupos”, the tab stays “unsaved” and leaving asks “Sair sem salvar?” for changes already saved (event-groups.emptied).
+- Fixed by #1607 on the modules baseline. Bug (confirmed 2026-12-11): after saving with every group deleted on “Separar em grupos”, the tab stays “unsaved” and leaving asks “Sair sem salvar?” for changes already saved (event-groups.emptied).
 - Deep check: changed emptied (the false leave prompt) and load-failed (no retry in the panel; the generic toast has one). Checked against the server: the save replaces the whole list, the last save wins, a template sits in one group only (422) and a template of another Church is 404; deleting an Event template removes it from its group. A group with no template can be saved. The back link appears for any cycleId in the address, without checking the Cycle exists.
 - Closing or reloading the browser tab with unsaved changes shows the browser's own leave warning.
-- Bug (confirmed 2026-12-11): the tab seeds its form once from the cached groups, so after a grouped template is deleted it shows a nameless entry, a false unsaved state and a save that always fails (event-groups.stale-after-template-delete).
+- Fixed by #1607 on the modules baseline. Bug (confirmed 2026-12-11): the tab seeds its form once from the cached groups, so after a grouped template is deleted it shows a nameless entry, a false unsaved state and a save that always fails (event-groups.stale-after-template-delete).
 - Bug (confirmed 2026-12-11): a failed groups read shows its error twice, in the panel and as the generic toast (event-groups.load-failed).
 
 <a id="ministry-members"></a>
@@ -3977,7 +3977,7 @@ Screens: `/app`, `/app/dashboard`
         <br>`home.serving.agenda-empty` · needs a harness journey
     - If your availability requests:
       - If one is past its Deadline and unanswered → An "Agora" card says "O prazo da sua disponibilidade para <Ministry> · <Cycle> passou, mas ainda dá para responder." with its Shift and day counts and "Responder"; any other unanswered requests are listed under "Disponibilidade para responder".
-        <br>`home.serving.check-overdue` · needs a harness journey
+        <br>`home.serving.check-overdue` · not compared: needs a past Deadline: since #1608 the API refuses one, the seed has none and a journey cannot let a day pass
       - If some are unanswered, none overdue → The "Agora" card asks "Responda sua disponibilidade para <Ministry> · <Cycle>." for the one with the nearest Deadline, with a countdown and "Responder"; the others are listed with their Deadlines.
         <br>`home.serving.check-pending` · needs a harness journey
       - If none is unanswered → "Nenhum pedido aberto · Quando um ministério pedir sua disponibilidade, o pedido aparece aqui."
@@ -4006,7 +4006,7 @@ Screens: `/app`, `/app/dashboard`
     - If the first thing waiting is people who have not answered availability → The "Agora" card says "N pessoa(s) ainda não respondeu a disponibilidade de <Cycle>." with "Ver escalas".
       <br>`home.leader.priority-unanswered` · needs a harness journey
     - If your own overdue availability comes first → The "Agora" card sits in "Servindo"; "Liderança" shows only its list, without a card.
-      <br>`home.leader.priority-own-overdue` · needs a harness journey
+      <br>`home.leader.priority-own-overdue` · not compared: needs a past Deadline: since #1608 the API refuses one, the seed has none and a journey cannot let a day pass
     - If no Schedule needs you → The attention list says "Nada precisa de você agora."
       <br>`home.leader.calm` · needs a harness journey
   - If you are a ChurchAdmin _(Church Owner, Church admin)_:
@@ -4021,15 +4021,15 @@ Screens: `/app`, `/app/dashboard`
     - If the first thing waiting is people without a Ministry → The "Agora" card in "Igreja" says "N pessoa(s) ainda está sem ministério." with "Ver pessoas".
       <br>`home.admin.priority-people` · needs a harness journey
     - If nothing is waiting and you do not serve _(Church admin)_ → An "Agora · Tudo em dia." line at the top.
-      <br>`home.admin.calm` · needs a harness journey
+      <br>`home.admin.calm` · not compared: the non-serving admin counts as without a Ministry herself, so people always wait
   - If you arrive on Home carrying a message:
-    - If A link pointed to a Church you cannot open → A notice "Este link não está disponível para sua conta. Você continua na sua igreja atual." It shows again on every reload or back while the address keeps that message.
+    - If A link pointed to a Church you cannot open → A notice "Este link não está disponível para sua conta. Você continua na sua igreja atual." It shows once: a reload or back does not bring it again.
       <br>`home.arrival.access-denied` · needs a harness journey
-    - If you were just removed from a Church and another one was selected → A notice names the Church you were removed from; it shows again on every reload or back while the address keeps that message.
-      <br>`home.arrival.removed` · needs a harness journey
-    - If you joined the Church but the Ministry invitation could not be applied → A notice says you joined the Church but not that Ministry; it shows again on every reload or back while the address keeps that message.
-      <br>`home.arrival.church-only` · needs a harness journey
-    - If you just accepted or declined a Ministry invitation → A message confirms you joined the Ministry, or says "Convite recusado"; the joined message shows again on every reload while the address keeps it.
+    - If you were just removed from a Church and another one was selected → A notice names the Church you were removed from, once; a reload does not bring it again.
+      <br>`home.arrival.removed` · not compared: no screen or API removes a Church Membership, and since #1604 the address cannot carry the notice
+    - If you joined the Church but the Ministry invitation could not be applied → A notice says you joined the Church but not that Ministry, once; a reload does not bring it again.
+      <br>`home.arrival.church-only` · not compared: the failed Ministry part cannot be built for a new login, and since #1604 the address cannot carry the notice
+    - If you just accepted or declined a Ministry invitation → A toast confirms you joined the Ministry, or says "Convite recusado", once; a reload does not bring it again.
       <br>`home.arrival.invitation-result` · needs a harness journey
 
 **To confirm:**
@@ -4101,7 +4101,7 @@ Screens: `/app/my-schedule`, `/app/my-schedule/$assignmentId`, `/app/my-schedule
     - If the Shift is still ahead → The Event title, "Você serve como <Role> no setor <Sector>…", when it is with the countdown, the Ministry leader, "Quem está servindo" with every Role's people and open places, a "Ver escala completa" link, and "Pedir troca" (see Request a swap).
       <br>`my-schedule.shift.upcoming` · checked by E2E: `tests/scheduling/j9-swap-request.spec.ts` › “J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window”
     - If the Shift is happening now → The page says "acontecendo agora" and offers no "Pedir troca".
-      <br>`my-schedule.shift.running` · needs a harness journey
+      <br>`my-schedule.shift.running` · not compared: no Cycle covers the run day; a Shift running now needs a new Cycle sent and published at the clock time
     - If the Shift already ended (opened from an old link) → "Você serviu como…", "já aconteceu", the roster headed "Quem serviu", and no "Pedir troca".
       <br>`my-schedule.shift.past` · needs a harness journey
     - If you took this Shift over through a Swap request → A "Você entrou no lugar de alguém que pediu troca" note with "Quem organizou: <leader>" and the leader's message; it never names who asked or why.
@@ -4186,7 +4186,7 @@ Screens: `/app/notifications`
         - If you were added to or removed from a Ministry, or your leader level changed → It is marked read and Home opens.
           <br>`notifications.open.ministry` · checked by E2E: `tests/people/people-journey.spec.ts` › “J2 — maintain People after joining › the admin adds a Church Member from the Membros tab, and they see it in the bell”
         - If it is a kind this app version does not know → It is marked read, the Notifications page opens, and a message says "Esse item não está mais disponível, então mostramos as suas notificações."
-          <br>`notifications.open.unknown` · needs a harness journey
+          <br>`notifications.open.unknown` · not compared: every kind the server sends is known to the app; only a database write makes another
         - If where it points is gone (request withdrawn, Shift removed) → It is marked read and the destination shows its own not-found message (for example "Não encontramos o que você pediu." or "Turno não encontrado").
           <br>`notifications.open.target-gone` · needs a harness journey
   - If you open the Notifications page:

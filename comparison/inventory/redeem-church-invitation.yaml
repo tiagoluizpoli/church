@@ -188,7 +188,8 @@ tree:
                   outcome: >-
                     Your login is created, you become a Church Member and land on Home with that
                     Church active.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'no API mints a Church-only Membro invitation and the seed has no pending one'
               - when: You join and the invitation is for the Church only as "Administrador" (for example the first ChurchAdmin of a newly set-up Church, from the printed link)
                 leaf:
                   id: redeem-church-invitation.join.admin

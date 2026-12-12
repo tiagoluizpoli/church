@@ -15,8 +15,14 @@ import {
   newSideContext,
   signIn,
 } from '@/capture';
-import { databaseUrl, LOCAL_SERVER_URL } from '@/databases';
-import { type Journey, loadJourney, type StepContext } from '@/journey';
+import { comparisonServerUrl, databaseUrl } from '@/databases';
+import {
+  type ApiInit,
+  type ApiRequest,
+  type Journey,
+  loadJourney,
+  type StepContext,
+} from '@/journey';
 import { claimSlot, ensureBrowser, poolDir, warmServer } from '@/pool';
 import { screensPersonas, seedPassword } from '@/screens-personas';
 import { renderDay, type SideInfo } from '@/side';
@@ -226,7 +232,7 @@ async function signInPersona(input: {
 async function activeChurchId(input: { side: JourneySide; slug: string }) {
   const sql = new SQL({
     url: databaseUrl({
-      serverUrl: LOCAL_SERVER_URL,
+      serverUrl: comparisonServerUrl(),
       database: input.side.database,
     }),
     max: 1,
@@ -271,24 +277,75 @@ async function openJourneySide(input: {
 
 function stepContext(side: JourneySide, sideName: Side): StepContext {
   const page = side.page as Page;
+  const context = side.context as BrowserContext;
   return {
     page,
     side: sideName,
     open: async (appPath) => {
       await page.goto(`${side.info.baseUrl}${appPath}`, { waitUntil: 'load' });
     },
-    signIn: (persona) =>
-      signInPersona({ context: side.context as BrowserContext, side, persona }),
-    api: (apiPath, init = {}) =>
-      (side.context as BrowserContext).request.fetch(
-        `${side.journeyOrigin}${apiPath}`,
-        {
-          method: init.method ?? 'GET',
-          data: init.data,
-          headers: { Origin: side.info.baseUrl },
-        },
-      ),
+    signIn: (persona) => signInPersona({ context, side, persona }),
+    apiUrl: (apiPath) => `${side.journeyOrigin}${apiPath}`,
+    api: ((request: ApiRequest | string, init: ApiInit = {}) =>
+      typeof request === 'string'
+        ? context.request.fetch(`${side.journeyOrigin}${request}`, {
+            method: init.method ?? 'GET',
+            data: init.data,
+            headers: { Origin: side.info.baseUrl },
+          })
+        : callApi({
+            context,
+            origin: side.journeyOrigin,
+            baseUrl: side.info.baseUrl,
+            ...request,
+          })) as StepContext['api'],
+    query: (text, values = []) => queryJourneyDatabase(side, text, values),
   };
+}
+
+/** An API call with the page's cookies, straight to the journey's server. */
+export async function callApi(input: {
+  context: BrowserContext;
+  origin: string;
+  baseUrl: string;
+  method: string;
+  path: string;
+  body?: unknown;
+}): Promise<Record<string, unknown>> {
+  const response = await input.context.request.fetch(
+    `${input.origin}${input.path}`,
+    {
+      method: input.method,
+      headers: { Origin: input.baseUrl },
+      ...(input.body === undefined ? {} : { data: input.body }),
+    },
+  );
+  const text = await response.text();
+  if (!response.ok()) {
+    throw new Error(
+      `${input.method} ${input.path}: ${response.status()} ${text.slice(0, 300)}`,
+    );
+  }
+  return text ? JSON.parse(text) : {};
+}
+
+async function queryJourneyDatabase(
+  side: JourneySide,
+  text: string,
+  values: unknown[],
+): Promise<Record<string, unknown>[]> {
+  const sql = new SQL({
+    url: databaseUrl({
+      serverUrl: comparisonServerUrl(),
+      database: side.database,
+    }),
+    max: 1,
+  });
+  try {
+    return await sql.unsafe(text, values);
+  } finally {
+    await sql.close();
+  }
 }
 
 interface RunStepsInput {

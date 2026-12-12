@@ -42,6 +42,12 @@ export const MASKS: string[] = [
   'iframe[src^="https://www.google.com/maps/embed/"]',
   // The address dialog's Google map: tiles, or Google's own error for the side's origin.
   '[role="application"][aria-label="Mapa com pino arrastável"]',
+  // A resend countdown ticks every second ("Reenviar em 58s"): a journey
+  // captures it at a different second on each side, and its width changes
+  // with the digits, so the row that holds it is masked.
+  ':has(> button:has-text("Reenviar em"))',
+  // A typed verification code is random: each side's server sends its own.
+  'input[autocomplete="one-time-code"]',
 ];
 
 /** Playwright's own per-pixel colour tolerance; anti-aliased pixels are ignored. */

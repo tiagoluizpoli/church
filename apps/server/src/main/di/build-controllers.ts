@@ -251,6 +251,7 @@ export function buildControllers({
     new MinistryInvitationRedemptionController({
       redemptionManager,
       sessionGateway,
+      config,
     }),
     new VolunteerTransferController({
       volunteerTransferManager,

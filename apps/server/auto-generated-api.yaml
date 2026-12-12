@@ -30995,6 +30995,23 @@ paths:
                       - error
                       - message
                     additionalProperties: {}
+        "429":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - RATE_LIMITED
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
         "503":
           description: Default Response
           content:
@@ -31462,6 +31479,23 @@ paths:
                       - error
                       - message
                     additionalProperties: {}
+        "429":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - RATE_LIMITED
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
         "503":
           description: Default Response
           content:
@@ -31613,6 +31647,23 @@ paths:
                       - error
                       - message
                     additionalProperties: {}
+        "429":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - RATE_LIMITED
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
         "503":
           description: Default Response
           content:

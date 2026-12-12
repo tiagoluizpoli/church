@@ -616,6 +616,61 @@ describe('POST /redemption/ministry/:invitationId/accept', () => {
   });
 });
 
+describe('signed-in invitation actions', () => {
+  const PAYLOAD = {
+    idempotencyKey: '55555555-5555-4555-8555-555555555555',
+    reviewToken: 'reviewed-token',
+  };
+  const actAs = (userId: string, path: string) => {
+    mockGetSession.mockResolvedValueOnce({
+      user: { id: userId },
+      session: { activeOrganizationId: null },
+    } as never);
+    return app.inject({
+      method: 'POST',
+      url: `/api/v1/redemption/${path}`,
+      headers: { cookie: AUTH_COOKIE },
+      payload: PAYLOAD,
+    });
+  };
+
+  it.each([
+    'church/11111111-1111-4111-8111-111111111111/accept',
+    'ministry/11111111-1111-4111-8111-111111111111/accept',
+    'ministry/11111111-1111-4111-8111-111111111111/decline',
+  ])('limits POST %s per account and action, never across accounts', async (path) => {
+    vi.mocked(redemptionManager.acceptChurchInvitation).mockResolvedValue({
+      kind: 'already-accepted',
+      churchId: ChurchId.from(CHURCH_ID),
+    } as never);
+    vi.mocked(redemptionManager.acceptExistingMember).mockResolvedValue({
+      kind: 'already-accepted',
+      churchId: ChurchId.from(CHURCH_ID),
+    });
+    vi.mocked(redemptionManager.declineInvitation).mockResolvedValue({
+      kind: 'declined',
+    });
+    const spender = `usr_spender_${path}`;
+    const otherAction = path.endsWith('accept')
+      ? 'ministry/11111111-1111-4111-8111-111111111111/decline'
+      : 'church/11111111-1111-4111-8111-111111111111/accept';
+
+    const { maxRequests } = appConfig.redemptionRateLimit.perPerson;
+    for (let attempt = 0; attempt < maxRequests; attempt += 1) {
+      expect((await actAs(spender, path)).statusCode).toBe(200);
+    }
+    const refused = await actAs(spender, path);
+
+    expect(refused.statusCode).toBe(429);
+    expect(refused.json()).toEqual({
+      error: 'RATE_LIMITED',
+      message: 'Muitas tentativas. Tente novamente em instantes.',
+    });
+    expect((await actAs(`usr_other_${path}`, path)).statusCode).toBe(200);
+    expect((await actAs(spender, otherAction)).statusCode).toBe(200);
+  });
+});
+
 describe('decline endpoints', () => {
   it('POST /redemption/ministry/:invitationId/decline returns 401 without a session', async () => {
     mockGetSession.mockResolvedValueOnce(null as never);

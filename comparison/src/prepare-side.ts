@@ -149,6 +149,20 @@ interface SeedInput {
 }
 
 /**
+ * Marks ended Cycles ended, as a server's elapsed-Cycle poller does when it
+ * starts (`resolveElapsedInTimeZone`). A warm journey server resets its
+ * database from the template and would mark them only on its next 60 s tick,
+ * at a different moment on each side; the template starts resolved instead.
+ */
+async function resolveElapsedCycles(sql: SQL) {
+  await sql`
+    update cycle set state = 'past', updated_at = now()
+    from church
+    where church.id = cycle.church_id and cycle.state <> 'past'
+      and cycle.end_date < (now() at time zone church.timezone)::date`;
+}
+
+/**
  * The run's template is seeded once per machine, on its own Postgres; the
  * screens copy is made once from it and shared, since the lane only reads.
  */
@@ -195,6 +209,7 @@ async function ensureScreensDatabase({
       if (added.length > 0) {
         console.log(`prepare-side ${side}: inserted ${added.join(', ')}`);
       }
+      await resolveElapsedCycles(seeded);
     } finally {
       await seeded.close();
     }

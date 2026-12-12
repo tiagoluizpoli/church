@@ -1,24 +1,18 @@
-import {
-  fillSchedule,
-  publishSchedule,
-  removeFirstAssignment,
-} from '../_lib/schedules';
-import { waitForOutbox } from '../_lib/scheduling';
-import { exportDialog, openBoard, openExport } from './_export';
+import { removeFirstAssignment } from '../_lib/schedules';
+import { exportDialog, KIDS_JANUARY, openBoard, openExport } from './_export';
 import { act, defineJourney } from '@/journey';
 
-const SCHEDULE = { ministry: 'Estacionamento', cycle: 'Fevereiro 2027' };
-
-/** Leaf `export-schedule.published.unsent-changes`: someone taken off after publishing, not told yet. */
+/**
+ * Leaf `export-schedule.published.unsent-changes`: someone taken off the
+ * seed's published Kids Schedule, not told yet. The seed's Assignments, not
+ * a fresh fill: the board orders people by Assignment id, random when new.
+ */
 export default defineJourney({
-  persona: 'church-owner',
+  persona: 'leader',
   steps: [
-    act('publish, then take one person off', async (context) => {
-      await fillSchedule(context, SCHEDULE);
-      await publishSchedule(context, SCHEDULE);
-      await waitForOutbox(context);
-      await removeFirstAssignment(context, SCHEDULE);
-      await openBoard(context, SCHEDULE);
+    act('take one person off', async (context) => {
+      await removeFirstAssignment(context, KIDS_JANUARY);
+      await openBoard(context);
     }),
     act('press Exportar', async ({ page }) => {
       await openExport(page);

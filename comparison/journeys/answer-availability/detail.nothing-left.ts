@@ -10,13 +10,14 @@ import { openCheck, openFold } from './_setup';
 import { act, defineJourney } from '@/journey';
 import { renderDay } from '@/side';
 
-const CYCLE = 'Últimas semanas';
+const CYCLE = 'Começo do mês';
 
 /**
- * Leaf `answer-availability.detail.nothing-left`: a Cycle from two weeks ago
- * to today, whose Events still ahead are cancelled and hidden, so every Shift
- * Intercessão asks Rafael about has ended while the Cycle has not. Two weeks
- * always hold a weekly gathering, whatever the day of the month.
+ * Leaf `answer-availability.detail.nothing-left`: a Cycle from the 1st of
+ * this month to today, whose Events still ahead are cancelled and hidden, so
+ * every Shift Intercessão asks Rafael about has ended while the Cycle has not.
+ * shortcut: needs a gathering between the 1st and yesterday, so it throws on
+ * the first days of a month; run with --anchor past them if that bites.
  */
 export default defineJourney({
   persona: 'volunteer',
@@ -29,7 +30,7 @@ export default defineJourney({
         path: '/api/v1/admin/cycles',
         body: {
           name: CYCLE,
-          startDate: addCalendarDays({ day: today, days: -13 }),
+          startDate: `${today.slice(0, 8)}01`,
           endDate: today,
         },
       });
@@ -59,7 +60,9 @@ export default defineJourney({
         [cycleId],
       );
       if (!gone[0]?.n)
-        throw new Error(`no gathering in the two weeks before ${today}`);
+        throw new Error(
+          `no gathering between the 1st and ${addCalendarDays({ day: today, days: -1 })}`,
+        );
       await askAvailability(context, { ministry: 'Intercessão', cycle: CYCLE });
       await addToMinistry(context, {
         email: personaEmail('volunteer'),

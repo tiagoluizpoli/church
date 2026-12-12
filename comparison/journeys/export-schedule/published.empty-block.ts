@@ -1,30 +1,29 @@
-import { fillSchedule, publishSchedule } from '../_lib/schedules';
+import { publishSchedule } from '../_lib/schedules';
 import { waitForOutbox } from '../_lib/scheduling';
 import {
   choose,
   chooseLayout,
   emptyFirstShift,
+  KIDS_JANUARY,
   openBoard,
   openExport,
 } from './_export';
 import { act, defineJourney } from '@/journey';
 
-const SCHEDULE = { ministry: 'Estacionamento', cycle: 'Fevereiro 2027' };
-
 /**
- * Leaf `export-schedule.published.empty-block`: Estacionamento publishes
- * Fevereiro 2027 with nobody on its earliest Shift; the block is a strip in
- * the images and missing in Excel.
+ * Leaf `export-schedule.published.empty-block`: Kids publishes Janeiro 2027
+ * again with nobody on its earliest Shift; the block is a strip in the
+ * images and missing in Excel. The seed's Assignments, not a fresh fill: the
+ * board orders people by Assignment id, random when new.
  */
 export default defineJourney({
   persona: 'church-owner',
   steps: [
     act('publish with the earliest Shift empty', async (context) => {
-      await fillSchedule(context, SCHEDULE);
-      await emptyFirstShift(context, SCHEDULE);
-      await publishSchedule(context, SCHEDULE);
+      await emptyFirstShift(context, KIDS_JANUARY);
+      await publishSchedule(context, KIDS_JANUARY);
       await waitForOutbox(context);
-      await openBoard(context, SCHEDULE);
+      await openBoard(context);
     }),
     act('press Exportar', ({ page }) => openExport(page)),
     act('choose Cartões para celular', ({ page }) =>

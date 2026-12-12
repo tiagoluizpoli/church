@@ -116,10 +116,15 @@ export async function toastGone(page: Page, text: string | RegExp) {
     .waitFor({ state: 'detached', timeout: 30_000 });
 }
 
-/** Applies the automatic proposal to a Schedule: every addition it suggests. */
+/**
+ * Applies the automatic proposal to a Schedule: every addition it suggests,
+ * or with `onePerPlace` the first for each place. New Assignments get random
+ * ids, which order the people of a place on the board: one per place keeps
+ * that order fixed.
+ */
 export async function fillSchedule(
   context: StepContext,
-  input: { ministry: string; cycle: string },
+  input: { ministry: string; cycle: string; onePerPlace?: boolean },
 ) {
   const ministry = await ministryId(context, input.ministry);
   const path = `/api/v1/assign/cycles/${await cycleId(context, input.cycle)}/assignment-proposal`;
@@ -129,10 +134,18 @@ export async function fillSchedule(
   });
   const additions = (
     proposal.additions as { volunteerId: string; shiftRequirementId: string }[]
-  ).map(({ volunteerId, shiftRequirementId }) => ({
-    volunteerId,
-    shiftRequirementId,
-  }));
+  )
+    .filter(
+      (addition, index, all) =>
+        !input.onePerPlace ||
+        all.findIndex(
+          (other) => other.shiftRequirementId === addition.shiftRequirementId,
+        ) === index,
+    )
+    .map(({ volunteerId, shiftRequirementId }) => ({
+      volunteerId,
+      shiftRequirementId,
+    }));
   await context.api({
     method: 'POST',
     path: `${path}/apply?ministryId=${ministry}`,

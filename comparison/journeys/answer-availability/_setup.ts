@@ -45,6 +45,15 @@ export async function askRafael(
   await context.signIn('volunteer');
 }
 
+/**
+ * Moves this side's browser clock to tomorrow at noon (São Paulo). The API
+ * refuses a Deadline already past, so an overdue request is due today and
+ * the browser, which decides "Prazo passou", lives a day ahead.
+ */
+export async function liveTomorrow(page: Page) {
+  await page.clock.setSystemTime(`${dayFromToday(1)}T12:00:00-03:00`);
+}
+
 /** Waits until the Disponibilidade list (or its empty line) has loaded. */
 export async function listLoaded(page: Page) {
   await page
@@ -93,7 +102,7 @@ export async function switchOff(page: Page, count: number) {
   for (let index = 0; index < count; index += 1) {
     await shiftSwitch(page, index).click();
   }
-  await page.getByText('Alterações não salvas').first().waitFor();
+  await page.getByText(`Indisponível em ${count} de `).first().waitFor();
 }
 
 /** Presses the send button and waits for the list's thank-you line. */

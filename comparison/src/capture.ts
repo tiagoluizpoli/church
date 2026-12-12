@@ -46,6 +46,9 @@ export const MASKS: string[] = [
   ':has(> button:has-text("Reenviar em"))',
   // A typed verification code is random: each side's server sends its own.
   'input[autocomplete="one-time-code"]',
+  // The Schedule board's "Sincronizado há 10s" ticks with the clock and
+  // flips to "Atualizando…" on its 30s refetch.
+  '[data-testid="cycle-builder-synced-at"]',
 ];
 
 /** Playwright's own per-pixel colour tolerance; anti-aliased pixels are ignored. */
@@ -56,6 +59,7 @@ const MAX_HEIGHT = 16_000;
 const SETTLE_INTERVAL_MS = 400;
 const SETTLE_ATTEMPTS = 15;
 const NAVIGATION_TIMEOUT_MS = 60_000;
+const SCREENSHOT_TIMEOUT_MS = 60_000;
 
 type PngComparator = (
   actual: Buffer,
@@ -295,6 +299,9 @@ async function screenshot(page: Page, host: string): Promise<Buffer> {
     caret: 'hide',
     mask: MASKS.map((selector) => page.locator(selector)),
     maskColor: '#FF00FF',
+    // A Schedule board grows to ~15 000 px; one full-page shot outlasts the
+    // 15 s action timeout on a busy machine.
+    timeout: SCREENSHOT_TIMEOUT_MS,
   });
 }
 

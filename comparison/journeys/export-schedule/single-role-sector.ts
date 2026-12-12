@@ -12,7 +12,7 @@ export default defineJourney({
   persona: 'church-owner',
   steps: [
     act('fill Intercessão · Fevereiro 2027', async (context) => {
-      await fillSchedule(context, SCHEDULE);
+      await fillSchedule(context, { ...SCHEDULE, onePerPlace: true });
       await openBoard(context, SCHEDULE);
     }),
     act('press Exportar', ({ page }) => openExport(page)),

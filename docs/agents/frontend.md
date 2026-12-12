@@ -12,6 +12,10 @@ Load for frontend or UI work.
 - Select the applicable UI/design skill after identifying the task and targets.
 - The web has no DI: read `appConfig` by direct import from `@church/app-config`.
 - Gate parked UI at the mount point (do not render it), not with CSS.
+- Make ids with `randomId()` from `@/shared/utils/id`, never
+  `crypto.randomUUID`: it exists only in a secure context, so over plain HTTP
+  off `localhost` (a phone on the LAN) it is undefined and the page crashes.
+  `tooling/biome/no-random-uuid.grit` fails it in `apps/web/src` outside `id.ts`.
 - The entry CSS has about 40 bytes of headroom under its 30,000-byte gzip
   budget (`validate:bundle-budget`): styles one feature uses go in that route's
   own stylesheet, imported by the route component (precedent:

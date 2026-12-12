@@ -6,8 +6,7 @@ import type {
 /**
  * Cancels one stored-pending Ministry Invitation, then its still-pending
  * Church Invitation when no other stored-pending half (expired included)
- * still uses it — admin-upgraded parents too, unless `keepsAdminOffer` (a
- * leader's revoke). `false` when the target was no longer pending: nothing
+ * still uses it — admin-upgraded parents too, unless `revokedByLeader`. `false` when the target was no longer pending: nothing
  * changed.
  */
 export async function revokeMinistryHalf({
@@ -16,7 +15,7 @@ export async function revokeMinistryHalf({
   ministryInvitationId,
   churchInvitationId,
   revocation,
-  keepsAdminOffer = false,
+  revokedByLeader = false,
   tx,
 }: RevokeMinistryHalfInput): Promise<boolean> {
   // Parent first: serializes parallel sibling revokes and sibling mints.
@@ -30,7 +29,7 @@ export async function revokeMinistryHalf({
     tx,
   });
   if (!canceled || !churchInvitationId) return canceled;
-  if (keepsAdminOffer && parent?.churchAccessLevel === 'admin') return true;
+  if (revokedByLeader && parent?.churchAccessLevel === 'admin') return true;
   const remaining = await repo.lockPendingHalves({
     churchId,
     churchInvitationId,

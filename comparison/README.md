@@ -87,7 +87,10 @@ laptop in `zsh -lic`) and copies each unit's results back to
   `DATABASE_URL` pointed at the loopback copy), which becomes the run's template; the
   screens lane serves a copy (`CREATE DATABASE … TEMPLATE` refuses a template with open
   sessions) and each journey slot of the warm pool its own copy. Each machine drops the
-  run's databases when it ends, fails or is interrupted (`releaseScript`).
+  run's databases when it ends, fails or is interrupted (`releaseScript`). A machine
+  without `docker` falls back to the shared Postgres as before (`comparisonServerUrl`,
+  logged once), seeding the side worktree's own development database; `--sweep`
+  refuses there, since the shared server holds other machines' runs.
 
 ```sh
 bun comparison/src/databases.ts --prove  # one template copy on this machine's Postgres, then cleanup

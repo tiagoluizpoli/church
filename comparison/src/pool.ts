@@ -11,12 +11,12 @@ import path from 'node:path';
 import { chromium } from '@playwright/test';
 import { runPath, type Side } from '@/baseline';
 import {
+  comparisonServerUrl,
   copyDatabase,
   databaseName,
   databaseUrl,
   dropDatabase,
   dropRunDatabases,
-  LOCAL_SERVER_URL,
   withAdmin,
 } from '@/databases';
 import { startDetached, startServer, waitUntilAnswers } from '@/prepare-side';
@@ -111,7 +111,7 @@ async function resetDatabase(input: { template: string; name: string }) {
   for (let attempt = 1; ; attempt += 1) {
     try {
       await withAdmin({
-        serverUrl: LOCAL_SERVER_URL,
+        serverUrl: comparisonServerUrl(),
         run: async (sql) => {
           await dropDatabase({ sql, name: input.name });
           await copyDatabase({
@@ -169,7 +169,7 @@ export async function warmServer({ dir, slot, role, info }: WarmServerInput) {
     const pid = startServer({
       worktree: info.worktree,
       log: path.join(dir, `slot-${slot}-${role}-server.log`),
-      databaseUrl: databaseUrl({ serverUrl: LOCAL_SERVER_URL, database }),
+      databaseUrl: databaseUrl({ serverUrl: comparisonServerUrl(), database }),
       port,
       // Journeys read the mail the app sends (codes, reset links).
       captureEmail: true,
@@ -196,7 +196,7 @@ export async function releasePool({ run }: { run: string }) {
       }
     }
   }
-  return dropRunDatabases({ serverUrl: LOCAL_SERVER_URL, run });
+  return dropRunDatabases({ serverUrl: comparisonServerUrl(), run });
 }
 
 /** The pool browser's own process: serves until it is stopped. */

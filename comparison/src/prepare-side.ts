@@ -12,6 +12,7 @@ import { parseArgs } from 'node:util';
 import { SQL } from 'bun';
 import { BUILT_STAMP, type Side, sideWorktree } from '@/baseline';
 import {
+  comparisonServerIsLocal,
   copyDatabase,
   copySeededDatabase,
   databaseExists,
@@ -165,18 +166,25 @@ async function ensureScreensDatabase({
   const exists = (name: string) =>
     withAdmin({ serverUrl, run: (sql) => databaseExists({ sql, name }) });
   if (!(await exists(template))) {
-    await withAdmin({
-      serverUrl,
-      run: (sql) => ensureSeedSource({ sql, name: env.developmentDatabase }),
-    });
-    // Varlock never overrides it: the reseed fills the local copy, a loopback
-    // database its guard accepts, and the homelab's Postgres is left alone.
-    run(['bun', 'run', 'db:reseed:dev', '--', `--anchor=${anchor}`], worktree, {
-      DATABASE_URL: databaseUrl({
+    const reseed = ['bun', 'run', 'db:reseed:dev', '--', `--anchor=${anchor}`];
+    if (comparisonServerIsLocal()) {
+      await withAdmin({
         serverUrl,
-        database: env.developmentDatabase,
-      }),
-    });
+        run: (sql) => ensureSeedSource({ sql, name: env.developmentDatabase }),
+      });
+      // Varlock never overrides it: the reseed fills the local copy, a loopback
+      // database its guard accepts, and the homelab's Postgres is left alone.
+      run(reseed, worktree, {
+        DATABASE_URL: databaseUrl({
+          serverUrl,
+          database: env.developmentDatabase,
+        }),
+      });
+    } else {
+      // No Docker here: the worktree's own development database on the shared
+      // Postgres, as its env already points at.
+      run(reseed, worktree);
+    }
     await withAdmin({
       serverUrl,
       run: (sql) =>

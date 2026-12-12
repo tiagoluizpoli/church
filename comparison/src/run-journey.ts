@@ -15,7 +15,7 @@ import {
   newSideContext,
   signIn,
 } from '@/capture';
-import { databaseUrl, LOCAL_SERVER_URL } from '@/databases';
+import { comparisonServerUrl, databaseUrl } from '@/databases';
 import { type Journey, loadJourney, type StepContext } from '@/journey';
 import { claimSlot, ensureBrowser, poolDir, warmServer } from '@/pool';
 import { screensPersonas, seedPassword } from '@/screens-personas';
@@ -226,7 +226,7 @@ async function signInPersona(input: {
 async function activeChurchId(input: { side: JourneySide; slug: string }) {
   const sql = new SQL({
     url: databaseUrl({
-      serverUrl: LOCAL_SERVER_URL,
+      serverUrl: comparisonServerUrl(),
       database: input.side.database,
     }),
     max: 1,
@@ -322,7 +322,10 @@ async function queryJourneyDatabase(
   values: unknown[],
 ): Promise<Record<string, unknown>[]> {
   const sql = new SQL({
-    url: databaseUrl({ serverUrl: LOCAL_SERVER_URL, database: side.database }),
+    url: databaseUrl({
+      serverUrl: comparisonServerUrl(),
+      database: side.database,
+    }),
     max: 1,
   });
   try {

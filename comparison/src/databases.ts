@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { SQL } from 'bun';
 import type { Side } from '@/baseline';
 
@@ -72,14 +74,76 @@ export function localServerCommand() {
   ];
 }
 
+/** The homelab's shared Postgres, from the main checkout's `church-shared.env`. */
+export function sharedServerUrl(): string {
+  const common = Bun.spawnSync([
+    'git',
+    'rev-parse',
+    '--path-format=absolute',
+    '--git-common-dir',
+  ])
+    .stdout.toString()
+    .trim();
+  const env = readFileSync(path.join(common, 'church-shared.env'), 'utf8');
+  const url = env.match(/^CHURCH_SHARED_DATABASE_URL=(.+)$/m)?.[1]?.trim();
+  if (!url)
+    throw new Error(
+      'church-shared.env does not set CHURCH_SHARED_DATABASE_URL',
+    );
+  return url;
+}
+
+/**
+ * Where this machine keeps its comparison databases: its own throwaway
+ * Postgres when Docker can run one, else the shared Postgres as before the
+ * local server (until Docker is installed there).
+ */
+export function pickServerUrl(input: {
+  docker: boolean;
+  shared: () => string;
+}): { url: string; local: boolean } {
+  return input.docker
+    ? { url: LOCAL_SERVER_URL, local: true }
+    : { url: input.shared(), local: false };
+}
+
+let picked: { url: string; local: boolean } | undefined;
+
+function pickedServer() {
+  if (!picked) {
+    picked = pickServerUrl({
+      docker: Bun.which('docker') !== null,
+      shared: sharedServerUrl,
+    });
+    if (!picked.local) {
+      console.error(
+        'comparison: docker is not available here; using the shared Postgres',
+      );
+    }
+  }
+  return picked;
+}
+
+/** This machine's comparison Postgres URL; starts nothing (see ensureLocalServer). */
+export function comparisonServerUrl(): string {
+  return pickedServer().url;
+}
+
+/** True when the comparison databases live on this machine's own Postgres. */
+export function comparisonServerIsLocal(): boolean {
+  return pickedServer().local;
+}
+
 async function localAnswers() {
   return withAdmin({ serverUrl: LOCAL_SERVER_URL, run: (sql) => sql`select 1` })
     .then(() => true)
     .catch(() => false);
 }
 
-/** Starts this machine's comparison Postgres unless it already answers. */
+/** Starts this machine's comparison Postgres unless it already answers; without
+ * Docker, returns the shared Postgres instead. */
 export async function ensureLocalServer(): Promise<string> {
+  if (!comparisonServerIsLocal()) return comparisonServerUrl();
   if (await localAnswers()) return LOCAL_SERVER_URL;
   const started = Bun.spawnSync(localServerCommand(), { stderr: 'pipe' });
   const error = started.stderr.toString();
@@ -303,6 +367,10 @@ if (import.meta.main) {
       run: (sql) => listRunDatabases({ sql }),
     });
     console.log(`comparison databases left: ${left.length}`);
+  } else if (process.argv.includes('--sweep') && !comparisonServerIsLocal()) {
+    // The shared Postgres also holds other machines' runs.
+    console.error("--sweep only sweeps this machine's own Postgres");
+    process.exit(2);
   } else if (process.argv.includes('--sweep')) {
     // After a run that was killed before its cleanup could run.
     console.log(

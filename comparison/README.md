@@ -64,14 +64,16 @@ laptop in `zsh -lic`) and copies each unit's results back to
   built once at `modules-baseline` (`src/baseline.ts`: `baselineReadyScript` /
   `markBuiltScript`); only the branch side is built per run.
 - **Harness units take priority over worker gates.** While a run uses a machine it holds
-  `~/.local/state/church-comparison/harness.lock` there (`run=<id> since=<time>`), written
-  when the machine is prepared and removed when the run ends, fails or is interrupted
-  (`lockScript` / `releaseScript` in `src/distribute.ts`, which also stop the sides it
-  served). Before starting a worker gate (`validate`, `validate:affected`, e2e) on a
-  machine, check `test -e ~/.local/state/church-comparison/harness.lock` there and wait
-  while it exists. The gates themselves don't check it: that hook would change repo
-  tooling on `develop-modules`, which this prototype branch never touches. A lock whose
-  run has no `run.ts` left on the PC is stale and can be removed.
+  `~/.local/state/church-comparison/harness.lock` there (`run=<id> pid=<holder> since=<time>`),
+  created atomically (`ln`) when the machine is prepared and removed when the run ends,
+  fails or is interrupted (`lockScript` / `releaseScript` in `src/distribute.ts`, which
+  also stop the sides it served). The pid is the run's holder there (`startHolder`), a
+  shell that lives as long as `run.ts` (or its ssh client) reads it; a lock whose holder
+  fails `kill -0` is stale, and the next run replaces it. Before starting a worker gate
+  (`validate`, `validate:affected`, e2e) on a machine, check
+  `test -e ~/.local/state/church-comparison/harness.lock` there and wait while it exists.
+  The gates themselves don't check it: that hook would change repo tooling on
+  `develop-modules`, which this prototype branch never touches.
 - **One run at a time.** Runs share each machine's baseline worktree and
   `harness.lock`, so
   `run.ts` (also when `pr-run.ts` or `watch-pr.ts` starts it) takes

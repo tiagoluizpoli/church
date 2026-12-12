@@ -133,16 +133,77 @@ git -C ${clone} worktree prune 2>/dev/null || true`;
 }
 
 /**
- * Takes the machine's harness.lock, unless it names another run still alive
- * there (its sides, units or prepare run): then preparing fails and the queue
- * drops the machine, so a run never takes over (and sweeps) another's sides.
+ * Prints its own pid, then lives exactly as long as whatever reads its output:
+ * `run.ts` here, or over ssh its ssh client. Once that is gone, the next echo
+ * fails (a closed pipe or channel) and the loop ends, so a killed run leaves
+ * no live holder behind.
  */
-export function lockScript({ run }: { run: string }) {
-  return `held=$(sed -n 's/^run=\\([^ ]*\\) .*/\\1/p' ${HARNESS_LOCK} 2>/dev/null || true)
-if [ -n "$held" ] && [ "$held" != ${run} ] && pgrep -f -- "/runs/$held/|--run $held" >/dev/null; then
-  echo "busy: run $held uses this machine" >&2; exit 1
+export const HOLDER_SCRIPT = 'echo "holder=$$"; while echo; do sleep 5; done';
+
+export interface Holder {
+  pid: number;
+  stop: () => void;
+}
+
+/** Starts the run's holder on a machine; its pid goes in the harness.lock there. */
+export async function startHolder({
+  host,
+}: {
+  host: HostConfig;
+}): Promise<Holder> {
+  const child = Bun.spawn(hostCommand({ host, script: HOLDER_SCRIPT }), {
+    stdout: 'pipe',
+    stderr: 'ignore',
+  });
+  const reader = child.stdout.getReader();
+  const decoder = new TextDecoder();
+  let output = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) throw new HostOffline(`no holder started on ${host.name}`);
+    output += decoder.decode(value, { stream: true });
+    const pid = /^holder=(\d+)$/m.exec(output)?.[1];
+    if (pid) {
+      // Keep reading, so its echoes never fill the pipe.
+      void (async () => {
+        while (!(await reader.read()).done) {}
+      })().catch(() => {});
+      return { pid: Number(pid), stop: () => child.kill() };
+    }
+  }
+}
+
+/**
+ * Takes the machine's harness.lock (`run=<run> pid=<holder> since=<time>`)
+ * unless it names another run whose holder is alive (`kill -0`): then
+ * preparing fails and the queue drops the machine, so a run never takes over
+ * (and sweeps) another's sides. `ln` creates the lock atomically, so of two
+ * runs taking a free machine at once only one gets it; a lock whose holder is
+ * gone (or of the same run) is replaced under a `.takeover` directory, and
+ * only while it still reads as judged.
+ */
+export function lockScript({ run, holder }: { run: string; holder: number }) {
+  return `lock="$HOME/${HARNESS_LOCK}"; mkdir -p "$(dirname "$lock")"
+mine="$lock.$$"; echo "run=${run} pid=${holder} since=$(date -Iseconds)" > "$mine"
+if ! ln "$mine" "$lock" 2>/dev/null; then
+  seen=$(cat "$lock" 2>/dev/null || true)
+  held=$(printf '%s' "$seen" | sed -n 's/^run=\\([^ ]*\\) .*/\\1/p')
+  pid=$(printf '%s' "$seen" | sed -n 's/.* pid=\\([0-9][0-9]*\\).*/\\1/p')
+  if [ "$held" != ${run} ] && [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+    rm -f "$mine"; echo "busy: run $held uses this machine" >&2; exit 1
+  fi
+  find "$lock.takeover" -maxdepth 0 -mmin +1 -exec rmdir {} \\; 2>/dev/null || true
+  if ! mkdir "$lock.takeover" 2>/dev/null; then
+    rm -f "$mine"; echo "busy: another run is taking this machine" >&2; exit 1
+  fi
+  [ "$(cat "$lock" 2>/dev/null || true)" = "$seen" ] && rm -f "$lock"
+  took=0; ln "$mine" "$lock" 2>/dev/null || took=1
+  rmdir "$lock.takeover"
+  if [ "$took" != 0 ]; then
+    rm -f "$mine"; echo "busy: another run took this machine" >&2; exit 1
+  fi
 fi
-mkdir -p "$(dirname ${HARNESS_LOCK})" && echo "run=${run} since=$(date -Iseconds)" > ${HARNESS_LOCK}`;
+rm -f "$mine"`;
 }
 
 /** Ends the run's prepare and units still running here, stops the sides it
@@ -189,9 +250,12 @@ export function proofRun({ plan }: { plan: RunPlan }) {
 export function prepareScript({
   host,
   plan,
+  holder,
 }: {
   host: HostConfig;
   plan: RunPlan;
+  /** The pid of the run's holder on this machine (`startHolder`). */
+  holder: number;
 }) {
   const clone = plan.clones[host.name] ?? 'workspaces/01-personal/church';
   const harness = harnessPath({ ref: plan.harnessRef });
@@ -207,7 +271,7 @@ export function prepareScript({
   ];
   return [
     'set -e',
-    lockScript({ run: plan.run }),
+    lockScript({ run: plan.run, holder }),
     `git -C ${clone} fetch -q origin`,
     ...(host.ssh ? copy : [`cd ${harnessDir({ host, plan })}`]),
     `mkdir -p "$HOME/${out}/units"`,
@@ -242,9 +306,12 @@ export function unitScript({
 export function sshHost({
   host,
   plan,
+  holders = [],
 }: {
   host: HostConfig;
   plan: RunPlan;
+  /** Collects the holder each prepare starts; the run stops them at the end. */
+  holders?: Holder[];
 }): QueueHost {
   const localUnits = path.join(homedir(), runPath({ run: plan.run }), 'units');
   return {
@@ -259,7 +326,12 @@ export function sshHost({
           }),
         }),
       prepare: async () => {
-        await exec({ host, script: prepareScript({ host, plan }) });
+        const holder = await startHolder({ host });
+        holders.push(holder);
+        await exec({
+          host,
+          script: prepareScript({ host, plan, holder: holder.pid }),
+        });
       },
       runUnit: async (unit) => {
         await exec({ host, script: unitScript({ host, plan, unit }) });
@@ -301,8 +373,9 @@ export interface DistributeInput {
  * databases are released afterwards, also when it fails or is interrupted.
  */
 export async function distributeRun(input: DistributeInput) {
+  const holders: Holder[] = [];
   const [local, ...remote] = (input.hosts ?? HOSTS).map((host) =>
-    sshHost({ host, plan: input.plan }),
+    sshHost({ host, plan: input.plan, holders }),
   );
   if (!local) throw new Error('no hosts');
   const cleanup = async () => {
@@ -311,6 +384,7 @@ export async function distributeRun(input: DistributeInput) {
         exec({ host, script: releaseScript({ host, plan: input.plan }) }),
       ),
     );
+    for (const holder of holders) holder.stop();
   };
   return withCleanup({
     cleanup,

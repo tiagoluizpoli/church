@@ -29,10 +29,6 @@ export const MASKS: string[] = [
   // Google's embed, a fixed-size box: its tiles (or, where the key refuses the
   // side's origin, an error naming that origin) come from Google, not the app.
   'iframe[src^="https://www.google.com/maps/embed/"]',
-  // The Schedule board's "Sincronizado há 19s" counts seconds since its last
-  // read, so two sides capture it at different counts. Its paragraph is a
-  // block of fixed height and width, so masking it moves nothing else.
-  'p:has(> [data-testid="cycle-builder-synced-at"])',
   // A resend countdown ticks every second ("Reenviar em 58s"): a journey
   // captures it at a different second on each side, and its width changes
   // with the digits, so the row that holds it is masked.
@@ -40,6 +36,19 @@ export const MASKS: string[] = [
   // A typed verification code is random: each side's server sends its own.
   'input[autocomplete="one-time-code"]',
 ];
+
+/**
+ * Text that changes on its own and sizes its own box, so a mask would differ
+ * in width: it is hidden in a box of fixed size on both sides instead. The
+ * Schedule board's "Sincronizado há 19s" counts seconds since its last read
+ * (and reads "Atualizando…" while it refetches, every 30s).
+ */
+const STEADY_STYLE = `[data-testid="cycle-builder-synced-at"] {
+  display: inline-block; width: 12em; visibility: hidden;
+}`;
+
+/** A full page (up to MAX_HEIGHT tall) takes longer than an action under load. */
+const SCREENSHOT_TIMEOUT_MS = 60_000;
 
 /** Playwright's own per-pixel colour tolerance; anti-aliased pixels are ignored. */
 const COMPARISON = { threshold: 0.2, maxDiffPixels: 0 } as const;
@@ -217,6 +226,8 @@ async function screenshot(page: Page, host: string): Promise<Buffer> {
     caret: 'hide',
     mask: MASKS.map((selector) => page.locator(selector)),
     maskColor: '#FF00FF',
+    style: STEADY_STYLE,
+    timeout: SCREENSHOT_TIMEOUT_MS,
   });
 }
 

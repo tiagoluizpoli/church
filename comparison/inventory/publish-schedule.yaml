@@ -29,7 +29,10 @@ tree:
             "Publicar escala" still shows; publishing is refused with "Esta mudança não é permitida no
             estado atual." (as in state-changed, but every time), the dialog stays open and nothing is
             published.
-          coverage: harness
+          coverage: not-compared
+          reason: >-
+            needs an ended Cycle with an unpublished Schedule: the seed's only ended Cycle (last
+            month) has every Schedule published, and a Cycle cannot be created already ended
       - when: The Schedule is already published
         leaf:
           id: publish-schedule.already-published
@@ -77,9 +80,9 @@ tree:
             leaf:
               id: publish-schedule.started-gaps
               outcome: >-
-                The dialog says "Todos os turnos incluídos atingiram a meta de voluntários.", then
-                publishing is not done: the dialog asks again with a count of open places that includes
-                the started Shifts nobody can fill any more; confirming publishes below full.
+                The dialog says "Todos os turnos incluídos atingiram a meta de voluntários."; started
+                Shifts are left out of the count, so confirming publishes at once ("Escala publicada")
+                without asking again (owner decided 2026-12-12: no warning for places nobody can fill).
               coverage: harness
           - when: The dialog said every place was filled, but a place opened meanwhile
             leaf:
@@ -173,5 +176,5 @@ notes:
     opens Cycles, so until then "Publicar escala" still shows and fails with a vague message
     (publish-schedule.ended-unmarked).
   - >-
-    Bug (confirmed 2026-12-11): mid-Cycle the dialog says "all filled" and then asks again, counting
-    open places on started Shifts that nobody can fill (publish-schedule.started-gaps).
+    Fixed on modules-baseline: mid-Cycle the dialog no longer asks again about open places on started
+    Shifts; they are left out of the count (publish-schedule.started-gaps).

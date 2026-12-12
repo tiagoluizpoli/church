@@ -11,6 +11,25 @@ export type Viewport = 'desktop' | 'phone';
 
 export type RouteStatus = 'same' | 'diff' | 'missing';
 
+export type CaptureSide = 'baseline' | 'branch';
+
+/**
+ * `{ unstable }` naming the sides whose capture never settled (no two
+ * screenshots in a row matched before the capture gave up), or nothing. The
+ * last screenshot is still compared; the report lists these, and they never
+ * fail a run on their own.
+ */
+export function unstableOf(
+  baseline: { stable: boolean },
+  branch: { stable: boolean },
+): { unstable?: CaptureSide[] } {
+  const unstable: CaptureSide[] = [
+    ...(baseline.stable ? [] : ['baseline' as const]),
+    ...(branch.stable ? [] : ['branch' as const]),
+  ];
+  return unstable.length > 0 ? { unstable } : {};
+}
+
 export interface RouteImages {
   baseline: string;
   branch: string;
@@ -27,6 +46,8 @@ export interface RouteResult {
   missingOn?: 'baseline' | 'branch';
   /** For a failed capture: what went wrong. */
   error?: string;
+  /** The sides whose capture never settled (see `unstableOf`). */
+  unstable?: CaptureSide[];
   images?: Partial<RouteImages>;
 }
 
@@ -61,6 +82,8 @@ export interface StepResult {
   /** For `failed`: the sides it failed on. */
   failedOn?: ('baseline' | 'branch')[];
   error?: string;
+  /** The sides whose capture never settled (see `unstableOf`). */
+  unstable?: CaptureSide[];
   images?: Partial<RouteImages>;
 }
 

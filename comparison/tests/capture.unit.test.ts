@@ -2,7 +2,12 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, test } from 'bun:test';
-import { type FontFetch, fontResponse, GOOGLE_FONTS } from '@/capture';
+import {
+  type FontFetch,
+  fontResponse,
+  GOOGLE_FONTS,
+  openPage,
+} from '@/capture';
 
 const css: FontFetch = {
   ok: true,
@@ -51,5 +56,32 @@ describe('Google Fonts cache', () => {
     );
     await fontResponse({ url, get: async () => css, cache });
     expect(calls).toBe(3);
+  });
+});
+
+describe('openPage', () => {
+  test('waits for the DOM, not load, then settles', async () => {
+    const calls: string[] = [];
+    let waitUntil: string | undefined;
+    const page = {
+      goto: async (_url: string, options?: { waitUntil?: string }) => {
+        calls.push('goto');
+        waitUntil = options?.waitUntil;
+        return null;
+      },
+      waitForLoadState: async (state?: string) => {
+        calls.push(`state:${state}`);
+      },
+      evaluate: async () => undefined,
+      waitForFunction: async () => {
+        calls.push('busy');
+        return undefined;
+      },
+    };
+
+    await openPage(page as never, 'http://side.localhost/igreja');
+
+    expect(waitUntil).toBe('domcontentloaded');
+    expect(calls).toEqual(['goto', 'state:networkidle', 'busy']);
   });
 });

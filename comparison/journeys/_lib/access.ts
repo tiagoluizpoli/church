@@ -30,11 +30,17 @@ export async function fillSignIn(
   await page.getByRole('textbox', { name: 'Senha' }).fill(password);
 }
 
-/** Signs in through the form as a persona and waits to leave /login. */
-export async function signInThroughForm(page: Page, persona: string) {
-  await fillSignIn(page, { email: emailOf(persona), password: PASSWORD });
-  await page.getByRole('button', { name: 'Entrar' }).click();
+/**
+ * Signs in through the form on screen as a seed User, and waits until the URL
+ * leaves /login and the form is gone (the router moves the URL before the next
+ * page renders).
+ */
+export async function signInThroughForm(page: Page, email: string) {
+  await fillSignIn(page, { email, password: PASSWORD });
+  const submit = page.getByRole('button', { name: 'Entrar', exact: true });
+  await submit.click();
   await page.waitForURL((url) => url.pathname !== '/login');
+  await submit.waitFor({ state: 'detached' });
 }
 
 /** Drops the session cookie, as if the person had never signed in here. */

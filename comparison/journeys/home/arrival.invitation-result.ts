@@ -4,7 +4,10 @@ import { act, defineJourney } from '@/journey';
 
 const invitations: PerSide = {};
 
-/** Leaf `home.arrival.invitation-result`: after accepting Kids, Home says so, again on a reload. */
+/**
+ * Leaf `home.arrival.invitation-result`: after accepting Kids, Home says so in a
+ * toast, once; a reload does not bring it back (#1604).
+ */
 export default defineJourney({
   persona: 'no-church',
   steps: [
@@ -21,6 +24,9 @@ export default defineJourney({
       );
       await context.page.getByRole('button', { name: 'Aceitar' }).click();
       await context.page.waitForURL((url) => url.pathname === '/app');
+      const joined = context.page.getByText('Você entrou em Kids').first();
+      await joined.waitFor();
+      await joined.waitFor({ state: 'detached' });
     }),
     act('reload the page', ({ page }) =>
       page.reload({ waitUntil: 'load' }).then(() => undefined),

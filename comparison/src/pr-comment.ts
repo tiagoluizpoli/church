@@ -1,6 +1,12 @@
 import { type Finding, whereOf } from '@/decision';
 import type { Report } from '@/report';
-import { countsLine, coverageSection, journeysSection } from '@/report-text';
+import {
+  countsLine,
+  coverageSection,
+  journeysSection,
+  UNSTABLE_SHOWN,
+  unstableSection,
+} from '@/report-text';
 
 /**
  * The PR comment a run posts (#1565): one comment per PR, found again by this
@@ -89,6 +95,7 @@ export function renderComment(input: CommentInput): string {
     ...(report.invalid ? ['', `**Invalid:** ${report.invalid}`] : []),
     ...journeysSection(report),
     ...coverageSection(report),
+    ...unstableSection(report, UNSTABLE_SHOWN),
     '',
   ];
   const tail = [

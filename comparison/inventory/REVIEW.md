@@ -13,7 +13,7 @@ race) that stays listed but that the harness does not run.
 To review: go journey by journey. Tick its box when the tree matches how the app
 works, or comment on the ticket with what is missing or wrong (quote the id).
 
-**71 journeys · 1256 paths · 165 checked by E2E · 804 need a harness journey · 287 not compared**
+**71 journeys · 1256 paths · 165 checked by E2E · 785 need a harness journey · 306 not compared**
 
 ## Who is who
 
@@ -44,7 +44,7 @@ works, or comment on the ticket with what is missing or wrong (quote the id).
 | [Move my Volunteer profile to another Church](#volunteer-transfer) | Getting in | 16 | 2 | 9 | 5 |
 | [Find my way around the app](#app-navigation) | The app as a whole | 13 | 0 | 12 | 1 |
 | [Keep using the app when the connection or the server fails](#app-shell-resilience) | The app as a whole | 12 | 6 | 0 | 6 |
-| [Keep the Church's addresses](#church-addresses) | The Church | 27 | 0 | 24 | 3 |
+| [Keep the Church's addresses](#church-addresses) | The Church | 27 | 0 | 21 | 6 |
 | [Keep the Church's contacts](#church-contacts) | The Church | 20 | 0 | 20 | 0 |
 | [Open the Church Identity screen](#church-identity-access) | The Church | 8 | 2 | 4 | 2 |
 | [Change the Church's name, link, logo, website and colour](#church-identity-basics) | The Church | 36 | 2 | 28 | 6 |
@@ -56,7 +56,7 @@ works, or comment on the ticket with what is missing or wrong (quote the id).
 | [Make someone an Administrador, or remove it](#change-church-access) | People | 15 | 1 | 9 | 5 |
 | [Make someone a Ministry leader, or a Volunteer again, from their page](#change-ministry-level-from-person) | People | 13 | 0 | 8 | 5 |
 | [Change someone's Roles in a Ministry from their page](#edit-roles-from-person) | People | 14 | 1 | 9 | 4 |
-| [Invite someone to the Church](#invite-to-church) | People | 28 | 3 | 20 | 5 |
+| [Invite someone to the Church](#invite-to-church) | People | 28 | 3 | 18 | 7 |
 | [Follow up on invitations](#manage-invitations) | People | 31 | 3 | 21 | 7 |
 | [Take someone out of a Ministry from their page](#remove-from-ministry-from-person) | People | 9 | 0 | 7 | 2 |
 | [Look at one person](#view-person) | People | 12 | 1 | 10 | 1 |
@@ -87,22 +87,22 @@ works, or comment on the ticket with what is missing or wrong (quote the id).
 | [Move a sent Event or one of its time blocks](#move-sent-event) | Planning (Cycles and Event templates) | 9 | 0 | 9 | 0 |
 | [Open the planning pages](#planning-access) | Planning (Cycles and Event templates) | 12 | 4 | 6 | 2 |
 | [Review a Cycle](#review-cycle) | Planning (Cycles and Event templates) | 12 | 5 | 6 | 1 |
-| [Send a Cycle to the Ministries](#send-cycle) | Planning (Cycles and Event templates) | 11 | 3 | 5 | 3 |
+| [Send a Cycle to the Ministries](#send-cycle) | Planning (Cycles and Event templates) | 11 | 3 | 3 | 5 |
 | [Hide or show a cancelled Event or time block](#show-hide-cancelled) | Planning (Cycles and Event templates) | 5 | 0 | 4 | 1 |
 | [Change which Event template wins on shared days](#template-precedences) | Planning (Cycles and Event templates) | 4 | 0 | 2 | 2 |
 | [Ask for availability](#ask-for-availability) | Schedules (leaders) | 26 | 4 | 15 | 7 |
-| [Assign Volunteers on the Schedule board](#assign-volunteers) | Schedules (leaders) | 57 | 12 | 35 | 10 |
+| [Assign Volunteers on the Schedule board](#assign-volunteers) | Schedules (leaders) | 57 | 12 | 33 | 12 |
 | [Browse the Schedules list](#browse-schedules) | Schedules (leaders) | 36 | 5 | 25 | 6 |
 | [Export a Schedule](#export-schedule) | Schedules (leaders) | 34 | 1 | 26 | 7 |
 | [Prepare a Schedule](#prepare-schedule) | Schedules (leaders) | 37 | 7 | 26 | 4 |
-| [Publish a Schedule](#publish-schedule) | Schedules (leaders) | 17 | 3 | 9 | 5 |
-| [Resolve a Swap request](#resolve-swap-request) | Schedules (leaders) | 32 | 5 | 18 | 9 |
-| [Send Schedule updates after publishing](#send-schedule-updates) | Schedules (leaders) | 13 | 4 | 6 | 3 |
+| [Publish a Schedule](#publish-schedule) | Schedules (leaders) | 17 | 3 | 8 | 6 |
+| [Resolve a Swap request](#resolve-swap-request) | Schedules (leaders) | 32 | 5 | 16 | 11 |
+| [Send Schedule updates after publishing](#send-schedule-updates) | Schedules (leaders) | 13 | 4 | 4 | 5 |
 | [Answer my availability](#answer-availability) | Serving (everyone, day to day) | 32 | 3 | 23 | 6 |
-| [See my Home](#home) | Serving (everyone, day to day) | 37 | 0 | 30 | 7 |
+| [See my Home](#home) | Serving (everyone, day to day) | 37 | 0 | 26 | 11 |
 | [See my schedule](#my-schedule) | Serving (everyone, day to day) | 34 | 8 | 17 | 9 |
 | [Read my notifications](#notifications) | Serving (everyone, day to day) | 29 | 9 | 15 | 5 |
-| [Ask for a swap](#request-swap) | Serving (everyone, day to day) | 30 | 7 | 16 | 7 |
+| [Ask for a swap](#request-swap) | Serving (everyone, day to day) | 30 | 7 | 15 | 8 |
 
 ## Getting in
 
@@ -151,7 +151,7 @@ Screens: `/app/invitations/ministry/$invitationId`
         <br>`ministry-invitation.decline.cancel` · needs a harness journey
       - If you confirm "Sim, recusar" and you belong to a Church → You land on Home with "Convite recusado". For a whole offer the Church invitation is declined too; for a single Ministry your Church access stays as it is.
         <br>`ministry-invitation.decline.to-home` · needs a harness journey
-      - If you confirm "Sim, recusar" and you belong to no Church _(Signed in, no Church)_ → The whole offer is declined and you land on "Sem acesso à Igreja".
+      - If you confirm "Sim, recusar" and you belong to no Church _(Signed in, no Church)_ → The whole offer is declined; the invitation shows "Convite recusado" with only "Sair", as there is no Church home to go to.
         <br>`ministry-invitation.decline.no-church` · needs a harness journey
       - If the invitation turns out to be for another login → "Este convite foi enviado para outro login" shows on the review; nothing is declined.
         <br>`ministry-invitation.decline.wrong-login` · not compared: race: the login changes while the page is open
@@ -163,7 +163,7 @@ Screens: `/app/invitations/ministry/$invitationId`
 **To confirm:**
 
 - ministry-invitation.accept.ministry-only: after a single-Ministry acceptance the app goes to Home without choosing the Church, so a person in several Churches whose Active Church is a different one lands on that other Church's Home with "Você entrou em {Ministério}". Owner to confirm.
-- ministry-invitation.decline.no-church: the "Convite recusado" message is lost because the person has no Church Home to land on. Owner to confirm.
+- ministry-invitation.decline.no-church: the lost "Convite recusado" message was fixed by #1575; the decline now ends on the invitation with only "Sair".
 - Accepting can also report "sent to another login"; the review then shows the generic "Este convite não está disponível" text, merged into ministry-invitation.accept.unavailable.
 - Verification pass: added open-failed, accept.request-failed and decline.request-failed; changed throttled (title "Tentativas demais"), unavailable ("Voltar") and the branch texts of unavailable and wrong-login (a cancelled or declined invitation sent to another login shows wrong-login; seen on a render). Nothing removed.
 - Possible bug: when the accept or the decline request itself fails (server error, no answer) the page shows no message. Possible bug: a dead invitation addressed to another login asks the person to sign in with that login (same as review-church-invitation).
@@ -723,13 +723,13 @@ Screens: `/app/church-identity`
       <br>`church-addresses.search.cep-incomplete` · needs a harness journey
     - If the app has Google search, and you type a street or place name:
       - If you pick one of the suggestions → The fields and a pin “Sugerido pelo resultado do Google” are filled; you confirm the number and complement.
-        <br>`church-addresses.search.maps-picked` · needs a harness journey
+        <br>`church-addresses.search.maps-picked` · not compared: external service: Google Places refuses the harness origins' browser key, so no suggestion is ever offered
       - If nothing matches → “Nada encontrado. Confira o que digitou ou adicione o endereço manualmente.”
-        <br>`church-addresses.search.maps-none` · needs a harness journey
+        <br>`church-addresses.search.maps-none` · not compared: external service: Google Places refuses the harness origins' browser key, so the search never runs
       - If google search or the map does not load → “A busca e o mapa do Google não carregaram. Use o CEP ou preencha o endereço.”
         <br>`church-addresses.search.maps-failed` · not compared: transient failure: Google search or the map fails to load
     - If the app has no Google search, and you type something that is not a CEP → “Digite o CEP com 8 números ou adicione o endereço manualmente.”
-      <br>`church-addresses.search.cep-only` · needs a harness journey
+      <br>`church-addresses.search.cep-only` · not compared: build setting: both sides are built with a Google Maps browser key, so the no-key search is never offered
     - If you press “Adicionar endereço manualmente” → The empty fields open; “Adicionar” stays off until street, number (or “Sem número”), bairro, city and UF are filled.
       <br>`church-addresses.search.manual` · needs a harness journey
     - If you press “Cancelar” → Nothing is added.
@@ -762,7 +762,7 @@ Screens: `/app/church-identity`
         <br>`church-addresses.delete.in-use-cancelled` · needs a harness journey
     - If the app cannot tell where it is used → “Não foi possível ver onde este endereço é usado. Tente de novo.”; the address stays.
       <br>`church-addresses.delete.usage-failed` · not compared: transient failure: the address's usage fails to load
-    - If it replaced another deleted address, nothing else uses it yet, and you delete it too, then save → Nothing is saved; “Nada foi salvo. Corrija o campo marcado abaixo e salve de novo.” and “1 campo com erro”, with no badge, no marked field and no reason. Saving again fails the same way; only “Descartar” gets out.
+    - If it replaced another deleted address, nothing else uses it yet, and you delete it too, then save → Deleting the replacement asks again where its uses go (“Excluir e substituir”), and saving succeeds.
       <br>`church-addresses.delete.replacement-then-deleted` · needs a harness journey
   - If you give an address a “Nome do local” (optional, e.g. Templo) or leave it empty, and save → The row, the preview and the public page head the address with that name; without one the row says “Endereço {n}” and the public page heads it with the street.
     <br>`church-addresses.named` · needs a harness journey
@@ -967,7 +967,7 @@ Screens: `/app/church-identity`
     <br>`church-identity-basics.save.discarded` · needs a harness journey
   - If you save (button or Ctrl+S) and the save fails for a reason that is not a field → “Não foi possível salvar. Tente de novo.” as a toast; your edits stay in the form. The same toast shows when the session has ended (signed out on another tab): you are not sent to sign in.
     <br>`church-identity-basics.save.failed` · not compared: transient failure: the save fails for a reason that is not a field
-  - If you have unsaved changes and leave the page (a menu entry, a breadcrumb, the browser's back) → You leave at once with no warning; coming back shows the saved values and the edits are lost.
+  - If you have unsaved changes and leave the page (a menu entry, a breadcrumb, the browser's back) → Leaving asks “Sair sem salvar?”; “Descartar e sair” leaves, and coming back shows the saved values.
     <br>`church-identity-basics.save.left-unsaved` · needs a harness journey
   - If nothing has changed since the last save → No “Alterações não salvas” bar shows and Ctrl+S does nothing.
     <br>`church-identity-basics.save.nothing-changed` · needs a harness journey
@@ -1326,7 +1326,7 @@ Screens: `/app/people/$memberId/access`
     - If meanwhile every other Administrador lost that access, so this is now the last one → “A Igreja precisa de pelo menos um Administrador. Torne outra pessoa Administrador primeiro.” shows and the page refreshes.
       <br>`change-church-access.lower.became-last` · not compared: race: the other Administradores lose access while the dialog is open
   - If it is your own page:
-    - If you are the only Administrador → The tab says “O único Administrador desta Igreja.”; choosing “Remover Administrador” and confirming shows “A Igreja precisa de pelo menos um Administrador. Torne outra pessoa Administrador primeiro.” and nothing changes.
+    - If you are the only Administrador → The tab says “O único Administrador desta Igreja.” beside a disabled “Remover Administrador”, so the only Administrador cannot be removed.
       <br>`change-church-access.self.last-admin` · needs a harness journey
     - If there is another Administrador and you confirm “Remover seu próprio acesso de Administrador?”:
       - If you still lead a Ministry → “Você não é mais Administrador desta Igreja.” shows; you stay on your page, now without the Acesso tab, seeing only the Ministries you lead.
@@ -1470,9 +1470,9 @@ Screens: `/app/people`, `/app/people/invitations`
     <br>`invite-to-church.admin.as-volunteer.new` · needs a harness journey
   - If the Church has no Ministry yet:
     - If you keep Voluntário or Líder do ministério → “Crie um ministério primeiro.” shows with “Criar ministério” (opens in a new tab); “Enviar convite” stays disabled.
-      <br>`invite-to-church.admin.no-ministry` · needs a harness journey
+      <br>`invite-to-church.admin.no-ministry` · not compared: no Ministry: every seeded Ministry serves in Events that have not ended, so none can be archived
     - If you switch to Administrador → The Ministry part goes away and you can send the Administrador invitation.
-      <br>`invite-to-church.admin.no-ministry.as-admin` · needs a harness journey
+      <br>`invite-to-church.admin.no-ministry.as-admin` · not compared: no Ministry: every seeded Ministry serves in Events that have not ended, so none can be archived
 - If you are a Ministry leader _(Ministry admin, Leader)_:
   - If you lead exactly one Ministry → There is no “Entra como” choice: the form says “Entra como voluntário.”, your Ministry is already picked, and after you tick Roles and send, “Convite enviado para …” shows and the invitation is listed under Convites.
     <br>`invite-to-church.leader.one-ministry` · checked by E2E: `tests/identity/invitation-journey.spec.ts` › “J4 — invite a leader, who invites a Volunteer, and both join › the admin invites a leader; the leader invites a Volunteer with Roles; both join with the intended authority”
@@ -1499,7 +1499,7 @@ Screens: `/app/people`, `/app/people/invitations`
   - If the address belongs to a Church Member who does not serve in this Ministry:
     - If they volunteer in no other Church → The form stays open with “Esta pessoa já faz parte da igreja. Adicione-a ao ministério em vez de convidá-la.” An admin can add them from their person page or the Ministry's Membros tab; a leader only from Membros → “Adicionar pessoa”, since Pessoas hides Church Members outside the leader's Ministries.
       <br>`invite-to-church.ministry.add-instead` · needs a harness journey
-    - If they volunteer in another Church → The same “Adicione-a ao ministério em vez de convidá-la.” shows, but adding is impossible: Membros → “Adicionar pessoa” shows them disabled with “Participa como voluntário em outra igreja”, their person page says only they can ask for the transfer, and a leader cannot open that page at all.
+    - If they volunteer in another Church → The invitation is sent (“Convite enviado para …”) and lists as pending; accepting it is a Volunteer Transfer.
       <br>`invite-to-church.ministry.add-instead.volunteers-elsewhere` · needs a harness journey
   - If A ticked Role was archived while the form was open → The form stays open with “Uma ou mais funções não pertencem a este ministério.”
     <br>`invite-to-church.ministry.role-archived` · not compared: race: a ticked Role is archived while the form is open
@@ -1538,7 +1538,7 @@ Screens: `/app/people/invitations`, `/app/people/invitations_/$invitationKind/$i
 - If you are a Church admin or a Ministry leader on the Convites list _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If the list cannot be loaded → A server error: after three quiet retries “Não foi possível carregar os convites.” shows with “Tentar novamente”, plus the toast “Algo deu errado. Tente novamente.”. No connection: the list waits under “Sem conexão com o servidor, reconectando…”.
     <br>`manage-invitations.list.load-failed` · not compared: transient failure: the list fails to load
-  - If you open a link whose Ministry id is well formed but unknown, archived, or (for a leader) a Ministry you do not lead → “Não foi possível carregar os convites.” shows with “Tentar novamente”, which fails again every time; the Pendentes and Expirados counts and the Convites tab count are gone and there is no “Limpar filtros”.
+  - If you open a link whose Ministry id is well formed but unknown, archived, or (for a leader) a Ministry you do not lead → Convites loads with its list instead of an error.
     <br>`manage-invitations.list.unknown-ministry-link` · needs a harness journey
   - If nothing is waiting and no filter is set:
     - If you are a Church admin _(Church Owner, Church admin)_ → “Nenhum convite pendente. Convites oferecem acesso à igreja ou a um ministério.” shows; Pendentes and Expirados count 0.
@@ -1942,13 +1942,13 @@ Screens: `/app/ministries/$ministryId/event-groups`
         <br>`event-groups.cleared` · needs a harness journey
       - If you choose “Continuar editando” → Nothing is saved; your edits stay.
         <br>`event-groups.clear-cancelled` · needs a harness journey
-    - If you delete every group and save while still on “Separar em grupos” → The groups are removed without the confirmation, “Grupos salvos.” shows and the export becomes one list by date; but the tab still counts as unsaved, so leaving it asks “Sair sem salvar?”.
+    - If you delete every group and save while still on “Separar em grupos” → “Juntar tudo numa lista só?” asks first; “Apagar grupos e salvar” removes the groups, “Grupos salvos.” shows, the export becomes one list by date and leaving the tab asks nothing (#1607).
       <br>`event-groups.emptied` · needs a harness journey
   - If A group's name is left empty and you save → “Dê um nome a cada grupo.” shows and nothing is saved.
     <br>`event-groups.name-required` · needs a harness journey
   - If saving fails → “Não foi possível salvar os grupos. Tente novamente.” shows; your edits stay.
     <br>`event-groups.save-failed` · not compared: transient failure: saving fails
-  - If groups were saved with template T, T was deleted on Modelos de evento, and you come back to this tab within a few minutes → The form opens from the cached groups with T in its group; the refresh then drops T's name, so the group shows a nameless entry and the tab counts as unsaved. “Salvar grupos” fails every time with “Não foi possível salvar os grupos. Tente novamente.” until you remove the entry or reload.
+  - If groups were saved with template T, T was deleted on Modelos de evento, and you come back to this tab within a few minutes → The refresh drops T, so its group shows “Nenhum modelo neste grupo ainda.” and nothing counts as unsaved (#1607).
     <br>`event-groups.stale-after-template-delete` · needs a harness journey
   - If you try to leave with unsaved changes (another tab, the back link, or browser Back):
     - If you choose “Continuar editando” → You stay with your edits.
@@ -1961,10 +1961,10 @@ Screens: `/app/ministries/$ministryId/event-groups`
 **To confirm:**
 
 - Deleting every group while on “Separar em grupos” clears the saved groups without the “Juntar tudo numa lista só?” confirmation; confirm whether that is intended.
-- Bug (confirmed 2026-12-11): after saving with every group deleted on “Separar em grupos”, the tab stays “unsaved” and leaving asks “Sair sem salvar?” for changes already saved (event-groups.emptied).
+- Fixed by #1607 on the modules baseline. Bug (confirmed 2026-12-11): after saving with every group deleted on “Separar em grupos”, the tab stays “unsaved” and leaving asks “Sair sem salvar?” for changes already saved (event-groups.emptied).
 - Deep check: changed emptied (the false leave prompt) and load-failed (no retry in the panel; the generic toast has one). Checked against the server: the save replaces the whole list, the last save wins, a template sits in one group only (422) and a template of another Church is 404; deleting an Event template removes it from its group. A group with no template can be saved. The back link appears for any cycleId in the address, without checking the Cycle exists.
 - Closing or reloading the browser tab with unsaved changes shows the browser's own leave warning.
-- Bug (confirmed 2026-12-11): the tab seeds its form once from the cached groups, so after a grouped template is deleted it shows a nameless entry, a false unsaved state and a save that always fails (event-groups.stale-after-template-delete).
+- Fixed by #1607 on the modules baseline. Bug (confirmed 2026-12-11): the tab seeds its form once from the cached groups, so after a grouped template is deleted it shows a nameless entry, a false unsaved state and a save that always fails (event-groups.stale-after-template-delete).
 - Bug (confirmed 2026-12-11): a failed groups read shows its error twice, in the panel and as the generic toast (event-groups.load-failed).
 
 <a id="ministry-members"></a>
@@ -3002,7 +3002,7 @@ Screens: `/app/cycles/$cycleId`
     - If the counts get no answer (no connection, or the server is unreachable) → The dialog keeps its loading lines under the "Sem conexão com o servidor, reconectando…" banner and the send button stays disabled until the server answers.
       <br>`send-cycle.summary-unreachable` · not compared: transient failure: the counts get no answer
     - If some saved Events break the Event rules → "Alguns eventos precisam ser corrigidos antes de enviar este ciclo…" listing their titles, as soon as the dialog opens (the counts read checks the Events), not on confirm. Nothing is sent.
-      <br>`send-cycle.invalid-events` · needs a harness journey
+      <br>`send-cycle.invalid-events` · not compared: unreachable: every Event and Cycle write checks the Event rules Send checks
     - If the Cycle was already sent or closed elsewhere → The dialog closes on its own with no message and the page refreshes to the real state ("Enviado" or "Encerrado", read-only).
       <br>`send-cycle.no-longer-draft` · not compared: race: the Cycle is sent or closed elsewhere while the dialog is open
     - If the dialog shows "Enviar {nome} aos ministérios?", that sending cannot be undone, "N eventos serão agendados." and how many Ministries the Usual setup pre-fills:
@@ -3013,7 +3013,7 @@ Screens: `/app/cycles/$cycleId`
       - If you confirm and no Ministry has a leader → The Cycle is sent all the same; nobody is notified (no fallback to admins).
         <br>`send-cycle.sent.no-leaders` · needs a harness journey
       - If the Draft already holds staffing from an earlier preparation → "Este ciclo já tem turnos e pessoas necessárias de uma preparação anterior… nada foi alterado." The Cycle stays a Draft.
-        <br>`send-cycle.has-staffing` · needs a harness journey
+        <br>`send-cycle.has-staffing` · not compared: unreachable: no screen or API puts staffing on a Draft; only legacy data could
       - If the connection fails → "Não foi possível enviar o ciclo. Tente novamente." The dialog stays open to retry and the Cycle is still a Draft.
         <br>`send-cycle.network-failure` · checked by E2E: `tests/scheduling/cross-cutting.spec.ts` › “DL4-X2 network failure on send › a network failure on send shows an error and leaves the cycle in draft”
       - If another send of the same Cycle went through first (second tab, second admin) → Only one send happens. The later one is refused; its dialog closes on its own with no message and no toast, and the page refreshes to "Enviado".
@@ -3102,7 +3102,7 @@ Screens: `/app/schedules/$ministryId/$cycleId`, `/app/schedules/$ministryId/$cyc
     - If availability was already asked, the Schedule is published, or the Cycle is marked ended (Past) → There is no “Pedir disponibilidade”; the action row holds only the screen switch.
       <br>`ask-for-availability.ask.not-offered` · needs a harness journey
     - If the Cycle has ended but is not marked ended yet (no ChurchAdmin has opened Ciclos since), and you ask → “Pedir disponibilidade” still shows; asking is refused with the server's state-refusal message in the dialog.
-      <br>`ask-for-availability.ask.ended-unmarked` · not compared: unreachable: the baseline's elapsed-Cycle poller marks an ended Cycle ended when the server starts, so no Cycle stays ended but unmarked
+      <br>`ask-for-availability.ask.ended-unmarked` · not compared: unreachable: the baseline's elapsed-Cycle poller marks an ended Cycle ended when the journey's server starts, then every minute
     - If the preview of the ask cannot load → The button stays off and a message says “Não foi possível carregar a prévia do pedido. Tente novamente.” with a retry button, plus the toast “Algo deu errado. Tente novamente.”
       <br>`ask-for-availability.ask.preview-failed` · not compared: transient failure: the preview of the ask fails to load
     - If the Ministry serves no time block (no Shift to ask about) → The button reads as unavailable and the page says “Não há nenhum Turno ativo neste Ciclo, então não há o que perguntar.”
@@ -3137,12 +3137,12 @@ Screens: `/app/schedules/$ministryId/$cycleId`, `/app/schedules/$ministryId/$cyc
     - If the Schedule is published or the Cycle is marked ended (Past) → The deadline is shown but there is no “Editar prazo”.
       <br>`ask-for-availability.deadline.read-only` · needs a harness journey
     - If the Cycle has ended but is not marked ended yet, and you change the deadline → “Editar prazo” still shows; saving is refused with the server's state-refusal message.
-      <br>`ask-for-availability.deadline.ended-unmarked` · not compared: unreachable: the baseline's elapsed-Cycle poller marks an ended Cycle ended when the server starts, so no Cycle stays ended but unmarked
+      <br>`ask-for-availability.deadline.ended-unmarked` · not compared: unreachable: the baseline's elapsed-Cycle poller marks an ended Cycle ended when the journey's server starts, then every minute
   - If reminding who has not confirmed (“Lembrar”):
     - If the Cycle is marked ended (Past), or nobody it would reach is left (everyone confirmed, or after publishing nobody pending could fill an open spot) → There is no “Lembrar” button.
       <br>`ask-for-availability.remind.not-offered` · needs a harness journey
     - If the Cycle has ended but is not marked ended yet, and you press “Lembrar (N)” → “Lembrar” still shows; reminding is refused with the server's state-refusal message.
-      <br>`ask-for-availability.remind.ended-unmarked` · not compared: unreachable: the baseline's elapsed-Cycle poller marks an ended Cycle ended when the server starts, so no Cycle stays ended but unmarked
+      <br>`ask-for-availability.remind.ended-unmarked` · not compared: unreachable: the baseline's elapsed-Cycle poller marks an ended Cycle ended when the journey's server starts, then every minute
     - If before publishing, some Volunteers have not confirmed, and you press “Lembrar (N)” → Each not-confirmed Volunteer gets a reminder (anyone who became eligible since gets the availability notice instead); the button becomes “Lembrar às HH:MM”, unavailable until then, and stays so after a reload.
       <br>`ask-for-availability.remind.before-publish` · checked by E2E: `tests/scheduling/j6-leader-availability.spec.ts` › “J6: leader prepares, asks with a Deadline and reminds pending Volunteers (desktop)”
     - If after publishing, some not-confirmed Volunteers could still fill an unfilled spot, and you press “Lembrar (N)” → Only those Volunteers are reminded, for Shifts not started that still have an unfilled spot; no new availability sheet opens. The cooldown starts as before.
@@ -3206,7 +3206,7 @@ Screens: `/app/schedules/$ministryId/$cycleId/assign`, `/app/schedules`, `/app/s
     - If the Cycle is marked ended (Past) → The header says "Este ciclo já terminou. A escala fica só para consulta."; there is no "Sugerir escalas", "Publicar escala" or "Enviar atualizações", and every Shift is read-only.
       <br>`assign-volunteers.board.past-cycle` · needs a harness journey
     - If the Cycle has ended but is not marked ended yet (no ChurchAdmin has opened Ciclos since) → The board looks live: no "Este ciclo já terminou", and "Publicar escala" and "Sugerir escalas" still show. Publishing is refused with "Esta mudança não é permitida no estado atual."; "Enviar atualizações" has nothing to send, since every Shift has started.
-      <br>`assign-volunteers.board.ended-unmarked` · needs a harness journey
+      <br>`assign-volunteers.board.ended-unmarked` · not compared: needs an ended Cycle with an unpublished Schedule: the seed's only ended Cycle (last month) has every Schedule published, and a Cycle cannot be created already ended
     - If nobody in the Ministry is qualified for any Role a Shift needs → The Volunteer list says "Ainda não há voluntários elegíveis para este ciclo."
       <br>`assign-volunteers.board.no-candidates` · needs a harness journey
     - If nobody holds one Role a Shift needs → That Role's cell says "Ninguém possui a função <Role>" with links to Pessoas and Convites; filtering the list by that Role says "Nenhum voluntário é qualificado para <Role>."
@@ -3266,7 +3266,7 @@ Screens: `/app/schedules/$ministryId/$cycleId/assign`, `/app/schedules`, `/app/s
     - If you choose "Mover" on their chip, or drag it, to another Sector's cell for the same Role in the same Shift → The person moves to that cell and a message says "<Nome> foi movido".
       <br>`assign-volunteers.change.move` · needs a harness journey
     - If you choose "Mover" on their chip, or drag it, to a sibling Sector's cell that is already full → The full cell is offered, then the move is refused with "Este Turno já tem todas as pessoas necessárias…" and the "Não salvo" chip.
-      <br>`assign-volunteers.change.move-refused-full` · needs a harness journey
+      <br>`assign-volunteers.change.move-refused-full` · not compared: not reachable on modules-baseline: a chip whose sibling Sector cells are all full offers neither "Mover" nor its drag grip (no move targets), so the screen never offers the full cell
     - If you choose "Remover escala" on their chip:
       - If you confirm "Remover escala" in "Remover esta escala?" → The spot opens again and a message says "<Nome> foi removido(a) desta função".
         <br>`assign-volunteers.change.remove` · needs a harness journey
@@ -3375,7 +3375,7 @@ Screens: `/app/schedules`
     - If assignments are being made → The row reads "Escalando".
       <br>`browse-schedules.row.assigning` · needs a harness journey
     - If the Cycle has ended but no ChurchAdmin has opened Ciclos since, so it is not marked ended → The row stays under "Atuais" with its old stage, is counted in the stage counts and can match "Precisa de atenção", and is missing from "Passados" until a ChurchAdmin opens Ciclos or that Cycle.
-      <br>`browse-schedules.row.ended-unmarked` · not compared: unreachable: the baseline's elapsed-Cycle poller marks an ended Cycle ended when the server starts, so no Cycle stays ended but unmarked
+      <br>`browse-schedules.row.ended-unmarked` · not compared: unreachable: the baseline's elapsed-Cycle poller marks an ended Cycle ended when the journey's server starts, then every minute
     - If the Schedule is published with nothing left to send → The row reads "Publicada".
       <br>`browse-schedules.row.published` · needs a harness journey
     - If the Schedule is published and changed since Volunteers were last told → The row reads "Publicada · N alterações não enviadas", where N is the number of Volunteers the next "Enviar atualizações" would tell, not the number of changes.
@@ -3568,7 +3568,7 @@ Screens: `/app/schedules/$ministryId/$cycleId`, `/app/schedules/$ministryId/$cyc
     - If the Cycle is already marked ended (someone opened it in Ciclos since it ended) → The list says “Este ciclo foi encerrado. A preparação está disponível apenas para consulta.”, there is no “Pedir disponibilidade”, and an opened time block shows its setup without any way to save.
       <br>`prepare-schedule.past-cycle` · needs a harness journey
     - If nobody has opened the Cycle in Ciclos since it ended, so it is not marked ended yet → The page still reads as before the end (for example “A escala já foi publicada…”, stage “Publicada”) and the editor offers “Salvar”; saving is refused with “Esta mudança não é permitida no estado atual.”
-      <br>`prepare-schedule.past-cycle-unmarked` · not compared: unreachable: the baseline's elapsed-Cycle poller marks an ended Cycle ended when the server starts, so no Cycle stays ended but unmarked
+      <br>`prepare-schedule.past-cycle-unmarked` · not compared: unreachable: the baseline's elapsed-Cycle poller marks an ended Cycle ended when the journey's server starts, then every minute
   - If the time block (or its Event) was cancelled → Its row is struck through and cannot be opened; following a link to it shows the setup read-only with “Este horário foi cancelado. A preparação está disponível apenas para consulta.”
     <br>`prepare-schedule.cancelled-block` · needs a harness journey
   - If the link names a time block that is not in this Schedule → The editor shows “Não encontramos o que você pediu.” beside the list; the breadcrumb ends in “Slots”, an untranslated route name.
@@ -3654,7 +3654,7 @@ Screens: `/app/schedules/$ministryId/$cycleId/assign`
   - If the Cycle is marked ended (Past) → There is no "Publicar escala" button; the board is read-only.
     <br>`publish-schedule.past-cycle` · needs a harness journey
   - If the Cycle has ended but is not marked ended yet (no ChurchAdmin has opened Ciclos since), and you publish → "Publicar escala" still shows; publishing is refused with "Esta mudança não é permitida no estado atual." (as in state-changed, but every time), the dialog stays open and nothing is published.
-    <br>`publish-schedule.ended-unmarked` · needs a harness journey
+    <br>`publish-schedule.ended-unmarked` · not compared: needs an ended Cycle with an unpublished Schedule: the seed's only ended Cycle (last month) has every Schedule published, and a Cycle cannot be created already ended
   - If the Schedule is already published → "Publicar escala" and "Sugerir escalas" are gone; later changes go out through "Enviar atualizações".
     <br>`publish-schedule.already-published` · needs a harness journey
   - If the Schedule is asking for availability or being assigned, and you press "Publicar escala":
@@ -3667,7 +3667,7 @@ Screens: `/app/schedules/$ministryId/$cycleId/assign`
     - If some places are still open:
       - If you confirm "Publicar escala" → The dialog says "<n> vaga(s) ainda precisa(m) de pessoas. Publicar mesmo assim?" (plus how many people have not answered, if any); after confirming, "Escala publicada" shows and the open places stay open.
         <br>`publish-schedule.below-full` · checked by E2E: `tests/scheduling/us4-schedule-publish.spec.ts` › “DL4-US4 leader applies a proposal over realistic availability, publishes below full, volunteer sees published slice, sibling ministry stays unpublished”
-    - If the Cycle is running and a Shift that has started still has an open place → The dialog says "Todos os turnos incluídos atingiram a meta de voluntários.", then publishing is not done: the dialog asks again with a count of open places that includes the started Shifts nobody can fill any more; confirming publishes below full.
+    - If the Cycle is running and a Shift that has started still has an open place → The dialog says "Todos os turnos incluídos atingiram a meta de voluntários."; started Shifts are left out of the count, so confirming publishes at once ("Escala publicada") without asking again (owner decided 2026-12-12: no warning for places nobody can fill).
       <br>`publish-schedule.started-gaps` · needs a harness journey
     - If the dialog said every place was filled, but a place opened meanwhile → Nothing is published yet; the dialog stays open and now says how many places are open, and confirming again publishes below full.
       <br>`publish-schedule.gaps-recounted` · not compared: race: a place opens while the publish dialog is open
@@ -3695,7 +3695,7 @@ Screens: `/app/schedules/$ministryId/$cycleId/assign`
 - Deep check: publishing with an open place was rendered (API publish with confirmBelowFull, then the board). The failure messages come from builderErrorMessage (schedule-publish.tsx:89-92): a cut connection shows "Publicação falhou", but a server error shows the server's "Algo deu errado. Tente novamente." (added server-error; the same helper was rendered for Enviar atualizações). The old-data note is settled by code: a new Event takes the state the Schedule's other live Events hold (drizzle-planning-event.repository.ts:369-412). No other leaf changed.
 - Deep check (render, part 2), phone sweep: on Kids Fevereiro 2027 as leader. "Publicar escala" stays in the work bar. "Publicar esta escala?" opens as a bottom sheet with "162 vagas ainda precisam de pessoas. Publicar mesmo assim?", Cancelar and Publicar escala, without desktop's Fechar button. No overflow (sw-publish-dialog-phone.png).
 - Bug (confirmed 2026-12-11): an ended Cycle is marked ended only when a ChurchAdmin lists or opens Cycles, so until then "Publicar escala" still shows and fails with a vague message (publish-schedule.ended-unmarked).
-- Bug (confirmed 2026-12-11): mid-Cycle the dialog says "all filled" and then asks again, counting open places on started Shifts that nobody can fill (publish-schedule.started-gaps).
+- Fixed on modules-baseline: mid-Cycle the dialog no longer asks again about open places on started Shifts; they are left out of the count (publish-schedule.started-gaps).
 
 <a id="resolve-swap-request"></a>
 ### Resolve a Swap request
@@ -3725,7 +3725,7 @@ Screens: `/app/schedules/$ministryId/$cycleId/assign`
     - If the Volunteer withdrew it → The balloon shows "O voluntário desistiu do pedido", read-only.
       <br>`resolve-swap-request.closed.withdrawn` · needs a harness journey
     - If the Shift already started → The request has expired; the balloon shows "O turno já começou", read-only, and it no longer counts as open.
-      <br>`resolve-swap-request.closed.expired` · needs a harness journey
+      <br>`resolve-swap-request.closed.expired` · not compared: needs a Shift to start while its request is open: a request cannot be raised on a started Shift, and a journey cannot wait for a Shift to start
     - If the request cannot be found (unknown or another Ministry's) → A message says "Não encontramos este pedido de troca." and the board shows with nothing open.
       <br>`resolve-swap-request.closed.not-found` · needs a harness journey
   - If you open an open request (from the alert, its "Troca" tag on the spot, or "Pedidos de troca · Ver próximo"):
@@ -3777,7 +3777,7 @@ Screens: `/app/schedules/$ministryId/$cycleId/assign`
     - If you put someone else in their place → The request counts as covered at once; the Volunteer and the new person are both told at once, outside "Enviar atualizações".
       <br>`resolve-swap-request.board.reassigned` · needs a harness journey
   - If nobody answers and the Shift starts → The request expires; its tag leaves the board and the Volunteer stays assigned.
-    <br>`resolve-swap-request.expired` · needs a harness journey
+    <br>`resolve-swap-request.expired` · not compared: needs a Shift to start while its request is open: a request cannot be raised on a started Shift, and a journey cannot wait for a Shift to start
   - If A ChurchAdmin cancels the Event or time block → The request closes with the cancellation; nothing is sent about the request itself.
     <br>`resolve-swap-request.event-cancelled` · needs a harness journey
 
@@ -3806,7 +3806,7 @@ Screens: `/app/schedules/$ministryId/$cycleId/assign`, `/app/schedules`
   - If the Schedule is not published yet → There is no "Enviar atualizações"; every change so far goes out with the publish notice.
     <br>`send-schedule-updates.not-published` · needs a harness journey
   - If part of the Schedule is published and part is not, and there are changes to send → "Publicar escala" holds the work bar's main slot and "Enviar atualizações" sits in "Mais ações" beside it.
-    <br>`send-schedule-updates.partly-published` · needs a harness journey
+    <br>`send-schedule-updates.partly-published` · not compared: needs a Schedule holding both published and unpublished Events: publishing takes every live Event and a new Event joins at the Schedule's stage, so only old data holds one
   - If the Cycle is already over → The board shows no "Enviar atualizações" and no unsent count. Once the Cycle is over every Shift has started, so there is nothing left to send anyway.
     <br>`send-schedule-updates.past-cycle` · needs a harness journey
   - If the Schedule is published and you change who serves:
@@ -3817,7 +3817,7 @@ Screens: `/app/schedules/$ministryId/$cycleId/assign`, `/app/schedules`
     - If you undo a change before sending, putting the person back where they were told → That person drops out of the count, since nothing changed for them; anyone else touched on the way still counts.
       <br>`send-schedule-updates.netted-out` · checked by E2E: `tests/scheduling/us4-schedule-publish.spec.ts` › “DL4-US4 leader applies a proposal over realistic availability, publishes below full, volunteer sees published slice, sibling ministry stays unpublished”
     - If the change is on a Shift that has already started → It is never counted or listed in an update.
-      <br>`send-schedule-updates.started-ignored` · needs a harness journey
+      <br>`send-schedule-updates.started-ignored` · not compared: needs an unsent change whose Shift starts afterwards: the board refuses changes to a started Shift, and a journey cannot wait for a Shift to start
     - If the change came from covering a Swap request → The requester and the Replacement are told by the Swap request's own notices; it is never listed in an update.
       <br>`send-schedule-updates.swap-cover` · needs a harness journey
     - If A ChurchAdmin moved an Event or Time block after the Cycle was sent → The moved Assignments count as changes; their Volunteers learn of it only when updates are sent.
@@ -3866,7 +3866,7 @@ Screens: `/app/availability`, `/app/availability/$checkId`
     - If no Ministry has asked you (or the requests were withdrawn, or their Cycle is marked ended) → "Nada para responder agora. Seu líder vai avisar você."
       <br>`answer-availability.list.empty` · needs a harness journey
     - If A request's Cycle has ended but is not marked ended yet (no ChurchAdmin has opened Ciclos since) → The request stays listed as "Pendente" (or "Confirmada") and still counts in "Você tem N consultas para responder."; opening it gives detail.nothing-left.
-      <br>`answer-availability.list.ended-unmarked` · not compared: unreachable: the baseline's elapsed-Cycle poller marks an ended Cycle ended when the server starts, so no Cycle stays ended but unmarked
+      <br>`answer-availability.list.ended-unmarked` · not compared: unreachable: the baseline's elapsed-Cycle poller marks an ended Cycle ended when the journey's server starts, then every minute
     - If you have requests:
       - If some are not answered yet → "Você tem N consultas para responder." with counters (Consultas, Pendentes, Confirmadas); unanswered ones come first by Deadline, marked "Pendente" with the count of Shifts still open to answer (all of them once none is open) and the Deadline ("Responda até…", amber from three days before, "Responda até amanhã", "Responda hoje", "Sem prazo"); answered ones follow, marked "Confirmada" with what you said.
         <br>`answer-availability.list.pending` · needs a harness journey
@@ -3977,7 +3977,7 @@ Screens: `/app`, `/app/dashboard`
         <br>`home.serving.agenda-empty` · needs a harness journey
     - If your availability requests:
       - If one is past its Deadline and unanswered → An "Agora" card says "O prazo da sua disponibilidade para <Ministry> · <Cycle> passou, mas ainda dá para responder." with its Shift and day counts and "Responder"; any other unanswered requests are listed under "Disponibilidade para responder".
-        <br>`home.serving.check-overdue` · needs a harness journey
+        <br>`home.serving.check-overdue` · not compared: needs a past Deadline: since #1608 the API refuses one, the seed has none and a journey cannot let a day pass
       - If some are unanswered, none overdue → The "Agora" card asks "Responda sua disponibilidade para <Ministry> · <Cycle>." for the one with the nearest Deadline, with a countdown and "Responder"; the others are listed with their Deadlines.
         <br>`home.serving.check-pending` · needs a harness journey
       - If none is unanswered → "Nenhum pedido aberto · Quando um ministério pedir sua disponibilidade, o pedido aparece aqui."
@@ -4006,7 +4006,7 @@ Screens: `/app`, `/app/dashboard`
     - If the first thing waiting is people who have not answered availability → The "Agora" card says "N pessoa(s) ainda não respondeu a disponibilidade de <Cycle>." with "Ver escalas".
       <br>`home.leader.priority-unanswered` · needs a harness journey
     - If your own overdue availability comes first → The "Agora" card sits in "Servindo"; "Liderança" shows only its list, without a card.
-      <br>`home.leader.priority-own-overdue` · needs a harness journey
+      <br>`home.leader.priority-own-overdue` · not compared: needs a past Deadline: since #1608 the API refuses one, the seed has none and a journey cannot let a day pass
     - If no Schedule needs you → The attention list says "Nada precisa de você agora."
       <br>`home.leader.calm` · needs a harness journey
   - If you are a ChurchAdmin _(Church Owner, Church admin)_:
@@ -4023,13 +4023,13 @@ Screens: `/app`, `/app/dashboard`
     - If nothing is waiting and you do not serve _(Church admin)_ → An "Agora · Tudo em dia." line at the top.
       <br>`home.admin.calm` · not compared: the non-serving admin counts as without a Ministry herself, so people always wait
   - If you arrive on Home carrying a message:
-    - If A link pointed to a Church you cannot open → A notice "Este link não está disponível para sua conta. Você continua na sua igreja atual." It shows again on every reload or back while the address keeps that message.
+    - If A link pointed to a Church you cannot open → A notice "Este link não está disponível para sua conta. Você continua na sua igreja atual." It shows once: a reload or back does not bring it again.
       <br>`home.arrival.access-denied` · needs a harness journey
-    - If you were just removed from a Church and another one was selected → A notice names the Church you were removed from; it shows again on every reload or back while the address keeps that message.
-      <br>`home.arrival.removed` · needs a harness journey
-    - If you joined the Church but the Ministry invitation could not be applied → A notice says you joined the Church but not that Ministry; it shows again on every reload or back while the address keeps that message.
-      <br>`home.arrival.church-only` · needs a harness journey
-    - If you just accepted or declined a Ministry invitation → A message confirms you joined the Ministry, or says "Convite recusado"; the joined message shows again on every reload while the address keeps it.
+    - If you were just removed from a Church and another one was selected → A notice names the Church you were removed from, once; a reload does not bring it again.
+      <br>`home.arrival.removed` · not compared: no screen or API removes a Church Membership, and since #1604 the address cannot carry the notice
+    - If you joined the Church but the Ministry invitation could not be applied → A notice says you joined the Church but not that Ministry, once; a reload does not bring it again.
+      <br>`home.arrival.church-only` · not compared: the failed Ministry part cannot be built for a new login, and since #1604 the address cannot carry the notice
+    - If you just accepted or declined a Ministry invitation → A toast confirms you joined the Ministry, or says "Convite recusado", once; a reload does not bring it again.
       <br>`home.arrival.invitation-result` · needs a harness journey
 
 **To confirm:**
@@ -4293,7 +4293,7 @@ Screens: `/app/my-schedule/$assignmentId`
       - If withdrawing fails for another reason → The dialog stays open with "Não foi possível retirar seu pedido. Tente novamente."
         <br>`request-swap.withdraw.error` · not compared: transient failure: withdrawing fails for another reason
     - If the Shift starts before the leader decides → "Pedido de troca vencido · o turno já começou"; you stay on the Shift and can no longer withdraw.
-      <br>`request-swap.expired` · needs a harness journey
+      <br>`request-swap.expired` · not compared: needs a Shift to start while its request is open: a request cannot be raised on a started Shift, and a journey cannot wait for a Shift to start
     - If the Event is cancelled while the request is open → The request closes without an answer and the Shift shows as "Cancelado" in your list with nothing to open.
       <br>`request-swap.event-cancelled` · checked by E2E: `tests/scheduling/j10-admin-cancel.spec.ts` › “J10 admin cancellation: impact, typed gate, N9 and N10, closed SwapRequest, nothing left for Send updates”
     - If an admin moves the Event while the request is open → The request stays open and the Shift keeps its place at the new time.

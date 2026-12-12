@@ -47,12 +47,14 @@ tree:
                 leaf:
                   id: church-addresses.search.maps-picked
                   outcome: "The fields and a pin “Sugerido pelo resultado do Google” are filled; you confirm the number and complement."
-                  coverage: harness
+                  coverage: not-compared
+                  reason: "external service: Google Places refuses the harness origins' browser key, so no suggestion is ever offered"
               - when: "Nothing matches"
                 leaf:
                   id: church-addresses.search.maps-none
                   outcome: "“Nada encontrado. Confira o que digitou ou adicione o endereço manualmente.”"
-                  coverage: harness
+                  coverage: not-compared
+                  reason: "external service: Google Places refuses the harness origins' browser key, so the search never runs"
               - when: "Google search or the map does not load"
                 leaf:
                   id: church-addresses.search.maps-failed
@@ -63,7 +65,8 @@ tree:
             leaf:
               id: church-addresses.search.cep-only
               outcome: "“Digite o CEP com 8 números ou adicione o endereço manualmente.”"
-              coverage: harness
+              coverage: not-compared
+              reason: "build setting: both sides are built with a Google Maps browser key, so the no-key search is never offered"
           - when: "You press “Adicionar endereço manualmente”"
             leaf:
               id: church-addresses.search.manual
@@ -146,7 +149,7 @@ tree:
           - when: "It replaced another deleted address, nothing else uses it yet, and you delete it too, then save"
             leaf:
               id: church-addresses.delete.replacement-then-deleted
-              outcome: "Nothing is saved; “Nada foi salvo. Corrija o campo marcado abaixo e salve de novo.” and “1 campo com erro”, with no badge, no marked field and no reason. Saving again fails the same way; only “Descartar” gets out."
+              outcome: "Deleting the replacement asks again where its uses go (“Excluir e substituir”), and saving succeeds."
               coverage: harness
       - when: "You give an address a “Nome do local” (optional, e.g. Templo) or leave it empty, and save"
         leaf:

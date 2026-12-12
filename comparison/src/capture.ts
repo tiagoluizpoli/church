@@ -40,16 +40,28 @@ export const MASKS: string[] = [
   // Google's embed, a fixed-size box: its tiles (or, where the key refuses the
   // side's origin, an error naming that origin) come from Google, not the app.
   'iframe[src^="https://www.google.com/maps/embed/"]',
+  // The address dialog's Google map: tiles, or Google's own error for the side's origin.
+  '[role="application"][aria-label="Mapa com pino arrastável"]',
   // A resend countdown ticks every second ("Reenviar em 58s"): a journey
   // captures it at a different second on each side, and its width changes
   // with the digits, so the row that holds it is masked.
   ':has(> button:has-text("Reenviar em"))',
   // A typed verification code is random: each side's server sends its own.
   'input[autocomplete="one-time-code"]',
-  // The Schedule board's "Sincronizado há 10s" ticks with the clock and
-  // flips to "Atualizando…" on its 30s refetch (SCREENSHOT_STYLE pins its width).
-  '[data-testid="cycle-builder-synced-at"]',
 ];
+
+/**
+ * Text that changes on its own and sizes its own box, so a mask would differ
+ * in width: it is hidden in a box of fixed size on both sides instead. The
+ * Schedule board's "Sincronizado há 19s" counts seconds since its last read
+ * (and reads "Atualizando…" while it refetches, every 30s).
+ */
+const STEADY_STYLE = `[data-testid="cycle-builder-synced-at"] {
+  display: inline-block; width: 12em; visibility: hidden;
+}`;
+
+/** A full page (up to MAX_HEIGHT tall) takes longer than an action under load. */
+const SCREENSHOT_TIMEOUT_MS = 60_000;
 
 /** Playwright's own per-pixel colour tolerance; anti-aliased pixels are ignored. */
 const COMPARISON = { threshold: 0.2, maxDiffPixels: 0 } as const;
@@ -59,10 +71,6 @@ const MAX_HEIGHT = 16_000;
 const SETTLE_INTERVAL_MS = 400;
 const SETTLE_ATTEMPTS = 15;
 const NAVIGATION_TIMEOUT_MS = 60_000;
-const SCREENSHOT_TIMEOUT_MS = 60_000;
-/** A fixed box for the masked sync label, whose width otherwise follows its text. */
-const SCREENSHOT_STYLE =
-  '[data-testid="cycle-builder-synced-at"] { display: inline-block; width: 12rem; }';
 
 type PngComparator = (
   actual: Buffer,
@@ -229,7 +237,9 @@ function overflowHeight(): number {
 }
 
 /** No request in flight, fonts loaded, nothing marked busy. */
-async function settle(page: Page) {
+async function settle(
+  page: Pick<Page, 'waitForLoadState' | 'evaluate' | 'waitForFunction'>,
+) {
   await page.waitForLoadState('networkidle', {
     timeout: NAVIGATION_TIMEOUT_MS,
   });
@@ -294,19 +304,44 @@ function replaceHost({
   }
 }
 
-async function screenshot(page: Page, host: string): Promise<Buffer> {
+async function screenshot(
+  page: Page,
+  host: string,
+  masks: string[] = [],
+): Promise<Buffer> {
   await page.evaluate(replaceHost, { host, placeholder: HOST_PLACEHOLDER });
   return page.screenshot({
     fullPage: true,
     animations: 'disabled',
     caret: 'hide',
-    mask: MASKS.map((selector) => page.locator(selector)),
+    mask: [...MASKS, ...masks].map((selector) => page.locator(selector)),
     maskColor: '#FF00FF',
-    style: SCREENSHOT_STYLE,
-    // A Schedule board grows to ~15 000 px; one full-page shot outlasts the
-    // 15 s action timeout on a busy machine.
+    style: STEADY_STYLE,
     timeout: SCREENSHOT_TIMEOUT_MS,
   });
+}
+
+/**
+ * How far a navigation waits before the settle step takes over. Not `load`:
+ * that waits for Google's Maps embed and web fonts, which sometimes never
+ * finish, so the open timed out (#1564). The settle step decides when the
+ * page is ready to capture.
+ */
+export const OPEN_WAIT_UNTIL = 'domcontentloaded';
+
+/** Opens the URL and waits until the page has settled. */
+export async function openPage(
+  page: Pick<
+    Page,
+    'goto' | 'waitForLoadState' | 'evaluate' | 'waitForFunction'
+  >,
+  url: string,
+) {
+  await page.goto(url, {
+    waitUntil: OPEN_WAIT_UNTIL,
+    timeout: NAVIGATION_TIMEOUT_MS,
+  });
+  await settle(page);
 }
 
 export interface Capture {
@@ -327,10 +362,7 @@ export async function capture(
 ): Promise<Capture> {
   const page = await context.newPage();
   try {
-    await page.goto(url, {
-      waitUntil: 'load',
-      timeout: NAVIGATION_TIMEOUT_MS,
-    });
+    await openPage(page, url);
     return await captureSettled({ page, viewport });
   } finally {
     await page.close();
@@ -346,6 +378,8 @@ export interface CaptureSettledInput {
    * goes back to its own size afterwards, for the next step.
    */
   journeyStep?: boolean;
+  /** The journey's own masks (`JourneyScript.masks`). */
+  masks?: string[];
 }
 
 /** The overflow once two readings a settle interval apart agree. */
@@ -370,6 +404,7 @@ export async function captureSettled({
   page,
   viewport,
   journeyStep = false,
+  masks = [],
 }: CaptureSettledInput): Promise<Capture> {
   const { width, height } = VIEWPORTS[viewport];
   await settle(page);
@@ -385,10 +420,10 @@ export async function captureSettled({
   }
   try {
     const host = new URL(page.url()).host;
-    let previous = await screenshot(page, host);
+    let previous = await screenshot(page, host, masks);
     for (let attempt = 0; attempt < SETTLE_ATTEMPTS; attempt += 1) {
       await page.waitForTimeout(SETTLE_INTERVAL_MS);
-      const current = await screenshot(page, host);
+      const current = await screenshot(page, host, masks);
       if (current.equals(previous)) {
         return { image: current, finalUrl: page.url(), stable: true };
       }

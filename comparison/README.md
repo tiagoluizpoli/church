@@ -28,7 +28,7 @@ never one an E2E test covers; when unsure, it stays `harness`.
 ```sh
 bun comparison/src/inventory.ts           # check ids, personas, E2E tests; print counts
 bun comparison/src/inventory.ts --review  # same, then regenerate inventory/REVIEW.md
-cd comparison && bun test                 # the reader's unit test
+cd comparison && bun test                 # unit tests, and tsc --noEmit over the harness
 ```
 
 The E2E check lists tests with `playwright test --list` in `apps/web`, so it needs the
@@ -56,22 +56,26 @@ laptop in `zsh -lic`) and copies each unit's results back to
   core and `(MemTotal - MemAvailable) / MemTotal`. The PC takes a unit below 70% CPU
   and 80% memory, the laptop and homelab below 80%. Each machine has `slots` (most
   units at once); the homelab has one, and takes none while a `validate` gate or a
-  `modules` deploy runs there (`pgrep -f`). At most 4 journeys (`journeyLimit`) run
-  at once across all machines (it guarded the shared Postgres, which journeys no longer use).
+  `modules` deploy runs there (`pgrep -f`; a deploy is Dokploy's `docker compose -p
+  <church-modules app> … up`, `MODULES_DEPLOY` in `src/hosts.ts`). At most 4 journeys
+  (`journeyLimit`) run at once across all machines (it guarded the shared Postgres, which
+  journeys no longer use).
 - A machine that can't be reached or prepared is dropped for the run, and its unit
   goes back to the queue, so a run completes on the PC alone.
 - Each machine keeps one baseline worktree at `~/.cache/church-comparison/baseline`,
   built once at `modules-baseline` (`src/baseline.ts`: `baselineReadyScript` /
   `markBuiltScript`); only the branch side is built per run.
 - **Harness units take priority over worker gates.** While a run uses a machine it holds
-  `~/.local/state/church-comparison/harness.lock` there (`run=<id> since=<time>`), written
-  when the machine is prepared and removed when the run ends, fails or is interrupted
-  (`lockScript` / `releaseScript` in `src/distribute.ts`, which also stop the sides it
-  served). Before starting a worker gate (`validate`, `validate:affected`, e2e) on a
-  machine, check `test -e ~/.local/state/church-comparison/harness.lock` there and wait
-  while it exists. The gates themselves don't check it: that hook would change repo
-  tooling on `develop-modules`, which this prototype branch never touches. A lock whose
-  run has no `run.ts` left on the PC is stale and can be removed.
+  `~/.local/state/church-comparison/harness.lock` there (`run=<id> pid=<holder> since=<time>`),
+  created atomically (`ln`) when the machine is prepared and removed when the run ends,
+  fails or is interrupted (`lockScript` / `releaseScript` in `src/distribute.ts`, which
+  also stop the sides it served). The pid is the run's holder there (`startHolder`), a
+  shell that lives as long as `run.ts` (or its ssh client) reads it; a lock whose holder
+  fails `kill -0` is stale, and the next run replaces it. Before starting a worker gate
+  (`validate`, `validate:affected`, e2e) on a machine, check
+  `test -e ~/.local/state/church-comparison/harness.lock` there and wait while it exists.
+  The gates themselves don't check it: that hook would change repo tooling on
+  `develop-modules`, which this prototype branch never touches.
 - **One run at a time.** Runs share each machine's baseline worktree and
   `harness.lock`, so
   `run.ts` (also when `pr-run.ts` or `watch-pr.ts` starts it) takes
@@ -87,7 +91,11 @@ laptop in `zsh -lic`) and copies each unit's results back to
   `DATABASE_URL` pointed at the loopback copy), which becomes the run's template; the
   screens lane serves a copy (`CREATE DATABASE … TEMPLATE` refuses a template with open
   sessions) and each journey slot of the warm pool its own copy. Each machine drops the
-  run's databases when it ends, fails or is interrupted (`releaseScript`).
+  run's databases when it ends, fails or is interrupted (`releaseScript`). A machine
+  where `docker info` fails (no Docker, or not in its group) falls back to the shared
+  Postgres as before (`comparisonServerUrl`,
+  logged once), seeding the side worktree's own development database; `--sweep`
+  refuses there, since the shared server holds other machines' runs.
 
 ```sh
 bun comparison/src/databases.ts --prove  # one template copy on this machine's Postgres, then cleanup
@@ -122,8 +130,11 @@ cd comparison && bun test
   screens database (the recipe derives ids, so both sides share them): the persona's own
   where it has one in its Active Church, else that Church's first, else Igreja Semente's.
 - **Capture** (`src/capture.ts`): sign in and select the Active Church over the API, open the
-  route, wait for network idle, fonts and `aria-busy`, grow the viewport to the shell's
-  scroll height, then screenshot until two in a row match. Compared with Playwright's PNG
+  route (to `domcontentloaded`, never `load`, which Google's embed can hold up; also the
+  journeys' `open`), wait for network idle, fonts and `aria-busy`, grow the viewport to the shell's
+  scroll height, then screenshot until two in a row match (one that never does is still
+  compared, flagged `unstable` in unit.json and listed under "Unstable captures" in the
+  report and PR comment, never a failure). Compared with Playwright's PNG
   comparator (threshold 0.2, `maxDiffPixels: 0`). Volatile regions go in `MASKS`; a
   flickering screen gets a mask or a settle wait, never a looser threshold.
 - **Decision** (`src/decision.ts`): a differing screen needs a `route:` key; a route only one
@@ -189,19 +200,21 @@ bun comparison/src/coverage.ts [--strict]                                     # 
    branch first; the other machines run the harness from a copy at HEAD):
    `bun comparison/src/run.ts --ref modules-baseline --lanes journeys --journey <id> --hosts pc`.
    Never loosen a threshold for a flicker: add a wait or a mask (`MASKS` in `src/capture.ts`).
-5. `cd comparison && bun test` checks every journey file covers a `harness` leaf and loads.
+5. `cd comparison && bun test` checks every journey file covers a `harness` leaf, loads and
+   type-checks (`tsc --noEmit -p comparison`).
 
 ### How it works
 
 - **Warm pool** (`src/pool.ts`): per machine and run, one browser (`launchServer`, which
   each journey connects to) and per side up to `slots` (`src/hosts.ts`, passed as
   `--pool-size`) API servers, started from the side's worktree on a free port of the
-  side's API host (`startServer` in `src/prepare-side.ts`) and kept across journeys. A
-  journey claims a free slot (`slot-<n>.claim`, freed when its process ends, also when
-  killed); before it starts, the slot's database (`comparison_<run>_<side>_journey_<n>`)
-  is dropped and copied again from the side's template, so it starts on clean data. The
-  server keeps running: its connection pool drops the connections the reset ended and
-  opens new ones. The run's release stops the pool and drops its databases
+  side's API host (`startServer` in `src/prepare-side.ts`). A journey claims a free slot
+  (`slot-<n>.claim`, freed when its process ends, also when killed); before it starts,
+  the slot's server stops, its database (`comparison_<run>_<side>_journey_<n>`) is
+  dropped and copied again from the side's template, and a new server boots on it. A
+  server kept across the reset showed the template's state before the app's boot-time
+  work (the elapsed-Cycle poller, #1588) for up to a minute, so the sides differed. The
+  browser stays warm. The run's release stops the pool and drops its databases
   (`pool.ts --release <run>`).
 - **Proof run**: when the branch is the baseline's commit (`--ref modules-baseline`), only
   the baseline side is prepared and its side.json plays both (`proofRun` in

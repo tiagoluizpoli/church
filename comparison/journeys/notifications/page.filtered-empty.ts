@@ -1,4 +1,5 @@
-import { pickFilter, waitForInbox } from '../_lib/notifications';
+import { waitForInbox } from '../_lib/notifications';
+import { pickFilter } from '../_people';
 import { act, defineJourney, navigate } from '@/journey';
 
 /** Leaf `notifications.page.filtered-empty`: Rafael has no swap notice; "Limpar filtros" brings all back. */

@@ -123,7 +123,11 @@ tree:
                 The board looks live: no "Este ciclo já terminou", and "Publicar escala" and "Sugerir
                 escalas" still show. Publishing is refused with "Esta mudança não é permitida no estado
                 atual."; "Enviar atualizações" has nothing to send, since every Shift has started.
-              coverage: harness
+              coverage: not-compared
+              reason: >-
+                needs an ended Cycle with an unpublished Schedule: the seed's only ended Cycle
+                (last month) has every Schedule published, and a Cycle cannot be created already
+                ended
           - when: Nobody in the Ministry is qualified for any Role a Shift needs
             leaf:
               id: assign-volunteers.board.no-candidates
@@ -337,7 +341,11 @@ tree:
               outcome: >-
                 The full cell is offered, then the move is refused with "Este Turno já tem todas as
                 pessoas necessárias…" and the "Não salvo" chip.
-              coverage: harness
+              coverage: not-compared
+              reason: >-
+                not reachable on modules-baseline: a chip whose sibling Sector cells are all full
+                offers neither "Mover" nor its drag grip (no move targets), so the screen never
+                offers the full cell
           - when: You choose "Remover escala" on their chip
             branches:
               - when: You confirm "Remover escala" in "Remover esta escala?"

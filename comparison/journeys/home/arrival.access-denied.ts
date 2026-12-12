@@ -1,7 +1,10 @@
 import { churchId } from '../_lib/churches';
 import { act, defineJourney } from '@/journey';
 
-/** Leaf `home.arrival.access-denied`: a link to a Church you cannot open; the notice survives a reload. */
+/**
+ * Leaf `home.arrival.access-denied`: a link to a Church you cannot open lands on
+ * Home with the notice, once; a reload drops it (#1604).
+ */
 export default defineJourney({
   persona: 'volunteer',
   steps: [
@@ -9,9 +12,11 @@ export default defineJourney({
       await context.open(
         `/app/people?church=${await churchId(context, 'igreja-colheita')}`,
       );
-      await context.page.waitForURL((url) =>
-        url.searchParams.has('accessDenied'),
-      );
+      await context.page
+        .getByText('Este link não está disponível para sua conta.', {
+          exact: false,
+        })
+        .waitFor();
     }),
     act('reload the page', ({ page }) =>
       page.reload({ waitUntil: 'load' }).then(() => undefined),

@@ -73,7 +73,10 @@ tree:
             leaf:
               id: resolve-swap-request.closed.expired
               outcome: The request has expired; the balloon shows "O turno já começou", read-only, and it no longer counts as open.
-              coverage: harness
+              coverage: not-compared
+              reason: >-
+                needs a Shift to start while its request is open: a request cannot be raised on
+                a started Shift, and a journey cannot wait for a Shift to start
           - when: The request cannot be found (unknown or another Ministry's)
             leaf:
               id: resolve-swap-request.closed.not-found
@@ -232,7 +235,10 @@ tree:
         leaf:
           id: resolve-swap-request.expired
           outcome: The request expires; its tag leaves the board and the Volunteer stays assigned.
-          coverage: harness
+          coverage: not-compared
+          reason: >-
+            needs a Shift to start while its request is open: a request cannot be raised on a
+            started Shift, and a journey cannot wait for a Shift to start
       - when: A ChurchAdmin cancels the Event or time block
         leaf:
           id: resolve-swap-request.event-cancelled

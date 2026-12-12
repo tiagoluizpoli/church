@@ -13,9 +13,10 @@ import {
   captureSettled,
   compareScreens,
   newSideContext,
+  openPage,
   signIn,
 } from '@/capture';
-import { databaseUrl, LOCAL_SERVER_URL } from '@/databases';
+import { comparisonServerUrl, databaseUrl } from '@/databases';
 import {
   type ApiInit,
   type ApiRequest,
@@ -26,7 +27,7 @@ import {
 import { claimSlot, ensureBrowser, poolDir, warmServer } from '@/pool';
 import { screensPersonas, seedPassword } from '@/screens-personas';
 import { renderDay, type SideInfo } from '@/side';
-import type { JourneyUnit, StepResult } from '@/unit';
+import { type JourneyUnit, type StepResult, unstableOf } from '@/unit';
 
 /**
  * One journeys-lane unit (#1564): a harness journey run on both sides and
@@ -232,7 +233,7 @@ async function signInPersona(input: {
 async function activeChurchId(input: { side: JourneySide; slug: string }) {
   const sql = new SQL({
     url: databaseUrl({
-      serverUrl: LOCAL_SERVER_URL,
+      serverUrl: comparisonServerUrl(),
       database: input.side.database,
     }),
     max: 1,
@@ -281,15 +282,14 @@ function stepContext(side: JourneySide, sideName: Side): StepContext {
   return {
     page,
     side: sideName,
-    open: async (appPath) => {
-      await page.goto(`${side.info.baseUrl}${appPath}`, { waitUntil: 'load' });
-    },
+    open: (appPath) => openPage(page, `${side.info.baseUrl}${appPath}`),
     signIn: (persona) => signInPersona({ context, side, persona }),
-    api: ((request: string | ApiRequest, init?: ApiInit) =>
+    apiUrl: (apiPath) => `${side.journeyOrigin}${apiPath}`,
+    api: ((request: ApiRequest | string, init: ApiInit = {}) =>
       typeof request === 'string'
         ? context.request.fetch(`${side.journeyOrigin}${request}`, {
-            method: init?.method ?? 'GET',
-            data: init?.data,
+            method: init.method ?? 'GET',
+            data: init.data,
             headers: { Origin: side.info.baseUrl },
           })
         : callApi({
@@ -334,7 +334,10 @@ async function queryJourneyDatabase(
   values: unknown[],
 ): Promise<Record<string, unknown>[]> {
   const sql = new SQL({
-    url: databaseUrl({ serverUrl: LOCAL_SERVER_URL, database: side.database }),
+    url: databaseUrl({
+      serverUrl: comparisonServerUrl(),
+      database: side.database,
+    }),
     max: 1,
   });
   try {
@@ -369,6 +372,7 @@ async function runSteps({ journey, sides, out, keep }: RunStepsInput) {
           page: sides[name].page as Page,
           viewport: journey.viewport,
           journeyStep: true,
+          masks: journey.masks,
         }),
       ),
     );
@@ -409,19 +413,21 @@ async function runSteps({ journey, sides, out, keep }: RunStepsInput) {
       console.log(`run-journey ${journey.id} ${index} failed ${step.name}`);
       break;
     }
-    if (!before.stable || !after.stable) {
+    const unstable = unstableOf(before, after);
+    if (unstable.unstable) {
       console.warn(`run-journey ${journey.id} ${index}: never settled`);
     }
     const comparison = compareScreens(before.image, after.image);
     const status = comparison.same ? 'same' : 'diff';
     console.log(`run-journey ${journey.id} ${index} ${status} ${step.name}`);
     if (comparison.same && !keep) {
-      results.push({ ...base, status });
+      results.push({ ...base, status, ...unstable });
       continue;
     }
     results.push({
       ...base,
       status,
+      ...unstable,
       images: {
         baseline: write('baseline', name, before.image),
         branch: write('branch', name, after.image),

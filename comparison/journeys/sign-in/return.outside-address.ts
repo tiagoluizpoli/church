@@ -1,4 +1,4 @@
-import { signInThroughForm } from '../_lib/access';
+import { emailOf, signInThroughForm } from '../_lib/access';
 import { act, defineJourney, navigate } from '@/journey';
 
 /** Leaf `sign-in.return.outside-address`: a remembered address outside the app is ignored. */
@@ -10,7 +10,7 @@ export default defineJourney({
       'open sign-in remembering an outside address',
     ),
     act('sign in as the Volunteer', ({ page }) =>
-      signInThroughForm(page, 'volunteer'),
+      signInThroughForm(page, emailOf('volunteer')),
     ),
   ],
 });

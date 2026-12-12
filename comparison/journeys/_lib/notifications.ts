@@ -27,12 +27,6 @@ export async function clickUnread(page: Page, title: string | RegExp) {
     .click();
 }
 
-/** Picks an option of one of the page's filters (Tipo, Ministério). */
-export async function pickFilter(page: Page, filter: string, option: string) {
-  await page.getByRole('combobox', { name: filter }).click();
-  await page.getByRole('option', { name: option }).click();
-}
-
 /** Waits until the Notifications page has loaded its list. */
 export async function waitForInbox(page: Page) {
   await page

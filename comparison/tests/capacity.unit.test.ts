@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { admit, parseProbe } from '@/capacity';
-import type { HostConfig } from '@/hosts';
+import { admit, parseProbe, probeScript } from '@/capacity';
+import { type HostConfig, MODULES_COMPOSE, MODULES_DEPLOY } from '@/hosts';
 
 const PROBE_OUTPUT = `2.80 1.20 1.00 1/1830 3871568
 8
@@ -39,6 +39,48 @@ describe('parseProbe', () => {
 
   test('refuses output it cannot read', () => {
     expect(() => parseProbe({ output: 'bash: nproc: not found' })).toThrow();
+  });
+});
+
+describe('modules deploy blocker', () => {
+  /** The `busy:` lines the probe prints while a process with `argv` runs. */
+  async function busyWhile(argv: string) {
+    const stand = Bun.spawn(['bash', '-c', `exec -a "${argv}" sleep 60`]);
+    await Bun.sleep(100);
+    const probe = Bun.spawnSync([
+      'bash',
+      '-c',
+      probeScript({ blockers: [MODULES_DEPLOY] }),
+    ]);
+    stand.kill();
+    return parseProbe({ output: probe.stdout.toString() }).busy;
+  }
+
+  const deploy = [
+    `-p ${MODULES_COMPOSE} --env-file .env -f docker-compose.yml`,
+    'up -d --build --remove-orphans',
+  ].join(' ');
+
+  test('sees a deploy, as the docker CLI and as its compose plugin', async () => {
+    expect(await busyWhile(`docker compose ${deploy}`)).toEqual([
+      'modules deploy',
+    ]);
+    expect(
+      await busyWhile(
+        `/usr/libexec/docker/cli-plugins/docker-compose compose ${deploy}`,
+      ),
+    ).toEqual(['modules deploy']);
+  });
+
+  test("ignores the environment's other compose commands and other apps", async () => {
+    expect(
+      await busyWhile(`docker compose -p ${MODULES_COMPOSE} down --volumes`),
+    ).toEqual([]);
+    expect(
+      await busyWhile(
+        'docker compose -p church-development-nove8p --env-file .env -f docker-compose.yml up -d',
+      ),
+    ).toEqual([]);
   });
 });
 

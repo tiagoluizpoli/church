@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   utimesSync,
   writeFileSync,
@@ -11,6 +12,7 @@ import path from 'node:path';
 import { describe, expect, test } from 'bun:test';
 import {
   HARNESS_LOCK,
+  HOLDER_SCRIPT,
   harnessDir,
   hostCommand,
   lockScript,
@@ -20,11 +22,13 @@ import {
   type RunPlan,
   releaseScript,
   sshHost,
+  startHolder,
   unitScript,
   withCleanup,
 } from '@/distribute';
 import type { HostConfig } from '@/hosts';
 import { HostOffline } from '@/queue';
+import { alive } from '@/run-lock';
 
 const caps = { cpu: 0.8, memory: 0.8 };
 const plan: RunPlan = {
@@ -46,6 +50,10 @@ const laptop: HostConfig = {
   slots: 1,
 };
 
+/** A pid no process has: above Linux's pid_max. */
+const DEAD_PID = 4_194_305;
+const RACERS = 8;
+
 /** Runs a host script the way `hostCommand` does, with `home` as $HOME. */
 async function inHome(home: string, script: string) {
   const child = Bun.spawn(['bash', '-c', `cd "$HOME" && ${script}`], {
@@ -54,6 +62,20 @@ async function inHome(home: string, script: string) {
     stderr: 'pipe',
   });
   expect(await child.exited).toBe(0);
+}
+
+/** Runs the lock script for `run` (holder: this process) and keeps its outcome. */
+async function tryLock(home: string, run: string) {
+  const child = Bun.spawn(
+    ['bash', '-c', `cd "$HOME" && ${lockScript({ run, holder: process.pid })}`],
+    { env: { ...process.env, HOME: home }, stderr: 'pipe' },
+  );
+  const stderr = await new Response(child.stderr).text();
+  return { status: await child.exited, stderr };
+}
+
+async function waitUntil(done: () => boolean) {
+  while (!done()) await Bun.sleep(50);
 }
 
 describe('harness copy', () => {
@@ -68,7 +90,7 @@ describe('harness copy', () => {
     expect(unitScript({ host: laptop, plan, unit })).toStartWith(
       'cd .cache/church-comparison/harnesses/h && touch .last-used && bun ',
     );
-    const prepare = prepareScript({ host: laptop, plan });
+    const prepare = prepareScript({ host: laptop, plan, holder: 1 });
     expect(prepare).toContain(
       'worktree add -q --detach "$HOME/.cache/church-comparison/harnesses/h" h',
     );
@@ -81,7 +103,7 @@ describe('harness copy', () => {
     expect(unitScript({ host: pc, plan, unit })).toStartWith(
       "cd '/work/my tree' && bun ",
     );
-    const prepare = prepareScript({ host: pc, plan });
+    const prepare = prepareScript({ host: pc, plan, holder: 1 });
     expect(prepare).toContain("cd '/work/my tree'");
     expect(prepare).not.toContain('harnesses');
     expect(releaseScript({ host: pc, plan })).toContain(
@@ -131,7 +153,7 @@ describe('proof run', () => {
   test('one commit on both sides prepares the baseline alone, which plays both', () => {
     const proof = { ...plan, branchRef: plan.baselineRef };
     expect(proofRun({ plan: proof })).toBe(true);
-    const script = prepareScript({ host: pc, plan: proof });
+    const script = prepareScript({ host: pc, plan: proof, holder: 1 });
     expect(script).not.toContain('--side branch');
     expect(script).toContain(
       'cp "$HOME/.cache/church-comparison/runs/ab12cd34/baseline/side.json" "$HOME/.cache/church-comparison/runs/ab12cd34/branch/side.json"',
@@ -140,7 +162,7 @@ describe('proof run', () => {
 
   test('two commits prepare both sides', () => {
     expect(proofRun({ plan })).toBe(false);
-    const script = prepareScript({ host: pc, plan });
+    const script = prepareScript({ host: pc, plan, holder: 1 });
     expect(script).toContain('--side baseline --ref b');
     expect(script).toContain('--side branch --ref r');
   });
@@ -216,8 +238,10 @@ describe('harness lock', () => {
     const home = mkdtempSync(path.join(tmpdir(), 'harness-lock-'));
     const lock = path.join(home, HARNESS_LOCK);
 
-    await inHome(home, lockScript({ run: 'ab12cd34' }));
-    expect(readFileSync(lock, 'utf8')).toStartWith('run=ab12cd34');
+    await inHome(home, lockScript({ run: 'ab12cd34', holder: process.pid }));
+    expect(readFileSync(lock, 'utf8')).toStartWith(
+      `run=ab12cd34 pid=${process.pid} since=`,
+    );
 
     await inHome(
       home,
@@ -229,32 +253,68 @@ describe('harness lock', () => {
     expect(existsSync(lock)).toBe(false);
   });
 
-  test("a run never takes a live run's lock, only an ended one's", async () => {
+  test("a run never takes a live holder's lock, only a gone one's", async () => {
     const home = mkdtempSync(path.join(tmpdir(), 'harness-lock-'));
     const lock = path.join(home, HARNESS_LOCK);
-    await inHome(home, `set -e\n${lockScript({ run: 'ff00ff00' })}`);
-    const side = Bun.spawn([
-      'bash',
-      '-c',
-      'exec -a "node /h/.cache/church-comparison/runs/ff00ff00/branch/server.ts" sleep 60',
-    ]);
-    await Bun.sleep(100);
+    const holder = Bun.spawn(['sleep', '60']);
+    await inHome(home, lockScript({ run: 'ff00ff00', holder: holder.pid }));
 
-    const refused = Bun.spawn(
-      ['bash', '-c', `cd "$HOME" && ${lockScript({ run: 'ab12cd34' })}`],
-      { env: { ...process.env, HOME: home }, stderr: 'pipe' },
-    );
-    expect(await refused.exited).not.toBe(0);
-    expect(await new Response(refused.stderr).text()).toContain(
-      'busy: run ff00ff00',
-    );
+    const refused = await tryLock(home, 'ab12cd34');
+    expect(refused.status).not.toBe(0);
+    expect(refused.stderr).toContain('busy: run ff00ff00');
     expect(readFileSync(lock, 'utf8')).toStartWith('run=ff00ff00');
 
-    side.kill();
-    await side.exited;
-    await inHome(home, lockScript({ run: 'ab12cd34' }));
+    holder.kill();
+    await holder.exited;
+    await inHome(home, lockScript({ run: 'ab12cd34', holder: process.pid }));
     expect(readFileSync(lock, 'utf8')).toStartWith('run=ab12cd34');
   });
+
+  test('a run retakes its own lock, and a lock without a pid is stale', async () => {
+    const home = mkdtempSync(path.join(tmpdir(), 'harness-lock-'));
+    const lock = path.join(home, HARNESS_LOCK);
+    await inHome(home, lockScript({ run: 'ab12cd34', holder: process.pid }));
+    await inHome(home, lockScript({ run: 'ab12cd34', holder: process.pid }));
+    expect(readFileSync(lock, 'utf8')).toStartWith('run=ab12cd34');
+
+    writeFileSync(lock, 'run=ff00ff00 since=2026-12-01T10:00:00-03:00\n');
+    await inHome(home, lockScript({ run: 'ab12cd34', holder: process.pid }));
+    expect(readFileSync(lock, 'utf8')).toStartWith('run=ab12cd34');
+  });
+
+  for (const start of ['free', 'stale'] as const) {
+    test(`of runs taking a ${start} machine at once, exactly one gets it`, async () => {
+      const home = mkdtempSync(path.join(tmpdir(), 'harness-lock-'));
+      const lock = path.join(home, HARNESS_LOCK);
+      if (start === 'stale') {
+        mkdirSync(path.dirname(lock), { recursive: true });
+        writeFileSync(lock, `run=deadbeef pid=${DEAD_PID} since=x\n`);
+      }
+      const runs = Array.from({ length: RACERS }, (_, at) => `run${at}`);
+      const tries = await Promise.all(runs.map((run) => tryLock(home, run)));
+      const winners = runs.filter((_, at) => tries[at]?.status === 0);
+      expect(winners).toHaveLength(1);
+      expect(readFileSync(lock, 'utf8')).toStartWith(`run=${winners[0]} `);
+      expect(readdirSync(path.dirname(lock))).toEqual(['harness.lock']);
+    });
+  }
+
+  test('the holder lives while its reader does, and ends once it is gone', async () => {
+    const holder = await startHolder({ host: pc });
+    expect(alive(holder.pid)).toBe(true);
+    holder.stop();
+    await waitUntil(() => !alive(holder.pid));
+
+    // The reader goes first (as a killed run.ts or its ssh client does).
+    const pipeline = Bun.spawn(
+      ['bash', '-c', `bash -c '${HOLDER_SCRIPT}' | head -n 1`],
+      { stdout: 'pipe' },
+    );
+    const line = await new Response(pipeline.stdout).text();
+    const pid = Number(/holder=(\d+)/.exec(line)?.[1]);
+    expect(await pipeline.exited).toBe(0);
+    expect(alive(pid)).toBe(false);
+  }, 20_000);
 
   test("release ends the run's own prepare and units there, never another run's", async () => {
     const home = mkdtempSync(path.join(tmpdir(), 'harness-lock-'));
@@ -289,27 +349,47 @@ describe('harness lock', () => {
 });
 
 describe('withCleanup', () => {
+  /** Starts the fixture run; resolves once its marker shows `line`. */
+  async function fixtureRun(line: string, mode?: 'ending') {
+    const marker = path.join(
+      mkdtempSync(path.join(tmpdir(), 'interrupted-')),
+      'log',
+    );
+    const child = Bun.spawn(
+      [
+        'bun',
+        path.join(import.meta.dir, 'interrupted-run.fixture.ts'),
+        marker,
+        ...(mode ? [mode] : []),
+      ],
+      { cwd: path.join(import.meta.dir, '..') },
+    );
+    await waitUntil(
+      () => existsSync(marker) && readFileSync(marker, 'utf8').includes(line),
+    );
+    return { child, log: () => readFileSync(marker, 'utf8') };
+  }
+
   for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     test(`a ${signal} mid-run releases the run before the process exits`, async () => {
-      const marker = path.join(
-        mkdtempSync(path.join(tmpdir(), 'interrupted-')),
-        'log',
-      );
-      const child = Bun.spawn(
-        [
-          'bun',
-          path.join(import.meta.dir, 'interrupted-run.fixture.ts'),
-          marker,
-        ],
-        { cwd: path.join(import.meta.dir, '..') },
-      );
-      while (!existsSync(marker)) await Bun.sleep(20);
+      const { child, log } = await fixtureRun('running');
       child.kill(signal);
 
       expect(await child.exited).toBe(130);
-      expect(readFileSync(marker, 'utf8')).toBe('running\nreleased\n');
+      expect(log()).toBe('running\ncleaning\nreleased\n');
     });
   }
+
+  test('signals during the final cleanup wait for it, and it runs once', async () => {
+    const { child, log } = await fixtureRun('cleaning', 'ending');
+    child.kill('SIGTERM');
+    await Bun.sleep(100);
+    child.kill('SIGINT');
+    child.kill('SIGTERM');
+
+    expect(await child.exited).toBe(130);
+    expect(log()).toBe('running\ncleaning\nreleased\n');
+  });
 
   test('a run that ends releases once and returns its result', async () => {
     let released = 0;

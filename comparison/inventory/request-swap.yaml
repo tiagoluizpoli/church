@@ -184,7 +184,10 @@ tree:
               id: request-swap.expired
               outcome: >-
                 "Pedido de troca vencido · o turno já começou"; you stay on the Shift and can no longer withdraw.
-              coverage: harness
+              coverage: not-compared
+              reason: >-
+                needs a Shift to start while its request is open: a request cannot be raised on
+                a started Shift, and a journey cannot wait for a Shift to start
           - when: The Event is cancelled while the request is open
             leaf:
               id: request-swap.event-cancelled

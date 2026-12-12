@@ -113,7 +113,8 @@ tree:
                     An "Agora" card says "O prazo da sua disponibilidade para <Ministry> · <Cycle> passou, mas
                     ainda dá para responder." with its Shift and day counts and "Responder"; any other
                     unanswered requests are listed under "Disponibilidade para responder".
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'needs a past Deadline: since #1608 the API refuses one, the seed has none and a journey cannot let a day pass'
               - when: Some are unanswered, none overdue
                 leaf:
                   id: home.serving.check-pending
@@ -212,7 +213,8 @@ tree:
               id: home.leader.priority-own-overdue
               outcome: >-
                 The "Agora" card sits in "Servindo"; "Liderança" shows only its list, without a card.
-              coverage: harness
+              coverage: not-compared
+              reason: 'needs a past Deadline: since #1608 the API refuses one, the seed has none and a journey cannot let a day pass'
           - when: No Schedule needs you
             leaf:
               id: home.leader.calm
@@ -268,24 +270,26 @@ tree:
               id: home.arrival.access-denied
               outcome: >-
                 A notice "Este link não está disponível para sua conta. Você continua na sua igreja atual."
-                It shows again on every reload or back while the address keeps that message.
+                It shows once: a reload or back does not bring it again.
               coverage: harness
           - when: You were just removed from a Church and another one was selected
             leaf:
               id: home.arrival.removed
-              outcome: A notice names the Church you were removed from; it shows again on every reload or back while the address keeps that message.
-              coverage: harness
+              outcome: A notice names the Church you were removed from, once; a reload does not bring it again.
+              coverage: not-compared
+              reason: 'no screen or API removes a Church Membership, and since #1604 the address cannot carry the notice'
           - when: You joined the Church but the Ministry invitation could not be applied
             leaf:
               id: home.arrival.church-only
-              outcome: A notice says you joined the Church but not that Ministry; it shows again on every reload or back while the address keeps that message.
-              coverage: harness
+              outcome: A notice says you joined the Church but not that Ministry, once; a reload does not bring it again.
+              coverage: not-compared
+              reason: 'the failed Ministry part cannot be built for a new login, and since #1604 the address cannot carry the notice'
           - when: You just accepted or declined a Ministry invitation
             leaf:
               id: home.arrival.invitation-result
               outcome: >-
-                A message confirms you joined the Ministry, or says "Convite recusado"; the joined
-                message shows again on every reload while the address keeps it.
+                A toast confirms you joined the Ministry, or says "Convite recusado", once; a reload
+                does not bring it again.
               coverage: harness
 notes:
   - >-

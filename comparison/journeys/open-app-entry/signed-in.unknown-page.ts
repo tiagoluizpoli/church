@@ -11,6 +11,8 @@ export default defineJourney({
     act('press Ir para o início', async ({ page }) => {
       await page.getByRole('link', { name: 'Ir para o início' }).click();
       await page.waitForURL((url) => url.pathname === '/app');
+      // Home's participation chart loads last and changes the page height.
+      await page.getByText('Onde você serve').waitFor();
     }),
   ],
 });

@@ -1,4 +1,4 @@
-import { signInThroughForm } from '../_lib/access';
+import { emailOf, signInThroughForm } from '../_lib/access';
 import { churchId } from '../_lib/churches';
 import { act, defineJourney, navigate } from '@/journey';
 
@@ -11,7 +11,7 @@ export default defineJourney({
   steps: [
     navigate('/login'),
     act('sign in as the Church owner', ({ page }) =>
-      signInThroughForm(page, 'church-owner'),
+      signInThroughForm(page, emailOf('church-owner')),
     ),
     act(
       'open a link to Notificações naming Igreja Colheita',

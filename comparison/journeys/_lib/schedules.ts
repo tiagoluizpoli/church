@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test';
 import { PASSWORD } from './access';
 import { ministryId } from './invitations';
-import type { StepContext } from '@/journey';
+import { addToMinistry, cycleId, waitForOutbox } from './scheduling';
+import { act, type Step, type StepContext } from '@/journey';
 import { renderDay } from '@/side';
 
 /**
@@ -10,19 +11,8 @@ import { renderDay } from '@/side';
  * Setup that needs a ChurchAdmin signs in as one first.
  */
 
-export { ministryId };
-
-/** A Cycle of Igreja Semente, by name. */
-export async function cycleId({ query }: StepContext, name: string) {
-  const rows = await query(
-    `select c.id from cycle c join organization o on o.id = c.church_id
-     where o.slug = 'igreja-semente' and c.name = $1`,
-    [name],
-  );
-  const id = rows[0]?.id as string | undefined;
-  if (!id) throw new Error(`no Cycle "${name}"`);
-  return id;
-}
+export { toastGone } from '../_shared/toasts';
+export { cycleId, ministryId };
 
 /** The app path of a Schedule's Horários (or, with `assign`, its board). */
 export async function schedulePath(
@@ -103,18 +93,12 @@ export async function sendCurrentCycle(context: StepContext) {
     method: 'POST',
     path: `/api/v1/admin/cycles/${id}/send`,
   });
+  // Leaders hear of it through the outbox a moment later: let the bells settle.
+  await waitForOutbox(context);
   return id;
 }
 
 export const CURRENT_CYCLE = 'Dezembro 2026';
-
-/** Waits until a toast is gone, so the capture holds no timer. */
-export async function toastGone(page: Page, text: string | RegExp) {
-  await page
-    .getByText(text)
-    .first()
-    .waitFor({ state: 'detached', timeout: 30_000 });
-}
 
 /**
  * Applies the automatic proposal to a Schedule: every addition it suggests,
@@ -159,6 +143,11 @@ export async function fillSchedule(
   });
 }
 
+/**
+ * Setup helpers that make the app tell someone (a bell, an e-mail) wait for
+ * the outbox to send it, so both sides capture the same unread count.
+ */
+
 /** Publishes a Schedule, also below full. */
 export async function publishSchedule(
   context: StepContext,
@@ -170,6 +159,7 @@ export async function publishSchedule(
     path: `/api/v1/assign/cycles/${await cycleId(context, input.cycle)}/publish?ministryId=${ministry}`,
     body: { confirmBelowFull: true },
   });
+  await waitForOutbox(context);
 }
 
 /** Asks a Schedule's Volunteers for their availability. */
@@ -185,6 +175,7 @@ export async function askAvailability(
       ...(input.answerBy ? { answerBy: input.answerBy } : {}),
     },
   });
+  await waitForOutbox(context);
 }
 
 /** Someone's active Ministry Membership (and Church Member id), by e-mail. */
@@ -218,6 +209,7 @@ export async function setMinistryAccess(
     path: `/api/v1/people/${memberId}/ministry-memberships/${id}/access`,
     body: { accessLevel: input.level },
   });
+  await waitForOutbox(context);
 }
 
 /** Ends someone's Ministry Membership (a ChurchAdmin signed in). */
@@ -231,6 +223,7 @@ export async function removeFromMinistry(
     path: `/api/v1/people/${memberId}/ministry-memberships/${id}`,
     body: {},
   });
+  await waitForOutbox(context);
 }
 
 /** E-mails of a Ministry's active members, by name. */
@@ -285,6 +278,7 @@ export async function answerCheck(
     path: `/api/v1/volunteer/availability-checks/${input.checkId}/answer`,
     body: { shiftIds: input.unavailableShiftIds },
   });
+  await waitForOutbox(context);
 }
 
 /** Active Assignments of a Schedule in start order, with who holds them. */
@@ -345,4 +339,86 @@ export async function markAssignedUnavailable(
       .map(({ shiftId }) => shiftId),
   });
   return email;
+}
+
+/**
+ * The sides are served over plain http on a non-local host, which is no
+ * secure context, so the browser leaves out `crypto.randomUUID` (production
+ * runs on https). Screens that make ids with it (manual Shifts) get it back
+ * before the next page load.
+ */
+export async function restoreRandomUuid(page: Page) {
+  await page.addInitScript(() => {
+    if (typeof crypto.randomUUID === 'function') return;
+    Object.defineProperty(crypto, 'randomUUID', {
+      value: () => {
+        const bytes = crypto.getRandomValues(new Uint8Array(16));
+        bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40;
+        bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
+        const hex = [...bytes]
+          .map((byte) => byte.toString(16).padStart(2, '0'))
+          .join('');
+        return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+      },
+    });
+  });
+}
+
+const OWNER = 'helena.duarte@igreja-semente.test';
+
+/**
+ * A ChurchAdmin lists Ciclos, which marks every ended Cycle ended (Novembro
+ * 2026), as the product does. The baseline's poller also marks it when the
+ * server starts, in the background: journeys that show an ended Cycle mark it
+ * first so no capture races that start. Leaves the persona signed in again.
+ */
+export function markEndedCycles(persona: string): Step {
+  return act('a ChurchAdmin opens Ciclos', async (context) => {
+    await signInAsUser(context, OWNER);
+    await context.api({ method: 'GET', path: '/api/v1/admin/cycles' });
+    await context.page.context().clearCookies();
+    if (persona !== 'signed-out') await context.signIn(persona);
+  });
+}
+
+/**
+ * Places only the proposal's first suggestion, through the one-Shift route.
+ * A board lists a Role's people by placement time, and a whole proposal lands
+ * at once, so boards that show names place them one by one.
+ */
+export async function placeFirstSuggestion(
+  context: StepContext,
+  input: { ministry: string; cycle: string },
+) {
+  const ministry = await ministryId(context, input.ministry);
+  const proposal = await context.api({
+    method: 'GET',
+    path: `/api/v1/assign/cycles/${await cycleId(context, input.cycle)}/assignment-proposal?ministryId=${ministry}`,
+  });
+  const [first] = proposal.additions as {
+    volunteerId: string;
+    shiftRequirementId: string;
+  }[];
+  if (!first) throw new Error('the proposal suggests nobody');
+  const rows = await context.query(
+    'select shift_id from shift_requirement where id = $1',
+    [first.shiftRequirementId],
+  );
+  await context.api({
+    method: 'POST',
+    path: `/api/v1/assign/shifts/${rows[0]?.shift_id}/assignments`,
+    body: {
+      volunteerId: first.volunteerId,
+      shiftRequirementId: first.shiftRequirementId,
+    },
+  });
+}
+
+/** Adds someone to a Ministry (they are told, and asked if it is asking). */
+export async function addToMinistryAndWaitOutbox(
+  context: StepContext,
+  input: Parameters<typeof addToMinistry>[1],
+) {
+  await addToMinistry(context, input);
+  await waitForOutbox(context);
 }

@@ -99,7 +99,7 @@ export async function pressAddNamed(page: Page, name: string) {
   await addButton(page, name).click();
 }
 
-export function addAndWaitWindow(
+export function addNamedAndWaitWindow(
   name: string,
   toast: string | RegExp = /faz parte de/,
 ): Step {

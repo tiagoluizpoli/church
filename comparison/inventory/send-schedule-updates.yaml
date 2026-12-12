@@ -23,7 +23,11 @@ tree:
           outcome: >-
             "Publicar escala" holds the work bar's main slot and "Enviar atualizações" sits in
             "Mais ações" beside it.
-          coverage: harness
+          coverage: not-compared
+          reason: >-
+            needs a Schedule holding both published and unpublished Events: publishing takes
+            every live Event and a new Event joins at the Schedule's stage, so only old data
+            holds one
       - when: The Cycle is already over
         leaf:
           id: send-schedule-updates.past-cycle
@@ -65,7 +69,10 @@ tree:
             leaf:
               id: send-schedule-updates.started-ignored
               outcome: It is never counted or listed in an update.
-              coverage: harness
+              coverage: not-compared
+              reason: >-
+                needs an unsent change whose Shift starts afterwards: the board refuses changes
+                to a started Shift, and a journey cannot wait for a Shift to start
           - when: The change came from covering a Swap request
             leaf:
               id: send-schedule-updates.swap-cover

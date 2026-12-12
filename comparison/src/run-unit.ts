@@ -11,7 +11,7 @@ import {
   newSideContext,
   signIn,
 } from '@/capture';
-import { databaseUrl, LOCAL_SERVER_URL } from '@/databases';
+import { comparisonServerUrl, databaseUrl } from '@/databases';
 import { type Entities, fillRoute, resolveEntities } from '@/params';
 import {
   type PlannedRoute,
@@ -26,7 +26,12 @@ import {
   seedPassword,
 } from '@/screens-personas';
 import { readSide, renderDay, type SideInfo } from '@/side';
-import type { RouteResult, ScreensUnit, Viewport } from '@/unit';
+import {
+  type RouteResult,
+  type ScreensUnit,
+  unstableOf,
+  type Viewport,
+} from '@/unit';
 
 /**
  * One unit (seam). On the screens lane: every route for one persona at one
@@ -172,19 +177,19 @@ async function compareRoute({
     };
   }
   const comparison = compareScreens(before.capture.image, after.capture.image);
-  const unstable = [
-    before.capture.stable ? null : 'baseline',
-    after.capture.stable ? null : 'branch',
-  ].filter(Boolean);
-  if (unstable.length > 0) {
+  const unstable = unstableOf(before.capture, after.capture);
+  if (unstable.unstable) {
     console.warn(
-      `run-unit ${planned.route}: never settled on ${unstable.join(' and ')}`,
+      `run-unit ${planned.route}: never settled on ${unstable.unstable.join(' and ')}`,
     );
   }
-  if (comparison.same && !keep) return { ...result, status: 'same' };
+  if (comparison.same && !keep) {
+    return { ...result, status: 'same', ...unstable };
+  }
   return {
     ...result,
     status: comparison.same ? 'same' : 'diff',
+    ...unstable,
     images: {
       baseline: write('baseline', before.capture.image),
       branch: write('branch', after.capture.image),
@@ -211,7 +216,7 @@ export async function runUnit(input: RunUnitInput): Promise<ScreensUnit> {
   if (persona.kind === 'pending') throw new Error(persona.reason);
   const sql = new SQL({
     url: databaseUrl({
-      serverUrl: LOCAL_SERVER_URL,
+      serverUrl: comparisonServerUrl(),
       database: input.baseline.database,
     }),
     max: 1,

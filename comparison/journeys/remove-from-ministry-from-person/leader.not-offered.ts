@@ -1,4 +1,4 @@
-import { openPerson, openRowMenu } from '../_people';
+import { openMinistryRowMenu, openPerson } from '../_people';
 import { act, defineJourney } from '@/journey';
 
 /** Leaf `remove-from-ministry-from-person.leader.not-offered`: no Remover on leader rows. */
@@ -7,6 +7,8 @@ export default defineJourney({
   steps: [
     openPerson('Otávio Guimarães', 'open another leader'),
     openPerson('Natália Viana', 'open her own page'),
-    act('open her own Kids menu', ({ page }) => openRowMenu(page, 'Kids')),
+    act('open her own Kids menu', ({ page }) =>
+      openMinistryRowMenu(page, 'Kids'),
+    ),
   ],
 });

@@ -1,3 +1,4 @@
+import { markEndedCycles } from '../_lib/schedules';
 import { openList } from './_list';
 import { act, defineJourney } from '@/journey';
 
@@ -5,6 +6,7 @@ import { act, defineJourney } from '@/journey';
 export default defineJourney({
   persona: 'church-admin',
   steps: [
+    markEndedCycles('church-admin'),
     openList(),
     act('open the Ministério filter', async ({ page }) => {
       await page.getByRole('combobox', { name: 'Ministério' }).click();

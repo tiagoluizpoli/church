@@ -1,4 +1,4 @@
-import { SEED_MEMBER, signInThroughForm } from '../_people';
+import { SEED_MEMBER, signInThroughFormStep } from '../_people';
 import { defineJourney, navigate } from '@/journey';
 
 /** Leaf `view-person.signed-out`: sent to sign in, then back to the person. */
@@ -9,6 +9,6 @@ export default defineJourney({
       `/app/people/${SEED_MEMBER.beatriz}`,
       "open Beatriz Ferreira's link",
     ),
-    signInThroughForm('silvia.tavares@igreja-semente.test'),
+    signInThroughFormStep('silvia.tavares@igreja-semente.test'),
   ],
 });

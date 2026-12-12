@@ -28,22 +28,24 @@ export interface StepContext {
   /** Signs in as a persona over the API (as the journey's start does). */
   signIn(persona: string): Promise<void>;
   /**
+   * An API path (`/api/v1/…`) on this side's journey server, for setup the
+   * seed lacks through `page.request` (it carries the signed-in cookies).
+   */
+  apiUrl(apiPath: string): string;
+  /**
+   * Calls this side's API (`/api/v1/...`) as the signed-in persona, on the
+   * journey's own server: for setup the seed lacks, on the fresh copy only.
+   * Two forms: `api({ method, path, body })` throws unless the answer is 2xx
+   * and returns its JSON; `api(path, init)` returns Playwright's response.
+   */
+  api(request: ApiRequest): Promise<Record<string, unknown>>;
+  api(apiPath: string, init?: ApiInit): Promise<APIResponse>;
+  /**
    * Reads this side's journey database (`$1` placeholders): only what the
    * app never shows, such as a password reset link's token. Build state
    * through the UI or `api`, never by writing here.
    */
   query(text: string, values?: unknown[]): Promise<Record<string, unknown>[]>;
-  /**
-   * Calls this side's API with the page's cookies (setup a leaf needs, such
-   * as an invitation): `{ method, path: '/api/v1/…', body }`. Throws unless
-   * the answer is 2xx; returns its JSON.
-   */
-  api(request: ApiRequest): Promise<Record<string, unknown>>;
-  /**
-   * Calls this side's API (`/api/v1/...`) as the signed-in persona, on the
-   * journey's own server: for setup the seed lacks, on the fresh copy only.
-   */
-  api(apiPath: string, init?: ApiInit): Promise<APIResponse>;
 }
 
 export interface ApiRequest {
@@ -71,6 +73,12 @@ export interface JourneyScript {
   persona: string;
   /** Desktop unless the leaf is about the phone layout. */
   viewport?: Viewport;
+  /**
+   * Selectors masked in this journey's captures, besides `MASKS`: only for an
+   * app ordering bug that is filed, citing the issue next to the mask, and only
+   * the region that bug reorders. Remove the mask when the issue is fixed.
+   */
+  masks?: string[];
   steps: Step[];
 }
 

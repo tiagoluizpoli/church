@@ -1,4 +1,4 @@
-import { openPerson, openRowMenu } from '../_people';
+import { openMinistryRowMenu, openPerson } from '../_people';
 import { act, defineJourney } from '@/journey';
 
 /** Leaf `view-person.leader.in-scope`: a Kids leader sees only Kids, and only their actions. */
@@ -9,10 +9,12 @@ export default defineJourney({
     openPerson('Helena Duarte'),
     openPerson('Beatriz Ferreira'),
     act("open Beatriz Ferreira's Kids menu", ({ page }) =>
-      openRowMenu(page, 'Kids'),
+      openMinistryRowMenu(page, 'Kids'),
     ),
     openPerson('Natália Viana', 'open her own page'),
-    act('open her own Kids menu', ({ page }) => openRowMenu(page, 'Kids')),
+    act('open her own Kids menu', ({ page }) =>
+      openMinistryRowMenu(page, 'Kids'),
+    ),
     openPerson('Otávio Guimarães', 'open another leader'),
   ],
 });

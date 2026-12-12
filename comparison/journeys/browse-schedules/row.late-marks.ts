@@ -1,4 +1,8 @@
-import { fillSchedule, markAssignedUnavailable } from '../_lib/schedules';
+import {
+  fillSchedule,
+  markAssignedUnavailable,
+  markEndedCycles,
+} from '../_lib/schedules';
 import { openList, search } from './_list';
 import { act, defineJourney, signInAs } from '@/journey';
 
@@ -6,6 +10,7 @@ import { act, defineJourney, signInAs } from '@/journey';
 export default defineJourney({
   persona: 'church-owner',
   steps: [
+    markEndedCycles('church-owner'),
     act(
       'place Volunteers on Kids Fevereiro 2027; one marks unavailable',
       async (context) => {

@@ -1,6 +1,6 @@
 import { tickRole } from '../_add-dialog';
 import {
-  addAndWaitWindow,
+  addNamedAndWaitWindow,
   openAddPerson,
   openMembers,
   pickCandidate,
@@ -15,6 +15,6 @@ export default defineJourney({
     openAddPerson(),
     pickCandidate('Alice Martins'),
     tickRole('Auxiliar'),
-    addAndWaitWindow('Alice Martins'),
+    addNamedAndWaitWindow('Alice Martins'),
   ],
 });

@@ -26,7 +26,7 @@ export class VolunteerTransferController implements FastifyController {
 
   private readonly volunteerTransferManager: IVolunteerTransferManager;
   private readonly sessionGateway: SessionGateway;
-  private readonly rateLimit: AppConfig['redemptionRateLimit'];
+  private readonly rateLimit: AppConfig['redemptionRateLimit']['perPerson'];
 
   constructor({
     volunteerTransferManager,
@@ -35,7 +35,7 @@ export class VolunteerTransferController implements FastifyController {
   }: VolunteerTransferControllerDependencies) {
     this.sessionGateway = sessionGateway;
     this.volunteerTransferManager = volunteerTransferManager;
-    this.rateLimit = config.redemptionRateLimit;
+    this.rateLimit = config.redemptionRateLimit.perPerson;
   }
 
   // named-parameters-ignore: Fastify plugin signature (instance, opts); registered through app.register

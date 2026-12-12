@@ -146,52 +146,78 @@ describe('RedemptionController', () => {
     expect(codeResponse.json()).toEqual(unavailable);
   });
 
-  it('rate-limits the public preview and verification-code endpoints', async () => {
+  it('gives each invitation its own budget per action, never one per network', async () => {
     vi.mocked(redemptionManager.getPublicPreview).mockResolvedValue(null);
+    vi.mocked(redemptionManager.requestVerificationCode).mockResolvedValue(
+      false,
+    );
+    const spentId = '11111111-1111-4111-8111-1111111111a1';
+    const otherId = '11111111-1111-4111-8111-1111111111a2';
+    const remoteAddress = '203.0.113.10';
 
-    const { maxRequests } = appConfig.redemptionRateLimit;
+    const { maxRequests } = appConfig.redemptionRateLimit.perPerson;
     for (let requestCount = 0; requestCount < maxRequests; requestCount += 1) {
       await app.inject({
         method: 'GET',
-        url: `/api/v1/redemption/church/${INVITATION_ID}`,
-        remoteAddress: '203.0.113.10',
+        url: `/api/v1/redemption/church/${spentId}`,
+        remoteAddress,
       });
     }
-    const codeResponse = await app.inject({
+    const spentPreview = await app.inject({
+      method: 'GET',
+      url: `/api/v1/redemption/church/${spentId}`,
+      remoteAddress,
+    });
+    const sameInvitationCode = await app.inject({
       method: 'POST',
-      url: `/api/v1/redemption/church/${INVITATION_ID}/code`,
-      remoteAddress: '203.0.113.10',
+      url: `/api/v1/redemption/church/${spentId}/code`,
+      remoteAddress,
+    });
+    const otherInvitationPreview = await app.inject({
+      method: 'GET',
+      url: `/api/v1/redemption/church/${otherId}`,
+      remoteAddress,
     });
 
-    expect(codeResponse.statusCode).toBe(429);
-    expect(codeResponse.json()).toEqual({
+    expect(spentPreview.statusCode).toBe(429);
+    expect(spentPreview.json()).toEqual({
       error: 'RATE_LIMITED',
       message: 'Muitas tentativas. Tente novamente em instantes.',
     });
-    expect(redemptionManager.requestVerificationCode).not.toHaveBeenCalled();
+    expect(redemptionManager.getPublicPreview).toHaveBeenCalledTimes(
+      maxRequests + 1,
+    );
+    expect(sameInvitationCode.statusCode).toBe(404);
+    expect(otherInvitationPreview.statusCode).toBe(404);
   });
 
-  it('rate-limits the public preview itself, before reading the invitation', async () => {
-    const { maxRequests } = appConfig.redemptionRateLimit;
+  it('refuses a flood from one network across many invitations', async () => {
+    vi.mocked(redemptionManager.getPublicPreview).mockResolvedValue(null);
+    const remoteAddress = '203.0.113.11';
+
+    const { maxRequests } = appConfig.redemptionRateLimit.perIp;
     for (let requestCount = 0; requestCount < maxRequests; requestCount += 1) {
+      const suffix = requestCount.toString(16).padStart(12, '0');
       await app.inject({
-        method: 'POST',
-        url: `/api/v1/redemption/church/${INVITATION_ID}/code`,
-        remoteAddress: '203.0.113.11',
+        method: 'GET',
+        url: `/api/v1/redemption/church/11111111-1111-4111-8111-${suffix}`,
+        remoteAddress,
       });
     }
-    const previewResponse = await app.inject({
+    const flooded = await app.inject({
+      method: 'POST',
+      url: `/api/v1/redemption/church/${INVITATION_ID}/decline`,
+      remoteAddress,
+    });
+    const otherNetwork = await app.inject({
       method: 'GET',
       url: `/api/v1/redemption/church/${INVITATION_ID}`,
-      remoteAddress: '203.0.113.11',
+      remoteAddress: '203.0.113.12',
     });
 
-    expect(previewResponse.statusCode).toBe(429);
-    expect(previewResponse.json()).toEqual({
-      error: 'RATE_LIMITED',
-      message: 'Muitas tentativas. Tente novamente em instantes.',
-    });
-    expect(redemptionManager.getPublicPreview).not.toHaveBeenCalled();
+    expect(flooded.statusCode).toBe(429);
+    expect(redemptionManager.declineChurchInvitation).not.toHaveBeenCalled();
+    expect(otherNetwork.statusCode).toBe(404);
   });
 
   it('does not disclose a verification-code resend cooldown', async () => {
@@ -782,7 +808,7 @@ describe('decline endpoints', () => {
       });
     };
 
-    const { maxRequests } = appConfig.redemptionRateLimit;
+    const { maxRequests } = appConfig.redemptionRateLimit.perPerson;
     for (let attempt = 0; attempt < maxRequests; attempt += 1) {
       expect((await confirmAs('usr_guessing')).statusCode).toBe(200);
     }

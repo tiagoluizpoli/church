@@ -19,7 +19,7 @@ function freshKey(): string {
 
 function hit(key: string, now: number): boolean {
   return isRateLimited({
-    bucket: 'redemption',
+    bucket: 'invitation-preview',
     key,
     limit: { windowMs: WINDOW_MS, maxRequests: MAX_REQUESTS },
     now,
@@ -100,7 +100,7 @@ describe('assertNotRateLimited', () => {
     const key = freshKey();
     const attempt = (now: number) =>
       assertNotRateLimited({
-        bucket: 'redemption',
+        bucket: 'invitation-preview',
         key,
         limit: { windowMs: WINDOW_MS, maxRequests: MAX_REQUESTS },
         now,

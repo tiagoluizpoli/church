@@ -311,7 +311,11 @@ describe('public Church Invitation decline over HTTP', () => {
       payload,
       remoteAddress: '203.0.113.78',
     });
-    for (let i = 0; i < appConfig.redemptionRateLimit.maxRequests; i++) {
+    for (
+      let i = 0;
+      i < appConfig.redemptionRateLimit.perPerson.maxRequests;
+      i++
+    ) {
       last = await app.inject({
         method: 'POST',
         url,
@@ -329,7 +333,11 @@ describe('public Church Invitation decline over HTTP', () => {
       '/api/v1/redemption/church/00000000-0000-4000-8000-000000000000/decline';
     const remoteAddress = '203.0.113.77';
     let last = await post({ url, remoteAddress });
-    for (let i = 0; i < appConfig.redemptionRateLimit.maxRequests; i++) {
+    for (
+      let i = 0;
+      i < appConfig.redemptionRateLimit.perPerson.maxRequests;
+      i++
+    ) {
       last = await post({ url, remoteAddress });
     }
 

@@ -18,13 +18,13 @@ import { listJourneyIds } from '@/journey';
  *   journey file whose leaf is not a `harness` leaf of the inventory.
  * - A `harness` leaf with no journey yet is a gap. Gaps are counted and listed;
  *   they fail the run only in strict mode, which is the default once
- *   `GAPS_FAIL_BY_DEFAULT` is flipped (when every harness leaf has a journey).
+ *   `GAPS_FAIL_BY_DEFAULT` is on (every harness leaf has a journey).
  *
  *   bun comparison/src/coverage.ts [--strict | --no-strict] [--web <apps/web dir>]
  */
 
 /** Flip to true once every `harness` leaf has a journey (#1564's last slice). */
-export const GAPS_FAIL_BY_DEFAULT = false;
+export const GAPS_FAIL_BY_DEFAULT = true;
 
 export interface CoverageInput {
   inventory: Inventory;

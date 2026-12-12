@@ -246,8 +246,8 @@ bun comparison/src/coverage.ts [--strict]                                     # 
 - **Coverage** (`src/coverage.ts`, run with the journeys lane): a named E2E test missing on
   the branch, a `not-compared` leaf without its reason, or a journey file for a leaf that
   is not `harness` fails the run. A `harness` leaf without a journey is a gap: counted and
-  reported, and failing only with `--strict-coverage` until `GAPS_FAIL_BY_DEFAULT` is
-  flipped, once every leaf has its journey.
+  reported, and fails the run (`GAPS_FAIL_BY_DEFAULT` is on since every leaf has its
+  journey; `--no-strict-coverage` turns it off for a run).
 
 ## PR runs (#1565)
 

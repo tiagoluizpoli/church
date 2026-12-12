@@ -43,7 +43,8 @@ tree:
                 "Alguns eventos precisam ser corrigidos antes de enviar este ciclo…" listing their titles,
                 as soon as the dialog opens (the counts read checks the Events), not on confirm. Nothing
                 is sent.
-              coverage: harness
+              coverage: not-compared
+              reason: 'unreachable: every Event and Cycle write checks the Event rules Send checks'
           - when: The Cycle was already sent or closed elsewhere
             leaf:
               id: send-cycle.no-longer-draft
@@ -83,7 +84,8 @@ tree:
                   outcome: >-
                     "Este ciclo já tem turnos e pessoas necessárias de uma preparação anterior… nada foi
                     alterado." The Cycle stays a Draft.
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'unreachable: no screen or API puts staffing on a Draft; only legacy data could'
               - when: The connection fails
                 leaf:
                   id: send-cycle.network-failure

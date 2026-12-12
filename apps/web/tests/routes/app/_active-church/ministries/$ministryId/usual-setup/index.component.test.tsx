@@ -123,9 +123,14 @@ describe('/app/ministries/$ministryId/usual-setup', () => {
     renderList();
 
     const list = await screen.findByTestId('data-table-mobile-list');
-    const row = within(list).getByRole('link', { name: 'Service' }).textContent;
+    const link = within(list).getByRole('link', { name: /^Service/ });
+    const row = link.textContent;
     expect(row).toContain(m.usual_setup_needs_review());
     expect(row).toContain(m.usual_setup_review_fallback());
+    // The phone link is announced with everything it shows, not its label alone.
+    expect(link).toHaveAccessibleName(
+      expect.stringContaining(m.usual_setup_review_fallback()),
+    );
     expect(
       within(list).getAllByText(m.usual_setup_needs_review()),
     ).toHaveLength(1);
@@ -216,7 +221,7 @@ describe('/app/ministries/$ministryId/usual-setup', () => {
     renderList();
 
     const list = await screen.findByTestId('data-table-mobile-list');
-    await user.click(within(list).getByRole('link', { name: 'Welcome' }));
+    await user.click(within(list).getByRole('link', { name: /^Welcome/ }));
 
     expect(
       await screen.findByRole('heading', { name: 'Sunday · Welcome' }),

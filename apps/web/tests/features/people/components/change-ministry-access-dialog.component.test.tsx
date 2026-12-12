@@ -75,6 +75,7 @@ function card(
     ministryId: 'm-worship',
     ministryName: 'Worship',
     ministryAccessLevel: 'volunteer',
+    isLastLeader: false,
     roles: [{ id: 'r-singer', name: 'Singer', archived: false }],
     canEditRoles: false,
     canChangeMinistryAccess: true,
@@ -264,6 +265,33 @@ describe('Make leader / Make volunteer', () => {
       within(dialog).getByRole('button', { name: m.people_access_cancel() }),
     );
     expect(changeMinistryAccess).not.toHaveBeenCalled();
+  });
+
+  it('warns that the Ministry will have no leader only when demoting its last leader', async () => {
+    const roles = [{ id: 'r-singer', name: 'Singer', archived: false }];
+    getPerson.mockResolvedValue(
+      detail([
+        card({ ministryAccessLevel: 'leader', isLastLeader: true, roles }),
+      ]),
+    );
+    const last = await openDialog('volunteer');
+    expect(
+      within(last.dialog).getByText(
+        m.people_last_leader_warning({ ministry: 'Worship' }),
+      ),
+    ).toBeVisible();
+  });
+
+  it('shows no leaderless warning when another leader stays', async () => {
+    getPerson.mockResolvedValue(
+      demoted([{ id: 'r-singer', name: 'Singer', archived: false }]),
+    );
+    const { dialog } = await openDialog('volunteer');
+    expect(
+      within(dialog).queryByText(
+        m.people_last_leader_warning({ ministry: 'Worship' }),
+      ),
+    ).not.toBeInTheDocument();
   });
 
   it('demotes without asking for Roles when an active Role is held', async () => {

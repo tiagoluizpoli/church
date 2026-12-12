@@ -82,6 +82,11 @@ vi.mock('@/components/ui/sonner', () => ({
   Toaster: () => null,
 }));
 
+const toastError = vi.hoisted(() => vi.fn());
+vi.mock('sonner', () => ({
+  toast: { error: toastError, success: vi.fn(), info: vi.fn() },
+}));
+
 function renderPrepareIndex(initialPath = '/app/schedules') {
   return renderRoute({ initialPath, churchTimezone: 'UTC' });
 }
@@ -133,6 +138,7 @@ function page(
 
 beforeEach(() => {
   listSchedules.mockReset();
+  toastError.mockClear();
   getCallerCapabilities.mockResolvedValue(
     callerCapabilitiesFixture({ isChurchAdmin: true }),
   );
@@ -342,6 +348,8 @@ describe('Schedules list', () => {
     });
     renderPrepareIndex();
     expect(await screen.findByText(message())).toBeVisible();
+    // One failure, one message: no pop-up on top of the page's own.
+    expect(toastError).not.toHaveBeenCalled();
     expect(screen.queryByText(m.schedules_empty())).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     expect(

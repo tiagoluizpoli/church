@@ -1,21 +1,9 @@
 import { parseTimeOfDay } from '@church/time';
+import type { PrepareParticipationQueryInput } from '@/features/scheduling/components/prepare/prepare-participation-query.types';
 import { adminApi } from '@/utils/api-instances';
 
-/** The Schedule page's list filters, as its URL search carries them. */
-export interface PrepareListSearch {
-  day?: string;
-  q?: string;
-  timeMode?: 'starts' | 'ends' | 'within';
-  timeFrom?: string;
-  timeTo?: string;
-  needsAttention?: boolean;
-}
-
-interface PrepareParticipationQueryInput {
-  ministryId: string;
-  cycleId: string;
-  search: PrepareListSearch;
-}
+// Importers keep their path; the types live beside this file.
+export type { PrepareListSearch } from '@/features/scheduling/components/prepare/prepare-participation-query.types';
 
 /**
  * The block list's read: the server filters it, and the list and the block editor's
@@ -56,5 +44,6 @@ export function prepareParticipationQuery({
         cycleId,
         filtered ? filters : { ministryId },
       ),
+    meta: { showsOwnError: true },
   };
 }

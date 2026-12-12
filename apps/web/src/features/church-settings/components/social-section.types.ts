@@ -1,0 +1,44 @@
+import type { SocialNetwork } from '@church/domain-rules/social-networks';
+import type { SocialLinkDraft } from '@/features/church-settings/church-settings-form';
+
+export type FieldErrors = Record<string, string>;
+
+export interface DetectedNetworkInput {
+  url: string;
+}
+
+export interface SwitchNetworkInput {
+  url: string;
+  to: SocialNetwork;
+}
+
+export interface RowErrorsInput {
+  errors: FieldErrors;
+  index: number;
+}
+
+export interface MoveInput {
+  index: number;
+  by: -1 | 1;
+}
+
+export interface SocialSectionProps {
+  links: SocialLinkDraft[];
+  /** The existing Contact Groups, suggested on each row. */
+  groups: string[];
+  errors: FieldErrors;
+  onChange: (links: SocialLinkDraft[]) => void;
+}
+
+export interface UpdateInput {
+  key: string;
+  changes: Partial<SocialLinkDraft>;
+}
+
+export interface AddMenuProps {
+  onAdd: (url: string) => void;
+}
+
+export interface NetworkLabelProps {
+  network: SocialNetwork;
+}

@@ -169,7 +169,7 @@ const churchAddressChangeSchema = z
 /** The Church's addresses in display order; at most one is the Main Address. */
 export const churchAddressesSchema = z
   .array(churchAddressChangeSchema)
-  .max(CHURCH_ADDRESS_MAX)
+  .max(CHURCH_ADDRESS_MAX, 'ADDRESSES_TOO_MANY')
   .superRefine((addresses, context) => {
     if (addresses.filter((address) => address.isMain).length > 1) {
       context.addIssue({ code: 'custom', message: 'ADDRESS_MAIN_MULTIPLE' });

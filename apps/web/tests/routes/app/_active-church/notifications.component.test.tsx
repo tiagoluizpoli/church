@@ -2,6 +2,7 @@ import { m } from '@church/i18n/messages';
 import { parseInstant, setTestClock } from '@church/time';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   GetNotifications200,
@@ -243,6 +244,40 @@ describe('Notifications page', () => {
     );
   });
 
+  it('marks a row read and goes to its target when the row itself is tapped', async () => {
+    getNotifications.mockResolvedValue(page([updated, invitation]));
+    const { router } = renderPage();
+
+    const row = await desktopRow('Você foi convidado para Recepção');
+    await userEvent.click(
+      within(row).getByText('Você foi convidado para Recepção'),
+    );
+
+    expect(markNotificationRead).toHaveBeenCalledWith('invitation');
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        `/app/invitations/ministry/${INVITATION_ID}`,
+      ),
+    );
+  });
+
+  it('goes to the target when a phone card itself is tapped', async () => {
+    getNotifications.mockResolvedValue(page([invitation]));
+    const { router } = renderPage();
+
+    const list = await mobileList();
+    await userEvent.click(
+      within(list).getByText('Você foi convidado para Recepção'),
+    );
+
+    expect(markNotificationRead).toHaveBeenCalledWith('invitation');
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        `/app/invitations/ministry/${INVITATION_ID}`,
+      ),
+    );
+  });
+
   it('expands the labelled lines in place and marks the row read', async () => {
     getNotifications.mockResolvedValue(page([updated, added]));
     renderPage();
@@ -349,6 +384,28 @@ describe('Notifications page', () => {
     expect(
       screen.getByRole('button', { name: m.notification_mark_all_read() }),
     ).toBeDisabled();
+  });
+
+  it('says so when "Carregar mais" fails, and lets it be tried again', async () => {
+    const toastError = vi.spyOn(toast, 'error');
+    getNotifications
+      .mockResolvedValueOnce(page([updated], { nextCursor: 'older' }))
+      .mockRejectedValueOnce(new Error('down'))
+      .mockResolvedValueOnce(page([added]));
+    renderPage();
+
+    await desktopRow('Escala de Louvor atualizada');
+    await userEvent.click(
+      screen.getByRole('button', { name: m.notification_load_more() }),
+    );
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(m.notification_load_more_error()),
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: m.notification_load_more() }),
+    );
+    expect(await desktopRow('Você agora faz parte de Mídia')).toBeVisible();
   });
 
   it('loads older rows with the cursor on "Carregar mais"', async () => {

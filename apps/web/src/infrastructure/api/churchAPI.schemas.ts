@@ -4916,6 +4916,9 @@ export const UpdateChurchSettings422FieldErrorsItemCode = {
   CONTACT_EMAIL_INVALID: 'CONTACT_EMAIL_INVALID',
   CONTACT_DESCRIPTION_TOO_LONG: 'CONTACT_DESCRIPTION_TOO_LONG',
   CONTACT_GROUP_TOO_LONG: 'CONTACT_GROUP_TOO_LONG',
+  CONTACTS_TOO_MANY: 'CONTACTS_TOO_MANY',
+  ADDRESSES_TOO_MANY: 'ADDRESSES_TOO_MANY',
+  SOCIAL_LINKS_TOO_MANY: 'SOCIAL_LINKS_TOO_MANY',
   INVALID: 'INVALID',
 } as const;
 
@@ -6520,6 +6523,7 @@ export const MintMinistryInvitation409Error = {
   PENDING_MINISTRY_INVITATION_EXISTS: 'PENDING_MINISTRY_INVITATION_EXISTS',
   INVITEE_ALREADY_MINISTRY_MEMBER: 'INVITEE_ALREADY_MINISTRY_MEMBER',
   ADD_CHURCH_MEMBER_INSTEAD: 'ADD_CHURCH_MEMBER_INSTEAD',
+  PENDING_CHURCH_INVITATION_EXISTS: 'PENDING_CHURCH_INVITATION_EXISTS',
 } as const;
 
 export type MintMinistryInvitation409ExistingInvitation = {
@@ -12684,6 +12688,7 @@ export type GetPerson200MinistriesItem = {
   ministryId: string;
   ministryName: string;
   ministryAccessLevel: GetPerson200MinistriesItemMinistryAccessLevel;
+  isLastLeader: boolean;
   roles: GetPerson200MinistriesItemRolesItem[];
   canEditRoles: boolean;
   canEndMembership: boolean;
@@ -13370,6 +13375,7 @@ export type AcceptMinistryInvitationBody = {
 export type AcceptMinistryInvitation200 = {
   kind: 'full-success';
   volunteerId: string;
+  churchId: string;
 } | {
   kind: 'offer-changed';
 } | {
@@ -13491,6 +13497,7 @@ export type DeclineMinistryInvitation503 = {
 export type GetVolunteerTransferPreview200 = {
   kind: 'reviewable';
   sourceChurchName: string;
+  sourceChurchTimezone: string;
   destinationChurchName: string;
   endedMemberships: {
   ministryName: string;
@@ -13751,6 +13758,8 @@ export type GetPublicChurchProfile200 = {
   logoUrl: string | null;
   /** @nullable */
   accentColor: string | null;
+  /** @nullable */
+  website: string | null;
   contactGroups: GetPublicChurchProfile200ContactGroupsItem[];
   /** @nullable */
   legalProfile: GetPublicChurchProfile200LegalProfile;

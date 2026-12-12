@@ -1,6 +1,11 @@
 import { m } from '@church/i18n/messages';
 import { ArrowDown, ArrowUp, AtSign, Phone, Trash2, Type } from 'lucide-react';
 import * as React from 'react';
+import type {
+  ContactsSectionProps,
+  MoveInput,
+  UpdateInput,
+} from './contacts-section.types';
 import { IconInputField } from '@/components/icon-input-field';
 import {
   AlertDialog,
@@ -23,10 +28,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import type {
-  ContactForm,
-  ContactType,
-} from '@/features/church-settings/church-settings-form';
+import type { ContactType } from '@/features/church-settings/church-settings-form';
 import { GroupField } from '@/features/church-settings/components/group-field';
 import { useControlSizes } from '@/features/church-settings/use-control-sizes';
 import { cn } from '@/lib/utils';
@@ -41,25 +43,6 @@ const TYPE_LABELS: Record<ContactType, () => string> = {
 
 function isContactType(value: unknown): value is ContactType {
   return CONTACT_TYPES.some((type) => type === value);
-}
-
-interface UpdateInput {
-  key: string;
-  changes: Partial<ContactForm>;
-}
-
-interface MoveInput {
-  index: number;
-  offset: number;
-}
-
-interface ContactsSectionProps {
-  contacts: ContactForm[];
-  /** The existing Contact Groups, suggested on each row. */
-  groups: string[];
-  /** Refusals by field, e.g. `contacts.1.value`. */
-  errors: Record<string, string>;
-  onChange: (contacts: ContactForm[]) => void;
 }
 
 /** The *Contatos* section: any number of Church Contacts, private until confirmed public. */
@@ -107,6 +90,11 @@ export function ContactsSection({
 
   return (
     <div className="space-y-3">
+      {errors.contacts ? (
+        <p className="text-destructive text-sm" role="alert">
+          {errors.contacts}
+        </p>
+      ) : null}
       {contacts.length === 0 ? (
         <p className="rounded-lg border border-dashed p-4 text-muted-foreground text-sm">
           {m.church_settings_contacts_empty()}

@@ -1228,6 +1228,27 @@ describe('Church Legal Profile', () => {
     expect((await getSettings()).json().legalProfile).toBeNull();
   });
 
+  it('reports a taken slug and a taken CNPJ in one save', async () => {
+    signIn({ churchId: CHURCH_B });
+    await saveLegal({ ...LEGAL, legalName: 'Church B Ltda' });
+    signIn();
+
+    const res = await saveSettings({
+      ...BASE,
+      slug: 'church-b',
+      legalProfile: LEGAL,
+    });
+
+    expect(res.statusCode).toBe(422);
+    expect(res.json().fieldErrors).toEqual([
+      expect.objectContaining({ field: 'slug', code: 'CHURCH_SLUG_TAKEN' }),
+      expect.objectContaining({
+        field: 'legalProfile.cnpj',
+        code: 'CNPJ_TAKEN',
+      }),
+    ]);
+  });
+
   it('lets a Church save its own CNPJ again', async () => {
     signIn();
     await saveLegal(LEGAL);

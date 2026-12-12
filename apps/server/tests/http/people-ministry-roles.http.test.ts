@@ -298,6 +298,8 @@ interface Fixture {
   keys: string;
   /** Archived; held by nobody. */
   drums: string;
+  /** Active, needed by no Shift: what a volunteer keeps when dropping a used Role. */
+  bass: string;
   teacher: string;
   foreignRole: string;
 }
@@ -364,6 +366,7 @@ beforeEach(async () => {
     guitar: await newRole(worship, 'Guitar'),
     keys: await newRole(worship, 'Keys'),
     drums: await newRole(worship, 'Drums'),
+    bass: await newRole(worship, 'Bass'),
     teacher: await newRole(kids, 'Teacher'),
     foreignRole: await newRole(bMinistry, 'Foreign', CHURCH_B),
   };
@@ -868,14 +871,16 @@ describe('PUT /people/:memberId/ministry-memberships/:membershipId/roles', () =>
       expect(await audits()).toEqual([]);
     });
 
-    it('lets a held archived Role be kept alone, removed, and then never granted again', async () => {
+    it('refuses keeping only a held archived Role, lets it be removed, and never grants it again', async () => {
       const keepArchivedOnly = await editRoles({
         as: 'ada',
         member: 'val',
         membership: valWorship(),
         roleIds: [f.keys],
       });
-      expect(keepArchivedOnly.statusCode).toBe(200);
+      expect(keepArchivedOnly.statusCode).toBe(409);
+      expect(keepArchivedOnly.json().error).toBe('MINISTRY_ROLE_REQUIRED');
+      expect(await heldRoles(valWorship())).toEqual([f.vocals, f.keys].sort());
       const removeArchived = await editRoles({
         as: 'ada',
         member: 'val',
@@ -898,7 +903,7 @@ describe('PUT /people/:memberId/ministry-memberships/:membershipId/roles', () =>
         message: m.error_invalid_ministry_role({}, { locale: 'en' }),
       });
       expect(await heldRoles(valWorship())).toEqual([f.guitar]);
-      expect(await audits()).toHaveLength(2);
+      expect(await audits()).toHaveLength(1);
     });
 
     it('refuses an archived, other-Ministry, other-Church or unknown Role without naming it', async () => {
@@ -1131,7 +1136,7 @@ describe('PUT /people/:memberId/ministry-memberships/:membershipId/roles', () =>
         as: 'ada',
         member: 'val',
         membership: valWorship(),
-        roleIds: [f.keys],
+        roleIds: [f.keys, f.bass],
       });
 
     it('serializes concurrent Role edits so each audit starts from the previous result', async () => {
@@ -1213,7 +1218,7 @@ describe('PUT /people/:memberId/ministry-memberships/:membershipId/roles', () =>
       })) as Awaited<ReturnType<typeof editRoles>>[];
 
       expect(edited?.statusCode).toBe(200);
-      expect(await heldRoles(valWorship())).toEqual([f.keys]);
+      expect(await heldRoles(valWorship())).toEqual([f.bass, f.keys].sort());
       expect(created?.statusCode).toBe(409);
       expect(created?.json()).toMatchObject({
         error: 'HARD_CONSTRAINT_VIOLATION',
@@ -2978,7 +2983,7 @@ describe('Roles changed while a Schedule asks for availability', () => {
       as: 'ada',
       member: 'val',
       membership: ws('val'),
-      roleIds: [f.keys],
+      roleIds: [f.keys, f.bass],
     });
 
     expect(res.statusCode).toBe(200);
@@ -3063,7 +3068,7 @@ describe('Roles changed while a Schedule asks for availability', () => {
       as: 'ada',
       member: 'val',
       membership: ws('val'),
-      roleIds: [f.keys],
+      roleIds: [f.keys, f.bass],
     });
     expect(await liveCheckOf('val')).toEqual([]);
     // A later edit, so the two audits sort by when they were written.
@@ -3112,7 +3117,7 @@ describe('Roles changed while a Schedule asks for availability', () => {
       as: 'ada',
       member: 'val',
       membership: ws('val'),
-      roleIds: [f.keys],
+      roleIds: [f.keys, f.bass],
     });
 
     expect([gained.statusCode, lost.statusCode]).toEqual([200, 200]);

@@ -36,6 +36,11 @@ vi.mock('@/components/ui/sonner', () => ({
   Toaster: () => null,
 }));
 
+const toastError = vi.hoisted(() => vi.fn());
+vi.mock('sonner', () => ({
+  toast: { error: toastError, success: vi.fn(), info: vi.fn() },
+}));
+
 describe('/scheduling retired', () => {
   it('shows not-found with no redirect', async () => {
     renderRoute({ initialPath: '/app/scheduling', churchTimezone: 'UTC' });
@@ -45,7 +50,7 @@ describe('/scheduling retired', () => {
     ).toBeVisible();
   });
 
-  it('redirects a planning-admin refusal to "/"', async () => {
+  it('redirects a planning-admin refusal to "/" with no permission pop-up', async () => {
     listCycles.mockRejectedValue({
       isAxiosError: true,
       response: { status: 403 },
@@ -57,5 +62,6 @@ describe('/scheduling retired', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: /, Any$/ }),
     ).toBeVisible();
+    expect(toastError).not.toHaveBeenCalled();
   });
 });

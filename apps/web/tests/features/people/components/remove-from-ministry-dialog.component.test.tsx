@@ -74,6 +74,7 @@ function card(
     ministryId: 'm-worship',
     ministryName: 'Worship',
     ministryAccessLevel: 'volunteer',
+    isLastLeader: false,
     roles: [{ id: 'r-singer', name: 'Singer', archived: false }],
     canEditRoles: false,
     canChangeMinistryAccess: false,
@@ -117,7 +118,7 @@ afterEach(() => overwriteGetLocale(() => 'pt-BR'));
 
 const names = { name: 'Ana Souza', ministry: 'Worship' };
 
-async function openDialog() {
+async function openDialog(title = m.people_remove_from_ministry_title(names)) {
   const user = userEvent.setup();
   renderRoute({
     initialPath: '/app/people/mem-1',
@@ -129,7 +130,7 @@ async function openDialog() {
     action: m.ministry_members_remove(),
   });
   const dialog = await screen.findByRole('alertdialog', {
-    name: m.people_remove_from_ministry_title(names),
+    name: title,
   });
   // The dialog settles its initial focus on Cancel before anyone types.
   await waitFor(() =>
@@ -146,6 +147,30 @@ const confirmButton = (dialog: HTMLElement) =>
   });
 
 describe('Remove from Ministry', () => {
+  it('warns that the Ministry will have no leader only when removing its last leader', async () => {
+    getPerson.mockResolvedValue(
+      detail([card({ ministryAccessLevel: 'leader', isLastLeader: true })]),
+    );
+    const last = await openDialog();
+    expect(
+      within(last.dialog).getByText(
+        m.people_last_leader_warning({ ministry: 'Worship' }),
+      ),
+    ).toBeVisible();
+  });
+
+  it('shows no leaderless warning for a leader with another leader beside them', async () => {
+    getPerson.mockResolvedValue(
+      detail([card({ ministryAccessLevel: 'leader' })]),
+    );
+    const { dialog } = await openDialog();
+    expect(
+      within(dialog).queryByText(
+        m.people_last_leader_warning({ ministry: 'Worship' }),
+      ),
+    ).not.toBeInTheDocument();
+  });
+
   it('offers removal only on cards the gatekeeper allows', async () => {
     getPerson.mockResolvedValue(
       detail([
@@ -374,7 +399,13 @@ describe('Remove from Ministry', () => {
       }),
     );
     endMinistryMembership.mockResolvedValue({ changed: true });
-    const { user, dialog } = await openDialog();
+    // Removing yourself reads in the first person, as self-demotion does.
+    const { user, dialog } = await openDialog(
+      m.people_remove_own_from_ministry_title({ ministry: 'Worship' }),
+    );
+    expect(dialog).toHaveTextContent(
+      m.people_remove_own_from_ministry_description({ ministry: 'Worship' }),
+    );
     const capabilityReads = getCallerCapabilities.mock.calls.length;
     getPerson.mockResolvedValue(
       detail([], {
@@ -394,6 +425,9 @@ describe('Remove from Ministry', () => {
     ).toBeVisible();
     expect(getCallerCapabilities.mock.calls.length).toBeGreaterThan(
       capabilityReads,
+    );
+    expect(toastSuccess).toHaveBeenCalledWith(
+      m.people_removed_own_from_ministry_toast({ ministry: 'Worship' }),
     );
   });
 

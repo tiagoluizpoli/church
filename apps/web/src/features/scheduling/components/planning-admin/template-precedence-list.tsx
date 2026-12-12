@@ -24,6 +24,7 @@ export function TemplatePrecedenceList({
   const query = useQuery({
     queryKey,
     queryFn: () => adminApi.listTemplatePrecedences(templateId),
+    meta: { showsOwnError: true },
   });
   const change = useMutation({
     mutationFn: ({ otherTemplateId, answer }: ChangeInput) =>

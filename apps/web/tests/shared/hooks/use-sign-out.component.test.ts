@@ -1,22 +1,59 @@
+import { m } from '@church/i18n/messages';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook } from '@testing-library/react';
 import { createElement } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSignOut } from '@/shared/hooks/use-sign-out';
 import { MY_SCHEDULE_STORAGE_PREFIX } from '@/shared/utils/my-schedule-storage';
 import { STORAGE_PREFIX } from '@/shared/utils/notification-storage';
 
 const mockNavigate = vi.fn();
 const signOut = vi.fn();
+const toastError = vi.fn();
 
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mockNavigate,
+}));
+vi.mock('sonner', () => ({
+  toast: { error: (message: string) => toastError(message) },
 }));
 vi.mock('@/lib/auth-client', () => ({
   authClient: { signOut: (options: unknown) => signOut(options) },
 }));
 
+const renderSignOut = () =>
+  renderHook(() => useSignOut(), {
+    wrapper: ({ children }) =>
+      createElement(
+        QueryClientProvider,
+        { client: new QueryClient() },
+        children,
+      ),
+  });
+
 describe('useSignOut', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('says sign-out failed, and stays put, when the server cannot be reached', async () => {
+    signOut.mockRejectedValue(new TypeError('Failed to fetch'));
+    const { result } = renderSignOut();
+
+    await result.current();
+
+    expect(toastError).toHaveBeenCalledWith(m.sign_out_failed());
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('says sign-out failed when the server refuses it', async () => {
+    signOut.mockResolvedValue({ data: null, error: { status: 500 } });
+    const { result } = renderSignOut();
+
+    await result.current();
+
+    expect(toastError).toHaveBeenCalledWith(m.sign_out_failed());
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
   it('leaves the signed-in pages, then drops the cached inbox from the query cache and storage', async () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(['notifications'], { items: [] });

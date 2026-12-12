@@ -133,6 +133,7 @@ describe('GET /public/churches/:slug', () => {
       name: 'Igreja Batista Esperança',
       logoUrl: null,
       accentColor: null,
+      website: null,
       programme: [],
       addresses: [],
       mainAddressArea: null,
@@ -141,7 +142,7 @@ describe('GET /public/churches/:slug', () => {
     });
   });
 
-  it('serves the logo URL and accent, and nothing else of the Church', async () => {
+  it('serves the logo URL, accent and website, and nothing else of the Church', async () => {
     const logoKey = await buildChurchLogo({
       db,
       churchId: CHURCH_A,
@@ -161,6 +162,7 @@ describe('GET /public/churches/:slug', () => {
       name: 'Igreja Batista Esperança',
       logoUrl: storage.publicUrl({ key: logoKey }),
       accentColor: '#1D4ED8',
+      website: 'https://esperanca.test',
       programme: [],
       addresses: [],
       mainAddressArea: null,
@@ -321,6 +323,7 @@ describe('GET /public/churches/:slug', () => {
       name: 'Igreja Batista Esperança',
       logoUrl: null,
       accentColor: null,
+      website: null,
       programme: [],
       addresses: [],
       mainAddressArea: null,

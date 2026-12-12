@@ -101,6 +101,7 @@ function detail(overrides: Partial<GetPerson200> = {}): GetPerson200 {
         ministryId: 'm-worship',
         ministryName: 'Worship',
         ministryAccessLevel: 'leader',
+        isLastLeader: false,
         roles: [
           { id: 'r1', name: 'Singer', archived: false },
           { id: 'r2', name: 'Drummer', archived: true },
@@ -163,6 +164,7 @@ const kidsVolunteer = (
   ministryId: 'm-kids',
   ministryName: 'Kids',
   ministryAccessLevel: 'volunteer',
+  isLastLeader: false,
   roles: [{ id: 'r-singer', name: 'Singer', archived: false }],
   canEditRoles: true,
   canEndMembership: true,
@@ -531,6 +533,7 @@ describe('Member detail', () => {
             ministryId: 'm-kids',
             ministryName: 'Kids',
             ministryAccessLevel: 'volunteer',
+            isLastLeader: false,
             roles: [{ id: 'r-singer', name: 'Singer', archived: false }],
             canEditRoles: true,
             canEndMembership: true,

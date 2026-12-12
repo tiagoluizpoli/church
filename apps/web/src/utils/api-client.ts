@@ -1,6 +1,8 @@
 import { env } from '@church/env/web';
+import { now } from '@church/time';
 import type { AxiosRequestConfig } from 'axios';
 import axios from 'axios';
+import { recordServerDate } from '@/shared/utils/server-clock';
 
 const instance = axios.create({
   baseURL: env.VITE_SERVER_URL,
@@ -28,6 +30,15 @@ instance.interceptors.request.use((config) => {
   const spanId = randomHex({ bytes: SPAN_ID_BYTES });
   config.headers.set('traceparent', `00-${traceId}-${spanId}-01`);
   return config;
+});
+
+// The server's clock, for deadlines it sets (the undo window) on a device whose clock is wrong.
+instance.interceptors.response.use((response) => {
+  recordServerDate({
+    header: response.headers.date as string | undefined,
+    receivedAt: now(),
+  });
+  return response;
 });
 
 export const apiClient = <T>(config: AxiosRequestConfig): Promise<T> => {

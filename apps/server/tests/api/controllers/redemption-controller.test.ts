@@ -38,6 +38,7 @@ const INVITATION_ID = '11111111-1111-4111-8111-111111111111';
 const VOLUNTEER_ID = '22222222-2222-4222-8222-222222222222';
 const MINISTRY_ID = '33333333-3333-4333-8333-333333333333';
 const ROLE_ID = '44444444-4444-4444-8444-444444444444';
+const CHURCH_ID = '66666666-6666-4666-8666-666666666666';
 const AUTH_COOKIE = 'better-auth.session_token=session-token';
 const USER_ID = 'usr_1';
 
@@ -533,6 +534,7 @@ describe('POST /redemption/ministry/:invitationId/accept', () => {
     vi.mocked(redemptionManager.acceptExistingMember).mockResolvedValue({
       kind: 'full-success',
       volunteerId: VolunteerId.from(VOLUNTEER_ID),
+      churchId: ChurchId.from(CHURCH_ID),
     });
 
     const response = await app.inject({
@@ -549,6 +551,7 @@ describe('POST /redemption/ministry/:invitationId/accept', () => {
     expect(response.json()).toEqual({
       kind: 'full-success',
       volunteerId: VOLUNTEER_ID,
+      churchId: CHURCH_ID,
     });
     expect(redemptionManager.acceptExistingMember).toHaveBeenCalledWith({
       ministryInvitationId: INVITATION_ID,
@@ -675,6 +678,7 @@ describe('decline endpoints', () => {
     vi.mocked(volunteerTransferManager.getTransferPreview).mockResolvedValue({
       kind: 'reviewable',
       sourceChurchName: 'Riverside Fellowship',
+      sourceChurchTimezone: 'America/Sao_Paulo',
       destinationChurchName: 'Northgate Community Church',
       endedMemberships: [{ ministryName: 'Hospitality' }],
       withdrawnAssignments: [
@@ -696,6 +700,7 @@ describe('decline endpoints', () => {
     expect(response.json()).toEqual({
       kind: 'reviewable',
       sourceChurchName: 'Riverside Fellowship',
+      sourceChurchTimezone: 'America/Sao_Paulo',
       destinationChurchName: 'Northgate Community Church',
       endedMemberships: [{ ministryName: 'Hospitality' }],
       withdrawnAssignments: [

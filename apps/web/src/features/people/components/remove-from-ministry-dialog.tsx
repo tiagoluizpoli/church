@@ -72,7 +72,11 @@ export function RemoveFromMinistryDialog({
         note ? { message: note } : {},
       );
       closeDialog();
-      toast.success(m.people_removed_from_ministry_toast(names));
+      toast.success(
+        isSelf
+          ? m.people_removed_own_from_ministry_toast(names)
+          : m.people_removed_from_ministry_toast(names),
+      );
       await (isSelf ? afterSelfReduction() : refresh());
     } catch (error) {
       const { code, assignments } = readMembershipRefusal(error);
@@ -100,13 +104,24 @@ export function RemoveFromMinistryDialog({
       >
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {m.people_remove_from_ministry_title(names)}
+            {isSelf
+              ? m.people_remove_own_from_ministry_title(names)
+              : m.people_remove_from_ministry_title(names)}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {m.people_remove_from_ministry_description(names)}
+            {isSelf
+              ? m.people_remove_own_from_ministry_description(names)
+              : m.people_remove_from_ministry_description(names)}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogBody className="space-y-4">
+          {card.isLastLeader ? (
+            <Alert role="status">
+              <AlertDescription>
+                {m.people_last_leader_warning(names)}
+              </AlertDescription>
+            </Alert>
+          ) : null}
           <div className="space-y-2">
             <Label htmlFor={`remove-message-${card.membershipId}`}>
               {m.people_remove_from_ministry_message_label()}

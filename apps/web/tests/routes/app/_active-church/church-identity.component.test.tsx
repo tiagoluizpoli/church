@@ -227,6 +227,18 @@ describe('Church Identity screen', () => {
     );
   });
 
+  it('offers a retry, not "no access", when what the caller may do cannot be read', async () => {
+    const user = userEvent.setup();
+    getCallerCapabilities.mockRejectedValueOnce(new Error('down'));
+    renderSettings();
+
+    expect(await screen.findByText(m.shell_capabilities_error())).toBeVisible();
+    expect(screen.queryByText(m.shell_no_access())).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: m.common_retry() }));
+    expect(await nameField()).toBeVisible();
+  });
+
   it('refuses a Member who is not a ChurchAdmin without reading the settings', async () => {
     getCallerCapabilities.mockResolvedValue(
       callerCapabilitiesFixture({ ledMinistries: 1 }),
@@ -306,6 +318,30 @@ describe('Church Identity screen', () => {
     await waitFor(() => expect(saveBar()).not.toBeInTheDocument());
   });
 
+  it('sends a save made after the session ended to sign in, not "could not save"', async () => {
+    const user = userEvent.setup();
+    const onSessionExpired = vi.fn();
+    updateChurchSettings.mockRejectedValue(
+      new AxiosError('Unauthorized', 'ERR_BAD_REQUEST', undefined, undefined, {
+        status: 401,
+        data: { error: 'UNAUTHORIZED' },
+      } as AxiosResponse),
+    );
+    renderRoute({
+      initialPath: '/app/church-identity',
+      churchTimezone: 'UTC',
+      onSessionExpired,
+    });
+
+    await user.type(await nameField(), ' Viva');
+    await user.click(
+      screen.getByRole('button', { name: m.church_settings_save() }),
+    );
+
+    await waitFor(() => expect(onSessionExpired).toHaveBeenCalledTimes(1));
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
   it('keeps unsaved edits when the settings are read again in the background', async () => {
     const user = userEvent.setup();
     const { queryClient } = renderSettings();
@@ -319,6 +355,22 @@ describe('Church Identity screen', () => {
 
     expect(await nameField()).toHaveValue('Igreja Semente Viva');
     expect(saveBar()).toBeInTheDocument();
+  });
+
+  it('never sends back the old link after another admin changed it while edits were unsaved', async () => {
+    const user = userEvent.setup();
+    const { queryClient } = renderSettings();
+    await user.type(await nameField(), ' Viva');
+    getChurchSettings.mockResolvedValue({ ...SAVED, slug: 'semente-nova' });
+    await act(() => queryClient.invalidateQueries());
+
+    await user.click(
+      screen.getByRole('button', { name: m.church_settings_save() }),
+    );
+
+    await waitFor(() => expect(updateChurchSettings).toHaveBeenCalled());
+    expect(updateChurchSettings.mock.calls[0]?.[0]).not.toHaveProperty('slug');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
   it('takes a background read of the settings while nothing is unsaved', async () => {
@@ -1024,6 +1076,46 @@ async function fillNewAddress(user: ReturnType<typeof userEvent.setup>) {
   return dialog;
 }
 
+describe('Church Identity leave guard', () => {
+  it('asks before leaving with unsaved edits, stays, then discards', async () => {
+    const user = userEvent.setup();
+    const { router } = renderSettings();
+    await user.type(await nameField(), ' Nova');
+
+    void router.navigate({ to: '/app/people' });
+    const leave = await screen.findByRole('alertdialog', {
+      name: m.leave_guard_title(),
+    });
+    await user.click(
+      within(leave).getByRole('button', { name: m.leave_guard_stay() }),
+    );
+    expect(router.state.location.pathname).toBe('/app/church-identity');
+    expect(await nameField()).toHaveValue('Igreja Semente Nova');
+
+    void router.navigate({ to: '/app/people' });
+    await user.click(
+      within(
+        await screen.findByRole('alertdialog', {
+          name: m.leave_guard_title(),
+        }),
+      ).getByRole('button', { name: m.leave_guard_confirm() }),
+    );
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/app/people'),
+    );
+  });
+
+  it('leaves without asking when nothing changed', async () => {
+    const { router } = renderSettings();
+    await nameField();
+
+    await router.navigate({ to: '/app/people' });
+
+    expect(router.state.location.pathname).toBe('/app/people');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+});
+
 describe('Church Settings addresses', () => {
   async function openNewAddress(user: ReturnType<typeof userEvent.setup>) {
     await user.click(
@@ -1727,11 +1819,17 @@ describe('Church Settings addresses', () => {
     renderSettings();
     await nameField();
 
+    const blocked = screen.getByRole('button', {
+      name: m.church_settings_address_delete({ name: 'Templo' }),
+    });
+    expect(blocked).toBeDisabled();
+    // The reason is on screen and read with the button, not a hover title.
+    expect(blocked).toHaveAccessibleDescription(
+      m.church_settings_address_delete_main_blocked(),
+    );
     expect(
-      screen.getByRole('button', {
-        name: m.church_settings_address_delete({ name: 'Templo' }),
-      }),
-    ).toBeDisabled();
+      screen.getByText(m.church_settings_address_delete_main_blocked()),
+    ).toBeVisible();
     await user.click(
       screen.getByRole('button', {
         name: m.church_settings_address_delete({ name: 'Casa do Marcos' }),
@@ -1797,7 +1895,11 @@ describe('Church Settings addresses', () => {
     ).toBeVisible();
     expect(
       within(dialog).getByText(
-        m.church_settings_address_in_use_event({ title: 'Culto de março' }),
+        // Church time (UTC in this suite) tells same-named Events apart.
+        m.church_settings_address_in_use_event({
+          title: 'Culto de março',
+          when: '01/03/2099 22:00',
+        }),
       ),
     ).toBeVisible();
     expect(
@@ -1942,6 +2044,98 @@ describe('Church Settings addresses', () => {
     expect(
       screen.getByText(m.church_settings_section_errors_one()),
     ).toBeInTheDocument();
+  });
+
+  const saveAfterToggle = async (user: ReturnType<typeof userEvent.setup>) => {
+    await nameField();
+    await user.click(
+      screen.getByRole('switch', {
+        name: m.church_settings_address_public_toggle({
+          name: 'Casa do Marcos',
+        }),
+      }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: m.church_settings_save() }),
+    );
+  };
+
+  it('says a private Main Address still shows its bairro and city publicly', async () => {
+    const user = userEvent.setup();
+    withAddresses(SEDE, CASA);
+    renderSettings();
+    const toggle = await screen.findByRole('switch', {
+      name: m.church_settings_address_public_toggle({ name: 'Templo' }),
+    });
+    expect(
+      screen.queryByText(m.church_settings_address_main_private_hint()),
+    ).toBeNull();
+
+    await user.click(toggle);
+
+    expect(
+      screen.getByText(m.church_settings_address_main_private_hint()),
+    ).toBeVisible();
+    expect(toggle).toHaveAccessibleDescription(
+      m.church_settings_address_main_private_hint(),
+    );
+  });
+
+  it('says the limit next to each list the server refused as too long', async () => {
+    const user = userEvent.setup();
+    withAddresses(SEDE, CASA);
+    updateChurchSettings.mockRejectedValue(
+      refusedSave([
+        {
+          field: 'contacts',
+          code: 'CONTACTS_TOO_MANY',
+          message: m.error_church_settings_contacts_too_many(),
+        },
+        {
+          field: 'addresses',
+          code: 'ADDRESSES_TOO_MANY',
+          message: m.error_church_settings_addresses_too_many(),
+        },
+        {
+          field: 'socialLinks',
+          code: 'SOCIAL_LINKS_TOO_MANY',
+          message: m.error_church_settings_social_links_too_many(),
+        },
+      ]),
+    );
+    renderSettings();
+    await saveAfterToggle(user);
+
+    for (const message of [
+      m.error_church_settings_contacts_too_many(),
+      m.error_church_settings_addresses_too_many(),
+      m.error_church_settings_social_links_too_many(),
+    ]) {
+      expect(await screen.findByText(message)).toBeVisible();
+    }
+    expect(
+      screen.getAllByText(m.church_settings_section_errors_one()),
+    ).toHaveLength(3);
+  });
+
+  it('says on the row when another admin removed the address meanwhile', async () => {
+    const user = userEvent.setup();
+    withAddresses(SEDE, CASA);
+    updateChurchSettings.mockRejectedValue(
+      refusedSave([
+        {
+          field: 'addresses.1.id',
+          code: 'INVALID',
+          message: m.error_church_settings_invalid(),
+        },
+      ]),
+    );
+    renderSettings();
+    await saveAfterToggle(user);
+
+    expect(
+      await screen.findByText(m.church_settings_address_row_gone()),
+    ).toBeVisible();
   });
 
   it('marks the refused row, counts the errors in the section and reopens it', async () => {

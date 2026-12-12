@@ -76,6 +76,41 @@ describe('VolunteerTransferFlow loading', () => {
   });
 });
 
+describe('VolunteerTransferFlow review', () => {
+  it("lists the Shifts being withdrawn at the former Church's local time", async () => {
+    api.getVolunteerTransferPreview.mockResolvedValue({
+      kind: 'reviewable',
+      sourceChurchName: 'Old',
+      sourceChurchTimezone: 'America/Sao_Paulo',
+      destinationChurchName: 'New',
+      endedMemberships: [],
+      withdrawnAssignments: [
+        {
+          eventName: 'Culto de domingo',
+          eventTimeBlockStart: '2026-09-20T22:00:00.000Z',
+          roleName: 'Recepção',
+        },
+      ],
+    });
+    renderWithProviders(
+      <VolunteerTransferFlow
+        invitationId="inv-1"
+        sourceChurchName="Old"
+        destinationChurchName="New"
+        onContinueAsMember={vi.fn()}
+        onTransferred={vi.fn()}
+      />,
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: m.volunteer_transfer_move_action() }),
+    );
+
+    const row = await screen.findByText(/Culto de domingo/);
+    expect(row).toHaveTextContent(/19:00/);
+    expect(row).not.toHaveTextContent(/22:00/);
+  });
+});
+
 describe('VolunteerTransferFlow confirm', () => {
   it('reports a rate-limited confirm as "try again", not as a wrong password', async () => {
     const user = userEvent.setup();
@@ -128,9 +163,69 @@ describe('VolunteerTransferFlow confirm', () => {
       }),
     );
 
-    expect(await screen.findByText(m.error_rate_limited())).toBeVisible();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      m.error_rate_limited(),
+    );
+    const password = screen.getByLabelText(
+      m.volunteer_transfer_password_label(),
+    );
+    expect(password).toHaveAttribute('autocomplete', 'current-password');
+    expect(password).toHaveAccessibleDescription(m.error_rate_limited());
     expect(
       screen.queryByText(m.volunteer_transfer_password_mismatch()),
     ).toBeNull();
+  });
+
+  it('says a confirm that got no answer failed, and keeps the button usable (#1578)', async () => {
+    const user = userEvent.setup();
+    api.getVolunteerTransferPreview.mockResolvedValue({
+      kind: 'reviewable',
+      sourceChurchName: 'Old',
+      destinationChurchName: 'New',
+      endedMemberships: [],
+      withdrawnAssignments: [],
+    });
+    api.confirmVolunteerTransfer.mockRejectedValue(
+      new AxiosError('Network Error', 'ERR_NETWORK'),
+    );
+    renderWithProviders(
+      <VolunteerTransferFlow
+        invitationId="inv-1"
+        sourceChurchName="Old"
+        destinationChurchName="New"
+        onContinueAsMember={vi.fn()}
+        onTransferred={vi.fn()}
+      />,
+    );
+    await user.click(
+      screen.getByRole('button', { name: m.volunteer_transfer_move_action() }),
+    );
+    await user.click(
+      await screen.findByRole('checkbox', {
+        name: m.volunteer_transfer_acknowledge(),
+      }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: m.volunteer_transfer_continue() }),
+    );
+    await user.type(
+      screen.getByLabelText(m.volunteer_transfer_password_label()),
+      'correct horse battery staple',
+    );
+    await user.type(
+      screen.getByLabelText(
+        m.volunteer_transfer_type_name({ churchName: 'New' }),
+      ),
+      'New',
+    );
+    const confirm = screen.getByRole('button', {
+      name: m.volunteer_transfer_confirm_title(),
+    });
+    await user.click(confirm);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      m.common_generic_error(),
+    );
+    expect(confirm).toBeEnabled();
   });
 });

@@ -59,6 +59,12 @@ export interface FindChurchMemberByEmailInput {
   tx?: TransactionContext;
 }
 
+export interface VolunteersInAnotherChurchInput {
+  churchId: ChurchId;
+  userId: UserId;
+  tx?: TransactionContext;
+}
+
 export interface LockMinistryInvitationInput {
   churchId: ChurchId;
   ministryInvitationId: string;
@@ -369,6 +375,11 @@ export interface MinistryInvitationRepository {
   findChurchMemberByEmail(
     input: FindChurchMemberByEmailInput,
   ): Promise<UserId | null>;
+
+  /** The User has an active Volunteer profile in a Church other than this one. */
+  volunteersInAnotherChurch(
+    input: VolunteersInAnotherChurchInput,
+  ): Promise<boolean>;
 
   /**
    * The stored-pending Ministry offer, expired included, addressed to this

@@ -534,6 +534,31 @@ describe('AppShell Module nav per persona (#1431)', () => {
   });
 
   it.each([
+    { path: '/app/notifications', name: () => m.notification_inbox_title() },
+    { path: '/app/no-access', name: () => m.no_access_title() },
+    {
+      path: '/app/invitations/ministry/invitation-1',
+      name: () => m.shell_invitation_title(),
+    },
+    {
+      path: '/app/invitations/church/invitation-1/review',
+      name: () => m.shell_invitation_title(),
+    },
+  ])('names $path in the phone header though no menu entry owns it', ({
+    path,
+    name,
+  }) => {
+    asPersona({ hasVolunteerMembership: true });
+    mockPathname = path;
+    mockHref = path;
+    renderShell();
+
+    expect(
+      within(screen.getByTestId('mobile-top-header')).getByText(name()),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
     '/app/my-schedule',
     '/app/schedules/ministry-1/cycle-1',
     '/app/people/invitations',

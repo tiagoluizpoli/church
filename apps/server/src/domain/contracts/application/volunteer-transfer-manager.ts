@@ -38,6 +38,8 @@ export interface TransferPreviewAssignment {
 export interface ReviewableTransferPreview {
   kind: 'reviewable';
   sourceChurchName: string;
+  /** The former Church's IANA zone, for showing the withdrawn Shifts' times. */
+  sourceChurchTimezone: string;
   destinationChurchName: string;
   endedMemberships: TransferPreviewMembership[];
   withdrawnAssignments: TransferPreviewAssignment[];

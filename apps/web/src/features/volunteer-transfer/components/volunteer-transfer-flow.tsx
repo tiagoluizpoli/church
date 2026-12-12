@@ -124,6 +124,7 @@ function TransferReview({
   const previewQuery = useQuery({
     queryKey: ['redemption', 'transfer-preview', invitationId],
     queryFn: () => redemptionApi.getVolunteerTransferPreview(invitationId),
+    meta: { showsOwnError: true },
   });
 
   if (previewQuery.isLoading) {
@@ -158,7 +159,10 @@ function TransferReview({
         })}
       </p>
       <AffectedMembershipsList memberships={preview.endedMemberships} />
-      <WithdrawnAssignmentsList assignments={preview.withdrawnAssignments} />
+      <WithdrawnAssignmentsList
+        assignments={preview.withdrawnAssignments}
+        timeZone={preview.sourceChurchTimezone}
+      />
       <div className="flex items-start gap-2 text-sm">
         <Checkbox
           id="transfer-acknowledge"
@@ -208,11 +212,9 @@ function AffectedMembershipsList({
   );
 }
 
-// This preview DTO carries no Church Timezone (the former Church isn't
-// resolvable as an "active" one from this pre-auth flow), so times display in
-// UTC rather than guessing the browser's zone.
 function WithdrawnAssignmentsList({
   assignments,
+  timeZone,
 }: WithdrawnAssignmentsListProps) {
   if (assignments.length === 0) {
     return (
@@ -234,7 +236,7 @@ function WithdrawnAssignmentsList({
             {assignment.eventName} ·{' '}
             {formatInstant({
               instant: parseInstant({ value: assignment.eventTimeBlockStart }),
-              timeZone: 'UTC',
+              timeZone,
             })}{' '}
             · {assignment.roleName}
           </li>
@@ -305,6 +307,8 @@ function TransferConfirm({
         <Input
           id="transfer-password"
           type="password"
+          autoComplete="current-password"
+          aria-describedby={inlineError ? 'transfer-error' : undefined}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
@@ -324,9 +328,14 @@ function TransferConfirm({
       </div>
 
       {inlineError ? (
-        <div className="flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/8 px-4 py-3">
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/8 px-4 py-3"
+        >
           <CircleAlert className="mt-0.5 size-5 shrink-0 text-destructive" />
-          <p className="text-sm">{inlineError}</p>
+          <p id="transfer-error" className="text-sm">
+            {inlineError}
+          </p>
         </div>
       ) : null}
 

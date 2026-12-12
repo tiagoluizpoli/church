@@ -29,6 +29,8 @@ export interface PublicChurchProfile {
   slug: string;
   name: string;
   accentColor: string | null;
+  /** The Church website (`https://` only); always public when set. */
+  website: string | null;
   /** Anonymous URL of the logo; `null` when there is none. */
   logoUrl: string | null;
   /** The Church Programme; a place is left out when it is the Main Address. */

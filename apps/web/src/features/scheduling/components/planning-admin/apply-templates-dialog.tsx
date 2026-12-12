@@ -61,6 +61,7 @@ export function ApplyTemplatesDialog({
   const templatesQuery = useQuery({
     queryKey: TEMPLATE_LIST_QUERY_KEY,
     queryFn: () => adminApi.listEventTemplates(),
+    meta: { showsOwnError: true },
     enabled: open,
     refetchOnWindowFocus: 'always',
   });

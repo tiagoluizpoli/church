@@ -424,6 +424,21 @@ describe('Invite dialog', () => {
     act(() => focusManager.setFocused(undefined));
   });
 
+  it('disables sending while the Ministry list failed, with its retry on screen', async () => {
+    listMinistries.mockRejectedValue(new Error('offline'));
+    const { dialog } = await openInvite();
+
+    expect(
+      await within(dialog).findByText(m.invitations_invite_options_failed()),
+    ).toBeVisible();
+    expect(
+      within(dialog).getByRole('button', { name: m.invitations_retry() }),
+    ).toBeEnabled();
+    expect(
+      screen.getByRole('button', { name: m.invitations_invite_submit() }),
+    ).toBeDisabled();
+  });
+
   it('keeps every input and explains a duplicate refusal, blocking resubmits while pending', async () => {
     let reject: (error: unknown) => void = () => {};
     mintMinistryInvitation.mockReturnValue(

@@ -59,6 +59,7 @@ import {
 } from '@/features/invitations/invitation-status';
 import type { InvitationStatus } from '@/features/invitations/invitation-status.types';
 import { PeopleTabs } from '@/features/people/components/people-tabs';
+import { useDropUnknownMinistry } from '@/features/people/use-drop-unknown-ministry';
 import type { ListInvitations200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
 import { MinistrySelect } from '@/shared/components/ministry-select';
 import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
@@ -305,6 +306,7 @@ export function InvitationListPage({
 }: InvitationListPageProps) {
   const { churchTimezone } = useTimezone();
   const query = useInvitationList({ filters });
+  useDropUnknownMinistry({ error: query.error, filters, onFiltersChange });
   const data =
     query.isError && !query.isFetchNextPageError ? undefined : query.data;
   const items = data?.pages.flatMap((page) => page.items) ?? [];

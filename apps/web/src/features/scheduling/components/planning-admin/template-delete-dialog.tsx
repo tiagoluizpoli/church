@@ -47,6 +47,7 @@ export function TemplateDeleteDialog({
     queryFn: () => adminApi.getEventTemplateUsage(templateId),
     staleTime: 0,
     gcTime: 0,
+    meta: { showsOwnError: true },
     refetchOnMount: 'always',
   });
   const remove = useMutation({

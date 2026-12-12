@@ -99,6 +99,7 @@ export function MinistryArchive({ ministryId, name }: MinistryArchiveProps) {
                   className="underline underline-offset-3"
                 >
                   {blocker.cycleName}
+                  <span className="sr-only"> {m.sectors_opens_new_tab()}</span>
                 </Link>
               </li>
             ))}

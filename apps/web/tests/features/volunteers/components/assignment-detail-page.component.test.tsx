@@ -871,6 +871,25 @@ describe('AssignmentDetailPage', () => {
     await waitFor(() => expect(screen.getByText('Você')).toBeInTheDocument());
   });
 
+  it('says a failed read is on our side, not the connection, in pt-BR', async () => {
+    overwriteGetLocale(() => 'pt-BR');
+    api.getAssignmentDetail.mockRejectedValue(
+      new AxiosError('bad', '400', undefined, undefined, {
+        status: 400,
+        data: {},
+        statusText: '',
+        headers: {},
+        config: { headers: new AxiosHeaders() },
+      }),
+    );
+    renderPage();
+    expect(
+      await screen.findByText(
+        'Não foi possível carregar este turno. O problema é do nosso lado; tente de novo em instantes.',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('pt-BR stale message', async () => {
     overwriteGetLocale(() => 'pt-BR');
     api.getAssignmentDetail.mockRejectedValue(

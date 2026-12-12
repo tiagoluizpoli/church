@@ -15,7 +15,9 @@ import { InvitationFrame } from '@/features/invitations/components/invitation-fr
 import {
   Alert,
   CHURCH_ACCESS_LABELS,
+  DeclinedNotice,
   InvitationFact,
+  RequestFailedAlert,
   THROTTLED_STATUS,
   ThrottledNotice,
   UnavailableNotice,
@@ -36,6 +38,7 @@ import { KindChip } from '@/shared/components/kind-chip';
 import { useContinueToChurch } from '@/shared/hooks/use-continue-to-church';
 import { useSignOut } from '@/shared/hooks/use-sign-out';
 import { formatDayOf } from '@/shared/utils/church-time';
+import { activeChurchStatusQuery } from '@/shared/utils/entry-gate-cache';
 import { randomId } from '@/shared/utils/id';
 import { redemptionApi } from '@/utils/api-instances';
 
@@ -108,6 +111,7 @@ function MinistryInvitationContent({
   });
 
   const continueToChurch = useContinueToChurch();
+  const { data: gate } = useQuery(activeChurchStatusQuery());
 
   const acceptMutation = useMutation({
     mutationFn: (reviewToken: string) =>
@@ -125,8 +129,10 @@ function MinistryInvitationContent({
         outcome.kind === 'full-success' &&
         statusQuery.data?.kind === 'redeemable'
       ) {
+        // The invitation's Church, even when another one was active (#1574).
         await continueToChurch({
-          homeSearch: { joinedMinistry: statusQuery.data.ministryName },
+          churchId: outcome.churchId,
+          homeNotice: { joinedMinistry: statusQuery.data.ministryName },
         });
         return;
       }
@@ -143,8 +149,9 @@ function MinistryInvitationContent({
     mutationFn: () => redemptionApi.declineMinistryInvitation(invitationId),
     onSuccess: async (outcome) => {
       setConfirmingDecline(false);
-      if (outcome.kind === 'declined') {
-        await continueToChurch({ homeSearch: { invitationDeclined: true } });
+      // Inside a Church: its Home announces it. Otherwise it ends in place (#1575).
+      if (outcome.kind === 'declined' && gate?.status === 'resolved') {
+        await continueToChurch({ homeNotice: { invitationDeclined: true } });
       }
     },
   });
@@ -181,6 +188,14 @@ function MinistryInvitationContent({
 
   const status = statusQuery.data;
 
+  if (
+    declineMutation.data?.kind === 'declined' &&
+    gate?.status !== 'resolved' &&
+    status?.kind === 'redeemable'
+  ) {
+    return <DeclinedNotice churchName={status.churchName} />;
+  }
+
   if (!status || status.kind === 'unavailable') {
     return <UnavailableNotice />;
   }
@@ -211,13 +226,19 @@ function MinistryInvitationContent({
     // A user action after accept: covers the already-member split, where the server leaves the Active Church alone; idempotent otherwise.
     const continueToDestination = (): Promise<void> =>
       continueToChurch({ churchId: split.destinationChurchId });
+    // The transfer also grants the Ministry: announce it as a plain accept does.
+    const continueAfterTransfer = (): Promise<void> =>
+      continueToChurch({
+        churchId: split.destinationChurchId,
+        homeNotice: { joinedMinistry: status.ministryName },
+      });
     return (
       <VolunteerTransferFlow
         invitationId={invitationId}
         sourceChurchName={split.sourceChurchName}
         destinationChurchName={split.destinationChurchName}
         onContinueAsMember={continueToDestination}
-        onTransferred={continueToDestination}
+        onTransferred={continueAfterTransfer}
       />
     );
   }
@@ -242,6 +263,7 @@ function MinistryInvitationContent({
       declineOutcome={
         declineData && declineData.kind !== 'declined' ? declineData : null
       }
+      requestError={acceptMutation.error ?? declineMutation.error}
       onAccept={() => acceptMutation.mutate(status.reviewToken)}
       onRequestDecline={() => setConfirmingDecline(true)}
       onCancelDecline={() => setConfirmingDecline(false)}
@@ -392,6 +414,7 @@ function RedeemableInvitationCard({
   isDeclining,
   acceptOutcome,
   declineOutcome,
+  requestError,
   onAccept,
   onRequestDecline,
   onCancelDecline,
@@ -472,6 +495,8 @@ function RedeemableInvitationCard({
       {declineOutcome ? (
         <Alert>{describeDeclineFailure({ outcome: declineOutcome })}</Alert>
       ) : null}
+
+      {requestError ? <RequestFailedAlert error={requestError} /> : null}
 
       <Button
         className="w-full"

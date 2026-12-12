@@ -2,6 +2,7 @@ import { m } from '@church/i18n/messages';
 import { overwriteGetLocale } from '@church/i18n/runtime';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { AxiosError, type AxiosResponse } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   ListPeople200,
@@ -467,6 +468,26 @@ describe('People directory', () => {
     renderPeople('/app/people?ministryId=None');
     await rows();
     expect(listPeople).toHaveBeenCalledWith({});
+  });
+
+  it('drops a Ministry the server does not know and loads unfiltered', async () => {
+    listPeople.mockImplementation(async (params: { ministryId?: string }) => {
+      if (params.ministryId) {
+        throw new AxiosError('refused', '404', undefined, undefined, {
+          status: 404,
+          data: { error: 'MINISTRY_NOT_FOUND', message: 'Ministry not found' },
+        } as AxiosResponse);
+      }
+      return page([person({})]);
+    });
+    const { router } = renderPeople(
+      '/app/people?ministryId=11111111-1111-4111-8111-111111111111',
+    );
+
+    await rows();
+    expect(listPeople).toHaveBeenLastCalledWith({});
+    expect(router.state.location.search).toEqual({});
+    expect(screen.queryByText(m.people_load_failed())).toBeNull();
   });
 
   it('retries a failed next page in place', async () => {

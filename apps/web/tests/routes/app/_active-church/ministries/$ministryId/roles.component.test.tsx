@@ -135,7 +135,32 @@ describe('/app/ministries/$ministryId/operational (roles panel)', () => {
 
     renderRoles();
 
-    expect(await screen.findByText(m.ministry_roles_empty())).toBeVisible();
+    const empty = await screen.findByText(m.ministry_roles_empty());
+    expect(empty).toBeVisible();
+    expect(empty).toHaveAttribute('role', 'status');
+  });
+
+  it('opens Add in the phone drawer on a phone', async () => {
+    asLeader();
+    const desktop = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      ...desktop(query),
+      matches: false,
+    })) as typeof window.matchMedia;
+    try {
+      const user = userEvent.setup();
+      renderRoles();
+      await roleRows();
+      await user.click(
+        screen.getByRole('button', { name: m.ministry_roles_add() }),
+      );
+      await screen.findByRole('dialog');
+      expect(
+        document.querySelector('[data-slot="drawer-popup"]'),
+      ).toBeInTheDocument();
+    } finally {
+      window.matchMedia = desktop;
+    }
   });
 
   it('adds a name-only Role and refreshes the list', async () => {

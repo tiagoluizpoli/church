@@ -4,6 +4,10 @@ import { useNavigate } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import type {
+  ChurchAccessControlProps,
+  RefusalBody,
+} from './church-access-control.types';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,17 +22,9 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { resetAfterSelfDemotion } from '@/features/people/authority-refresh';
 import { peopleQueryKey } from '@/features/people/people-queries';
-import type {
-  GetPerson200,
-  GetPerson200ChurchAccess,
-} from '@/infrastructure/api/churchAPI.schemas';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { CALLER_CAPABILITIES_QUERY_KEY } from '@/shared/hooks/use-caller-capabilities';
 import { peopleApi } from '@/utils/api-instances';
-
-interface RefusalBody {
-  error?: string;
-}
 
 /** Refusals that mean the shown access was stale; each refreshes the detail. */
 const REFUSALS: Record<string, () => string> = {
@@ -37,10 +33,8 @@ const REFUSALS: Record<string, () => string> = {
   NOT_FOUND: () => m.people_detail_not_found(),
 };
 
-interface ChurchAccessControlProps {
-  person: GetPerson200;
-  churchAccess: GetPerson200ChurchAccess;
-}
+/** The visible "only Admin" note that explains the disabled removal. */
+export const LAST_ADMIN_NOTE_ID = 'person-last-admin-note';
 
 /** Make admin / Remove admin behind a confirmation; the server enforces who may and the last-admin rule. */
 export function ChurchAccessControl({
@@ -55,6 +49,7 @@ export function ChurchAccessControl({
   const { id: memberId, name } = person;
   const promoting = churchAccess.accessLevel === 'member';
   const selfDemotion = !promoting && churchAccess.isSelf;
+  const lastAdmin = !promoting && churchAccess.isLastAdmin;
   const actionLabel = promoting
     ? m.people_make_admin()
     : m.people_remove_admin();
@@ -90,9 +85,11 @@ export function ChurchAccessControl({
         return;
       }
       toast.success(
-        promoting
-          ? m.people_made_admin_toast({ name })
-          : m.people_removed_admin_toast({ name }),
+        !result.changed
+          ? m.people_access_already_changed_toast({ name })
+          : promoting
+            ? m.people_made_admin_toast({ name })
+            : m.people_removed_admin_toast({ name }),
       );
       await refresh();
     } catch (error) {
@@ -114,11 +111,18 @@ export function ChurchAccessControl({
         type="button"
         size="sm"
         variant="outline"
+        disabled={lastAdmin}
+        aria-describedby={lastAdmin ? LAST_ADMIN_NOTE_ID : undefined}
         onClick={() => setOpen(true)}
       >
         {actionLabel}
       </Button>
-      <AlertDialog open={open} onOpenChange={setOpen}>
+      <AlertDialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!pending) setOpen(next);
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>

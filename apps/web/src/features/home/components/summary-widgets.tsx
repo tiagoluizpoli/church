@@ -114,6 +114,7 @@ export function usePeopleCounts({
       parts: ['people-counts'],
     }),
     queryFn: () => peopleApi.listPeople({ limit: 1 }),
+    meta: { showsOwnError: true },
     enabled,
   });
 }
@@ -128,6 +129,7 @@ export function AdminSummary({ churchId, userId }: HomeSectionProps) {
       parts: ['invitation-counts'],
     }),
     queryFn: () => invitationsApi.listInvitations({ limit: 1 }),
+    meta: { showsOwnError: true },
   });
   const ministries = useQuery({
     queryKey: homeSectionQueryKey({
@@ -137,6 +139,7 @@ export function AdminSummary({ churchId, userId }: HomeSectionProps) {
       parts: ['ministry-counts'],
     }),
     queryFn: () => adminApi.listMinistryDirectory({ limit: 1 }),
+    meta: { showsOwnError: true },
   });
   const error = people.isError || invitations.isError || ministries.isError;
   const counts = people.data?.counts;
@@ -193,11 +196,14 @@ export function AdminSummary({ churchId, userId }: HomeSectionProps) {
       : null;
   // The people card needs only its own read; the attention card needs all three.
   const peopleError = people.isError
-    ? { message: m.home_load_error(), retry: () => void people.refetch() }
+    ? {
+        message: m.home_people_load_error(),
+        retry: () => void people.refetch(),
+      }
     : undefined;
   const attentionError = error
     ? {
-        message: m.home_load_error(),
+        message: m.home_attention_load_error(),
         retry: () => {
           void people.refetch();
           void invitations.refetch();
@@ -354,6 +360,7 @@ export function NotificationSummary({ churchId, userId }: HomeSectionProps) {
   const query = useQuery({
     queryKey: notificationQueryKey({ churchId, userId }),
     queryFn: () => notificationsApi.getNotifications(),
+    meta: { showsOwnError: true },
   });
   if (query.isPending)
     return (
@@ -364,7 +371,7 @@ export function NotificationSummary({ churchId, userId }: HomeSectionProps) {
   if (query.isError)
     return (
       <HomeError
-        message={m.home_load_error()}
+        message={m.home_notifications_load_error()}
         onRetry={() => query.refetch()}
       />
     );

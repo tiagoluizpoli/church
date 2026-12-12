@@ -2,6 +2,7 @@ import { m } from '@church/i18n/messages';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { leaveHomeNotice } from '@/shared/utils/home-notice';
 import {
   activeChurchApiMock,
   resolvedActiveChurchStatus,
@@ -15,6 +16,13 @@ const { getActiveChurchStatus, listActiveChurchOptions, selectActiveChurch } =
 const listCycles = vi.fn();
 
 const reloadInto = vi.hoisted(() => vi.fn());
+// Home's notice travels outside the URL; the test reads what was left for it.
+vi.mock('@/shared/utils/home-notice', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@/shared/utils/home-notice')>();
+  return { ...actual, leaveHomeNotice: vi.fn(actual.leaveHomeNotice) };
+});
+
 vi.mock('@/shared/utils/reload-into', () => ({ reloadInto }));
 
 vi.mock('@/lib/auth-client', () => ({
@@ -170,12 +178,8 @@ describe('switch-church-confirm route', () => {
     });
   });
 
-  it('falls back to the dashboard, not the resource route, when the exact destination carries a Church-owned resource id', async () => {
-    // Deliberate: switchActiveChurch reuses the shared preserve-or-fallback
-    // route policy from #78 (active-church-switch.ts), same as the manual
-    // switcher. A resource-scoped path (e.g. a specific Cycle id)
-    // always falls back — the id belonged to the *former* Church's data,
-    // so it isn't safe to replay verbatim under the new one.
+  it('opens the linked record after the switch, since it belongs to the Church switched to', async () => {
+    // Unlike the menu switch, whose record belongs to the Church being left (#1586).
     const user = userEvent.setup();
     selectActiveChurch.mockResolvedValue(
       resolvedActiveChurchStatus({ churchId: 'church-b' }),
@@ -199,7 +203,9 @@ describe('switch-church-confirm route', () => {
       expect(selectActiveChurch).toHaveBeenCalledWith({ churchId: 'church-b' });
     });
     await waitFor(() => {
-      expect(reloadInto).toHaveBeenCalledWith({ destination: '/app' });
+      expect(reloadInto).toHaveBeenCalledWith({
+        destination: '/app/cycles/cycle-1',
+      });
     });
   });
 
@@ -285,7 +291,8 @@ describe('switch-church-confirm route', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/app');
     });
-    expect(router.state.location.search).toEqual({ accessDenied: true });
+    expect(router.state.location.search).toEqual({});
+    expect(leaveHomeNotice).toHaveBeenCalledWith({ accessDenied: true });
   });
 
   it('opens the page without asking when the link is for the Church already active', async () => {

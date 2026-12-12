@@ -63,6 +63,7 @@ export function EventEditorPage({
   const cycleQuery = useQuery({
     queryKey: ['cycle-details', cycleId],
     queryFn: () => adminApi.getCycle(cycleId),
+    meta: { showsOwnError: true },
   });
   const { data: details } = cycleQuery;
   const shownTitle =

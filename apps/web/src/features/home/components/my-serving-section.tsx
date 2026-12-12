@@ -92,6 +92,7 @@ function useVolunteerDashboard({ churchId, userId }: HomeSectionProps) {
         fetch: async () =>
           pickHomeDashboard(await volunteerApi.getVolunteerDashboard()),
       }),
+    meta: { showsOwnError: true },
     ...cachedReadOptions({
       scope,
       key: HOME_DASHBOARD_CACHE_KEY,
@@ -114,6 +115,7 @@ export function usePendingChecks({
       parts: ['availability-checks'],
     }),
     queryFn: () => volunteerApi.listAvailabilityChecks({ state: 'pending' }),
+    meta: { showsOwnError: true },
     enabled,
   });
   const pending = query.data?.checks ?? [];

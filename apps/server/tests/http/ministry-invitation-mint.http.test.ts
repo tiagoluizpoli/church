@@ -67,7 +67,8 @@ type Persona =
   | 'memberNoVolunteer'
   | 'worshipVolunteer'
   | 'formerWorshipVolunteer'
-  | 'foreignUser';
+  | 'foreignUser'
+  | 'volunteersElsewhere';
 
 let app: FastifyTypedInstance;
 
@@ -243,6 +244,22 @@ async function seed() {
     churchAccess: 'member',
     churchId: CHURCH_B,
   });
+  // A Church A member whose active Volunteer profile is in Church B.
+  const volunteersElsewhere = await persona({
+    key: 'volunteersElsewhere',
+    churchAccess: 'member',
+  });
+  await buildChurchMembership({
+    db,
+    churchId: CHURCH_B,
+    userId: volunteersElsewhere.userId,
+    accessLevel: 'member',
+  });
+  await buildVolunteer({
+    db,
+    churchId: CHURCH_B,
+    userId: volunteersElsewhere.userId,
+  });
   fx = {
     userIds: {
       admin: admin.userId,
@@ -252,6 +269,7 @@ async function seed() {
       worshipVolunteer: worshipVolunteer.userId,
       formerWorshipVolunteer: formerWorshipVolunteer.userId,
       foreignUser: foreignUser.userId,
+      volunteersElsewhere: volunteersElsewhere.userId,
     },
     volunteerIds: {
       worshipLeader: worshipLeader.volunteerId,
@@ -377,6 +395,49 @@ describe('POST /ministries/:ministryId/invitations — delivery by recipient', (
     expect(res.statusCode).toBe(409);
     expect(res.json().error).toBe('ADD_CHURCH_MEMBER_INSTEAD');
     expect(await snapshot()).toEqual(before);
+  });
+});
+
+describe('POST /ministries/:ministryId/invitations — a Church Member who volunteers elsewhere', () => {
+  it.each([
+    'admin',
+    'worshipLeader',
+  ] as const)('invites them directly for a %s, so they can accept it as a Volunteer Transfer', async (caller) => {
+    signIn(caller);
+    const res = await mint(
+      fx.worshipId,
+      volunteerOffer('VolunteersElsewhere@mint.test'),
+    );
+
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toMatchObject({
+      kind: 'ministry-only',
+      status: 'pending',
+    });
+    const [stored] = await db.select().from(ministryInvitation);
+    expect(stored).toMatchObject({
+      inviteeUserId: fx.userIds.volunteersElsewhere,
+      churchInvitationId: null,
+      ministryAccessLevel: 'volunteer',
+    });
+    expect(await db.select().from(churchInvitation)).toEqual([]);
+    expect(await outboxKinds()).toEqual([
+      {
+        kind: 'notification',
+        payload: expect.objectContaining({ kind: 'ministry_invitation' }),
+      },
+    ]);
+  });
+
+  it('refuses a second invitation while the first is pending', async () => {
+    signIn('admin');
+    const offer = volunteerOffer('volunteersElsewhere@mint.test');
+    expect((await mint(fx.worshipId, offer)).statusCode).toBe(201);
+
+    const again = await mint(fx.worshipId, offer);
+
+    expect(again.statusCode).toBe(409);
+    expect(again.json().error).toBe('PENDING_MINISTRY_INVITATION_EXISTS');
   });
 });
 
@@ -574,6 +635,54 @@ describe('POST /ministries/:ministryId/invitations — shared Church offer', () 
     expect(
       (await outboxKinds()).filter((row) => row.kind === 'invitation.chained'),
     ).toHaveLength(2);
+  });
+});
+
+describe('POST /ministries/:ministryId/invitations — a leader next to an Administrador offer (#1597)', () => {
+  async function adminOffer(expiresAt: Date) {
+    await db.insert(churchInvitation).values({
+      id: 'admin-offer',
+      organizationId: CHURCH_A,
+      email: 'future.admin@mint.test',
+      role: 'admin',
+      status: 'pending',
+      expiresAt,
+      inviterId: fx.userIds.admin,
+    });
+  }
+
+  it('pairs with a live admin offer without re-dating it or sending its e-mail', async () => {
+    const expiresAt = new Date('2026-11-05T12:00:00.000Z');
+    await adminOffer(expiresAt);
+    signIn('worshipLeader');
+
+    const res = await mint(
+      fx.worshipId,
+      volunteerOffer('future.admin@mint.test'),
+    );
+
+    expect(res.statusCode).toBe(201);
+    expect(await db.select().from(churchInvitation)).toEqual([
+      expect.objectContaining({ id: 'admin-offer', role: 'admin', expiresAt }),
+    ]);
+    expect((await outboxKinds()).map((row) => row.kind)).toEqual([
+      'invitation.chained',
+    ]);
+  });
+
+  it('never revives an expired admin offer: refused, with no writes', async () => {
+    await adminOffer(new Date('2026-10-01T12:00:00.000Z'));
+    signIn('worshipLeader');
+    const before = await snapshot();
+
+    const res = await mint(
+      fx.worshipId,
+      volunteerOffer('future.admin@mint.test'),
+    );
+
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error).toBe('PENDING_CHURCH_INVITATION_EXISTS');
+    expect(await snapshot()).toEqual(before);
   });
 });
 

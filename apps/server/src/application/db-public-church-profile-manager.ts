@@ -77,6 +77,7 @@ export class DbPublicChurchProfileManager
       slug: identity.slug,
       name: identity.name,
       accentColor: identity.accentColor,
+      website: identity.website,
       logoUrl: churchLogoUrl({
         objectStorage: this.objectStorage,
         logoKey: identity.logoKey,

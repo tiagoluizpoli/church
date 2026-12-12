@@ -58,7 +58,8 @@ tree:
               outcome: >-
                 The request stays listed as "Pendente" (or "Confirmada") and still counts in "Você tem N
                 consultas para responder."; opening it gives detail.nothing-left.
-              coverage: harness
+              coverage: not-compared
+              reason: 'unreachable: the baseline''s elapsed-Cycle poller marks an ended Cycle ended when the server starts, so no Cycle stays ended but unmarked'
           - when: You have requests
             branches:
               - when: Some are not answered yet

@@ -173,7 +173,8 @@ tree:
                 The row stays under "Atuais" with its old stage, is counted in the stage counts and can
                 match "Precisa de atenção", and is missing from "Passados" until a ChurchAdmin opens
                 Ciclos or that Cycle.
-              coverage: harness
+              coverage: not-compared
+              reason: 'unreachable: the baseline''s elapsed-Cycle poller marks an ended Cycle ended when the server starts, so no Cycle stays ended but unmarked'
           - when: The Schedule is published with nothing left to send
             leaf:
               id: browse-schedules.row.published

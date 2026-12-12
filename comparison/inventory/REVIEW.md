@@ -13,7 +13,7 @@ race) that stays listed but that the harness does not run.
 To review: go journey by journey. Tick its box when the tree matches how the app
 works, or comment on the ticket with what is missing or wrong (quote the id).
 
-**71 journeys · 1256 paths · 165 checked by E2E · 814 need a harness journey · 277 not compared**
+**71 journeys · 1256 paths · 165 checked by E2E · 808 need a harness journey · 283 not compared**
 
 ## Who is who
 
@@ -90,15 +90,15 @@ works, or comment on the ticket with what is missing or wrong (quote the id).
 | [Send a Cycle to the Ministries](#send-cycle) | Planning (Cycles and Event templates) | 11 | 3 | 5 | 3 |
 | [Hide or show a cancelled Event or time block](#show-hide-cancelled) | Planning (Cycles and Event templates) | 5 | 0 | 4 | 1 |
 | [Change which Event template wins on shared days](#template-precedences) | Planning (Cycles and Event templates) | 4 | 0 | 2 | 2 |
-| [Ask for availability](#ask-for-availability) | Schedules (leaders) | 26 | 4 | 18 | 4 |
+| [Ask for availability](#ask-for-availability) | Schedules (leaders) | 26 | 4 | 15 | 7 |
 | [Assign Volunteers on the Schedule board](#assign-volunteers) | Schedules (leaders) | 57 | 12 | 35 | 10 |
-| [Browse the Schedules list](#browse-schedules) | Schedules (leaders) | 36 | 5 | 26 | 5 |
+| [Browse the Schedules list](#browse-schedules) | Schedules (leaders) | 36 | 5 | 25 | 6 |
 | [Export a Schedule](#export-schedule) | Schedules (leaders) | 34 | 1 | 27 | 6 |
-| [Prepare a Schedule](#prepare-schedule) | Schedules (leaders) | 37 | 7 | 27 | 3 |
+| [Prepare a Schedule](#prepare-schedule) | Schedules (leaders) | 37 | 7 | 26 | 4 |
 | [Publish a Schedule](#publish-schedule) | Schedules (leaders) | 17 | 3 | 9 | 5 |
 | [Resolve a Swap request](#resolve-swap-request) | Schedules (leaders) | 32 | 5 | 18 | 9 |
 | [Send Schedule updates after publishing](#send-schedule-updates) | Schedules (leaders) | 13 | 4 | 6 | 3 |
-| [Answer my availability](#answer-availability) | Serving (everyone, day to day) | 32 | 3 | 24 | 5 |
+| [Answer my availability](#answer-availability) | Serving (everyone, day to day) | 32 | 3 | 23 | 6 |
 | [See my Home](#home) | Serving (everyone, day to day) | 37 | 0 | 30 | 7 |
 | [See my schedule](#my-schedule) | Serving (everyone, day to day) | 34 | 8 | 17 | 9 |
 | [Read my notifications](#notifications) | Serving (everyone, day to day) | 29 | 9 | 15 | 5 |
@@ -3102,7 +3102,7 @@ Screens: `/app/schedules/$ministryId/$cycleId`, `/app/schedules/$ministryId/$cyc
     - If availability was already asked, the Schedule is published, or the Cycle is marked ended (Past) → There is no “Pedir disponibilidade”; the action row holds only the screen switch.
       <br>`ask-for-availability.ask.not-offered` · needs a harness journey
     - If the Cycle has ended but is not marked ended yet (no ChurchAdmin has opened Ciclos since), and you ask → “Pedir disponibilidade” still shows; asking is refused with the server's state-refusal message in the dialog.
-      <br>`ask-for-availability.ask.ended-unmarked` · needs a harness journey
+      <br>`ask-for-availability.ask.ended-unmarked` · not compared: unreachable: the baseline's elapsed-Cycle poller marks an ended Cycle ended when the server starts, so no Cycle stays ended but unmarked
     - If the preview of the ask cannot load → The button stays off and a message says “Não foi possível carregar a prévia do pedido. Tente novamente.” with a retry button, plus the toast “Algo deu errado. Tente novamente.”
       <br>`ask-for-availability.ask.preview-failed` · not compared: transient failure: the preview of the ask fails to load
     - If the Ministry serves no time block (no Shift to ask about) → The button reads as unavailable and the page says “Não há nenhum Turno ativo neste Ciclo, então não há o que perguntar.”
@@ -3137,12 +3137,12 @@ Screens: `/app/schedules/$ministryId/$cycleId`, `/app/schedules/$ministryId/$cyc
     - If the Schedule is published or the Cycle is marked ended (Past) → The deadline is shown but there is no “Editar prazo”.
       <br>`ask-for-availability.deadline.read-only` · needs a harness journey
     - If the Cycle has ended but is not marked ended yet, and you change the deadline → “Editar prazo” still shows; saving is refused with the server's state-refusal message.
-      <br>`ask-for-availability.deadline.ended-unmarked` · needs a harness journey
+      <br>`ask-for-availability.deadline.ended-unmarked` · not compared: unreachable: the baseline's elapsed-Cycle poller marks an ended Cycle ended when the server starts, so no Cycle stays ended but unmarked
   - If reminding who has not confirmed (“Lembrar”):
     - If the Cycle is marked ended (Past), or nobody it would reach is left (everyone confirmed, or after publishing nobody pending could fill an open spot) → There is no “Lembrar” button.
       <br>`ask-for-availability.remind.not-offered` · needs a harness journey
     - If the Cycle has ended but is not marked ended yet, and you press “Lembrar (N)” → “Lembrar” still shows; reminding is refused with the server's state-refusal message.
-      <br>`ask-for-availability.remind.ended-unmarked` · needs a harness journey
+      <br>`ask-for-availability.remind.ended-unmarked` · not compared: unreachable: the baseline's elapsed-Cycle poller marks an ended Cycle ended when the server starts, so no Cycle stays ended but unmarked
     - If before publishing, some Volunteers have not confirmed, and you press “Lembrar (N)” → Each not-confirmed Volunteer gets a reminder (anyone who became eligible since gets the availability notice instead); the button becomes “Lembrar às HH:MM”, unavailable until then, and stays so after a reload.
       <br>`ask-for-availability.remind.before-publish` · checked by E2E: `tests/scheduling/j6-leader-availability.spec.ts` › “J6: leader prepares, asks with a Deadline and reminds pending Volunteers (desktop)”
     - If after publishing, some not-confirmed Volunteers could still fill an unfilled spot, and you press “Lembrar (N)” → Only those Volunteers are reminded, for Shifts not started that still have an unfilled spot; no new availability sheet opens. The cooldown starts as before.
@@ -3375,7 +3375,7 @@ Screens: `/app/schedules`
     - If assignments are being made → The row reads "Escalando".
       <br>`browse-schedules.row.assigning` · needs a harness journey
     - If the Cycle has ended but no ChurchAdmin has opened Ciclos since, so it is not marked ended → The row stays under "Atuais" with its old stage, is counted in the stage counts and can match "Precisa de atenção", and is missing from "Passados" until a ChurchAdmin opens Ciclos or that Cycle.
-      <br>`browse-schedules.row.ended-unmarked` · needs a harness journey
+      <br>`browse-schedules.row.ended-unmarked` · not compared: unreachable: the baseline's elapsed-Cycle poller marks an ended Cycle ended when the server starts, so no Cycle stays ended but unmarked
     - If the Schedule is published with nothing left to send → The row reads "Publicada".
       <br>`browse-schedules.row.published` · needs a harness journey
     - If the Schedule is published and changed since Volunteers were last told → The row reads "Publicada · N alterações não enviadas", where N is the number of Volunteers the next "Enviar atualizações" would tell, not the number of changes.
@@ -3568,7 +3568,7 @@ Screens: `/app/schedules/$ministryId/$cycleId`, `/app/schedules/$ministryId/$cyc
     - If the Cycle is already marked ended (someone opened it in Ciclos since it ended) → The list says “Este ciclo foi encerrado. A preparação está disponível apenas para consulta.”, there is no “Pedir disponibilidade”, and an opened time block shows its setup without any way to save.
       <br>`prepare-schedule.past-cycle` · needs a harness journey
     - If nobody has opened the Cycle in Ciclos since it ended, so it is not marked ended yet → The page still reads as before the end (for example “A escala já foi publicada…”, stage “Publicada”) and the editor offers “Salvar”; saving is refused with “Esta mudança não é permitida no estado atual.”
-      <br>`prepare-schedule.past-cycle-unmarked` · needs a harness journey
+      <br>`prepare-schedule.past-cycle-unmarked` · not compared: unreachable: the baseline's elapsed-Cycle poller marks an ended Cycle ended when the server starts, so no Cycle stays ended but unmarked
   - If the time block (or its Event) was cancelled → Its row is struck through and cannot be opened; following a link to it shows the setup read-only with “Este horário foi cancelado. A preparação está disponível apenas para consulta.”
     <br>`prepare-schedule.cancelled-block` · needs a harness journey
   - If the link names a time block that is not in this Schedule → The editor shows “Não encontramos o que você pediu.” beside the list; the breadcrumb ends in “Slots”, an untranslated route name.
@@ -3866,7 +3866,7 @@ Screens: `/app/availability`, `/app/availability/$checkId`
     - If no Ministry has asked you (or the requests were withdrawn, or their Cycle is marked ended) → "Nada para responder agora. Seu líder vai avisar você."
       <br>`answer-availability.list.empty` · needs a harness journey
     - If A request's Cycle has ended but is not marked ended yet (no ChurchAdmin has opened Ciclos since) → The request stays listed as "Pendente" (or "Confirmada") and still counts in "Você tem N consultas para responder."; opening it gives detail.nothing-left.
-      <br>`answer-availability.list.ended-unmarked` · needs a harness journey
+      <br>`answer-availability.list.ended-unmarked` · not compared: unreachable: the baseline's elapsed-Cycle poller marks an ended Cycle ended when the server starts, so no Cycle stays ended but unmarked
     - If you have requests:
       - If some are not answered yet → "Você tem N consultas para responder." with counters (Consultas, Pendentes, Confirmadas); unanswered ones come first by Deadline, marked "Pendente" with the count of Shifts still open to answer (all of them once none is open) and the Deadline ("Responda até…", amber from three days before, "Responda até amanhã", "Responda hoje", "Sem prazo"); answered ones follow, marked "Confirmada" with what you said.
         <br>`answer-availability.list.pending` · needs a harness journey

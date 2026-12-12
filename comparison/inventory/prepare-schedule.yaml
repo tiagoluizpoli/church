@@ -97,7 +97,8 @@ tree:
                 The page still reads as before the end (for example “A escala já foi publicada…”,
                 stage “Publicada”) and the editor offers “Salvar”; saving is refused with “Esta
                 mudança não é permitida no estado atual.”
-              coverage: harness
+              coverage: not-compared
+              reason: 'unreachable: the baseline''s elapsed-Cycle poller marks an ended Cycle ended when the server starts, so no Cycle stays ended but unmarked'
       - when: "The time block (or its Event) was cancelled"
         leaf:
           id: prepare-schedule.cancelled-block

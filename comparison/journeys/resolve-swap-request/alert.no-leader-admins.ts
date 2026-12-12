@@ -1,0 +1,57 @@
+import {
+  addMember,
+  askAvailability,
+  modal,
+  needRole,
+  notified,
+  openBell,
+  place,
+  publish,
+  raiseSwap,
+  sentCycle,
+} from '../_schedules';
+import { act, defineJourney, signInAs } from '@/journey';
+
+/** Leaf `resolve-swap-request.alert.no-leader-admins`: Recepção has no leader, so a ChurchAdmin is alerted. */
+export default defineJourney({
+  persona: 'church-owner',
+  steps: [
+    act('publish a Recepção Schedule with Sílvia Tavares', async (ctx) => {
+      await needRole(ctx, { ministry: 'Recepção', role: 'Recepcionista' });
+      await addMember(ctx, {
+        ministry: 'Recepção',
+        name: 'Sílvia Tavares',
+        roles: ['Recepcionista'],
+      });
+      await sentCycle(ctx, { month: 'next-free' });
+      await askAvailability(ctx, { ministry: 'Recepção', cycle: 'journey' });
+      await place(ctx, {
+        ministry: 'Recepção',
+        cycle: 'journey',
+        role: 'Recepcionista',
+        sector: 'Geral',
+        name: 'Sílvia Tavares',
+      });
+      await publish(ctx, { ministry: 'Recepção', cycle: 'journey' });
+    }),
+    signInAs('church-admin'),
+    act('Sílvia Tavares asks for a swap', (ctx) =>
+      raiseSwap(ctx, { name: 'Sílvia Tavares', ministry: 'Recepção' }),
+    ),
+    signInAs('church-owner'),
+    act('open Início as Helena Duarte', async (ctx) => {
+      await notified(ctx, { name: 'Helena Duarte', kind: 'swap_request' });
+      await ctx.open('/app');
+      await ctx.page.getByRole('heading', { level: 1 }).first().waitFor();
+    }),
+    act('open the bell', ({ page }) => openBell(page)),
+    act('open the alert', async ({ page }) => {
+      await page
+        .getByRole('dialog')
+        .getByRole('button', { name: /Sílvia Tavares pediu troca/ })
+        .first()
+        .click();
+      await modal(page, 'Pedido de troca').waitFor({ timeout: 60_000 });
+    }),
+  ],
+});

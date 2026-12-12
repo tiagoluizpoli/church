@@ -145,7 +145,14 @@ async function settle(page: Page) {
   await page.waitForLoadState('networkidle', {
     timeout: NAVIGATION_TIMEOUT_MS,
   });
-  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  // fonts.ready resolves before layout has asked for a face (a fallback heading got
+  // captured once), so load every declared face first.
+  await page.evaluate(async () => {
+    await Promise.all(
+      [...document.fonts].map((face) => face.load().catch(() => undefined)),
+    );
+    await document.fonts.ready;
+  });
   // Downloaded is not painted: a busy machine can still show a CSS backdrop
   // undecoded (black) in two equal screenshots, so wait for every image.
   await page.evaluate(async () => {

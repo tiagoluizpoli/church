@@ -279,6 +279,15 @@ function stepContext(side: JourneySide, sideName: Side): StepContext {
     },
     signIn: (persona) =>
       signInPersona({ context: side.context as BrowserContext, side, persona }),
+    api: (apiPath, init = {}) =>
+      (side.context as BrowserContext).request.fetch(
+        `${side.journeyOrigin}${apiPath}`,
+        {
+          method: init.method ?? 'GET',
+          data: init.data,
+          headers: { Origin: side.info.baseUrl },
+        },
+      ),
   };
 }
 

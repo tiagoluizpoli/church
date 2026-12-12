@@ -6,7 +6,7 @@ import {
   personaEmail,
   waitForOutbox,
 } from '../_lib/scheduling';
-import { openCheck, openFold } from './_setup';
+import { openCheck, openFold, sendCycle } from './_setup';
 import { act, defineJourney } from '@/journey';
 import { renderDay } from '@/side';
 
@@ -25,28 +25,10 @@ export default defineJourney({
     act('Intercessão asks Rafael about days already gone', async (context) => {
       await context.signIn('church-owner');
       const today = renderDay() as CalendarDay;
-      const created = await context.api({
-        method: 'POST',
-        path: '/api/v1/admin/cycles',
-        body: {
-          name: CYCLE,
-          startDate: `${today.slice(0, 8)}01`,
-          endDate: today,
-        },
-      });
-      const cycleId = created.id as string;
-      const templates = await context.query(
-        `select t.id from event_template t join organization o on o.id = t.church_id
-         where o.slug = 'igreja-semente'`,
-      );
-      await context.api({
-        method: 'POST',
-        path: `/api/v1/admin/cycles/${cycleId}/apply-templates`,
-        body: { templateIds: templates.map((row) => row.id) },
-      });
-      await context.api({
-        method: 'POST',
-        path: `/api/v1/admin/cycles/${cycleId}/send`,
+      const cycleId = await sendCycle(context, {
+        name: CYCLE,
+        startDate: `${today.slice(0, 8)}01`,
+        endDate: today,
       });
       const ahead = await context.query(
         'select id from event where cycle_id = $1 and start > now() order by start',

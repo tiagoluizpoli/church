@@ -12,7 +12,7 @@ export default defineJourney({
         await liveTomorrow(context.page);
         await openList(context);
         await context.page
-          .getByText(/^Prazo passou/)
+          .getByText(/Prazo passou/)
           .first()
           .waitFor();
       },

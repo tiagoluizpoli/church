@@ -134,18 +134,19 @@ export async function fillSchedule(
   });
   const additions = (
     proposal.additions as { volunteerId: string; shiftRequirementId: string }[]
-  )
-    .filter(
-      (addition, index, all) =>
-        !input.onePerPlace ||
-        all.findIndex(
-          (other) => other.shiftRequirementId === addition.shiftRequirementId,
-        ) === index,
-    )
-    .map(({ volunteerId, shiftRequirementId }) => ({
-      volunteerId,
-      shiftRequirementId,
-    }));
+  ).map(({ volunteerId, shiftRequirementId }) => ({
+    volunteerId,
+    shiftRequirementId,
+  }));
+  // The apply takes every reviewed addition; the ones left out are excluded.
+  const excludedAdditions = input.onePerPlace
+    ? additions.filter(
+        (addition, index) =>
+          additions.findIndex(
+            (other) => other.shiftRequirementId === addition.shiftRequirementId,
+          ) !== index,
+      )
+    : [];
   await context.api({
     method: 'POST',
     path: `${path}/apply?ministryId=${ministry}`,
@@ -153,7 +154,7 @@ export async function fillSchedule(
       reviewToken: proposal.reviewToken,
       applicationKey: crypto.randomUUID(),
       additions,
-      excludedAdditions: [],
+      excludedAdditions,
     },
   });
 }

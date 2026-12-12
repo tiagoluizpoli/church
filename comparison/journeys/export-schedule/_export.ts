@@ -45,7 +45,7 @@ export async function clearHover(page: Page) {
   await page
     .locator('[data-slot="tooltip-content"]')
     .first()
-    .waitFor({ state: 'detached' });
+    .waitFor({ state: 'hidden' });
 }
 
 /** Opens a Schedule's board (Kids · Janeiro 2027 unless named). */
@@ -72,8 +72,20 @@ export async function choose(
   label: string,
   option: string | RegExp,
 ) {
-  await exportDialog(page).getByRole('combobox', { name: label }).click();
-  await page.getByRole('option', { name: option }).click();
+  const combobox = exportDialog(page).getByRole('combobox', { name: label });
+  // The list can close under a re-render (the file counts arrive after the
+  // preview): open it again and retry.
+  for (let attempt = 1; ; attempt += 1) {
+    if (!(await page.getByRole('listbox').isVisible())) await combobox.click();
+    try {
+      await page
+        .getByRole('option', { name: option })
+        .click({ timeout: 5_000 });
+      break;
+    } catch (error) {
+      if (attempt === 3) throw error;
+    }
+  }
   await exportSettled(page);
 }
 
@@ -191,6 +203,7 @@ export async function pickDay(
     .filter({ hasText: new RegExp(`^${day}$`) })
     .first()
     .click();
-  await grid.waitFor({ state: 'detached' });
+  // The closed calendar can stay mounted while hidden.
+  await grid.waitFor({ state: 'hidden' });
   if (settle) await exportSettled(page);
 }

@@ -1,5 +1,6 @@
 import {
-  chooseLayout,
+  choose,
+  choosePer,
   exportDialog,
   exportSettled,
   openBoard,
@@ -7,14 +8,21 @@ import {
 } from './_export';
 import { act, defineJourney } from '@/journey';
 
-/** Leaf `export-schedule.file.many-images`: Cartões para celular gives more than 3 images; "Usar PDF" switches. */
+/**
+ * Leaf `export-schedule.file.many-images`: each of Janeiro 2027's five Semanas
+ * on its own image, more than 3; "Usar PDF" switches. (The whole Cycle on
+ * Cartões para celular is only 3.)
+ */
 export default defineJourney({
   persona: 'leader',
   steps: [
     act('open the Kids · Janeiro 2027 board', (context) => openBoard(context)),
     act('press Exportar', ({ page }) => openExport(page)),
-    act('choose Cartões para celular', async ({ page }) => {
-      await chooseLayout(page, 'Cartões para celular');
+    act('choose Separar Semana', ({ page }) =>
+      choose(page, 'Separar', 'Semana'),
+    ),
+    act('choose Por imagem', async ({ page }) => {
+      await choosePer(page, 'semana', 'Por imagem');
       await exportDialog(page)
         .getByRole('button', { name: 'Usar PDF' })
         .waitFor();

@@ -47,8 +47,9 @@ export const MASKS: string[] = [
   // A typed verification code is random: each side's server sends its own.
   'input[autocomplete="one-time-code"]',
   // The Schedule board's "Sincronizado há 10s" ticks with the clock and
-  // flips to "Atualizando…" on its 30s refetch.
-  '[data-testid="cycle-builder-synced-at"]',
+  // flips to "Atualizando…" on its 30s refetch; its line, not the label,
+  // whose width follows the text.
+  'p:has(> [data-testid="cycle-builder-synced-at"])',
 ];
 
 /** Playwright's own per-pixel colour tolerance; anti-aliased pixels are ignored. */

@@ -1,4 +1,5 @@
-import { publishSchedule } from '../_lib/schedules';
+import { ministryId } from '../_lib/invitations';
+import { cycleId } from '../_lib/schedules';
 import { waitForOutbox } from '../_lib/scheduling';
 import {
   choose,
@@ -11,17 +12,23 @@ import {
 import { act, defineJourney } from '@/journey';
 
 /**
- * Leaf `export-schedule.published.empty-block`: Kids publishes Janeiro 2027
- * again with nobody on its earliest Shift; the block is a strip in the
+ * Leaf `export-schedule.published.empty-block`: Kids sends its published
+ * Janeiro 2027 again with nobody on its earliest Shift; the block is a strip in the
  * images and missing in Excel. The seed's Assignments, not a fresh fill: the
  * board orders people by Assignment id, random when new.
  */
 export default defineJourney({
   persona: 'church-owner',
   steps: [
-    act('publish with the earliest Shift empty', async (context) => {
+    act('send with the earliest Shift empty', async (context) => {
       await emptyFirstShift(context, KIDS_JANUARY);
-      await publishSchedule(context, KIDS_JANUARY);
+      // Already published: the change goes out as an update.
+      const cycle = await cycleId(context, KIDS_JANUARY.cycle);
+      const ministry = await ministryId(context, KIDS_JANUARY.ministry);
+      await context.api({
+        method: 'POST',
+        path: `/api/v1/assign/cycles/${cycle}/send-updates?ministryId=${ministry}`,
+      });
       await waitForOutbox(context);
       await openBoard(context);
     }),

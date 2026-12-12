@@ -21,9 +21,12 @@ export default defineJourney({
     act('choose Por arquivo', ({ page }) =>
       choosePer(page, 'semana', 'Por arquivo'),
     ),
-    act('press Próxima parte', async ({ page }) => {
+    act('press the second Semana', async ({ page }) => {
+      // Five parts show as a row of buttons named after them (‹ › past 8).
       await exportDialog(page)
-        .getByRole('button', { name: 'Próxima parte' })
+        .getByRole('group', { name: 'Partes' })
+        .getByRole('button')
+        .nth(1)
         .click();
       await exportSettled(page);
     }),

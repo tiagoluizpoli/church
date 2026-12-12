@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { ownCheck } from '../_lib/schedules';
+import { askAvailability, ownCheck } from '../_lib/schedules';
 import {
   addToMinistry,
   dayFromToday,
@@ -18,19 +18,84 @@ import type { StepContext } from '@/journey';
 export const FOCUS_CYCLE = 'Fevereiro 2027';
 
 /**
+ * A Cycle Kids never asks about. Rafael's answered requests order by state,
+ * then Cycle, then id: a new request sent in a Cycle Kids asked about ties
+ * with his Kids one and lands above or below it by its random id.
+ */
+export const NEXT_CYCLE = 'Março 2027';
+
+/** The owner creates a Cycle with the Church's usual Events and sends it; returns its id. */
+export async function sendCycle(
+  context: StepContext,
+  cycle: { name: string; startDate: string; endDate: string },
+) {
+  const created = await context.api({
+    method: 'POST',
+    path: '/api/v1/admin/cycles',
+    body: cycle,
+  });
+  const id = created.id as string;
+  const templates = await context.query(
+    `select t.id from event_template t join organization o on o.id = t.church_id
+     where o.slug = 'igreja-semente'`,
+  );
+  await context.api({
+    method: 'POST',
+    path: `/api/v1/admin/cycles/${id}/apply-templates`,
+    body: { templateIds: templates.map((row) => row.id) },
+  });
+  await context.api({
+    method: 'POST',
+    path: `/api/v1/admin/cycles/${id}/send`,
+  });
+  return id;
+}
+
+/** Sends NEXT_CYCLE, the month after the focus Cycle. */
+async function sendNextCycle(context: StepContext) {
+  const [month] = await context.query(
+    `select to_char(c.end_date + 1, 'YYYY-MM-DD') as start,
+       to_char(c.end_date + interval '1 month', 'YYYY-MM-DD') as end
+     from cycle c join organization o on o.id = c.church_id
+     where o.slug = 'igreja-semente' and c.name = $1`,
+    [FOCUS_CYCLE],
+  );
+  if (!month) throw new Error(`no Cycle "${FOCUS_CYCLE}"`);
+  await sendCycle(context, {
+    name: NEXT_CYCLE,
+    startDate: month.start as string,
+    endDate: month.end as string,
+  });
+}
+
+/**
  * The owner (optionally) sets a Ministry's Deadline, `deadlineDays` from
- * today, and adds Rafael to it, which asks him. Leaves Rafael signed in.
+ * today, and adds Rafael to it, which asks him. With `cycle: NEXT_CYCLE` the
+ * owner first sends that Cycle and asks the Ministry there. Leaves Rafael
+ * signed in.
  */
 export async function askRafael(
   context: StepContext,
-  input: { ministry: 'Intercessão' | 'Estacionamento'; deadlineDays?: number },
+  input: {
+    ministry: 'Intercessão' | 'Estacionamento';
+    deadlineDays?: number;
+    cycle?: typeof NEXT_CYCLE;
+  },
 ) {
   await context.signIn('church-owner');
-  if (input.deadlineDays !== undefined) {
-    await setDeadline(context, {
+  const answerBy =
+    input.deadlineDays === undefined
+      ? undefined
+      : dayFromToday(input.deadlineDays);
+  if (input.cycle) {
+    await sendNextCycle(context);
+    await askAvailability(context, {
       ministry: input.ministry,
-      answerBy: dayFromToday(input.deadlineDays),
+      cycle: input.cycle,
+      answerBy,
     });
+  } else if (answerBy) {
+    await setDeadline(context, { ministry: input.ministry, answerBy });
   }
   await addToMinistry(context, {
     email: personaEmail('volunteer'),

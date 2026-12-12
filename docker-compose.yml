@@ -28,7 +28,7 @@ services:
   # SMTP on 1025, web inbox on 8025 of every host interface (reach it at the
   # machine's IP). Messages persist in the volume; nothing is relayed.
   mailpit:
-    image: axllent/mailpit:v1.34
+    image: axllent/mailpit:v1.35
     container_name: church-mailpit
     restart: unless-stopped
     environment:

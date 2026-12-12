@@ -26,10 +26,9 @@ import type { SideInfo } from '@/side';
 /**
  * The journeys lane's warm pool (#1564), per machine and run: one browser and,
  * per side, up to `size` API servers that outlive the journeys. A journey
- * claims a free slot; between journeys only the slot's database is recreated
- * from the side's template, so every journey still starts on clean data. The
- * server keeps running: its pool drops the connections the reset ended and
- * opens new ones. `size` is the machine's slots (hosts.ts), the most journeys
+ * claims a free slot; before each journey the slot's server is restarted on
+ * its database, recreated from the side's template, so every journey starts on
+ * clean data and on a server that has just booted on it (`warmServer`). `size` is the machine's slots (hosts.ts), the most journeys
  * it runs at once.
  *
  *   bun comparison/src/pool.ts --release <run>   (stop the pool, drop the run's databases)
@@ -161,23 +160,48 @@ export async function warmServer({ dir, slot, role, info }: WarmServerInput) {
     side: info.side,
     purpose: 'template',
   });
-  await resetDatabase({ template, name: database });
   const file = path.join(dir, `slot-${slot}-${role}.json`);
-  let port = readMember(file)?.port;
-  if (!port) {
-    port = await freePort();
-    const pid = startServer({
-      worktree: info.worktree,
-      log: path.join(dir, `slot-${slot}-${role}-server.log`),
-      databaseUrl: databaseUrl({ serverUrl: comparisonServerUrl(), database }),
-      port,
-      // Journeys read the mail the app sends (codes, reset links).
-      captureEmail: true,
-    });
-    writeFileSync(file, JSON.stringify({ pid, port } satisfies Member));
-  }
+  // A fresh server for every journey: the app starts background work at boot
+  // (#1588's elapsed-Cycle poller resolves at start, then each minute), so a
+  // server kept across a reset would show the template's unresolved state for
+  // up to a minute, differently on each side.
+  await stopMember(file);
+  await resetDatabase({ template, name: database });
+  const port = await freePort();
+  const pid = startServer({
+    worktree: info.worktree,
+    log: path.join(dir, `slot-${slot}-${role}-server.log`),
+    databaseUrl: databaseUrl({ serverUrl: comparisonServerUrl(), database }),
+    port,
+    // Journeys read the mail the app sends (codes, reset links).
+    captureEmail: true,
+  });
+  writeFileSync(file, JSON.stringify({ pid, port } satisfies Member));
   await waitUntilAnswers(`http://127.0.0.1:${port}/api/auth/get-session`);
   return { port, database };
+}
+
+const STOP_MS = 10_000;
+
+/** Stops the process a member file names (its process group) and forgets it. */
+async function stopMember(file: string) {
+  const member = readMember(file);
+  if (member) {
+    const signal = (name: NodeJS.Signals) => {
+      try {
+        process.kill(-member.pid, name);
+      } catch {
+        // Already gone.
+      }
+    };
+    signal('SIGTERM');
+    const deadline = performance.now() + STOP_MS;
+    while (alive(member.pid) && performance.now() < deadline) {
+      await Bun.sleep(100);
+    }
+    if (alive(member.pid)) signal('SIGKILL');
+  }
+  if (existsSync(file)) unlinkSync(file);
 }
 
 /** Stops the run's pool here and drops its databases on this machine. */

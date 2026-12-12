@@ -74,8 +74,9 @@ export interface JourneyScript {
   /** Desktop unless the leaf is about the phone layout. */
   viewport?: Viewport;
   /**
-   * Selectors masked in this journey's captures, besides `MASKS`: only for
-   * what the app orders at random, such as a chip placed by a fresh random id.
+   * Selectors masked in this journey's captures, besides `MASKS`: only for an
+   * app ordering bug that is filed, citing the issue next to the mask, and only
+   * the region that bug reorders. Remove the mask when the issue is fixed.
    */
   masks?: string[];
   steps: Step[];

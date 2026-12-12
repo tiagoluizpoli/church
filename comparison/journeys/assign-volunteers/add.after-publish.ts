@@ -8,14 +8,18 @@ import {
 } from '../_schedules';
 import { act, defineJourney, wait } from '@/journey';
 
+/** The requirement card where Alice lands, found by two of its other chips. */
+const CARD =
+  '[data-testid^="cycle-requirement-"]' +
+  ':has-text("Ricardo Fernandes"):has-text("Sabrina Machado")';
+
 /** Leaf `assign-volunteers.add.after-publish`: someone never told is placed on a published Schedule and told at once. */
 export default defineJourney({
   persona: 'leader',
-  // Alice's new Assignment has a fresh random id, and chips go by id: her
-  // place among Vinícius's six colleagues changes from run to run.
-  masks: [
-    '[data-testid^="cycle-requirement-"]:has-text("Ricardo Fernandes"):has-text("Sabrina Machado")',
-  ],
+  // App bug #1636: the board orders chips by random id, not by placement time,
+  // so Alice's place among Vinícius's six colleagues changes from run to run. Only
+  // the card's chip row is masked; remove the mask once #1636 is fixed.
+  masks: [`${CARD} > div.flex-wrap`],
   steps: [
     act('open the published board', (ctx) =>
       openBoard(ctx, { cycle: 'published' }),

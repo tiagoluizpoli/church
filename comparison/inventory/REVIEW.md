@@ -13,7 +13,7 @@ race) that stays listed but that the harness does not run.
 To review: go journey by journey. Tick its box when the tree matches how the app
 works, or comment on the ticket with what is missing or wrong (quote the id).
 
-**71 journeys · 1256 paths · 165 checked by E2E · 796 need a harness journey · 295 not compared**
+**71 journeys · 1256 paths · 165 checked by E2E · 794 need a harness journey · 297 not compared**
 
 ## Who is who
 
@@ -87,7 +87,7 @@ works, or comment on the ticket with what is missing or wrong (quote the id).
 | [Move a sent Event or one of its time blocks](#move-sent-event) | Planning (Cycles and Event templates) | 9 | 0 | 9 | 0 |
 | [Open the planning pages](#planning-access) | Planning (Cycles and Event templates) | 12 | 4 | 6 | 2 |
 | [Review a Cycle](#review-cycle) | Planning (Cycles and Event templates) | 12 | 5 | 6 | 1 |
-| [Send a Cycle to the Ministries](#send-cycle) | Planning (Cycles and Event templates) | 11 | 3 | 5 | 3 |
+| [Send a Cycle to the Ministries](#send-cycle) | Planning (Cycles and Event templates) | 11 | 3 | 3 | 5 |
 | [Hide or show a cancelled Event or time block](#show-hide-cancelled) | Planning (Cycles and Event templates) | 5 | 0 | 4 | 1 |
 | [Change which Event template wins on shared days](#template-precedences) | Planning (Cycles and Event templates) | 4 | 0 | 2 | 2 |
 | [Ask for availability](#ask-for-availability) | Schedules (leaders) | 26 | 4 | 15 | 7 |
@@ -3002,7 +3002,7 @@ Screens: `/app/cycles/$cycleId`
     - If the counts get no answer (no connection, or the server is unreachable) → The dialog keeps its loading lines under the "Sem conexão com o servidor, reconectando…" banner and the send button stays disabled until the server answers.
       <br>`send-cycle.summary-unreachable` · not compared: transient failure: the counts get no answer
     - If some saved Events break the Event rules → "Alguns eventos precisam ser corrigidos antes de enviar este ciclo…" listing their titles, as soon as the dialog opens (the counts read checks the Events), not on confirm. Nothing is sent.
-      <br>`send-cycle.invalid-events` · needs a harness journey
+      <br>`send-cycle.invalid-events` · not compared: unreachable: every Event and Cycle write checks the Event rules Send checks
     - If the Cycle was already sent or closed elsewhere → The dialog closes on its own with no message and the page refreshes to the real state ("Enviado" or "Encerrado", read-only).
       <br>`send-cycle.no-longer-draft` · not compared: race: the Cycle is sent or closed elsewhere while the dialog is open
     - If the dialog shows "Enviar {nome} aos ministérios?", that sending cannot be undone, "N eventos serão agendados." and how many Ministries the Usual setup pre-fills:
@@ -3013,7 +3013,7 @@ Screens: `/app/cycles/$cycleId`
       - If you confirm and no Ministry has a leader → The Cycle is sent all the same; nobody is notified (no fallback to admins).
         <br>`send-cycle.sent.no-leaders` · needs a harness journey
       - If the Draft already holds staffing from an earlier preparation → "Este ciclo já tem turnos e pessoas necessárias de uma preparação anterior… nada foi alterado." The Cycle stays a Draft.
-        <br>`send-cycle.has-staffing` · needs a harness journey
+        <br>`send-cycle.has-staffing` · not compared: unreachable: no screen or API puts staffing on a Draft; only legacy data could
       - If the connection fails → "Não foi possível enviar o ciclo. Tente novamente." The dialog stays open to retry and the Cycle is still a Draft.
         <br>`send-cycle.network-failure` · checked by E2E: `tests/scheduling/cross-cutting.spec.ts` › “DL4-X2 network failure on send › a network failure on send shows an error and leaves the cycle in draft”
       - If another send of the same Cycle went through first (second tab, second admin) → Only one send happens. The later one is refused; its dialog closes on its own with no message and no toast, and the page refreshes to "Enviado".

@@ -3,6 +3,7 @@ import {
   addCalendarDays,
   addCalendarMonths,
   type CalendarDay,
+  firstOfMonth,
   now,
   parseCalendarDay,
   parseTimeOfDay,
@@ -592,4 +593,91 @@ export async function setMoveStart(
   if (input.day)
     await pickDate(page, dialog.locator('#event-move-start-date'), input.day);
   if (input.time) await typeTime(dialog, input.time);
+}
+
+/** The open template dialog (create or edit). */
+export function templateDialog(page: Page) {
+  return page
+    .getByTestId('template-create-dialog')
+    .or(page.getByTestId('template-edit-dialog'));
+}
+
+/** Fills block `index` (0-based) of the template form; adds it when missing. */
+export async function fillTemplateBlock(
+  page: Page,
+  index: number,
+  block: { label?: string; startTime?: string; endTime?: string },
+) {
+  const dialog = templateDialog(page);
+  const rows = dialog.getByTestId('template-time-block-row');
+  if ((await rows.count()) <= index) {
+    await dialog.getByTestId('add-template-time-block-button').click();
+  }
+  const row = rows.nth(index);
+  if (block.label !== undefined) {
+    await row.getByTestId('template-time-block-label-input').fill(block.label);
+  }
+  if (block.startTime) {
+    await typeTime(
+      row.getByTestId('template-time-block-start-time-input'),
+      block.startTime,
+    );
+  }
+  if (block.endTime) {
+    await typeTime(
+      row.getByTestId('template-time-block-end-time-input'),
+      block.endTime,
+    );
+  }
+}
+
+/** Opens the "Novo modelo" dialog from the Event templates list. */
+export async function openNewTemplate(page: Page) {
+  await page.getByTestId('new-template-button').click();
+  await page.waitForURL((url) => url.pathname.endsWith('/event-templates/new'));
+  await page.getByTestId('template-create-dialog').waitFor();
+}
+
+/** The whole next calendar month: it always holds a first Sunday. */
+export const NEXT_MONTH = {
+  name: 'Mês que vem',
+  startDate: firstOfMonth({
+    day: addCalendarMonths({ day: TODAY, months: 1 }),
+  }),
+  endDate: addCalendarDays({
+    day: firstOfMonth({ day: addCalendarMonths({ day: TODAY, months: 2 }) }),
+    days: -1,
+  }),
+};
+
+/** A Ministry's id by name, as the admin list gives it. */
+export async function ministryId(context: StepContext, name: string) {
+  const { ministries } = await api<{
+    ministries: { id: string; name: string }[];
+  }>(context, 'GET', '/api/v1/ministries/');
+  const found = ministries.find((ministry) => ministry.name === name);
+  if (!found) throw new Error(`no Ministry "${name}"`);
+  return found.id;
+}
+
+/** Saves a Ministry's Event groups (template names) over the API. */
+export async function saveGroups(
+  context: StepContext,
+  ministry: string,
+  groups: { name: string; templates: string[] }[],
+  catchAllName: string | null = null,
+) {
+  const all = await listTemplates(context);
+  const idOf = (name: string) => {
+    const found = all.find((template) => template.name === name);
+    if (!found) throw new Error(`no template "${name}"`);
+    return found.id;
+  };
+  await api(context, 'PUT', `/api/v1/ministries/${ministry}/event-groups/`, {
+    groups: groups.map(({ name, templates }) => ({
+      name,
+      templateIds: templates.map(idOf),
+    })),
+    catchAllName,
+  });
 }

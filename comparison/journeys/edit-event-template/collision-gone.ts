@@ -19,6 +19,27 @@ export default defineJourney({
         .getByTestId('template-weekday-toggle-0')
         .click();
     }),
+    act('debug the save button', async ({ page }) => {
+      const button = templateDialog(page).getByRole('button', {
+        name: 'Salvar alterações',
+      });
+      const count = await button.count();
+      const box = await button.first().boundingBox();
+      const info = await page.evaluate(
+        ({ x, y }) => {
+          const el = document.elementFromPoint(x, y);
+          return `${el?.outerHTML.slice(0, 300)} disabled=${(el as HTMLButtonElement)?.disabled}`;
+        },
+        { x: (box?.x ?? 0) + 5, y: (box?.y ?? 0) + 5 },
+      );
+      const enabled = await button.first().isEnabled();
+      throw new Error(
+        `DEBUG count=${count} enabled=${enabled} box=${JSON.stringify(box)} top=${info}`.replaceAll(
+          '\n',
+          ' ',
+        ),
+      );
+    }),
     pressSave('list'),
     toastsGone(),
     act('open its Prioridades', async ({ page }) => {

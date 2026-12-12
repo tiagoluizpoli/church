@@ -46,7 +46,7 @@ import {
  *
  *   bun comparison/src/run-unit.ts --lane journey --journey <leaf id>
  *     --baseline <side.json> --branch <side.json> --out <dir>
- *     [--pool-size <n>] [--keep]
+ *     [--keep]
  *
  * The behaviour log and both route trees default to the sides' worktrees.
  * Writes `<out>/unit.json`; PNGs only for routes that differ (all with --keep).
@@ -277,23 +277,19 @@ export async function runUnit(input: RunUnitInput): Promise<ScreensUnit> {
 async function journeyMain(
   values: Record<string, string | boolean | undefined>,
 ) {
-  const poolSize = Number(values['pool-size'] ?? 1);
   if (
     typeof values.journey !== 'string' ||
-    !Number.isInteger(poolSize) ||
-    poolSize < 1 ||
     typeof values.baseline !== 'string' ||
     typeof values.branch !== 'string' ||
     typeof values.out !== 'string'
   ) {
     console.error(
-      'usage: run-unit.ts --lane journey --journey <leaf id> --baseline <side.json> --branch <side.json> --out <dir> [--pool-size <n>] [--keep]',
+      'usage: run-unit.ts --lane journey --journey <leaf id> --baseline <side.json> --branch <side.json> --out <dir> [--keep]',
     );
     process.exit(2);
   }
   const unit = await runJourney({
     id: values.journey,
-    poolSize,
     baseline: readSide(values.baseline),
     branch: readSide(values.branch),
     out: path.resolve(values.out),
@@ -312,7 +308,6 @@ if (import.meta.main) {
       persona: { type: 'string' },
       viewport: { type: 'string' },
       journey: { type: 'string' },
-      'pool-size': { type: 'string' },
       baseline: { type: 'string' },
       branch: { type: 'string' },
       out: { type: 'string' },

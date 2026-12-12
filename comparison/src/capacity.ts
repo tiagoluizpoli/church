@@ -1,4 +1,4 @@
-import type { Blocker, HostConfig } from '@/hosts';
+import { type Blocker, type HostConfig, safetyCeiling } from '@/hosts';
 
 /**
  * The capacity probe the queue runs on a machine before each unit, and the
@@ -8,13 +8,17 @@ import type { Blocker, HostConfig } from '@/hosts';
 export interface Probe {
   cpu: number;
   memory: number;
+  cores: number;
+  /** No usable Docker: its units use the homelab's shared Postgres (databases.ts). */
+  sharedPostgres: boolean;
   /** Names of the blockers found running. */
   busy: string[];
 }
 
 export type UnitKind = 'screens' | 'journey';
 
-/** One shell script: load, cores, memory, then one `busy:` line per blocker running. */
+/** One shell script: load, cores, memory, `shared-postgres` without a usable
+ * Docker, then one `busy:` line per blocker running. */
 export function probeScript({ blockers = [] }: { blockers?: Blocker[] }) {
   const checks = blockers.map(
     ({ name, pattern }) =>
@@ -24,6 +28,8 @@ export function probeScript({ blockers = [] }: { blockers?: Blocker[] }) {
     'cat /proc/loadavg',
     'nproc',
     "grep -E '^(MemTotal|MemAvailable):' /proc/meminfo",
+    // The same test as databases.ts's dockerUsable.
+    "timeout 10 docker info --format '{{.ServerVersion}}' >/dev/null 2>&1 || echo shared-postgres",
     ...checks,
     'echo busy:',
   ].join('\n');
@@ -41,7 +47,13 @@ export function parseProbe({ output }: { output: string }): Probe {
   const busy = lines
     .filter((line) => line.startsWith('busy:') && line.length > 5)
     .map((line) => line.slice(5));
-  return { cpu: average / cores, memory: (total - available) / total, busy };
+  return {
+    cpu: average / cores,
+    memory: (total - available) / total,
+    cores,
+    sharedPostgres: /^shared-postgres$/m.test(output),
+    busy,
+  };
 }
 
 export interface AdmitInput {
@@ -51,19 +63,32 @@ export interface AdmitInput {
   /** Units running on this host now. */
   hostRunning: number;
   /** Journeys running against the shared Postgres now, on every host. */
-  journeysRunning: number;
-  journeyLimit: number;
+  sharedJourneys: number;
+  sharedJourneyLimit: number;
 }
 
 export type Admission = { ok: true } | { ok: false; reason: string };
 
+/**
+ * Load decides: a machine takes a unit while under its caps and no blocker
+ * runs. The queue lets each start settle into the probe before the next
+ * (queue.ts); the safety ceiling only guards against probe lag.
+ */
 export function admit(input: AdmitInput): Admission {
   const { host, probe } = input;
-  if (input.hostRunning >= host.slots) {
-    return { ok: false, reason: `all ${host.slots} slots in use` };
+  const ceiling = safetyCeiling({ cores: probe.cores });
+  if (input.hostRunning >= ceiling) {
+    return { ok: false, reason: `safety ceiling ${ceiling} (cores/2) reached` };
   }
-  if (input.kind === 'journey' && input.journeysRunning >= input.journeyLimit) {
-    return { ok: false, reason: `journey limit ${input.journeyLimit} reached` };
+  if (
+    input.kind === 'journey' &&
+    probe.sharedPostgres &&
+    input.sharedJourneys >= input.sharedJourneyLimit
+  ) {
+    return {
+      ok: false,
+      reason: `shared Postgres journey limit ${input.sharedJourneyLimit} reached`,
+    };
   }
   if (probe.busy.length > 0) {
     return { ok: false, reason: `busy: ${probe.busy.join(', ')}` };

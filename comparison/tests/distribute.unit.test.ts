@@ -41,13 +41,12 @@ const plan: RunPlan = {
   clones: {},
 };
 
-const pc: HostConfig = { name: 'pc', caps, slots: 1 };
+const pc: HostConfig = { name: 'pc', caps };
 const laptop: HostConfig = {
   name: 'laptop',
   ssh: 'tiago@tiago-note',
   shell: 'zsh',
   caps,
-  slots: 1,
 };
 
 /** A pid no process has: above Linux's pid_max. */
@@ -169,20 +168,15 @@ describe('proof run', () => {
 });
 
 describe('warm pool', () => {
-  test('a journey unit sizes the pool from the machine slots', () => {
-    const host = { ...laptop, slots: 4 };
+  test('a journey unit passes no pool size: the pool grows on demand', () => {
     const journey = {
       id: 'j',
       kind: 'journey' as const,
       args: ['--lane', 'journey', '--journey', 'a.b'],
     };
-    expect(unitScript({ host, plan, unit: journey })).toContain(
-      "'--journey' 'a.b' '--pool-size' '4'",
-    );
-    const screens = { id: 's', kind: 'screens' as const, args: [] };
-    expect(unitScript({ host, plan, unit: screens })).not.toContain(
-      'pool-size',
-    );
+    const script = unitScript({ host: laptop, plan, unit: journey });
+    expect(script).toContain("'--journey' 'a.b' --baseline");
+    expect(script).not.toContain('pool-size');
   });
 
   test('release stops the run pool and drops its databases where it ran', () => {
@@ -213,7 +207,7 @@ describe('hostCommand', () => {
 describe('sshHost', () => {
   test('probes this machine', async () => {
     const probe = await sshHost({
-      host: { name: 'pc', caps, slots: 1 },
+      host: { name: 'pc', caps },
       plan,
     }).adapter.probe();
     expect(probe.memory).toBeGreaterThan(0);
@@ -225,7 +219,6 @@ describe('sshHost', () => {
       name: 'gone',
       ssh: 'nobody@comparison-host.invalid',
       caps,
-      slots: 1,
     };
     await expect(
       sshHost({ host, plan }).adapter.probe(),

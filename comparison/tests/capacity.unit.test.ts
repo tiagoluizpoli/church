@@ -12,18 +12,30 @@ busy:
 const pc: HostConfig = {
   name: 'pc',
   caps: { cpu: 0.7, memory: 0.8 },
-  slots: 2,
 };
 
-const idle = { cpu: 0.1, memory: 0.1, busy: [] };
+const idle = {
+  cpu: 0.1,
+  memory: 0.1,
+  cores: 8,
+  sharedPostgres: false,
+  busy: [],
+};
 
 describe('parseProbe', () => {
   test('reads 1-minute load per core and used memory', () => {
     expect(parseProbe({ output: PROBE_OUTPUT })).toEqual({
       cpu: 0.35,
       memory: 0.75,
+      cores: 8,
+      sharedPostgres: false,
       busy: [],
     });
+  });
+
+  test('marks a machine without usable Docker as on the shared Postgres', () => {
+    const output = PROBE_OUTPUT.replace('busy:', 'shared-postgres\nbusy:');
+    expect(parseProbe({ output }).sharedPostgres).toBe(true);
   });
 
   test('names the blocking processes it found', () => {
@@ -85,7 +97,7 @@ describe('modules deploy blocker', () => {
 });
 
 describe('admit', () => {
-  const free = { hostRunning: 0, journeysRunning: 0, journeyLimit: 4 };
+  const free = { hostRunning: 0, sharedJourneys: 0, sharedJourneyLimit: 4 };
 
   test('takes a unit while under both caps', () => {
     expect(admit({ host: pc, probe: idle, kind: 'screens', ...free })).toEqual({
@@ -111,15 +123,19 @@ describe('admit', () => {
     );
   });
 
-  test('refuses past the host slots', () => {
-    const result = admit({
-      host: { ...pc, slots: 1 },
-      probe: idle,
-      kind: 'screens',
-      ...free,
-      hostRunning: 1,
+  test('has no fixed slots: an idle machine takes units up to cores/2', () => {
+    const running = (hostRunning: number) =>
+      admit({ host: pc, probe: idle, kind: 'journey', ...free, hostRunning });
+    expect(running(3).ok).toBe(true);
+    expect(running(4)).toEqual({
+      ok: false,
+      reason: 'safety ceiling 4 (cores/2) reached',
     });
-    expect(result.ok).toBe(false);
+  });
+
+  test('a one-core machine still takes one unit', () => {
+    const probe = { ...idle, cores: 1 };
+    expect(admit({ host: pc, probe, kind: 'screens', ...free }).ok).toBe(true);
   });
 
   test('refuses while a blocking process runs there', () => {
@@ -128,12 +144,16 @@ describe('admit', () => {
     expect(result).toEqual({ ok: false, reason: 'busy: validate gate' });
   });
 
-  test('a journey waits at the shared-Postgres limit; a screens unit does not', () => {
-    const full = { ...free, journeysRunning: 4 };
+  test('a journey on the shared Postgres waits at its limit; a screens unit does not', () => {
+    const full = { ...free, sharedJourneys: 4 };
+    const probe = { ...idle, sharedPostgres: true };
+    expect(admit({ host: pc, probe, kind: 'journey', ...full }).ok).toBe(false);
+    expect(admit({ host: pc, probe, kind: 'screens', ...full }).ok).toBe(true);
+  });
+
+  test('a journey on its own local Postgres ignores the shared limit', () => {
+    const full = { ...free, sharedJourneys: 4 };
     expect(admit({ host: pc, probe: idle, kind: 'journey', ...full }).ok).toBe(
-      false,
-    );
-    expect(admit({ host: pc, probe: idle, kind: 'screens', ...full }).ok).toBe(
       true,
     );
   });

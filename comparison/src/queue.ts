@@ -1,11 +1,14 @@
 import { admit, type Probe, type UnitKind } from '@/capacity';
-import { DEFAULT_JOURNEY_LIMIT, type HostConfig } from '@/hosts';
+import { type HostConfig, SHARED_POSTGRES_JOURNEY_LIMIT } from '@/hosts';
 
 /**
  * The run queue (#1562): hands each unit to the first machine that may take
  * it now, probing that machine's capacity before every unit. A machine that
  * can't be reached (or can't be prepared) is dropped for the rest of the run
  * and its unit goes back to the queue, so a run finishes on the PC alone.
+ * Load is the only limit: after a start, a machine takes nothing more until
+ * that unit has settled into its probe (`settleMs`), so a burst of starts
+ * can't overshoot the caps before the probe sees them.
  */
 
 export interface Unit {
@@ -50,17 +53,25 @@ export interface RunQueueInput {
   units: Unit[];
   /** In preference order; the queue's own machine first. */
   hosts: QueueHost[];
-  journeyLimit?: number;
+  /** Most journeys at once on the shared Postgres (machines without Docker). */
+  sharedJourneyLimit?: number;
   /** How long to wait before probing again when no host took a unit. */
   pollMs?: number;
+  /** After a start, how long that machine takes nothing more. */
+  settleMs?: number;
   log?: (line: string) => void;
 }
 
 const DEFAULT_POLL_MS = 15_000;
+// A unit's servers and browser are up (memory shows) well within this, and
+// the 1-minute load average has taken in most of its CPU.
+const DEFAULT_SETTLE_MS = 60_000;
 
 export async function runQueue(input: RunQueueInput): Promise<QueueOutcome> {
-  const journeyLimit = input.journeyLimit ?? DEFAULT_JOURNEY_LIMIT;
+  const sharedJourneyLimit =
+    input.sharedJourneyLimit ?? SHARED_POSTGRES_JOURNEY_LIMIT;
   const pollMs = input.pollMs ?? DEFAULT_POLL_MS;
+  const settleMs = input.settleMs ?? DEFAULT_SETTLE_MS;
   const log = input.log ?? (() => {});
   const pending = [...input.units];
   const results: UnitResult[] = [];
@@ -68,7 +79,9 @@ export async function runQueue(input: RunQueueInput): Promise<QueueOutcome> {
   const running = new Map<string, number>();
   const prepared = new Map<string, Promise<void>>();
   const inFlight = new Set<Promise<void>>();
-  let journeysRunning = 0;
+  /** Per host: the unit started last and when it has settled. */
+  const settling = new Map<string, { unit: string; until: number }>();
+  let sharedJourneys = 0;
 
   const drop = (host: string, reason: string) => {
     if (offline.has(host)) return;
@@ -76,10 +89,12 @@ export async function runQueue(input: RunQueueInput): Promise<QueueOutcome> {
     log(`${host}: dropped (${reason})`);
   };
 
-  const start = (host: QueueHost, unit: Unit) => {
+  const start = (host: QueueHost, unit: Unit, sharedPostgres: boolean) => {
     const name = host.config.name;
+    const shared = unit.kind === 'journey' && sharedPostgres;
     running.set(name, (running.get(name) ?? 0) + 1);
-    if (unit.kind === 'journey') journeysRunning += 1;
+    settling.set(name, { unit: unit.id, until: performance.now() + settleMs });
+    if (shared) sharedJourneys += 1;
     log(`${name}: ${unit.id}`);
     if (!prepared.has(name)) prepared.set(name, host.adapter.prepare());
     const task = (async () => {
@@ -105,7 +120,8 @@ export async function runQueue(input: RunQueueInput): Promise<QueueOutcome> {
         }
       } finally {
         running.set(name, (running.get(name) ?? 1) - 1);
-        if (unit.kind === 'journey') journeysRunning -= 1;
+        if (settling.get(name)?.unit === unit.id) settling.delete(name);
+        if (shared) sharedJourneys -= 1;
       }
     })();
     inFlight.add(task);
@@ -117,13 +133,8 @@ export async function runQueue(input: RunQueueInput): Promise<QueueOutcome> {
     for (const host of input.hosts) {
       const name = host.config.name;
       if (offline.has(name)) continue;
-      const hostRunning = running.get(name) ?? 0;
-      if (hostRunning >= host.config.slots) continue;
-      const index = pending.findIndex(
-        (unit) => unit.kind !== 'journey' || journeysRunning < journeyLimit,
-      );
-      const unit = pending[index];
-      if (!unit) break;
+      if (pending.length === 0) break;
+      if ((settling.get(name)?.until ?? 0) > performance.now()) continue;
       let probe: Probe;
       try {
         probe = await host.adapter.probe();
@@ -131,20 +142,26 @@ export async function runQueue(input: RunQueueInput): Promise<QueueOutcome> {
         drop(name, message(error));
         continue;
       }
-      const admission = admit({
+      const rules = {
         host: host.config,
         probe,
-        kind: unit.kind,
-        hostRunning,
-        journeysRunning,
-        journeyLimit,
-      });
-      if (!admission.ok) {
-        log(`${name}: waits (${admission.reason})`);
+        hostRunning: running.get(name) ?? 0,
+        sharedJourneys,
+        sharedJourneyLimit,
+      };
+      const index = pending.findIndex(
+        ({ kind }) => admit({ ...rules, kind }).ok,
+      );
+      const [unit] = index < 0 ? [] : pending.splice(index, 1);
+      if (!unit) {
+        const refused = admit({
+          ...rules,
+          kind: pending[0]?.kind ?? 'screens',
+        });
+        if (!refused.ok) log(`${name}: waits (${refused.reason})`);
         continue;
       }
-      pending.splice(index, 1);
-      start(host, unit);
+      start(host, unit, probe.sharedPostgres);
       started = true;
     }
     if (

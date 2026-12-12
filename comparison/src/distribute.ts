@@ -293,11 +293,7 @@ export function unitScript({
 }) {
   const out = runPath({ run: plan.run });
   const touch = host.ssh ? `touch ${LAST_USED} && ` : '';
-  // A journey's warm pool holds as many slots as the machine runs units.
-  const args =
-    unit.kind === 'journey'
-      ? [...unit.args, '--pool-size', String(host.slots)]
-      : unit.args;
+  const { args } = unit;
   return `cd ${harnessDir({ host, plan })} && ${touch}bun comparison/src/run-unit.ts ${args.map(shellQuote).join(' ')} \
 --baseline "$HOME/${out}/baseline/side.json" --branch "$HOME/${out}/branch/side.json" \
 --out "$HOME/${out}/units/${unit.id}"`;
@@ -362,7 +358,6 @@ export interface DistributeInput {
    */
   units: Unit[] | (() => Promise<Unit[]>);
   hosts?: HostConfig[];
-  journeyLimit?: number;
   log?: (line: string) => void;
 }
 
@@ -396,7 +391,6 @@ export async function distributeRun(input: DistributeInput) {
       return runQueue({
         units,
         hosts: [local, ...remote],
-        journeyLimit: input.journeyLimit,
         log: input.log,
       });
     },

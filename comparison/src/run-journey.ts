@@ -35,7 +35,7 @@ import { type JourneyUnit, type StepResult, unstableOf } from '@/unit';
  *
  *   bun comparison/src/run-unit.ts --lane journey --journey <leaf id>
  *     --baseline <side.json> --branch <side.json> --out <dir>
- *     [--pool-size <n>] [--keep]
+ *     [--keep]
  *
  * The journey claims a slot of this machine's warm pool (`src/pool.ts`): per
  * side, an API server on a free port of the side's API host, started from the
@@ -114,8 +114,6 @@ function firstLine(error: unknown): string {
 
 export interface RunJourneyInput {
   id: string;
-  /** Most journeys this machine runs at once: its pool's slots. */
-  poolSize: number;
   baseline: SideInfo;
   branch: SideInfo;
   out: string;
@@ -135,7 +133,7 @@ export async function runJourney(input: RunJourneyInput): Promise<JourneyUnit> {
     baseline: sideOf(input.baseline),
     branch: sideOf(input.branch),
   };
-  const { slot, release } = claimSlot({ dir, size: input.poolSize });
+  const { slot, release } = claimSlot({ dir });
   let browser: Browser | undefined;
   const cleanup = async () => {
     // Disconnects: the pool's browser stays, this journey's contexts go.

@@ -54,12 +54,16 @@ laptop in `zsh -lic`) and copies each unit's results back to
 
 - Before each unit the queue probes the machine (`src/capacity.ts`): 1-minute load per
   core and `(MemTotal - MemAvailable) / MemTotal`. The PC takes a unit below 70% CPU
-  and 80% memory, the laptop and homelab below 80%. Each machine has `slots` (most
-  units at once); the homelab has one, and takes none while a `validate` gate or a
-  `modules` deploy runs there (`pgrep -f`; a deploy is Dokploy's `docker compose -p
-  <church-modules app> … up`, `MODULES_DEPLOY` in `src/hosts.ts`). At most 4 journeys
-  (`journeyLimit`) run at once across all machines (it guarded the shared Postgres, which
-  journeys no longer use).
+  and 80% memory, the laptop and homelab below 80%. Load is the only limit: no machine
+  has a fixed number of units. After a start, a machine takes nothing more until that
+  unit settles into its probe (`settleMs`, 60 s, or sooner if it ends), so a burst of
+  starts can't overshoot the caps; a ceiling of cores/2 units (`safetyCeiling` in
+  `src/hosts.ts`) only guards against probe lag. The homelab takes no unit while a
+  `validate` gate or a `modules` deploy runs there (`pgrep -f`; a deploy is Dokploy's
+  `docker compose -p <church-modules app> … up`, `MODULES_DEPLOY` in `src/hosts.ts`).
+  A machine without usable Docker keeps its databases on the shared Postgres (the probe
+  reports it): at most 4 such journeys (`SHARED_POSTGRES_JOURNEY_LIMIT`) run at once
+  across machines; journeys on a machine's own Postgres have no such limit.
 - A machine that can't be reached or prepared is dropped for the run, and its unit
   goes back to the queue, so a run completes on the PC alone.
 - Each machine keeps one baseline worktree at `~/.cache/church-comparison/baseline`,
@@ -206,9 +210,9 @@ bun comparison/src/coverage.ts [--strict]                                     # 
 ### How it works
 
 - **Warm pool** (`src/pool.ts`): per machine and run, one browser (`launchServer`, which
-  each journey connects to) and per side up to `slots` (`src/hosts.ts`, passed as
-  `--pool-size`) API servers, started from the side's worktree on a free port of the
-  side's API host (`startServer` in `src/prepare-side.ts`). A journey claims a free slot
+  each journey connects to) and per side one API server per journey slot, slots added
+  on demand (the queue's admission bounds them), started from the side's worktree on a
+  free port of the side's API host (`startServer` in `src/prepare-side.ts`). A journey claims a free slot
   (`slot-<n>.claim`, freed when its process ends, also when killed); before it starts,
   the slot's server stops, its database (`comparison_<run>_<side>_journey_<n>`) is
   dropped and copied again from the side's template, and a new server boots on it. A
@@ -241,8 +245,8 @@ bun comparison/src/coverage.ts [--strict]                                     # 
   `routes`) or a spec it maps to (its screen files' specs and its E2E leaves' specs). An
   unmapped production change runs every journey. Without `--base` every journey runs.
 - **Queue**: journey units follow the screens units through the same queue
-  (`src/queue.ts`), at most `journeyLimit` (4) at once across the machines
-  (`src/capacity.ts`), under the same caps and `harness.lock`.
+  (`src/queue.ts`), under the same load-only admission (`src/capacity.ts`) and
+  `harness.lock`.
 - **Coverage** (`src/coverage.ts`, run with the journeys lane): a named E2E test missing on
   the branch, a `not-compared` leaf without its reason, or a journey file for a leaf that
   is not `harness` fails the run. A `harness` leaf without a journey is a gap: counted and

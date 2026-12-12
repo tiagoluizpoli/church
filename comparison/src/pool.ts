@@ -28,8 +28,9 @@ import type { SideInfo } from '@/side';
  * per side, up to `size` API servers that outlive the journeys. A journey
  * claims a free slot; before each journey the slot's server is restarted on
  * its database, recreated from the side's template, so every journey starts on
- * clean data and on a server that has just booted on it (`warmServer`). `size` is the machine's slots (hosts.ts), the most journeys
- * it runs at once.
+ * clean data and on a server that has just booted on it (`warmServer`). Slots
+ * grow on demand: the queue's load-only admission (queue.ts) bounds how many
+ * journeys a machine runs at once.
  *
  *   bun comparison/src/pool.ts --release <run>   (stop the pool, drop the run's databases)
  */
@@ -57,9 +58,9 @@ function readMember(file: string): Member | undefined {
   }
 }
 
-/** Claims the first free slot of `size`; a dead holder's slot is free. */
-export function claimSlot({ dir, size }: { dir: string; size: number }) {
-  for (let slot = 1; slot <= size; slot += 1) {
+/** Claims the first free slot, adding one when all are taken; a dead holder's slot is free. */
+export function claimSlot({ dir }: { dir: string }) {
+  for (let slot = 1; ; slot += 1) {
     const file = path.join(dir, `slot-${slot}.claim`);
     if (!tryRunLock({ run: `slot-${slot}`, file })) {
       return {
@@ -68,7 +69,6 @@ export function claimSlot({ dir, size }: { dir: string; size: number }) {
       };
     }
   }
-  throw new Error(`all ${size} pool slots in use`);
 }
 
 /** Runs `body` while holding the pool's lock: one starter at a time. */

@@ -5,17 +5,13 @@ import { describe, expect, test } from 'bun:test';
 import { claimSlot, poolPorts, startOnFreePort } from '@/pool';
 
 describe('warm pool slots', () => {
-  test('each journey claims its own slot, up to the pool size', () => {
+  test('each journey claims its own slot; the pool grows on demand', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'pool-'));
-    const first = claimSlot({ dir, size: 2 });
-    const second = claimSlot({ dir, size: 2 });
-    expect([first.slot, second.slot]).toEqual([1, 2]);
-    expect(() => claimSlot({ dir, size: 2 })).toThrow(
-      'all 2 pool slots in use',
-    );
+    const claimed = [1, 2, 3].map(() => claimSlot({ dir }));
+    expect(claimed.map(({ slot }) => slot)).toEqual([1, 2, 3]);
 
-    first.release();
-    expect(claimSlot({ dir, size: 2 }).slot).toBe(1);
+    claimed[0]?.release();
+    expect(claimSlot({ dir }).slot).toBe(1);
   });
 
   test('a killed journey’s slot is free again', async () => {
@@ -26,7 +22,7 @@ describe('warm pool slots', () => {
       path.join(dir, 'slot-1.claim'),
       `run=slot-1 pid=${gone.pid} since=x\n`,
     );
-    expect(claimSlot({ dir, size: 1 }).slot).toBe(1);
+    expect(claimSlot({ dir }).slot).toBe(1);
   });
 });
 

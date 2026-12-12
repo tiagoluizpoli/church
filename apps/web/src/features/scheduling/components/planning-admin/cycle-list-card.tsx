@@ -329,13 +329,21 @@ export function CycleListCard({
       ) : rows.length === 0 ? (
         <div className="space-y-2" role="status" data-testid="cycles-empty">
           <p className="text-muted-foreground">
-            {hiddenPast === 1
-              ? m.cycles_empty_past_match_one()
-              : hiddenPast > 1
-                ? m.cycles_empty_past_match_other({ count: hiddenPast })
-                : isFiltered
-                  ? m.cycles_empty_filtered()
-                  : m.cycles_empty_current()}
+            {!isFiltered
+              ? m.cycles_empty_current()
+              : hiddenPast === 1
+                ? m.cycles_empty_past_match_one()
+                : hiddenPast > 1
+                  ? m.cycles_empty_past_match_other({ count: hiddenPast })
+                  : m.cycles_empty_filtered()}
+            {/* No filter to match: say only that Past Cycles are left out. */}
+            {!isFiltered && hiddenPast > 0
+              ? ` ${
+                  hiddenPast === 1
+                    ? m.cycles_past_hidden_one()
+                    : m.cycles_past_hidden_other({ count: hiddenPast })
+                }`
+              : null}
           </p>
           {hiddenPast > 0 ? (
             <Button

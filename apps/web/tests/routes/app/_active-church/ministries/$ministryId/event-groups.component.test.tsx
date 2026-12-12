@@ -128,6 +128,19 @@ describe('/app/ministries/$ministryId/event-groups', () => {
     expect(tab).toHaveAttribute('data-status', 'active');
   });
 
+  it('offers "Tentar novamente" when the groups fail to load', async () => {
+    getEventGroups.mockRejectedValueOnce(new Error('offline'));
+    renderTab();
+
+    const alert = await screen.findByTestId('event-groups-load-error');
+    expect(alert).toHaveTextContent(m.event_groups_load_failed());
+    await userEvent.click(
+      within(alert).getByRole('button', { name: m.event_templates_retry() }),
+    );
+
+    expect(await groupNames()).toContain('Domingos');
+  });
+
   it('shows the groups in order with the catch-all fixed last, renamable and not deletable', async () => {
     renderTab();
 
@@ -341,6 +354,46 @@ describe('/app/ministries/$ministryId/event-groups', () => {
         catchAllName: null,
       }),
     );
+  });
+
+  it('saves a split with every group emptied as one plain list, asking first', async () => {
+    renderTab();
+    await groupNames();
+    for (const [template, group] of [
+      [SUNDAY, 'Domingos'],
+      [SUPPER, 'Domingos'],
+      [WEDNESDAY, 'Quartas'],
+    ] as const) {
+      await userEvent.click(
+        screen.getByRole('button', {
+          name: m.event_groups_remove_template({
+            template: template.name,
+            group,
+          }),
+        }),
+      );
+    }
+    await save();
+
+    const confirm = await screen.findByRole('alertdialog', {
+      name: m.event_groups_clear_title(),
+    });
+    expect(saveEventGroups).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(confirm).getByRole('button', {
+        name: m.event_groups_clear_confirm(),
+      }),
+    );
+
+    await waitFor(() =>
+      expect(saveEventGroups).toHaveBeenCalledExactlyOnceWith(MINISTRY_ID, {
+        groups: [],
+        catchAllName: null,
+      }),
+    );
+    expect(
+      await screen.findByRole('radio', { name: m.event_groups_mode_single() }),
+    ).toBeChecked();
   });
 
   it('asks for a name before saving a nameless group', async () => {

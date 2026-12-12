@@ -8,6 +8,7 @@ import { renderWithProviders } from '@/tests/setup/render';
 
 const deleteCycle = vi.fn();
 const toastSuccess = vi.fn();
+const toastError = vi.fn();
 const onClose = vi.fn();
 const onDeleted = vi.fn();
 
@@ -17,7 +18,7 @@ vi.mock('@/utils/api-instances', () => ({
 vi.mock('sonner', () => ({
   toast: {
     success: (...args: unknown[]) => toastSuccess(...args),
-    error: vi.fn(),
+    error: (...args: unknown[]) => toastError(...args),
   },
 }));
 
@@ -127,7 +128,10 @@ describe('CycleDeleteDialog', () => {
     const refusal = new AxiosError('conflict');
     refusal.response = {
       status: 409,
-      data: { message: 'Only a Draft Cycle can be deleted.' },
+      data: {
+        error: 'ILLEGAL_STATE_TRANSITION',
+        message: 'Only a Draft Cycle can be deleted.',
+      },
     } as AxiosResponse;
     deleteCycle.mockRejectedValueOnce(refusal);
     const queryClient = new QueryClient();
@@ -145,6 +149,10 @@ describe('CycleDeleteDialog', () => {
     expect(invalidate).toHaveBeenCalledWith({
       queryKey: ['cycle-details', 'cycle-1'],
     });
+    // The refresh hides the dialog's trigger, so the reason outlives it.
+    expect(toastError).toHaveBeenCalledWith(
+      'Only a Draft Cycle can be deleted.',
+    );
     expect(onDeleted).not.toHaveBeenCalled();
   });
 

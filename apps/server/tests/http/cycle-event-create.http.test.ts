@@ -660,6 +660,19 @@ describe('POST /admin/cycles/:cycleId/events', () => {
     expect(await graphCounts()).toEqual(EMPTY_GRAPH);
   });
 
+  it('saves an Event that already started in a Draft Cycle', async () => {
+    const seed = await signIn();
+    const target = await seedCycle({ churchId: seed.churchAId });
+    setTestClock({ instant: parseInstant({ value: EVENING_START }) });
+
+    const response = await postEvent({
+      cycleId: target.id,
+      payload: eveningEvent(),
+    });
+
+    expect(response.statusCode).toBe(201);
+  });
+
   it('refuses a past Cycle with ILLEGAL_STATE_TRANSITION', async () => {
     const seed = await signIn();
     const target = await seedCycle({
@@ -806,6 +819,25 @@ describe('POST /admin/cycles/:cycleId/events on a Sent Cycle', () => {
 
     expect(response.statusCode).toBe(409);
     expect(response.json().error).toBe('EVENT_OUTSIDE_CYCLE');
+    expect(await graphCounts()).toEqual(EMPTY_GRAPH);
+  });
+
+  it('refuses an Event that already started with a localized TIME_IN_PAST and notifies no one', async () => {
+    const seed = await signIn();
+    const target = await seedCycle({ churchId: seed.churchAId, state: 'sent' });
+    setTestClock({ instant: parseInstant({ value: EVENING_START }) });
+
+    const response = await postEvent({
+      cycleId: target.id,
+      payload: eveningEvent(),
+      locale: 'pt-BR',
+    });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({
+      error: 'TIME_IN_PAST',
+      message: m.error_time_in_past({}, { locale: 'pt-BR' }),
+    });
     expect(await graphCounts()).toEqual(EMPTY_GRAPH);
   });
 

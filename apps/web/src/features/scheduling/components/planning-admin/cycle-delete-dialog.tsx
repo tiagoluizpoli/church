@@ -2,6 +2,7 @@ import { m } from '@church/i18n/messages';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { toast } from 'sonner';
+import { announceStateConflict } from './announce-state-conflict';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -37,8 +38,9 @@ export function CycleDeleteDialog({
   const queryClient = useQueryClient();
   const remove = useMutation({
     mutationFn: () => adminApi.deleteCycle(cycleId),
-    onError: async () => {
+    onError: async (error) => {
       // A refusal may come from a state this page has not seen yet.
+      announceStateConflict({ error });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['cycle-details', cycleId] }),
         queryClient.invalidateQueries({ queryKey: ['cycles'] }),

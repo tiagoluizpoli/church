@@ -3,7 +3,13 @@ import { getLocale } from '@church/i18n/runtime';
 import { formatWeekdayOfIndex } from '@church/time';
 import { PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
-import type { TemplateRecurrence } from './planning-admin.types';
+import type {
+  Entry,
+  EntryRowProps,
+  Ordinal,
+  RecurrenceEditorProps,
+  Weekday,
+} from './recurrence-editor.types';
 import { Button } from '@/components/ui/button';
 import { useFormControlSize } from '@/components/ui/form-control-size';
 import { Input } from '@/components/ui/input';
@@ -16,17 +22,16 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 
-type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
-type Entry = Extract<
-  TemplateRecurrence,
-  { kind: 'monthly' }
->['entries'][number];
-type Ordinal = Extract<Entry, { kind: 'nthWeekday' }>['ordinal'];
+export type {
+  RecurrenceChangeInput,
+  RecurrenceEditorProps,
+} from './recurrence-editor.types';
 
 const WEEKDAYS: readonly Weekday[] = [0, 1, 2, 3, 4, 5, 6];
 const ORDINALS: readonly Ordinal[] = [1, 2, 3, 4, 5, 'last'];
 const FIRST_DAY_OF_MONTH = 1;
 const LAST_POSSIBLE_DAY_OF_MONTH = 31;
+const SHORTEST_MONTH_DAYS = 28;
 const DEFAULT_ENTRY: Entry = { kind: 'nthWeekday', ordinal: 1, weekday: 0 };
 const NEW_ENTRIES: Record<Entry['kind'], Entry> = {
   nthWeekday: DEFAULT_ENTRY,
@@ -51,32 +56,6 @@ function ordinalLabel(ordinal: Ordinal) {
     5: m.recurrence_ordinal_5_m(),
     last: m.recurrence_ordinal_last_m(),
   }[ordinal];
-}
-
-interface EntryChangeInput {
-  index: number;
-  entry: Entry;
-}
-
-interface EntryRemoveInput {
-  index: number;
-}
-
-export interface RecurrenceChangeInput {
-  recurrence: TemplateRecurrence;
-}
-
-export interface RecurrenceEditorProps {
-  recurrence: TemplateRecurrence;
-  onChange: (input: RecurrenceChangeInput) => void;
-}
-
-interface EntryRowProps {
-  entry: Entry;
-  index: number;
-  canRemove: boolean;
-  onEntryChange: (input: EntryChangeInput) => void;
-  onRemove: (input: EntryRemoveInput) => void;
 }
 
 function weekdayLabel(weekday: Weekday) {
@@ -202,6 +181,9 @@ function EntryRow({
             className="w-20"
             aria-label={m.event_templates_recurrence_day_label()}
             data-testid={`${testId}-day`}
+            aria-describedby={
+              entry.day > SHORTEST_MONTH_DAYS ? `${testId}-day-hint` : undefined
+            }
             value={entry.day}
             onChange={(event) => {
               const typed = Number.parseInt(event.target.value, 10);
@@ -214,6 +196,16 @@ function EntryRow({
               onEntryChange({ index, entry: { kind: 'dayOfMonth', day } });
             }}
           />
+          {/* Days 29 to 31 produce nothing in a month that lacks them. */}
+          {entry.day > SHORTEST_MONTH_DAYS ? (
+            <p
+              id={`${testId}-day-hint`}
+              className="text-muted-foreground text-xs"
+              data-testid={`${testId}-day-hint`}
+            >
+              {m.event_templates_recurrence_late_day_hint()}
+            </p>
+          ) : null}
         </div>
       ) : null}
       <Button

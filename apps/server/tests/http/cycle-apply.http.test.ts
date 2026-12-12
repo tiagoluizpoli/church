@@ -950,7 +950,7 @@ async function storeWinner(
 }
 
 describe('Apply honours Template Precedence', () => {
-  it('skips only the loser blocks overlapping the winner on winner days, even when the winner is not applied', async () => {
+  it('adds every block of a loser applied without its winner', async () => {
     const seed = await signIn();
     const { loser, winner } = await seedWinnerOverWeekly(seed.churchAId);
     await storeWinner(seed.churchAId, winner.template.id, loser.template.id);
@@ -964,19 +964,50 @@ describe('Apply honours Template Precedence', () => {
 
     expect(response.json()).toEqual({
       generatedEventCount: 2,
-      generatedEventTimeBlockCount: 3,
+      generatedEventTimeBlockCount: 4,
       leftoverEventTimeBlocks: [],
     });
     expect(
       blocks.map((block) => [block.start.slice(0, 10), block.label]),
     ).toEqual([
       ['2026-10-04', 'Early'],
+      ['2026-10-04', 'Service'],
       ['2026-10-11', 'Early'],
       ['2026-10-11', 'Service'],
     ]);
   });
 
-  it('creates no Event when every block of the loser overlaps the winner', async () => {
+  it('skips only the loser blocks overlapping the winner on winner days when both are applied', async () => {
+    const seed = await signIn();
+    const { loser, winner } = await seedWinnerOverWeekly(seed.churchAId);
+    await storeWinner(seed.churchAId, winner.template.id, loser.template.id);
+    const cycle = await seedCycle({
+      churchId: seed.churchAId,
+      ...FIRST_TWO_SUNDAYS,
+    });
+
+    const response = await apply(cycle.id, [
+      loser.template.id,
+      winner.template.id,
+    ]);
+    const blocks = await storedBlocks(cycle.id);
+
+    expect(response.json()).toEqual({
+      generatedEventCount: 3,
+      generatedEventTimeBlockCount: 4,
+      leftoverEventTimeBlocks: [],
+    });
+    expect(
+      blocks.map((block) => [block.start.slice(0, 10), block.label]),
+    ).toEqual([
+      ['2026-10-04', 'Early'],
+      ['2026-10-04', 'Communion'],
+      ['2026-10-11', 'Early'],
+      ['2026-10-11', 'Service'],
+    ]);
+  });
+
+  it('creates no loser Event on a winner day when every block of the loser overlaps the winner', async () => {
     const seed = await signIn();
     const loser = await seedTemplate({
       churchId: seed.churchAId,
@@ -995,12 +1026,22 @@ describe('Apply honours Template Precedence', () => {
       ...FIRST_TWO_SUNDAYS,
     });
 
-    const response = await apply(cycle.id, [loser.template.id]);
+    const response = await apply(cycle.id, [
+      loser.template.id,
+      winner.template.id,
+    ]);
+    const blocks = await storedBlocks(cycle.id);
 
     expect(response.json()).toMatchObject({
-      generatedEventCount: 1,
-      generatedEventTimeBlockCount: 1,
+      generatedEventCount: 2,
+      generatedEventTimeBlockCount: 2,
     });
+    expect(
+      blocks.map((block) => [block.start.slice(0, 10), block.label]),
+    ).toEqual([
+      ['2026-10-04', 'Communion'],
+      ['2026-10-11', 'Service'],
+    ]);
   });
 
   it('deletes nothing and lists the loser blocks already in the Cycle on winner days', async () => {

@@ -13,6 +13,8 @@ export interface CycleFormDialogProps {
   title: string;
   description: string;
   submitLabel: string;
+  /** Refuses a last day before the Church's today (a new Cycle). */
+  refusesEndedCycle?: boolean;
   /** Pre-fills the form; a given name counts as authored, never re-suggested. */
   initialValues?: CycleFormValues;
   /** Resolve to finish; reject to keep the dialog open with the error shown.

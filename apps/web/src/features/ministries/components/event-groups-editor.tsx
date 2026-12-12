@@ -15,7 +15,6 @@ import type {
   Mode,
   TemplateAddition,
 } from './event-groups-editor.types';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -48,6 +47,7 @@ import {
   eventGroupsQueryKey,
   useEventGroups,
 } from '@/features/ministries/ministry-queries';
+import { RetryAlert } from '@/features/scheduling/components/planning-admin/retry-alert';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import type { GetEventGroups200 } from '@/infrastructure/api/churchAPI.schemas';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
@@ -84,9 +84,11 @@ export function EventGroupsEditor({
   }
   if (query.isError) {
     return (
-      <Alert variant="destructive">
-        <AlertDescription>{m.event_groups_load_failed()}</AlertDescription>
-      </Alert>
+      <RetryAlert
+        message={m.event_groups_load_failed()}
+        testId="event-groups-load-error"
+        onRetry={() => query.refetch()}
+      />
     );
   }
   return (
@@ -144,6 +146,11 @@ function EventGroupsForm({ ministryId, saved }: EventGroupsFormProps) {
       setCatchAllName(saved.catchAllName ?? '');
     }
   }
+  // A split whose groups are all empty saves as one plain list.
+  const savedAs: Mode =
+    mode === 'split' && groups.every((group) => group.templateIds.length === 0)
+      ? 'single'
+      : mode;
   const templateById = new Map(
     saved.templates.map((template) => [template.id, template]),
   );
@@ -152,7 +159,7 @@ function EventGroupsForm({ ministryId, saved }: EventGroupsFormProps) {
     mutationFn: () =>
       adminApi.saveEventGroups(ministryId, {
         groups:
-          mode === 'single'
+          savedAs === 'single'
             ? []
             : groups.map((group) => ({
                 name: group.name.trim(),
@@ -161,6 +168,7 @@ function EventGroupsForm({ ministryId, saved }: EventGroupsFormProps) {
         catchAllName: catchAllName.trim() || null,
       }),
     onSuccess: (data) => {
+      setMode(savedMode(data));
       queryClient.setQueryData(
         eventGroupsQueryKey({ churchId, ministryId }),
         data,
@@ -223,11 +231,11 @@ function EventGroupsForm({ ministryId, saved }: EventGroupsFormProps) {
 
   function submit() {
     const unnamed =
-      mode === 'split' && groups.some((group) => group.name.trim() === '');
+      savedAs === 'split' && groups.some((group) => group.name.trim() === '');
     setNameMissing(unnamed);
     if (unnamed) return;
     // Going back to one list deletes the saved groups: confirm it first.
-    if (mode === 'single' && saved.groups.length > 0) setConfirmClear(true);
+    if (savedAs === 'single' && saved.groups.length > 0) setConfirmClear(true);
     else save.mutate();
   }
 

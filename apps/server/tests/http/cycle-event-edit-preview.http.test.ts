@@ -1182,6 +1182,54 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit', () => {
     expect(await writeSnapshot()).toEqual(before);
   });
 
+  it.each([
+    ['without Shifts', false],
+    ['with Shifts', true],
+  ])('refuses moving an Event %s into the past with a localized TIME_IN_PAST and writes nothing', async (_name, staffed) => {
+    const seed = await signIn();
+    const churchId = seed.churchAId;
+    const { cycle, sunday } = staffed
+      ? await seedStaffedSunday({ churchId, ministryId: seed.ministryAId })
+      : await seedCycle({ churchId, state: 'sent' }).then(async (cycle) => ({
+          cycle,
+          sunday: await seedScheduledEvent({ churchId, cycleId: cycle.id }),
+        }));
+    setTestClock({ instant: inst(at('08:00')) });
+    const before = await writeSnapshot();
+
+    // 09–12 → 06–09: Welcome 06–07, Service 07–09, starting before 08:00.
+    const response = await app.inject({
+      method: 'POST',
+      url: `/api/v1/admin/cycles/${cycle.id}/events/${sunday.event.id}/edit`,
+      payload: {
+        start: at('06:00'),
+        end: at('09:00'),
+        eventTimeBlocks: [
+          {
+            id: sunday.welcome.id,
+            label: 'Welcome',
+            startTime: at('06:00'),
+            endTime: at('07:00'),
+          },
+          {
+            id: sunday.service.id,
+            label: 'Service',
+            startTime: at('07:00'),
+            endTime: at('09:00'),
+          },
+        ],
+      } as never,
+      cookies: { [testLocale.localeCookieName]: 'pt-BR' },
+    });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({
+      error: 'TIME_IN_PAST',
+      message: m.error_time_in_past({}, { locale: 'pt-BR' }),
+    });
+    expect(await writeSnapshot()).toEqual(before);
+  });
+
   it('recalculates over a stale preview and withdraws only the actual clashes, auditing them and closing their open SwapRequests as covered', async () => {
     const seed = await signIn();
     const churchId = seed.churchAId;

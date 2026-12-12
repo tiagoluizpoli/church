@@ -144,6 +144,22 @@ describe('RecurrenceEditor monthly', () => {
     });
   });
 
+  it('points a day after the 28th to "Último dia do mês", since shorter months skip it', () => {
+    setup({ kind: 'monthly', entries: [{ kind: 'dayOfMonth', day: 31 }] });
+
+    expect(
+      screen.getByTestId('template-recurrence-entry-0-day-hint'),
+    ).toHaveTextContent(m.event_templates_recurrence_late_day_hint());
+  });
+
+  it('gives no hint for a day every month has', () => {
+    setup({ kind: 'monthly', entries: [{ kind: 'dayOfMonth', day: 28 }] });
+
+    expect(
+      screen.queryByTestId('template-recurrence-entry-0-day-hint'),
+    ).toBeNull();
+  });
+
   it('turns an entry into the last day of the month', async () => {
     const { user, onChange } = setup(monthly);
 

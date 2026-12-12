@@ -29,6 +29,10 @@ export const MASKS: string[] = [
   // Google's embed, a fixed-size box: its tiles (or, where the key refuses the
   // side's origin, an error naming that origin) come from Google, not the app.
   'iframe[src^="https://www.google.com/maps/embed/"]',
+  // The Schedule board's "Sincronizado há 19s" counts seconds since its last
+  // read, so two sides capture it at different counts. Its paragraph is a
+  // block of fixed height and width, so masking it moves nothing else.
+  'p:has(> [data-testid="cycle-builder-synced-at"])',
   // A resend countdown ticks every second ("Reenviar em 58s"): a journey
   // captures it at a different second on each side, and its width changes
   // with the digits, so the row that holds it is masked.

@@ -349,27 +349,47 @@ describe('harness lock', () => {
 });
 
 describe('withCleanup', () => {
+  /** Starts the fixture run; resolves once its marker shows `line`. */
+  async function fixtureRun(line: string, mode?: 'ending') {
+    const marker = path.join(
+      mkdtempSync(path.join(tmpdir(), 'interrupted-')),
+      'log',
+    );
+    const child = Bun.spawn(
+      [
+        'bun',
+        path.join(import.meta.dir, 'interrupted-run.fixture.ts'),
+        marker,
+        ...(mode ? [mode] : []),
+      ],
+      { cwd: path.join(import.meta.dir, '..') },
+    );
+    await waitUntil(
+      () => existsSync(marker) && readFileSync(marker, 'utf8').includes(line),
+    );
+    return { child, log: () => readFileSync(marker, 'utf8') };
+  }
+
   for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     test(`a ${signal} mid-run releases the run before the process exits`, async () => {
-      const marker = path.join(
-        mkdtempSync(path.join(tmpdir(), 'interrupted-')),
-        'log',
-      );
-      const child = Bun.spawn(
-        [
-          'bun',
-          path.join(import.meta.dir, 'interrupted-run.fixture.ts'),
-          marker,
-        ],
-        { cwd: path.join(import.meta.dir, '..') },
-      );
-      while (!existsSync(marker)) await Bun.sleep(20);
+      const { child, log } = await fixtureRun('running');
       child.kill(signal);
 
       expect(await child.exited).toBe(130);
-      expect(readFileSync(marker, 'utf8')).toBe('running\nreleased\n');
+      expect(log()).toBe('running\ncleaning\nreleased\n');
     });
   }
+
+  test('signals during the final cleanup wait for it, and it runs once', async () => {
+    const { child, log } = await fixtureRun('cleaning', 'ending');
+    child.kill('SIGTERM');
+    await Bun.sleep(100);
+    child.kill('SIGINT');
+    child.kill('SIGTERM');
+
+    expect(await child.exited).toBe(130);
+    expect(log()).toBe('running\ncleaning\nreleased\n');
+  });
 
   test('a run that ends releases once and returns its result', async () => {
     let released = 0;

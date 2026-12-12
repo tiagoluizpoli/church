@@ -406,23 +406,33 @@ export async function distributeRun(input: DistributeInput) {
 /**
  * Runs `body`, then `cleanup` once, also when `body` throws or the process is
  * interrupted: SIGINT, or SIGTERM from `pr-run.ts` cancelling a run, cleans up
- * and exits 130.
+ * and exits 130. The handlers stay until cleanup ends, so a signal during the
+ * final cleanup (or a repeated one) waits for it instead of cutting it short.
  */
 export async function withCleanup<T>(input: {
   cleanup: () => Promise<void>;
   body: () => Promise<T>;
 }): Promise<T> {
-  const interrupted = async () => {
-    await input.cleanup().catch(() => {});
-    process.exit(130);
+  let cleaning: Promise<void> | undefined;
+  const cleanupOnce = () => {
+    cleaning ??= input.cleanup();
+    return cleaning;
   };
-  process.once('SIGINT', interrupted);
-  process.once('SIGTERM', interrupted);
+  const interrupted = () => {
+    void cleanupOnce()
+      .catch(() => {})
+      .finally(() => process.exit(130));
+  };
+  process.on('SIGINT', interrupted);
+  process.on('SIGTERM', interrupted);
   try {
     return await input.body();
   } finally {
-    process.off('SIGINT', interrupted);
-    process.off('SIGTERM', interrupted);
-    await input.cleanup();
+    try {
+      await cleanupOnce();
+    } finally {
+      process.off('SIGINT', interrupted);
+      process.off('SIGTERM', interrupted);
+    }
   }
 }

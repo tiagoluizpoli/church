@@ -29,6 +29,9 @@ export const MASKS: string[] = [
   // Google's embed, a fixed-size box: its tiles (or, where the key refuses the
   // side's origin, an error naming that origin) come from Google, not the app.
   'iframe[src^="https://www.google.com/maps/embed/"]',
+  // The Schedule board's "Sincronizado há 10s" ticks with the clock: each side
+  // reads it at its own moment, so its line (a full-width block) is masked.
+  'p:has(> [data-testid="cycle-builder-synced-at"])',
 ];
 
 /** Playwright's own per-pixel colour tolerance; anti-aliased pixels are ignored. */

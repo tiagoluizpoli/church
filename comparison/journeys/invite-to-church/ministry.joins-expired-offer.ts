@@ -1,16 +1,22 @@
 import {
   awayFromMinuteTurn,
   fillInviteStep,
-  openInvitations,
+  invitationsOfMinistry,
   sendInvite,
 } from '../_shared/people';
 import { act, defineJourney, wait } from '@/journey';
 
-/** Leaf `invite-to-church.ministry.joins-expired-offer`: Fábio’s expired offer revives with a Kids invitation. */
+/**
+ * Leaf `invite-to-church.ministry.joins-expired-offer`: Fábio’s expired offer revives with
+ * a Kids invitation. Convites stays on Estacionamento, his older invitation, which turns
+ * Pendente again.
+ */
 export default defineJourney({
   persona: 'church-owner',
   steps: [
-    openInvitations(),
+    act('open Convites for Estacionamento', ({ open, page }) =>
+      invitationsOfMinistry(page, open, 'Estacionamento'),
+    ),
     fillInviteStep('fill the invitation', {
       email: 'fabio.lima@convidados.test',
       ministry: 'Kids',
@@ -19,16 +25,8 @@ export default defineJourney({
     // The revived offer's expiry shows to the minute.
     wait('the clock is clear of the minute turn', () => awayFromMinuteTurn()),
     sendInvite(/^Convite enviado para/),
-    // Fábio's two rows tie on expiry and then order by their random ids, which differ
-    // per side: the older Estacionamento row alone shows it is Pendente again.
-    act(
-      'look at Convites again, only Estacionamento',
-      async ({ open, page }) => {
-        await open('/app/people/invitations');
-        await page.getByRole('combobox', { name: 'Ministério' }).click();
-        await page.getByRole('option', { name: 'Estacionamento' }).click();
-        await page.waitForURL((url) => url.search.includes('ministry'));
-      },
+    act('look at Convites for Estacionamento again', ({ open, page }) =>
+      invitationsOfMinistry(page, open, 'Estacionamento'),
     ),
   ],
 });

@@ -146,6 +146,30 @@ async function settle(page: Page) {
     timeout: NAVIGATION_TIMEOUT_MS,
   });
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  // Downloaded is not painted: a busy machine can still show a CSS backdrop
+  // undecoded (black) in two equal screenshots, so wait for every image.
+  await page.evaluate(async () => {
+    const urls = new Set<string>();
+    for (const element of document.querySelectorAll('*')) {
+      const background = getComputedStyle(element).backgroundImage;
+      for (const match of background.matchAll(/url\("?(.+?)"?\)/g)) {
+        if (match[1]) urls.add(match[1]);
+      }
+    }
+    for (const image of document.images) {
+      if (image.currentSrc) urls.add(image.currentSrc);
+    }
+    await Promise.all(
+      [...urls].map((src) => {
+        const image = new Image();
+        image.src = src;
+        return image.decode().catch(() => undefined);
+      }),
+    );
+    await new Promise((done) =>
+      requestAnimationFrame(() => requestAnimationFrame(done)),
+    );
+  });
   await page
     .waitForFunction(
       () => !document.querySelector('[aria-busy="true"]'),

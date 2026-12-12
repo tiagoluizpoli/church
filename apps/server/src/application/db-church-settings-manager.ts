@@ -9,6 +9,7 @@ import type {
   GetChurchAddressUsageInput,
   GetChurchSettingsInput,
   IChurchSettingsManager,
+  RefuseTakenIdentityInput,
   RestoreChurchLogoInput,
   SlugAvailabilityInput,
   UpdateChurchSettingsInput,
@@ -18,6 +19,8 @@ import type { ChurchRepository } from '../domain/contracts/infrastructure/church
 import type { ObjectStorage } from '../domain/contracts/infrastructure/object-storage';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import { LogoKeyInvalidError } from '../domain/errors/church-logo';
+import { ChurchSettingsTakenError } from '../domain/errors/church-settings-taken';
+import { ChurchSlugTakenError } from '../domain/errors/church-slug-taken';
 import { storeChurchLogo } from './church-logo-pipeline';
 import { churchLogoUrl } from './church-logo-url';
 
@@ -82,10 +85,39 @@ export class DbChurchSettingsManager implements IChurchSettingsManager {
     churchId,
     changes,
   }: UpdateChurchSettingsInput): Promise<ChurchSettingsView> {
-    await this.unitOfWork.run((tx) =>
-      this.churchRepository.saveSettings({ id: churchId, changes, tx }),
-    );
+    await this.unitOfWork.run(async (tx) => {
+      await this.refuseTakenIdentity({ churchId, changes, tx });
+      await this.churchRepository.saveSettings({ id: churchId, changes, tx });
+    });
     return this.getChurchSettings({ churchId });
+  }
+
+  /**
+   * A slug another Church holds is refused; when its CNPJ is taken too, both
+   * refusals come in one answer, so the admin never fixes one only to meet the other.
+   */
+  private async refuseTakenIdentity({
+    churchId,
+    changes,
+    tx,
+  }: RefuseTakenIdentityInput): Promise<void> {
+    const { slug, legalProfile } = changes;
+    if (slug === undefined) return;
+    const availability = await this.churchRepository.slugAvailability({
+      id: churchId,
+      slug,
+      tx,
+    });
+    if (availability !== 'taken') return;
+    const cnpjTaken =
+      legalProfile !== null &&
+      (await this.churchRepository.legalDocumentHeldElsewhere({
+        id: churchId,
+        cnpj: legalProfile.cnpj,
+        tx,
+      }));
+    if (cnpjTaken) throw new ChurchSettingsTakenError();
+    throw new ChurchSlugTakenError(slug);
   }
 
   async uploadLogo({

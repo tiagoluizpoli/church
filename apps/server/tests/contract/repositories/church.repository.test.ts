@@ -82,6 +82,10 @@ class MockChurchRepository implements ChurchRepository {
     return null;
   }
 
+  async legalDocumentHeldElsewhere(): Promise<boolean> {
+    return false;
+  }
+
   async findPublicIdentityBySlug(): Promise<null> {
     return null;
   }

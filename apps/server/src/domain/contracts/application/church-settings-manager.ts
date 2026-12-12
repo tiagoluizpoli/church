@@ -7,6 +7,7 @@ import type {
 } from '../../church-settings';
 import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
 import type { ObjectStorage } from '@/domain/contracts/infrastructure/object-storage';
+import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
 import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
 
 /** Church Settings plus the web origin the public `…/slug` address is shown under. */
@@ -35,6 +36,12 @@ export interface UpdateChurchSettingsInput {
   churchId: ChurchId;
   /** Already normalised by the Church Settings value objects. */
   changes: ChurchSettingsChanges;
+}
+
+export interface RefuseTakenIdentityInput {
+  churchId: ChurchId;
+  changes: ChurchSettingsChanges;
+  tx: TransactionContext;
 }
 
 export interface GetChurchAddressUsageInput {

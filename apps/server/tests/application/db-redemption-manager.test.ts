@@ -190,6 +190,7 @@ function createHarness({
     findPublicAddresses: vi.fn(),
     getPublicContactDetails: vi.fn(),
     getAddressUsage: vi.fn(),
+    legalDocumentHeldElsewhere: vi.fn(),
   };
   return {
     acceptedInputs,

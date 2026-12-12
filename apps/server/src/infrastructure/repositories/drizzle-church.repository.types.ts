@@ -84,12 +84,6 @@ export interface ReplaceLegalProfileInput {
   profile: ChurchLegalProfile | null;
 }
 
-export interface LegalDocumentHeldElsewhereInput {
-  client: DrizzleClient;
-  id: string;
-  cnpj: string;
-}
-
 export type ChangeSlugInput = FindSlugAvailabilityInput;
 
 export interface DrizzleChurchRepositoryInput {

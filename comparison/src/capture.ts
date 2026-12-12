@@ -304,13 +304,17 @@ function replaceHost({
   }
 }
 
-async function screenshot(page: Page, host: string): Promise<Buffer> {
+async function screenshot(
+  page: Page,
+  host: string,
+  masks: string[] = [],
+): Promise<Buffer> {
   await page.evaluate(replaceHost, { host, placeholder: HOST_PLACEHOLDER });
   return page.screenshot({
     fullPage: true,
     animations: 'disabled',
     caret: 'hide',
-    mask: MASKS.map((selector) => page.locator(selector)),
+    mask: [...MASKS, ...masks].map((selector) => page.locator(selector)),
     maskColor: '#FF00FF',
     style: STEADY_STYLE,
     timeout: SCREENSHOT_TIMEOUT_MS,
@@ -374,6 +378,8 @@ export interface CaptureSettledInput {
    * goes back to its own size afterwards, for the next step.
    */
   journeyStep?: boolean;
+  /** The journey's own masks (`JourneyScript.masks`). */
+  masks?: string[];
 }
 
 /** The overflow once two readings a settle interval apart agree. */
@@ -398,6 +404,7 @@ export async function captureSettled({
   page,
   viewport,
   journeyStep = false,
+  masks = [],
 }: CaptureSettledInput): Promise<Capture> {
   const { width, height } = VIEWPORTS[viewport];
   await settle(page);
@@ -413,10 +420,10 @@ export async function captureSettled({
   }
   try {
     const host = new URL(page.url()).host;
-    let previous = await screenshot(page, host);
+    let previous = await screenshot(page, host, masks);
     for (let attempt = 0; attempt < SETTLE_ATTEMPTS; attempt += 1) {
       await page.waitForTimeout(SETTLE_INTERVAL_MS);
-      const current = await screenshot(page, host);
+      const current = await screenshot(page, host, masks);
       if (current.equals(previous)) {
         return { image: current, finalUrl: page.url(), stable: true };
       }

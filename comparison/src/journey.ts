@@ -73,6 +73,11 @@ export interface JourneyScript {
   persona: string;
   /** Desktop unless the leaf is about the phone layout. */
   viewport?: Viewport;
+  /**
+   * Selectors masked in this journey's captures, besides `MASKS`: only for
+   * what the app orders at random, such as a chip placed by a fresh random id.
+   */
+  masks?: string[];
   steps: Step[];
 }
 

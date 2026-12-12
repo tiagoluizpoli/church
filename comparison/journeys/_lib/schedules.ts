@@ -332,3 +332,25 @@ export async function markAssignedUnavailable(
   });
   return email;
 }
+
+/**
+ * The sides are served over plain http on a non-local host, which is no
+ * secure context, so the browser leaves out `crypto.randomUUID` (production
+ * runs on https). Screens that make ids with it (manual Shifts) get it back
+ * before the next page load.
+ */
+export async function restoreRandomUuid(page: Page) {
+  await page.addInitScript(() => {
+    if (typeof crypto.randomUUID === 'function') return;
+    Object.defineProperty(crypto, 'randomUUID', {
+      value: () =>
+        '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) =>
+          (
+            Number(c) ^
+            (crypto.getRandomValues(new Uint8Array(1))[0]! &
+              (15 >> (Number(c) / 4)))
+          ).toString(16),
+        ),
+    });
+  });
+}

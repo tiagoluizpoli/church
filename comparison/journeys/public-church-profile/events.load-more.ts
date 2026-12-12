@@ -17,7 +17,7 @@ async function planNextMonth(page: Page) {
     .click();
   await page.getByRole('dialog').waitFor({ state: 'detached' });
   await page.getByRole('button', { name: 'Enviar aos ministérios' }).click();
-  const send = page.getByRole('dialog', {
+  const send = page.getByRole('alertdialog', {
     name: /^Enviar .* aos ministérios\?$/,
   });
   await send.getByRole('button', { name: /^Enviar/ }).click();

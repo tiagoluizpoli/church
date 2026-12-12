@@ -28,17 +28,17 @@ export interface StepContext {
   /** Signs in as a persona over the API (as the journey's start does). */
   signIn(persona: string): Promise<void>;
   /**
-   * Calls this side's API with the page's cookies (setup a leaf needs, such
-   * as an invitation): `{ method, path: '/api/v1/…', body }`. Throws unless
-   * the answer is 2xx; returns its JSON.
-   */
-  api(request: ApiRequest): Promise<Record<string, unknown>>;
-  /**
    * Reads this side's journey database (`$1` placeholders): only what the
    * app never shows, such as a password reset link's token. Build state
    * through the UI or `api`, never by writing here.
    */
   query(text: string, values?: unknown[]): Promise<Record<string, unknown>[]>;
+  /**
+   * Calls this side's API with the page's cookies (setup a leaf needs, such
+   * as an invitation): `{ method, path: '/api/v1/…', body }`. Throws unless
+   * the answer is 2xx; returns its JSON.
+   */
+  api(request: ApiRequest): Promise<Record<string, unknown>>;
   /**
    * Calls this side's API (`/api/v1/...`) as the signed-in persona, on the
    * journey's own server: for setup the seed lacks, on the fresh copy only.

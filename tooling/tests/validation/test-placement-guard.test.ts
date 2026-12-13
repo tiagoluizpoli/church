@@ -1,7 +1,11 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'bun:test';
 import {
   checkTestMirror,
   getTestPlacementFailures,
+  readTestMirrorBaseline,
   TEST_MIRROR_BASELINE_PATH,
   TEST_SUITE_FOLDERS,
 } from '../../validation/test-placement-guard';
@@ -228,5 +232,33 @@ describe('tests mirror src', () => {
     expect(
       mirror({ paths: [MISPLACED], baseline: [MISPLACED], baseBaseline: null }),
     ).toEqual([]);
+  });
+});
+
+describe('test mirror baseline', () => {
+  const withRoot = (run: (root: string) => void) => {
+    const root = mkdtempSync(join(tmpdir(), 'test-mirror-baseline-'));
+    try {
+      run(root);
+    } finally {
+      rmSync(root, { recursive: true });
+    }
+  };
+
+  it('reads the baseline file', () => {
+    withRoot((root) => {
+      const file = join(root, TEST_MIRROR_BASELINE_PATH);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, JSON.stringify([MISPLACED]));
+      expect(readTestMirrorBaseline(root)).toEqual([MISPLACED]);
+    });
+  });
+
+  it('fails closed when the baseline file is missing', () => {
+    withRoot((root) => {
+      expect(() => readTestMirrorBaseline(root)).toThrow(
+        TEST_MIRROR_BASELINE_PATH,
+      );
+    });
   });
 });

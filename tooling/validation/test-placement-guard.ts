@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { posix, resolve } from 'node:path';
 import { resolveBase } from './base-commit';
 import { readApplicationSourceFiles, type SourceFile } from './source-files';
@@ -8,6 +8,13 @@ const REPO_ROOT = resolve(import.meta.dir, '../..');
 
 export const TEST_MIRROR_BASELINE_PATH =
   'tooling/validation/test-mirror-baseline.json';
+
+/** The baseline under `root`; a missing file throws, so the guard fails closed. */
+export function readTestMirrorBaseline(root: string): string[] {
+  return JSON.parse(
+    readFileSync(resolve(root, TEST_MIRROR_BASELINE_PATH), 'utf8'),
+  ) as string[];
+}
 
 // Playwright `.spec.ts` and contract `.contract-spec.ts` files are not checked.
 const MIRRORED_TEST_PATTERN =
@@ -164,22 +171,21 @@ export function getTestPlacementFailures({
 
 if (import.meta.main) {
   let baseRef: string;
+  let baseline: string[];
   try {
     // The shared base order (#1273); a missing base fails closed (#1233).
     baseRef = resolveBase({ cwd: REPO_ROOT });
+    baseline = readTestMirrorBaseline(REPO_ROOT);
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exit(1);
   }
   const files = readApplicationSourceFiles();
-  const baselineFile = resolve(REPO_ROOT, TEST_MIRROR_BASELINE_PATH);
   const failures = [
     ...getTestPlacementFailures({ files }),
     ...checkTestMirror({
       paths: files.map(({ path }) => path),
-      baseline: existsSync(baselineFile)
-        ? (JSON.parse(readFileSync(baselineFile, 'utf8')) as string[])
-        : [],
+      baseline,
       baseBaseline: readBaseBaseline<string[]>({
         baseRef,
         path: TEST_MIRROR_BASELINE_PATH,

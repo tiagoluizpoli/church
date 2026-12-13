@@ -11,7 +11,7 @@ import {
 } from '../../validation/boundary-guard';
 
 const MAP: BoundaryMap = {
-  sources: ['apps/server/src/**', 'packages/*/src/**'],
+  sources: ['apps/server/src/**', 'apps/web/src/**', 'packages/*/src/**'],
   kinds: {
     'composition-root': { description: 'wiring', mayImport: ['*'] },
     database: { description: 'db plumbing', mayImport: ['*'] },
@@ -38,6 +38,14 @@ const MAP: BoundaryMap = {
       mayImport: ['library', 'building-blocks'],
     },
     'building-blocks': { description: 'building blocks', mayImport: [] },
+    'web-feature': {
+      description: 'web feature',
+      mayImport: ['web-shared', 'library', 'building-blocks'],
+    },
+    'web-shared': {
+      description: 'shared web code',
+      mayImport: ['web-shared', 'library', 'building-blocks'],
+    },
   },
   owners: {
     'composition-root': 'composition-root',
@@ -49,6 +57,10 @@ const MAP: BoundaryMap = {
     email: 'supporting',
     time: 'library',
     'building-blocks': 'building-blocks',
+    'web-root': 'composition-root',
+    'web-shared': 'web-shared',
+    'web-people': 'web-feature',
+    'web-scheduling': 'web-feature',
   },
   entries: {
     'apps/server/src/main/**': 'composition-root',
@@ -63,6 +75,10 @@ const MAP: BoundaryMap = {
     'packages/db/src/schema/index.ts': 'database',
     'packages/db/src/schema/core/**': 'core',
     'packages/db/src/schema/scheduling/**': 'scheduling',
+    'apps/web/src/routes/**': 'web-root',
+    'apps/web/src/components/**': 'web-shared',
+    'apps/web/src/features/people/**': 'web-people',
+    'apps/web/src/features/scheduling/**': 'web-scheduling',
   },
 };
 
@@ -75,6 +91,10 @@ const PROJECT_FILES = {
     // comments are allowed in a tsconfig
     "compilerOptions": { "paths": { "@/tests/*": ["./tests/*"], "@/*": ["./src/*"] } }
   }`,
+  'apps/web/package.json': JSON.stringify({ name: '@church/web' }),
+  'apps/web/tsconfig.json': JSON.stringify({
+    compilerOptions: { paths: { '@/*': ['./src/*'] } },
+  }),
   'packages/time/package.json': JSON.stringify({
     name: '@church/time',
     exports: { '.': './src/index.ts', './now': './src/now.ts' },
@@ -296,6 +316,76 @@ import { ministry } from '@/core/ministry';
 export const container = [shift, room, ministry];
 `,
           'apps/server/src/kids/room.ts': 'export const room = 1;\n',
+        },
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe('boundary guard web rules', () => {
+  const webFiles = {
+    'apps/web/src/features/scheduling/query-keys.ts':
+      'export const keys = 1;\n',
+    'apps/web/src/features/people/people-page.tsx':
+      'export const PeoplePage = () => null;\n',
+    'apps/web/src/components/row-actions.tsx':
+      'export const RowActions = () => null;\n',
+  };
+
+  it.each([
+    {
+      name: 'a web feature importing another feature',
+      importer: 'apps/web/src/features/people/use-person.ts',
+      specifier: '@/features/scheduling/query-keys',
+      target: 'apps/web/src/features/scheduling/query-keys.ts',
+      direction: 'web-people (web-feature) → web-scheduling (web-feature)',
+      allowed:
+        'web-feature code may import only web-shared, library, building-blocks',
+    },
+    {
+      name: 'shared web code importing a feature',
+      importer: 'apps/web/src/components/person-chip.tsx',
+      specifier: '../features/people/people-page',
+      target: 'apps/web/src/features/people/people-page.tsx',
+      direction: 'web-shared (web-shared) → web-people (web-feature)',
+      allowed:
+        'web-shared code may import only web-shared, library, building-blocks',
+    },
+    {
+      name: 'a web feature importing a route',
+      importer: 'apps/web/src/features/people/use-person.ts',
+      specifier: '@/routes/app',
+      target: 'apps/web/src/routes/app.tsx',
+      direction: 'web-people (web-feature) → web-root (composition-root)',
+      allowed:
+        'web-feature code may import only web-shared, library, building-blocks',
+    },
+  ])('fails $name', ({ importer, specifier, target, direction, allowed }) => {
+    expect(
+      check({
+        files: {
+          ...webFiles,
+          'apps/web/src/routes/app.tsx': 'export const Route = 1;\n',
+          [importer]: `import { value } from '${specifier}';\nexport const used = value;\n`,
+        },
+      }),
+    ).toEqual([crossing(importer, target, direction, allowed)]);
+  });
+
+  it('passes a route importing features and features importing shared code', () => {
+    expect(
+      check({
+        files: {
+          ...webFiles,
+          'apps/web/src/features/people/person-row.tsx': `import { RowActions } from '@/components/row-actions';
+import { now } from '@church/time';
+export const PersonRow = [RowActions, now];
+`,
+          'apps/web/src/routes/app.tsx': `import { PeoplePage } from '@/features/people/people-page';
+import { keys } from '../features/scheduling/query-keys';
+import { RowActions } from '@/components/row-actions';
+export const Route = [PeoplePage, keys, RowActions];
+`,
         },
       }),
     ).toEqual([]);

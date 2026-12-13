@@ -1,9 +1,9 @@
 {
   "$comment": "The file-to-Module map of the boundary guard (#1536, docs/agents/tooling.md#boundary-guard). Every checked file matches exactly one entry.",
-  "sources": ["apps/server/src/**", "packages/*/src/**"],
+  "sources": ["apps/server/src/**", "apps/web/src/**", "packages/*/src/**"],
   "kinds": {
     "composition-root": {
-      "description": "Wiring that puts Modules together (server dependency wiring, entry scripts, barrels that re-export several Modules); may import anything.",
+      "description": "Wiring that puts Modules together (server dependency wiring, entry scripts, barrels that re-export several Modules, web routes and the app shell); may import anything.",
       "mayImport": ["*"]
     },
     "database": {
@@ -35,6 +35,14 @@
     "building-blocks": {
       "description": "@church/building-blocks: Entity, BrandedId and errors only; imports nothing.",
       "mayImport": []
+    },
+    "web-feature": {
+      "description": "A web feature (apps/web/src/features/<feature>): never another feature, not even paid → Core; features are put together only in routes.",
+      "mayImport": ["web-shared", "library", "building-blocks"]
+    },
+    "web-shared": {
+      "description": "Shared web code (components, hooks, lib, shared, utils, the API client): imports no feature.",
+      "mayImport": ["web-shared", "library", "building-blocks"]
     }
   },
   "owners": {
@@ -51,7 +59,19 @@
     "env": "library",
     "i18n": "library",
     "time": "library",
-    "building-blocks": "building-blocks"
+    "building-blocks": "building-blocks",
+    "web-root": "composition-root",
+    "web-shared": "web-shared",
+    "web-church-settings": "web-feature",
+    "web-home": "web-feature",
+    "web-invitations": "web-feature",
+    "web-ministries": "web-feature",
+    "web-notifications": "web-feature",
+    "web-people": "web-feature",
+    "web-public-church": "web-feature",
+    "web-scheduling": "web-feature",
+    "web-volunteer-transfer": "web-feature",
+    "web-volunteers": "web-feature"
   },
   "entries": {
     "apps/server/src/api/controllers/index.ts": "composition-root",
@@ -646,6 +666,55 @@
     "packages/env/src/**": "env",
     "packages/i18n/src/**": "i18n",
     "packages/time/src/**": "time",
-    "packages/building-blocks/src/**": "building-blocks"
+    "packages/building-blocks/src/**": "building-blocks",
+    "apps/web/src/main.tsx": "web-root",
+    "apps/web/src/routeTree.gen.ts": "web-root",
+    "apps/web/src/routes/**": "web-root",
+    "apps/web/src/components/app-shell{.tsx,.types.ts,-nav-memory.ts}": "web-root",
+    "apps/web/src/components/{auth-scenes,ui}/**": "web-shared",
+    "apps/web/src/components/active-church-tab-sync-guard.tsx": "web-shared",
+    "apps/web/src/components/auth-shell.tsx": "web-shared",
+    "apps/web/src/components/cancelled-badge.tsx": "web-shared",
+    "apps/web/src/components/church-logo-tile.tsx": "web-shared",
+    "apps/web/src/components/church-switcher-menu.tsx": "web-shared",
+    "apps/web/src/components/command-palette{.tsx,.types.ts}": "web-shared",
+    "apps/web/src/components/date-picker-field.tsx": "web-shared",
+    "apps/web/src/components/filter-toolbar{.tsx,.types.ts}": "web-shared",
+    "apps/web/src/components/forgot-password-form.tsx": "web-shared",
+    "apps/web/src/components/header-stat-chip.tsx": "web-shared",
+    "apps/web/src/components/icon-input-field.tsx": "web-shared",
+    "apps/web/src/components/instant-field.tsx": "web-shared",
+    "apps/web/src/components/mobile-drawer.tsx": "web-shared",
+    "apps/web/src/components/mode-toggle.tsx": "web-shared",
+    "apps/web/src/components/reconnecting-banner.tsx": "web-shared",
+    "apps/web/src/components/reset-password-form.tsx": "web-shared",
+    "apps/web/src/components/responsive-form-surface.tsx": "web-shared",
+    "apps/web/src/components/route-progress.tsx": "web-shared",
+    "apps/web/src/components/row-actions{.tsx,.types.ts}": "web-shared",
+    "apps/web/src/components/sign-in-form.tsx": "web-shared",
+    "apps/web/src/components/sign-up-form.tsx": "web-shared",
+    "apps/web/src/components/social-network-icons.ts": "web-shared",
+    "apps/web/src/components/theme-provider.tsx": "web-shared",
+    "apps/web/src/components/time-of-day-field.tsx": "web-shared",
+    "apps/web/src/components/user-menu.tsx": "web-shared",
+    "apps/web/src/components/workspace-page{.tsx,.types.ts}": "web-shared",
+    "apps/web/src/hooks/**": "web-shared",
+    "apps/web/src/infrastructure/**": "web-shared",
+    "apps/web/src/lib/**": "web-shared",
+    "apps/web/src/shared/**": "web-shared",
+    "apps/web/src/utils/**": "web-shared",
+    "apps/web/src/default-locale-strategy.ts": "web-shared",
+    "apps/web/src/entry-stylesheet.d.ts": "web-shared",
+    "apps/web/src/locale-init.ts": "web-shared",
+    "apps/web/src/features/church-settings/**": "web-church-settings",
+    "apps/web/src/features/home/**": "web-home",
+    "apps/web/src/features/invitations/**": "web-invitations",
+    "apps/web/src/features/ministries/**": "web-ministries",
+    "apps/web/src/features/notifications/**": "web-notifications",
+    "apps/web/src/features/people/**": "web-people",
+    "apps/web/src/features/public-church/**": "web-public-church",
+    "apps/web/src/features/scheduling/**": "web-scheduling",
+    "apps/web/src/features/volunteer-transfer/**": "web-volunteer-transfer",
+    "apps/web/src/features/volunteers/**": "web-volunteers"
   }
 }

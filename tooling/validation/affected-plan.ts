@@ -245,7 +245,6 @@ const ROOT_INFRASTRUCTURE_PATHS = new Set([
 ]);
 
 const SERVER_INTEGRATION_TEST_PATHS = new Set([
-  'apps/server/tests/application/event-builder.assign.integration.test.ts',
   'apps/server/tests/application/planning-phase3.managers.test.ts',
   'apps/server/tests/application/scheduling-phase4.managers.test.ts',
   'apps/server/tests/application/scheduling-phase5.volunteer-availability.test.ts',

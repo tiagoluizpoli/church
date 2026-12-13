@@ -151,7 +151,6 @@ export default defineConfig({
             './tests/setup/integration-database.ts',
           ],
           include: [
-            'tests/application/event-builder.assign.integration.test.ts',
             'tests/application/db-church-programme-manager.integration.test.ts',
             'tests/application/db-elapsed-cycle-resolver.integration.test.ts',
             'tests/application/db-public-event-manager.integration.test.ts',

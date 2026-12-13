@@ -375,7 +375,9 @@ skipping `.types.ts`, `.d.ts`, `routeTree.gen.ts` and
 branch leaves it untouched; once the branch changes it, move its types to a
 sibling `.types.ts` and delete its entry. Never add or raise an entry: the
 guard compares the baseline with the merge base
-([ADR-0017](../adr/0017-web-type-placement-is-a-shrinking-baseline.md)).
+([ADR-0017](../adr/0017-web-type-placement-is-a-shrinking-baseline.md)). An edit that only
+renames module specifiers is not a touch, for this guard and the test-mirror
+baseline (ADR-0017's Modules exception).
 
 ## English identifiers
 

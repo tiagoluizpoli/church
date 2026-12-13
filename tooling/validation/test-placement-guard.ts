@@ -2,6 +2,10 @@ import { readFileSync } from 'node:fs';
 import { posix, resolve } from 'node:path';
 import { resolveBase } from './base-commit';
 import { readApplicationSourceFiles, type SourceFile } from './source-files';
+import {
+  readSpecifierRenames,
+  withoutSpecifierRenames,
+} from './specifier-renames';
 import { readBaseBaseline, readTouched } from './web-types-guard';
 
 const REPO_ROOT = resolve(import.meta.dir, '../..');
@@ -181,16 +185,27 @@ if (import.meta.main) {
     process.exit(1);
   }
   const files = readApplicationSourceFiles();
+  // ADR-0017's Modules exception: a specifier-only rename is not a touch.
+  const renames = readSpecifierRenames({ baseRef });
+  const baseBaseline = readBaseBaseline<string[]>({
+    baseRef,
+    path: TEST_MIRROR_BASELINE_PATH,
+  });
   const failures = [
     ...getTestPlacementFailures({ files }),
     ...checkTestMirror({
       paths: files.map(({ path }) => path),
       baseline,
-      baseBaseline: readBaseBaseline<string[]>({
-        baseRef,
-        path: TEST_MIRROR_BASELINE_PATH,
+      baseBaseline: baseBaseline && [
+        ...baseBaseline,
+        ...[...renames].flatMap(([path, oldPath]) =>
+          baseBaseline.includes(oldPath) ? [path] : [],
+        ),
+      ],
+      touched: withoutSpecifierRenames({
+        touched: readTouched({ baseRef }),
+        renames,
       }),
-      touched: readTouched({ baseRef }),
     }),
   ];
 

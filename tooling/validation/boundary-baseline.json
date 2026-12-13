@@ -677,13 +677,6 @@
     ],
     "apps/web/src/features/volunteers/components/my-ministry-schedule-page.tsx": [
       "apps/web/src/features/home/components/animated-number.tsx"
-    ],
-    "packages/db/src/schema/notifications/notifications.ts": [
-      "packages/db/src/schema/core/auth.ts",
-      "packages/db/src/schema/core/church.ts"
-    ],
-    "packages/db/src/schema/notifications/outbox.ts": [
-      "packages/db/src/schema/core/church.ts"
     ]
   }
 }

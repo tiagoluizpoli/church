@@ -1,6 +1,11 @@
 {
   "$comment": "The file-to-Module map of the boundary guard (#1536, docs/agents/tooling.md#boundary-guard). Every checked file matches exactly one entry.",
-  "sources": ["apps/server/src/**", "apps/web/src/**", "packages/*/src/**"],
+  "sources": [
+    "apps/server/src/**",
+    "apps/web/src/**",
+    "packages/*/src/**",
+    "libs/*/src/**"
+  ],
   "kinds": {
     "composition-root": {
       "description": "Wiring that puts Modules together (server dependency wiring, entry scripts, barrels that re-export several Modules, web routes and the app shell); may import anything.",
@@ -50,7 +55,7 @@
       "mayImport": ["library", "building-blocks"]
     },
     "building-blocks": {
-      "description": "@church/building-blocks: Entity, BrandedId and errors only; imports nothing.",
+      "description": "@lunalabs/building-blocks: Entity, BrandedId and errors only; imports nothing.",
       "mayImport": []
     },
     "web-feature": {
@@ -683,8 +688,8 @@
     "packages/domain-rules/src/**": "domain-rules",
     "packages/env/src/**": "env",
     "packages/i18n/src/**": "i18n",
-    "packages/time/src/**": "time",
-    "packages/building-blocks/src/**": "building-blocks",
+    "libs/time/src/**": "time",
+    "libs/building-blocks/src/**": "building-blocks",
     "apps/web/src/main.tsx": "web-root",
     "apps/web/src/routeTree.gen.ts": "web-root",
     "apps/web/src/routes/**": "web-root",

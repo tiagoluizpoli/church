@@ -1,6 +1,6 @@
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-import { fromDate, isInstant, parseInstant, toDate } from '@church/time';
+import { fromDate, isInstant, parseInstant, toDate } from '@lunalabs/time';
 
 export interface NotificationCursorPosition {
   createdAt: Date;

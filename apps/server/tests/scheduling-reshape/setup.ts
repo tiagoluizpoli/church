@@ -1,7 +1,7 @@
 import * as schema from '@church/db';
 import { clearPublicTables } from '@church/db/clear-public-tables';
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
-import { fromDate, fromDateColumn, type TimeOfDay } from '@church/time';
+import { fromDate, fromDateColumn, type TimeOfDay } from '@lunalabs/time';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import type { Recurrence } from '@/domain/recurrence';

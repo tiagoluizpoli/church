@@ -10,7 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
-import type { Instant } from '../../../packages/time/src';
+import type { Instant } from '../../../libs/time/src';
 import {
   removalTargets,
   removeWorktreeDatabases,

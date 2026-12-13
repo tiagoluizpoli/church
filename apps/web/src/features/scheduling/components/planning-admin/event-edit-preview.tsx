@@ -4,7 +4,7 @@ import {
   compareInstants,
   type Instant,
   millisecondsBetween,
-} from '@church/time';
+} from '@lunalabs/time';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,

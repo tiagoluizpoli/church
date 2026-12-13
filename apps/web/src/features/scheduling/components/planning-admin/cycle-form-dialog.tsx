@@ -1,7 +1,7 @@
 import '@/components/dialog-list-fade.css';
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { now, today } from '@church/time';
+import { now, today } from '@lunalabs/time';
 import { type FormEvent, useEffect, useId, useState } from 'react';
 import type {
   CycleFormDialogProps,

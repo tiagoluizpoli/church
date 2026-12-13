@@ -1,4 +1,4 @@
-import { Entity, type LooseProps } from '@church/building-blocks';
+import { Entity, type LooseProps } from '@lunalabs/building-blocks';
 import type { ChurchId, MinistryId, SectorId } from '../branded-ids';
 
 export interface SectorProps {

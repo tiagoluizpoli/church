@@ -89,5 +89,5 @@
   "packages/db/tests/schema/session-persistence.test.ts",
   "packages/db/tests/schema/simple.test.ts",
   "packages/db/tests/schema/validation.test.ts",
-  "packages/time/tests/http-date.test.ts"
+  "libs/time/tests/http-date.test.ts"
 ]

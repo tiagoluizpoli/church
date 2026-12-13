@@ -1,4 +1,4 @@
-import { DomainError } from '@church/building-blocks';
+import { DomainError } from '@lunalabs/building-blocks';
 
 /**
  * Covers a nonexistent Ministry, a Ministry outside the Active Church, and a

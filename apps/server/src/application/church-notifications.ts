@@ -1,4 +1,4 @@
-import { nowAsDate, toDate } from '@church/time';
+import { nowAsDate, toDate } from '@lunalabs/time';
 import type {
   ChurchIdentitySnapshot,
   ChurchIdentitySnapshotter,

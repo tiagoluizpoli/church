@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { account, addChurchMember, member, user, volunteer } from '@church/db';
-import { type CalendarDay, parseCalendarDay } from '@church/time';
+import { type CalendarDay, parseCalendarDay } from '@lunalabs/time';
 import { verifyPassword } from 'better-auth/crypto';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';

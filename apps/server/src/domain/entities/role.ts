@@ -1,5 +1,5 @@
-import { Entity, type LooseProps } from '@church/building-blocks';
-import type { Instant } from '@church/time';
+import { Entity, type LooseProps } from '@lunalabs/building-blocks';
+import type { Instant } from '@lunalabs/time';
 import type { ChurchId, MinistryId, RoleId } from '../branded-ids';
 
 export interface RoleProps {

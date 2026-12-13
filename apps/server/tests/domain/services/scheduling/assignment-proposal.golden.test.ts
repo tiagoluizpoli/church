@@ -1,4 +1,4 @@
-import { type Instant, parseInstant } from '@church/time';
+import { type Instant, parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import { kidsFebruary2027Input } from './kids-february-2027-input';
 import type { RoleId, ShiftId, VolunteerId } from '@/domain/branded-ids';

@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { overwriteGetLocale } from '@church/i18n/runtime';
-import { parseInstant, resetClock, setTestClock } from '@church/time';
+import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CycleBuilder } from '@/features/scheduling/components/builder/cycle-builder';

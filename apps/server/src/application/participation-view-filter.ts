@@ -1,4 +1,4 @@
-import { type TimeOfDay, today, toTimeOfDay } from '@church/time';
+import { type TimeOfDay, today, toTimeOfDay } from '@lunalabs/time';
 import type {
   BlockMatchesInput,
   CompareBlocksInput,

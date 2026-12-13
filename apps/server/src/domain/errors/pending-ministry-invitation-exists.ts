@@ -1,5 +1,5 @@
-import { DomainError } from '@church/building-blocks';
-import type { Instant } from '@church/time';
+import { DomainError } from '@lunalabs/building-blocks';
+import type { Instant } from '@lunalabs/time';
 
 /** The original offer, returned only after the caller's scope was checked. */
 export interface ExistingInvitationReference {

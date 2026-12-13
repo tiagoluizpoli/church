@@ -1,4 +1,4 @@
-import type { CalendarDay } from '@church/time';
+import type { CalendarDay } from '@lunalabs/time';
 import type { ChurchId, CycleId, MinistryId } from '../../branded-ids';
 import type { IScheduleChangeReader } from './schedule-change-reader';
 import type { EventGroupRepository } from '@/domain/contracts/infrastructure/event-group.repository';

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { notification } from '@church/db';
-import { type Instant, toDate } from '@church/time';
+import { type Instant, toDate } from '@lunalabs/time';
 import {
   type NotificationPayload,
   notificationMinistryIds,

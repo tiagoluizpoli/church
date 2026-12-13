@@ -1,4 +1,4 @@
-import { NotFoundError } from '@church/building-blocks';
+import { NotFoundError } from '@lunalabs/building-blocks';
 import type { ChurchId, MinistryId, RoleId } from '@/domain/branded-ids';
 import type {
   GetRoleByIdInput,

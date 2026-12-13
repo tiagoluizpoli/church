@@ -1,4 +1,4 @@
-import { parseInstant } from '@church/time';
+import { parseInstant } from '@lunalabs/time';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ChurchId } from '@/domain/branded-ids';
 import {

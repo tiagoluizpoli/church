@@ -1,4 +1,4 @@
-import { compareInstants } from '@church/time';
+import { compareInstants } from '@lunalabs/time';
 import { EventGraphRuleError } from '../../errors/event-graph-rule';
 import { EventOutsideCycleError } from '../../errors/event-outside-cycle';
 import { LastRemainingEventTimeBlockError } from '../../errors/last-remaining-event-time-block-error';

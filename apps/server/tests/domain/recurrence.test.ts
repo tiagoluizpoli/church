@@ -3,7 +3,7 @@ import {
   parseCalendarDay,
   parseInstant,
   today,
-} from '@church/time';
+} from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import { InvalidRecurrenceError } from '@/domain/errors/invalid-recurrence';
 import {

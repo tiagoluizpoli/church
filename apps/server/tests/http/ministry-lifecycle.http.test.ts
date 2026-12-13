@@ -7,7 +7,7 @@ import {
   ministryParticipation,
 } from '@church/db';
 import { m } from '@church/i18n/messages';
-import { addMinutes, fromDate, resetClock, setTestClock } from '@church/time';
+import { addMinutes, fromDate, resetClock, setTestClock } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,

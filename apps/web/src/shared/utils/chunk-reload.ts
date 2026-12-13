@@ -1,4 +1,4 @@
-import { nowAsDate } from '@church/time';
+import { nowAsDate } from '@lunalabs/time';
 
 const CHUNK_RELOAD_KEY = 'church:chunk-reload-at';
 /** A repeat chunk failure within this window means the reload did not help. */

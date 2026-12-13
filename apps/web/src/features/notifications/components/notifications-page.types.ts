@@ -1,4 +1,4 @@
-import type { CalendarDay } from '@church/time';
+import type { CalendarDay } from '@lunalabs/time';
 import type { ReactNode } from 'react';
 import type { NotificationInboxItem } from '@/features/notifications/hooks/use-notification-inbox.types';
 

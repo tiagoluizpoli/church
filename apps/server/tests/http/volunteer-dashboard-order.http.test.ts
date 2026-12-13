@@ -1,5 +1,5 @@
 import { appConfig } from '@church/app-config';
-import { parseInstant, resetClock, setTestClock } from '@church/time';
+import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import {
   afterAll,
   afterEach,

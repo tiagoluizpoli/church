@@ -2,8 +2,8 @@ import {
   type BrandedId,
   Entity,
   type LooseProps,
-} from '@church/building-blocks';
-import { type Instant, now, toDate } from '@church/time';
+} from '@lunalabs/building-blocks';
+import { type Instant, now, toDate } from '@lunalabs/time';
 import type { ChurchId, MinistryId, VolunteerId } from '../branded-ids';
 
 export type MinistryMembershipId = BrandedId<'MinistryMembershipId'>;

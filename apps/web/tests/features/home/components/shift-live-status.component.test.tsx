@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import { parseInstant, setTestClock } from '@church/time';
+import { parseInstant, setTestClock } from '@lunalabs/time';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ShiftLiveStatus } from '@/features/home/components/shift-live-status';

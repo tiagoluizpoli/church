@@ -1,5 +1,5 @@
 import { type AppConfig, appConfig } from '@church/app-config';
-import { addMilliseconds, now, toDate } from '@church/time';
+import { addMilliseconds, now, toDate } from '@lunalabs/time';
 import { ChurchNotifications } from '@/application/church-notifications';
 import type { ChurchIdentitySnapshotter } from '@/domain/contracts/application/church-identity-snapshotter';
 import type { MintMinistryInvitationInput } from '@/domain/contracts/application/ministry-invitation-manager';

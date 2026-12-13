@@ -1,4 +1,4 @@
-import type { CalendarDay, Instant, TimeOfDay } from '@church/time';
+import type { CalendarDay, Instant, TimeOfDay } from '@lunalabs/time';
 import type {
   EventId,
   EventTemplateId,

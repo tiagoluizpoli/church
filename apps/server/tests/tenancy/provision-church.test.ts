@@ -1,4 +1,3 @@
-import { NotFoundError } from '@church/building-blocks';
 import {
   churchSlugHistory,
   createChurch,
@@ -6,6 +5,7 @@ import {
   organization,
   user,
 } from '@church/db';
+import { NotFoundError } from '@lunalabs/building-blocks';
 import { count, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';

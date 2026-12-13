@@ -1,4 +1,4 @@
-import type { TimeOfDay } from '@church/time';
+import type { TimeOfDay } from '@lunalabs/time';
 import { isAxiosError } from 'axios';
 import type { GetCycleParticipation200EventsItem } from '@/infrastructure/api/churchAPI.schemas';
 import { dayOf } from '@/shared/utils/church-time';

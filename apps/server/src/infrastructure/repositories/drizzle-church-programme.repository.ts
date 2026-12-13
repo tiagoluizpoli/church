@@ -4,7 +4,7 @@ import {
   templatePrecedence,
   templateTimeBlock,
 } from '@church/db';
-import { fromTimeColumn } from '@church/time';
+import { fromTimeColumn } from '@lunalabs/time';
 import { and, asc, eq, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type {

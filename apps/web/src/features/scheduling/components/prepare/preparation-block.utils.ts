@@ -6,7 +6,7 @@ import {
   parseInstant,
   type TimeOfDay,
   toInstant,
-} from '@church/time';
+} from '@lunalabs/time';
 import {
   type HeadcountGridMinimums,
   type HeadcountGridShift,

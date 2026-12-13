@@ -1,4 +1,4 @@
-import { millisecondsBetween, now } from '@church/time';
+import { millisecondsBetween, now } from '@lunalabs/time';
 import type { ChurchRecipient } from '../domain/contracts/application/church-notifications';
 import type {
   EmailNotificationSinkDependencies,

@@ -1,6 +1,6 @@
 // biome-ignore-all lint/suspicious/noExplicitAny: needed for test mocks
 
-import { NotFoundError } from '@church/building-blocks';
+import { NotFoundError } from '@lunalabs/building-blocks';
 import type {
   AssignmentId,
   ChurchId,

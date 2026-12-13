@@ -5,7 +5,7 @@ import {
   ministryMembership,
   ministryParticipation,
 } from '@church/db';
-import { parseInstant, setTestClock } from '@church/time';
+import { parseInstant, setTestClock } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,

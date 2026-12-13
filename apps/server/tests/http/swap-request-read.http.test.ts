@@ -1,5 +1,5 @@
 import { assignment, ministryParticipation } from '@church/db';
-import { resetClock, setTestClock } from '@church/time';
+import { resetClock, setTestClock } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,

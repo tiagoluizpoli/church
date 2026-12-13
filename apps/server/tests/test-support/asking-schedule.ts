@@ -1,5 +1,5 @@
 import { appConfig } from '@church/app-config';
-import { parseInstant } from '@church/time';
+import { parseInstant } from '@lunalabs/time';
 import { DbAvailabilityCheckManager } from '@/application/db-availability-check-manager';
 import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
 import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';

@@ -3,7 +3,7 @@ import {
   type CalendarDay,
   enumerateCalendarDays,
   weekdayIndex,
-} from '@church/time';
+} from '@lunalabs/time';
 import { InvalidRecurrenceError } from './errors/invalid-recurrence';
 
 /** 0 (Sunday) … 6 (Saturday). */

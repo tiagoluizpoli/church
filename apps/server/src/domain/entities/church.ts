@@ -2,7 +2,7 @@ import {
   type BrandedId,
   Entity,
   type LooseProps,
-} from '@church/building-blocks';
+} from '@lunalabs/building-blocks';
 import type { ChurchId } from '../branded-ids';
 export type ChurchSlug = BrandedId<'ChurchSlug'>;
 

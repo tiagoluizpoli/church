@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { formatDayAndMonth, parseCalendarDay } from '@church/time';
+import { formatDayAndMonth, parseCalendarDay } from '@lunalabs/time';
 import {
   type ProposalDay,
   type ProposalNeed,

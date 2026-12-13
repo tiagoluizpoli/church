@@ -1,5 +1,5 @@
 import { overwriteGetLocale } from '@church/i18n/runtime';
-import { parseCalendarDay, parseInstant, setTestClock } from '@church/time';
+import { parseCalendarDay, parseInstant, setTestClock } from '@lunalabs/time';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   notificationDayHeading,

@@ -1,4 +1,4 @@
-import { parseInstant } from '@church/time';
+import { parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import type {
   AvailabilityCheckId,

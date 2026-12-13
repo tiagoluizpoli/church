@@ -1,4 +1,4 @@
-import type { CalendarDay, Instant } from '@church/time';
+import type { CalendarDay, Instant } from '@lunalabs/time';
 import type { MinistryAccessLevel } from '../../entities/ministry-membership';
 import type { EmailSendError } from '../../errors/email-send-error';
 import type {

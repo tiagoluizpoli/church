@@ -4,7 +4,7 @@ import {
   role,
   sector,
 } from '@church/db';
-import { parseCalendarDay } from '@church/time';
+import { parseCalendarDay } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,

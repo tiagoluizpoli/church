@@ -5,7 +5,7 @@ import {
   ministryParticipation,
   participationEventTimeBlockInclusion,
 } from '@church/db';
-import { fromDate } from '@church/time';
+import { fromDate } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,

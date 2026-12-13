@@ -18,7 +18,7 @@ import {
   now,
   nowAsDate,
   toDate,
-} from '@church/time';
+} from '@lunalabs/time';
 import { and, asc, desc, eq, gt, isNull, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import {

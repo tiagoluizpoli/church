@@ -37,7 +37,7 @@ import {
   usualSetup,
   volunteer,
 } from '@church/db';
-import { parseCalendarDay } from '@church/time';
+import { parseCalendarDay } from '@lunalabs/time';
 import { verifyPassword } from 'better-auth/crypto';
 import {
   and,

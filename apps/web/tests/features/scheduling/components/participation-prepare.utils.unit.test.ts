@@ -1,4 +1,4 @@
-import { parseTimeOfDay } from '@church/time';
+import { parseTimeOfDay } from '@lunalabs/time';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   blockTitle,

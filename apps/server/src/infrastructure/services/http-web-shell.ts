@@ -1,4 +1,4 @@
-import { addMilliseconds, compareInstants, now } from '@church/time';
+import { addMilliseconds, compareInstants, now } from '@lunalabs/time';
 import type { WebShell } from '../../domain/contracts/infrastructure';
 import type {
   CachedIndex,

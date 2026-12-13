@@ -1,10 +1,10 @@
 import { allowedOrigins, DESKTOP_ORIGIN } from '@church/auth/allowed-origins';
-import { DomainError } from '@church/building-blocks';
 import { env } from '@church/env/server';
 import { m } from '@church/i18n/messages';
 import fastifyCors from '@fastify/cors';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
+import { DomainError } from '@lunalabs/building-blocks';
 import apiReference from '@scalar/fastify-api-reference';
 import Fastify from 'fastify';
 import {

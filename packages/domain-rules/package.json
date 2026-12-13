@@ -42,7 +42,7 @@
     "test": "bun run test:unit"
   },
   "dependencies": {
-    "@church/time": "workspace:*",
+    "@lunalabs/time": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

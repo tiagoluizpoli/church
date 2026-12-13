@@ -1,4 +1,4 @@
-import { resetClock } from '@church/time/now';
+import { resetClock } from '@lunalabs/time/now';
 import { afterEach } from 'vitest';
 
 // Imports the leaf module, not the barrel: the barrel loads date-fns and zod

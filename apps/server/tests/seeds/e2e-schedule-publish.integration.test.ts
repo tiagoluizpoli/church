@@ -11,7 +11,7 @@ import {
   addCalendarDays,
   type CalendarDay,
   parseCalendarDay,
-} from '@church/time';
+} from '@lunalabs/time';
 import { eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { runE2eJourneyRecipe } from '@/seeds/e2e/journey-recipe';

@@ -13,7 +13,7 @@ import {
   parseInstant,
   resetClock,
   setTestClock,
-} from '@church/time';
+} from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';

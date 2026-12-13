@@ -1,5 +1,5 @@
 import { appConfig } from '@church/app-config';
-import { NotFoundError } from '@church/building-blocks';
+import { NotFoundError } from '@lunalabs/building-blocks';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DbMinistryInvitationManager } from '@/application/db-ministry-invitation-manager';
 import type {

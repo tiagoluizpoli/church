@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { getDevelopmentDatabaseUrl } from '@church/db/development-database-url';
-import { addCalendarDays, type CalendarDay, now } from '@church/time';
+import { addCalendarDays, type CalendarDay, now } from '@lunalabs/time';
 import pg from 'pg';
 import { SEED_PERSONA_PASSWORD } from '../blueprints/credentials';
 import { DEVELOPMENT_CHURCH_TIMEZONE } from '../blueprints/development';

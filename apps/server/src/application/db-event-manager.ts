@@ -1,4 +1,4 @@
-import { NotFoundError } from '@church/building-blocks';
+import { NotFoundError } from '@lunalabs/building-blocks';
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
 import type {
   DbEventManagerDependencies,

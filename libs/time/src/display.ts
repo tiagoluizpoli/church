@@ -250,7 +250,7 @@ export interface InstantFormatInput {
   timeZone: string;
 }
 
-/** `04/01/2027 14:30`, read on the Church Timezone's wall clock. */
+/** `04/01/2027 14:30`, read on the timezone's wall clock. */
 export function formatInstant({
   instant,
   timeZone,

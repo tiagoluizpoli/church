@@ -148,7 +148,7 @@ const UNIT_CONCURRENCY = '2';
 const INTEGRATION_CONCURRENCY = '3';
 
 /** Where the import graph can trace a changed file to the tests that use it. */
-const TRACEABLE_PATH = /^(?:apps|packages)\/[^/]+\/(?:src|tests|seeds)\//;
+const TRACEABLE_PATH = /^(?:apps|packages|libs)\/[^/]+\/(?:src|tests|seeds)\//;
 const UNTRACEABLE_PATH = /\/tests\/setup\/|\/fixtures\//;
 
 /** Workspace paths whose package.json has a `test:unit:related` script. */
@@ -804,7 +804,7 @@ function buildTurboStep({
     workspaceName,
   ]);
   // --only: turbo.json's `dependsOn: ["^task"]` would otherwise fan this task
-  // out into every upstream dependency (@church/building-blocks, @church/db, ...) even
+  // out into every upstream dependency (@lunalabs/building-blocks, @church/db, ...) even
   // when workspaceNames + testTargets already account for the full affected
   // closure (classifyChanges walks DEPENDENTS itself). Without --only, that
   // fan-out runs the task in packages that don't have `args`' file paths and

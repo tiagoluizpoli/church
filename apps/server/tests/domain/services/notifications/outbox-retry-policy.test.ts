@@ -4,7 +4,7 @@ import {
   parseInstant,
   resetClock,
   setTestClock,
-} from '@church/time';
+} from '@lunalabs/time';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   hasExhaustedRetries,

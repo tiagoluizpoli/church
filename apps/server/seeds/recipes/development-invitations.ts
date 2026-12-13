@@ -7,7 +7,7 @@ import {
   parseTimeOfDay,
   toDate,
   toInstant,
-} from '@church/time';
+} from '@lunalabs/time';
 import type {
   ChurchDirectoryBlueprint,
   MinistryBlueprint,

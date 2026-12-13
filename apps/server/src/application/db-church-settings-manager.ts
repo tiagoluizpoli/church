@@ -1,5 +1,5 @@
-import { NotFoundError } from '@church/building-blocks';
 import { churchSlugRefusal } from '@church/domain-rules/church-slug';
+import { NotFoundError } from '@lunalabs/building-blocks';
 import type { ChurchAddressUsage } from '../domain/church-address';
 import { isChurchLogoKey } from '../domain/church-logo';
 import type { ChurchSlugAvailability } from '../domain/church-settings';

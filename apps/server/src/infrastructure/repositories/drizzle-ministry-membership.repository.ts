@@ -16,7 +16,7 @@ import {
   shiftRequirement,
   volunteer,
 } from '@church/db';
-import { fromDate, toDate } from '@church/time';
+import { fromDate, toDate } from '@lunalabs/time';
 import { and, asc, eq, gt, inArray, isNull, ne, sql } from 'drizzle-orm';
 import {
   MinistryId,

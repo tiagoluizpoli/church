@@ -1,4 +1,3 @@
-import { NotFoundError } from '@church/building-blocks';
 import {
   cycle,
   event,
@@ -8,7 +7,8 @@ import {
   participationEventTimeBlockInclusion,
   sector,
 } from '@church/db';
-import { nowAsDate, toDate } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { nowAsDate, toDate } from '@lunalabs/time';
 import {
   and,
   asc,

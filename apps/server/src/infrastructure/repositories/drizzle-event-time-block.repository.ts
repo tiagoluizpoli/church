@@ -1,10 +1,10 @@
-import { NotFoundError } from '@church/building-blocks';
 import {
   assignment,
   eventTimeBlock,
   ministryParticipation,
   shift,
 } from '@church/db';
+import { NotFoundError } from '@lunalabs/building-blocks';
 import { and, asc, count, eq, gt, inArray, lt, ne } from 'drizzle-orm';
 import type {
   CountActiveAssignmentsInput,

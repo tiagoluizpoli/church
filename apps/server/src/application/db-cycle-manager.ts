@@ -7,7 +7,7 @@ import {
   isDayBeforeToday,
   now,
   today,
-} from '@church/time';
+} from '@lunalabs/time';
 import type { MinistryId, UserId } from '../domain/branded-ids';
 import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
 import type {

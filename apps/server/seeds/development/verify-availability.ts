@@ -13,7 +13,7 @@ import {
   user,
   volunteer,
 } from '@church/db';
-import type { CalendarDay } from '@church/time';
+import type { CalendarDay } from '@lunalabs/time';
 import { sql } from 'drizzle-orm';
 import type { SeedWriter } from '../recipe';
 

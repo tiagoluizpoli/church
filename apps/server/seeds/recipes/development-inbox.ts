@@ -20,7 +20,7 @@ import {
   fromDate,
   type Instant,
   toDate,
-} from '@church/time';
+} from '@lunalabs/time';
 import { and, asc, eq } from 'drizzle-orm';
 import type { NotificationPayload } from '../../src/domain/notification-kinds';
 import type {

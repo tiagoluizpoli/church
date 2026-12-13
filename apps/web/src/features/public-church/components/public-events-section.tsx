@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import { formatInstant, parseInstant } from '@church/time';
+import { formatInstant, parseInstant } from '@lunalabs/time';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';

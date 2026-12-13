@@ -1,4 +1,4 @@
-import { DomainError } from '@church/building-blocks';
+import { DomainError } from '@lunalabs/building-blocks';
 import type { RoleId, SectorId, ShiftId } from '../branded-ids';
 
 /** A ShiftRequirement whose desired headcount drops below its active Assignments. */

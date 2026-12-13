@@ -1,4 +1,4 @@
-import { parseCalendarDay } from '@church/time';
+import { parseCalendarDay } from '@lunalabs/time';
 import {
   afterAll,
   beforeAll,

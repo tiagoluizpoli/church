@@ -1,4 +1,4 @@
-import { addMilliseconds, type Instant, toDate } from '@church/time';
+import { addMilliseconds, type Instant, toDate } from '@lunalabs/time';
 
 export interface ExpiresAtInput {
   from: Instant;

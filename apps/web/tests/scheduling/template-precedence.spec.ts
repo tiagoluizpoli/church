@@ -4,7 +4,7 @@ import {
   formatCalendarDay,
   parseCalendarDay,
   weekdayIndex,
-} from '@church/time';
+} from '@lunalabs/time';
 import { expect, test } from '@playwright/test';
 import { fillDatePickerField } from './date-picker.helpers';
 import { planningMonth } from './planning-month.helpers';

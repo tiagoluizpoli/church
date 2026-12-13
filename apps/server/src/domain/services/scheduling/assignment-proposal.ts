@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { compareInstants } from '@church/time';
+import { compareInstants } from '@lunalabs/time';
 import type {
   ShiftId,
   ShiftRequirementId,

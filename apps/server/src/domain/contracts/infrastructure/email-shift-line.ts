@@ -1,4 +1,4 @@
-import type { Instant } from '@church/time';
+import type { Instant } from '@lunalabs/time';
 import type { EmailLocale } from '@/domain/contracts/infrastructure/email-sender';
 
 /** One Shift as an email line: actual bounds, never the EventTimeBlock's. */

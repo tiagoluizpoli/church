@@ -1,5 +1,5 @@
 import { invitationVerificationCode } from '@church/db';
-import { addMilliseconds, fromDate, toDate } from '@church/time';
+import { addMilliseconds, fromDate, toDate } from '@lunalabs/time';
 import { and, eq, gt, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import type {
   ClaimVerificationCodeDeliveryInput,

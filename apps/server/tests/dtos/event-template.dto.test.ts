@@ -1,4 +1,4 @@
-import { isInstant, isTimeOfDay } from '@church/time';
+import { isInstant, isTimeOfDay } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import {
   eventTemplateMapper,

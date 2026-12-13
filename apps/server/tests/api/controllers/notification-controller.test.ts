@@ -1,5 +1,5 @@
-import { NotFoundError } from '@church/building-blocks';
 import { m } from '@church/i18n/messages';
+import { NotFoundError } from '@lunalabs/building-blocks';
 import {
   afterAll,
   beforeAll,

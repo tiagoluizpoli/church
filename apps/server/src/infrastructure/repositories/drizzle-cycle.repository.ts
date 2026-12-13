@@ -1,11 +1,11 @@
-import { NotFoundError } from '@church/building-blocks';
 import { church, cycle, event } from '@church/db';
+import { NotFoundError } from '@lunalabs/building-blocks';
 import {
   type CalendarDay,
   fromDateColumn,
   nowAsDate,
   toDateColumn,
-} from '@church/time';
+} from '@lunalabs/time';
 import {
   and,
   count,

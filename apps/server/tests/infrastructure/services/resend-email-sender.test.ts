@@ -1,4 +1,4 @@
-import { fromDate, type Instant } from '@church/time';
+import { fromDate, type Instant } from '@lunalabs/time';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   ChainedInvitationEmail,

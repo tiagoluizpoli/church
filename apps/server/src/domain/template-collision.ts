@@ -2,7 +2,7 @@ import {
   addCalendarDays,
   type CalendarDay,
   enumerateCalendarDays,
-} from '@church/time';
+} from '@lunalabs/time';
 import { type Recurrence, recurrenceNamesDay } from './recurrence';
 
 /** The parts of an EventTemplate collision detection reads. */

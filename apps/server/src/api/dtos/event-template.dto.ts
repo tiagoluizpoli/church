@@ -3,7 +3,7 @@ import {
   instantSchema,
   parseInstant,
   timeOfDaySchema,
-} from '@church/time';
+} from '@lunalabs/time';
 import { z } from 'zod';
 import { EventTemplateId } from '../../domain/branded-ids';
 import type { TemplatePrecedenceView } from '../../domain/contracts/application/event-template-manager';

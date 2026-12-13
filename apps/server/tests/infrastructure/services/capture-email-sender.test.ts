@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import { fromDate } from '@church/time';
+import { fromDate } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import type { ChainedInvitationEmail } from '@/domain/contracts/infrastructure/email-sender';
 import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';

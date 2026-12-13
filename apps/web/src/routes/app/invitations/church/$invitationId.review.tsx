@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { formatRelative, parseInstant } from '@church/time';
+import { formatRelative, parseInstant } from '@lunalabs/time';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { createFileRoute, Navigate } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';

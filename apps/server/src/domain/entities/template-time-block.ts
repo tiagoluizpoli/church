@@ -1,5 +1,5 @@
-import { Entity, type LooseProps } from '@church/building-blocks';
-import type { TimeOfDay } from '@church/time';
+import { Entity, type LooseProps } from '@lunalabs/building-blocks';
+import type { TimeOfDay } from '@lunalabs/time';
 import type {
   ChurchId,
   EventTemplateId,

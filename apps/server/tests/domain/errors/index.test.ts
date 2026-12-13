@@ -1,4 +1,4 @@
-import { DomainError } from '@church/building-blocks';
+import { DomainError } from '@lunalabs/building-blocks';
 import { describe, expect, it } from 'vitest';
 import { EmailSendError } from '@/domain/errors/email-send-error';
 import { InvalidDateRangeError } from '@/domain/errors/invalid-date-range';

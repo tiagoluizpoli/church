@@ -10,7 +10,7 @@ import {
   user,
   volunteer,
 } from '@church/db';
-import { fromDate, type Instant, now, nowAsDate, toDate } from '@church/time';
+import { fromDate, type Instant, now, nowAsDate, toDate } from '@lunalabs/time';
 import {
   and,
   asc,

@@ -5,7 +5,7 @@ import {
   churchSlugHistory,
   organization,
 } from '@church/db';
-import { parseTimeOfDay } from '@church/time';
+import { parseTimeOfDay } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PublicChurchProfileController } from '@/api/controllers/public-church-profile-controller';

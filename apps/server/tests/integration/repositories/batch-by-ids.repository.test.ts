@@ -1,4 +1,4 @@
-import { fromDate } from '@church/time';
+import { fromDate } from '@lunalabs/time';
 import pg from 'pg';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {

@@ -1,4 +1,4 @@
-import { DomainError } from '@church/building-blocks';
+import { DomainError } from '@lunalabs/building-blocks';
 
 /** Admin access for an existing Church Member is changed in People, not by invitation. */
 export class InviteeAlreadyChurchMemberError extends DomainError {

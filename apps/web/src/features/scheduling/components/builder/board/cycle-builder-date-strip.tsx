@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { formatWeekdayShort, parseCalendarDay } from '@church/time';
+import { formatWeekdayShort, parseCalendarDay } from '@lunalabs/time';
 import { CheckIcon, XIcon } from 'lucide-react';
 import {
   type KeyboardEvent,

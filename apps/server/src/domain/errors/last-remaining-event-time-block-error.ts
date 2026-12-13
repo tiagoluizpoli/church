@@ -1,4 +1,4 @@
-import { DomainError } from '@church/building-blocks';
+import { DomainError } from '@lunalabs/building-blocks';
 
 export class LastRemainingEventTimeBlockError extends DomainError {
   readonly code = 'LAST_REMAINING_EVENT_TIME_BLOCK' as const;

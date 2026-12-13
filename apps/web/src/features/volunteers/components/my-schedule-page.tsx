@@ -6,7 +6,7 @@ import {
   now,
   parseCalendarDay,
   weekdayIndex,
-} from '@church/time';
+} from '@lunalabs/time';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';

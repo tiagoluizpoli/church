@@ -1,4 +1,4 @@
-import { fromDate, instantSchema } from '@church/time';
+import { fromDate, instantSchema } from '@lunalabs/time';
 import { z } from 'zod';
 import type { ScheduleBuilderData } from '../../domain/contracts/application/event-manager';
 import { ASSIGNMENT_STATUS_OPTIONS } from '../../domain/entities/assignment';

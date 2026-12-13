@@ -1,6 +1,6 @@
 import { type AppConfig, appConfig } from '@church/app-config';
 import { event, outboxMessage } from '@church/db';
-import { parseInstant, resetClock, setTestClock } from '@church/time';
+import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import {
   afterAll,
   afterEach,

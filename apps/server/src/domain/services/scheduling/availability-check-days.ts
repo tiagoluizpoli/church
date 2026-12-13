@@ -3,7 +3,7 @@ import {
   compareCalendarDays,
   compareInstants,
   today,
-} from '@church/time';
+} from '@lunalabs/time';
 import type {
   CheckDay,
   CheckDayShiftInput,

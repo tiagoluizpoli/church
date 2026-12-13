@@ -1,5 +1,5 @@
-import { DomainError } from '@church/building-blocks';
-import type { Instant } from '@church/time';
+import { DomainError } from '@lunalabs/building-blocks';
+import type { Instant } from '@lunalabs/time';
 import type { EventId } from '../branded-ids';
 import type { Event } from '../entities/event';
 

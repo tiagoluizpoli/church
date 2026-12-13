@@ -42,7 +42,7 @@ export interface InstantSpanInput {
 }
 
 /** Duration and midnight-crossing for an Instant pair, judged by the
- * CalendarDay each endpoint falls on in the Church Timezone. */
+ * CalendarDay each endpoint falls on in the timezone. */
 export function instantSpan({ start, end, timeZone }: InstantSpanInput): Span {
   const durationMinutes = minutesBetween({ start, end });
   const crossesToNextDay =

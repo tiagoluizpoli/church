@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import { formatDayAndMonth, parseCalendarDay } from '@church/time';
+import { formatDayAndMonth, parseCalendarDay } from '@lunalabs/time';
 import { expect, test } from '@playwright/test';
 import { fillDatePickerField } from './date-picker.helpers';
 import { requiredE2eUrl } from '@/tests/fixtures/e2e-urls';

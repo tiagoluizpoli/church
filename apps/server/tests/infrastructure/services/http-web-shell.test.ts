@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { addMilliseconds, now, setTestClock } from '@church/time';
+import { addMilliseconds, now, setTestClock } from '@lunalabs/time';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   HttpWebShell,

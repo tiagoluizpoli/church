@@ -1,6 +1,6 @@
-import { NotFoundError } from '@church/building-blocks';
 import { event, eventTimeBlock, ministryParticipation } from '@church/db';
-import { nowAsDate } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { nowAsDate } from '@lunalabs/time';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { MinistryId } from '../../domain/branded-ids';
 import type {

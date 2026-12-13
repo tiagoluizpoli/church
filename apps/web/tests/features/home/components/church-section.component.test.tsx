@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import { parseInstant, resetClock, setTestClock } from '@church/time';
+import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { focusManager, QueryClient } from '@tanstack/react-query';
 import {
   createMemoryHistory,

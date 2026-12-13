@@ -344,7 +344,7 @@ export const b = (xs: string[]) =>
         'apps/server/src/infrastructure/repositories/drizzle-role.repository.ts',
         'apps/server/src/domain/role.ts',
         'apps/web/tests/features/roles/role-list.test.tsx',
-        'packages/time/src/index.ts',
+        'libs/time/src/index.ts',
       ].flatMap((path) => sortsIn(path, source)),
     ).toEqual([]);
   });

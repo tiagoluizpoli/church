@@ -4,7 +4,7 @@ import {
   today,
   toInstant,
   toTimeOfDay,
-} from '@church/time';
+} from '@lunalabs/time';
 import { DatePickerField } from '@/components/date-picker-field';
 import { TimeOfDayField } from '@/components/time-of-day-field';
 

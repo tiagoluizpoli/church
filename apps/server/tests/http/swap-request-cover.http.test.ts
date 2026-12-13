@@ -6,7 +6,7 @@ import {
   shift,
   swapRequest,
 } from '@church/db';
-import { resetClock, setTestClock } from '@church/time';
+import { resetClock, setTestClock } from '@lunalabs/time';
 import { and, eq, inArray } from 'drizzle-orm';
 import {
   afterAll,

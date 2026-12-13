@@ -1,4 +1,4 @@
-import { DomainError } from '@church/building-blocks';
+import { DomainError } from '@lunalabs/building-blocks';
 
 /** The Event has ended: its history is never rewritten by an edit. */
 export class EditWindowClosedError extends DomainError {

@@ -1,4 +1,4 @@
-import { calendarDaySchema, fromDate, instantSchema } from '@church/time';
+import { calendarDaySchema, fromDate, instantSchema } from '@lunalabs/time';
 import { z } from 'zod';
 import type { MemberNotificationPage } from '../../domain/contracts/application/notification-manager';
 import type { Notification } from '../../domain/entities/notification';

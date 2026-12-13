@@ -1,4 +1,4 @@
-import type { Instant } from '@church/time';
+import type { Instant } from '@lunalabs/time';
 
 export interface RecordServerDateInput {
   /** The response's `Date` header, if any. */

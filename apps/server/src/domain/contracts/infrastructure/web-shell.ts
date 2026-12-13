@@ -1,4 +1,4 @@
-import type { Instant } from '@church/time';
+import type { Instant } from '@lunalabs/time';
 /** The deployed web app: its public origin and the SPA's built `index.html`. */
 export interface WebShell {
   /** Origin visitors open, e.g. `https://app.example.org`; absolute head URLs start here. */

@@ -13,7 +13,7 @@ import {
   sector,
   shiftRequirement,
 } from '@church/db';
-import { parseInstant, resetClock, setTestClock } from '@church/time';
+import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { and, eq, inArray } from 'drizzle-orm';
 import {
   afterAll,

@@ -6,7 +6,7 @@ import {
   parseTimeOfDay,
   type TimeOfDay,
   toInstant,
-} from '@church/time';
+} from '@lunalabs/time';
 import {
   buildChurchContactGroups,
   buildChurchContacts,

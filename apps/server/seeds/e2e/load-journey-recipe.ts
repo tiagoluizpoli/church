@@ -1,5 +1,5 @@
 import { getE2eDatabaseUrl } from '@church/db/e2e-database-url';
-import { now, today } from '@church/time';
+import { now, today } from '@lunalabs/time';
 import {
   E2E_JOURNEY_TIMEZONE,
   type E2eJourneyRecipeName,

@@ -71,7 +71,7 @@ const VALUE_ROOTS = [
   'apps/server/seeds',
   'apps/server/tests/api',
   'apps/web/src/features/x',
-  'packages/building-blocks/src',
+  'libs/building-blocks/src',
 ];
 
 const fixtures: Record<string, string> = {};

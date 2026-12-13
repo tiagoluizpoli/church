@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import type { Instant } from '@church/time';
+import type { Instant } from '@lunalabs/time';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { CancelledVisibilityAction } from './cancelled-visibility';

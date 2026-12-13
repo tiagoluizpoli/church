@@ -1,4 +1,4 @@
-import type { CalendarDay } from '@church/time';
+import type { CalendarDay } from '@lunalabs/time';
 import type { GetCycleAvailabilityStatus200 } from '@/infrastructure/api/churchAPI.schemas';
 
 export interface AnswersProgressInput {

@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { formatWeekdayOfIndex } from '@church/time';
+import { formatWeekdayOfIndex } from '@lunalabs/time';
 import type {
   HeadcountGridEntry,
   HeadcountGridShift,

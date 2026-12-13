@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import { compareCalendarDays, parseCalendarDay } from '@church/time';
+import { compareCalendarDays, parseCalendarDay } from '@lunalabs/time';
 import { toCalendarDateString } from '@/features/scheduling/components/participation-prepare.utils';
 import type {
   ListScheduleSummaries200CyclesItem,

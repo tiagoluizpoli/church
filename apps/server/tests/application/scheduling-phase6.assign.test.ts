@@ -1,5 +1,5 @@
 import { appConfig } from '@church/app-config';
-import { parseCalendarDay, parseInstant, setTestClock } from '@church/time';
+import { parseCalendarDay, parseInstant, setTestClock } from '@lunalabs/time';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DbAssignmentManager } from '@/application/db-assignment-manager';
 import { DbVolunteerManager } from '@/application/db-volunteer-manager';

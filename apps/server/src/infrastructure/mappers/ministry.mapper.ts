@@ -1,4 +1,4 @@
-import { fromDate } from '@church/time';
+import { fromDate } from '@lunalabs/time';
 import type { ChurchId, MinistryId } from '../../domain/branded-ids';
 import type { MinistryProps } from '../../domain/entities/ministry';
 import { Ministry } from '../../domain/entities/ministry';

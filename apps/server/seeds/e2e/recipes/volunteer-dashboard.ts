@@ -4,7 +4,7 @@ import {
   type Instant,
   parseTimeOfDay,
   type TimeOfDay,
-} from '@church/time';
+} from '@lunalabs/time';
 import { buildNotification } from '../../builders/notification';
 import { buildAssignment, buildCycle } from '../../builders/scheduling';
 import type { SeedRecipeLoadInput } from '../../recipe';

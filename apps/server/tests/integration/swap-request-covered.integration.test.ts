@@ -1,5 +1,5 @@
 import { assignment, outboxMessage, swapRequest } from '@church/db';
-import { resetClock, setTestClock } from '@church/time';
+import { resetClock, setTestClock } from '@lunalabs/time';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ChurchNotifications } from '@/application/church-notifications';

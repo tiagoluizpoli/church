@@ -13,7 +13,7 @@ import {
   formatDayLabel,
   formatDaySpanShort,
   parseCalendarDay,
-} from '@church/time';
+} from '@lunalabs/time';
 import type {
   AttachmentDispositionInput,
   ScheduleExportFileNameInput,

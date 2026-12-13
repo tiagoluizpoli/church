@@ -1,5 +1,4 @@
 import { appConfig } from '@church/app-config';
-import { NotFoundError } from '@church/building-blocks';
 import {
   type ChurchRecord,
   churchSlugHistory,
@@ -10,7 +9,8 @@ import {
   user,
 } from '@church/db';
 import { slugFromName } from '@church/domain-rules/church-slug';
-import { now } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { now } from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { ChurchSlugTakenError } from '../domain/errors/church-slug-taken';

@@ -1,4 +1,4 @@
-import { now } from '@church/time';
+import { now } from '@lunalabs/time';
 import type {
   ArchiveSectorInput,
   CreateSectorInput,

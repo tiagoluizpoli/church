@@ -291,6 +291,33 @@ describe('boundary guard rules', () => {
     ).toEqual([crossing(importer, target, direction, allowed)]);
   });
 
+  it.each([
+    { name: 'an npm package', specifier: 'zod' },
+    { name: 'its own package by name', specifier: '@church/building-blocks' },
+  ])('fails building blocks importing $name', ({ specifier }) => {
+    const importer = 'packages/building-blocks/src/entity.ts';
+    expect(
+      check({
+        files: {
+          [importer]: `import { value } from '${specifier}';\nexport const used = value;\n`,
+        },
+      }),
+    ).toEqual([
+      `${importer}: imports ${specifier}; building-blocks code may import nothing`,
+    ]);
+  });
+
+  it('passes building blocks importing a relative file or a Node built-in', () => {
+    expect(
+      check({
+        files: {
+          'packages/building-blocks/src/entity.ts':
+            "import { randomUUID } from 'node:crypto';\nimport { Entity } from './index';\nexport const used = [Entity, randomUUID];\n",
+        },
+      }),
+    ).toEqual([]);
+  });
+
   it('passes imports along the allowed directions and the composition root importing anything', () => {
     expect(
       check({

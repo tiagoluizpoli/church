@@ -502,7 +502,7 @@ zone owns each file:
 | `core` | Supporting, libraries, building blocks, database | `core` |
 | `supporting` | Supporting, libraries, building blocks, database | `notifications`, `email`, `file-storage`, `document-rendering` |
 | `library` | libraries, building blocks | `time`, `i18n`, `env`, `app-config`, `domain-rules` |
-| `building-blocks` | nothing | `@church/building-blocks` |
+| `building-blocks` | nothing: only relative files and `node:` built-ins, no npm or workspace package | `@church/building-blocks` |
 | `web-feature` | shared web code, libraries, building blocks | `web-<feature>`, one per web feature |
 | `web-shared` | shared web code, libraries, building blocks | `web-shared`: components, hooks, lib, shared, utils, the API client |
 
@@ -516,7 +516,7 @@ together only in routes and the app shell.
 `export … from`, `import()` and `import('…')` types, type-only ones included.
 A specifier resolves through relative paths, the importing project's
 `tsconfig.json` `paths` (`@/…`) and the `@church/*` packages' `exports`;
-anything else is external and ignored. A named import follows re-exports to
+anything else is external and ignored, except from a kind that imports nothing. A named import follows re-exports to
 the file that declares the name, so a barrel never hides a crossing and never
 causes one. A name imported from `@church/db` (or `@church/db/schema`) counts
 against the Module of the schema file that declares it, by its folder under

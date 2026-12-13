@@ -190,10 +190,30 @@ export function checkBoundaries({
     if (!kind || kind.mayImport.includes('*')) continue;
     for (const imported of resolver.importsOf(path)) {
       const [targetMatch] = ownersOf(imported.path);
-      if (!targetMatch || targetMatch.owner === owner) continue;
-      const targetOwner = targetMatch.owner;
+      const targetOwner = targetMatch?.owner ?? '';
       const targetKind = owners[targetOwner] ?? '';
-      if (kind.mayImport.includes(targetKind)) continue;
+      const crossesOwner =
+        targetMatch !== undefined &&
+        targetOwner !== owner &&
+        !kind.mayImport.includes(targetKind);
+      if (!crossesOwner) {
+        // A kind that imports nothing takes no package, npm or workspace;
+        // Node built-ins are the platform, not a package.
+        const { specifier } = imported;
+        if (
+          kind.mayImport.length > 0 ||
+          specifier.startsWith('.') ||
+          specifier.startsWith('node:')
+        ) {
+          continue;
+        }
+        crossings.set(entryKey({ importer: path, target: specifier }), {
+          importer: path,
+          target: specifier,
+          message: `${path}: imports ${specifier}; ${kindName} code ${allowedText(kind)}`,
+        });
+        continue;
+      }
       const target = describeTarget(imported);
       crossings.set(entryKey({ importer: path, target }), {
         importer: path,

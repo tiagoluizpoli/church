@@ -14,6 +14,8 @@ export interface ResolvedImport {
   path: string;
   /** The imported name, for a named import through `@church/db`. */
   table?: string;
+  /** The specifier as written in the import. */
+  specifier: string;
 }
 
 const RESOLVED_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mts', '.cts'];
@@ -88,16 +90,22 @@ export class ImportResolver {
     });
   }
 
-  /** Every module `path` imports or re-exports, resolved inside the repository. */
+  /**
+   * Every module `path` imports or re-exports, resolved inside the repository;
+   * an external module keeps its specifier as its path.
+   */
   importsOf(path: string): ResolvedImport[] {
     const sourceFile = this.parse(path);
     if (!sourceFile) return [];
     const resolved: ResolvedImport[] = [];
     const add = (specifier: string, names: string[] | null) => {
       const target = this.resolveSpecifier({ importer: path, specifier });
-      if (target === null) return;
+      if (target === null) {
+        resolved.push({ path: specifier, specifier });
+        return;
+      }
       if (names === null) {
-        resolved.push({ path: target });
+        resolved.push({ path: target, specifier });
         return;
       }
       const isDatabase =
@@ -108,7 +116,9 @@ export class ImportResolver {
           this.declaringFile({ path: target, name, visited: new Set() }) ??
           target;
         resolved.push(
-          isDatabase ? { path: declaring, table: name } : { path: declaring },
+          isDatabase
+            ? { path: declaring, table: name, specifier }
+            : { path: declaring, specifier },
         );
       }
     };

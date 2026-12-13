@@ -1,5 +1,18 @@
-import * as authSchema from '@church/db/schema/core/auth';
-import * as organizationSchema from '@church/db/schema/core/organization';
+import {
+  account,
+  accountRelations,
+  invitation,
+  invitationRelations,
+  member,
+  memberRelations,
+  organizationRelations,
+  organization as organizationTable,
+  session,
+  sessionRelations,
+  user,
+  userRelations,
+  verification,
+} from '@church/db/schema';
 import { env } from '@church/env/server';
 import { type BetterAuthOptions, betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
@@ -12,7 +25,23 @@ import {
   organizationRoles,
 } from './organization/roles';
 
-const schema = { ...authSchema, ...organizationSchema };
+// The auth and organization tables the adapter reads, named through the schema
+// entry so no deep path depends on where the table files live.
+const schema = {
+  account,
+  accountRelations,
+  session,
+  sessionRelations,
+  user,
+  userRelations,
+  verification,
+  invitation,
+  invitationRelations,
+  member,
+  memberRelations,
+  organization: organizationTable,
+  organizationRelations,
+};
 
 type AuthDatabase = Parameters<typeof drizzleAdapter>[0];
 

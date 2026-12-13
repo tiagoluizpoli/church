@@ -1,5 +1,10 @@
 <!--
 ## Sync Impact Report
+- Version change: 1.11.1 → 1.12.0
+- Modified principle: Core Rules — Monorepo Boundaries, Workspace Scope
+- Added: reusable packages live in `libs/` (`@lunalabs/*`): copyable unchanged, never import `@church/*` (devDependencies included), database code stays in the app behind the package's interfaces, configuration arrives through constructors; enforced by the boundary guard's `reusable` kind (2026-12-13, #1537, #1657, ADR-0028)
+- Templates: none reference the rule; docs/agents/tooling.md (boundary guard) updated
+
 - Version change: 1.11.0 → 1.11.1
 - Modified principle: Core Rules — Monorepo Boundaries
 - Updated: the building-blocks package is renamed `@lunalabs/building-blocks` and moves to `libs/`; wording only, the rule is unchanged (2026-12-13, #1537, #1656)
@@ -93,10 +98,11 @@ of the change. Enforced by `bun run validate:named-parameters`, part of `bun run
 
 - **Domain Driven**: Business logic must be separated from framework-specific code.
 - **Monorepo Boundaries**: Shared packages (`packages/*`) must only contain generic, non-application-specific code (e.g., `@church/db` for database connection and schema, `@church/env` for env schemas and parsing, `@church/ui` for generic UI primitives). All application-specific server implementation, domain logic, and routes must live inside the server application (`apps/server`, named `@church/server`). Client applications must import server API definitions via orval-generated typed functions from `apps/web/src/infrastructure/api/`.
+- **Reusable packages** (2026-12-13, #1537, ADR-0028): `libs/*` holds code another project could copy unchanged, scoped `@lunalabs/*`. A `libs/` package never imports `@church/*`, not even as a devDependency; it imports only other `libs/` packages, npm packages and Node built-ins. Code that reads or writes Church's database stays in the app, implementing the package's interfaces. Configuration arrives through constructors, wired in `main/di`; the package never reads Church's environment. Enforced by `bun run validate:boundaries`.
 - **Building blocks package** (2026-12-13, #1642): `@lunalabs/building-blocks` holds building blocks only — `Entity`, `BrandedId` and the shared errors (`DomainError`, `NotFoundError`). No logic and no church ideas; anything that names a church concept belongs to its module.
 - **Shared config package**: `@church/app-config` is the one allowed application-specific package — plain shared config data (policy values and parked switches) read by server and web, defined by a Zod schema parsed once at module load, no logic beyond `withAllParkedOn`.
 - **Shared domain rules package** (2026-11-22, #1003): `@church/domain-rules` is the one other allowed application-specific package — pure, dependency-free domain rules that the server (domain layer included) and the web must apply identically (the Church Slug rule and reserved words, Social Link network detection). It holds no config, I/O or framework code; a rule enters only when both apps need the very same answer.
-- **Workspace Scope**: All package and application names are scoped under the `@church` namespace.
+- **Workspace Scope**: All package and application names are scoped under the `@church` namespace, except the reusable packages in `libs/`, scoped `@lunalabs`.
 - **Atomic Commits**: Use conventional commits and keep changes small and focused.
 - **Strict Linting**: Biome must pass before any commit.
 - **Named Object Parameters**: Use one object parameter with a separately declared, descriptively named `interface` or `type` for application-facing inputs. Do not use positional data parameters, inline object parameter types, or inline object annotations/assertions in modified application code. External callback signatures are exempt only where the framework controls the signature.
@@ -110,4 +116,4 @@ of the change. Enforced by `bun run validate:named-parameters`, part of `bun run
 - Amendments require a version bump and updates to all dependent templates.
 - Compliance is verified during code reviews and via automated CI/CD checks.
 
-**Version**: 1.11.1 | **Ratified**: 2026-05-03 | **Last Amended**: 2026-12-13
+**Version**: 1.12.0 | **Ratified**: 2026-05-03 | **Last Amended**: 2026-12-13

@@ -545,6 +545,7 @@ export function buildValidationSteps({
       'english-identifiers',
       'migration-rollback',
       'no-migration',
+      'boundaries',
       'openapi-unchanged',
       'typecheck',
       'bundle-budget',

@@ -498,9 +498,10 @@ zone owns each file:
 | --- | --- | --- |
 | `composition-root` | anything | server wiring (`main/`), entry scripts, barrels that re-export several Modules; web routes, `main.tsx` and the app shell (`web-root`) |
 | `database` | anything | the `@church/db` client and plumbing, which assemble every Module's tables |
-| `paid` | Core, Supporting, libraries, building blocks, database | `scheduling` |
-| `core` | Supporting, libraries, building blocks, database | `core` |
-| `supporting` | Supporting, libraries, building blocks, database | `notifications`, `email`, `file-storage`, `document-rendering` |
+| `paid` | Core, Supporting, server shared, libraries, building blocks, database | `scheduling` |
+| `core` | Supporting, server shared, libraries, building blocks, database | `core` |
+| `supporting` | Supporting, server shared, libraries, building blocks, database | `notifications`, `email`, `file-storage`, `document-rendering` |
+| `server-shared` | server shared, libraries, building blocks, database | `server-shared`: generic server plumbing, below |
 | `library` | libraries, building blocks | `time`, `i18n`, `env`, `app-config`, `domain-rules` |
 | `building-blocks` | nothing: only relative files and `node:` built-ins, no npm or workspace package | `@church/building-blocks` |
 | `web-feature` | shared web code, libraries, building blocks | `web-<feature>`, one per web feature |
@@ -511,6 +512,19 @@ Supporting Module imports no Core, paid or wiring code, and no Module or
 library imports the wiring. On the web, no feature imports another, not even
 paid → Core, and shared web code imports no feature: features are put
 together only in routes and the app shell.
+
+**The server shared zone** (`server-shared`) holds generic server plumbing
+that every Module uses, so using it is not a tangle: the unit of work and
+transaction context (contracts and Drizzle implementations), the tracing
+contract and its OpenTelemetry implementation, the error-reporter and
+error-tunnel contracts, the `AnyDrizzleDb` type, the generic list cursor, the
+HTTP refusal and request helpers of `api/utils`, and the error-response DTOs
+with `ValidationRuleError`. Like a library it imports no Module; it may also
+import the database. A file belongs there only if it imports no Module: one
+that does stays in its Module, even when it looks generic (the Drizzle
+`helpers` read a Core table; the Sentry reporter and tunnel scrub with
+privacy, which stays Core with the security log). Moving a file into the zone
+is a map change only; the guard then names the baseline entries to remove.
 
 **Imports** are read with the TypeScript parser, with no bundler: `import`,
 `export … from`, `import()` and `import('…')` types, type-only ones included.

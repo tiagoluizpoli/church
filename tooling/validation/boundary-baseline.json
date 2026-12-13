@@ -64,9 +64,6 @@
     "apps/server/src/api/controllers/notification-controller.ts": [
       "apps/server/src/api/auth/active-church-pre-validation.ts",
       "apps/server/src/api/contracts/fastify-controller.ts",
-      "apps/server/src/api/dtos/error-response.dto.ts",
-      "apps/server/src/api/dtos/page-limit.dto.ts",
-      "apps/server/src/api/utils/refusal-error.ts",
       "apps/server/src/api/utils/request-caller.ts",
       "apps/server/src/domain/contracts/application/active-church-resolver.ts",
       "apps/server/src/domain/contracts/application/authority-guard.ts",
@@ -175,13 +172,10 @@
       "apps/server/src/domain/branded-ids/user-id.ts",
       "apps/server/src/domain/contracts/application/church-notifier.ts",
       "apps/server/src/domain/contracts/infrastructure/church.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/error-reporter.ts",
       "apps/server/src/domain/contracts/infrastructure/ministry-invitation.repository.ts",
       "apps/server/src/domain/contracts/infrastructure/ministry-membership.repository.ts",
       "apps/server/src/domain/contracts/infrastructure/ministry.repository.ts",
       "apps/server/src/domain/contracts/infrastructure/role.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/tracing.ts",
-      "apps/server/src/domain/contracts/infrastructure/unit-of-work.ts",
       "apps/server/src/domain/contracts/infrastructure/volunteer-transfer.repository.ts",
       "apps/server/src/domain/services/invitations/ministry-invitation-redemption-path.ts"
     ],
@@ -211,8 +205,7 @@
       "apps/server/src/domain/contracts/application/availability-opener.ts"
     ],
     "apps/server/src/application/email-notification-sink.ts": [
-      "apps/server/src/domain/contracts/application/church-notifications.ts",
-      "apps/server/src/domain/contracts/infrastructure/unit-of-work.ts"
+      "apps/server/src/domain/contracts/application/church-notifications.ts"
     ],
     "apps/server/src/application/inbox-notification-sink.ts": [
       "apps/server/src/domain/contracts/application/church-notifications.ts"
@@ -233,11 +226,7 @@
       "apps/server/src/domain/contracts/application/usual-setup-staffing-seeder.ts"
     ],
     "apps/server/src/domain/contracts/application/email-notification-sink.ts": [
-      "apps/server/src/domain/contracts/application/church-notifications.ts",
-      "apps/server/src/domain/contracts/infrastructure/unit-of-work.ts"
-    ],
-    "apps/server/src/domain/contracts/application/email-routing.ts": [
-      "apps/server/src/domain/contracts/infrastructure/unit-of-work.ts"
+      "apps/server/src/domain/contracts/application/church-notifications.ts"
     ],
     "apps/server/src/domain/contracts/application/event-manager.ts": [
       "apps/server/src/domain/contracts/infrastructure/assignment.repository.ts",
@@ -258,13 +247,10 @@
       "apps/server/src/domain/contracts/application/church-notifications.ts",
       "apps/server/src/domain/contracts/application/church-notifier.ts",
       "apps/server/src/domain/contracts/infrastructure/church.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/error-reporter.ts",
       "apps/server/src/domain/contracts/infrastructure/ministry-invitation.repository.ts",
       "apps/server/src/domain/contracts/infrastructure/ministry-membership.repository.ts",
       "apps/server/src/domain/contracts/infrastructure/ministry.repository.ts",
       "apps/server/src/domain/contracts/infrastructure/role.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/tracing.ts",
-      "apps/server/src/domain/contracts/infrastructure/unit-of-work.ts",
       "apps/server/src/domain/contracts/infrastructure/volunteer-transfer.repository.ts"
     ],
     "apps/server/src/domain/contracts/application/planning-event-manager.ts": [
@@ -311,14 +297,10 @@
       "apps/server/src/domain/schedule-last-told.ts",
       "apps/server/src/domain/schedule-list-cursor.ts"
     ],
-    "apps/server/src/domain/contracts/infrastructure/notification.repository.ts": [
-      "apps/server/src/domain/contracts/infrastructure/transaction-context.ts"
-    ],
     "apps/server/src/domain/contracts/infrastructure/outbox.repository.ts": [
       "apps/server/src/domain/branded-ids/church-id.ts",
       "apps/server/src/domain/branded-ids/undo-key.ts",
-      "apps/server/src/domain/contracts/application/church-notifications.ts",
-      "apps/server/src/domain/contracts/infrastructure/transaction-context.ts"
+      "apps/server/src/domain/contracts/application/church-notifications.ts"
     ],
     "apps/server/src/domain/contracts/infrastructure/planning-event.repository.ts": [
       "apps/server/src/domain/branded-ids/assignment-id.ts",
@@ -456,22 +438,15 @@
       "@church/db#event",
       "@church/db#eventTimeBlock",
       "@church/db#ministry",
-      "apps/server/src/infrastructure/repositories/drizzle-db.types.ts",
       "apps/server/src/infrastructure/repositories/helpers.ts"
     ],
     "apps/server/src/infrastructure/repositories/drizzle-notification.repository.types.ts": [
-      "apps/server/src/domain/branded-ids/church-id.ts",
-      "apps/server/src/domain/contracts/infrastructure/transaction-context.ts",
-      "apps/server/src/infrastructure/repositories/drizzle-db.types.ts"
+      "apps/server/src/domain/branded-ids/church-id.ts"
     ],
     "apps/server/src/infrastructure/repositories/drizzle-outbox.repository.ts": [
       "@church/db#ministryInvitation",
       "apps/server/src/domain/branded-ids/church-id.ts",
-      "apps/server/src/infrastructure/repositories/drizzle-db.types.ts",
       "apps/server/src/infrastructure/repositories/helpers.ts"
-    ],
-    "apps/server/src/infrastructure/repositories/drizzle-outbox.repository.types.ts": [
-      "apps/server/src/infrastructure/repositories/drizzle-db.types.ts"
     ],
     "apps/server/src/infrastructure/repositories/drizzle-planning-event.repository.ts": [
       "@church/db#assignment",
@@ -504,12 +479,6 @@
       "@church/db#shift",
       "@church/db#shiftRequirement",
       "@church/db#usualSetup"
-    ],
-    "apps/server/src/infrastructure/repositories/drizzle-runtime-configuration.repository.ts": [
-      "apps/server/src/infrastructure/repositories/drizzle-db.types.ts"
-    ],
-    "apps/server/src/infrastructure/repositories/drizzle-runtime-configuration.repository.types.ts": [
-      "apps/server/src/infrastructure/repositories/drizzle-db.types.ts"
     ],
     "apps/server/src/infrastructure/repositories/drizzle-sector.repository.ts": [
       "@church/db#cycle",

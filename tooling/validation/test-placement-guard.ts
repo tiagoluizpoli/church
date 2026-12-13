@@ -18,9 +18,9 @@ export function readTestMirrorBaseline(root: string): string[] {
 
 // Playwright `.spec.ts` and contract `.contract-spec.ts` files are not checked.
 const MIRRORED_TEST_PATTERN =
-  /^((?:apps|packages)\/[^/]+)\/tests\/(.*?)([^/]+)\.test\.[cm]?[jt]sx?$/;
+  /^((?:apps|packages|libs)\/[^/]+)\/tests\/(.*?)([^/]+)\.test\.[cm]?[jt]sx?$/;
 const MIRROR_SOURCE_PATTERN =
-  /^((?:apps|packages)\/[^/]+)\/src\/(.*?)([^/]+)\.tsx?$/;
+  /^((?:apps|packages|libs)\/[^/]+)\/src\/(.*?)([^/]+)\.tsx?$/;
 
 /** Top folders under a project's `tests/` that hold suites, not mirrors. */
 export const TEST_SUITE_FOLDERS = [
@@ -154,7 +154,7 @@ export function getTestPlacementFailures({
         }
       }
     }
-    const app = path.match(/^(?:apps|packages)\/[^/]+(?=\/tests\/)/)?.[0];
+    const app = path.match(/^(?:apps|packages|libs)\/[^/]+(?=\/tests\/)/)?.[0];
     if (app) {
       for (const [, , specifier] of source.matchAll(MODULE_SPECIFIER_PATTERN)) {
         const target = posix.join(posix.dirname(path), specifier ?? '');

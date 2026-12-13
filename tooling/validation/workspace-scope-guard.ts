@@ -12,8 +12,10 @@ export function getWorkspaceScopeFailures({
   workspaces: Workspace[];
 }): string[] {
   return workspaces.flatMap(({ path, name }) => {
-    if (!name?.startsWith('@church/')) {
-      return [`${path}: workspace name '${name}' must start with '@church/'`];
+    // Reusable packages in libs/ are scoped @lunalabs/; Church code is @church/.
+    const scope = path.startsWith('libs/') ? '@lunalabs/' : '@church/';
+    if (!name?.startsWith(scope)) {
+      return [`${path}: workspace name '${name}' must start with '${scope}'`];
     }
     return [];
   });
@@ -21,7 +23,8 @@ export function getWorkspaceScopeFailures({
 
 function readWorkspaces(): Workspace[] {
   const workspaces: Workspace[] = [];
-  for (const dir of ['apps', 'packages']) {
+  for (const dir of ['apps', 'packages', 'libs']) {
+    if (!existsSync(dir)) continue;
     const entries = readdirSync(dir, { withFileTypes: true });
     for (const entry of entries) {
       const pkgPath = join(dir, entry.name, 'package.json');

@@ -3,7 +3,7 @@ import ts from 'typescript';
 import { readApplicationSourceFiles, type SourceFile } from './source-files';
 
 const REPO_ROOT = resolve(import.meta.dir, '../..');
-const CHECKED_PATH_PATTERN = /^(?:apps|packages)\/[^/]+\/src\//;
+const CHECKED_PATH_PATTERN = /^(?:apps|packages|libs)\/[^/]+\/src\//;
 const SKIPPED_PATH_PATTERN =
   /\/tests\/|\/paraglide(-message-modules)?\/|\.gen\.[cm]?[jt]sx?$|\.d\.[cm]?ts$/;
 const PARAMETER_FIX = 'take one object parameter with a named type';
@@ -53,7 +53,9 @@ const projectResolutions = new Map<string, ProjectResolution>();
 // uses the options of the tsconfig.json beside the importing file's project.
 function resolutionFor(fileName: string): ProjectResolution {
   const project =
-    relative(REPO_ROOT, fileName).match(/^(?:apps|packages)\/[^/]+/)?.[0] ?? '';
+    relative(REPO_ROOT, fileName).match(
+      /^(?:apps|packages|libs)\/[^/]+/,
+    )?.[0] ?? '';
   const cached = projectResolutions.get(project);
   if (cached) return cached;
   const { config } = ts.readConfigFile(

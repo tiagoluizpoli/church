@@ -13,7 +13,8 @@ const ALLOWLIST_PATH = 'tooling/validation/english-identifiers-allowlist.json';
 export const EN_CATALOGUE_PATH = 'packages/i18n/messages/en.json';
 const PT_CATALOGUE_PATH = 'packages/i18n/messages/pt-BR.json';
 
-const CHECKED_ROOT_PATTERN = /^(?:apps\/(?:web|server)|packages\/[^/]+)\/src\//;
+const CHECKED_ROOT_PATTERN =
+  /^(?:apps\/(?:web|server)|(?:packages|libs)\/[^/]+)\/src\//;
 const CODE_PATH_PATTERN = /\.tsx?$/;
 const CSS_PATH_PATTERN = /\.css$/;
 // Generated code: the API client, the route tree, the Paraglide catalogue.

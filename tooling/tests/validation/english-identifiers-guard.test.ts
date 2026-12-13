@@ -45,6 +45,12 @@ describe('splitIdentifier', () => {
 });
 
 describe('findPortuguese', () => {
+  it('checks a reusable package under libs/', () => {
+    expect(
+      find({ path: 'libs/time/src/clock.ts', source: 'const agora = 1;' }),
+    ).toEqual(['agora:agora']);
+  });
+
   it('fails Portuguese declared names, element ids and file names', () => {
     expect(
       find({

@@ -481,31 +481,36 @@ and every `validate:affected` run it.
 **The map**, `tooling/validation/boundary-map.json`, says which Module or
 zone owns each file:
 
-- `sources`: globs of the checked files (today the server's and the
-  packages' `src/`). Every source file must match exactly one `entries` glob;
+- `sources`: globs of the checked files: the server's, the web's and the
+  packages' `src/`. Every source file must match exactly one `entries` glob;
   an unmapped file, or one two entries match, fails.
 - `entries`: glob → owner. Globs are `Bun.Glob` patterns (`**`, `*`,
   `{a,b}`); `x{,.types}.ts` takes a file with its `.types.ts` sibling.
 - `owners`: owner → kind. The Modules are `core`, `scheduling` (paid) and the
   Supporting Modules `notifications`, `email`, `file-storage` and
   `document-rendering`; sign-in, user accounts and the church calendar
-  (Cycles, Events, EventTemplates) are Core.
+  (Cycles, Events, EventTemplates) are Core. Each web feature,
+  `apps/web/src/features/<feature>`, is its own owner `web-<feature>`.
 - `kinds`: each kind's `mayImport` list, the rules themselves. An owner may
   always import itself; `*` is anything.
 
 | Kind | May import | Owners |
 | --- | --- | --- |
-| `composition-root` | anything | server wiring (`main/`), entry scripts, barrels that re-export several Modules |
+| `composition-root` | anything | server wiring (`main/`), entry scripts, barrels that re-export several Modules; web routes, `main.tsx` and the app shell (`web-root`) |
 | `database` | anything | the `@church/db` client and plumbing, which assemble every Module's tables |
 | `paid` | Core, Supporting, libraries, building blocks, database | `scheduling` |
 | `core` | Supporting, libraries, building blocks, database | `core` |
 | `supporting` | Supporting, libraries, building blocks, database | `notifications`, `email`, `file-storage`, `document-rendering` |
 | `library` | libraries, building blocks | `time`, `i18n`, `env`, `app-config`, `domain-rules` |
 | `building-blocks` | nothing | `@church/building-blocks` |
+| `web-feature` | shared web code, libraries, building blocks | `web-<feature>`, one per web feature |
+| `web-shared` | shared web code, libraries, building blocks | `web-shared`: components, hooks, lib, shared, utils, the API client |
 
 So a paid Module never imports another, Core never imports a paid Module, a
 Supporting Module imports no Core, paid or wiring code, and no Module or
-library imports the wiring.
+library imports the wiring. On the web, no feature imports another, not even
+paid → Core, and shared web code imports no feature: features are put
+together only in routes and the app shell.
 
 **Imports** are read with the TypeScript parser, with no bundler: `import`,
 `export … from`, `import()` and `import('…')` types, type-only ones included.
@@ -531,9 +536,9 @@ files it imports across a boundary, or `@church/db#<table>` for a table. It is
 
 Each step of the Modules effort removes the entries its spec names; step 5
 empties the baseline and switches the guard to plain path rules. A new file
-needs its map entry; a wrong entry is fixed when found. The web features and
-their rules join the same map and baseline in
-[#1645](https://github.com/tiagoluizpoli/church/issues/1645).
+needs its map entry; a wrong entry is fixed when found. The web's crossings
+([#1645](https://github.com/tiagoluizpoli/church/issues/1645)) share the
+same baseline.
 
 ## Presentation text
 

@@ -10,10 +10,10 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { user } from '../core/auth';
+import { church } from '../core/church';
+import { role, sector, volunteer } from '../core/core';
 import { assignment } from './assignments';
-import { user } from './auth';
-import { church } from './church';
-import { role, sector, volunteer } from './core';
 import { shift } from './scheduling';
 
 export const swapRequest = pgTable(

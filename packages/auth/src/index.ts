@@ -1,5 +1,5 @@
-import * as authSchema from '@church/db/schema/auth';
-import * as organizationSchema from '@church/db/schema/organization';
+import * as authSchema from '@church/db/schema/core/auth';
+import * as organizationSchema from '@church/db/schema/core/organization';
 import { env } from '@church/env/server';
 import { type BetterAuthOptions, betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';

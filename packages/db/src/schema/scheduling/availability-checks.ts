@@ -6,8 +6,8 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { church } from './church';
-import { ministry, ministryMembership } from './core';
+import { church } from '../core/church';
+import { ministry, ministryMembership } from '../core/core';
 import { availabilityCheckStateEnum } from './enums';
 import { cycle } from './planning';
 

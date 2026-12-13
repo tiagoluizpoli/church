@@ -1,6 +1,5 @@
 import { and, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { clearDatabase, testDb } from './setup';
 import {
   invitation as churchInvitation,
   ministry,
@@ -13,6 +12,7 @@ import {
   volunteer,
 } from '@/schema';
 import { createChurch } from '@/tenancy';
+import { clearDatabase, testDb } from '@/tests/schema/setup';
 
 /**
  * Deliberately malformed: `ministryId` is required now that global roles

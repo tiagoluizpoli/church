@@ -473,6 +473,11 @@ export function buildValidationSteps({
       command: 'bun',
       label: 'migration-rollback',
     });
+    checkLane.push({
+      args: ['run', 'validate:no-migration'],
+      command: 'bun',
+      label: 'no-migration',
+    });
     // Always run: generating the document at both ends costs seconds, and no
     // changed-path rule can prove a change leaves it alone. The Develop Gate
     // runs it here too; it skips itself for PRs into other branches.
@@ -534,6 +539,7 @@ export function buildValidationSteps({
       'list-order',
       'english-identifiers',
       'migration-rollback',
+      'no-migration',
       'openapi-unchanged',
       'typecheck',
       'bundle-budget',

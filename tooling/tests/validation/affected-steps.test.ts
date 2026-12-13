@@ -83,6 +83,12 @@ const MIGRATION_ROLLBACK_STEP = {
   label: 'migration-rollback',
 };
 
+const NO_MIGRATION_STEP = {
+  args: ['run', 'validate:no-migration'],
+  command: 'bun',
+  label: 'no-migration',
+};
+
 const OPENAPI_UNCHANGED_STEP = {
   args: ['run', 'validate:openapi-unchanged'],
   command: 'bun',
@@ -127,6 +133,7 @@ describe('buildValidationSteps', () => {
       LIST_ORDER_STEP,
       ENGLISH_IDENTIFIERS_STEP,
       MIGRATION_ROLLBACK_STEP,
+      NO_MIGRATION_STEP,
       OPENAPI_UNCHANGED_STEP,
     ]);
     expect(steps.checkedLabels).toContain('test-placement');
@@ -142,6 +149,7 @@ describe('buildValidationSteps', () => {
     expect(steps.checkedLabels).toContain('list-order');
     expect(steps.checkedLabels).toContain('english-identifiers');
     expect(steps.checkedLabels).toContain('migration-rollback');
+    expect(steps.checkedLabels).toContain('no-migration');
     expect(steps.checkedLabels).toContain('openapi-unchanged');
     expect(steps.integrationLane).toEqual([]);
     expect(steps.unitLane).toEqual([]);
@@ -214,6 +222,7 @@ describe('buildValidationSteps', () => {
       LIST_ORDER_STEP,
       ENGLISH_IDENTIFIERS_STEP,
       MIGRATION_ROLLBACK_STEP,
+      NO_MIGRATION_STEP,
       OPENAPI_UNCHANGED_STEP,
       {
         args: [

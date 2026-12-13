@@ -1,6 +1,5 @@
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { clearDatabase, testDb } from './setup';
 import {
   assignment,
   availabilityCheck,
@@ -23,6 +22,7 @@ import {
   volunteer,
 } from '@/schema';
 import { createChurch } from '@/tenancy';
+import { clearDatabase, testDb } from '@/tests/schema/setup';
 
 interface SchedulingSeed {
   churchAId: string;

@@ -3,6 +3,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   resolve: {
     alias: [
+      { find: /^@\/tests\//, replacement: `${import.meta.dirname}/tests/` },
       {
         find: /^@\//,
         replacement: `${import.meta.dirname}/src/`,

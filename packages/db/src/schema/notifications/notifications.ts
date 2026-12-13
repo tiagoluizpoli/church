@@ -9,8 +9,8 @@ import {
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
-import { user } from './auth';
-import { church } from './church';
+import { user } from '../core/auth';
+import { church } from '../core/church';
 
 /**
  * A Church Member's private Notification history (ADR-0008), keyed by User

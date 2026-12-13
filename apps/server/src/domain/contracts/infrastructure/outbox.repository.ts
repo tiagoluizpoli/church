@@ -59,10 +59,10 @@ export interface OutboxEmailDelivery {
   confirmedDestinations: EmailDestination[];
 }
 
-/** The Church identity frozen when the row is queued; absent on older rows. */
+/** The Church identity frozen when the row is queued. */
 export interface OutboxChurchIdentity {
-  churchLogoUrl?: string | null;
-  churchAccent?: string | null;
+  churchLogoUrl: string | null;
+  churchAccent: string | null;
   churchLocality?: string;
 }
 

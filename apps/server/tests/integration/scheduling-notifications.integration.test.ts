@@ -1932,37 +1932,6 @@ describe('scheduling Notifications through enqueue and the drainer', () => {
     ).rejects.toMatchObject({ code: 'NO_UNSENT_CHANGES' });
   });
 
-  it.each([
-    'schedule_published',
-    'schedule_updated',
-  ])('skips legacy %s outbox rows rather than reconstructing mutable facts', async (kind) => {
-    const member = await seedMember({
-      name: 'Legacy',
-      email: 'legacy@test.com',
-    });
-    await schedulingTestDb.insert(outboxMessage).values({
-      churchId: ids.churchId,
-      kind: 'notification',
-      correlationId: 'legacy-n5',
-      scheduledFor: new Date('2026-01-01T00:00:00Z'),
-      payload: {
-        kind,
-        to: { churchId: ids.churchId, userId: member.volunteer.userId },
-        data: { participationId },
-      },
-    });
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const sender = new CaptureEmailSender({ appName: 'Church' });
-    const result = await buildDrainer(sender).drainOnce({ limit: 10 });
-    expect(result).toMatchObject({ sent: 1, failed: 0 });
-    expect(sender.sent).toHaveLength(0);
-    expect(await schedulingTestDb.select().from(notification)).toHaveLength(0);
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('frozen facts predate a required field'),
-    );
-    warn.mockRestore();
-  });
-
   it('Send updates after an Event cancellation tells nothing about it, neither a removal nor a covered tag, and keeps genuine changes', async () => {
     const ana = await seedMember({ name: 'Ana', email: 'ana@test.com' });
     const carla = await seedMember({ name: 'Carla', email: 'carla@test.com' });

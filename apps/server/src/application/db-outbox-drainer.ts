@@ -666,22 +666,7 @@ export class DbOutboxDrainer implements IOutboxDrainer {
     message,
   }: ProcessNotificationMessageInput): Promise<'sent' | 'failed'> {
     const { to, kind, data } = message.payload;
-    // Rows queued before the Church identity existed render name-only.
-    const request = notificationRequestDataSchemas[kind]?.safeParse({
-      churchLogoUrl: null,
-      churchAccent: null,
-      ...(data as Partial<typeof data>),
-    });
-    if (
-      !request?.success &&
-      (kind === 'schedule_published' || kind === 'schedule_updated')
-    ) {
-      await this.skipDelivery({
-        message,
-        why: 'its frozen facts predate a required field',
-      });
-      return 'sent';
-    }
+    const request = notificationRequestDataSchemas[kind]?.safeParse(data);
     if (!request?.success) {
       await this.failTerminally({
         message,

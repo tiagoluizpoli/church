@@ -43,3 +43,16 @@ Moving 1,197 types at once is a refactor across the whole web app.
   paid once per file.
 - The check counts types; whether one type is "large" enough to deserve its own
   file stays with review.
+
+## Exception
+
+During the Modules reorganisation the boundary baseline
+(`tooling/validation/boundary-baseline.json`) and the client-side sort
+baseline (`tooling/validation/list-order-sort-baseline.json`) are shrink-only
+on purpose, not clean-on-touch: steps 1-4 edit
+tangled files without being forced to untangle them early, and moving a sort
+to the server changes the API, which those steps must not do. Decided in
+[#1536](https://github.com/tiagoluizpoli/church/issues/1536). Step 5
+([#1542](https://github.com/tiagoluizpoli/church/issues/1542)) empties the
+boundary baseline, switches that guard to plain path rules, and flips the sort
+baseline to clean-on-touch.

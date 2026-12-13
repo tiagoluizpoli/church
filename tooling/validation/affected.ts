@@ -473,6 +473,24 @@ export function buildValidationSteps({
       command: 'bun',
       label: 'migration-rollback',
     });
+    checkLane.push({
+      args: ['run', 'validate:no-migration'],
+      command: 'bun',
+      label: 'no-migration',
+    });
+    checkLane.push({
+      args: ['run', 'validate:boundaries'],
+      command: 'bun',
+      label: 'boundaries',
+    });
+    // Always run: generating the document at both ends costs seconds, and no
+    // changed-path rule can prove a change leaves it alone. The Develop Gate
+    // runs it here too; it skips itself for PRs into other branches.
+    checkLane.push({
+      args: ['run', 'validate:openapi-unchanged'],
+      command: 'bun',
+      label: 'openapi-unchanged',
+    });
 
     if (plan.workspaceNames.length > 0) {
       const filters = plan.workspaceNames.flatMap((workspaceName) => [
@@ -526,6 +544,9 @@ export function buildValidationSteps({
       'list-order',
       'english-identifiers',
       'migration-rollback',
+      'no-migration',
+      'boundaries',
+      'openapi-unchanged',
       'typecheck',
       'bundle-budget',
       ...ALL_TEST_LAYERS,
@@ -783,7 +804,7 @@ function buildTurboStep({
     workspaceName,
   ]);
   // --only: turbo.json's `dependsOn: ["^task"]` would otherwise fan this task
-  // out into every upstream dependency (@church/core, @church/db, ...) even
+  // out into every upstream dependency (@church/building-blocks, @church/db, ...) even
   // when workspaceNames + testTargets already account for the full affected
   // closure (classifyChanges walks DEPENDENTS itself). Without --only, that
   // fan-out runs the task in packages that don't have `args`' file paths and

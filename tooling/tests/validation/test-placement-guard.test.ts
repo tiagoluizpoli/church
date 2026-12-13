@@ -1,5 +1,14 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'bun:test';
-import { getTestPlacementFailures } from '../../validation/test-placement-guard';
+import {
+  checkTestMirror,
+  getTestPlacementFailures,
+  readTestMirrorBaseline,
+  TEST_MIRROR_BASELINE_PATH,
+  TEST_SUITE_FOLDERS,
+} from '../../validation/test-placement-guard';
 
 const failuresFor = (path: string, source = '') =>
   getTestPlacementFailures({ files: [{ path, source }] });
@@ -110,5 +119,146 @@ describe('test placement guard', () => {
     const source = "import { vi } from 'vitest'; import { a } from '../a';";
     expect(failuresFor('tooling/x.test.ts', source)).toEqual([]);
     expect(failuresFor('apps/server/seeds/x.ts', source)).toEqual([]);
+  });
+});
+
+const SOURCE = 'apps/server/src/application/managers/cycle-manager.ts';
+const MIRRORED =
+  'apps/server/tests/application/managers/cycle-manager.unit.test.ts';
+const MISPLACED = 'apps/server/tests/application/cycle-manager.unit.test.ts';
+const SUITE = 'apps/server/tests/http/schedules.http.test.ts';
+const STRAY = 'apps/server/tests/misc/everything.test.ts';
+
+const mirror = ({
+  paths,
+  baseline = [],
+  baseBaseline = baseline,
+  touched = [],
+}: {
+  paths: string[];
+  baseline?: string[];
+  baseBaseline?: string[] | null;
+  touched?: string[];
+}) =>
+  checkTestMirror({
+    paths: [SOURCE, ...paths],
+    baseline,
+    baseBaseline,
+    touched: new Set(touched),
+  });
+
+describe('tests mirror src', () => {
+  it('passes a test at its source file mirrored path, with or without a kind', () => {
+    expect(
+      mirror({
+        paths: [
+          MIRRORED,
+          'apps/server/tests/application/managers/cycle-manager.test.ts',
+        ],
+      }),
+    ).toEqual([]);
+  });
+
+  it('fails a test named after a source file away from its mirrored path', () => {
+    expect(mirror({ paths: [MISPLACED] })).toEqual([
+      `${MISPLACED}: named after ${SOURCE}; move it to apps/server/tests/application/managers/`,
+    ]);
+  });
+
+  it('passes any test in a suites folder, even one sharing a source name', () => {
+    expect(
+      mirror({
+        paths: [SUITE, 'apps/server/tests/http/cycle-manager.http.test.ts'],
+      }),
+    ).toEqual([]);
+  });
+
+  it('fails a test named after no source file outside a suites folder', () => {
+    expect(mirror({ paths: [STRAY] })).toEqual([
+      `${STRAY}: named after no source file; name it after one, or move it into a suites folder (${TEST_SUITE_FOLDERS.join(', ')})`,
+    ]);
+  });
+
+  it('passes an untouched baselined misplaced test', () => {
+    expect(
+      mirror({ paths: [MISPLACED, STRAY], baseline: [MISPLACED, STRAY] }),
+    ).toEqual([]);
+  });
+
+  it('fails a baselined test the branch touches until it is moved', () => {
+    expect(
+      mirror({
+        paths: [MISPLACED],
+        baseline: [MISPLACED],
+        touched: [MISPLACED],
+      }),
+    ).toEqual([
+      `${MISPLACED}: named after ${SOURCE}; move it to apps/server/tests/application/managers/, in a baselined file this branch touches, and drop it from ${TEST_MIRROR_BASELINE_PATH}`,
+    ]);
+  });
+
+  it('fails a baselined test renamed in place until it is moved and its entry removed', () => {
+    const renamed = 'apps/server/tests/application/cycle-manager.test.ts';
+    expect(
+      mirror({ paths: [renamed], baseline: [MISPLACED], touched: [renamed] }),
+    ).toEqual([
+      `${renamed}: named after ${SOURCE}; move it to apps/server/tests/application/managers/`,
+      `${TEST_MIRROR_BASELINE_PATH}: ${MISPLACED} is placed or gone; remove its entry`,
+    ]);
+  });
+
+  it('fails an entry whose test was moved to its mirror or deleted', () => {
+    expect(mirror({ paths: [MIRRORED], baseline: [MISPLACED, STRAY] })).toEqual(
+      [
+        `${TEST_MIRROR_BASELINE_PATH}: ${MISPLACED} is placed or gone; remove its entry`,
+        `${TEST_MIRROR_BASELINE_PATH}: ${STRAY} is placed or gone; remove its entry`,
+      ],
+    );
+  });
+
+  it('fails an entry added since the merge base', () => {
+    expect(
+      mirror({
+        paths: [MISPLACED, STRAY],
+        baseline: [MISPLACED, STRAY],
+        baseBaseline: [MISPLACED],
+      }),
+    ).toEqual([
+      `${TEST_MIRROR_BASELINE_PATH}: ${STRAY} was added; the baseline only shrinks`,
+    ]);
+  });
+
+  it('accepts the whole baseline when it is new at the merge base', () => {
+    expect(
+      mirror({ paths: [MISPLACED], baseline: [MISPLACED], baseBaseline: null }),
+    ).toEqual([]);
+  });
+});
+
+describe('test mirror baseline', () => {
+  const withRoot = (run: (root: string) => void) => {
+    const root = mkdtempSync(join(tmpdir(), 'test-mirror-baseline-'));
+    try {
+      run(root);
+    } finally {
+      rmSync(root, { recursive: true });
+    }
+  };
+
+  it('reads the baseline file', () => {
+    withRoot((root) => {
+      const file = join(root, TEST_MIRROR_BASELINE_PATH);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, JSON.stringify([MISPLACED]));
+      expect(readTestMirrorBaseline(root)).toEqual([MISPLACED]);
+    });
+  });
+
+  it('fails closed when the baseline file is missing', () => {
+    withRoot((root) => {
+      expect(() => readTestMirrorBaseline(root)).toThrow(
+        TEST_MIRROR_BASELINE_PATH,
+      );
+    });
   });
 });

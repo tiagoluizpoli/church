@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 /** An Assignment change on a Shift that has started; it is fixed from then on. */
 export class ShiftStartedError extends DomainError {

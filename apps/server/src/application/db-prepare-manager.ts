@@ -1,4 +1,4 @@
-import { NotFoundError } from '@church/core';
+import { NotFoundError } from '@church/building-blocks';
 import { compareCalendarDays, compareInstants, now, today } from '@church/time';
 import type { IParticipationReader } from '../domain/contracts/application/participation-reader';
 import type {

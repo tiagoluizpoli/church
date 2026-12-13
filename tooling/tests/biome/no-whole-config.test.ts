@@ -82,7 +82,7 @@ export type Named = { config: Config };
 `,
   // The rule scopes to apps/server/src only.
   'apps/web/src/features/x/keeps-field.ts': KEEPS_FIELD,
-  'packages/core/src/keeps-field.ts': KEEPS_FIELD,
+  'packages/building-blocks/src/keeps-field.ts': KEEPS_FIELD,
   'apps/server/tests/application/keeps-field.test.ts': KEEPS_FIELD,
 };
 

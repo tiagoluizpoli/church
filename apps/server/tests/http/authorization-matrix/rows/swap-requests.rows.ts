@@ -1,0 +1,210 @@
+import {
+  allowed,
+  defineRowGroup,
+  denied,
+} from '@/tests/http/authorization-matrix/matrix';
+import {
+  findSchedulingTargets,
+  type SchedulingTargets,
+} from '@/tests/http/authorization-matrix/scheduling-targets';
+
+const SWAP = '/api/v1/ministries/{ministryId}/swap-requests/{swapRequestId}';
+
+function params({ kidsId, swapRequestId }: SchedulingTargets) {
+  return { ministryId: kidsId, swapRequestId };
+}
+
+/**
+ * Kids' Swap requests: the leaders' side on Patrícia Cardoso's open one, and
+ * the Volunteer's raise and withdraw on Rafael's published Assignment.
+ */
+export const swapRequestsRows = defineRowGroup<SchedulingTargets>({
+  name: 'swap requests',
+  targets: findSchedulingTargets,
+  operations: [
+    {
+      method: 'GET',
+      route: '/api/v1/ministries/{ministryId}/swap-requests',
+      operationId: 'listMinistrySwapRequests',
+      target: "Kids' Swap requests",
+      request: ({ kidsId }) => ({ params: { ministryId: kidsId } }),
+      expected: {
+        signedOut: denied(401, 'UNAUTHORIZED'),
+        noChurch: denied(403, 'FORBIDDEN'),
+        churchOwner: allowed(200),
+        churchAdmin: allowed(200),
+        ministryAdmin: allowed(200),
+        leader: allowed(200),
+        member: denied(404, 'NOT_FOUND'),
+        volunteer: denied(404, 'NOT_FOUND'),
+        secondChurchAdmin: denied(404, 'NOT_FOUND'),
+        staleMembership: denied(403, 'FORBIDDEN'),
+      },
+    },
+    {
+      method: 'GET',
+      route: SWAP,
+      operationId: 'getMinistrySwapRequest',
+      target: "Patrícia Cardoso's open Swap request",
+      request: (targets) => ({ params: params(targets) }),
+      expected: {
+        signedOut: denied(401, 'UNAUTHORIZED'),
+        noChurch: denied(403, 'FORBIDDEN'),
+        churchOwner: allowed(200),
+        churchAdmin: allowed(200),
+        ministryAdmin: allowed(200),
+        leader: allowed(200),
+        member: denied(404, 'NOT_FOUND'),
+        volunteer: denied(404, 'NOT_FOUND'),
+        secondChurchAdmin: denied(404, 'NOT_FOUND'),
+        staleMembership: denied(403, 'FORBIDDEN'),
+      },
+    },
+    {
+      method: 'POST',
+      route: `${SWAP}/keep`,
+      operationId: 'keepSwapRequest',
+      target: "Patrícia Cardoso's open Swap request, kept",
+      request: (targets) => ({ params: params(targets), body: {} }),
+      expected: {
+        signedOut: denied(401, 'UNAUTHORIZED'),
+        noChurch: denied(403, 'FORBIDDEN'),
+        churchOwner: allowed(200),
+        churchAdmin: allowed(200),
+        ministryAdmin: allowed(200),
+        leader: allowed(200),
+        member: denied(404, 'NOT_FOUND'),
+        volunteer: denied(404, 'NOT_FOUND'),
+        secondChurchAdmin: denied(404, 'NOT_FOUND'),
+        staleMembership: denied(403, 'FORBIDDEN'),
+      },
+    },
+    {
+      method: 'POST',
+      route: `${SWAP}/cover`,
+      operationId: 'coverSwapRequest',
+      target: "Patrícia Cardoso's open Swap request, covered by Alice Viana",
+      request: (targets) => ({
+        params: params(targets),
+        body: { replacementVolunteerId: targets.aliceVolunteerId },
+      }),
+      expected: {
+        signedOut: denied(401, 'UNAUTHORIZED'),
+        noChurch: denied(403, 'FORBIDDEN'),
+        churchOwner: allowed(200),
+        churchAdmin: allowed(200),
+        ministryAdmin: allowed(200),
+        leader: allowed(200),
+        member: denied(404, 'NOT_FOUND'),
+        volunteer: denied(404, 'NOT_FOUND'),
+        secondChurchAdmin: denied(404, 'NOT_FOUND'),
+        staleMembership: denied(403, 'FORBIDDEN'),
+      },
+    },
+    {
+      method: 'POST',
+      route: `${SWAP}/undo`,
+      operationId: 'undoSwapRequest',
+      target: "Patrícia Cardoso's open Swap request, with no undo pending",
+      request: (targets) => ({
+        params: params(targets),
+        body: { undoKey: '5eed1650-0000-4000-8000-000000000002' },
+      }),
+      expected: {
+        signedOut: denied(401, 'UNAUTHORIZED'),
+        noChurch: denied(403, 'FORBIDDEN'),
+        churchOwner: denied(409, 'UNDO_WINDOW_CLOSED'),
+        churchAdmin: denied(409, 'UNDO_WINDOW_CLOSED'),
+        ministryAdmin: denied(409, 'UNDO_WINDOW_CLOSED'),
+        leader: denied(409, 'UNDO_WINDOW_CLOSED'),
+        member: denied(404, 'NOT_FOUND'),
+        volunteer: denied(404, 'NOT_FOUND'),
+        secondChurchAdmin: denied(404, 'NOT_FOUND'),
+        staleMembership: denied(403, 'FORBIDDEN'),
+      },
+    },
+    {
+      method: 'PUT',
+      route: `${SWAP}/mark`,
+      operationId: 'markSwapRequest',
+      target: "Patrícia Cardoso's open Swap request, marked as shared",
+      request: (targets) => ({
+        params: params(targets),
+        body: { shared: true },
+      }),
+      expected: {
+        signedOut: denied(401, 'UNAUTHORIZED'),
+        noChurch: denied(403, 'FORBIDDEN'),
+        churchOwner: allowed(204),
+        churchAdmin: allowed(204),
+        ministryAdmin: allowed(204),
+        leader: allowed(204),
+        member: denied(404, 'NOT_FOUND'),
+        volunteer: denied(404, 'NOT_FOUND'),
+        secondChurchAdmin: denied(404, 'NOT_FOUND'),
+        staleMembership: denied(403, 'FORBIDDEN'),
+      },
+    },
+    {
+      method: 'DELETE',
+      route: `${SWAP}/mark`,
+      operationId: 'unmarkSwapRequest',
+      target: "Patrícia Cardoso's open Swap request",
+      request: (targets) => ({ params: params(targets) }),
+      expected: {
+        signedOut: denied(401, 'UNAUTHORIZED'),
+        noChurch: denied(403, 'FORBIDDEN'),
+        churchOwner: allowed(204),
+        churchAdmin: allowed(204),
+        ministryAdmin: allowed(204),
+        leader: allowed(204),
+        member: denied(404, 'NOT_FOUND'),
+        volunteer: denied(404, 'NOT_FOUND'),
+        secondChurchAdmin: denied(404, 'NOT_FOUND'),
+        staleMembership: denied(403, 'FORBIDDEN'),
+      },
+    },
+    {
+      method: 'POST',
+      route: '/api/v1/volunteer/assignments/{assignmentId}/swap-requests',
+      operationId: 'raiseSwapRequest',
+      target: "Rafael's published Assignment",
+      request: ({ assignmentId }) => ({
+        params: { assignmentId },
+        body: { note: 'I will be travelling that weekend.' },
+      }),
+      expected: {
+        signedOut: denied(401, 'UNAUTHORIZED'),
+        noChurch: denied(403, 'FORBIDDEN'),
+        churchOwner: denied(404, 'NOT_FOUND'),
+        churchAdmin: denied(403, 'FORBIDDEN'),
+        ministryAdmin: denied(404, 'NOT_FOUND'),
+        leader: denied(404, 'NOT_FOUND'),
+        member: denied(403, 'FORBIDDEN'),
+        volunteer: allowed(201),
+        secondChurchAdmin: denied(403, 'FORBIDDEN'),
+        staleMembership: denied(403, 'FORBIDDEN'),
+      },
+    },
+    {
+      method: 'DELETE',
+      route:
+        '/api/v1/volunteer/assignments/{assignmentId}/swap-requests/current',
+      operationId: 'withdrawSwapRequest',
+      target: "Rafael's published Assignment, with no open Swap request",
+      request: ({ assignmentId }) => ({ params: { assignmentId } }),
+      expected: {
+        signedOut: denied(401, 'UNAUTHORIZED'),
+        noChurch: denied(403, 'FORBIDDEN'),
+        churchOwner: denied(404, 'NOT_FOUND'),
+        churchAdmin: denied(403, 'FORBIDDEN'),
+        ministryAdmin: denied(404, 'NOT_FOUND'),
+        leader: denied(404, 'NOT_FOUND'),
+        member: denied(403, 'FORBIDDEN'),
+        volunteer: denied(409, 'SWAP_REQUEST_NOT_OPEN'),
+        secondChurchAdmin: denied(403, 'FORBIDDEN'),
+        staleMembership: denied(403, 'FORBIDDEN'),
+      },
+    },
+  ],
+});

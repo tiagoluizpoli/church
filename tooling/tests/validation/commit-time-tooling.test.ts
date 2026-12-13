@@ -172,6 +172,8 @@ describe('lint scripts', () => {
       'bun run validate:list-order',
       'bun run validate:english-identifiers',
       'bun run validate:migration-rollback',
+      'bun run validate:no-migration',
+      'bun run validate:boundaries',
     ]);
   });
 

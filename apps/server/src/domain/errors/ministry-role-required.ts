@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 /** A volunteer-level Ministry Membership must keep at least one Role. */
 export class MinistryRoleRequiredError extends DomainError {

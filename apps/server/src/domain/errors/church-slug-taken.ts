@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 export class ChurchSlugTakenError extends DomainError {
   readonly code = 'CHURCH_SLUG_TAKEN' as const;

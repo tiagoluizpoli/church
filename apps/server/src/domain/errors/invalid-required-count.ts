@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 export class InvalidRequiredCountError extends DomainError {
   readonly code = 'INVALID_REQUIRED_COUNT' as const;

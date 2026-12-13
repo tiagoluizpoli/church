@@ -1,0 +1,93 @@
+import {
+  allowed,
+  defineRowGroup,
+  denied,
+} from '@/tests/http/authorization-matrix/matrix';
+import {
+  findSchedulingTargets,
+  type SchedulingTargets,
+} from '@/tests/http/authorization-matrix/scheduling-targets';
+
+/** The caller's notification inbox; Rafael's unread notification. */
+export const notificationsRows = defineRowGroup<SchedulingTargets>({
+  name: 'notifications',
+  targets: findSchedulingTargets,
+  operations: [
+    {
+      method: 'GET',
+      route: '/api/v1/notifications',
+      operationId: 'getNotifications',
+      target: "the caller's own inbox",
+      request: () => ({}),
+      expected: {
+        signedOut: denied(401, 'UNAUTHORIZED'),
+        noChurch: denied(403, 'FORBIDDEN'),
+        churchOwner: allowed(200),
+        churchAdmin: allowed(200),
+        ministryAdmin: allowed(200),
+        leader: allowed(200),
+        member: allowed(200),
+        volunteer: allowed(200),
+        secondChurchAdmin: allowed(200),
+        staleMembership: denied(403, 'FORBIDDEN'),
+      },
+    },
+    {
+      method: 'GET',
+      route: '/api/v1/notifications/ministries',
+      operationId: 'getNotificationMinistryOptions',
+      target: "the caller's own inbox",
+      request: () => ({}),
+      expected: {
+        signedOut: denied(401, 'UNAUTHORIZED'),
+        noChurch: denied(403, 'FORBIDDEN'),
+        churchOwner: allowed(200),
+        churchAdmin: allowed(200),
+        ministryAdmin: allowed(200),
+        leader: allowed(200),
+        member: allowed(200),
+        volunteer: allowed(200),
+        secondChurchAdmin: allowed(200),
+        staleMembership: denied(403, 'FORBIDDEN'),
+      },
+    },
+    {
+      method: 'PATCH',
+      route: '/api/v1/notifications/{notificationId}',
+      operationId: 'markNotificationRead',
+      target: "Rafael's unread notification",
+      request: ({ notificationId }) => ({ params: { notificationId } }),
+      expected: {
+        signedOut: denied(401, 'UNAUTHORIZED'),
+        noChurch: denied(403, 'FORBIDDEN'),
+        churchOwner: denied(404, 'NOT_FOUND'),
+        churchAdmin: denied(404, 'NOT_FOUND'),
+        ministryAdmin: denied(404, 'NOT_FOUND'),
+        leader: denied(404, 'NOT_FOUND'),
+        member: denied(404, 'NOT_FOUND'),
+        volunteer: allowed(200),
+        secondChurchAdmin: denied(404, 'NOT_FOUND'),
+        staleMembership: denied(403, 'FORBIDDEN'),
+      },
+    },
+    {
+      method: 'POST',
+      route: '/api/v1/notifications/read-all',
+      operationId: 'markAllNotificationsRead',
+      target: "the caller's own inbox",
+      request: () => ({}),
+      expected: {
+        signedOut: denied(401, 'UNAUTHORIZED'),
+        noChurch: denied(403, 'FORBIDDEN'),
+        churchOwner: allowed(201),
+        churchAdmin: allowed(201),
+        ministryAdmin: allowed(201),
+        leader: allowed(201),
+        member: allowed(201),
+        volunteer: allowed(201),
+        secondChurchAdmin: allowed(201),
+        staleMembership: denied(403, 'FORBIDDEN'),
+      },
+    },
+  ],
+});

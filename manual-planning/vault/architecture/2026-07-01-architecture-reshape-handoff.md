@@ -80,7 +80,7 @@ main/
 
 **Value Objects:** Full VO layer. Private constructor + static `create()` owns invariants. Branded IDs use type + namespace: `type ChurchId = string & { __brand: 'ChurchId' }` + `namespace ChurchId { export function from(raw: string): ChurchId }`. First VO target: `DateRange`.
 
-**packages/core:** Stays minimal — `Entity` base class, `DomainError` (gains `abstract readonly code: string`), `BrandedId` utility. All domain-specific types stay in `apps/server/src/domain/`.
+**packages/building-blocks:** Stays minimal — `Entity` base class, `DomainError` (gains `abstract readonly code: string`), `BrandedId` utility. All domain-specific types stay in `apps/server/src/domain/`.
 
 **Mappers:** Split. `infrastructure/mappers/` for DB↔domain. `api/dtos/` for domain↔HTTP response (co-located with Zod schemas).
 
@@ -91,8 +91,8 @@ main/
 **Import boundaries:** `eslint-plugin-boundaries` enforces the layer graph at lint time:
 - `api/` → `application/` only
 - `application/` → `domain/` + `infrastructure/` interfaces only
-- `domain/` → `packages/core` only
-- `infrastructure/` → `domain/` + `packages/db` + `packages/core` only
+- `domain/` → `packages/building-blocks` only
+- `infrastructure/` → `domain/` + `packages/db` + `packages/building-blocks` only
 - `main/` → anything (wiring layer)
 
 **UnitOfWork:** Managers own transactions. `IUnitOfWork` injected via tsyringe. Repos accept optional `tx` param.
@@ -186,7 +186,7 @@ manual-planning/2026-06-30-architecture-grill.md
 
 # Current server structure (what we're migrating FROM)
 apps/server/src/
-packages/core/src/
+packages/building-blocks/src/
 packages/env/src/server.ts
 biome.json
 lefthook.yml

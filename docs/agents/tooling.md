@@ -32,11 +32,14 @@ and task ordering.
 | Bun pin guard (`mise.toml` = `packageManager` = Dockerfile images) | `bun run validate:bun-version` |
 | Presentation-text guard (no hard-coded copy) | `bun run validate:presentation-text` (`-- <path>…` for files) |
 | Server types guard (no types in implementation files) | `bun run validate:server-types` (`-- <path>…` for files) |
-| List-order guard (list queries end in an `ORDER BY` whose last key is an id) | `bun run validate:list-order` (`-- <path>…` for files) |
+| List-order guard (list queries end in an `ORDER BY` whose last key is an id; no client-side `.sort()`/`.toSorted()`, shrinking baseline) | `bun run validate:list-order` (`-- <path>…` for files) |
+| Boundary guard (each file's Module from a checked-in map; no import across a Module boundary outside a shrink-only baseline) | `bun run validate:boundaries` |
 | Migration rollback guard (each migration after 0093 declares `-- rollback-compatible:` or `-- rollback-incompatible:`) | `bun run validate:migration-rollback` |
+| No-migration guard (`drizzle-kit generate` against the committed migrations writes nothing) | `bun run validate:no-migration` |
 | Web types guard (one type per file, shrinking baseline) | `bun run validate:web-types` |
 | English-identifiers guard (only translation values in Portuguese, shrinking baseline) | `bun run validate:english-identifiers` |
 | Generated API guard (CI-only: rewrites the tree) | `bun run validate:api-generated` |
+| OpenAPI-unchanged check (document generated at the merge base with `develop-modules` and at the branch must match, or each changed operation has an `api:` key added since that merge base to [the behaviour log](../modules-behaviour-changes.md); part of `validate:affected`, skipped in CI for PRs into other branches) | `bun run validate:openapi-unchanged` |
 | Journey-map integrity guard | `bun run validate:journey-map` |
 | E2E lane-list guard (no Playwright start) | `bun run validate:e2e-lanes` |
 | Constitution version guard (amendments bump version) | `bun run validate:constitution-version` |
@@ -314,6 +317,27 @@ live in the owning project's `tests/` directory at the path that mirrors
 in the same folder. `bun run lint` and every `validate:affected` run the
 guard (`bun run validate:test-placement`) and fail otherwise.
 
+### Tests mirror src
+
+The same guard checks where each `*.test.*` file under a project's `tests/`
+sits (Playwright `*.spec.ts` and `*.contract-spec.ts` files are not checked):
+
+- A test named after a source file (`<name>.<kind>.test.ts` or
+  `<name>.test.ts` for `<name>.ts`/`.tsx` under the same project's `src/`)
+  sits at that file's mirrored path: `src/a/b/x.ts` is tested by
+  `tests/a/b/x.unit.test.ts`.
+- Any other test is a suite and sits in a suites folder, the top folder under
+  `tests/`: `behavior`, `contract`, `e2e`, `http`, `integration`, `seeds`
+  (they test `apps/server/seeds/`, outside `src`) or `tenancy`. A test in a
+  suites folder is a suite whatever its name.
+- Tests misplaced when the rule turned on are listed in
+  `tooling/validation/test-mirror-baseline.json`, cleaned on touch as in
+  [ADR-0017](../adr/0017-web-type-placement-is-a-shrinking-baseline.md): a listed test
+  passes only while the branch leaves it untouched. Touching or renaming it
+  fails until it is moved to its mirrored path or a suites folder and its entry
+  removed. An entry for a placed or deleted test fails, and an entry added
+  since the merge base fails.
+
 ## Named parameters
 
 `bun run validate:named-parameters` (`tooling/validation/named-parameters-guard.ts`)
@@ -418,6 +442,117 @@ without a reason fails. The guard sees only chains,
 so a builder returned to the caller needs the comment or its callers'
 `.orderBy()`. Whether the keys before the id are the right sort, and filtering
 in SQL, stay with review.
+
+## Client-side sort guard
+
+The same `bun run validate:list-order` keeps ordering with the backend: a
+`.sort()` or `.toSorted()` call in `apps/web/src/` or
+`apps/server/src/application/` fails unless it carries the
+`// list-order: <reason>` opt-out, placed as for a select chain (on the sort's
+chain or what only passes its value on). Order the list in the server's query
+instead; the opt-out is for the rare sort the API cannot own.
+
+Today's sites sit in `tooling/validation/list-order-sort-baseline.json`, a
+count per file plus a `mode` ([#1647](https://github.com/tiagoluizpoli/church/issues/1647)).
+In every mode a sort in an unlisted file fails, a file above its count fails,
+an entry whose file now has fewer sorts (or none) fails until the count is
+lowered or the entry removed, and a count added or raised since the merge base
+fails: the baseline only shrinks. The mode decides what touching a listed file
+means:
+
+- `shrink-only` (now): a branch may touch a listed file and keep its sorts.
+  Moving a sort to the server changes the API, and the Modules reorganisation
+  steps keep the OpenAPI document byte-identical, so they are never forced to.
+- `clean-on-touch`: a branch that touches a listed file must remove its sorts
+  and its entry, as the web-types and english-identifiers baselines do
+  (ADR-0017).
+
+Step 5 of the Modules effort ([#1542](https://github.com/tiagoluizpoli/church/issues/1542))
+flips the mode to `clean-on-touch` as its last act; from then on every branch
+cleans the sorts it touches.
+
+## Boundary guard
+
+`bun run validate:boundaries` (`tooling/validation/boundary-guard.ts`) holds
+the Module dependency rules of ADR-0022 before any file moves (ADR-0024,
+[#1536](https://github.com/tiagoluizpoli/church/issues/1536)). `bun run lint`
+and every `validate:affected` run it.
+
+**The map**, `tooling/validation/boundary-map.json`, says which Module or
+zone owns each file:
+
+- `sources`: globs of the checked files: the server's, the web's and the
+  packages' `src/`. Every source file must match exactly one `entries` glob;
+  an unmapped file, or one two entries match, fails.
+- `entries`: glob → owner. Globs are `Bun.Glob` patterns (`**`, `*`,
+  `{a,b}`); `x{,.types}.ts` takes a file with its `.types.ts` sibling.
+- `owners`: owner → kind. The Modules are `core`, `scheduling` (paid) and the
+  Supporting Modules `notifications`, `email`, `file-storage` and
+  `document-rendering`; sign-in, user accounts and the church calendar
+  (Cycles, Events, EventTemplates) are Core. Each web feature,
+  `apps/web/src/features/<feature>`, is its own owner `web-<feature>`.
+- `kinds`: each kind's `mayImport` list, the rules themselves. An owner may
+  always import itself; `*` is anything.
+
+| Kind | May import | Owners |
+| --- | --- | --- |
+| `composition-root` | anything | server wiring (`main/`), entry scripts, barrels that re-export several Modules; web routes, `main.tsx` and the app shell (`web-root`) |
+| `database` | anything | the `@church/db` client and plumbing, which assemble every Module's tables |
+| `paid` | Core, Supporting, server shared, libraries, building blocks, database | `scheduling` |
+| `core` | Supporting, server shared, libraries, building blocks, database | `core` |
+| `supporting` | Supporting, server shared, libraries, building blocks, database | `notifications`, `email`, `file-storage`, `document-rendering` |
+| `server-shared` | server shared, libraries, building blocks, database | `server-shared`: generic server plumbing, below |
+| `library` | libraries, building blocks | `time`, `i18n`, `env`, `app-config`, `domain-rules` |
+| `building-blocks` | nothing: only relative files and `node:` built-ins, no npm or workspace package | `@church/building-blocks` |
+| `web-feature` | shared web code, libraries, building blocks | `web-<feature>`, one per web feature |
+| `web-shared` | shared web code, libraries, building blocks | `web-shared`: components, hooks, lib, shared, utils, the API client |
+
+So a paid Module never imports another, Core never imports a paid Module, a
+Supporting Module imports no Core, paid or wiring code, and no Module or
+library imports the wiring. On the web, no feature imports another, not even
+paid → Core, and shared web code imports no feature: features are put
+together only in routes and the app shell.
+
+**The server shared zone** (`server-shared`) holds generic server plumbing
+that every Module uses, so using it is not a tangle: the unit of work and
+transaction context (contracts and Drizzle implementations), the tracing
+contract and its OpenTelemetry implementation, the error-reporter and
+error-tunnel contracts, the `AnyDrizzleDb` type, the generic list cursor, the
+HTTP refusal and request helpers of `api/utils`, and the error-response DTOs
+with `ValidationRuleError`. Like a library it imports no Module; it may also
+import the database. A file belongs there only if it imports no Module: one
+that does stays in its Module, even when it looks generic (the Drizzle
+`helpers` read a Core table; the Sentry reporter and tunnel scrub with
+privacy, which stays Core with the security log). Moving a file into the zone
+is a map change only; the guard then names the baseline entries to remove.
+
+**Imports** are read with the TypeScript parser, with no bundler: `import`,
+`export … from`, `import()` and `import('…')` types, type-only ones included.
+A specifier resolves through relative paths, the importing project's
+`tsconfig.json` `paths` (`@/…`) and the `@church/*` packages' `exports`;
+anything else is external and ignored, except from a kind that imports nothing. A named import follows re-exports to
+the file that declares the name, so a barrel never hides a crossing and never
+causes one. A name imported from `@church/db` (or `@church/db/schema`) counts
+against the Module of the schema file that declares it, by its folder under
+`packages/db/src/schema/`.
+
+**The baseline**, `tooling/validation/boundary-baseline.json`, lists today's
+crossings, one entry per crossing: `crossings` maps the importing file to the
+files it imports across a boundary, or `@church/db#<table>` for a table. It is
+**shrink-only**:
+
+- a crossing it does not list fails;
+- an entry whose crossing is gone fails until it is removed;
+- an entry the merge base's baseline lacks fails: never add one, remove the
+  crossing instead;
+- touching a file with listed crossings forces nothing, so the reorganisation
+  steps can edit files whose tangles a later step removes.
+
+Each step of the Modules effort removes the entries its spec names; step 5
+empties the baseline and switches the guard to plain path rules. A new file
+needs its map entry; a wrong entry is fixed when found. The web's crossings
+([#1645](https://github.com/tiagoluizpoli/church/issues/1645)) share the
+same baseline.
 
 ## Presentation text
 
@@ -625,7 +760,7 @@ completion gate is still what catches timezone-dependent failures:
 bunx turbo -F @church/server test:unit --only -- tests/api/auth/active-church-pre-validation.test.ts
 ```
 
-`-F` takes the package name (`@church/server`, `@church/web`, `@church/core`, …); the task is
+`-F` takes the package name (`@church/server`, `@church/web`, `@church/building-blocks`, …); the task is
 `test:unit` for unit and component tests or `test:integration` for
 integration tests; the path is relative to that workspace. Integration tasks
 need this worktree's databases (`bun run worktree:bootstrap`). Story E2E keeps
@@ -1484,6 +1619,10 @@ a rule is added; a new mechanical rule lands with its check or an issue.
 | Server implementation files declare no `interface`/`type`; each lives in its contract | Backend | Mechanical | Validation guard | Report-only: `bun run validate:server-types` ([#1180](https://github.com/tiagoluizpoli/church/issues/1180)); fails in `lint` after [#1191](https://github.com/tiagoluizpoli/church/issues/1191) |
 | Every list query ends in a total `ORDER BY`; a read whose order is unused says why | Backend | Mechanical | Validation guard | Enforced: `bun run validate:list-order`, part of `lint` and `validate:affected` ([#1231](https://github.com/tiagoluizpoli/church/issues/1231)), including that the last key is an `id` column ([#1271](https://github.com/tiagoluizpoli/church/issues/1271)); whether a `// list-order:` reason holds, such as the unique key it names, stays with review |
 | Each new migration declares `-- rollback-compatible: <why>` or `-- rollback-incompatible: <why>` | Backend | Mechanical | Validation guard | Enforced: `bun run validate:migration-rollback`, part of `lint` and `validate:affected` ([#1532](https://github.com/tiagoluizpoli/church/issues/1532)), for migrations after 0093; whether a compatibility claim holds stays with review |
+| The schema generates no migration beyond the committed ones | Backend, spec [#1536](https://github.com/tiagoluizpoli/church/issues/1536) | Mechanical | Validation guard | Enforced: `bun run validate:no-migration`, part of `lint` and `validate:affected` ([#1643](https://github.com/tiagoluizpoli/church/issues/1643)) |
+| Modules depend one way: paid ↛ paid, paid → Core → Supporting; only the composition root sees every Module | ADR-0022, ADR-0024 | Mechanical | Validation guard | Enforced: `bun run validate:boundaries`, part of `lint` and `validate:affected` ([#1644](https://github.com/tiagoluizpoli/church/issues/1644)), against the file-to-Module map; today's crossings sit in its shrink-only baseline until the reorganisation steps remove them |
+| Supporting Modules import no app or church code | ADR-0022 | Mechanical | Validation guard | Enforced: `bun run validate:boundaries` (the `supporting` kind), with the shrink-only baseline |
+| `@church/building-blocks` imports nothing; libraries import no Module | Constitution, spec [#1536](https://github.com/tiagoluizpoli/church/issues/1536) | Mechanical | Validation guard | Enforced: `bun run validate:boundaries` (the `building-blocks` and `library` kinds) |
 | List filters, search and counts are applied in SQL, not in memory | Backend | Judgement | — | Review: an in-memory filter has many shapes |
 | Server classes are built in `main/di/` and injected, never `new`-ed inside another class | Backend | Mechanical | Validation guard | Follow-up [#1129](https://github.com/tiagoluizpoli/church/issues/1129) |
 | Web interfaces get their own file when large or several | Frontend | Judgement | — | Review: "large" and whether a split makes sense are judgements |

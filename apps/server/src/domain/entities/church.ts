@@ -1,4 +1,8 @@
-import { type BrandedId, Entity, type LooseProps } from '@church/core';
+import {
+  type BrandedId,
+  Entity,
+  type LooseProps,
+} from '@church/building-blocks';
 import type { ChurchId } from '../branded-ids';
 export type ChurchSlug = BrandedId<'ChurchSlug'>;
 

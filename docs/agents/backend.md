@@ -114,6 +114,12 @@ Never write or edit a generated migration's SQL by hand. The one sanctioned
 addition is the `-- rollback-compatible:` or `-- rollback-incompatible:` line
 below, added when the file is created.
 
+Tables live in one folder per Module under `packages/db/src/schema/`: `core/`,
+`scheduling/`, and one per Supporting Module that owns tables
+(`notifications/`, `email/`). Each file holds one Module's tables, because the
+boundary guard maps a table to its Module by file path. `schema/index.ts`
+re-exports every file, so `@church/db` imports never name the folder.
+
 A hand edit is a last resort, for SQL drizzle cannot produce or run. Before
 making one, exhaust the drizzle path: split the change across releases, reorder
 the schema change, or make it a custom migration. If none works, stop and ask
@@ -149,6 +155,12 @@ part of `lint` and `validate:affected`) fails a migration after 0093 that
 declares neither, both, or one without a reason. Migrations 0000 to 0093 were
 applied before the guard and are never checked; never raise that bound, and
 never add a marker to an applied migration.
+
+`bun run validate:no-migration` (`tooling/validation/no-migration-guard.ts`,
+part of `lint` and `validate:affected`) runs `drizzle-kit generate` with the
+package's config into a scratch copy of the committed migration history and
+fails if it would write anything. A change to tables commits its generated
+migration in the same change, so the check stays clean.
 
 ## Deployment preflight: migration 0028
 

@@ -1,4 +1,4 @@
-import { NotFoundError } from '@church/core';
+import { NotFoundError } from '@church/building-blocks';
 import { compareCalendarDays, now, today } from '@church/time';
 import { CycleId, MinistryId } from '../domain/branded-ids';
 import type {

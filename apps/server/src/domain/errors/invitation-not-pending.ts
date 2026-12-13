@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 /** An in-scope offer already accepted, declined or revoked, or whose Church parent is: never revived. */
 export class InvitationNotPendingError extends DomainError {

@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 /** A Ministry is never granted to someone who is not a member of its Church (#1576). */
 export class MinistryGrantWithoutChurchMembershipError extends DomainError {

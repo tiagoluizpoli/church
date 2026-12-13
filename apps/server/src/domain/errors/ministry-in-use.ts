@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 import type { CycleArchiveBlocker } from '../archive-blockers';
 
 interface MinistryInUseErrorInput {

@@ -133,13 +133,13 @@ export interface Constructable { new (a: Input, b: Input): Input }
   it('checks a callback passed to our own helper imported from a workspace package', () => {
     const files = [
       {
-        path: 'packages/core/src/each-pair.ts',
+        path: 'packages/building-blocks/src/each-pair.ts',
         source: `export function eachPair(handler: (...pair: string[]) => void) { handler('a', 'b'); }
 `,
       },
       {
         path: PATH,
-        source: `import { eachPair } from '@church/core/each-pair';
+        source: `import { eachPair } from '@church/building-blocks/each-pair';
 eachPair((a, b) => [a, b]);
 `,
       },

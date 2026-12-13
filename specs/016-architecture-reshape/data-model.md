@@ -6,12 +6,12 @@ No new database schema changes. This file documents the key TypeScript interface
 
 ---
 
-## Core Abstractions (packages/core)
+## Core Abstractions (packages/building-blocks)
 
 ### DomainError — updated
 
 ```typescript
-// packages/core/src/domain-error.ts
+// packages/building-blocks/src/domain-error.ts
 export abstract class DomainError extends Error {
   abstract readonly code: string;  // NEW — required in every subclass
   constructor(message: string) {
@@ -27,7 +27,7 @@ All existing `DomainError` subclasses in `apps/server/src/domain/errors/` and `d
 ### BrandedId — unchanged
 
 ```typescript
-// packages/core/src/branded-id.ts (stays as-is)
+// packages/building-blocks/src/branded-id.ts (stays as-is)
 declare const __brand: unique symbol;
 export type BrandedId<Brand extends string> = string & {
   readonly [__brand]: Brand;
@@ -42,7 +42,7 @@ export type BrandedId<Brand extends string> = string & {
 
 ```typescript
 // domain/branded-ids/event-id.ts
-import type { BrandedId } from '@church/core';
+import type { BrandedId } from '@church/building-blocks';
 
 export type EventId = BrandedId<'EventId'>;
 export namespace EventId {
@@ -58,7 +58,7 @@ Same pattern for: `ChurchId`, `MinistryId`, `VolunteerId`, `AssignmentId`, `Time
 
 ```typescript
 // domain/value-objects/date-range.ts (first VO target)
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 class InvalidDateRangeError extends DomainError {
   readonly code = 'INVALID_DATE_RANGE' as const;

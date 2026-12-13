@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 /** A newly granted Role is missing, archived, or belongs to another Ministry or Church. */
 export class InvalidMinistryRoleError extends DomainError {

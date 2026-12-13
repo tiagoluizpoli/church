@@ -83,6 +83,24 @@ const MIGRATION_ROLLBACK_STEP = {
   label: 'migration-rollback',
 };
 
+const NO_MIGRATION_STEP = {
+  args: ['run', 'validate:no-migration'],
+  command: 'bun',
+  label: 'no-migration',
+};
+
+const BOUNDARIES_STEP = {
+  args: ['run', 'validate:boundaries'],
+  command: 'bun',
+  label: 'boundaries',
+};
+
+const OPENAPI_UNCHANGED_STEP = {
+  args: ['run', 'validate:openapi-unchanged'],
+  command: 'bun',
+  label: 'openapi-unchanged',
+};
+
 const TOOLING_TYPECHECK_STEP = {
   args: ['run', 'typecheck:tooling'],
   command: 'bun',
@@ -121,6 +139,9 @@ describe('buildValidationSteps', () => {
       LIST_ORDER_STEP,
       ENGLISH_IDENTIFIERS_STEP,
       MIGRATION_ROLLBACK_STEP,
+      NO_MIGRATION_STEP,
+      BOUNDARIES_STEP,
+      OPENAPI_UNCHANGED_STEP,
     ]);
     expect(steps.checkedLabels).toContain('test-placement');
     expect(steps.checkedLabels).toContain('i18n-parity');
@@ -135,6 +156,8 @@ describe('buildValidationSteps', () => {
     expect(steps.checkedLabels).toContain('list-order');
     expect(steps.checkedLabels).toContain('english-identifiers');
     expect(steps.checkedLabels).toContain('migration-rollback');
+    expect(steps.checkedLabels).toContain('no-migration');
+    expect(steps.checkedLabels).toContain('openapi-unchanged');
     expect(steps.integrationLane).toEqual([]);
     expect(steps.unitLane).toEqual([]);
     expect(steps.e2eSteps).toEqual([]);
@@ -156,7 +179,7 @@ describe('buildValidationSteps', () => {
   it('does not typecheck the tooling when no tooling file changed', () => {
     const steps = buildValidationSteps({
       onlyE2e: false,
-      plan: makePlan({ workspaceNames: ['@church/core'] }),
+      plan: makePlan({ workspaceNames: ['@church/building-blocks'] }),
       skipE2e: false,
     });
 
@@ -182,7 +205,7 @@ describe('buildValidationSteps', () => {
       onlyE2e: false,
       plan: makePlan({
         lintPaths: [LINT_PATH, 'does/not/exist.ts'],
-        workspaceNames: ['@church/web', '@church/core'],
+        workspaceNames: ['@church/web', '@church/building-blocks'],
       }),
       skipE2e: false,
     });
@@ -206,6 +229,9 @@ describe('buildValidationSteps', () => {
       LIST_ORDER_STEP,
       ENGLISH_IDENTIFIERS_STEP,
       MIGRATION_ROLLBACK_STEP,
+      NO_MIGRATION_STEP,
+      BOUNDARIES_STEP,
+      OPENAPI_UNCHANGED_STEP,
       {
         args: [
           'turbo',
@@ -214,7 +240,7 @@ describe('buildValidationSteps', () => {
           '--filter',
           '@church/web',
           '--filter',
-          '@church/core',
+          '@church/building-blocks',
         ],
         command: 'bunx',
         label: 'typecheck',

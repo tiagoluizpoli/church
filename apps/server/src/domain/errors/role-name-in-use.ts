@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 /** Another active Role of the Ministry already has this name, ignoring case. */
 export class RoleNameInUseError extends DomainError {

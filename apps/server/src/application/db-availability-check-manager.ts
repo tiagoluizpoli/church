@@ -1,4 +1,4 @@
-import { NotFoundError } from '@church/core';
+import { NotFoundError } from '@church/building-blocks';
 import { answerStatus } from '@church/domain-rules/answer-status';
 import {
   addMilliseconds,

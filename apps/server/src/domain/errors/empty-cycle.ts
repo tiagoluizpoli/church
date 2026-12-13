@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 /** Send refuses a Draft Cycle that has no Event to hand off. */
 export class EmptyCycleError extends DomainError {

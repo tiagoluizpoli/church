@@ -13,8 +13,8 @@ const SCRIPT_PATH = resolve(import.meta.dir, '../../validation/affected.ts');
 
 const EVERY_WORKSPACE = [
   '@church/auth',
+  '@church/building-blocks',
   '@church/config',
-  '@church/core',
   '@church/db',
   '@church/env',
   '@church/server',

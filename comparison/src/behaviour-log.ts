@@ -32,7 +32,14 @@ export interface JourneyKey {
   text: string;
 }
 
-export type LogKey = RouteKey | MoveKey | PresenceKey | JourneyKey;
+/** An explained API change (`api:<operationId>`), ignored for screen/journey matching. */
+export interface ApiKey {
+  kind: 'api';
+  operationId: string;
+  text: string;
+}
+
+export type LogKey = RouteKey | MoveKey | PresenceKey | JourneyKey | ApiKey;
 
 export interface LogEntry {
   change: string;
@@ -45,6 +52,7 @@ const ROUTE_KEY = /^route:(.+) · persona:(.+) · viewport:(.+)$/;
 const MOVE_KEY = /^move:(\/\S*) → (\/\S*)$/;
 const PRESENCE_KEY = /^(new|removed):(\/\S*)$/;
 const JOURNEY_KEY = /^journey:(\S+)$/;
+const API_KEY = /^api:(\S+)$/;
 
 function parseKey(text: string): LogKey {
   const route = ROUTE_KEY.exec(text);
@@ -77,6 +85,10 @@ function parseKey(text: string): LogKey {
   const journey = JOURNEY_KEY.exec(text);
   if (journey) {
     return { kind: 'journey', id: journey[1] as string, text };
+  }
+  const api = API_KEY.exec(text);
+  if (api) {
+    return { kind: 'api', operationId: api[1] as string, text };
   }
   throw new Error(`behaviour log: unreadable key \`${text}\``);
 }

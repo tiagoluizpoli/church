@@ -68,6 +68,22 @@ describe('parseBehaviourLog', () => {
     ]);
   });
 
+  test('reads api:<operationId> keys', () => {
+    const [entry] = parseBehaviourLog(
+      logWith([
+        '| API response renamed | #1653 | owner decided ([spec](https://x.test)) | `api:listMinistries` |',
+      ]),
+    );
+
+    expect(entry?.keys).toEqual([
+      {
+        kind: 'api',
+        operationId: 'listMinistries',
+        text: 'api:listMinistries',
+      },
+    ]);
+  });
+
   test('an empty log has no entries', () => {
     expect(parseBehaviourLog(logWith([]))).toEqual([]);
   });
@@ -78,6 +94,14 @@ describe('parseBehaviourLog', () => {
         logWith(['| x | #1 | no other way | `route:/app · viewport:phone` |']),
       ),
     ).toThrow('`route:/app · viewport:phone`');
+    expect(() =>
+      parseBehaviourLog(
+        logWith(['| x | #1 | no other way | `unknown:listMinistries` |']),
+      ),
+    ).toThrow('behaviour log: unreadable key `unknown:listMinistries`');
+    expect(() =>
+      parseBehaviourLog(logWith(['| x | #1 | no other way | `api:` |'])),
+    ).toThrow('behaviour log: unreadable key `api:`');
   });
 });
 
@@ -196,6 +220,32 @@ describe('explain, journeys', () => {
         persona: '*',
         viewport: 'desktop',
       }),
+    ).toBeUndefined();
+  });
+
+  test('an api key is ignored when matching differences', () => {
+    const apiLog = parseBehaviourLog(
+      logWith([
+        '| API payload changed | #1653 | owner decided ([ok](https://x)) | `api:listMinistries` |',
+      ]),
+    );
+
+    expect(
+      explain(apiLog, {
+        kind: 'screen',
+        route: '/app/ministries',
+        persona: 'church-owner',
+        viewport: 'desktop',
+      }),
+    ).toBeUndefined();
+    expect(
+      explain(apiLog, { kind: 'new', route: '/app/ministries' }),
+    ).toBeUndefined();
+    expect(
+      explain(apiLog, { kind: 'removed', route: '/app/ministries' }),
+    ).toBeUndefined();
+    expect(
+      explain(apiLog, { kind: 'journey', id: 'browse-ministries.open' }),
     ).toBeUndefined();
   });
 });

@@ -1,7 +1,7 @@
+import type { ObjectStorage } from '@lunalabs/file-storage';
 import type { ChurchId } from '../../branded-ids';
 import type { ChurchIdentitySnapshot } from '../../church-identity-snapshot';
 import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
-import type { ObjectStorage } from '@/domain/contracts/infrastructure/object-storage';
 import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
 
 export interface SnapshotChurchIdentityInput {

@@ -1,3 +1,4 @@
+import type { ObjectStorage } from '@lunalabs/file-storage';
 import type {
   DbPublicChurchProfileManagerDependencies,
   GetPublicChurchProfileInput,
@@ -7,7 +8,6 @@ import type {
 } from '../domain/contracts/application/public-church-profile-manager';
 import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
 import type { ChurchProgrammeRepository } from '../domain/contracts/infrastructure/church-programme.repository';
-import type { ObjectStorage } from '../domain/contracts/infrastructure/object-storage';
 import { churchLogoUrl } from './church-logo-url';
 
 /** The sign-in-free Public Church Profile, resolved by live or old slug. */

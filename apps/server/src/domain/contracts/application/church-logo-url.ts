@@ -1,4 +1,4 @@
-import type { ObjectStorage } from '@/domain/contracts/infrastructure/object-storage';
+import type { ObjectStorage } from '@lunalabs/file-storage';
 
 export interface ChurchLogoUrlInput {
   objectStorage: Pick<ObjectStorage, 'publicUrl'>;

@@ -2,7 +2,7 @@ import type {
   ObjectKeyInput,
   ObjectStorage,
   PutObjectInput,
-} from '@/domain/contracts/infrastructure/object-storage';
+} from '@lunalabs/file-storage';
 
 /** The object-storage fake HTTP tests inject; `objects` is what was stored. */
 export class InMemoryObjectStorage implements ObjectStorage {

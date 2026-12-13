@@ -4,7 +4,7 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { s3Bucket } from '@/infrastructure/storage/s3-bucket-admin';
+import { s3Bucket } from '@/s3-bucket-admin';
 
 const BUCKET = 'church-test';
 

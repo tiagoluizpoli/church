@@ -1,3 +1,4 @@
+import type { ObjectStorage } from '@lunalabs/file-storage';
 import type { ChurchAccessLevel } from '../../authority/types';
 import type { ChurchId, UserId } from '../../branded-ids';
 import type { ActiveChurchResolution } from './active-church-resolver';
@@ -8,7 +9,6 @@ import type {
   ChurchMembershipComparison,
   ChurchMembershipRepository,
 } from '@/domain/contracts/infrastructure/church-membership.repository';
-import type { ObjectStorage } from '@/domain/contracts/infrastructure/object-storage';
 
 /** An application surface the caller may reach once that Church is Active — mirrors the nav-visibility signal `useCallerRoles` derives client-side, computed here per candidate Church instead of only the current one. */
 export const APPLICATION_AREA_OPTIONS = ['dashboard', 'scheduling'] as const;

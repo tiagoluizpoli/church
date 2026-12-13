@@ -1,3 +1,4 @@
+import type { ObjectStorage } from '@lunalabs/file-storage';
 import type {
   MainAddressArea,
   PublicChurchAddress,
@@ -7,7 +8,6 @@ import type { RegularActivity } from '../../entities/regular-activity';
 import type { ChurchSocialLink } from '../../social-link';
 import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
 import type { ChurchProgrammeRepository } from '@/domain/contracts/infrastructure/church-programme.repository';
-import type { ObjectStorage } from '@/domain/contracts/infrastructure/object-storage';
 
 export interface GetPublicChurchProfileInput {
   /** A live or old Church Slug, as the visitor typed it. */

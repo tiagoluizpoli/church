@@ -225,6 +225,7 @@ describe('no-docker unit tests picked by import graph', () => {
         '@church/server',
         '@church/web',
         '@lunalabs/building-blocks',
+        '@lunalabs/file-storage',
         '@lunalabs/time',
       ]),
     ]);

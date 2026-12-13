@@ -1,5 +1,6 @@
 import type { AppConfig } from '@church/app-config';
 import type { db } from '@church/db';
+import type { ObjectStorage } from '@lunalabs/file-storage';
 import type {
   IActiveChurchResolver,
   IActiveChurchSelectionManager,
@@ -68,7 +69,6 @@ import type {
   MinistryParticipationRepository,
   MinistryRepository,
   NotificationRepository,
-  ObjectStorage,
   OutboxRepository,
   PeopleListRepository,
   PlanningEventRepository,

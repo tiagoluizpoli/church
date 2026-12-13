@@ -1,3 +1,4 @@
+import type { ObjectStorage } from '@lunalabs/file-storage';
 import { formatChurchLocality } from '../domain/church-locality';
 import type {
   ActiveChurchResolution,
@@ -16,7 +17,6 @@ import type {
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
 import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
 import type { ChurchMembershipRepository } from '../domain/contracts/infrastructure/church-membership.repository';
-import type { ObjectStorage } from '../domain/contracts/infrastructure/object-storage';
 import { churchLogoUrl } from './church-logo-url';
 
 function toSelectionOption({

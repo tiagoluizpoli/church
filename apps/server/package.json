@@ -31,6 +31,7 @@
     "@church/domain-rules": "workspace:*",
     "@church/auth": "workspace:*",
     "@lunalabs/building-blocks": "workspace:*",
+    "@lunalabs/file-storage": "workspace:*",
     "@church/db": "workspace:*",
     "@church/env": "workspace:*",
     "@church/i18n": "workspace:*",

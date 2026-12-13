@@ -12,7 +12,7 @@ import type {
   ObjectStorage,
   PutObjectInput,
   S3ObjectStorageConfig,
-} from '../../domain/contracts/infrastructure/object-storage';
+} from './object-storage';
 import { s3Client } from './s3-client';
 
 /** `ObjectStorage` on any S3-compatible host (RustFS), path-style addressed. */

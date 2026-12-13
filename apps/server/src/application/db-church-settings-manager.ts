@@ -1,5 +1,6 @@
 import { churchSlugRefusal } from '@church/domain-rules/church-slug';
 import { NotFoundError } from '@lunalabs/building-blocks';
+import type { ObjectStorage } from '@lunalabs/file-storage';
 import type { ChurchAddressUsage } from '../domain/church-address';
 import { isChurchLogoKey } from '../domain/church-logo';
 import type { ChurchSlugAvailability } from '../domain/church-settings';
@@ -16,7 +17,6 @@ import type {
   UploadChurchLogoInput,
 } from '../domain/contracts/application/church-settings-manager';
 import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
-import type { ObjectStorage } from '../domain/contracts/infrastructure/object-storage';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import { LogoKeyInvalidError } from '../domain/errors/church-logo';
 import { ChurchSettingsTakenError } from '../domain/errors/church-settings-taken';

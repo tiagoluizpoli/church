@@ -44,6 +44,7 @@
         "@fastify/swagger": "^9.7.0",
         "@fastify/swagger-ui": "^6.0.0",
         "@lunalabs/building-blocks": "workspace:*",
+        "@lunalabs/file-storage": "workspace:*",
         "@lunalabs/time": "workspace:*",
         "@opentelemetry/api": "^1.10.0",
         "@opentelemetry/exporter-trace-otlp-http": "^0.302.0",
@@ -152,6 +153,18 @@
     "libs/building-blocks": {
       "name": "@lunalabs/building-blocks",
       "version": "1.0.0",
+      "devDependencies": {
+        "@types/bun": "catalog:",
+        "typescript": "^5",
+        "vitest": "catalog:",
+      },
+    },
+    "libs/file-storage": {
+      "name": "@lunalabs/file-storage",
+      "version": "1.0.0",
+      "dependencies": {
+        "@aws-sdk/client-s3": "^3.1175.0",
+      },
       "devDependencies": {
         "@types/bun": "catalog:",
         "typescript": "^5",
@@ -887,6 +900,8 @@
     "@lukeed/ms": ["@lukeed/ms@2.0.2", "", {}, "sha512-9I2Zn6+NJLfaGoz9jN3lpwDgAYvfGeNYdbAIjJOqzs4Tpc+VU3Jqq4IofSUBKajiDS8k9fZIg18/z13mpk1bsA=="],
 
     "@lunalabs/building-blocks": ["@lunalabs/building-blocks@workspace:libs/building-blocks"],
+
+    "@lunalabs/file-storage": ["@lunalabs/file-storage@workspace:libs/file-storage"],
 
     "@lunalabs/time": ["@lunalabs/time@workspace:libs/time"],
 

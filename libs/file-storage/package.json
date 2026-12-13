@@ -1,0 +1,26 @@
+{
+  "name": "@lunalabs/file-storage",
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test:unit": "vitest run --project unit",
+    "test:unit:related": "bun ../../tooling/validation/vitest-related.ts --project unit",
+    "test:integration": "CHURCH_EXEC_PURPOSE=integration bun ../../tooling/diagnostics/run-managed.ts test:integration --step @lunalabs/file-storage -- varlock run --path . -- bun vitest run --project integration",
+    "test": "bun run test:unit && bun run test:integration"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1175.0"
+  },
+  "devDependencies": {
+    "@types/bun": "catalog:",
+    "typescript": "^5",
+    "vitest": "catalog:"
+  }
+}

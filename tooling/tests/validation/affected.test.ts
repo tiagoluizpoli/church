@@ -73,6 +73,34 @@ describe('classifyChanges', () => {
     expect(plan.testLayers).toEqual(['test:unit', 'test:integration']);
   });
 
+  it('runs both test layers of the file-storage package and its server dependent', () => {
+    const plan = classifyChanges({
+      changedPaths: ['libs/file-storage/src/s3-object-storage.ts'],
+    });
+
+    expect(plan.workspaceNames).toEqual([
+      '@church/server',
+      '@lunalabs/file-storage',
+    ]);
+    expect(plan.testLayers).toEqual(['test:unit', 'test:integration']);
+  });
+
+  it('targets a changed file-storage contract suite at its integration layer', () => {
+    const plan = classifyChanges({
+      changedPaths: [
+        'libs/file-storage/tests/s3-object-storage.integration.test.ts',
+      ],
+    });
+
+    expect(plan.testTargets).toEqual([
+      {
+        testLayer: 'test:integration',
+        testPath: 'tests/s3-object-storage.integration.test.ts',
+        workspaceName: '@lunalabs/file-storage',
+      },
+    ]);
+  });
+
   it('selects transitive dependents of the time seam', () => {
     const plan = classifyChanges({
       changedPaths: ['libs/time/src/conversion.ts'],

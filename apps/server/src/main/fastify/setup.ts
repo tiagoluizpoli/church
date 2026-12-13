@@ -1,5 +1,5 @@
 import { allowedOrigins, DESKTOP_ORIGIN } from '@church/auth/allowed-origins';
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 import { env } from '@church/env/server';
 import { m } from '@church/i18n/messages';
 import fastifyCors from '@fastify/cors';

@@ -1,4 +1,4 @@
-import { NotFoundError } from '@church/core';
+import { NotFoundError } from '@church/building-blocks';
 import { churchSlugRefusal } from '@church/domain-rules/church-slug';
 import type { ChurchAddressUsage } from '../domain/church-address';
 import { isChurchLogoKey } from '../domain/church-logo';

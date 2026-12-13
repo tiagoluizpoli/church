@@ -179,7 +179,7 @@ export const WORKSPACES: Workspace[] = [
   { name: '@church/server', path: 'apps/server/' },
   { name: '@church/web', path: 'apps/web/' },
   { name: '@church/auth', path: 'packages/auth/' },
-  { name: '@church/core', path: 'packages/core/' },
+  { name: '@church/building-blocks', path: 'packages/building-blocks/' },
   { name: '@church/db', path: 'packages/db/' },
   { name: '@church/env', path: 'packages/env/' },
   { name: '@church/config', path: 'packages/config/' },
@@ -190,14 +190,14 @@ const DEPENDENTS: Record<string, string[]> = {
   '@church/auth': ['@church/server'],
   '@church/config': [
     '@church/auth',
-    '@church/core',
+    '@church/building-blocks',
     '@church/db',
     '@church/env',
     '@church/time',
     '@church/server',
     '@church/web',
   ],
-  '@church/core': ['@church/server'],
+  '@church/building-blocks': ['@church/server'],
   '@church/time': [
     '@church/auth',
     '@church/db',
@@ -664,7 +664,10 @@ function pushTestLayerSelectionReasons({
 function getTestLayersForWorkspace({
   workspaceName,
 }: GetTestLayersForWorkspaceInput): TestLayer[] {
-  if (workspaceName === '@church/core' || workspaceName === '@church/web') {
+  if (
+    workspaceName === '@church/building-blocks' ||
+    workspaceName === '@church/web'
+  ) {
     return ['test:unit'];
   }
 
@@ -737,7 +740,7 @@ function getTestLayer({
       : 'test:unit';
   }
 
-  if (workspaceName === '@church/core') return 'test:unit';
+  if (workspaceName === '@church/building-blocks') return 'test:unit';
   if (workspaceName === '@church/auth' || workspaceName === '@church/db') {
     return 'test:integration';
   }

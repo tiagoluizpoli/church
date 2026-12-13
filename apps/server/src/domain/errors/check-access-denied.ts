@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 export class CheckAccessDeniedError extends DomainError {
   readonly code = 'CHECK_ACCESS_DENIED';

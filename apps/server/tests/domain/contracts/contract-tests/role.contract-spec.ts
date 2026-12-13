@@ -1,4 +1,4 @@
-import { NotFoundError } from '@church/core';
+import { NotFoundError } from '@church/building-blocks';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ChurchId, MinistryId, RoleId } from '@/domain/branded-ids';
 import type { RoleRepository } from '@/domain/contracts/infrastructure/role.repository';

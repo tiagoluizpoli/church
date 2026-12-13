@@ -39,7 +39,7 @@ Per-user/per-viewer timezone display is removed. There is one timezone in, one o
 
 ### The `@church/time` seam and its enforcement
 
-One seam for all date/time logic: a new package, **`@church/time`** — not `packages/core` (which is zero-dependency by design) and not one seam per app. The reason it must be its own package: the enforcing lint rule is written against the *import path* ("no `date-fns`/`date-fns-tz` outside `packages/time/**`"), which needs no allowlist only if the seam has a dedicated, unambiguous path.
+One seam for all date/time logic: a new package, **`@church/time`** — not `packages/building-blocks` (which is zero-dependency by design) and not one seam per app. The reason it must be its own package: the enforcing lint rule is written against the *import path* ("no `date-fns`/`date-fns-tz` outside `packages/time/**`"), which needs no allowlist only if the seam has a dedicated, unambiguous path.
 
 - **All three kinds from the vocabulary section are branded types.** `Instant` is a branded ISO string, not a `Date` — so a raw `Date` never legitimately exists outside the seam, which is what makes the lint rule unconditional rather than needing per-file exceptions.
 - Closing **response-DTO erasure** (tightening the server-side response DTOs to carry the branded types) is required for the seam to hold end to end.

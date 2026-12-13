@@ -1,4 +1,4 @@
-import { NotFoundError } from '@church/core';
+import { NotFoundError } from '@church/building-blocks';
 import { parseInstant } from '@church/time';
 import { describe, expect, it, vi } from 'vitest';
 import { DbEventManager } from '@/application/db-event-manager';

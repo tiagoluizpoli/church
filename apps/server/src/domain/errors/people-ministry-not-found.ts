@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 /** A People Ministry filter outside the caller's reach: missing, archived, foreign or unled look alike. */
 export class PeopleMinistryNotFoundError extends DomainError {

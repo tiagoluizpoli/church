@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 /** Público or place of an EventTimeBlock that has started cannot change. */
 export class PublicInfoLockedError extends DomainError {

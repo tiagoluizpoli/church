@@ -792,7 +792,7 @@ function buildTurboStep({
     workspaceName,
   ]);
   // --only: turbo.json's `dependsOn: ["^task"]` would otherwise fan this task
-  // out into every upstream dependency (@church/core, @church/db, ...) even
+  // out into every upstream dependency (@church/building-blocks, @church/db, ...) even
   // when workspaceNames + testTargets already account for the full affected
   // closure (classifyChanges walks DEPENDENTS itself). Without --only, that
   // fan-out runs the task in packages that don't have `args`' file paths and

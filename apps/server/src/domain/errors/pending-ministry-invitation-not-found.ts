@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 export class PendingMinistryInvitationNotFoundError extends DomainError {
   readonly code = 'PENDING_MINISTRY_INVITATION_NOT_FOUND' as const;

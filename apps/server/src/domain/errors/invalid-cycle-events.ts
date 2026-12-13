@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 import type { Event } from '../entities/event';
 import type { OutsideEventReference } from './event-outside-cycle';
 

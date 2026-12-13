@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 /** Ministry Invitations are paired-only (ADR-0019): a Church Member is added, not invited. */
 export class AddChurchMemberInsteadError extends DomainError {

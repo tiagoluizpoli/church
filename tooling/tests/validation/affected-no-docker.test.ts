@@ -47,7 +47,7 @@ describe('the no-docker tier', () => {
 
   it('keeps lint, the guards, typecheck and whole-workspace unit tests', () => {
     const steps = noDockerStepsFor({
-      changedPaths: ['packages/core/package.json'],
+      changedPaths: ['packages/building-blocks/package.json'],
     });
 
     expect(labelsOf(steps.checkLane)).toEqual([
@@ -75,7 +75,7 @@ describe('the no-docker tier', () => {
           'test:unit',
           '--concurrency=2',
           '--filter',
-          '@church/core',
+          '@church/building-blocks',
           '--filter',
           '@church/server',
           '--only',
@@ -149,12 +149,14 @@ describe('no-docker unit tests picked by import graph', () => {
 
   it('runs the related tests of a shared package and of its dependents', () => {
     const steps = noDockerStepsFor({
-      changedPaths: ['packages/core/src/entity.ts'],
+      changedPaths: ['packages/building-blocks/src/entity.ts'],
     });
 
     expect(unitStepsOf(steps)).toEqual([
-      relatedStep('@church/core', ['src/entity.ts']),
-      relatedStep('@church/server', ['../../packages/core/src/entity.ts']),
+      relatedStep('@church/building-blocks', ['src/entity.ts']),
+      relatedStep('@church/server', [
+        '../../packages/building-blocks/src/entity.ts',
+      ]),
     ]);
   });
 
@@ -215,8 +217,8 @@ describe('no-docker unit tests picked by import graph', () => {
     expect(unitStepsOf(steps)).toEqual([
       wholeSuiteStep([
         '@church/auth',
+        '@church/building-blocks',
         '@church/config',
-        '@church/core',
         '@church/db',
         '@church/env',
         '@church/server',
@@ -228,12 +230,12 @@ describe('no-docker unit tests picked by import graph', () => {
 
   it('runs the whole unit suite of a workspace that lost a file', () => {
     const steps = noDockerStepsFor({
-      changedPaths: ['packages/core/src/gone.ts'],
-      deletedPaths: ['packages/core/src/gone.ts'],
+      changedPaths: ['packages/building-blocks/src/gone.ts'],
+      deletedPaths: ['packages/building-blocks/src/gone.ts'],
     });
 
     expect(unitStepsOf(steps)).toEqual([
-      wholeSuiteStep(['@church/core', '@church/server']),
+      wholeSuiteStep(['@church/building-blocks', '@church/server']),
     ]);
   });
 });

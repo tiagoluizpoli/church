@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 /** An Assignment would exceed the people needed for its Shift Requirement. */
 export class ShiftRequirementFullError extends DomainError {

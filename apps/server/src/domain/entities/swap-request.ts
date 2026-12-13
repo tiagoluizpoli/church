@@ -1,4 +1,4 @@
-import { Entity } from '@church/core';
+import { Entity } from '@church/building-blocks';
 import { compareInstants, type Instant, now } from '@church/time';
 import type {
   AssignmentId,

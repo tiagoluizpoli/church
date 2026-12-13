@@ -1,4 +1,8 @@
-import { type BrandedId, Entity, type LooseProps } from '@church/core';
+import {
+  type BrandedId,
+  Entity,
+  type LooseProps,
+} from '@church/building-blocks';
 import { type Instant, now, toDate } from '@church/time';
 import type { ChurchId, MinistryId, VolunteerId } from '../branded-ids';
 

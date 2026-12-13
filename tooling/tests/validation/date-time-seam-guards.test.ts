@@ -8,7 +8,7 @@ describe('date-time seam CI guards', () => {
       getDateTimeSeamGuardFailures({
         files: [
           {
-            path: 'packages/core/src/example.ts',
+            path: 'packages/building-blocks/src/example.ts',
             source: '// biome-ignore plugin: bypass the GritQL rule\n',
           },
           {
@@ -19,7 +19,7 @@ describe('date-time seam CI guards', () => {
         ],
       }),
     ).toEqual([
-      'packages/core/src/example.ts: biome-ignore suppresses a date-time seam rule',
+      'packages/building-blocks/src/example.ts: biome-ignore suppresses a date-time seam rule',
       'apps/server/tests/example.test.ts: biome-ignore suppresses a date-time seam rule',
     ]);
   });

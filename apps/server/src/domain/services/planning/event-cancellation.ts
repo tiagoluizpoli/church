@@ -1,4 +1,4 @@
-import { NotFoundError } from '@church/core';
+import { NotFoundError } from '@church/building-blocks';
 import { compareInstants } from '@church/time';
 import type { MinistryId } from '../../branded-ids';
 import { AdminCancellationWindowClosedError } from '../../errors/admin-cancellation-window-closed';

@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 /** The move scope has already started, or the target start is not in the future. */
 export class MoveWindowClosedError extends DomainError {

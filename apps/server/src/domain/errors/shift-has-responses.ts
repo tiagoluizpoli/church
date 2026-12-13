@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 import type { ShiftId } from '../branded-ids';
 
 /** The answers and active Assignments a destructive edit would discard from one Shift. */

@@ -38,7 +38,7 @@ const CLIENT_DIRS = [
   'apps/web/src/shared/x',
   'apps/web/tests/features/x',
   'apps/desktop/src/x',
-  'packages/core/src/x',
+  'packages/building-blocks/src/x',
   'packages/time/src/x',
 ];
 
@@ -72,9 +72,9 @@ const ENV_SERVER =
 
 const ALLOWED_FIXTURES: Record<string, string> = {
   'apps/web/src/features/x/env-server.ts': ENV_SERVER,
-  'packages/core/src/x/env-server.ts': ENV_SERVER,
+  'packages/building-blocks/src/x/env-server.ts': ENV_SERVER,
   'apps/web/src/features/x/church-core.ts':
-    "import { core } from '@church/core';\nexport const c = core;\n",
+    "import { core } from '@church/building-blocks';\nexport const c = core;\n",
   'apps/server/src/api/imports-server.ts':
     "import { app } from '@church/server';\nexport const a = app;\n",
   'apps/server/tests/api/imports-server.test.ts':

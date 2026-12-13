@@ -89,6 +89,12 @@ const NO_MIGRATION_STEP = {
   label: 'no-migration',
 };
 
+const BOUNDARIES_STEP = {
+  args: ['run', 'validate:boundaries'],
+  command: 'bun',
+  label: 'boundaries',
+};
+
 const OPENAPI_UNCHANGED_STEP = {
   args: ['run', 'validate:openapi-unchanged'],
   command: 'bun',
@@ -134,6 +140,7 @@ describe('buildValidationSteps', () => {
       ENGLISH_IDENTIFIERS_STEP,
       MIGRATION_ROLLBACK_STEP,
       NO_MIGRATION_STEP,
+      BOUNDARIES_STEP,
       OPENAPI_UNCHANGED_STEP,
     ]);
     expect(steps.checkedLabels).toContain('test-placement');
@@ -223,6 +230,7 @@ describe('buildValidationSteps', () => {
       ENGLISH_IDENTIFIERS_STEP,
       MIGRATION_ROLLBACK_STEP,
       NO_MIGRATION_STEP,
+      BOUNDARIES_STEP,
       OPENAPI_UNCHANGED_STEP,
       {
         args: [

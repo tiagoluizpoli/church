@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 /** The Ministry Membership already ended; nothing about it changes again. */
 export class MinistryMembershipInactiveError extends DomainError {

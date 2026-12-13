@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 export class LogoTooLargeError extends DomainError {
   readonly code = 'LOGO_TOO_LARGE' as const;

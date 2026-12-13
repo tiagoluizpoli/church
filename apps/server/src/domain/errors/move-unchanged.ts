@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 /** The move's target is the scope's current start: nothing would move. */
 export class MoveUnchangedError extends DomainError {

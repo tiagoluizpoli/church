@@ -1,4 +1,4 @@
-import { NotFoundError } from '@church/core';
+import { NotFoundError } from '@church/building-blocks';
 import * as schema from '@church/db';
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { drizzle } from 'drizzle-orm/node-postgres';

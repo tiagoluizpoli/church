@@ -1,5 +1,5 @@
 {
-  "name": "@church/core",
+  "name": "@church/building-blocks",
   "version": "1.0.0",
   "type": "module",
   "exports": {

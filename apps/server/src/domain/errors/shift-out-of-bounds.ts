@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 export class ShiftOutOfBoundsError extends DomainError {
   readonly code = 'SHIFT_OUT_OF_BOUNDS' as const;

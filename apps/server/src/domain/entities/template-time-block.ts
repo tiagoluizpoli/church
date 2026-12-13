@@ -1,4 +1,4 @@
-import { Entity, type LooseProps } from '@church/core';
+import { Entity, type LooseProps } from '@church/building-blocks';
 import type { TimeOfDay } from '@church/time';
 import type {
   ChurchId,

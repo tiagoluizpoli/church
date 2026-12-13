@@ -1,4 +1,4 @@
-import { NotFoundError } from '@church/core';
+import { NotFoundError } from '@church/building-blocks';
 import { now, toDate } from '@church/time';
 import type { ChurchId, MinistryId } from '../domain/branded-ids';
 import type {

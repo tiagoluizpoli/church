@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 import type { CalendarDay } from '@church/time';
 import type { CycleId } from '../branded-ids';
 import type { Cycle } from '../entities/cycle';

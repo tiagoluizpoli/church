@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 /** A requested Role does not exist, or belongs to a different Ministry. */
 export class InvalidInvitationRoleError extends DomainError {

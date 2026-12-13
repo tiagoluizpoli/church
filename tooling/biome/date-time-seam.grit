@@ -31,10 +31,10 @@ or {
     r".*packages/db/src/schema/.*",
     r".*/tests/.*",
     r".*apps/web/src/components/ui/calendar\.tsx$",
-    // @church/core is zero-dep by design and cannot import @church/time;
+    // @church/building-blocks is zero-dep by design and cannot import @church/time;
     // Entity's created/updated timestamps are internal bookkeeping, not
     // display.
-    r".*packages/core/src/entity\.ts$"
+    r".*packages/building-blocks/src/entity\.ts$"
   },
   register_diagnostic(span=$hit, message="Raw date/time API outside @church/time. Use now(), toInstant, today or a format* function from @church/time.")
 }

@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 /** Manual resend is rate-limited (§6.4) to protect sender reputation and prevent an unbounded resend loop. */
 export class ResendCooldownActiveError extends DomainError {

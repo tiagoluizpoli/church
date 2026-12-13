@@ -1,4 +1,4 @@
-import { NotFoundError } from '@church/core';
+import { NotFoundError } from '@church/building-blocks';
 import { compareInstants, fromDate, parseInstant } from '@church/time';
 import type {
   ChurchId,

@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 /** Rule-based reasons a `VALIDATION_ERROR` can carry; the HTTP layer words each one. */
 export const VALIDATION_REASONS = [

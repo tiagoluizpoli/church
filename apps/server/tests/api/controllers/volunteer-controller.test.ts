@@ -1,4 +1,4 @@
-import { NotFoundError } from '@church/core';
+import { NotFoundError } from '@church/building-blocks';
 import { m } from '@church/i18n/messages';
 import {
   afterAll,

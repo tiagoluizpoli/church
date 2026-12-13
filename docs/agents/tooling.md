@@ -625,7 +625,7 @@ completion gate is still what catches timezone-dependent failures:
 bunx turbo -F @church/server test:unit --only -- tests/api/auth/active-church-pre-validation.test.ts
 ```
 
-`-F` takes the package name (`@church/server`, `@church/web`, `@church/core`, …); the task is
+`-F` takes the package name (`@church/server`, `@church/web`, `@church/building-blocks`, …); the task is
 `test:unit` for unit and component tests or `test:integration` for
 integration tests; the path is relative to that workspace. Integration tasks
 need this worktree's databases (`bun run worktree:bootstrap`). Story E2E keeps

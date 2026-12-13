@@ -1,4 +1,4 @@
-import { NotFoundError } from '@church/core';
+import { NotFoundError } from '@church/building-blocks';
 import { church, cycle, event } from '@church/db';
 import {
   type CalendarDay,

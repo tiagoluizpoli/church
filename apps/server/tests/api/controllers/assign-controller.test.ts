@@ -1,5 +1,5 @@
 import { appConfig, withAllParkedOn } from '@church/app-config';
-import { NotFoundError } from '@church/core';
+import { NotFoundError } from '@church/building-blocks';
 import { m } from '@church/i18n/messages';
 import { parseInstant } from '@church/time';
 import {

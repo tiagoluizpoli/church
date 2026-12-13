@@ -2,7 +2,7 @@
 ## Sync Impact Report
 - Version change: 1.10.0 → 1.11.0
 - Modified principle: Core Rules — Monorepo Boundaries
-- Updated: the building-blocks package is renamed `@church/core` → `@church/building-blocks` ("Core" names only the Core Module) and may hold building blocks only (Entity, BrandedId, errors): no logic, no church ideas (2026-12-13, #1536, #1642)
+- Updated: the building-blocks package is renamed from its old "core" name to `@church/building-blocks` ("Core" names only the Core Module) and may hold building blocks only (Entity, BrandedId, errors): no logic, no church ideas (2026-12-13, #1536, #1642)
 
 - Version change: 1.9.0 → 1.10.0
 - Added principle: Core Rules — Adopt house components on touch

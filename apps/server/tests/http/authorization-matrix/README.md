@@ -16,6 +16,7 @@ so it survives the Access Roles switch replacing the inside of
 | `matrix.ts` | The row format, `allowed`/`denied` and the runner |
 | `seeded-targets.ts` | Lookups for targets by natural key (email, name) |
 | `rows/<area>.rows.ts` | One row group per area |
+| `coverage.ts` | The check that every OpenAPI operation has rows |
 | `<area>.matrix.http.test.ts` | Runs that group: `describeRowGroup(<area>Rows)` |
 
 ## Personas
@@ -69,6 +70,17 @@ transactions become savepoints, and its writes outside a transaction run under
 a savepoint of their own (`rolled-back-case.ts`). Each case calls from its own
 client address, so per-IP rate limits never carry over. Cases run in random
 order (`describe` with `shuffle: true`), so a leak between cases fails the run.
+
+## Coverage
+
+`coverage.test.ts` builds the OpenAPI document as `export:openapi` does
+(`src/scripts/openapi-app.ts`, parked routes included), loads every
+`rows/*.rows.ts` group and fails naming each operation without a full set of
+persona rows, each row missing a persona, and each row naming no operation of
+the document or another operationId. Better Auth's paths are rows on the
+document's one `/api/auth/{*}` operation per method, told apart by `variant`:
+any of them may have rows, none is required. A new operation therefore fails
+the check until its row group lists it.
 
 ## Adding a row group
 

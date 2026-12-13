@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { clearDatabase, testDb } from './setup';
-import { churchAddress } from '@/schema/church';
+import { churchAddress } from '@/schema/core/church';
 import { createChurch } from '@/tenancy';
+import { clearDatabase, testDb } from '@/tests/schema/setup';
 
 const ADDRESS = {
   street: 'Rua das Flores',

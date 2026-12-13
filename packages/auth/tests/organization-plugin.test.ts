@@ -1,5 +1,5 @@
-import * as authSchema from '@church/db/schema/auth';
-import * as organizationSchema from '@church/db/schema/organization';
+import * as authSchema from '@church/db/schema/core/auth';
+import * as organizationSchema from '@church/db/schema/core/organization';
 import { eq, getTableColumns } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
 import { beforeAll, describe, expect, it } from 'vitest';

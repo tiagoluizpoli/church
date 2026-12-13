@@ -1,6 +1,5 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { clearDatabase, testDb } from './setup';
 import {
   assignment,
   assignmentAudit,
@@ -17,6 +16,7 @@ import {
   volunteer,
 } from '@/schema';
 import { createChurch } from '@/tenancy';
+import { clearDatabase, testDb } from '@/tests/schema/setup';
 
 describe('Assignments and Audit Schema', () => {
   let churchId: string;

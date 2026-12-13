@@ -1,9 +1,9 @@
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { clearDatabase, testDb } from './setup';
-import { church } from '@/schema/church';
-import { organization } from '@/schema/organization';
+import { church } from '@/schema/core/church';
+import { organization } from '@/schema/core/organization';
 import { createChurch } from '@/tenancy';
+import { clearDatabase, testDb } from '@/tests/schema/setup';
 
 describe('Church Schema', () => {
   beforeEach(async () => {

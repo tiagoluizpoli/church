@@ -10,10 +10,10 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { user } from './auth';
+import { user } from '../core/auth';
+import { church } from '../core/church';
+import { ministry, role, volunteer } from '../core/core';
 import { availabilityCheck } from './availability-checks';
-import { church } from './church';
-import { ministry, role, volunteer } from './core';
 import { assignmentStatusEnum, auditActionEnum } from './enums';
 import { ministryParticipation } from './participation';
 import { cycle } from './planning';

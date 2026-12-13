@@ -114,6 +114,12 @@ Never write or edit a generated migration's SQL by hand. The one sanctioned
 addition is the `-- rollback-compatible:` or `-- rollback-incompatible:` line
 below, added when the file is created.
 
+Tables live in one folder per Module under `packages/db/src/schema/`: `core/`,
+`scheduling/`, and one per Supporting Module that owns tables
+(`notifications/`, `email/`). Each file holds one Module's tables, because the
+boundary guard maps a table to its Module by file path. `schema/index.ts`
+re-exports every file, so `@church/db` imports never name the folder.
+
 A hand edit is a last resort, for SQL drizzle cannot produce or run. Before
 making one, exhaust the drizzle path: split the change across releases, reorder
 the schema change, or make it a custom migration. If none works, stop and ask

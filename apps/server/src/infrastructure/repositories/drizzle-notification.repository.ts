@@ -38,10 +38,7 @@ import {
   decodeNotificationCursor,
   encodeNotificationCursor,
 } from '../../domain/notification-cursor';
-import {
-  notificationKindsIn,
-  schedulePublishedNotificationDataSchema,
-} from '../../domain/notification-kinds';
+import { notificationKindsIn } from '../../domain/notification-kinds';
 import {
   noticeScope,
   wordedForHiddenChoice,
@@ -159,18 +156,7 @@ export class DrizzleNotificationRepository implements NotificationRepository {
       .limit(limit + 1);
 
     const pageRows = rows.slice(0, limit);
-    const items = pageRows.flatMap((row) => {
-      if (
-        row.kind === 'schedule_published' &&
-        !schedulePublishedNotificationDataSchema.safeParse(row.data).success
-      ) {
-        console.warn(
-          `[Notification] skipping legacy schedule_published inbox row ${row.id}: missing frozen Schedule facts`,
-        );
-        return [];
-      }
-      return [mapNotification(row)];
-    });
+    const items = pageRows.map((row) => mapNotification(row));
     const last = pageRows.at(-1);
     return {
       items: await this.withHiddenChoice({ churchId, items, tx }),
@@ -272,13 +258,7 @@ export class DrizzleNotificationRepository implements NotificationRepository {
     const [row] = await getClient({ db: this.db, tx })
       .select({ count: count() })
       .from(notification)
-      .where(
-        and(
-          ownedBy({ userId, churchId }),
-          isNull(notification.readAt),
-          sql`(${notification.kind} <> 'schedule_published' OR ${notification.data} ? 'cycleName')`,
-        ),
-      );
+      .where(and(ownedBy({ userId, churchId }), isNull(notification.readAt)));
     return row?.count ?? 0;
   }
 
@@ -306,13 +286,7 @@ export class DrizzleNotificationRepository implements NotificationRepository {
     const result = await getClient({ db: this.db, tx })
       .update(notification)
       .set({ readAt: nowAsDate() })
-      .where(
-        and(
-          ownedBy({ userId, churchId }),
-          isNull(notification.readAt),
-          sql`(${notification.kind} <> 'schedule_published' OR ${notification.data} ? 'cycleName')`,
-        ),
-      );
+      .where(and(ownedBy({ userId, churchId }), isNull(notification.readAt)));
     return result.rowCount ?? 0;
   }
 }

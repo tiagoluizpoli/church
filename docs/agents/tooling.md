@@ -32,7 +32,7 @@ and task ordering.
 | Bun pin guard (`mise.toml` = `packageManager` = Dockerfile images) | `bun run validate:bun-version` |
 | Presentation-text guard (no hard-coded copy) | `bun run validate:presentation-text` (`-- <path>…` for files) |
 | Server types guard (no types in implementation files) | `bun run validate:server-types` (`-- <path>…` for files) |
-| List-order guard (list queries end in an `ORDER BY` whose last key is an id) | `bun run validate:list-order` (`-- <path>…` for files) |
+| List-order guard (list queries end in an `ORDER BY` whose last key is an id; no client-side `.sort()`/`.toSorted()`, shrinking baseline) | `bun run validate:list-order` (`-- <path>…` for files) |
 | Migration rollback guard (each migration after 0093 declares `-- rollback-compatible:` or `-- rollback-incompatible:`) | `bun run validate:migration-rollback` |
 | Web types guard (one type per file, shrinking baseline) | `bun run validate:web-types` |
 | English-identifiers guard (only translation values in Portuguese, shrinking baseline) | `bun run validate:english-identifiers` |
@@ -314,6 +314,27 @@ live in the owning project's `tests/` directory at the path that mirrors
 in the same folder. `bun run lint` and every `validate:affected` run the
 guard (`bun run validate:test-placement`) and fail otherwise.
 
+### Tests mirror src
+
+The same guard checks where each `*.test.*` file under a project's `tests/`
+sits (Playwright `*.spec.ts` and `*.contract-spec.ts` files are not checked):
+
+- A test named after a source file (`<name>.<kind>.test.ts` or
+  `<name>.test.ts` for `<name>.ts`/`.tsx` under the same project's `src/`)
+  sits at that file's mirrored path: `src/a/b/x.ts` is tested by
+  `tests/a/b/x.unit.test.ts`.
+- Any other test is a suite and sits in a suites folder, the top folder under
+  `tests/`: `behavior`, `contract`, `e2e`, `http`, `integration`, `seeds`
+  (they test `apps/server/seeds/`, outside `src`) or `tenancy`. A test in a
+  suites folder is a suite whatever its name.
+- Tests misplaced when the rule turned on are listed in
+  `tooling/validation/test-mirror-baseline.json`, cleaned on touch as in
+  [ADR-0017](../adr/0017-web-type-placement-is-a-shrinking-baseline.md): a listed test
+  passes only while the branch leaves it untouched. Touching or renaming it
+  fails until it is moved to its mirrored path or a suites folder and its entry
+  removed. An entry for a placed or deleted test fails, and an entry added
+  since the merge base fails.
+
 ## Named parameters
 
 `bun run validate:named-parameters` (`tooling/validation/named-parameters-guard.ts`)
@@ -418,6 +439,34 @@ without a reason fails. The guard sees only chains,
 so a builder returned to the caller needs the comment or its callers'
 `.orderBy()`. Whether the keys before the id are the right sort, and filtering
 in SQL, stay with review.
+
+## Client-side sort guard
+
+The same `bun run validate:list-order` keeps ordering with the backend: a
+`.sort()` or `.toSorted()` call in `apps/web/src/` or
+`apps/server/src/application/` fails unless it carries the
+`// list-order: <reason>` opt-out, placed as for a select chain (on the sort's
+chain or what only passes its value on). Order the list in the server's query
+instead; the opt-out is for the rare sort the API cannot own.
+
+Today's sites sit in `tooling/validation/list-order-sort-baseline.json`, a
+count per file plus a `mode` ([#1647](https://github.com/tiagoluizpoli/church/issues/1647)).
+In every mode a sort in an unlisted file fails, a file above its count fails,
+an entry whose file now has fewer sorts (or none) fails until the count is
+lowered or the entry removed, and a count added or raised since the merge base
+fails: the baseline only shrinks. The mode decides what touching a listed file
+means:
+
+- `shrink-only` (now): a branch may touch a listed file and keep its sorts.
+  Moving a sort to the server changes the API, and the Modules reorganisation
+  steps keep the OpenAPI document byte-identical, so they are never forced to.
+- `clean-on-touch`: a branch that touches a listed file must remove its sorts
+  and its entry, as the web-types and english-identifiers baselines do
+  (ADR-0017).
+
+Step 5 of the Modules effort ([#1542](https://github.com/tiagoluizpoli/church/issues/1542))
+flips the mode to `clean-on-touch` as its last act; from then on every branch
+cleans the sorts it touches.
 
 ## Presentation text
 

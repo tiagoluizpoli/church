@@ -9,6 +9,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { isCommit, requireMergeBase } from './base-commit';
+import { getFileAtRef } from './constitution-version-guard';
 
 const REPO_ROOT = resolve(import.meta.dir, '../..');
 /** The branch the modules effort merges into (#1534); its PRs keep the document byte-identical. */
@@ -37,6 +38,8 @@ export interface OpenApiComparison {
   head: string;
   /** docs/modules-behaviour-changes.md at HEAD. */
   log: string;
+  /** The log at the merge base; null when it did not exist there. */
+  baseLog: string | null;
 }
 
 type PathItem = Record<string, unknown>;
@@ -111,6 +114,7 @@ export function checkOpenApiUnchanged({
   base,
   head,
   log,
+  baseLog,
 }: OpenApiComparison): string[] {
   if (base === head) return [];
   const documents = {
@@ -125,7 +129,11 @@ export function checkOpenApiUnchanged({
     ];
   }
 
-  const explained = readApiKeys(log);
+  // Only keys this branch added: an earlier step's key excuses only its own change.
+  const logged = readApiKeys(baseLog ?? '');
+  const explained = new Set(
+    [...readApiKeys(log)].filter((key) => !logged.has(key)),
+  );
   const sectionFailures = changedSections.map(
     (section) =>
       `${section}: the OpenAPI document changed outside any operation; no api: key can explain it`,
@@ -217,6 +225,7 @@ if (import.meta.main) {
     base: generateAtCommit(mergeBase),
     head: generateAtHead(),
     log: readFileSync(logPath, 'utf8'),
+    baseLog: getFileAtRef({ path: LOG_PATH, ref: mergeBase }),
   });
   if (failures.length > 0) {
     console.error(

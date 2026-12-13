@@ -41,7 +41,12 @@ const logWith = (...keys: string[]) => `# Modules behaviour changes
 describe('checkOpenApiUnchanged', () => {
   it('passes identical documents', () => {
     expect(
-      checkOpenApiUnchanged({ base: BASE, head: BASE, log: logWith() }),
+      checkOpenApiUnchanged({
+        base: BASE,
+        head: BASE,
+        log: logWith(),
+        baseLog: null,
+      }),
     ).toEqual([]);
   });
 
@@ -51,6 +56,7 @@ describe('checkOpenApiUnchanged', () => {
         base: BASE,
         head: PEOPLE_CHANGED,
         log: logWith(),
+        baseLog: null,
       }),
     ).toEqual([
       'listPeople: the OpenAPI operation changed; log `api:listPeople` in docs/modules-behaviour-changes.md if the change is intended',
@@ -63,6 +69,7 @@ describe('checkOpenApiUnchanged', () => {
         base: BASE,
         head: PEOPLE_CHANGED,
         log: logWith('journey:people.list', 'api:listPeople'),
+        baseLog: null,
       }),
     ).toEqual([]);
   });
@@ -73,17 +80,47 @@ describe('checkOpenApiUnchanged', () => {
         base: BASE,
         head: PEOPLE_CHANGED,
         log: logWith('api:listEvents'),
+        baseLog: null,
       }),
     ).toEqual([
       'listPeople: the OpenAPI operation changed; log `api:listPeople` in docs/modules-behaviour-changes.md if the change is intended',
     ]);
   });
 
+  it('does not let an api: key the log held at the merge base explain a new difference', () => {
+    expect(
+      checkOpenApiUnchanged({
+        base: BASE,
+        head: PEOPLE_CHANGED,
+        log: logWith('api:listPeople'),
+        baseLog: logWith('api:listPeople'),
+      }),
+    ).toEqual([
+      'listPeople: the OpenAPI operation changed; log `api:listPeople` in docs/modules-behaviour-changes.md if the change is intended',
+    ]);
+  });
+
+  it('passes a difference explained by an api: key added since the merge base', () => {
+    expect(
+      checkOpenApiUnchanged({
+        base: BASE,
+        head: PEOPLE_CHANGED,
+        log: logWith('api:listEvents', 'api:listPeople'),
+        baseLog: logWith('api:listEvents'),
+      }),
+    ).toEqual([]);
+  });
+
   it('reads api: keys only from the log table, not the key-format examples', () => {
     const log = logWith().replace('api:<operationId>', 'api:listPeople');
 
     expect(
-      checkOpenApiUnchanged({ base: BASE, head: PEOPLE_CHANGED, log }),
+      checkOpenApiUnchanged({
+        base: BASE,
+        head: PEOPLE_CHANGED,
+        log,
+        baseLog: null,
+      }),
     ).toHaveLength(1);
   });
 
@@ -93,6 +130,7 @@ describe('checkOpenApiUnchanged', () => {
         base: BASE,
         head: BASE.replace('version: 1.0.0', 'version: 1.1.0'),
         log: logWith('api:listPeople'),
+        baseLog: null,
       }),
     ).toEqual([
       'info: the OpenAPI document changed outside any operation; no api: key can explain it',
@@ -105,6 +143,7 @@ describe('checkOpenApiUnchanged', () => {
         base: BASE,
         head: BASE.replace('title: Church API', 'title: "Church API"'),
         log: logWith(),
+        baseLog: null,
       }),
     ).toEqual([
       'the OpenAPI document is not byte-identical, though no operation or section differs',

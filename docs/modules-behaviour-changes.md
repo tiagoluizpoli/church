@@ -42,9 +42,10 @@ which the harness does not read.
   `bun run validate:openapi-unchanged` generates the document at the merge
   base with `develop-modules` and at the branch, and fails on any byte
   difference unless every changed operation (added, removed or altered) has
-  its key. A difference outside every operation, such as `info` or `tags`,
-  has no key and always fails. The comparison harness compares screens, so
-  it must skip `api:` keys.
+  its key, added to the log since that merge base: a key an earlier step
+  logged explains only its own change. A difference outside every
+  operation, such as `info` or `tags`, has no key and always fails. The
+  comparison harness compares screens, so it must skip `api:` keys.
 
 Example row, for the format only:
 

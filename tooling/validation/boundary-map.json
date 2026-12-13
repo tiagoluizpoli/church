@@ -22,6 +22,7 @@
         "supporting",
         "server-shared",
         "library",
+        "reusable",
         "building-blocks",
         "database"
       ]
@@ -32,6 +33,7 @@
         "supporting",
         "server-shared",
         "library",
+        "reusable",
         "building-blocks",
         "database"
       ]
@@ -42,29 +44,41 @@
         "supporting",
         "server-shared",
         "library",
+        "reusable",
         "building-blocks",
         "database"
       ]
     },
     "server-shared": {
       "description": "Generic server plumbing (unit of work and transaction context, tracing, error reporting, Drizzle helpers, list cursors, HTTP refusals and request helpers): importable by every Module, imports no Module.",
-      "mayImport": ["server-shared", "library", "building-blocks", "database"]
+      "mayImport": [
+        "server-shared",
+        "library",
+        "reusable",
+        "building-blocks",
+        "database"
+      ]
     },
     "library": {
       "description": "A plain library (time, i18n, config, env, app-config, domain-rules): importable by all, imports no Module.",
-      "mayImport": ["library", "building-blocks"]
+      "mayImport": ["library", "reusable", "building-blocks"]
+    },
+    "reusable": {
+      "description": "A reusable package (libs/, ADR-0028): code another project could copy unchanged, so it imports only other reusable packages, building blocks and npm, never @church/*; importable by all. The Supporting Modules take this kind when their code moves to libs/: file storage and document rendering now, email (#1658) and notifications (#1663) when theirs moves.",
+      "mayImport": ["reusable", "building-blocks"],
+      "neverImports": ["@church/"]
     },
     "building-blocks": {
-      "description": "@lunalabs/building-blocks: Entity, BrandedId and errors only; imports nothing.",
+      "description": "@lunalabs/building-blocks: a reusable package that imports nothing, not even npm: Entity, BrandedId and errors only.",
       "mayImport": []
     },
     "web-feature": {
       "description": "A web feature (apps/web/src/features/<feature>): never another feature, not even paid → Core; features are put together only in routes.",
-      "mayImport": ["web-shared", "library", "building-blocks"]
+      "mayImport": ["web-shared", "library", "reusable", "building-blocks"]
     },
     "web-shared": {
       "description": "Shared web code (components, hooks, lib, shared, utils, the API client): imports no feature.",
-      "mayImport": ["web-shared", "library", "building-blocks"]
+      "mayImport": ["web-shared", "library", "reusable", "building-blocks"]
     }
   },
   "owners": {
@@ -74,14 +88,14 @@
     "scheduling": "paid",
     "notifications": "supporting",
     "email": "supporting",
-    "file-storage": "supporting",
-    "document-rendering": "supporting",
+    "file-storage": "reusable",
+    "document-rendering": "reusable",
     "server-shared": "server-shared",
     "app-config": "library",
     "domain-rules": "library",
     "env": "library",
     "i18n": "library",
-    "time": "library",
+    "time": "reusable",
     "building-blocks": "building-blocks",
     "web-root": "composition-root",
     "web-shared": "web-shared",
@@ -739,5 +753,14 @@
     "apps/web/src/features/scheduling/**": "web-scheduling",
     "apps/web/src/features/volunteer-transfer/**": "web-volunteer-transfer",
     "apps/web/src/features/volunteers/**": "web-volunteers"
-  }
+  },
+  "manifests": {
+    "libs/*/package.json": "reusable"
+  },
+  "notCrossings": [
+    {
+      "between": "packages/db/src/schema/**",
+      "reason": "Foreign keys: a table may reference another Module's table so the database keeps its data consistent (#1537). An import between two schema files is that reference, not a dependency of one Module on another. A repository or any other file importing another Module's table still counts."
+    }
+  ]
 }

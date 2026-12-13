@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { Glob } from 'bun';
 import { resolveBase } from './base-commit';
 import { ImportResolver, type ResolvedImport } from './boundary-imports';
@@ -18,6 +18,11 @@ export interface BoundaryKind {
   description: string;
   /** Kinds this kind may import; `*` is anything. Its own owner always may. */
   mayImport: string[];
+  /**
+   * Package scopes (`@church/`) this kind never imports, even one the map does
+   * not cover: a `libs/` package must stay copyable into another repository.
+   */
+  neverImports?: string[];
 }
 
 /**
@@ -33,6 +38,22 @@ export interface BoundaryMap {
   owners: Record<string, string>;
   /** Glob → owner. */
   entries: Record<string, string>;
+  /**
+   * Package manifest glob → kind: no dependency list of a matching
+   * `package.json`, devDependencies included, may name a scope the kind
+   * never imports.
+   */
+  manifests?: Record<string, string>;
+  /**
+   * Imports that are not crossings: one whose importer and imported file both
+   * match `between`. Each carries the reason it is allowed.
+   */
+  notCrossings?: NotCrossing[];
+}
+
+export interface NotCrossing {
+  between: string;
+  reason: string;
 }
 
 /** Today's crossings: importing file → imported files and `@church/db#<table>`s. */
@@ -59,7 +80,12 @@ function compileEntries(map: BoundaryMap) {
   }));
 }
 
-function checkMapShape({ kinds, owners, entries }: BoundaryMap): string[] {
+function checkMapShape({
+  kinds,
+  owners,
+  entries,
+  manifests = {},
+}: BoundaryMap): string[] {
   const unknownKinds = Object.entries(owners)
     .filter(([, kind]) => !Object.hasOwn(kinds, kind))
     .map(
@@ -72,7 +98,54 @@ function checkMapShape({ kinds, owners, entries }: BoundaryMap): string[] {
       ([pattern, owner]) =>
         `${BOUNDARY_MAP_PATH}: entry "${pattern}" names owner "${owner}", which owners does not declare`,
     );
-  return [...unknownKinds, ...unknownOwners];
+  const unknownManifestKinds = Object.entries(manifests)
+    .filter(([, kind]) => !Object.hasOwn(kinds, kind))
+    .map(
+      ([pattern, kind]) =>
+        `${BOUNDARY_MAP_PATH}: manifest "${pattern}" has kind "${kind}", which kinds does not declare`,
+    );
+  return [...unknownKinds, ...unknownOwners, ...unknownManifestKinds];
+}
+
+const DEPENDENCY_LISTS = [
+  'dependencies',
+  'devDependencies',
+  'peerDependencies',
+  'optionalDependencies',
+] as const;
+
+interface CheckManifestsInput {
+  root: string;
+  paths: string[];
+  map: BoundaryMap;
+}
+
+/** A matching manifest's dependencies, in every list, against its kind's scopes. */
+function checkManifests({ root, paths, map }: CheckManifestsInput): string[] {
+  const rules = Object.entries(map.manifests ?? {}).map(([pattern, kind]) => ({
+    glob: new Glob(pattern),
+    kind,
+  }));
+  return paths.flatMap((path) => {
+    const rule = rules.find(({ glob }) => glob.match(path));
+    const scopes = rule ? (map.kinds[rule.kind]?.neverImports ?? []) : [];
+    if (!rule || scopes.length === 0) return [];
+    const manifest = JSON.parse(
+      readFileSync(join(root, path), 'utf8'),
+    ) as Partial<
+      Record<(typeof DEPENDENCY_LISTS)[number], Record<string, string>>
+    >;
+    return DEPENDENCY_LISTS.flatMap((list) =>
+      Object.keys(manifest[list] ?? {}).flatMap((name) => {
+        const scope = scopes.find((prefix) => name.startsWith(prefix));
+        return scope === undefined
+          ? []
+          : [
+              `${path}: ${list} names ${name}; ${rule.kind} code never imports ${scope}*`,
+            ];
+      }),
+    );
+  });
 }
 
 interface Crossing {
@@ -182,6 +255,11 @@ export function checkBoundaries({
       checked.push({ path, owner: match.owner });
     }
   }
+  const exempt = (map.notCrossings ?? []).map(
+    ({ between }) => new Glob(between),
+  );
+  const isExempt = (importer: string, target: string) =>
+    exempt.some((glob) => glob.match(importer) && glob.match(target));
   const resolver = new ImportResolver({ root });
   const crossings = new Map<string, Crossing>();
   for (const { path, owner } of checked) {
@@ -194,12 +272,24 @@ export function checkBoundaries({
       const targetKind = owners[targetOwner] ?? '';
       const crossesOwner =
         targetMatch !== undefined &&
+        !isExempt(path, imported.path) &&
         targetOwner !== owner &&
         !kind.mayImport.includes(targetKind);
+      const { specifier } = imported;
+      const scope = kind.neverImports?.find((prefix) =>
+        specifier.startsWith(prefix),
+      );
+      if (!crossesOwner && scope !== undefined) {
+        crossings.set(entryKey({ importer: path, target: specifier }), {
+          importer: path,
+          target: specifier,
+          message: `${path}: imports ${specifier}; ${kindName} code never imports ${scope}*`,
+        });
+        continue;
+      }
       if (!crossesOwner) {
         // A kind that imports nothing takes no package, npm or workspace;
         // Node built-ins are the platform, not a package.
-        const { specifier } = imported;
         if (
           kind.mayImport.length > 0 ||
           specifier.startsWith('.') ||
@@ -224,6 +314,7 @@ export function checkBoundaries({
   }
   return [
     ...failures,
+    ...checkManifests({ root, paths, map }),
     ...checkBaseline({
       crossings: [...crossings.values()],
       baseline,

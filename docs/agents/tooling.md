@@ -494,26 +494,42 @@ zone owns each file:
   (Cycles, Events, EventTemplates) are Core. Each web feature,
   `apps/web/src/features/<feature>`, is its own owner `web-<feature>`.
 - `kinds`: each kind's `mayImport` list, the rules themselves. An owner may
-  always import itself; `*` is anything.
+  always import itself; `*` is anything. A kind's `neverImports` lists package
+  scopes it never imports, even a package no entry covers.
+- `manifests`: `package.json` glob → kind. No dependency list of a matching
+  manifest, devDependencies included, may name a scope that kind never imports.
+- `notCrossings`: imports that are not crossings, each with its reason: one
+  whose importing and imported files both match `between`.
 
 | Kind | May import | Owners |
 | --- | --- | --- |
 | `composition-root` | anything | server wiring (`main/`), entry scripts, barrels that re-export several Modules; web routes, `main.tsx` and the app shell (`web-root`) |
 | `database` | anything | the `@church/db` client and plumbing, which assemble every Module's tables |
-| `paid` | Core, Supporting, server shared, libraries, building blocks, database | `scheduling` |
-| `core` | Supporting, server shared, libraries, building blocks, database | `core` |
-| `supporting` | Supporting, server shared, libraries, building blocks, database | `notifications`, `email`, `file-storage`, `document-rendering` |
-| `server-shared` | server shared, libraries, building blocks, database | `server-shared`: generic server plumbing, below |
-| `library` | libraries, building blocks | `time`, `i18n`, `env`, `app-config`, `domain-rules` |
+| `paid` | Core, Supporting, server shared, libraries, reusable, building blocks, database | `scheduling` |
+| `core` | Supporting, server shared, libraries, reusable, building blocks, database | `core` |
+| `supporting` | Supporting, server shared, libraries, reusable, building blocks, database | `notifications`, `email` until their code moves to `libs/` (#1658, #1663) |
+| `server-shared` | server shared, libraries, reusable, building blocks, database | `server-shared`: generic server plumbing, below |
+| `library` | libraries, reusable, building blocks | `i18n`, `env`, `app-config`, `domain-rules` |
+| `reusable` | reusable, building blocks and npm packages; never `@church/*` | `time`, `file-storage`, `document-rendering`: the `libs/` packages (ADR-0028) |
 | `building-blocks` | nothing: only relative files and `node:` built-ins, no npm or workspace package | `@lunalabs/building-blocks` |
-| `web-feature` | shared web code, libraries, building blocks | `web-<feature>`, one per web feature |
-| `web-shared` | shared web code, libraries, building blocks | `web-shared`: components, hooks, lib, shared, utils, the API client |
+| `web-feature` | shared web code, libraries, reusable, building blocks | `web-<feature>`, one per web feature |
+| `web-shared` | shared web code, libraries, reusable, building blocks | `web-shared`: components, hooks, lib, shared, utils, the API client |
 
 So a paid Module never imports another, Core never imports a paid Module, a
 Supporting Module imports no Core, paid or wiring code, and no Module or
 library imports the wiring. On the web, no feature imports another, not even
 paid → Core, and shared web code imports no feature: features are put
 together only in routes and the app shell.
+
+**Reusable packages** (`reusable`, ADR-0028) are the `libs/` packages,
+scoped `@lunalabs/*`: code another project could copy unchanged. Anything may
+import one; one imports only other reusable packages, building blocks, npm
+packages and `node:` built-ins. Any `@church/*` import fails, even one of a
+package no entry covers (`@church/config`), and so does a `@church/*` name in
+any dependency list of a `libs/*/package.json`. A Supporting Module takes this
+kind once its code imports only what the kind allows: file storage and
+document rendering already do; email (#1658) and notifications (#1663) switch
+when their code moves to `libs/`, so the switch adds no baseline entry.
 
 **The server shared zone** (`server-shared`) holds generic server plumbing
 that every Module uses, so using it is not a tangle: the unit of work and
@@ -536,7 +552,10 @@ anything else is external and ignored, except from a kind that imports nothing. 
 the file that declares the name, so a barrel never hides a crossing and never
 causes one. A name imported from `@church/db` (or `@church/db/schema`) counts
 against the Module of the schema file that declares it, by its folder under
-`packages/db/src/schema/`.
+`packages/db/src/schema/`. An import between two schema files under that
+folder is not a crossing (`notCrossings`): it is a foreign key, which keeps the
+data consistent. A repository or any other file importing another Module's
+table still counts.
 
 **The baseline**, `tooling/validation/boundary-baseline.json`, lists today's
 crossings, one entry per crossing: `crossings` maps the importing file to the

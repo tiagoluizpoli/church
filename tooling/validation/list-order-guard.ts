@@ -1,6 +1,13 @@
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import ts from 'typescript';
+import { resolveBase } from './base-commit';
 import { readApplicationSourceFiles, type SourceFile } from './source-files';
+import { readBaseBaseline, readTouched } from './web-types-guard';
+
+const REPO_ROOT = resolve(import.meta.dir, '../..');
+export const SORT_BASELINE_PATH =
+  'tooling/validation/list-order-sort-baseline.json';
 
 // The backend owns ordering (backend.md, "List queries"): every Drizzle read
 // that returns several rows ends in a total ORDER BY, whose last key is an id.
@@ -19,6 +26,15 @@ const TIEBREAKER_FIX =
 const OPT_OUT_PATTERN = /\/\/\s*list-order\b:?(.*)$/;
 
 const isChecked = ({ path }: SourceFile) => CHECKED_PATH_PATTERN.test(path);
+
+// Ordering belongs to the backend (#1536): no sorting in web source or server
+// application code, outside today's baselined sites.
+const SORT_CHECKED_PATH_PATTERN =
+  /^apps\/(?:web\/src|server\/src\/application)\/.*\.[cm]?[jt]sx?$/;
+const SORT_METHODS = new Set(['sort', 'toSorted']);
+
+const isSortChecked = ({ path }: SourceFile) =>
+  SORT_CHECKED_PATH_PATTERN.test(path);
 
 // The outermost call of the method chain a `.select()` call starts.
 function chainOf(selectCall: ts.CallExpression): ts.CallExpression {
@@ -264,6 +280,32 @@ function isSelectCall(node: ts.Node): node is ts.CallExpression {
   );
 }
 
+// The opt-out is a comment leading or trailing the chain's own expression:
+// the chain and the wrappers that only pass its value on, wherever the
+// formatter puts it (`? // list-order: …`). A comment on an enclosing
+// expression or statement never excuses the chains inside it.
+function isOptedOut(
+  sourceFile: ts.SourceFile,
+  chain: ts.CallExpression,
+): boolean {
+  for (let node: ts.Node = chain; ; node = node.parent) {
+    const comments = [
+      ...(ts.getTrailingCommentRanges(sourceFile.text, node.getFullStart()) ??
+        []),
+      ...(ts.getLeadingCommentRanges(sourceFile.text, node.getFullStart()) ??
+        []),
+    ];
+    if (
+      comments.some(({ pos, end }) =>
+        OPT_OUT_PATTERN.test(sourceFile.text.slice(pos, end)),
+      )
+    ) {
+      return true;
+    }
+    if (!isChainWrapper(node.parent)) return false;
+  }
+}
+
 export function getListOrderFailures({
   files,
 }: {
@@ -287,32 +329,6 @@ export function getListOrderFailures({
         );
       }
     });
-    // The opt-out is a comment leading or trailing the chain's own expression:
-    // the chain and the wrappers that only pass its value on, wherever the
-    // formatter puts it (`? // list-order: …`). A comment on an enclosing
-    // expression or statement never excuses the chains inside it.
-    const isOptedOut = (chain: ts.CallExpression) => {
-      for (let node: ts.Node = chain; ; node = node.parent) {
-        const comments = [
-          ...(ts.getTrailingCommentRanges(
-            sourceFile.text,
-            node.getFullStart(),
-          ) ?? []),
-          ...(ts.getLeadingCommentRanges(
-            sourceFile.text,
-            node.getFullStart(),
-          ) ?? []),
-        ];
-        if (
-          comments.some(({ pos, end }) =>
-            OPT_OUT_PATTERN.test(sourceFile.text.slice(pos, end)),
-          )
-        ) {
-          return true;
-        }
-        if (!isChainWrapper(node.parent)) return false;
-      }
-    };
     const visit = (node: ts.Node) => {
       if (isSelectCall(node)) {
         const chain = chainOf(node);
@@ -321,7 +337,7 @@ export function getListOrderFailures({
           : !isTotallyOrdered(chain)
             ? `list query's ORDER BY does not end in an id: ${TIEBREAKER_FIX}`
             : undefined;
-        if (problem && !isSubquery(chain) && !isOptedOut(chain)) {
+        if (problem && !isSubquery(chain) && !isOptedOut(sourceFile, chain)) {
           failures.push(`${path}:${lineOf(chain)}: ${problem}`);
         }
       }
@@ -332,13 +348,175 @@ export function getListOrderFailures({
   });
 }
 
+export interface ClientSort {
+  path: string;
+  line: number;
+}
+
+/** `.sort()` and `.toSorted()` calls that carry no `// list-order:` opt-out. */
+export function findClientSorts({ files }: { files: SourceFile[] }) {
+  return files.filter(isSortChecked).flatMap(({ path, source }) => {
+    const sourceFile = ts.createSourceFile(
+      path,
+      source,
+      ts.ScriptTarget.ESNext,
+      true,
+    );
+    const sorts: ClientSort[] = [];
+    const visit = (node: ts.Node) => {
+      if (
+        ts.isCallExpression(node) &&
+        ts.isPropertyAccessExpression(node.expression) &&
+        SORT_METHODS.has(node.expression.name.text) &&
+        !isOptedOut(sourceFile, chainOf(node))
+      ) {
+        const { line } = sourceFile.getLineAndCharacterOfPosition(
+          node.expression.name.getStart(),
+        );
+        sorts.push({ path, line: line + 1 });
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(sourceFile);
+    return sorts;
+  });
+}
+
+/**
+ * shrink-only: listed files keep their sorts even when a branch touches them.
+ * clean-on-touch: a branch that touches a listed file must remove its sorts.
+ * Step 5 of #1534 (#1542) flips shrink-only to clean-on-touch.
+ */
+export type SortBaselineMode = 'shrink-only' | 'clean-on-touch';
+const SORT_BASELINE_MODES: SortBaselineMode[] = [
+  'shrink-only',
+  'clean-on-touch',
+];
+
+export interface SortBaseline {
+  mode: SortBaselineMode;
+  /** Path → how many client-side sorts it held when the guard turned on. */
+  files: Record<string, number>;
+}
+
+export interface CheckClientSortsInput {
+  sorts: ClientSort[];
+  baseline: SortBaseline;
+  /** The baseline at the merge base; null when it did not exist there. */
+  baseBaseline: SortBaseline | null;
+  /** Paths the branch changed, committed or not. */
+  touched: Set<string>;
+}
+
+const SORT_FIX = "order it in the server's query";
+const plural = (count: number) =>
+  `${count} client-side sort${count === 1 ? '' : 's'}`;
+
+/** The client-side sort ratchet: the baseline only shrinks. */
+export function checkClientSorts({
+  sorts,
+  baseline,
+  baseBaseline,
+  touched,
+}: CheckClientSortsInput): string[] {
+  if (!SORT_BASELINE_MODES.includes(baseline.mode)) {
+    return [
+      `${SORT_BASELINE_PATH}: mode must be "shrink-only" or "clean-on-touch", not "${baseline.mode}"`,
+    ];
+  }
+  const failures: string[] = [];
+  const linesByPath = Map.groupBy(sorts, ({ path }) => path);
+  for (const [path, found] of linesByPath) {
+    const allowed = baseline.files[path];
+    const lines = found.map(({ line }) => line).join(', ');
+    if (allowed === undefined) {
+      failures.push(
+        ...found.map(
+          ({ line }) =>
+            `${path}:${line}: client-side sort; ${SORT_FIX}, or add // list-order: <reason> above it`,
+        ),
+      );
+    } else if (found.length > allowed) {
+      failures.push(
+        `${path}: ${plural(found.length)}, above its baseline of ${allowed} (lines ${lines}); order them in the server's query`,
+      );
+    } else if (baseline.mode === 'clean-on-touch' && touched.has(path)) {
+      failures.push(
+        `${path}: ${plural(found.length)} in a baselined file this branch touches (lines ${lines}); order them in the server's query and drop it from ${SORT_BASELINE_PATH}`,
+      );
+    }
+  }
+  for (const [path, allowed] of Object.entries(baseline.files)) {
+    const count = linesByPath.get(path)?.length ?? 0;
+    if (count === 0) {
+      failures.push(
+        `${SORT_BASELINE_PATH}: ${path} has no client-side sorts; remove its entry`,
+      );
+    } else if (count < allowed) {
+      failures.push(
+        `${SORT_BASELINE_PATH}: ${path} has ${plural(count)}, not ${allowed}; lower its count`,
+      );
+    }
+    if (baseBaseline && (baseBaseline.files[path] ?? 0) < allowed) {
+      failures.push(
+        `${SORT_BASELINE_PATH}: ${path} was added or raised; the baseline only shrinks`,
+      );
+    }
+  }
+  return failures;
+}
+
+function readSortBaseline(): SortBaseline {
+  return JSON.parse(
+    readFileSync(resolve(REPO_ROOT, SORT_BASELINE_PATH), 'utf8'),
+  ) as SortBaseline;
+}
+
+// Given paths check only those files, with no merge-base ratchet; the whole
+// repository is checked against the baseline at the merge base.
+function sortFailures(files: SourceFile[], paths: string[]): string[] {
+  const sorts = findClientSorts({ files });
+  const baseline = readSortBaseline();
+  if (paths.length > 0) {
+    const listed = Object.entries(baseline.files).filter(([path]) =>
+      paths.includes(path),
+    );
+    return checkClientSorts({
+      sorts,
+      baseline: { ...baseline, files: Object.fromEntries(listed) },
+      baseBaseline: null,
+      touched: new Set(),
+    });
+  }
+  // The shared base order (#1273); a missing base fails closed (#1233).
+  const baseRef = resolveBase({ cwd: REPO_ROOT });
+  return checkClientSorts({
+    sorts,
+    baseline,
+    baseBaseline: readBaseBaseline<SortBaseline>({
+      baseRef,
+      path: SORT_BASELINE_PATH,
+    }),
+    touched: readTouched({ baseRef }),
+  });
+}
+
 if (import.meta.main) {
   const paths = process.argv.slice(2);
   const files =
     paths.length > 0
       ? paths.map((path) => ({ path, source: readFileSync(path, 'utf8') }))
       : readApplicationSourceFiles();
-  const failures = getListOrderFailures({ files });
+  let failures: string[];
+  try {
+    failures = [
+      ...getListOrderFailures({ files }),
+      ...sortFailures(files, paths),
+    ];
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  }
   if (failures.length > 0) {
     console.error(failures.join('\n'));
     process.exitCode = 1;

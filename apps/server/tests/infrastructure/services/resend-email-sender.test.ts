@@ -251,36 +251,6 @@ describe('ResendEmailSender', () => {
     });
   });
 
-  it('replays a historical html-only request unchanged, without adding text', async () => {
-    sendMock.mockResolvedValue({ data: { id: 'email-7' }, error: null });
-    const sender = makeSender();
-    const historical = {
-      payload: buildChainedPayload(),
-      locale: 'en' as const,
-      request: {
-        from: 'Old Name <old@church.test>',
-        to: 'invitee@example.com',
-        subject: 'Saved subject',
-        html: '<p>Saved body</p>',
-      },
-    };
-
-    await sender.deliver({
-      email: historical,
-      idempotencyKey: 'outbox-message/row-3',
-    });
-
-    expect(sendMock).toHaveBeenCalledWith(
-      {
-        from: 'Old Name <old@church.test>',
-        to: 'invitee@example.com',
-        subject: 'Saved subject',
-        html: '<p>Saved body</p>',
-      },
-      { idempotencyKey: 'outbox-message/row-3' },
-    );
-  });
-
   it.each([
     ['invalid_idempotent_request', false],
     ['concurrent_idempotent_requests', true],

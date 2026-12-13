@@ -429,7 +429,7 @@ export type EmailPayload =
 export type EmailLocale = 'en' | 'pt-BR';
 
 /** The exact provider request: what a retry must resend byte for byte.
- * Every newly prepared layout request carries its plain-text alternative. */
+ * Every request carries its plain-text alternative. */
 export interface EmailRequest {
   from: string;
   to: string | string[];
@@ -437,12 +437,6 @@ export interface EmailRequest {
   html: string;
   text: string;
 }
-
-/** A request without plain text: saved before the shared layout existed.
- * Replayed as stored, never re-rendered to add text. */
-export type HtmlOnlyEmailRequest = Omit<EmailRequest, 'text'> & {
-  text?: never;
-};
 
 /**
  * A rendered email, fixed once before its first external attempt. Every field
@@ -455,17 +449,6 @@ export interface PreparedEmail {
   locale: EmailLocale;
   request: EmailRequest;
 }
-
-/** A prepared email whose request has no plain text (see HtmlOnlyEmailRequest). */
-export interface HtmlOnlyPreparedEmail {
-  payload: EmailPayload;
-  locale: EmailLocale;
-  request: HtmlOnlyEmailRequest;
-}
-
-/** What the outbox stores and a transport replays: a layout email, or a
- * historical html-only one. New preparations are always `PreparedEmail`. */
-export type ReplayableEmail = PreparedEmail | HtmlOnlyPreparedEmail;
 
 export interface SendEmailResult {
   /** Absent for the capture adapter — nothing was actually dispatched. */
@@ -501,7 +484,7 @@ export interface EmailRouting {
 }
 
 export interface DeliverEmailInput {
-  email: ReplayableEmail;
+  email: PreparedEmail;
   /**
    * Stable per delivery (derived from the outbox row), so a replay inside the
    * provider's retention window is deduplicated rather than sent twice.

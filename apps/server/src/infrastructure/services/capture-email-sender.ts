@@ -5,7 +5,6 @@ import type {
   EmailSender,
   PreparedEmail,
   PrepareEmailInput,
-  ReplayableEmail,
   SendEmailInput,
   SendEmailResult,
 } from '../../domain/contracts/infrastructure/email-sender';
@@ -29,7 +28,7 @@ export class CaptureEmailSender
   implements EmailSender, VerificationCodeInspector
 {
   readonly sent: EmailPayload[] = [];
-  readonly delivered: ReplayableEmail[] = [];
+  readonly delivered: PreparedEmail[] = [];
   private readonly seenKeys = new Set<string>();
 
   private readonly appName: string;

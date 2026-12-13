@@ -150,6 +150,12 @@ declares neither, both, or one without a reason. Migrations 0000 to 0093 were
 applied before the guard and are never checked; never raise that bound, and
 never add a marker to an applied migration.
 
+`bun run validate:no-migration` (`tooling/validation/no-migration-guard.ts`,
+part of `lint` and `validate:affected`) runs `drizzle-kit generate` with the
+package's config into a scratch copy of the committed migration history and
+fails if it would write anything. A change to tables commits its generated
+migration in the same change, so the check stays clean.
+
 ## Deployment preflight: migration 0028
 
 Migration `0028_noisy_gunslinger` creates the unique index

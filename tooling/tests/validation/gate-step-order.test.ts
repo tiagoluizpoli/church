@@ -17,6 +17,7 @@ const GUARD_LABELS = [
   'list-order',
   'english-identifiers',
   'migration-rollback',
+  'openapi-unchanged',
 ];
 
 const webSteps = () =>

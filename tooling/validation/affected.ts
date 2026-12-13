@@ -473,6 +473,14 @@ export function buildValidationSteps({
       command: 'bun',
       label: 'migration-rollback',
     });
+    // Always run: generating the document at both ends costs seconds, and no
+    // changed-path rule can prove a change leaves it alone. The Develop Gate
+    // runs it here too; it skips itself for PRs into other branches.
+    checkLane.push({
+      args: ['run', 'validate:openapi-unchanged'],
+      command: 'bun',
+      label: 'openapi-unchanged',
+    });
 
     if (plan.workspaceNames.length > 0) {
       const filters = plan.workspaceNames.flatMap((workspaceName) => [
@@ -526,6 +534,7 @@ export function buildValidationSteps({
       'list-order',
       'english-identifiers',
       'migration-rollback',
+      'openapi-unchanged',
       'typecheck',
       'bundle-budget',
       ...ALL_TEST_LAYERS,

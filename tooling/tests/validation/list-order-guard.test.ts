@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'bun:test';
-import { getListOrderFailures } from '../../validation/list-order-guard';
+import {
+  checkClientSorts,
+  findClientSorts,
+  getListOrderFailures,
+  SORT_BASELINE_PATH,
+  type SortBaselineMode,
+} from '../../validation/list-order-guard';
 
 const PATH =
   'apps/server/src/infrastructure/repositories/drizzle-example.repository.ts';
@@ -305,5 +311,138 @@ describe('list order guard', () => {
 }
 `),
     ).toEqual([missingOrder(3)]);
+  });
+});
+
+const WEB_PATH = 'apps/web/src/features/roles/role-list.tsx';
+const SERVER_PATH = 'apps/server/src/application/role/list-roles.ts';
+
+const sortsIn = (path: string, source: string) =>
+  findClientSorts({ files: [{ path, source }] });
+
+describe('client-side sort guard', () => {
+  it('finds .sort() and .toSorted() in web source and server application code', () => {
+    const source = `export const a = (xs: string[]) => [...xs].sort();
+export const b = (xs: string[]) =>
+  xs.toSorted((x, y) => x.localeCompare(y)).map((x) => x);
+`;
+    expect([
+      ...sortsIn(WEB_PATH, source),
+      ...sortsIn(SERVER_PATH, source),
+    ]).toEqual([
+      { path: WEB_PATH, line: 1 },
+      { path: WEB_PATH, line: 3 },
+      { path: SERVER_PATH, line: 1 },
+      { path: SERVER_PATH, line: 3 },
+    ]);
+  });
+
+  it('ignores files outside web source and server application code', () => {
+    const source = 'export const a = (xs: string[]) => xs.toSorted();\n';
+    expect(
+      [
+        'apps/server/src/infrastructure/repositories/drizzle-role.repository.ts',
+        'apps/server/src/domain/role.ts',
+        'apps/web/tests/features/roles/role-list.test.tsx',
+        'packages/time/src/index.ts',
+      ].flatMap((path) => sortsIn(path, source)),
+    ).toEqual([]);
+  });
+
+  it('skips a sort with a // list-order: <reason> opt-out on its statement or chain', () => {
+    expect(
+      sortsIn(
+        WEB_PATH,
+        `export const names = (xs: string[]) => {
+  // list-order: a local picker order the API does not define
+  const sorted = [...xs].sort().map((x) => x.trim());
+  return [
+    // list-order: display-only, ids in a Set
+    xs.toSorted(),
+    xs.toSorted(),
+  ];
+};
+`,
+      ),
+    ).toEqual([{ path: WEB_PATH, line: 7 }]);
+  });
+});
+
+const LISTED = 'apps/web/src/features/roles/role-list.tsx';
+const OTHER = 'apps/server/src/application/role/list-roles.ts';
+const sortsAt = (path: string, lines: number[]) =>
+  lines.map((line) => ({ path, line }));
+
+const check = ({
+  sorts = sortsAt(LISTED, [4, 9]),
+  mode = 'shrink-only' as SortBaselineMode,
+  files = { [LISTED]: 2 } as Record<string, number>,
+  baseFiles = { [LISTED]: 2 } as Record<string, number> | null,
+  touched = [] as string[],
+}) =>
+  checkClientSorts({
+    sorts,
+    baseline: { mode, files },
+    baseBaseline: baseFiles && { mode: 'shrink-only', files: baseFiles },
+    touched: new Set(touched),
+  });
+
+describe('client-side sort baseline', () => {
+  it('passes the baselined sites of an untouched file', () => {
+    expect(check({})).toEqual([]);
+  });
+
+  it('fails a new sort in a file the baseline does not list', () => {
+    expect(
+      check({ sorts: [...sortsAt(LISTED, [4, 9]), ...sortsAt(OTHER, [7])] }),
+    ).toEqual([
+      `${OTHER}:7: client-side sort; order it in the server's query, or add // list-order: <reason> above it`,
+    ]);
+  });
+
+  it('fails a listed file whose sorts grew past its count', () => {
+    expect(check({ sorts: sortsAt(LISTED, [4, 9, 12]) })).toEqual([
+      `${LISTED}: 3 client-side sorts, above its baseline of 2 (lines 4, 9, 12); order them in the server's query`,
+    ]);
+  });
+
+  it('passes a touched listed file in shrink-only mode', () => {
+    expect(check({ touched: [LISTED] })).toEqual([]);
+  });
+
+  it('fails a touched listed file in clean-on-touch mode', () => {
+    expect(check({ mode: 'clean-on-touch', touched: [LISTED] })).toEqual([
+      `${LISTED}: 2 client-side sorts in a baselined file this branch touches (lines 4, 9); order them in the server's query and drop it from ${SORT_BASELINE_PATH}`,
+    ]);
+  });
+
+  it('fails a stale entry: a file with fewer sorts than listed, or none', () => {
+    expect(
+      check({
+        sorts: sortsAt(LISTED, [4]),
+        files: { [LISTED]: 2, [OTHER]: 1 },
+        baseFiles: { [LISTED]: 2, [OTHER]: 1 },
+      }),
+    ).toEqual([
+      `${SORT_BASELINE_PATH}: ${LISTED} has 1 client-side sort, not 2; lower its count`,
+      `${SORT_BASELINE_PATH}: ${OTHER} has no client-side sorts; remove its entry`,
+    ]);
+  });
+
+  it('fails a baseline that grew since the merge base', () => {
+    expect(
+      check({
+        sorts: [...sortsAt(LISTED, [4, 9]), ...sortsAt(OTHER, [7])],
+        files: { [LISTED]: 2, [OTHER]: 1 },
+      }),
+    ).toEqual([
+      `${SORT_BASELINE_PATH}: ${OTHER} was added or raised; the baseline only shrinks`,
+    ]);
+  });
+
+  it('rejects an unknown mode', () => {
+    expect(check({ mode: 'loose' as SortBaselineMode })).toEqual([
+      `${SORT_BASELINE_PATH}: mode must be "shrink-only" or "clean-on-touch", not "loose"`,
+    ]);
   });
 });

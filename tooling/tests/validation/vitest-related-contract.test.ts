@@ -2,7 +2,7 @@ import { expect, it } from 'bun:test';
 import { needsWholeSuite } from '../../validation/vitest-related';
 
 const CORE_PACKAGE_DIRECTORY = new URL(
-  '../../../packages/core/',
+  '../../../packages/building-blocks/',
   import.meta.url,
 ).pathname;
 

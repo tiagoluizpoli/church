@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 import type { ChurchId } from '../branded-ids';
 
 export interface CrossChurchVolunteerConflictInput {

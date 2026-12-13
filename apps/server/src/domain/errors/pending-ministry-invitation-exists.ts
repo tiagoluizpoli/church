@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 import type { Instant } from '@church/time';
 
 /** The original offer, returned only after the caller's scope was checked. */

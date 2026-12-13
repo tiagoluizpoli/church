@@ -61,7 +61,7 @@ describe('validate:affected unit narrowing', () => {
     ['lockfile', 'bun.lock', {}],
     ['tsconfig', 'apps/server/tsconfig.json', {}],
     ['test fixture', 'apps/server/tests/fixtures/sample.ts', {}],
-    ['deleted file', 'packages/core/src/gone.ts', { deleted: true }],
+    ['deleted file', 'packages/building-blocks/src/gone.ts', { deleted: true }],
     ['file outside src/tests/seeds', 'apps/server/drizzle.config.ts', {}],
   ])('widens exactly as no-docker does when a %s changes', (_name, changedPath, options) => {
     const input = {

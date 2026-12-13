@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 /** Both the requested slug and the CNPJ are held by another Church: one save reports both. */
 export class ChurchSettingsTakenError extends DomainError {

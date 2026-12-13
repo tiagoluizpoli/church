@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 /** Admin access for an existing Church Member is changed in People, not by invitation. */
 export class InviteeAlreadyChurchMemberError extends DomainError {

@@ -37,7 +37,7 @@ Primary reference: `/home/tiago/01-dev-env/personal-repos/grocery-store` (same d
 **Constraints**:
 - No partial states in production — backend ships once all six batches complete
 - Frontend migrates after backend ships
-- `packages/core` stays minimal (Entity, DomainError, BrandedId utility only)
+- `packages/building-blocks` stays minimal (Entity, DomainError, BrandedId utility only)
 - No `any` in new code
 - Biome + boundary lint must pass on every file
 
@@ -55,7 +55,7 @@ Primary reference: `/home/tiago/01-dev-env/personal-repos/grocery-store` (same d
 | IV. Environment Discipline | ✅ PASS | `UNLEASH_API_URL` + `UNLEASH_API_TOKEN` added to `@church/env` schema via `packages/env/src/server.ts` |
 | V. Automated Code Standards | ✅ PASS | Biome stays; `useNamingConvention` added; pre-push lefthook added; CI enforces all gates |
 | VI. Maximum Context Specification | ✅ PASS | Grilling session (2026-06-30) read in full; grocery-store reference consulted |
-| Monorepo Boundaries | ✅ PASS | `packages/core` stays generic; domain logic stays in `apps/server` |
+| Monorepo Boundaries | ✅ PASS | `packages/building-blocks` stays generic; domain logic stays in `apps/server` |
 | Domain Driven | ✅ PASS | Layer separation enforced at lint time, not just convention |
 
 **Justified Violation Detail**: Constitution II mandates tRPC. The 2026-06-30 grilling session (22 Q&A) is the superseding architectural decision for this repo. tRPC was a template artifact, not an intentional choice. The replacement (typed Fastify + orval) delivers equivalent or superior type safety. The constitution must be amended (Principle II, tech stack table) as part of this feature's completion.
@@ -200,7 +200,7 @@ renovate.json                          # NEW: weekly patch/minor batches, auto-m
 orval.config.ts                        # NEW (at monorepo root): client: 'axios', input: auto-generated-api.yaml
 docker-compose.yml                     # UPDATE: add Unleash service
 
-packages/core/src/
+packages/building-blocks/src/
 └── domain-error.ts                    # UPDATE: add abstract readonly code: string
 
 packages/env/src/
@@ -239,8 +239,8 @@ apps/server/src/domain/services/notification-service.ts  → application/contrac
 ```text
 api/           → domain/ only (IEventManager types for controller constructor params)
 application/   → domain/ + application/contracts/ (self-layer)
-infrastructure/→ application/contracts/ + domain/ + packages/db + packages/core
-domain/        → packages/core only
+infrastructure/→ application/contracts/ + domain/ + packages/db + packages/building-blocks
+domain/        → packages/building-blocks only
 main/          → unrestricted (wiring layer)
 ```
 

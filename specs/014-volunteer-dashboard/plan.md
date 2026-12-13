@@ -19,7 +19,7 @@ Build the canonical volunteer dashboard in `apps/web` and back it with a complet
 **Primary Dependencies**:
 - Frontend: React 19, Vite, TanStack Router v1, TanStack Query v5, `@trpc/tanstack-react-query`, Tailwind CSS v4, shadcn/ui via `@church/ui`, sonner
 - Backend: Fastify, tRPC server, Drizzle ORM, Zod, Better Auth
-- Shared: `@church/env`, `@church/db`, `@church/core`
+- Shared: `@church/env`, `@church/db`, `@church/building-blocks`
 
 **Storage**: PostgreSQL via Drizzle ORM (`packages/db`)
 

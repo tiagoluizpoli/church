@@ -63,10 +63,13 @@ describe('classifyChanges', () => {
 
   it('selects dependents when a shared package changes', () => {
     const plan = classifyChanges({
-      changedPaths: ['packages/core/src/entity.ts'],
+      changedPaths: ['packages/building-blocks/src/entity.ts'],
     });
 
-    expect(plan.workspaceNames).toEqual(['@church/core', '@church/server']);
+    expect(plan.workspaceNames).toEqual([
+      '@church/building-blocks',
+      '@church/server',
+    ]);
     expect(plan.testLayers).toEqual(['test:unit', 'test:integration']);
   });
 
@@ -907,41 +910,41 @@ describe('classifyChanges', () => {
 
   it('records why each selected workspace and journey was chosen', () => {
     const plan = classifyChanges({
-      changedPaths: ['packages/core/src/entity.ts'],
+      changedPaths: ['packages/building-blocks/src/entity.ts'],
     });
 
     expect(plan.workspaceSelectionReasons).toContainEqual({
-      changedPath: 'packages/core/src/entity.ts',
+      changedPath: 'packages/building-blocks/src/entity.ts',
       detail: 'direct',
-      workspaceName: '@church/core',
+      workspaceName: '@church/building-blocks',
     });
     expect(plan.workspaceSelectionReasons).toContainEqual({
-      changedPath: 'packages/core/src/entity.ts',
-      detail: 'dependent-of:@church/core',
+      changedPath: 'packages/building-blocks/src/entity.ts',
+      detail: 'dependent-of:@church/building-blocks',
       workspaceName: '@church/server',
     });
   });
 
   it('records why each selected test layer was chosen, mirroring its workspace reason', () => {
     const plan = classifyChanges({
-      changedPaths: ['packages/core/src/entity.ts'],
+      changedPaths: ['packages/building-blocks/src/entity.ts'],
     });
 
     expect(plan.testLayerSelectionReasons).toContainEqual({
-      changedPath: 'packages/core/src/entity.ts',
+      changedPath: 'packages/building-blocks/src/entity.ts',
       detail: 'direct',
       testLayer: 'test:unit',
-      workspaceName: '@church/core',
+      workspaceName: '@church/building-blocks',
     });
     expect(plan.testLayerSelectionReasons).toContainEqual({
-      changedPath: 'packages/core/src/entity.ts',
-      detail: 'dependent-of:@church/core',
+      changedPath: 'packages/building-blocks/src/entity.ts',
+      detail: 'dependent-of:@church/building-blocks',
       testLayer: 'test:unit',
       workspaceName: '@church/server',
     });
     expect(plan.testLayerSelectionReasons).toContainEqual({
-      changedPath: 'packages/core/src/entity.ts',
-      detail: 'dependent-of:@church/core',
+      changedPath: 'packages/building-blocks/src/entity.ts',
+      detail: 'dependent-of:@church/building-blocks',
       testLayer: 'test:integration',
       workspaceName: '@church/server',
     });

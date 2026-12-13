@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 /** A new or changed time is not in the future: history is never rewritten. */
 export class TimeInPastError extends DomainError {

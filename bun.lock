@@ -34,7 +34,7 @@
         "@aws-sdk/client-s3": "^3.1175.0",
         "@church/app-config": "workspace:*",
         "@church/auth": "workspace:*",
-        "@church/core": "workspace:*",
+        "@church/building-blocks": "workspace:*",
         "@church/db": "workspace:*",
         "@church/domain-rules": "workspace:*",
         "@church/env": "workspace:*",
@@ -182,8 +182,8 @@
       "name": "@church/config",
       "version": "0.0.0",
     },
-    "packages/core": {
-      "name": "@church/core",
+    "packages/building-blocks": {
+      "name": "@church/building-blocks",
       "version": "1.0.0",
       "devDependencies": {
         "@church/config": "workspace:*",
@@ -584,7 +584,7 @@
 
     "@church/config": ["@church/config@workspace:packages/config"],
 
-    "@church/core": ["@church/core@workspace:packages/core"],
+    "@church/building-blocks": ["@church/building-blocks@workspace:packages/building-blocks"],
 
     "@church/db": ["@church/db@workspace:packages/db"],
 

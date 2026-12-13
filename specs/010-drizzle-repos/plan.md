@@ -12,7 +12,7 @@ Implement the concrete Drizzle ORM repositories for all domain repository contra
 
 **Language/Version**: TypeScript / Bun (v1.1+)
 
-**Primary Dependencies**: Drizzle ORM, PG (`pg` package), Vitest, `@church/db`, `@church/core`
+**Primary Dependencies**: Drizzle ORM, PG (`pg` package), Vitest, `@church/db`, `@church/building-blocks`
 
 **Storage**: PostgreSQL (local / docker-compose environment)
 

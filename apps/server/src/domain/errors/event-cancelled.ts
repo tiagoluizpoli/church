@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 /** A write (an Assignment or a preparation) targets a cancelled Event. */
 export class EventCancelledError extends DomainError {

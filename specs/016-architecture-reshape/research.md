@@ -83,7 +83,7 @@ All decisions pre-resolved by the 2026-06-30 grilling session (22 Q&A). No unkno
     static create(start: Date, end: Date): Result<DateRange, DomainError> { ... }
   }
   ```
-- **BrandedId utility** in `packages/core/branded-id.ts` already exists — church domain IDs can use it or use the inline `type + namespace` pattern. The namespace pattern is preferred for the factory method.
+- **BrandedId utility** in `packages/building-blocks/branded-id.ts` already exists — church domain IDs can use it or use the inline `type + namespace` pattern. The namespace pattern is preferred for the factory method.
 
 ---
 
@@ -101,8 +101,8 @@ All decisions pre-resolved by the 2026-06-30 grilling session (22 Q&A). No unkno
 - **Allowed graph (refined)**:
   - `api/` → `domain/` only (for IEventManager and other use-case interface types injected into controllers; never imports `infrastructure/` or `application/` directly)
   - `application/` → `domain/` + `application/contracts/` (self-layer, for infra interfaces)
-  - `domain/` → `packages/core` only
-  - `infrastructure/` → `application/contracts/` (for repo/service interfaces to implement) + `domain/` (for entity types used in mappers) + `packages/db` + `packages/core`
+  - `domain/` → `packages/building-blocks` only
+  - `infrastructure/` → `application/contracts/` (for repo/service interfaces to implement) + `domain/` (for entity types used in mappers) + `packages/db` + `packages/building-blocks`
   - `main/` → unrestricted (wiring layer, no override)
 - **Implementation**: four `overrides` blocks in `biome.json`, each with `noRestrictedImports` patterns using gitignore-style globs (`**/infrastructure/**`, `**/application/**`, etc.) and verbose `message` fields so violations are AI-readable. Violation output names the exact layer rule broken.
 - **Key difference from grilling session memo**: Original grilling said `api/ → application/ only`. With manager interfaces now in `domain/`, controllers import IEventManager from `domain/`, making `api/ → domain/` the correct rule.
@@ -113,7 +113,7 @@ All decisions pre-resolved by the 2026-06-30 grilling session (22 Q&A). No unkno
 ## Decision 9 — Error handling: centralized Fastify setErrorHandler
 
 - **Decision**: `DomainError` gains `abstract readonly code: string`. One mapping table in `main/fastify/setup.ts`: `code → { httpStatus, body }`. Response shape: `{ error: code, message }`.
-- **Current state**: `packages/core/src/domain-error.ts` has no `code` property. Each subclass in `apps/server/src/domain/errors/` must add `readonly code = 'SPECIFIC_CODE' as const` after the base class is updated.
+- **Current state**: `packages/building-blocks/src/domain-error.ts` has no `code` property. Each subclass in `apps/server/src/domain/errors/` must add `readonly code = 'SPECIFIC_CODE' as const` after the base class is updated.
 - **Current domain errors** that need codes:
   - `invalid-date-range.ts` → `'INVALID_DATE_RANGE'`
   - `invalid-required-count.ts` → `'INVALID_REQUIRED_COUNT'`
@@ -128,7 +128,7 @@ All decisions pre-resolved by the 2026-06-30 grilling session (22 Q&A). No unkno
   - `conflict/errors/hard-constraint-error.ts` → `'HARD_CONSTRAINT_VIOLATION'`
   - `conflict/errors/invalid-override-reason-error.ts` → `'INVALID_OVERRIDE_REASON'`
   - `conflict/errors/unauthorized-override-error.ts` → `'UNAUTHORIZED_OVERRIDE'`
-  - `packages/core/not-found-error.ts` → `'NOT_FOUND'` (will need code in base NotFoundError or per-subclass)
+  - `packages/building-blocks/not-found-error.ts` → `'NOT_FOUND'` (will need code in base NotFoundError or per-subclass)
 
 ---
 
@@ -200,7 +200,7 @@ All decisions pre-resolved by the 2026-06-30 grilling session (22 Q&A). No unkno
 
 ---
 
-## Decision 18 — packages/core boundary
+## Decision 18 — packages/building-blocks boundary
 
 - **Stays minimal**: `Entity`, `DomainError` (gains `abstract readonly code: string`), `BrandedId` utility type, `NotFoundError`.
 - **Domain-specific types** (`EventId`, `DateRange`, etc.) stay in `apps/server/src/domain/`.
@@ -220,7 +220,7 @@ All decisions pre-resolved by the 2026-06-30 grilling session (22 Q&A). No unkno
 | Q4 — Full VO/branded | FR-009 | ✅ |
 | Q5 — Mapper location | FR-010 | ✅ |
 | Q6 — Boundary lint | FR-008 | ✅ |
-| Q7 — packages/core minimal | FR-024 | ✅ |
+| Q7 — packages/building-blocks minimal | FR-024 | ✅ |
 | Q8 — Aggregate managers naming | Key Entities section | ✅ |
 | Q9 — Centralized error handler + status codes | FR-005, FR-006 | ✅ |
 | Q10 — Big-bang per aggregate | FR-021 | ✅ |

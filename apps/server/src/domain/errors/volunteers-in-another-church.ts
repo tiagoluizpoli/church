@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 /**
  * ADR-0019: a Church Member who holds an active Volunteer profile in another

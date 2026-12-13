@@ -1,4 +1,4 @@
-import { NotFoundError } from '@church/core';
+import { NotFoundError } from '@church/building-blocks';
 import { fromDate, parseInstant, toDate } from '@church/time';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {

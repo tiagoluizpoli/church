@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 import type { UpcomingMembershipAssignment } from '../upcoming-membership-assignments';
 
 export interface UpcomingAssignmentsErrorInput {

@@ -13,16 +13,16 @@ Define TypeScript interfaces for all data access operations in the volunteer sch
 
 - **Language**: TypeScript (strict mode)
 - **Package structure**: 
-  - `@church/core` — holds the generic `BrandedId<T>` type helper and existing generic primitives.
+  - `@church/building-blocks` — holds the generic `BrandedId<T>` type helper and existing generic primitives.
   - `@church/db` — holds database schema definitions and connection configuration.
   - `apps/server` — holds domain entities, branded ID types, repository interfaces (`src/domain/repositories/`), and Drizzle repository implementations (`src/infrastructure/repositories/drizzle/`).
 - **Testing**: Vitest
 
 ## Project Structure
 
-### New & Updated Files in `packages/core/`:
+### New & Updated Files in `packages/building-blocks/`:
 ```
-packages/core/src/
+packages/building-blocks/src/
 ├── index.ts                       # (updated) re-export branded-id
 └── branded-id.ts                  # (new) BrandedId<T> generic utility
 ```
@@ -60,15 +60,15 @@ apps/server/src/
 
 ### 1. Branded ID Types (Co-located with Domain Entities)
 
-`@church/core` provides a generic `BrandedId<T>` utility. Each domain entity file in `apps/server` defines its own concrete branded ID type, co-located with its domain class.
+`@church/building-blocks` provides a generic `BrandedId<T>` utility. Each domain entity file in `apps/server` defines its own concrete branded ID type, co-located with its domain class.
 
 ```typescript
-// packages/core/src/branded-id.ts — generic utility
+// packages/building-blocks/src/branded-id.ts — generic utility
 declare const __brand: unique symbol;
 export type BrandedId<Brand extends string> = string & { readonly [__brand]: Brand };
 
 // apps/server/src/domain/entities/church.ts — co-located with class
-import { BrandedId } from '@church/core';
+import { BrandedId } from '@church/building-blocks';
 export type ChurchId = BrandedId<'ChurchId'>;
 
 export class Church extends Entity<ChurchProps> { ... }
@@ -122,7 +122,7 @@ Methods like `hasMembershipInMinistry` and `hasRoleQualification` are row-existe
 
 ## Implementation Order
 
-1. `BrandedId<T>` generic utility in `@church/core`
+1. `BrandedId<T>` generic utility in `@church/building-blocks`
 2. Integrate branded IDs into existing classes in `apps/server/src/domain/entities/`
 3. `TransactionContext` type + `UnitOfWork` interface in `apps/server/src/domain/repositories/`
 4. Repository interfaces in `apps/server/src/domain/repositories/`

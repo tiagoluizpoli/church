@@ -1,4 +1,4 @@
-import { NotFoundError } from '@church/core';
+import { NotFoundError } from '@church/building-blocks';
 import { now, toDate } from '@church/time';
 import { RoleId } from '../domain/branded-ids';
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';

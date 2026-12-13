@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 import type { Instant } from '@church/time';
 import type { EventId } from '../branded-ids';
 import type { Event } from '../entities/event';

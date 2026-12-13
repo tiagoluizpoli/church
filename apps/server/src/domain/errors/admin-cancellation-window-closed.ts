@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 /**
  * A ChurchAdmin tried to cancel an Event or EventTimeBlock at or after its

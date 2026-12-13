@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 export class SwapRequestUnpublishedError extends DomainError {
   readonly code = 'SWAP_REQUEST_UNPUBLISHED' as const;

@@ -11,11 +11,12 @@ import {
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
-import { church, churchAddress } from './church';
-import { role, sector } from './core';
+import { church, churchAddress } from '../core/church';
+import { role, sector } from '../core/core';
+import { eventTemplate, templateTimeBlock } from '../core/event-templates';
 import { eventStatusEnum, eventTimeBlockStatusEnum } from './enums';
 import { ministryParticipation } from './participation';
-import { cycle, eventTemplate, templateTimeBlock } from './planning';
+import { cycle } from './planning';
 
 export const event = pgTable(
   'event',

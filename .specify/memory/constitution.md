@@ -1,5 +1,9 @@
 <!--
 ## Sync Impact Report
+- Version change: 1.10.0 → 1.11.0
+- Modified principle: Core Rules — Monorepo Boundaries
+- Updated: the building-blocks package is renamed from its old "core" name to `@church/building-blocks` ("Core" names only the Core Module) and may hold building blocks only (Entity, BrandedId, errors): no logic, no church ideas (2026-12-13, #1536, #1642)
+
 - Version change: 1.9.0 → 1.10.0
 - Added principle: Core Rules — Adopt house components on touch
 - Updated: a change that touches existing UI moves what it touches onto the shared components while look and behaviour stay the same; a judgment rule, not a mandate for untouched screens; no lint guard (2026-12-02, #1386, #1389)
@@ -85,6 +89,7 @@ of the change. Enforced by `bun run validate:named-parameters`, part of `bun run
 
 - **Domain Driven**: Business logic must be separated from framework-specific code.
 - **Monorepo Boundaries**: Shared packages (`packages/*`) must only contain generic, non-application-specific code (e.g., `@church/db` for database connection and schema, `@church/env` for env schemas and parsing, `@church/ui` for generic UI primitives). All application-specific server implementation, domain logic, and routes must live inside the server application (`apps/server`, named `@church/server`). Client applications must import server API definitions via orval-generated typed functions from `apps/web/src/infrastructure/api/`.
+- **Building blocks package** (2026-12-13, #1642): `@church/building-blocks` holds building blocks only — `Entity`, `BrandedId` and the shared errors (`DomainError`, `NotFoundError`). No logic and no church ideas; anything that names a church concept belongs to its module.
 - **Shared config package**: `@church/app-config` is the one allowed application-specific package — plain shared config data (policy values and parked switches) read by server and web, defined by a Zod schema parsed once at module load, no logic beyond `withAllParkedOn`.
 - **Shared domain rules package** (2026-11-22, #1003): `@church/domain-rules` is the one other allowed application-specific package — pure, dependency-free domain rules that the server (domain layer included) and the web must apply identically (the Church Slug rule and reserved words, Social Link network detection). It holds no config, I/O or framework code; a rule enters only when both apps need the very same answer.
 - **Workspace Scope**: All package and application names are scoped under the `@church` namespace.
@@ -101,4 +106,4 @@ of the change. Enforced by `bun run validate:named-parameters`, part of `bun run
 - Amendments require a version bump and updates to all dependent templates.
 - Compliance is verified during code reviews and via automated CI/CD checks.
 
-**Version**: 1.10.0 | **Ratified**: 2026-05-03 | **Last Amended**: 2026-12-02
+**Version**: 1.11.0 | **Ratified**: 2026-05-03 | **Last Amended**: 2026-12-13

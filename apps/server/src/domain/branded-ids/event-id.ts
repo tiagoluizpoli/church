@@ -1,4 +1,4 @@
-import type { BrandedId } from '@church/core';
+import type { BrandedId } from '@church/building-blocks';
 
 export type EventId = BrandedId<'EventId'>;
 export namespace EventId {

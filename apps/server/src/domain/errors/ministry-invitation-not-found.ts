@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 /**
  * Covers a nonexistent Ministry, a Ministry outside the Active Church, and a

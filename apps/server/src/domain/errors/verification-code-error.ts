@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 export type VerificationCodeErrorCode =
   | 'VERIFICATION_CODE_ATTEMPT_LIMIT_REACHED'

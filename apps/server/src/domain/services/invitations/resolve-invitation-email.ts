@@ -1,7 +1,7 @@
 import type { ResolveInvitationEmailInput } from './resolve-invitation-email.types';
 
 /**
- * `ministry_invitation_exactly_one_addressee_check` (packages/db/src/schema/onboarding.ts)
+ * `ministry_invitation_exactly_one_addressee_check` (packages/db/src/schema/core/onboarding.ts)
  * guarantees exactly one of `inviteeUserId` / `churchInvitationId` is ever set
  * on a real row, so exactly one of these two inputs should ever be non-null.
  * The throw below is a defensive assertion for a state the database already

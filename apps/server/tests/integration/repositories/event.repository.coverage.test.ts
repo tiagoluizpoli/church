@@ -1,4 +1,4 @@
-import { NotFoundError } from '@church/core';
+import { NotFoundError } from '@church/building-blocks';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ChurchId, EventId } from '@/domain/branded-ids';
 import { DrizzleEventRepository } from '@/infrastructure/repositories/drizzle-event.repository';

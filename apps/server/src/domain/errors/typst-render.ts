@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 export interface TypstRenderErrorInput {
   reason: 'failed' | 'timeout';

@@ -1,4 +1,4 @@
-import { DomainError, NotFoundError } from '@church/core';
+import { DomainError, NotFoundError } from '@church/building-blocks';
 import { compareInstants, now as nowInstant } from '@church/time';
 import type {
   IAssignmentFactsReader,

@@ -89,7 +89,7 @@ const FIXTURES: Record<string, string> = {
   'packages/time/src/seam.ts':
     "import { format } from 'date-fns';\nexport const f = [format, new Date()];\n",
   'packages/db/src/schema/core.ts': RAW_DATE,
-  'packages/core/src/entity.ts': RAW_DATE,
+  'packages/building-blocks/src/entity.ts': RAW_DATE,
   'apps/server/tests/domain/entity.test.ts': RAW_DATE,
 };
 

@@ -1,9 +1,9 @@
 import { eq, getTableColumns } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { clearDatabase, testDb } from './setup';
-import { session, user } from '@/schema/auth';
-import { church } from '@/schema/church';
-import { invitation, member, organization } from '@/schema/organization';
+import { session, user } from '@/schema/core/auth';
+import { church } from '@/schema/core/church';
+import { invitation, member, organization } from '@/schema/core/organization';
+import { clearDatabase, testDb } from '@/tests/schema/setup';
 
 interface SeededOrganization {
   userId: string;

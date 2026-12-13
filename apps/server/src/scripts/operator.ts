@@ -1,4 +1,4 @@
-import { NotFoundError } from '@church/core';
+import { NotFoundError } from '@church/building-blocks';
 import { createDb, type TenancyWriter, user } from '@church/db';
 import { eq, sql } from 'drizzle-orm';
 import {

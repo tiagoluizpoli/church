@@ -17,12 +17,12 @@
 
 ## Phase 1: Setup (Shared Infrastructure)
 
-**Purpose**: Create the `packages/core` package and the `domain/` folder structure inside `packages/api`.
+**Purpose**: Create the `packages/building-blocks` package and the `domain/` folder structure inside `packages/api`.
 
-- [x] T001 Create `packages/core/` package with `package.json` (`@church/core`, zero runtime deps), `tsconfig.json`, and `vitest.config.ts`
+- [x] T001 Create `packages/building-blocks/` package with `package.json` (`@church/building-blocks`, zero runtime deps), `tsconfig.json`, and `vitest.config.ts`
 - [x] T002 Create domain folder structure: `packages/api/src/domain/entities/`, `packages/api/src/domain/errors/`
-- [x] T003 [P] Create test folder structure: `packages/core/tests/`, `packages/api/tests/domain/entities/`, `packages/api/tests/contract/`
-- [x] T004 Add `"@church/core": "workspace:*"` to `packages/api/package.json` dependencies and run `bun install`
+- [x] T003 [P] Create test folder structure: `packages/building-blocks/tests/`, `packages/api/tests/domain/entities/`, `packages/api/tests/contract/`
+- [x] T004 Add `"@church/building-blocks": "workspace:*"` to `packages/api/package.json` dependencies and run `bun install`
 
 **Checkpoint**: Folder structure exists, core package resolves, `bunx tsc --noEmit` passes on both packages.
 
@@ -34,9 +34,9 @@
 
 **⚠️ CRITICAL**: No entity can be created until this phase is complete.
 
-- [x] T005 Implement `DomainError` abstract base class in `packages/core/src/domain-error.ts` — extends `Error`, sets `name` to class name
-- [x] T006 Implement `Entity<T>` abstract base class in `packages/core/src/entity.ts` — `protected _props: T`, `_id` (auto-UUID), `_createdAt`, `_updatedAt`, `get id()`, `get createdAt()`, `get updatedAt()`, `equals()` method
-- [x] T007 Create barrel export in `packages/core/src/index.ts` — export `Entity`, `DomainError`
+- [x] T005 Implement `DomainError` abstract base class in `packages/building-blocks/src/domain-error.ts` — extends `Error`, sets `name` to class name
+- [x] T006 Implement `Entity<T>` abstract base class in `packages/building-blocks/src/entity.ts` — `protected _props: T`, `_id` (auto-UUID), `_createdAt`, `_updatedAt`, `get id()`, `get createdAt()`, `get updatedAt()`, `equals()` method
+- [x] T007 Create barrel export in `packages/building-blocks/src/index.ts` — export `Entity`, `DomainError`
 - [x] T008 Implement `InvalidDateRangeError` in `packages/api/src/domain/errors/invalid-date-range.ts` — extends `DomainError`, fixed message "Start date must be before end date"
 - [x] T009 [P] Implement `InvalidRequiredCountError` in `packages/api/src/domain/errors/invalid-required-count.ts` — extends `DomainError`, fixed message "Required count must be at least 1"
 - [x] T010 Create error barrel export in `packages/api/src/domain/errors/index.ts`
@@ -55,12 +55,12 @@
 
 > **NOTE: Write these tests FIRST, ensure they FAIL before implementation passes**
 
-- [x] T011 [US1] Write unit tests for `Entity<T>` in `packages/core/tests/entity.test.ts` — covers all 5 acceptance scenarios: auto-UUID generation, explicit ID, equality true, equality false, equality with null/undefined
+- [x] T011 [US1] Write unit tests for `Entity<T>` in `packages/building-blocks/tests/entity.test.ts` — covers all 5 acceptance scenarios: auto-UUID generation, explicit ID, equality true, equality false, equality with null/undefined
 - [x] T012 [US1] Write unit tests for domain error subclasses in `packages/api/tests/domain/errors.test.ts` — covers `InvalidDateRangeError` and `InvalidRequiredCountError` (correct message, `instanceof DomainError`, `instanceof Error`)
 
 ### Verification for User Story 1
 
-- [x] T013 [US1] Run `bun test` in `packages/core` — all Entity base tests pass with 100% coverage (SC-002)
+- [x] T013 [US1] Run `bun test` in `packages/building-blocks` — all Entity base tests pass with 100% coverage (SC-002)
 
 **Checkpoint**: Entity base class and error hierarchy fully tested. All US1 acceptance scenarios verified.
 
@@ -163,9 +163,9 @@
 **Purpose**: Final validation, zero-dependency check, and full test run.
 
 - [x] T040 Verify zero runtime dependencies in domain — run `grep -r "@church/db\|drizzle-orm" packages/api/src/domain/` returns no results (SC-004)
-- [x] T041 Run `bunx tsc --noEmit` on both `packages/core` and `packages/api` — zero type errors (SC-001)
-- [x] T042 Run full test suite `bun test` across `packages/core` and `packages/api` — all tests pass
-- [x] T043 [P] Verify Biome compliance — `bunx biome check packages/core/src packages/api/src/domain`
+- [x] T041 Run `bunx tsc --noEmit` on both `packages/building-blocks` and `packages/api` — zero type errors (SC-001)
+- [x] T042 Run full test suite `bun test` across `packages/building-blocks` and `packages/api` — all tests pass
+- [x] T043 [P] Verify Biome compliance — `bunx biome check packages/building-blocks/src packages/api/src/domain`
 
 ---
 

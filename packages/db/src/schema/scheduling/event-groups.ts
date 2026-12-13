@@ -7,9 +7,9 @@ import {
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
-import { church } from './church';
-import { ministry } from './core';
-import { eventTemplate } from './planning';
+import { church } from '../core/church';
+import { ministry } from '../core/core';
+import { eventTemplate } from '../core/event-templates';
 
 /**
  * A named Event group of a Ministry's export, in the leader's order. The

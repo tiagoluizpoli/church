@@ -1,4 +1,4 @@
-import { NotFoundError } from '@church/core';
+import { NotFoundError } from '@church/building-blocks';
 import { shift as shiftTable } from '@church/db';
 import { fromDate } from '@church/time';
 import { eq } from 'drizzle-orm';

@@ -83,6 +83,12 @@ const MIGRATION_ROLLBACK_STEP = {
   label: 'migration-rollback',
 };
 
+const NO_MIGRATION_STEP = {
+  args: ['run', 'validate:no-migration'],
+  command: 'bun',
+  label: 'no-migration',
+};
+
 const OPENAPI_UNCHANGED_STEP = {
   args: ['run', 'validate:openapi-unchanged'],
   command: 'bun',
@@ -127,6 +133,7 @@ describe('buildValidationSteps', () => {
       LIST_ORDER_STEP,
       ENGLISH_IDENTIFIERS_STEP,
       MIGRATION_ROLLBACK_STEP,
+      NO_MIGRATION_STEP,
       OPENAPI_UNCHANGED_STEP,
     ]);
     expect(steps.checkedLabels).toContain('test-placement');
@@ -142,6 +149,7 @@ describe('buildValidationSteps', () => {
     expect(steps.checkedLabels).toContain('list-order');
     expect(steps.checkedLabels).toContain('english-identifiers');
     expect(steps.checkedLabels).toContain('migration-rollback');
+    expect(steps.checkedLabels).toContain('no-migration');
     expect(steps.checkedLabels).toContain('openapi-unchanged');
     expect(steps.integrationLane).toEqual([]);
     expect(steps.unitLane).toEqual([]);
@@ -164,7 +172,7 @@ describe('buildValidationSteps', () => {
   it('does not typecheck the tooling when no tooling file changed', () => {
     const steps = buildValidationSteps({
       onlyE2e: false,
-      plan: makePlan({ workspaceNames: ['@church/core'] }),
+      plan: makePlan({ workspaceNames: ['@church/building-blocks'] }),
       skipE2e: false,
     });
 
@@ -190,7 +198,7 @@ describe('buildValidationSteps', () => {
       onlyE2e: false,
       plan: makePlan({
         lintPaths: [LINT_PATH, 'does/not/exist.ts'],
-        workspaceNames: ['@church/web', '@church/core'],
+        workspaceNames: ['@church/web', '@church/building-blocks'],
       }),
       skipE2e: false,
     });
@@ -214,6 +222,7 @@ describe('buildValidationSteps', () => {
       LIST_ORDER_STEP,
       ENGLISH_IDENTIFIERS_STEP,
       MIGRATION_ROLLBACK_STEP,
+      NO_MIGRATION_STEP,
       OPENAPI_UNCHANGED_STEP,
       {
         args: [
@@ -223,7 +232,7 @@ describe('buildValidationSteps', () => {
           '--filter',
           '@church/web',
           '--filter',
-          '@church/core',
+          '@church/building-blocks',
         ],
         command: 'bunx',
         label: 'typecheck',

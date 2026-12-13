@@ -1,4 +1,4 @@
-import { DomainError } from '@church/core';
+import { DomainError } from '@church/building-blocks';
 
 /** Another Church holds this legal document; the message never says which. */
 export class ChurchLegalDocumentTakenError extends DomainError {

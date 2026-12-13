@@ -1,5 +1,5 @@
 import type { AppConfig } from '@church/app-config';
-import { NotFoundError } from '@church/core';
+import { NotFoundError } from '@church/building-blocks';
 import {
   addMilliseconds,
   fromDate,

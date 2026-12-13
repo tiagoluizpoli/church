@@ -30,7 +30,7 @@
     "@church/app-config": "workspace:*",
     "@church/domain-rules": "workspace:*",
     "@church/auth": "workspace:*",
-    "@church/core": "workspace:*",
+    "@church/building-blocks": "workspace:*",
     "@church/db": "workspace:*",
     "@church/env": "workspace:*",
     "@church/i18n": "workspace:*",

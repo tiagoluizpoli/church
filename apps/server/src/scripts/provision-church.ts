@@ -1,5 +1,5 @@
 import { appConfig } from '@church/app-config';
-import { NotFoundError } from '@church/core';
+import { NotFoundError } from '@church/building-blocks';
 import {
   type ChurchRecord,
   churchSlugHistory,

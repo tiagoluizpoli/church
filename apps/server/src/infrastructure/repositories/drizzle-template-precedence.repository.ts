@@ -1,4 +1,4 @@
-import { NotFoundError } from '@church/core';
+import { NotFoundError } from '@church/building-blocks';
 import { eventTemplate, templatePrecedence } from '@church/db';
 import { nowAsDate } from '@church/time';
 import { and, asc, eq, or, sql } from 'drizzle-orm';

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { NotFoundError } from '@church/core';
+import { NotFoundError } from '@church/building-blocks';
 import { ministry, sector } from '@church/db';
 import { m } from '@church/i18n/messages';
 import {

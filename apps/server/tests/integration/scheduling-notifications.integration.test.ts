@@ -3104,11 +3104,15 @@ describe('N9 event_cancelled and the N10 cancel variant through the outbox', () 
           shifts: [
             {
               ...shift,
+              ministryId: ids.ministryId,
+              ministryName: 'Scheduling Ministry A',
               startsAt: parseInstant({ value: '2026-12-13T13:30:00.000Z' }),
               endsAt: parseInstant({ value: '2026-12-13T15:00:00.000Z' }),
             },
             {
               ...shift,
+              ministryId: ids.ministryId,
+              ministryName: 'Scheduling Ministry A',
               startsAt: parseInstant({ value: '2026-12-13T16:00:00.000Z' }),
               endsAt: parseInstant({ value: '2026-12-13T17:00:00.000Z' }),
             },
@@ -3241,6 +3245,8 @@ describe('N9 event_cancelled and the N10 cancel variant through the outbox', () 
               eventTitle: 'Vigília',
               roleName: 'Usher',
               sectorName: 'Main Door',
+              ministryId: ids.ministryId,
+              ministryName: 'Scheduling Ministry A',
               startsAt: parseInstant({ value: '2026-12-13T22:00:00.000Z' }),
               endsAt: parseInstant({ value: '2026-12-14T00:00:00.000Z' }),
             },
@@ -3509,7 +3515,7 @@ describe('availability delivery facts resolved per recipient', () => {
         tx,
         kind,
         to: [recipient(userId)],
-        data: scope(),
+        data: { ...scope(), checkId: '5d000000-0000-4000-8000-000000000001' },
       }),
     );
   }
@@ -3687,59 +3693,6 @@ describe('availability delivery facts resolved per recipient', () => {
       expect(email).not.toHaveProperty('answerBy', expect.anything());
       expect(email).not.toHaveProperty('deadlinePassed', expect.anything());
     }
-  });
-
-  it.each([
-    'availability_opened',
-    'availability_reminder',
-  ] as const)('%s delivers frozen legacy facts with the checks-list email link', async (kind) => {
-    const userId = await seedRoleHolder(
-      'ana',
-      (
-        await seedRole({
-          churchId: ids.churchId,
-          ministryId: ids.ministryId,
-          name: 'Guitar',
-        })
-      ).id,
-    );
-    await enqueue(kind, userId);
-    const oldFacts = {
-      ...scope(),
-      ministryName: 'Scheduling Ministry A',
-      cycleName: 'December 2026',
-      cycleStartDate: '2026-12-01',
-      cycleEndDate: '2027-01-01',
-      churchName: 'Scheduling Church A',
-      actionUrl: 'https://app.test/dashboard?section=availability',
-    };
-    for (const row of await outboxRows()) {
-      await schedulingTestDb
-        .update(outboxMessage)
-        .set({ payload: { ...(row.payload as object), facts: oldFacts } })
-        .where(eq(outboxMessage.id, row.id));
-    }
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
-
-    const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
-
-    expect(result.failed).toBe(0);
-    expect(emailSender.sent[0]).toMatchObject({
-      actionUrl: 'https://app.test/app/availability',
-    });
-    expect(emailSender.delivered[0]?.request.html).toContain(
-      'https://app.test/app/availability',
-    );
-    expect(emailSender.delivered[0]?.request.text).toContain(
-      m.notification_availability_span({
-        startDate: '01/12/2026',
-        endDate: '01/01/2027',
-      }),
-    );
-    const inbox = await schedulingTestDb.select().from(notification);
-    expect(inbox[0]?.data).toEqual(
-      expect.not.objectContaining({ shiftCount: expect.anything() }),
-    );
   });
 });
 

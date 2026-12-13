@@ -30,6 +30,14 @@ function invitation({
       ministryInvitationId: randomUUID(),
       ministryId,
       ministryName: name,
+      churchName: 'Igreja Graça',
+      churchLogoUrl: null,
+      churchAccent: null,
+      churchTimezone: 'America/Sao_Paulo',
+      inviterName: 'Lídia',
+      ministryAccessLevel: 'volunteer',
+      roleNames: ['Recepção'],
+      expiresAt: parseInstant({ value: '2026-12-20T13:00:00.000Z' }),
     },
   };
 }

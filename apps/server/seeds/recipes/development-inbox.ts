@@ -328,6 +328,8 @@ export async function loadDevelopmentInbox({
           ministryInvitationId: ministryInvitation.id,
           ...kidsFacts,
           churchName: directory.church.name,
+          churchLogoUrl: null,
+          churchAccent: null,
           churchTimezone: timeZone,
           inviterName: directory.churchAdmin.name,
           ministryAccessLevel: 'volunteer',

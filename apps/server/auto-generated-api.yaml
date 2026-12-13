@@ -25430,6 +25430,14 @@ paths:
                                 - ministryInvitationId
                                 - ministryId
                                 - ministryName
+                                - churchName
+                                - churchTimezone
+                                - inviterName
+                                - ministryAccessLevel
+                                - roleNames
+                                - expiresAt
+                                - churchLogoUrl
+                                - churchAccent
                               additionalProperties: false
                             createdAt:
                               type: string
@@ -25502,6 +25510,7 @@ paths:
                                 deadlinePassed:
                                   type: boolean
                               required:
+                                - checkId
                                 - cycleId
                                 - ministryId
                                 - ministryName
@@ -25580,6 +25589,7 @@ paths:
                                 deadlinePassed:
                                   type: boolean
                               required:
+                                - checkId
                                 - cycleId
                                 - ministryId
                                 - ministryName
@@ -26229,6 +26239,8 @@ paths:
                                       - sectorName
                                       - startsAt
                                       - endsAt
+                                      - ministryId
+                                      - ministryName
                                     additionalProperties: false
                                 eventTimeBlockId:
                                   type: string
@@ -33053,6 +33065,14 @@ paths:
                                 - ministryInvitationId
                                 - ministryId
                                 - ministryName
+                                - churchName
+                                - churchTimezone
+                                - inviterName
+                                - ministryAccessLevel
+                                - roleNames
+                                - expiresAt
+                                - churchLogoUrl
+                                - churchAccent
                               additionalProperties: false
                             createdAt:
                               type: string
@@ -33125,6 +33145,7 @@ paths:
                                 deadlinePassed:
                                   type: boolean
                               required:
+                                - checkId
                                 - cycleId
                                 - ministryId
                                 - ministryName
@@ -33203,6 +33224,7 @@ paths:
                                 deadlinePassed:
                                   type: boolean
                               required:
+                                - checkId
                                 - cycleId
                                 - ministryId
                                 - ministryName
@@ -33852,6 +33874,8 @@ paths:
                                       - sectorName
                                       - startsAt
                                       - endsAt
+                                      - ministryId
+                                      - ministryName
                                     additionalProperties: false
                                 eventTimeBlockId:
                                   type: string

@@ -68,6 +68,7 @@ import {
   type NotificationRequest,
   notificationDeliveryFactsSchemas,
   notificationRequestDataSchemas,
+  type ResolvedDeliveryFacts,
   type TransferDigestDeliveryFacts,
 } from '../domain/notification-kinds';
 import { redemptionPathFor } from '../domain/services/invitations/ministry-invitation-redemption-path';
@@ -398,10 +399,8 @@ export class DbOutboxDrainer implements IOutboxDrainer {
   private async loadPendingInvitationFacts({
     churchId,
     ministryInvitationId,
-    churchLogoUrl,
-    churchAccent,
     churchLocality,
-  }: LoadPendingInvitationFactsInput): Promise<MinistryInvitationDeliveryFacts | null> {
+  }: LoadPendingInvitationFactsInput): Promise<ResolvedDeliveryFacts<MinistryInvitationDeliveryFacts> | null> {
     const invitation = await this.invitationRepository.findById({
       churchId,
       ministryInvitationId,
@@ -424,8 +423,6 @@ export class DbOutboxDrainer implements IOutboxDrainer {
       ministryId: invitation.ministryId,
       ministryName: ministry.name,
       churchName: church.name,
-      churchLogoUrl,
-      churchAccent,
       churchLocality,
       churchTimezone: church.timezone,
       inviterName,
@@ -444,14 +441,12 @@ export class DbOutboxDrainer implements IOutboxDrainer {
     churchId,
     to,
     request,
-  }: LoadDeliveryFactsInput): Promise<NotificationDeliveryData | null> {
+  }: LoadDeliveryFactsInput): Promise<ResolvedDeliveryFacts<NotificationDeliveryData> | null> {
     switch (request.kind) {
       case 'ministry_invitation':
         return this.loadPendingInvitationFacts({
           churchId,
           ministryInvitationId: request.data.ministryInvitationId,
-          churchLogoUrl: request.data.churchLogoUrl,
-          churchAccent: request.data.churchAccent,
           churchLocality: request.data.churchLocality,
         });
       case 'availability_opened':
@@ -525,7 +520,7 @@ export class DbOutboxDrainer implements IOutboxDrainer {
   private async loadMinistryLeaderLevelChangedFacts({
     churchId,
     data,
-  }: LoadMinistryLeaderLevelChangedFactsInput): Promise<MinistryLeaderLevelChangedDeliveryFacts | null> {
+  }: LoadMinistryLeaderLevelChangedFactsInput): Promise<ResolvedDeliveryFacts<MinistryLeaderLevelChangedDeliveryFacts> | null> {
     try {
       const [church, ministry] = await Promise.all([
         this.churchRepository.getById({ id: churchId }),
@@ -555,7 +550,7 @@ export class DbOutboxDrainer implements IOutboxDrainer {
   private async loadMinistryAddedFacts({
     churchId,
     data,
-  }: LoadMinistryAddedFactsInput): Promise<MinistryAddedDeliveryFacts | null> {
+  }: LoadMinistryAddedFactsInput): Promise<ResolvedDeliveryFacts<MinistryAddedDeliveryFacts> | null> {
     try {
       const [church, ministry, actorName, standing] = await Promise.all([
         this.churchRepository.getById({ id: churchId }),
@@ -579,7 +574,7 @@ export class DbOutboxDrainer implements IOutboxDrainer {
         actorName,
         ministryAccessLevel: standing.ministryAccessLevel,
         roleNames: standing.roleNames,
-        // Resolved when the add committed; absent on rows stored before them.
+        // Resolved when the add committed; each is left out when empty.
         ...(data.openChecks && { openChecks: data.openChecks }),
         ...(data.publishedSchedules && {
           publishedSchedules: data.publishedSchedules,
@@ -597,7 +592,7 @@ export class DbOutboxDrainer implements IOutboxDrainer {
   private async loadMinistryRemovedFacts({
     churchId,
     data,
-  }: LoadMinistryRemovedFactsInput): Promise<MinistryRemovedDeliveryFacts | null> {
+  }: LoadMinistryRemovedFactsInput): Promise<ResolvedDeliveryFacts<MinistryRemovedDeliveryFacts> | null> {
     try {
       const [church, ministry, actorName] = await Promise.all([
         this.churchRepository.getById({ id: churchId }),
@@ -631,7 +626,9 @@ export class DbOutboxDrainer implements IOutboxDrainer {
     churchId,
     to,
     request,
-  }: LoadTransferDigestFactsInput): Promise<TransferDigestDeliveryFacts> {
+  }: LoadTransferDigestFactsInput): Promise<
+    ResolvedDeliveryFacts<TransferDigestDeliveryFacts>
+  > {
     const details = await this.volunteerTransferRepository.getDigestDetails({
       churchId,
       ministryId: request.data.ministryId,

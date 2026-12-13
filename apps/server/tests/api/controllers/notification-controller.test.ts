@@ -1,5 +1,6 @@
 import { NotFoundError } from '@church/building-blocks';
 import { m } from '@church/i18n/messages';
+import { parseInstant } from '@church/time';
 import {
   afterAll,
   beforeAll,
@@ -102,6 +103,14 @@ function invitation(): Notification {
         ministryInvitationId: NOTIFICATION_ID,
         ministryId: MINISTRY_ID,
         ministryName: 'Worship',
+        churchName: 'Igreja Graça',
+        churchLogoUrl: null,
+        churchAccent: null,
+        churchTimezone: 'America/Sao_Paulo',
+        inviterName: 'Lídia',
+        ministryAccessLevel: 'volunteer',
+        roleNames: ['Recepção'],
+        expiresAt: parseInstant({ value: '2026-12-20T13:00:00.000Z' }),
       },
     },
     id: NOTIFICATION_ID,
@@ -280,6 +289,14 @@ describe('Notification routes for a member without a Volunteer profile', () => {
             ministryInvitationId: NOTIFICATION_ID,
             ministryId: MINISTRY_ID,
             ministryName: 'Worship',
+            churchName: 'Igreja Graça',
+            churchLogoUrl: null,
+            churchAccent: null,
+            churchTimezone: 'America/Sao_Paulo',
+            inviterName: 'Lídia',
+            ministryAccessLevel: 'volunteer',
+            roleNames: ['Recepção'],
+            expiresAt: '2026-12-20T13:00:00.000Z',
           },
           createdAt: '2026-07-01T10:00:00.000Z',
         },

@@ -2280,6 +2280,8 @@ describe('Church identity snapshot at queue time (ticket #1030, integration)', (
       eventTitle: 'Vigil',
       roleName: 'Guitar',
       sectorName: 'Band',
+      ministryId: fixture.ministryOneA,
+      ministryName: 'Ministry One',
       startsAt: parseInstant({ value: '2026-12-24T22:00:00.000Z' }),
       endsAt: parseInstant({ value: '2026-12-24T23:00:00.000Z' }),
     };

@@ -33,6 +33,7 @@ and task ordering.
 | Presentation-text guard (no hard-coded copy) | `bun run validate:presentation-text` (`-- <path>…` for files) |
 | Server types guard (no types in implementation files) | `bun run validate:server-types` (`-- <path>…` for files) |
 | List-order guard (list queries end in an `ORDER BY` whose last key is an id; no client-side `.sort()`/`.toSorted()`, shrinking baseline) | `bun run validate:list-order` (`-- <path>…` for files) |
+| Boundary guard (each file's Module from a checked-in map; no import across a Module boundary outside a shrink-only baseline) | `bun run validate:boundaries` |
 | Migration rollback guard (each migration after 0093 declares `-- rollback-compatible:` or `-- rollback-incompatible:`) | `bun run validate:migration-rollback` |
 | No-migration guard (`drizzle-kit generate` against the committed migrations writes nothing) | `bun run validate:no-migration` |
 | Web types guard (one type per file, shrinking baseline) | `bun run validate:web-types` |
@@ -469,6 +470,70 @@ means:
 Step 5 of the Modules effort ([#1542](https://github.com/tiagoluizpoli/church/issues/1542))
 flips the mode to `clean-on-touch` as its last act; from then on every branch
 cleans the sorts it touches.
+
+## Boundary guard
+
+`bun run validate:boundaries` (`tooling/validation/boundary-guard.ts`) holds
+the Module dependency rules of ADR-0022 before any file moves (ADR-0024,
+[#1536](https://github.com/tiagoluizpoli/church/issues/1536)). `bun run lint`
+and every `validate:affected` run it.
+
+**The map**, `tooling/validation/boundary-map.json`, says which Module or
+zone owns each file:
+
+- `sources`: globs of the checked files (today the server's and the
+  packages' `src/`). Every source file must match exactly one `entries` glob;
+  an unmapped file, or one two entries match, fails.
+- `entries`: glob → owner. Globs are `Bun.Glob` patterns (`**`, `*`,
+  `{a,b}`); `x{,.types}.ts` takes a file with its `.types.ts` sibling.
+- `owners`: owner → kind. The Modules are `core`, `scheduling` (paid) and the
+  Supporting Modules `notifications`, `email`, `file-storage` and
+  `document-rendering`; sign-in, user accounts and the church calendar
+  (Cycles, Events, EventTemplates) are Core.
+- `kinds`: each kind's `mayImport` list, the rules themselves. An owner may
+  always import itself; `*` is anything.
+
+| Kind | May import | Owners |
+| --- | --- | --- |
+| `composition-root` | anything | server wiring (`main/`), entry scripts, barrels that re-export several Modules |
+| `database` | anything | the `@church/db` client and plumbing, which assemble every Module's tables |
+| `paid` | Core, Supporting, libraries, building blocks, database | `scheduling` |
+| `core` | Supporting, libraries, building blocks, database | `core` |
+| `supporting` | Supporting, libraries, building blocks, database | `notifications`, `email`, `file-storage`, `document-rendering` |
+| `library` | libraries, building blocks | `time`, `i18n`, `env`, `app-config`, `domain-rules` |
+| `building-blocks` | nothing | `@church/building-blocks` |
+
+So a paid Module never imports another, Core never imports a paid Module, a
+Supporting Module imports no Core, paid or wiring code, and no Module or
+library imports the wiring.
+
+**Imports** are read with the TypeScript parser, with no bundler: `import`,
+`export … from`, `import()` and `import('…')` types, type-only ones included.
+A specifier resolves through relative paths, the importing project's
+`tsconfig.json` `paths` (`@/…`) and the `@church/*` packages' `exports`;
+anything else is external and ignored. A named import follows re-exports to
+the file that declares the name, so a barrel never hides a crossing and never
+causes one. A name imported from `@church/db` (or `@church/db/schema`) counts
+against the Module of the schema file that declares it, by its folder under
+`packages/db/src/schema/`.
+
+**The baseline**, `tooling/validation/boundary-baseline.json`, lists today's
+crossings, one entry per crossing: `crossings` maps the importing file to the
+files it imports across a boundary, or `@church/db#<table>` for a table. It is
+**shrink-only**:
+
+- a crossing it does not list fails;
+- an entry whose crossing is gone fails until it is removed;
+- an entry the merge base's baseline lacks fails: never add one, remove the
+  crossing instead;
+- touching a file with listed crossings forces nothing, so the reorganisation
+  steps can edit files whose tangles a later step removes.
+
+Each step of the Modules effort removes the entries its spec names; step 5
+empties the baseline and switches the guard to plain path rules. A new file
+needs its map entry; a wrong entry is fixed when found. The web features and
+their rules join the same map and baseline in
+[#1645](https://github.com/tiagoluizpoli/church/issues/1645).
 
 ## Presentation text
 
@@ -1536,6 +1601,9 @@ a rule is added; a new mechanical rule lands with its check or an issue.
 | Every list query ends in a total `ORDER BY`; a read whose order is unused says why | Backend | Mechanical | Validation guard | Enforced: `bun run validate:list-order`, part of `lint` and `validate:affected` ([#1231](https://github.com/tiagoluizpoli/church/issues/1231)), including that the last key is an `id` column ([#1271](https://github.com/tiagoluizpoli/church/issues/1271)); whether a `// list-order:` reason holds, such as the unique key it names, stays with review |
 | Each new migration declares `-- rollback-compatible: <why>` or `-- rollback-incompatible: <why>` | Backend | Mechanical | Validation guard | Enforced: `bun run validate:migration-rollback`, part of `lint` and `validate:affected` ([#1532](https://github.com/tiagoluizpoli/church/issues/1532)), for migrations after 0093; whether a compatibility claim holds stays with review |
 | The schema generates no migration beyond the committed ones | Backend, spec [#1536](https://github.com/tiagoluizpoli/church/issues/1536) | Mechanical | Validation guard | Enforced: `bun run validate:no-migration`, part of `lint` and `validate:affected` ([#1643](https://github.com/tiagoluizpoli/church/issues/1643)) |
+| Modules depend one way: paid ↛ paid, paid → Core → Supporting; only the composition root sees every Module | ADR-0022, ADR-0024 | Mechanical | Validation guard | Enforced: `bun run validate:boundaries`, part of `lint` and `validate:affected` ([#1644](https://github.com/tiagoluizpoli/church/issues/1644)), against the file-to-Module map; today's crossings sit in its shrink-only baseline until the reorganisation steps remove them |
+| Supporting Modules import no app or church code | ADR-0022 | Mechanical | Validation guard | Enforced: `bun run validate:boundaries` (the `supporting` kind), with the shrink-only baseline |
+| `@church/building-blocks` imports nothing; libraries import no Module | Constitution, spec [#1536](https://github.com/tiagoluizpoli/church/issues/1536) | Mechanical | Validation guard | Enforced: `bun run validate:boundaries` (the `building-blocks` and `library` kinds) |
 | List filters, search and counts are applied in SQL, not in memory | Backend | Judgement | — | Review: an in-memory filter has many shapes |
 | Server classes are built in `main/di/` and injected, never `new`-ed inside another class | Backend | Mechanical | Validation guard | Follow-up [#1129](https://github.com/tiagoluizpoli/church/issues/1129) |
 | Web interfaces get their own file when large or several | Frontend | Judgement | — | Review: "large" and whether a split makes sense are judgements |

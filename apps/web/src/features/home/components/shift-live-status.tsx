@@ -8,7 +8,7 @@ import {
   now,
   parseInstant,
   today,
-} from '@church/time';
+} from '@lunalabs/time';
 import { useEffect, useId, useState } from 'react';
 import { AnimatedNumber } from '@/features/home/components/animated-number';
 import type {

@@ -1,4 +1,4 @@
-import { calendarDaySchema, type Instant, instantSchema } from '@church/time';
+import { calendarDaySchema, type Instant, instantSchema } from '@lunalabs/time';
 import { z } from 'zod';
 import { MinistryId, VolunteerId } from './branded-ids';
 import type { ChurchIdentitySnapshot } from './church-identity-snapshot';

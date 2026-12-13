@@ -14,6 +14,18 @@ const parameterFailure = (line: number, kind: string, count: number) =>
   `${PATH}:${line}: ${kind} takes ${count} parameters: take one object parameter with a named type`;
 
 describe('named parameters guard', () => {
+  it('checks a reusable package under libs/', () => {
+    const path = 'libs/time/src/example.ts';
+    expect(
+      failuresFor(
+        'export function pair(a: string, b: string) { return [a, b]; }',
+        path,
+      ),
+    ).toEqual([
+      `${path}:1: function takes 2 parameters: take one object parameter with a named type`,
+    ]);
+  });
+
   it('accepts zero- and one-parameter functions, methods and constructors', () => {
     expect(
       failuresFor(`
@@ -133,13 +145,13 @@ export interface Constructable { new (a: Input, b: Input): Input }
   it('checks a callback passed to our own helper imported from a workspace package', () => {
     const files = [
       {
-        path: 'packages/building-blocks/src/each-pair.ts',
+        path: 'libs/building-blocks/src/each-pair.ts',
         source: `export function eachPair(handler: (...pair: string[]) => void) { handler('a', 'b'); }
 `,
       },
       {
         path: PATH,
-        source: `import { eachPair } from '@church/building-blocks/each-pair';
+        source: `import { eachPair } from '@lunalabs/building-blocks/each-pair';
 eachPair((a, b) => [a, b]);
 `,
       },

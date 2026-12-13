@@ -47,7 +47,7 @@ describe('the no-docker tier', () => {
 
   it('keeps lint, the guards, typecheck and whole-workspace unit tests', () => {
     const steps = noDockerStepsFor({
-      changedPaths: ['packages/building-blocks/package.json'],
+      changedPaths: ['libs/building-blocks/package.json'],
     });
 
     expect(labelsOf(steps.checkLane)).toEqual([
@@ -77,9 +77,9 @@ describe('the no-docker tier', () => {
           'test:unit',
           '--concurrency=2',
           '--filter',
-          '@church/building-blocks',
-          '--filter',
           '@church/server',
+          '--filter',
+          '@lunalabs/building-blocks',
           '--only',
           '--',
         ],
@@ -151,30 +151,30 @@ describe('no-docker unit tests picked by import graph', () => {
 
   it('runs the related tests of a shared package and of its dependents', () => {
     const steps = noDockerStepsFor({
-      changedPaths: ['packages/building-blocks/src/entity.ts'],
+      changedPaths: ['libs/building-blocks/src/entity.ts'],
     });
 
     expect(unitStepsOf(steps)).toEqual([
-      relatedStep('@church/building-blocks', ['src/entity.ts']),
       relatedStep('@church/server', [
-        '../../packages/building-blocks/src/entity.ts',
+        '../../libs/building-blocks/src/entity.ts',
       ]),
+      relatedStep('@lunalabs/building-blocks', ['src/entity.ts']),
     ]);
   });
 
   it('runs the related tests of a package that has unit tests, not its whole suite', () => {
     const steps = noDockerStepsFor({
-      changedPaths: ['packages/time/src/clock.ts'],
+      changedPaths: ['libs/time/src/clock.ts'],
     });
 
     expect(unitStepsOf(steps)).toContainEqual(
-      relatedStep('@church/time', ['src/clock.ts']),
+      relatedStep('@lunalabs/time', ['src/clock.ts']),
     );
   });
 
   it('runs the whole suite of a dependent package without unit tests', () => {
     const steps = noDockerStepsFor({
-      changedPaths: ['packages/time/src/clock.ts'],
+      changedPaths: ['libs/time/src/clock.ts'],
     });
 
     expect(unitStepsOf(steps)).toContainEqual(
@@ -219,25 +219,25 @@ describe('no-docker unit tests picked by import graph', () => {
     expect(unitStepsOf(steps)).toEqual([
       wholeSuiteStep([
         '@church/auth',
-        '@church/building-blocks',
         '@church/config',
         '@church/db',
         '@church/env',
         '@church/server',
-        '@church/time',
         '@church/web',
+        '@lunalabs/building-blocks',
+        '@lunalabs/time',
       ]),
     ]);
   });
 
   it('runs the whole unit suite of a workspace that lost a file', () => {
     const steps = noDockerStepsFor({
-      changedPaths: ['packages/building-blocks/src/gone.ts'],
-      deletedPaths: ['packages/building-blocks/src/gone.ts'],
+      changedPaths: ['libs/building-blocks/src/gone.ts'],
+      deletedPaths: ['libs/building-blocks/src/gone.ts'],
     });
 
     expect(unitStepsOf(steps)).toEqual([
-      wholeSuiteStep(['@church/building-blocks', '@church/server']),
+      wholeSuiteStep(['@church/server', '@lunalabs/building-blocks']),
     ]);
   });
 });

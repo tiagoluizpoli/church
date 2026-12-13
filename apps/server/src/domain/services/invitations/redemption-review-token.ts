@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { fromDate } from '@church/time';
+import { fromDate } from '@lunalabs/time';
 import type { ReviewTokenForInput } from './redemption-review-token.types';
 
 /**

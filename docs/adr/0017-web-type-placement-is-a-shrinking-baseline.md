@@ -56,3 +56,13 @@ to the server changes the API, which those steps must not do. Decided in
 ([#1542](https://github.com/tiagoluizpoli/church/issues/1542)) empties the
 boundary baseline, switches that guard to plain path rules, and flips the sort
 baseline to clean-on-touch.
+
+During steps 1-4, an edit that only renames module specifiers, the change a
+package move makes in each importer (`@church/time` to `@lunalabs/time`, and
+later `@lunalabs/*` moves), is not a touch for the test-mirror and web-types
+ratchets; a file moved with only such edits keeps its baseline entry under its
+new path. Any other edit to the file still forces the clean-up, and the
+baselines still only shrink (`tooling/validation/specifier-renames.ts`).
+Decided by the Modules effort coordinator under
+[#1537](https://github.com/tiagoluizpoli/church/issues/1537); the owner may
+revisit.

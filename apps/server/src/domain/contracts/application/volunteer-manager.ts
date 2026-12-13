@@ -1,5 +1,5 @@
 import type { AppConfig } from '@church/app-config';
-import type { CalendarDay, Instant } from '@church/time';
+import type { CalendarDay, Instant } from '@lunalabs/time';
 import type {
   AssignmentId,
   AvailabilityCheckId,

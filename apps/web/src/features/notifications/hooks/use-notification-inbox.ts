@@ -1,6 +1,6 @@
 import { appConfig } from '@church/app-config';
 import { m } from '@church/i18n/messages';
-import { now } from '@church/time';
+import { now } from '@lunalabs/time';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';

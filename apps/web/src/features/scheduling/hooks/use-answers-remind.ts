@@ -5,7 +5,7 @@ import {
   millisecondsBetween,
   now,
   parseInstant,
-} from '@church/time';
+} from '@lunalabs/time';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { useEffect, useState } from 'react';

@@ -13,13 +13,13 @@ const SCRIPT_PATH = resolve(import.meta.dir, '../../validation/affected.ts');
 
 const EVERY_WORKSPACE = [
   '@church/auth',
-  '@church/building-blocks',
   '@church/config',
   '@church/db',
   '@church/env',
   '@church/server',
-  '@church/time',
   '@church/web',
+  '@lunalabs/building-blocks',
+  '@lunalabs/time',
 ];
 
 interface TurboFixture {
@@ -209,7 +209,7 @@ describe('a turbo.json change confined to a package with no test layer', () => {
   it.each([
     '@church/config',
     '@church/env',
-    '@church/time',
+    '@lunalabs/time',
   ])('selects every workspace for %s and says why', (workspaceName) => {
     writeTurbo(
       withTasks({

@@ -8,7 +8,7 @@ import {
   parseInstant,
   today,
   toTimeOfDay,
-} from '@church/time';
+} from '@lunalabs/time';
 import { resolveNotificationLinks } from '@/features/notifications/lib/notification-navigation';
 import type {
   AvailabilityBodyInput,

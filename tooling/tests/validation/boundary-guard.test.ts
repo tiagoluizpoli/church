@@ -11,7 +11,12 @@ import {
 } from '../../validation/boundary-guard';
 
 const MAP: BoundaryMap = {
-  sources: ['apps/server/src/**', 'apps/web/src/**', 'packages/*/src/**'],
+  sources: [
+    'apps/server/src/**',
+    'apps/web/src/**',
+    'packages/*/src/**',
+    'libs/*/src/**',
+  ],
   kinds: {
     'composition-root': { description: 'wiring', mayImport: ['*'] },
     database: { description: 'db plumbing', mayImport: ['*'] },
@@ -69,8 +74,8 @@ const MAP: BoundaryMap = {
     'apps/server/src/kids/**': 'kids',
     'apps/server/src/notifications/**': 'notifications',
     'apps/server/src/email/**': 'email',
-    'packages/time/src/**': 'time',
-    'packages/building-blocks/src/**': 'building-blocks',
+    'libs/time/src/**': 'time',
+    'libs/building-blocks/src/**': 'building-blocks',
     'packages/db/src/*.ts': 'database',
     'packages/db/src/schema/index.ts': 'database',
     'packages/db/src/schema/core/**': 'core',
@@ -95,17 +100,17 @@ const PROJECT_FILES = {
   'apps/web/tsconfig.json': JSON.stringify({
     compilerOptions: { paths: { '@/*': ['./src/*'] } },
   }),
-  'packages/time/package.json': JSON.stringify({
-    name: '@church/time',
+  'libs/time/package.json': JSON.stringify({
+    name: '@lunalabs/time',
     exports: { '.': './src/index.ts', './now': './src/now.ts' },
   }),
-  'packages/time/src/index.ts': "export * from './now';\n",
-  'packages/time/src/now.ts': 'export const now = () => 0;\n',
-  'packages/building-blocks/package.json': JSON.stringify({
-    name: '@church/building-blocks',
+  'libs/time/src/index.ts': "export * from './now';\n",
+  'libs/time/src/now.ts': 'export const now = () => 0;\n',
+  'libs/building-blocks/package.json': JSON.stringify({
+    name: '@lunalabs/building-blocks',
     exports: { '.': './src/index.ts', './*': './src/*.ts' },
   }),
-  'packages/building-blocks/src/index.ts': 'export class Entity {}\n',
+  'libs/building-blocks/src/index.ts': 'export class Entity {}\n',
   'packages/db/package.json': JSON.stringify({
     name: '@church/db',
     exports: { '.': './src/index.ts', './schema': './src/schema/index.ts' },
@@ -264,7 +269,7 @@ describe('boundary guard rules', () => {
     },
     {
       name: 'a library importing a Module',
-      importer: 'packages/time/src/now.ts',
+      importer: 'libs/time/src/now.ts',
       specifier: '@church/server/core/ministry',
       target: 'apps/server/src/core/ministry.ts',
       direction: 'time (library) → core (core)',
@@ -272,9 +277,9 @@ describe('boundary guard rules', () => {
     },
     {
       name: 'building blocks importing a library',
-      importer: 'packages/building-blocks/src/entity.ts',
-      specifier: '@church/time/now',
-      target: 'packages/time/src/now.ts',
+      importer: 'libs/building-blocks/src/entity.ts',
+      specifier: '@lunalabs/time/now',
+      target: 'libs/time/src/now.ts',
       direction: 'building-blocks (building-blocks) → time (library)',
       allowed: 'building-blocks code may import nothing',
     },
@@ -293,9 +298,9 @@ describe('boundary guard rules', () => {
 
   it.each([
     { name: 'an npm package', specifier: 'zod' },
-    { name: 'its own package by name', specifier: '@church/building-blocks' },
+    { name: 'its own package by name', specifier: '@lunalabs/building-blocks' },
   ])('fails building blocks importing $name', ({ specifier }) => {
-    const importer = 'packages/building-blocks/src/entity.ts';
+    const importer = 'libs/building-blocks/src/entity.ts';
     expect(
       check({
         files: {
@@ -311,7 +316,7 @@ describe('boundary guard rules', () => {
     expect(
       check({
         files: {
-          'packages/building-blocks/src/entity.ts':
+          'libs/building-blocks/src/entity.ts':
             "import { randomUUID } from 'node:crypto';\nimport { Entity } from './index';\nexport const used = [Entity, randomUUID];\n",
         },
       }),
@@ -324,8 +329,8 @@ describe('boundary guard rules', () => {
         files: {
           'apps/server/src/scheduling/shift.ts': `import { ministry } from '@/core/ministry';
 import { sink } from '@/notifications/sink';
-import { now } from '@church/time';
-import { Entity } from '@church/building-blocks/entity';
+import { now } from '@lunalabs/time';
+import { Entity } from '@lunalabs/building-blocks/entity';
 import { db } from '@church/db';
 export const shift = [ministry, sink, now, Entity, db];
 `,
@@ -336,7 +341,7 @@ export const ministry = sink;
 export const sink = send;
 `,
           'apps/server/src/email/send.ts': 'export const send = 1;\n',
-          'packages/building-blocks/src/entity.ts': 'export class Entity {}\n',
+          'libs/building-blocks/src/entity.ts': 'export class Entity {}\n',
           'apps/server/src/main/container.ts': `import { shift } from '@/scheduling/shift';
 import { room } from '@/kids/room';
 import { ministry } from '@/core/ministry';
@@ -405,7 +410,7 @@ describe('boundary guard web rules', () => {
         files: {
           ...webFiles,
           'apps/web/src/features/people/person-row.tsx': `import { RowActions } from '@/components/row-actions';
-import { now } from '@church/time';
+import { now } from '@lunalabs/time';
 export const PersonRow = [RowActions, now];
 `,
           'apps/web/src/routes/app.tsx': `import { PeoplePage } from '@/features/people/people-page';

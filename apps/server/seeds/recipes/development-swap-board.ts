@@ -7,7 +7,7 @@ import {
   type Instant,
   parseCalendarDay,
   toDate,
-} from '@church/time';
+} from '@lunalabs/time';
 import type { HistoryBlueprint } from '../blueprints/history';
 import { deriveSeedId } from '../builders/derived-id';
 import { buildNotification } from '../builders/notification';

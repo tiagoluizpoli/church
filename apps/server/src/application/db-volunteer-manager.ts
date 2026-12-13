@@ -1,4 +1,4 @@
-import { NotFoundError } from '@church/building-blocks';
+import { NotFoundError } from '@lunalabs/building-blocks';
 import {
   addCalendarMonths,
   type CalendarDay,
@@ -10,7 +10,7 @@ import {
   parseCalendarDay,
   toDate,
   today,
-} from '@church/time';
+} from '@lunalabs/time';
 import { CycleId, type MinistryId, type ShiftId } from '../domain/branded-ids';
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
 import type {

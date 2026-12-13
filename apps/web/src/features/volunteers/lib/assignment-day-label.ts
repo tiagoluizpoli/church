@@ -8,7 +8,7 @@ import {
   now,
   parseInstant,
   today,
-} from '@church/time';
+} from '@lunalabs/time';
 import { dayOf } from '@/shared/utils/church-time';
 
 interface AssignmentDayLabelInput {

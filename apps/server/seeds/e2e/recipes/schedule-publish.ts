@@ -1,4 +1,8 @@
-import { addCalendarDays, type CalendarDay, type Instant } from '@church/time';
+import {
+  addCalendarDays,
+  type CalendarDay,
+  type Instant,
+} from '@lunalabs/time';
 import {
   buildCycle,
   buildEvent,

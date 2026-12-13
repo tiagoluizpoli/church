@@ -1,5 +1,5 @@
-import { Entity, type LooseProps } from '@church/building-blocks';
-import { type Instant, now, toDate } from '@church/time';
+import { Entity, type LooseProps } from '@lunalabs/building-blocks';
+import { type Instant, now, toDate } from '@lunalabs/time';
 import type { ChurchId, MinistryId } from '../branded-ids';
 
 export const DEFAULT_DIRECTION_OPTIONS = ['all_in', 'all_out'] as const;

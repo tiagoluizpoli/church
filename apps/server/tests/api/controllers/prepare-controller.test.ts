@@ -1,6 +1,6 @@
 import { appConfig } from '@church/app-config';
 import { m } from '@church/i18n/messages';
-import { parseCalendarDay, parseInstant } from '@church/time';
+import { parseCalendarDay, parseInstant } from '@lunalabs/time';
 import {
   afterAll,
   beforeAll,

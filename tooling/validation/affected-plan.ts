@@ -179,26 +179,26 @@ export const WORKSPACES: Workspace[] = [
   { name: '@church/server', path: 'apps/server/' },
   { name: '@church/web', path: 'apps/web/' },
   { name: '@church/auth', path: 'packages/auth/' },
-  { name: '@church/building-blocks', path: 'packages/building-blocks/' },
+  { name: '@lunalabs/building-blocks', path: 'libs/building-blocks/' },
   { name: '@church/db', path: 'packages/db/' },
   { name: '@church/env', path: 'packages/env/' },
   { name: '@church/config', path: 'packages/config/' },
-  { name: '@church/time', path: 'packages/time/' },
+  { name: '@lunalabs/time', path: 'libs/time/' },
 ];
 
 const DEPENDENTS: Record<string, string[]> = {
   '@church/auth': ['@church/server'],
   '@church/config': [
     '@church/auth',
-    '@church/building-blocks',
+    '@lunalabs/building-blocks',
     '@church/db',
     '@church/env',
-    '@church/time',
+    '@lunalabs/time',
     '@church/server',
     '@church/web',
   ],
-  '@church/building-blocks': ['@church/server'],
-  '@church/time': [
+  '@lunalabs/building-blocks': ['@church/server'],
+  '@lunalabs/time': [
     '@church/auth',
     '@church/db',
     '@church/server',
@@ -664,7 +664,7 @@ function getTestLayersForWorkspace({
   workspaceName,
 }: GetTestLayersForWorkspaceInput): TestLayer[] {
   if (
-    workspaceName === '@church/building-blocks' ||
+    workspaceName === '@lunalabs/building-blocks' ||
     workspaceName === '@church/web'
   ) {
     return ['test:unit'];
@@ -739,7 +739,7 @@ function getTestLayer({
       : 'test:unit';
   }
 
-  if (workspaceName === '@church/building-blocks') return 'test:unit';
+  if (workspaceName === '@lunalabs/building-blocks') return 'test:unit';
   if (workspaceName === '@church/auth' || workspaceName === '@church/db') {
     return 'test:integration';
   }

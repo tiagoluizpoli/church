@@ -1,7 +1,7 @@
 import { m } from '@church/i18n/messages';
 import { overwriteGetLocale } from '@church/i18n/runtime';
-import { parseInstant, setTestClock } from '@church/time';
 import { DndContext } from '@dnd-kit/core';
+import { parseInstant, setTestClock } from '@lunalabs/time';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';

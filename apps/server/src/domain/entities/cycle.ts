@@ -1,4 +1,4 @@
-import { Entity, type LooseProps } from '@church/building-blocks';
+import { Entity, type LooseProps } from '@lunalabs/building-blocks';
 import {
   type CalendarDay,
   compareCalendarDays,
@@ -6,7 +6,7 @@ import {
   now,
   toDate,
   today,
-} from '@church/time';
+} from '@lunalabs/time';
 import type { ChurchId, CycleId } from '../branded-ids';
 import { IllegalStateTransitionError } from '../errors/illegal-state-transition';
 import { InvalidDateRangeError } from '../errors/invalid-date-range';

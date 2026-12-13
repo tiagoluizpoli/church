@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import type { TimeOfDay } from '@church/time';
+import type { TimeOfDay } from '@lunalabs/time';
 import type { TemplateTimeBlockDraft } from './planning-admin.types';
 import { describeTemplateTimeBlockSpan } from './planning-admin.utils';
 import { TimeBlockPlacePicker } from './time-block-place-picker';

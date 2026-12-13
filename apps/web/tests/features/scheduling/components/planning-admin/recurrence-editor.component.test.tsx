@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { formatWeekdayOfIndex } from '@church/time';
+import { formatWeekdayOfIndex } from '@lunalabs/time';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';

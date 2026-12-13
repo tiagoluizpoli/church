@@ -1,4 +1,4 @@
-import { isInstant } from '@church/time';
+import { isInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import { Assignment } from '@/domain/entities/assignment';
 

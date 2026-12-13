@@ -1,4 +1,4 @@
-import { now, today } from '@church/time';
+import { now, today } from '@lunalabs/time';
 import '@/components/dialog-list-fade.css';
 import { m } from '@church/i18n/messages';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';

@@ -1,4 +1,4 @@
-import type { Locale, TimeOfDay } from '@church/time';
+import type { Locale, TimeOfDay } from '@lunalabs/time';
 import type {
   CycleCalendarTableRow,
   CycleEventGroup,

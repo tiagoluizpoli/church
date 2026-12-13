@@ -23,7 +23,7 @@ import {
   parseInstant,
   resetClock,
   setTestClock,
-} from '@church/time';
+} from '@lunalabs/time';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChurchNotifications } from '@/application/church-notifications';

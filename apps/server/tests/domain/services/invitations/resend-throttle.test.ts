@@ -1,5 +1,5 @@
 import { appConfig } from '@church/app-config';
-import { addMilliseconds, parseInstant } from '@church/time';
+import { addMilliseconds, parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import {
   hasResendDailyCapExceeded,

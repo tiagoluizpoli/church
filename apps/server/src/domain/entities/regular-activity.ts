@@ -1,4 +1,4 @@
-import type { TimeOfDay } from '@church/time';
+import type { TimeOfDay } from '@lunalabs/time';
 import type { Recurrence } from '../recurrence';
 
 /** A public TemplateTimeBlock as the Church Programme shows it. */

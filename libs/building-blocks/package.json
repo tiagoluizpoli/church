@@ -1,5 +1,5 @@
 {
-  "name": "@church/time",
+  "name": "@lunalabs/building-blocks",
   "version": "1.0.0",
   "type": "module",
   "exports": {
@@ -7,21 +7,18 @@
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     },
-    "./now": {
-      "types": "./src/now.ts",
-      "default": "./src/now.ts"
+    "./*": {
+      "types": "./src/*.ts",
+      "default": "./src/*.ts"
     }
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test:unit": "TZ=Pacific/Auckland vitest run",
-    "test:unit:related": "TZ=Pacific/Auckland bun ../../tooling/validation/vitest-related.ts",
+    "test:unit": "vitest run",
+    "test:unit:related": "bun ../../tooling/validation/vitest-related.ts",
     "test": "bun run test:unit"
   },
-  "dependencies": {
-    "date-fns": "^4.1.0",
-    "zod": "catalog:"
-  },
+  "dependencies": {},
   "devDependencies": {
     "@church/config": "workspace:*",
     "typescript": "^5",

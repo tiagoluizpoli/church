@@ -11,7 +11,7 @@ import {
   parseCalendarDay,
   parseInstant,
   toDate,
-} from '@church/time';
+} from '@lunalabs/time';
 import { asc, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { runE2eJourneyRecipe } from '@/seeds/e2e/journey-recipe';

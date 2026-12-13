@@ -13,7 +13,7 @@ import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { declaredScopedWorktree } from '@church/db/machine-scope';
 import { scratchDatabaseName } from '@church/db/scratch-database-name';
 import { env } from '@church/env/server';
-import { fromDate, today } from '@church/time';
+import { fromDate, today } from '@lunalabs/time';
 import { verifyPassword } from 'better-auth/crypto';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

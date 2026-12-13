@@ -1,4 +1,4 @@
-import type { Instant } from '@church/time';
+import type { Instant } from '@lunalabs/time';
 
 /** Input of the shared "unfilled spot" Shift read (infrastructure `shiftHasOpenSpot`). */
 export interface ShiftOpenSpotInput {

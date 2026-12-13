@@ -1,4 +1,4 @@
-import { parseTimeOfDay } from '@church/time';
+import { parseTimeOfDay } from '@lunalabs/time';
 import type { PrepareParticipationQueryInput } from '@/features/scheduling/components/prepare/prepare-participation-query.types';
 import { adminApi } from '@/utils/api-instances';
 

@@ -57,7 +57,7 @@ describe('pickerLocale', () => {
   });
 });
 
-describe('@church/time source', () => {
+describe('@lunalabs/time source', () => {
   // The `date-fns/locale` barrel loads every locale (~1.8s per test file).
   it('never imports the date-fns/locale barrel, in any form', () => {
     const src = new URL('../src/', import.meta.url);

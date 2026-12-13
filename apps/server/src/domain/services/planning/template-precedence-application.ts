@@ -1,4 +1,4 @@
-import { addCalendarDays, enumerateCalendarDays } from '@church/time';
+import { addCalendarDays, enumerateCalendarDays } from '@lunalabs/time';
 import { recurrenceNamesDay } from '../../recurrence';
 import { timeBlocksOverlap } from '../../template-collision';
 import type {

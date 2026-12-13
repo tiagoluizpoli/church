@@ -6,7 +6,7 @@ import {
   today,
   toTimeOfDay,
   weekdayIndex,
-} from '@church/time';
+} from '@lunalabs/time';
 import type {
   BuildScheduleExportEventsInput,
   BuildScheduleExportPartInput,

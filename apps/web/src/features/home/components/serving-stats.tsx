@@ -8,7 +8,7 @@ import {
   now,
   parseCalendarDay,
   today,
-} from '@church/time';
+} from '@lunalabs/time';
 import { Link } from '@tanstack/react-router';
 import { ChartColumn } from 'lucide-react';
 import { type CSSProperties, useState } from 'react';

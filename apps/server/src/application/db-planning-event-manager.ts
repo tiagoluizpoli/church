@@ -1,4 +1,4 @@
-import { NotFoundError } from '@church/building-blocks';
+import { NotFoundError } from '@lunalabs/building-blocks';
 import {
   compareCalendarDays,
   compareInstants,
@@ -6,7 +6,7 @@ import {
   now,
   toDate,
   today,
-} from '@church/time';
+} from '@lunalabs/time';
 import type {
   EventId,
   EventTemplateId,

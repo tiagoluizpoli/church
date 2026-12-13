@@ -1,7 +1,7 @@
 import { appConfig, withAllParkedOn } from '@church/app-config';
-import { NotFoundError } from '@church/building-blocks';
 import { m } from '@church/i18n/messages';
-import { parseInstant } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { parseInstant } from '@lunalabs/time';
 import {
   afterAll,
   beforeAll,

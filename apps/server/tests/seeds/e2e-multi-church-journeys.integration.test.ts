@@ -16,7 +16,7 @@ import {
   type CalendarDay,
   parseCalendarDay,
   parseTimeOfDay,
-} from '@church/time';
+} from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { snapshotAllRows } from './journey-graph-snapshot';

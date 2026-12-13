@@ -24,7 +24,7 @@
     "@church/domain-rules": "workspace:*",
     "@church/env": "workspace:*",
     "@church/i18n": "workspace:*",
-    "@church/time": "workspace:*",
+    "@lunalabs/time": "workspace:*",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/utilities": "^3.2.2",
     "@heroicons/react": "^2.2.0",

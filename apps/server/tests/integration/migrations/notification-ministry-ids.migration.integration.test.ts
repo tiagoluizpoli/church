@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { notification } from '@church/db';
-import { parseInstant } from '@church/time';
+import { parseInstant } from '@lunalabs/time';
 import { asc, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { notificationMinistryIds } from '@/domain/notification-kinds';

@@ -1,4 +1,4 @@
-import type { Instant, TimeOfDay } from '@church/time';
+import type { Instant, TimeOfDay } from '@lunalabs/time';
 import type { TemplateTimeBlock } from '../../entities/template-time-block';
 import type {
   UsualSetup,

@@ -3,7 +3,7 @@ import {
   formatTimeOfDay,
   today,
   toTimeOfDay,
-} from '@church/time';
+} from '@lunalabs/time';
 import type {
   EventWhenInput,
   ShiftLineInput,

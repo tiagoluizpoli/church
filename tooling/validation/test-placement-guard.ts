@@ -2,6 +2,10 @@ import { readFileSync } from 'node:fs';
 import { posix, resolve } from 'node:path';
 import { resolveBase } from './base-commit';
 import { readApplicationSourceFiles, type SourceFile } from './source-files';
+import {
+  readSpecifierRenames,
+  withoutSpecifierRenames,
+} from './specifier-renames';
 import { readBaseBaseline, readTouched } from './web-types-guard';
 
 const REPO_ROOT = resolve(import.meta.dir, '../..');
@@ -18,9 +22,9 @@ export function readTestMirrorBaseline(root: string): string[] {
 
 // Playwright `.spec.ts` and contract `.contract-spec.ts` files are not checked.
 const MIRRORED_TEST_PATTERN =
-  /^((?:apps|packages)\/[^/]+)\/tests\/(.*?)([^/]+)\.test\.[cm]?[jt]sx?$/;
+  /^((?:apps|packages|libs)\/[^/]+)\/tests\/(.*?)([^/]+)\.test\.[cm]?[jt]sx?$/;
 const MIRROR_SOURCE_PATTERN =
-  /^((?:apps|packages)\/[^/]+)\/src\/(.*?)([^/]+)\.tsx?$/;
+  /^((?:apps|packages|libs)\/[^/]+)\/src\/(.*?)([^/]+)\.tsx?$/;
 
 /** Top folders under a project's `tests/` that hold suites, not mirrors. */
 export const TEST_SUITE_FOLDERS = [
@@ -154,7 +158,7 @@ export function getTestPlacementFailures({
         }
       }
     }
-    const app = path.match(/^(?:apps|packages)\/[^/]+(?=\/tests\/)/)?.[0];
+    const app = path.match(/^(?:apps|packages|libs)\/[^/]+(?=\/tests\/)/)?.[0];
     if (app) {
       for (const [, , specifier] of source.matchAll(MODULE_SPECIFIER_PATTERN)) {
         const target = posix.join(posix.dirname(path), specifier ?? '');
@@ -181,16 +185,27 @@ if (import.meta.main) {
     process.exit(1);
   }
   const files = readApplicationSourceFiles();
+  // ADR-0017's Modules exception: a specifier-only rename is not a touch.
+  const renames = readSpecifierRenames({ baseRef });
+  const baseBaseline = readBaseBaseline<string[]>({
+    baseRef,
+    path: TEST_MIRROR_BASELINE_PATH,
+  });
   const failures = [
     ...getTestPlacementFailures({ files }),
     ...checkTestMirror({
       paths: files.map(({ path }) => path),
       baseline,
-      baseBaseline: readBaseBaseline<string[]>({
-        baseRef,
-        path: TEST_MIRROR_BASELINE_PATH,
+      baseBaseline: baseBaseline && [
+        ...baseBaseline,
+        ...[...renames].flatMap(([path, oldPath]) =>
+          baseBaseline.includes(oldPath) ? [path] : [],
+        ),
+      ],
+      touched: withoutSpecifierRenames({
+        touched: readTouched({ baseRef }),
+        renames,
       }),
-      touched: readTouched({ baseRef }),
     }),
   ];
 

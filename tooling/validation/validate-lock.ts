@@ -19,7 +19,7 @@ const STATUS_EVERY_MS = 30_000;
 
 interface HolderRecord {
   pid: number;
-  /** Epoch ms; read from the performance clock because raw Date is banned outside @church/time. */
+  /** Epoch ms; read from the performance clock because raw Date is banned outside @lunalabs/time. */
   startedAt: number;
   tier: string;
   worktree: string;

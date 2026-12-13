@@ -1,5 +1,5 @@
-import { NotFoundError } from '@church/building-blocks';
 import { answerStatus } from '@church/domain-rules/answer-status';
+import { NotFoundError } from '@lunalabs/building-blocks';
 import {
   addMilliseconds,
   type Instant,
@@ -8,7 +8,7 @@ import {
   now,
   toDate,
   today,
-} from '@church/time';
+} from '@lunalabs/time';
 import {
   decodeAnswersListCursor,
   encodeAnswersListCursor,

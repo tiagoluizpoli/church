@@ -14,7 +14,7 @@ import {
   user,
   volunteer,
 } from '@church/db';
-import { fromDateColumn } from '@church/time';
+import { fromDateColumn } from '@lunalabs/time';
 import { and, asc, eq, ne, sql } from 'drizzle-orm';
 import type {
   ScheduleExportFacts,

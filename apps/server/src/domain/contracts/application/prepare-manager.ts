@@ -1,4 +1,4 @@
-import type { CalendarDay, TimeOfDay } from '@church/time';
+import type { CalendarDay, TimeOfDay } from '@lunalabs/time';
 import type {
   ChurchId,
   CycleId,

@@ -3,7 +3,7 @@ import {
   isInstant,
   parseCalendarDay,
   parseInstant,
-} from '@church/time';
+} from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import { cycleMapper, cycleResponseSchema } from '@/api/dtos/cycle.dto';
 import { Cycle } from '@/domain/entities/cycle';

@@ -9,7 +9,7 @@ import {
   now,
   today,
   weekdayIndex,
-} from '@church/time';
+} from '@lunalabs/time';
 import { Link } from '@tanstack/react-router';
 import { ChevronRightIcon } from 'lucide-react';
 import { memo, useEffect, useMemo, useState } from 'react';

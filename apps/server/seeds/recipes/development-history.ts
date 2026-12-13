@@ -19,7 +19,7 @@ import {
   today,
   toInstant,
   weekdayIndex,
-} from '@church/time';
+} from '@lunalabs/time';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { recurrenceNamesDay } from '../../src/domain/recurrence';
 import type {

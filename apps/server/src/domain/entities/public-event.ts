@@ -1,4 +1,4 @@
-import type { Instant } from '@church/time';
+import type { Instant } from '@lunalabs/time';
 import type { EventTimeBlockMovePath } from '../services/planning/event-time-block-move-path.types';
 
 /** One public EventTimeBlock as visitors see it. */

@@ -26,7 +26,7 @@ import {
   resetClock,
   setTestClock,
   toDate,
-} from '@church/time';
+} from '@lunalabs/time';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testDb, truncateAll } from './repositories/setup';

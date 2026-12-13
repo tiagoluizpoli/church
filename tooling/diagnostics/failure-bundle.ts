@@ -8,12 +8,12 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import type { DatabasePurpose } from '../../packages/db/src/database-target-resolver';
-// Not the @church/time index: worktree bootstrap loads this module before
+// Not the @lunalabs/time index: worktree bootstrap loads this module before
 // `bun install`, so only its dependency-free files may be imported.
-import { millisecondsBetween } from '../../packages/time/src/arithmetic';
-import type { Instant } from '../../packages/time/src/brands';
-import { fromDate } from '../../packages/time/src/persistence';
+import { millisecondsBetween } from '../../libs/time/src/arithmetic';
+import type { Instant } from '../../libs/time/src/brands';
+import { fromDate } from '../../libs/time/src/persistence';
+import type { DatabasePurpose } from '../../packages/db/src/database-target-resolver';
 import type { ExecutionPurpose } from '../env/run-with-purpose';
 import {
   WORKTREE_DATABASE_PURPOSES,

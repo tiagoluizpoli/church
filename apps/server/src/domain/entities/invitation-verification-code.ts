@@ -2,7 +2,7 @@ import {
   compareInstants,
   type Instant,
   millisecondsBetween,
-} from '@church/time';
+} from '@lunalabs/time';
 
 export interface VerificationCodeState {
   codeHash: string;

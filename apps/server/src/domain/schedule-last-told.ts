@@ -1,5 +1,5 @@
-import { NotFoundError } from '@church/building-blocks';
-import type { Instant } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import type { Instant } from '@lunalabs/time';
 import type {
   AssignmentId,
   EventId,

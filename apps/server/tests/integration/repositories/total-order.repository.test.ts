@@ -1,5 +1,5 @@
 import { eventGroupTemplate } from '@church/db';
-import { parseInstant, parseTimeOfDay } from '@church/time';
+import { parseInstant, parseTimeOfDay } from '@lunalabs/time';
 import { inArray } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {

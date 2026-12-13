@@ -1,4 +1,4 @@
-import { DomainError } from '@church/building-blocks';
+import { DomainError } from '@lunalabs/building-blocks';
 
 export class IsolationBreachError extends DomainError {
   readonly code = 'ISOLATION_BREACH' as const;

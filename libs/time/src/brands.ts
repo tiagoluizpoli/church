@@ -18,8 +18,8 @@ export type CalendarDay = TimeBrand<'CalendarDay'>;
 /** A wall-clock hour and minute, `HH:mm`, with no day and no offset. */
 export type TimeOfDay = TimeBrand<'TimeOfDay'>;
 
-/** What an `InvalidTimeValueError` rejected: a kind of time, or the Church
- * Timezone name used to relate them. */
+/** What an `InvalidTimeValueError` rejected: a kind of time, or the
+ * timezone name used to relate them. */
 export type InvalidTimeValueKind = TimeKind | 'TimeZone';
 
 interface InvalidTimeValueErrorInput {

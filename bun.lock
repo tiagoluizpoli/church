@@ -34,12 +34,12 @@
         "@aws-sdk/client-s3": "^3.1175.0",
         "@church/app-config": "workspace:*",
         "@church/auth": "workspace:*",
-        "@church/building-blocks": "workspace:*",
+        "@lunalabs/building-blocks": "workspace:*",
         "@church/db": "workspace:*",
         "@church/domain-rules": "workspace:*",
         "@church/env": "workspace:*",
         "@church/i18n": "workspace:*",
-        "@church/time": "workspace:*",
+        "@lunalabs/time": "workspace:*",
         "@fastify/cors": "^11.0.1",
         "@fastify/multipart": "^10.1.9",
         "@fastify/otel": "^1.0.1",
@@ -89,7 +89,7 @@
         "@church/domain-rules": "workspace:*",
         "@church/env": "workspace:*",
         "@church/i18n": "workspace:*",
-        "@church/time": "workspace:*",
+        "@lunalabs/time": "workspace:*",
         "@dnd-kit/core": "^6.3.1",
         "@dnd-kit/utilities": "^3.2.2",
         "@heroicons/react": "^2.2.0",
@@ -182,8 +182,8 @@
       "name": "@church/config",
       "version": "0.0.0",
     },
-    "packages/building-blocks": {
-      "name": "@church/building-blocks",
+    "libs/building-blocks": {
+      "name": "@lunalabs/building-blocks",
       "version": "1.0.0",
       "devDependencies": {
         "@church/config": "workspace:*",
@@ -196,7 +196,7 @@
       "dependencies": {
         "@church/domain-rules": "workspace:*",
         "@church/env": "workspace:*",
-        "@church/time": "workspace:*",
+        "@lunalabs/time": "workspace:*",
         "date-fns": "^4.1.0",
         "drizzle-orm": "catalog:",
         "pg": "^8.17.1",
@@ -215,7 +215,7 @@
       "name": "@church/domain-rules",
       "version": "1.0.0",
       "dependencies": {
-        "@church/time": "workspace:*",
+        "@lunalabs/time": "workspace:*",
         "zod": "catalog:",
       },
       "devDependencies": {
@@ -246,8 +246,8 @@
         "@inlang/plugin-message-format": "^4.4.5",
       },
     },
-    "packages/time": {
-      "name": "@church/time",
+    "libs/time": {
+      "name": "@lunalabs/time",
       "version": "1.0.0",
       "dependencies": {
         "date-fns": "^4.1.0",
@@ -584,7 +584,7 @@
 
     "@church/config": ["@church/config@workspace:packages/config"],
 
-    "@church/building-blocks": ["@church/building-blocks@workspace:packages/building-blocks"],
+    "@lunalabs/building-blocks": ["@lunalabs/building-blocks@workspace:libs/building-blocks"],
 
     "@church/db": ["@church/db@workspace:packages/db"],
 
@@ -596,7 +596,7 @@
 
     "@church/server": ["@church/server@workspace:apps/server"],
 
-    "@church/time": ["@church/time@workspace:packages/time"],
+    "@lunalabs/time": ["@lunalabs/time@workspace:libs/time"],
 
     "@church/web": ["@church/web@workspace:apps/web"],
 

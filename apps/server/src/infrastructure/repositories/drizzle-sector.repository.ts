@@ -1,4 +1,3 @@
-import { NotFoundError } from '@church/building-blocks';
 import {
   cycle,
   event,
@@ -10,7 +9,8 @@ import {
   shiftRequirement,
   usualSetup,
 } from '@church/db';
-import { nowAsDate, toDate } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { nowAsDate, toDate } from '@lunalabs/time';
 import { and, asc, count, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import type { ArchiveBlocker } from '../../domain/archive-blockers';
 import type { MinistryId, SectorId } from '../../domain/branded-ids';

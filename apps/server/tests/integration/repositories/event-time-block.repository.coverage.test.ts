@@ -1,6 +1,6 @@
-import { NotFoundError } from '@church/building-blocks';
 import { shift as shiftTable } from '@church/db';
-import { fromDate } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { fromDate } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {

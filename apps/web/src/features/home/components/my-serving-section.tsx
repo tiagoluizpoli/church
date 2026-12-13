@@ -12,7 +12,7 @@ import {
   parseCalendarDay,
   today,
   weekdayIndex,
-} from '@church/time';
+} from '@lunalabs/time';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import {

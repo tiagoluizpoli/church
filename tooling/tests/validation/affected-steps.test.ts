@@ -179,7 +179,7 @@ describe('buildValidationSteps', () => {
   it('does not typecheck the tooling when no tooling file changed', () => {
     const steps = buildValidationSteps({
       onlyE2e: false,
-      plan: makePlan({ workspaceNames: ['@church/building-blocks'] }),
+      plan: makePlan({ workspaceNames: ['@lunalabs/building-blocks'] }),
       skipE2e: false,
     });
 
@@ -205,7 +205,7 @@ describe('buildValidationSteps', () => {
       onlyE2e: false,
       plan: makePlan({
         lintPaths: [LINT_PATH, 'does/not/exist.ts'],
-        workspaceNames: ['@church/web', '@church/building-blocks'],
+        workspaceNames: ['@church/web', '@lunalabs/building-blocks'],
       }),
       skipE2e: false,
     });
@@ -240,7 +240,7 @@ describe('buildValidationSteps', () => {
           '--filter',
           '@church/web',
           '--filter',
-          '@church/building-blocks',
+          '@lunalabs/building-blocks',
         ],
         command: 'bunx',
         label: 'typecheck',

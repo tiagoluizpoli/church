@@ -1,4 +1,4 @@
-import { isCalendarDay, isInstant, parseInstant } from '@church/time';
+import { isCalendarDay, isInstant, parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import {
   participationMapper,

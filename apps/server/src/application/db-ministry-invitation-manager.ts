@@ -1,5 +1,5 @@
 import type { AppConfig } from '@church/app-config';
-import { NotFoundError } from '@church/building-blocks';
+import { NotFoundError } from '@lunalabs/building-blocks';
 import {
   addMilliseconds,
   compareInstants,
@@ -8,7 +8,7 @@ import {
   nowAsDate,
   now as nowInstant,
   toDate,
-} from '@church/time';
+} from '@lunalabs/time';
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
 import type { ChurchIdentitySnapshotter } from '../domain/contracts/application/church-identity-snapshotter';
 import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';

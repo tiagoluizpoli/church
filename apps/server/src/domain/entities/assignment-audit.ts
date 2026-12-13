@@ -2,8 +2,8 @@ import {
   type BrandedId,
   Entity,
   type LooseProps,
-} from '@church/building-blocks';
-import { type Instant, now } from '@church/time';
+} from '@lunalabs/building-blocks';
+import { type Instant, now } from '@lunalabs/time';
 import type { AssignmentId, ChurchId, UserId } from '../branded-ids';
 import type { SoftConflictType } from '../conflict/types';
 

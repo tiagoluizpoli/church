@@ -1,4 +1,4 @@
-import { type Instant, millisecondsBetween } from '@church/time';
+import { type Instant, millisecondsBetween } from '@lunalabs/time';
 import type {
   ResendThrottleCheckInput,
   ResendThrottleState,

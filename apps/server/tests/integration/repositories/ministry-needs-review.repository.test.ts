@@ -1,5 +1,5 @@
 import { ministry, usualSetup } from '@church/db';
-import { parseTimeOfDay } from '@church/time';
+import { parseTimeOfDay } from '@lunalabs/time';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ChurchId, MinistryId } from '@/domain/branded-ids';
 import { usualSetupNeedsReview } from '@/domain/services/scheduling/usual-setup-planner';

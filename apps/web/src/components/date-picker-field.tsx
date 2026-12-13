@@ -8,7 +8,7 @@ import {
   pickerLocale,
   today,
   toPickerDate,
-} from '@church/time';
+} from '@lunalabs/time';
 import { CalendarIcon, XIcon } from 'lucide-react';
 import { useState } from 'react';
 import type { DateAfter, DateBefore } from 'react-day-picker';

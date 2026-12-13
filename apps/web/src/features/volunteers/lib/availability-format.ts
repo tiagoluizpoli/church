@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { formatCalendarDayWithWeekday, parseCalendarDay } from '@church/time';
+import { formatCalendarDayWithWeekday, parseCalendarDay } from '@lunalabs/time';
 import type { CheckShift } from './unavailable-shifts';
 import {
   dayOf,

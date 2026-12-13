@@ -1,4 +1,4 @@
-import type { BrandedId } from '@church/building-blocks';
+import type { BrandedId } from '@lunalabs/building-blocks';
 
 export type UnavailableShiftId = BrandedId<'UnavailableShiftId'>;
 export namespace UnavailableShiftId {

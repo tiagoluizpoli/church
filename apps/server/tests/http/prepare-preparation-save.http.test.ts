@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { appConfig } from '@church/app-config';
-import { NotFoundError } from '@church/building-blocks';
 import {
   assignment,
   cycle as cycleTable,
@@ -16,7 +15,8 @@ import {
   unavailableShift,
 } from '@church/db';
 import { m } from '@church/i18n/messages';
-import { parseTimeOfDay } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { parseTimeOfDay } from '@lunalabs/time';
 import { asc, eq } from 'drizzle-orm';
 import {
   afterAll,

@@ -1,4 +1,4 @@
-import { DomainError } from '@church/building-blocks';
+import { DomainError } from '@lunalabs/building-blocks';
 
 export class BelowFullPublishError extends DomainError {
   readonly code = 'BELOW_FULL_PUBLISH' as const;

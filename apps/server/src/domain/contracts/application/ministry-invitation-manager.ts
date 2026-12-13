@@ -1,5 +1,5 @@
 import type { AppConfig } from '@church/app-config';
-import type { Instant } from '@church/time';
+import type { Instant } from '@lunalabs/time';
 import type { AuthorityActor } from '../../authority/types';
 import type {
   ChurchId,

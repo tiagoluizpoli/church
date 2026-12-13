@@ -1,4 +1,4 @@
-import { fromTimeColumn, parseInstant, parseTimeOfDay } from '@church/time';
+import { fromTimeColumn, parseInstant, parseTimeOfDay } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import type {
   EventTimeBlockId,

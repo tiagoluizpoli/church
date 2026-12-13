@@ -1,4 +1,4 @@
-import type { Instant } from '@church/time';
+import type { Instant } from '@lunalabs/time';
 import type { EventTimeBlockId, TemplateTimeBlockId } from '../../branded-ids';
 import type { DefaultDirection } from '../../entities/ministry';
 import type {

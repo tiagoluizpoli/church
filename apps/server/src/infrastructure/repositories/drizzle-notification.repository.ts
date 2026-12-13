@@ -5,7 +5,7 @@ import {
   ministry,
   notification,
 } from '@church/db';
-import { nowAsDate } from '@church/time';
+import { nowAsDate } from '@lunalabs/time';
 import {
   and,
   arrayContains,

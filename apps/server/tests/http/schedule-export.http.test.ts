@@ -11,7 +11,7 @@ import {
   ministryParticipation,
   user,
 } from '@church/db';
-import { parseInstant, resetClock, setTestClock } from '@church/time';
+import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { eq, inArray } from 'drizzle-orm';
 import {
   afterAll,

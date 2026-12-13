@@ -8,7 +8,7 @@ import {
   outboxMessage,
   unavailableShift,
 } from '@church/db';
-import { parseInstant, setTestClock } from '@church/time';
+import { parseInstant, setTestClock } from '@lunalabs/time';
 import { eq, inArray, sql } from 'drizzle-orm';
 import {
   afterAll,

@@ -8,7 +8,7 @@ import {
   formatCalendarDay,
   formatWeekdayShort,
   parseCalendarDay,
-} from '@church/time';
+} from '@lunalabs/time';
 import writeExcelFile, {
   type Feature,
   type Row,

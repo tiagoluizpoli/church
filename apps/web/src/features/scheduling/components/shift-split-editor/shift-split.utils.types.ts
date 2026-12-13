@@ -1,4 +1,4 @@
-import type { TimeOfDay } from '@church/time';
+import type { TimeOfDay } from '@lunalabs/time';
 
 export type ShiftSplitMode = 'whole' | 'equal' | 'manual';
 

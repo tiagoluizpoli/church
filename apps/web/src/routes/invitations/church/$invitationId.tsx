@@ -1,7 +1,7 @@
 import { appConfig } from '@church/app-config';
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { formatRelative, nowAsDate, parseInstant } from '@church/time';
+import { formatRelative, nowAsDate, parseInstant } from '@lunalabs/time';
 import { useForm } from '@tanstack/react-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {

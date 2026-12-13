@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const REPO_ROOT = resolve(import.meta.dir, '../..');
-const APPLICATION_ROOTS = ['apps/', 'packages/'];
+const APPLICATION_ROOTS = ['apps/', 'packages/', 'libs/'];
 const SOURCE_FILE_PATTERN = /\.(?:[cm]?[jt]sx?)$/;
 
 export interface SourceFile {

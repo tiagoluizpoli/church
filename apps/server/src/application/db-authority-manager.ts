@@ -1,4 +1,4 @@
-import { NotFoundError } from '@church/building-blocks';
+import { NotFoundError } from '@lunalabs/building-blocks';
 import { AuthorityService } from '../domain/authority/authority-service';
 import type {
   AuthorityActor,

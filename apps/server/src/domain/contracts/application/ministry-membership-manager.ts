@@ -1,4 +1,4 @@
-import type { Instant } from '@church/time';
+import type { Instant } from '@lunalabs/time';
 import type { MinistryMembershipOperation } from '../../authority/types';
 import type {
   ChurchId,

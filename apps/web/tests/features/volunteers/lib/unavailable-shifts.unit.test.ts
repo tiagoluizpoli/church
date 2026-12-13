@@ -1,4 +1,4 @@
-import { parseCalendarDay, parseTimeOfDay, toInstant } from '@church/time';
+import { parseCalendarDay, parseTimeOfDay, toInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import {
   type CheckShift,

@@ -3,7 +3,7 @@ import {
   dropDevelopmentSchema,
   migrateDevelopmentSchema,
 } from '@church/db/development-database-reset';
-import type { CalendarDay } from '@church/time';
+import type { CalendarDay } from '@lunalabs/time';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type pg from 'pg';
 import type { ObjectStorage } from '../../src/domain/contracts/infrastructure/object-storage';

@@ -1,4 +1,3 @@
-import { NotFoundError } from '@church/building-blocks';
 import {
   assignment,
   event,
@@ -7,7 +6,8 @@ import {
   shift,
   shiftRequirement,
 } from '@church/db';
-import { toDate } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { toDate } from '@lunalabs/time';
 import {
   and,
   asc,

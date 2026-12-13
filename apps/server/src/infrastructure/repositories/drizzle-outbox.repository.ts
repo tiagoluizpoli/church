@@ -4,7 +4,7 @@ import {
   outboxInvitationSubject,
   outboxMessage,
 } from '@church/db';
-import { fromDate, toDate } from '@church/time';
+import { fromDate, toDate } from '@lunalabs/time';
 import {
   and,
   asc,

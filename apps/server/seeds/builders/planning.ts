@@ -5,7 +5,7 @@ import {
   type UsualSetupHeadcount,
   usualSetup,
 } from '@church/db';
-import type { TimeOfDay } from '@church/time';
+import type { TimeOfDay } from '@lunalabs/time';
 import type { Recurrence } from '../../src/domain/recurrence';
 import type { SeedWriter } from '../recipe';
 import { requireInsertedRow } from './require-inserted-row';

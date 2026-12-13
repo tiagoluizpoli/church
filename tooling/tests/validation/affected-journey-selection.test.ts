@@ -13,7 +13,7 @@ describe('journey selection for changes no mapping decides', () => {
       changedPaths: [
         'README.md',
         'apps/web/tests/lib/some.unit.test.ts',
-        'packages/time/src/conversion.ts',
+        'libs/time/src/conversion.ts',
         'tooling/validation/affected.ts',
       ],
     });
@@ -40,7 +40,7 @@ describe('ignored changed files', () => {
       changedPaths: [
         MAPPED,
         UNMAPPED,
-        'packages/time/src/conversion.ts',
+        'libs/time/src/conversion.ts',
         'apps/web/public/robots.txt',
         'README.md',
         'apps/web/src/gone.ts',
@@ -51,7 +51,7 @@ describe('ignored changed files', () => {
       'README.md',
       'apps/web/public/robots.txt',
       'apps/web/src/gone.ts',
-      'packages/time/src/conversion.ts',
+      'libs/time/src/conversion.ts',
     ];
 
     expect(plan.ignoredPaths).toEqual(ignored);

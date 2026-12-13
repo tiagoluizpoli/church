@@ -1,5 +1,5 @@
 import { scheduleLastTold } from '@church/db';
-import { parseInstant } from '@church/time';
+import { parseInstant } from '@lunalabs/time';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ChurchId, CycleId, MinistryId } from '@/domain/branded-ids';
 import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';

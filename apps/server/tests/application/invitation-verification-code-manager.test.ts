@@ -1,5 +1,5 @@
 import { type AppConfig, appConfig } from '@church/app-config';
-import { compareInstants, fromDate, millisecondsBetween } from '@church/time';
+import { compareInstants, fromDate, millisecondsBetween } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import {
   hashVerificationCode,

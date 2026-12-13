@@ -1,5 +1,5 @@
-import { NotFoundError } from '@church/building-blocks';
-import { compareInstants } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { compareInstants } from '@lunalabs/time';
 import type { MinistryId } from '../../branded-ids';
 import { AdminCancellationWindowClosedError } from '../../errors/admin-cancellation-window-closed';
 import { IllegalStateTransitionError } from '../../errors/illegal-state-transition';

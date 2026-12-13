@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { NotFoundError } from '@church/building-blocks';
 import { ministry, sector } from '@church/db';
 import { m } from '@church/i18n/messages';
+import { NotFoundError } from '@lunalabs/building-blocks';
 import {
   addCalendarDays,
   type Instant,
@@ -9,7 +9,7 @@ import {
   parseInstant,
   parseTimeOfDay,
   setTestClock,
-} from '@church/time';
+} from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,

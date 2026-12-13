@@ -1,4 +1,4 @@
-import { now } from '@church/time';
+import { now } from '@lunalabs/time';
 import type { RoleId } from '../domain/branded-ids';
 import type { IAssignmentLifecycle } from '../domain/contracts/application/assignment-lifecycle';
 import type {

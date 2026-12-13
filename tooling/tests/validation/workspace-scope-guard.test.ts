@@ -64,4 +64,36 @@ describe('workspace scope guard', () => {
       "apps/web/package.json: workspace name 'undefined' must start with '@church/'",
     ]);
   });
+
+  it('passes when a libs/ workspace is @lunalabs/ scoped', () => {
+    expect(
+      getWorkspaceScopeFailures({
+        workspaces: [
+          { path: 'libs/time/package.json', name: '@lunalabs/time' },
+        ],
+      }),
+    ).toEqual([]);
+  });
+
+  it('fails when a libs/ workspace is @church/ scoped', () => {
+    expect(
+      getWorkspaceScopeFailures({
+        workspaces: [{ path: 'libs/time/package.json', name: '@church/clock' }],
+      }),
+    ).toEqual([
+      "libs/time/package.json: workspace name '@church/clock' must start with '@lunalabs/'",
+    ]);
+  });
+
+  it('fails when an apps/ or packages/ workspace is @lunalabs/ scoped', () => {
+    expect(
+      getWorkspaceScopeFailures({
+        workspaces: [
+          { path: 'packages/db/package.json', name: '@lunalabs/db' },
+        ],
+      }),
+    ).toEqual([
+      "packages/db/package.json: workspace name '@lunalabs/db' must start with '@church/'",
+    ]);
+  });
 });

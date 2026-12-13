@@ -1,6 +1,6 @@
 import { contrastOnWhite } from '@church/domain-rules/email-accent';
 import { m } from '@church/i18n/messages';
-import type { CalendarDay, Instant } from '@church/time';
+import type { CalendarDay, Instant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import type {
   AvailabilityEmail,

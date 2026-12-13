@@ -63,28 +63,28 @@ describe('classifyChanges', () => {
 
   it('selects dependents when a shared package changes', () => {
     const plan = classifyChanges({
-      changedPaths: ['packages/building-blocks/src/entity.ts'],
+      changedPaths: ['libs/building-blocks/src/entity.ts'],
     });
 
     expect(plan.workspaceNames).toEqual([
-      '@church/building-blocks',
       '@church/server',
+      '@lunalabs/building-blocks',
     ]);
     expect(plan.testLayers).toEqual(['test:unit', 'test:integration']);
   });
 
   it('selects transitive dependents of the time seam', () => {
     const plan = classifyChanges({
-      changedPaths: ['packages/time/src/conversion.ts'],
+      changedPaths: ['libs/time/src/conversion.ts'],
     });
 
-    // @church/auth depends on @church/db, which depends on @church/time.
+    // @church/auth depends on @church/db, which depends on @lunalabs/time.
     expect(plan.workspaceNames).toEqual([
       '@church/auth',
       '@church/db',
       '@church/server',
-      '@church/time',
       '@church/web',
+      '@lunalabs/time',
     ]);
   });
 
@@ -910,41 +910,41 @@ describe('classifyChanges', () => {
 
   it('records why each selected workspace and journey was chosen', () => {
     const plan = classifyChanges({
-      changedPaths: ['packages/building-blocks/src/entity.ts'],
+      changedPaths: ['libs/building-blocks/src/entity.ts'],
     });
 
     expect(plan.workspaceSelectionReasons).toContainEqual({
-      changedPath: 'packages/building-blocks/src/entity.ts',
+      changedPath: 'libs/building-blocks/src/entity.ts',
       detail: 'direct',
-      workspaceName: '@church/building-blocks',
+      workspaceName: '@lunalabs/building-blocks',
     });
     expect(plan.workspaceSelectionReasons).toContainEqual({
-      changedPath: 'packages/building-blocks/src/entity.ts',
-      detail: 'dependent-of:@church/building-blocks',
+      changedPath: 'libs/building-blocks/src/entity.ts',
+      detail: 'dependent-of:@lunalabs/building-blocks',
       workspaceName: '@church/server',
     });
   });
 
   it('records why each selected test layer was chosen, mirroring its workspace reason', () => {
     const plan = classifyChanges({
-      changedPaths: ['packages/building-blocks/src/entity.ts'],
+      changedPaths: ['libs/building-blocks/src/entity.ts'],
     });
 
     expect(plan.testLayerSelectionReasons).toContainEqual({
-      changedPath: 'packages/building-blocks/src/entity.ts',
+      changedPath: 'libs/building-blocks/src/entity.ts',
       detail: 'direct',
       testLayer: 'test:unit',
-      workspaceName: '@church/building-blocks',
+      workspaceName: '@lunalabs/building-blocks',
     });
     expect(plan.testLayerSelectionReasons).toContainEqual({
-      changedPath: 'packages/building-blocks/src/entity.ts',
-      detail: 'dependent-of:@church/building-blocks',
+      changedPath: 'libs/building-blocks/src/entity.ts',
+      detail: 'dependent-of:@lunalabs/building-blocks',
       testLayer: 'test:unit',
       workspaceName: '@church/server',
     });
     expect(plan.testLayerSelectionReasons).toContainEqual({
-      changedPath: 'packages/building-blocks/src/entity.ts',
-      detail: 'dependent-of:@church/building-blocks',
+      changedPath: 'libs/building-blocks/src/entity.ts',
+      detail: 'dependent-of:@lunalabs/building-blocks',
       testLayer: 'test:integration',
       workspaceName: '@church/server',
     });
@@ -1399,7 +1399,7 @@ describe('classifyChanges test narrowing', () => {
 
   it('runs the whole web layer when a dependency source changes with a web test', () => {
     const plan = classifyChanges({
-      changedPaths: ['packages/time/src/display.ts', webTest],
+      changedPaths: ['libs/time/src/display.ts', webTest],
     });
 
     expect(webTargets(plan)).toEqual([]);

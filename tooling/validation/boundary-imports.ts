@@ -23,7 +23,7 @@ const INDEX_FILES = RESOLVED_EXTENSIONS.map(
   (extension) => `/index${extension}`,
 );
 const JS_EXTENSION = /\.[cm]?jsx?$/;
-const PACKAGE_MANIFESTS = '{apps,packages}/*/package.json';
+const PACKAGE_MANIFESTS = '{apps,packages,libs}/*/package.json';
 const DATABASE_PACKAGE = '@church/db';
 // A package's `exports` value: a path, or conditions holding one.
 type ExportTarget = string | { types?: string; default?: string } | null;

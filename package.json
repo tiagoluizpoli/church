@@ -6,7 +6,8 @@
     "packages": [
       "apps/server",
       "apps/web",
-      "packages/*"
+      "packages/*",
+      "libs/*"
     ],
     "catalog": {
       "zod": "^4.1.13",

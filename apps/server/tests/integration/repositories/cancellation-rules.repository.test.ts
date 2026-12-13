@@ -1,4 +1,4 @@
-import { parseInstant } from '@church/time';
+import { parseInstant } from '@lunalabs/time';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DbScheduleChangeReader } from '@/application/db-schedule-change-reader';
 import { ChurchId, CycleId, ShiftId, VolunteerId } from '@/domain/branded-ids';

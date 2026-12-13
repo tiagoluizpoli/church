@@ -22,7 +22,7 @@ export interface ToInstantInput {
 }
 
 /**
- * TimeOfDay + CalendarDay + Church Timezone → Instant. The only direction.
+ * TimeOfDay + CalendarDay + timezone → Instant. The only direction.
  *
  * Around a DST transition (Temporal's `'compatible'` policy):
  * - a wall clock skipped by spring-forward moves later by the gap — 02:30 on
@@ -65,7 +65,7 @@ export interface CalendarDayInTimeZoneInput {
   timeZone: string;
 }
 
-/** Half-open `[start, end)`: `end` is the next church-local midnight. */
+/** Half-open `[start, end)`: `end` is the next timezone-local midnight. */
 export interface InstantBounds {
   start: Instant;
   end: Instant;
@@ -74,7 +74,7 @@ export interface InstantBounds {
 const MIDNIGHT = parseTimeOfDay({ value: '00:00' });
 
 /**
- * The Instants a CalendarDay covers in the Church Timezone: church-local
+ * The Instants a CalendarDay covers in the timezone: timezone-local
  * midnight up to (not including) the next one. A DST day spans 23 or 25 hours;
  * a skipped midnight starts at the first real Instant, per `toInstant`.
  */
@@ -97,9 +97,9 @@ export interface InstantInTimeZoneInput {
   timeZone: string;
 }
 
-/** Every read of an Instant's Church Timezone wall clock funnels through
+/** Every read of an Instant's timezone wall clock funnels through
  * here, so `assertTimeZone` and the `Date` bridge are paid once. */
-function churchWallClock({
+function timeZoneWallClock({
   instant,
   timeZone,
 }: InstantInTimeZoneInput): WallClockFields {
@@ -110,12 +110,12 @@ function churchWallClock({
   });
 }
 
-/** The CalendarDay an Instant falls on in the Church Timezone. */
+/** The CalendarDay an Instant falls on in the timezone. */
 export function today({
   instant,
   timeZone,
 }: InstantInTimeZoneInput): CalendarDay {
-  const { year, month, day } = churchWallClock({ instant, timeZone });
+  const { year, month, day } = timeZoneWallClock({ instant, timeZone });
   return `${year}-${month}-${day}` as CalendarDay;
 }
 
@@ -123,31 +123,31 @@ export interface DayBeforeTodayInput extends InstantInTimeZoneInput {
   day: CalendarDay;
 }
 
-/** Whether `day` is over by `instant` in the Church Timezone: before its today. */
+/** Whether `day` is over by `instant` in the timezone: before its today. */
 export function isDayBeforeToday({
   day,
   instant,
   timeZone,
 }: DayBeforeTodayInput): boolean {
-  const churchToday = today({ instant, timeZone });
-  return compareCalendarDays({ left: day, right: churchToday }) < 0;
+  const zoneToday = today({ instant, timeZone });
+  return compareCalendarDays({ left: day, right: zoneToday }) < 0;
 }
 
-/** The TimeOfDay an Instant reads as on the Church Timezone's wall clock. */
+/** The TimeOfDay an Instant reads as on the timezone's wall clock. */
 export function toTimeOfDay({
   instant,
   timeZone,
 }: InstantInTimeZoneInput): TimeOfDay {
-  const { hour, minute } = churchWallClock({ instant, timeZone });
+  const { hour, minute } = timeZoneWallClock({ instant, timeZone });
   return `${hour}:${minute}` as TimeOfDay;
 }
 
-/** `HH:mm:ss` on the Church Timezone's wall clock. Not a TimeOfDay: that
+/** `HH:mm:ss` on the timezone's wall clock. Not a TimeOfDay: that
  * brand is strictly `HH:mm`. For the seam's second-precision presentation. */
 export function toTimeOfDaySeconds({
   instant,
   timeZone,
 }: InstantInTimeZoneInput): string {
-  const { hour, minute, second } = churchWallClock({ instant, timeZone });
+  const { hour, minute, second } = timeZoneWallClock({ instant, timeZone });
   return `${hour}:${minute}:${second}`;
 }

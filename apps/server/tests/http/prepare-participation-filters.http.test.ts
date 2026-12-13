@@ -1,6 +1,6 @@
 import { appConfig } from '@church/app-config';
 import { event, eventTimeBlock, ministryParticipation } from '@church/db';
-import { fromDate } from '@church/time';
+import { fromDate } from '@lunalabs/time';
 import { eq, inArray, sql } from 'drizzle-orm';
 import {
   afterAll,

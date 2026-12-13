@@ -1,4 +1,4 @@
-import { DomainError } from '@church/building-blocks';
+import { DomainError } from '@lunalabs/building-blocks';
 
 /** Another active Ministry of the Church already has this name, ignoring case. */
 export class MinistryNameInUseError extends DomainError {

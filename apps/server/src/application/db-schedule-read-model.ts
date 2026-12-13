@@ -1,5 +1,10 @@
-import { NotFoundError } from '@church/building-blocks';
-import { compareCalendarDays, fromDateColumn, now, today } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import {
+  compareCalendarDays,
+  fromDateColumn,
+  now,
+  today,
+} from '@lunalabs/time';
 import type { CycleId } from '../domain/branded-ids';
 import type {
   IScheduleChangeReader,

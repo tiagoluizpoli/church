@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
-import type { Instant } from '../../../packages/time/src';
+import type { Instant } from '../../../libs/time/src';
 import {
   type FailureRecord,
   recordFailureBundle,

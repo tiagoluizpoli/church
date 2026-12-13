@@ -9,7 +9,7 @@ import {
   templateTimeBlock,
   usualSetup,
 } from '@church/db';
-import { fromDate, parseTimeOfDay } from '@church/time';
+import { fromDate, parseTimeOfDay } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,

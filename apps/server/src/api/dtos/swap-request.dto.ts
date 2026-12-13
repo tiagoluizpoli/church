@@ -1,4 +1,4 @@
-import { instantSchema } from '@church/time';
+import { instantSchema } from '@lunalabs/time';
 import { z } from 'zod';
 import { LEADER_SWAP_REQUEST_STATUS_OPTIONS } from '../../domain/entities/swap-request';
 import { errorResponseSchema } from './error-response.dto';

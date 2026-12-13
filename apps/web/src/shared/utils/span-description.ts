@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import { compareInstants, type Instant, type Span } from '@church/time';
+import { compareInstants, type Instant, type Span } from '@lunalabs/time';
 
 export interface IsInvalidInstantRangeInput {
   start: Instant;

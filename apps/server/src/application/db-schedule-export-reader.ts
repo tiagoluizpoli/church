@@ -1,4 +1,4 @@
-import { compareCalendarDays } from '@church/time';
+import { compareCalendarDays } from '@lunalabs/time';
 import { accentTextColor } from '../domain/church-settings';
 import type { IScheduleChangeReader } from '../domain/contracts/application/schedule-change-reader';
 import type {

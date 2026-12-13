@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { millisecondsBetween, parseInstant } from '@church/time';
+import { millisecondsBetween, parseInstant } from '@lunalabs/time';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import type {

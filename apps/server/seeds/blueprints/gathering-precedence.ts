@@ -1,4 +1,4 @@
-import type { CalendarDay } from '@church/time';
+import type { CalendarDay } from '@lunalabs/time';
 import { losingBlockIds } from '../../src/domain/services/planning/template-precedence-application';
 import type {
   PrecedencePair,

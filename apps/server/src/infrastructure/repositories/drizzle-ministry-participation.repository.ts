@@ -1,4 +1,3 @@
-import { NotFoundError } from '@church/building-blocks';
 import {
   assignment,
   availabilityCheck,
@@ -17,7 +16,8 @@ import {
   swapRequest,
   unavailableShift,
 } from '@church/db';
-import { fromDate, nowAsDate } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { fromDate, nowAsDate } from '@lunalabs/time';
 import {
   and,
   asc,

@@ -1,4 +1,4 @@
-import { addMinutes, type Instant, now } from '@church/time';
+import { addMinutes, type Instant, now } from '@lunalabs/time';
 import type {
   HasExhaustedRetriesInput,
   NextRetryAtInput,

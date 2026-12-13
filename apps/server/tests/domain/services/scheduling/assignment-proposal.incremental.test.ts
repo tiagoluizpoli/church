@@ -1,4 +1,4 @@
-import { addMinutes, parseInstant } from '@church/time';
+import { addMinutes, parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import type { RoleId, ShiftId, VolunteerId } from '@/domain/branded-ids';
 import {

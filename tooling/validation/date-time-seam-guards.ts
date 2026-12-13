@@ -32,7 +32,7 @@ export function getDateTimeSeamGuardFailures({
 }
 
 function isGuardedSourcePath({ path }: { path: string }): boolean {
-  return !path.startsWith('packages/time/');
+  return !path.startsWith('libs/time/');
 }
 
 if (import.meta.main) {

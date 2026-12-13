@@ -6,7 +6,7 @@ import {
   formatDayHeading,
   now,
   today,
-} from '@church/time';
+} from '@lunalabs/time';
 import {
   type ChurchInstantInput,
   dayOf,

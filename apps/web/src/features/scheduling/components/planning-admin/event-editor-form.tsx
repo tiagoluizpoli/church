@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import type { Instant } from '@church/time';
+import type { Instant } from '@lunalabs/time';
 import type { ReactNode } from 'react';
 import { EventBlockPublicFields } from './event-block-public-fields';
 import type {

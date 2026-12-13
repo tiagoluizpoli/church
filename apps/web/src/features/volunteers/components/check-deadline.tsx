@@ -5,7 +5,7 @@ import {
   calendarDaysBetween,
   formatDayLabel,
   parseCalendarDay,
-} from '@church/time';
+} from '@lunalabs/time';
 import type { ListAvailabilityChecks200ChecksItem } from '@/infrastructure/api/churchAPI.schemas';
 
 /** Days left at which a pending Deadline turns amber. */

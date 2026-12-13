@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import { nowAsDate } from '@church/time';
+import { nowAsDate } from '@lunalabs/time';
 import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 

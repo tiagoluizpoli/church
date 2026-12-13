@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { isInstant, parseCalendarDay, parseInstant } from '@church/time';
+import { isInstant, parseCalendarDay, parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import { volunteerMapper } from '@/api/dtos/volunteer.dto';
 import { Assignment } from '@/domain/entities/assignment';

@@ -1,5 +1,5 @@
 import { eventTimeBlock } from '@church/db';
-import { fromDate, resetClock, setTestClock } from '@church/time';
+import { fromDate, resetClock, setTestClock } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AssignmentId, ChurchId, EventId, UserId } from '@/domain/branded-ids';

@@ -8,7 +8,7 @@ import {
   type TimeOfDay,
   today,
   toTimeOfDay,
-} from '@church/time';
+} from '@lunalabs/time';
 
 /**
  * Reads an API instant (an ISO string) through the Church Timezone. Every

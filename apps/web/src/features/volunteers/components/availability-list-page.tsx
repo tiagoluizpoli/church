@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import { now, today } from '@church/time';
+import { now, today } from '@lunalabs/time';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { CircleCheck } from 'lucide-react';

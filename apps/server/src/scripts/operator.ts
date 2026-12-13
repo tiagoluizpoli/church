@@ -1,5 +1,5 @@
-import { NotFoundError } from '@church/building-blocks';
 import { createDb, type TenancyWriter, user } from '@church/db';
+import { NotFoundError } from '@lunalabs/building-blocks';
 import { eq, sql } from 'drizzle-orm';
 import {
   assertConnectedTo,

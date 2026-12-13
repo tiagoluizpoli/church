@@ -1,5 +1,5 @@
 import { appConfig, withAllParkedOn } from '@church/app-config';
-import { parseInstant } from '@church/time';
+import { parseInstant } from '@lunalabs/time';
 import { describe, expect, it, vi } from 'vitest';
 import type { MinistryInvitationRepository } from '@/domain/contracts/infrastructure/ministry-invitation.repository';
 import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';

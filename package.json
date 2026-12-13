@@ -87,6 +87,7 @@
     "validate:list-order": "bun tooling/validation/list-order-guard.ts",
     "validate:migration-rollback": "bun tooling/validation/migration-rollback-guard.ts",
     "validate:no-migration": "bun tooling/validation/no-migration-guard.ts",
+    "validate:openapi-unchanged": "bun tooling/validation/openapi-unchanged.ts",
     "wrapper:frontier": "bun tooling/wrapper/frontier.ts",
     "wrapper:board": "bun tooling/wrapper/board.ts",
     "wrapper:ci": "bun tooling/wrapper/ci.ts",

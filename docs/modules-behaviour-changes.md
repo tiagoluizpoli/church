@@ -28,6 +28,7 @@ which the harness does not read.
 | `move:<old path> → <new path>` | a route that moved; the old screen is compared with the new one |
 | `new:<path>` | a route that only the branch has |
 | `removed:<path>` | a route that only the baseline has |
+| `api:<operationId>` | the OpenAPI operation with that `operationId`; an operation without one is named `<METHOD> <path>`, for example `api:GET /api/auth/{*}` |
 
 - The three parts of a `route:` key are joined by ` · ` (a space, U+00B7
   middle dot, a space) and always appear in this order.
@@ -37,6 +38,13 @@ which the harness does not read.
 - `move:` separates its paths with ` → ` (a space, U+2192, a space).
 - Paths are route paths as the route tree names them, starting with `/`.
 - Each key sits in its own backticks.
+- `api:` keys explain a difference in the OpenAPI document, not a screen:
+  `bun run validate:openapi-unchanged` generates the document at the merge
+  base with `develop-modules` and at the branch, and fails on any byte
+  difference unless every changed operation (added, removed or altered) has
+  its key. A difference outside every operation, such as `info` or `tags`,
+  has no key and always fails. The comparison harness compares screens, so
+  it must skip `api:` keys.
 
 Example row, for the format only:
 

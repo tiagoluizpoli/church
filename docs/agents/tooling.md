@@ -38,6 +38,7 @@ and task ordering.
 | Web types guard (one type per file, shrinking baseline) | `bun run validate:web-types` |
 | English-identifiers guard (only translation values in Portuguese, shrinking baseline) | `bun run validate:english-identifiers` |
 | Generated API guard (CI-only: rewrites the tree) | `bun run validate:api-generated` |
+| OpenAPI-unchanged check (document generated at the merge base with `develop-modules` and at the branch must match, or each changed operation has an `api:` key in [the behaviour log](../modules-behaviour-changes.md); part of `validate:affected`, skipped in CI for PRs into other branches) | `bun run validate:openapi-unchanged` |
 | Journey-map integrity guard | `bun run validate:journey-map` |
 | E2E lane-list guard (no Playwright start) | `bun run validate:e2e-lanes` |
 | Constitution version guard (amendments bump version) | `bun run validate:constitution-version` |
@@ -314,6 +315,27 @@ live in the owning project's `tests/` directory at the path that mirrors
 `@/tests/…` and server seeds as `@/seeds/…`; a relative import only for a file
 in the same folder. `bun run lint` and every `validate:affected` run the
 guard (`bun run validate:test-placement`) and fail otherwise.
+
+### Tests mirror src
+
+The same guard checks where each `*.test.*` file under a project's `tests/`
+sits (Playwright `*.spec.ts` and `*.contract-spec.ts` files are not checked):
+
+- A test named after a source file (`<name>.<kind>.test.ts` or
+  `<name>.test.ts` for `<name>.ts`/`.tsx` under the same project's `src/`)
+  sits at that file's mirrored path: `src/a/b/x.ts` is tested by
+  `tests/a/b/x.unit.test.ts`.
+- Any other test is a suite and sits in a suites folder, the top folder under
+  `tests/`: `behavior`, `contract`, `e2e`, `http`, `integration`, `seeds`
+  (they test `apps/server/seeds/`, outside `src`) or `tenancy`. A test in a
+  suites folder is a suite whatever its name.
+- Tests misplaced when the rule turned on are listed in
+  `tooling/validation/test-mirror-baseline.json`, cleaned on touch as in
+  [ADR-0017](../adr/0017-web-type-placement-is-a-shrinking-baseline.md): a listed test
+  passes only while the branch leaves it untouched. Touching or renaming it
+  fails until it is moved to its mirrored path or a suites folder and its entry
+  removed. An entry for a placed or deleted test fails, and an entry added
+  since the merge base fails.
 
 ## Named parameters
 

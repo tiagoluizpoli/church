@@ -18,6 +18,7 @@ const GUARD_LABELS = [
   'english-identifiers',
   'migration-rollback',
   'no-migration',
+  'openapi-unchanged',
 ];
 
 const webSteps = () =>

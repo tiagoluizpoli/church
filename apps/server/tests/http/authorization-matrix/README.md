@@ -1,0 +1,89 @@
+# Authorization matrix
+
+Records, for every persona and every server operation, what the API answers
+today: allowed or denied, with the exact status and error code (spec #1536).
+It calls the real composition root over HTTP with real Better Auth sessions,
+so it survives the Access Roles switch replacing the inside of
+`AuthorityService`. A row changes only in a child whose spec names the change.
+
+## Files
+
+| File | Holds |
+| --- | --- |
+| `personas.ts` | The ten personas and how each signs in |
+| `world.ts` | The seeded graph and the app every group runs against |
+| `rolled-back-case.ts` | The isolation each case runs inside |
+| `matrix.ts` | The row format, `allowed`/`denied` and the runner |
+| `seeded-targets.ts` | Lookups for targets by natural key (email, name) |
+| `rows/<area>.rows.ts` | One row group per area |
+| `<area>.matrix.http.test.ts` | Runs that group: `describeRowGroup(<area>Rows)` |
+
+## Personas
+
+`signedOut`, `noChurch`, `churchOwner`, `churchAdmin`, `ministryAdmin`,
+`leader`, `member` and `volunteer` are the comparison harness's eight
+(`comparison/inventory/personas.yaml` on `prototype/modules-comparison`),
+signed in as the `development` recipe's Users with their Active Church
+selected. `secondChurchAdmin` is Igreja Colheita's ChurchAdmin, calling from
+her own Active Church. `staleMembership` is built by the matrix on top of the
+seed: a ChurchAdmin of Igreja Semente who selected it and then lost the Church
+Membership, so the session still names it. The recipe itself is unchanged.
+
+## Row format
+
+A row group lists operations; each operation lists one expectation per
+persona, and the type refuses a missing persona:
+
+```ts
+{
+  method: 'POST',
+  route: '/api/v1/invitations/church/{invitationId}/revoke', // the OpenAPI path
+  operationId: 'revokeChurchInvitation', // null for Better Auth's /api/auth/{*}
+  variant: undefined, // tells apart operations on one route (Better Auth's path)
+  target: "Renata Alves's pending admin invitation", // the fixed seeded target
+  request: ({ invitationId }) => ({ params: { invitationId } }),
+  expected: {
+    signedOut: denied(401, 'UNAUTHORIZED'),
+    churchOwner: allowed(204),
+    // … every other persona
+  },
+}
+```
+
+- `allowed(status)` is a 2xx. `denied(status, code)` is anything else; `code`
+  is the body's `error` (the API), else its `code` (Better Auth), else null.
+- `request` returns `params` for the route's `{name}`s (`*` for Better Auth's),
+  and `query`, a JSON `body` or a one-file multipart `file`.
+- The group's `targets(world)` finds the fixed targets once, after seeding,
+  by natural key. Pick targets an allowed persona can act on without a
+  business-rule refusal (for example a Volunteer on no schedule), so an
+  allowed row records the success, not a 409.
+
+## Isolation
+
+Each file seeds its own copy of the graph `bun run db:reseed:dev` loads
+(truncate, the `development` recipe and its upcoming Cycle, anchored on today
+in the Church Timezone) and signs the personas in once. Every case then runs
+inside one Postgres transaction that is rolled back afterwards: the app's own
+transactions become savepoints, and its writes outside a transaction run under
+a savepoint of their own (`rolled-back-case.ts`). Each case calls from its own
+client address, so per-IP rate limits never carry over. Cases run in random
+order (`describe` with `shuffle: true`), so a leak between cases fails the run.
+
+## Adding a row group
+
+1. Add `rows/<area>.rows.ts` exporting `defineRowGroup({ name, targets,
+   operations })`. Import shared code as `@/tests/http/authorization-matrix/…`.
+2. Add `<area>.matrix.http.test.ts` calling `describeRowGroup(<area>Rows)`.
+3. Fill `expected` with today's answers. To see them, run the package script
+   with a record file; the assertions still run, and each observed result is
+   appended as a JSON line:
+
+   ```sh
+   cd apps/server
+   AUTHORIZATION_MATRIX_RECORD=/tmp/matrix.jsonl \
+     bun run test:integration -- tests/http/authorization-matrix/<area>.matrix.http.test.ts
+   ```
+
+4. Run it from the root as usual:
+   `bunx turbo -F @church/server test:integration --only -- tests/http/authorization-matrix/`.

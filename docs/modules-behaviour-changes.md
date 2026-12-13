@@ -9,6 +9,13 @@ Rows for changes the baseline already contains move to
 [`modules-behaviour-changes-in-baseline.md`](modules-behaviour-changes-in-baseline.md),
 which the harness does not read.
 
+## Bugs found
+
+A bug found during the effort is not fixed inside a behaviour-identical step
+and does not get its own issue: add it as a checklist item to the bug bucket
+[#1655](https://github.com/tiagoluizpoli/church/issues/1655), saying what
+happens, where it was found and how to reproduce it.
+
 ## Columns
 
 - **Change**: what changed, in one plain sentence.

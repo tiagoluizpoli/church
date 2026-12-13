@@ -10,6 +10,10 @@ Every term people see on screen or in an email carries its Brazilian Portuguese 
 A human the Church knows. Capacities stack on a Person: they log in as a User, belong to a Church as a Church Member, and may in addition lead a Ministry or be a ChurchAdmin. A Person may administer multiple Churches but may be a Volunteer in only one. Every Person has exactly one User.
 _Avoid_: Individual, account, user (for the human)
 
+**Account deletion** (pt-BR: Excluir minha conta):
+A Person removing themselves from the whole platform. What belongs to them is deleted; what is a Church's record, such as past Assignments, Arrivals, Check-ins and Calls, is kept with them shown as "Conta excluída", and log entries keep their name until they are a year old. It takes effect at once after they confirm, and Children of a Family left with no Guardian are deleted with it. An Owner must hand ownership on first, and a Guardian with an open Check-in must wait for check-out. Signing up again later makes a new Person.
+_Avoid_: Account closure, deactivation, leaving (for a Church)
+
 **User**:
 A Person's login identity: what authenticates and signs in. It is never shown on screen.
 _Avoid_: Account, Person (for the login), member
@@ -17,6 +21,10 @@ _Avoid_: Account, Person (for the login), member
 **Church** (pt-BR: Igreja):
 The root tenant representing a distinct congregation or local church body.
 _Avoid_: Organization, tenant, customer
+
+**Church Settings** (pt-BR: Configurações da igreja):
+The information a ChurchAdmin keeps about their Church, chiefly the identity it presents wherever it appears, in the app and in every communication: its name, Church Slug, logo, website, accent colour, Church Contacts, Social Links and Church Legal Profile. Only a ChurchAdmin may view or change it. The Church Timezone is not part of it.
+_Avoid_: Church profile, organization settings, church config
 
 **Church Identity** (pt-BR: Identidade da igreja):
 The identity a ChurchAdmin keeps for their Church, which it presents wherever it appears, in the app and in every communication: its name, Church Slug, logo, website, accent colour, Church Contacts, Social Links and Church Legal Profile. Only a ChurchAdmin may view or change it. The Church Timezone is not part of it.
@@ -62,6 +70,90 @@ _Avoid_: Superadmin, root user, system user
 The act of bringing a Church into existence: the Platform Operator atomically creates the Church and mints the Church Invitation that admits its first ChurchAdmin. It is the only origin of a Church; ordinary invite-only onboarding begins once that first ChurchAdmin has redeemed.
 _Avoid_: Church signup, tenant creation, onboarding
 
+**Owner** (pt-BR: Responsável):
+The Access Role held by exactly one Church Member, which holds every permission in its Church, including those of Modules added later. The first ChurchAdmin admitted by Church Provisioning becomes the Owner. It is never granted or revoked: only the Owner hands it to another Church Member through an Ownership Transfer, and the previous Owner then becomes a ChurchAdmin. The Owner cannot leave the Church without handing it on; if the Owner is gone for good, the Platform Operator reassigns it.
+_Avoid_: Super admin, main admin, account holder
+
+**Ownership Transfer** (pt-BR: Transferência de responsável):
+The Owner's request to hand the Owner role to another Church Member. It needs no acceptance, but it takes effect only after a waiting period (24 hours by default, a platform setting the Platform Operator controls), so that an Owner whose account was taken over can stop it. Until then the Owner keeps the role and can cancel. The Owner is told at once by email and Notification, the receiver by Notification, and both again when it takes effect or is cancelled. At most one is pending per Church.
+_Avoid_: Ownership handover, transfer request, acceptance
+
+**Module** (pt-BR: Módulo):
+A part of the product that is turned on or off per Church as a whole, such as Volunteer Scheduling or Kids. A Module is either included, and so always on, or paid, and so on only while its Church pays for it. A Module that is off keeps its data, hidden, for a retention period the Platform Operator sets (12 months by default), and turning it on again in that time brings everything back; once the period ends, that Module's own data is deleted, with warnings to the Owner and Finance beforehand. Core data is never deleted this way. A Module turned off while one of its time blocks is running stays on until that block ends, for at most a day.
+_Avoid_: Feature, plan, add-on, package
+
+**Core** (pt-BR: Base):
+The Modules every Church has at no charge, such as Church Settings and Church Members.
+_Avoid_: Free plan, base plan
+
+**Supporting Module** (pt-BR: Módulo de apoio):
+A part of the product that only serves other Modules, such as notifications or email. It is never turned on, turned off or sold by itself, and it knows nothing about churches, so another application could use it unchanged.
+_Avoid_: Core, shared module, infrastructure, plugin
+
+**Member Range** (pt-BR: Faixa de membros):
+The band of Church Member counts (for example, fewer than 500) that a Church falls into for a billing period and that sets the multiplier on each paid Module's price. Every Church Member counts, whether or not they serve; the highest count reached during the previous month decides the range for the Bill, so a change only reaches the next one. There are six ranges: up to 150, 151–500, 501–1,000, 1,001–2,000, 2,001–5,000 and over 5,000.
+_Avoid_: Tier, plan size, seat count
+
+**Finance** (pt-BR: Financeiro):
+The Access Role of the Billing Module that lets a Church Member see prices and bills and manage how the Church pays.
+_Avoid_: Billing admin, treasurer
+
+**Bill** (pt-BR: Fatura):
+What a Church owes for one calendar month of its paid Modules, issued at the start of that month and paid in advance: one line per paid Module at its price for the Church's Member Range, plus the pro-rated part of any Module that became chargeable during the previous month.
+_Avoid_: Invoice, charge, subscription
+
+**Trial** (pt-BR: Período de teste):
+The first 30 days of a paid Module in a Church, at no charge, once per Module per Church. It starts when the Module is first turned on, keeps running if the Module is turned off, and then the Module becomes paid unless it is turned off.
+_Avoid_: Free period, demo
+
+**Grace Period** (pt-BR: Carência):
+The days after a Bill's due date during which an unpaid Church keeps full use of its paid Modules while being reminded to pay, before the Billing Lock.
+_Avoid_: Tolerance, overdue window
+
+**Billing Profile** (pt-BR: Dados de cobrança):
+Who a Church's Bills are made out to: a legal name, a CPF or CNPJ of any person or organisation, a billing email and an address, prefilled from the Church Legal Profile and Main Address. Only the Owner and Finance see or change it, and a change reaches only the next Bill; an issued Bill keeps the payer it was made out to. The same CPF or CNPJ may pay for several Churches, each with its own Bill. A Bill issued without one cannot be paid.
+_Avoid_: Customer, payer, fiscal data
+
+**Terms of Use** (pt-BR: Termos de uso):
+The versioned agreement the Owner accepts for the whole Church, setting out how Bills, Trials, the Grace Period, the Billing Lock and retention work. No paid Module can be turned on until the current version is accepted; a new version is announced 30 days ahead and must be accepted again.
+_Avoid_: Contract, EULA, policy
+
+**Waiver** (pt-BR: Dispensa):
+The Platform Operator's forgiving of one whole unpaid Bill after it was issued, for a stated reason, so the Church no longer owes it; a Bill is never partly waived. The Church sees the Bill as waived and is told, and when it was the last overdue Bill its Billing Lock ends. A waived Bill was never paid, so no invoice is issued for it.
+_Avoid_: Credit, discount, write-off, refund
+
+**Courtesy** (pt-BR: Cortesia):
+A Church's use of its paid Modules free of charge, granted and ended only by the Platform Operator, for a stated reason and optionally until a set day. While it lasts no Bills are issued, a paid Module turns on without starting a Trial, and the Terms of Use must still be accepted. It is decided before any Bill, where a Waiver forgives one already issued; it does not cancel a Bill already owed. When it ends, Bills start with the next month, announced 30 days ahead.
+_Avoid_: Free plan, comp, discount, sponsorship
+
+**Operator Action** (pt-BR: Ação do operador):
+A record of one change the Platform Operator made to a Church, such as provisioning it, a Waiver or a Courtesy: who, when, which Church, what changed and the reason given. Records are never edited or removed. The Church sees the effect of the change but not the record or its reason.
+_Avoid_: Admin log, operator note
+
+**Billing Lock** (pt-BR: Bloqueio por inadimplência):
+The state of a Church whose Bill is still unpaid after the Grace Period: its paid Modules become read-only, Core keeps working, no data is deleted, and it ends as soon as every overdue Bill is paid. An unpaid Bill stays owed until it is paid or the Platform Operator waives it; turning Modules off does not cancel it, and no paid Module can be turned on while it lasts. Read-only means nothing new is started or changed, while what is already there can be seen and exported and a child already checked in can always go home. It never starts in the middle of a running time block: it waits until the block ends, for at most a day.
+_Avoid_: Suspension, block, cancellation
+
+**Module Setup** (pt-BR: Configuração do módulo):
+The steps a Church takes in the app to get a Module ready, such as Rooms and Check-in points for Kids. It is self-serve and free, never blocks using the Module, and never moves its Trial.
+_Avoid_: Module Onboarding, Implantação, installation, setup fee
+
+**Serves a Module** (pt-BR: Atua no módulo):
+A Ministry serves a Module when a ChurchAdmin says that Ministry does that Module's work, such as "this Ministry serves Kids". A Ministry may serve any number of Modules, or none, and a Module any number of Ministries. Each Module keeps the list of Ministries that serve it, and while the Module is on, the Ministry's page shows that Module's part, such as which of its Sectors are Kids Rooms. That part holds only what belongs to the Ministry's own things; everything else about the Module is set once for the Church. Volunteer Scheduling works the same way. A Module that no Ministry serves, such as a church-wide report, shows nothing on Ministry pages. A Ministry that stops serving while that Module still has work under way there is **Stopping** (pt-BR: Encerrando): nothing new starts, work under way finishes, and then it stops serving by itself unless a ChurchAdmin cancels the stop. A Ministry that stops serving keeps its part of the Module, hidden, for when it serves again.
+_Avoid_: Uses a Module, Module enabled for a Ministry, ministry module
+
+**Serves a block** (pt-BR: Atua no horário):
+A Ministry serves a block when it works at that time: usually, for a TemplateTimeBlock ("Kids serves the Sunday 10:30 and 18:30"), and actually, for one EventTimeBlock. It is a Core fact about the Ministry, read by every Module that runs on Events (Volunteer Scheduling, Kids). Opening a Cycle copies the usual blocks onto its Events, and the Ministry's leader or a ChurchAdmin may change it per EventTimeBlock afterwards, such as turning it on for an Event added by hand. It shows only for a Ministry that serves at least one Module that runs on Events, on one screen where each such Module adds its own columns to the same row (Volunteer Scheduling: Shift split and headcounts).
+_Avoid_: opted into (as a Core term), included, participates
+
+**Prep time** (pt-BR: Tempo de preparo):
+How long before a block a Ministry starts working for it in one Module, such as Kids opening check-in or projection setting up slides. Each Module keeps its own value in its part of each Ministry, 0 minutes by default, so a Ministry that serves two Modules may have two. In Volunteer Scheduling it moves the arrival time shown on the Ministry's first Shift in a block; the Shift itself still starts with the block.
+_Avoid_: lead time, buffer, setup time
+
+**Wrap-up time** (pt-BR: Tempo de encerramento):
+How long after a block, or after the Ministry's last Shift in it, a Ministry keeps working in one Module, such as checking children out or turning gear off. Kept like Prep time, per Module and Ministry, 0 by default. It extends the Ministry's last Shift only for clash warnings: it warns and never blocks.
+_Avoid_: buffer, teardown
+
 **Church Membership**:
 The Scoped Membership that grants a Person access to a Church. Its Access Level is `member` (pt-BR: Membro) or `admin` (UI: Admin · pt-BR: Administrador), and it is independent of whether the Person is a Volunteer. Only a ChurchAdmin raises a Church Member to `admin` or lowers one to `member`; a Church always keeps at least one ChurchAdmin, so the last one cannot be lowered.
 _Avoid_: Organization membership, tenant membership
@@ -86,6 +178,10 @@ _Avoid_: Active organization, current tenant
 An association granting a Person access within one domain scope, such as a Church or a Ministry. Each Scoped Membership carries an Access Level defined by that scope.
 _Avoid_: Global role, system role
 
+**Access Role** (pt-BR: Perfil de acesso):
+A bundle of permissions, defined by the platform and owned by one Module, that a Church Member holds at a scope: their Church, or one Ministry in it. Other Modules may add their own permissions to it, and a Module's permissions count only while it is on. A person may hold any number of them, and their permissions add up. Most are granted by a person; automatic ones (Member, Volunteer) come and go with the fact they follow and are never granted or revoked by hand. Churches assign Access Roles, never invent them. It never describes the functions a Volunteer performs; that is a Role.
+_Avoid_: Role, Access Level, permission group, custom role
+
 **Access Level**:
 A named level of permitted actions within one Scoped Membership. Access Levels are scope-specific and do not describe the functions a Volunteer performs.
 _Avoid_: Role, permission flag
@@ -101,6 +197,18 @@ _Avoid_: Organization team membership, ministry volunteer
 **Ministry Access Level**:
 The permission level attached to one Ministry Membership: `volunteer` (pt-BR: Voluntário) or `leader` (pt-BR: Líder). It applies only within that Ministry. A `leader` may hold no Roles, leading without serving, but is still a Volunteer of that Church, so a Person leads Ministries only in the one Church where they volunteer.
 _Avoid_: System role, global role
+
+**Team** (pt-BR: Equipe):
+A specific group of Volunteers within a Ministry (e.g., "Acoustic Team", "Media Team").
+_Avoid_: Sub-group, crew
+
+**Team Membership**:
+The Scoped Membership assigned by an authorized leader to associate a Ministry Volunteer with one Team. Its level is `member` or `leader`; it has no invitation or acceptance lifecycle.
+_Avoid_: Organization team membership
+
+**TeamLeader** (pt-BR: Líder de equipe):
+A Volunteer whose Team Membership has the `leader` level. A Volunteer may lead multiple Teams without gaining authority over the rest of the Ministry.
+_Avoid_: Sub-leader, deputy
 
 **Role** (pt-BR: Função):
 A function a Volunteer is able to perform within one Ministry (e.g., "Vocalist", "Guitarist", "Teacher", "Usher", or "Sound Technician") — a qualification, not where the Volunteer stands; that is the Sector. Each Role belongs to exactly one Ministry and may support scheduling, communication, training, and other Ministry workflows. A ChurchAdmin may manage the Roles of any Ministry; a Ministry leader may manage the Roles of their own Ministry, since the leader is the one who knows what the Ministry needs. A Role is archived, never deleted: archiving hides it from new use but keeps the qualifications and history that name it, and a rename shows through history.
@@ -252,6 +360,29 @@ _Avoid_: Grace period
 **Transactional email** (pt-BR: E-mail transacional):
 An email sent to an address, whoever owns it, member or not: an Invitation to someone new, a verification code, a password reset. It has no bell entry and is never a Notification.
 _Avoid_: Public notification, system email
+
+**Broadcast** (pt-BR: Transmissão):
+A short live item a Module puts on Broadcast Destinations, such as a Kids Big-screen message, and withdraws later; it also ends by itself when its time block ends. It goes to a place, not to a person, so it is never a Notification: it has no bell entry, no read state and no history of its own, and the Module that publishes it keeps whatever record it needs. Broadcast is a Supporting Module: it carries the items and knows nothing about what they say or which Church they belong to.
+_Avoid_: Notification, announcement, alert, message
+
+**Broadcast kind** (pt-BR: Tipo de transmissão):
+One sort of Broadcast a Module publishes, such as Kids' Big-screen message (a Call number and a Child's first name). The publishing Module decides what it holds and how it looks on a Broadcast Destination, and whether its arrival alerts people.
+
+**Broadcast Destination** (pt-BR: Destino de transmissão):
+A place in the app, named by a ChurchAdmin (such as "Telão"), where the live Broadcasts of the kinds it receives show side by side, each in its own kind's format. One Ministry runs it: that Ministry's Volunteers and leaders, and ChurchAdmins, can see it on any signed-in device; its leaders, its Volunteers assigned in the current time block, and ChurchAdmins can act on what it shows (such as marking a message as put on the screen), and every action is recorded under the person who took it and reported back to the publishing Module. When a Broadcast that alerts arrives, the people who can act are told by phone push. Whether a device where it is open shows a pop-up or plays a sound is set per device, because one device may be wired to the church's sound system.
+_Avoid_: Screen, channel, board, Destination on its own
+
+**Web push** (pt-BR: Notificação no celular):
+A message shown by a person's phone or computer even when the app is closed, on each device where they allowed it. It is best effort: it can arrive late or not at all, and it never breaks through silent mode or Do Not Disturb, so a Module that needs someone to react plans what happens when nobody does. Web push is a Supporting Module: Notifications use it as one more way to reach a person, and a Broadcast that alerts uses it without a bell entry.
+_Avoid_: Notification (a Notification is the bell entry; push is one way it can reach a phone), alert
+
+**Timed work** (pt-BR: Tarefa agendada):
+Something the app does by itself at a set time or on a repeating schedule, such as telling a Room that a Call is still unanswered, deleting visitor data after 30 days, or issuing Bills on the 1st. When it runs it checks whether it is still needed and does nothing if not, so nothing has to cancel it. Timed work is a Supporting Module; what each job means stays in the Module that asked for it.
+_Avoid_: Cron, background job, reminder
+
+**Arrival** (pt-BR: Chegada):
+A person saying "I'm here" when they come to serve a Ministry in a time block, so leaders see who came and who did not. Arrival is Core and works for any Ministry; Kids reads it for a Volunteer's Stay in a Room. A Child's check-in is not an Arrival: it stays in Kids.
+_Avoid_: Presence, attendance, check-in (for people serving)
 
 ## Example Dialogue
 

@@ -49,6 +49,7 @@ import { DrizzleMinistryParticipationRepository } from '@/infrastructure/reposit
 import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzlePeopleListRepository } from '@/infrastructure/repositories/drizzle-people-list.repository';
 import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
+import { DrizzleSchedulingArchiveBlockers } from '@/infrastructure/repositories/drizzle-scheduling-archive-blockers';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
@@ -90,6 +91,7 @@ import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availabilit
 import { createChurchNotificationsSpy } from '@/tests/test-support/church-notifications-spy';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { buildDrizzleMembershipChanges } from '@/tests/test-support/membership-changes';
 import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
@@ -144,7 +146,7 @@ beforeAll(async () => {
       churchAccessRepository,
       membershipRepository: new DrizzleMinistryMembershipRepository({ db }),
       roleRepository: new DrizzleRoleRepository({ db }),
-      availabilityOpener: buildDrizzleAvailabilityOpener({ db }),
+      membershipChanges: buildDrizzleMembershipChanges({ db, notifications }),
       notifications,
       undoWindows: new UndoWindows({
         outboxRepository: new DrizzleOutboxRepository({ db }),
@@ -160,6 +162,7 @@ beforeAll(async () => {
     ministryRepository: new DrizzleMinistryRepository({ db }),
     roleRepository: new DrizzleRoleRepository({ db }),
     unitOfWork,
+    archiveBlockerAnswers: [new DrizzleSchedulingArchiveBlockers({ db })],
   });
   const scheduling = createSchedulingManagers();
   // The Assign board's own authority is not under test here; its qualification locking is.

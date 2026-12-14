@@ -17,7 +17,7 @@ import { DrizzleEventGroupRepository } from '@/infrastructure/repositories/drizz
 import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';
 import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
 import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
-import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
+import { DrizzleSchedulingArchiveBlockers } from '@/infrastructure/repositories/drizzle-scheduling-archive-blockers';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
 import { buildChurchMembership } from '@/seeds/builders/church';
@@ -432,7 +432,7 @@ describe('reads the total-order rule touches', () => {
     ]);
   });
 
-  it('listArchiveBlockers returns a Role’s requirements by Event start, then Event, then block', async () => {
+  it('listRoleArchiveBlockers returns a Role’s requirements by Event start, then Event, then block', async () => {
     const { seed, cycle, churchId } = await seedBase();
     const churchAId = seed.churchAId;
     const ministryId = seed.ministryAId;
@@ -495,9 +495,9 @@ describe('reads the total-order rule touches', () => {
         });
       }
     }
-    const repo = new DrizzleRoleRepository({ db });
+    const repo = new DrizzleSchedulingArchiveBlockers({ db });
     const blockers = await new DrizzleUnitOfWork({ db }).run((tx) =>
-      repo.listArchiveBlockers({
+      repo.listRoleArchiveBlockers({
         churchId,
         roleId: RoleId.from(role.id),
         now: at('01T00:00'),

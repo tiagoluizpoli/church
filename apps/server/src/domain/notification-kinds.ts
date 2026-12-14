@@ -565,15 +565,25 @@ export function notificationMinistryIds({
   return [...new Set(read({ data: payload.data }))];
 }
 
+/** One withdrawn Assignment as its actual Shift, never its EventTimeBlock. */
+const withdrawnAssignmentLineSchema = z.object({
+  startsAt: instantSchema,
+  endsAt: instantSchema,
+  eventTitle: z.string(),
+  roleName: z.string(),
+  sectorName: z.string(),
+});
+
 /**
  * One Volunteer Transfer digest for one affected Ministry: the retired source
- * profile and the transfer's correlation id, which re-derives the withdrawn
- * Assignments from `assignment_audit` at delivery.
+ * profile, the transfer's correlation id and the Assignments it withdrew
+ * there, worked out by Scheduling at transfer time (ordered by Shift start).
  */
 const transferDigestRequestDataSchema = z.object({
   ministryId: z.uuid().transform((id) => MinistryId.from(id)),
   volunteerId: z.uuid().transform((id) => VolunteerId.from(id)),
   transferCorrelationId: z.string().min(1),
+  withdrawnAssignments: z.array(withdrawnAssignmentLineSchema),
 });
 
 /**
@@ -983,15 +993,7 @@ const transferDigestDeliveryFactsSchema = z.object({
   recipientFirstName: z.string(),
   ministryName: z.string(),
   volunteerName: z.string(),
-  withdrawnAssignments: z.array(
-    z.object({
-      startsAt: instantSchema,
-      endsAt: instantSchema,
-      eventTitle: z.string(),
-      roleName: z.string(),
-      sectorName: z.string(),
-    }),
-  ),
+  withdrawnAssignments: z.array(withdrawnAssignmentLineSchema),
   actionUrl: z.string(),
 });
 

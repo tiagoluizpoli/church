@@ -1,23 +1,15 @@
 import {
-  assignment,
-  availabilityCheck,
   member as churchMember,
-  cycle,
-  event,
+  type IdentityAuditDetails,
   identityAudit,
-  type MinistryMembershipAddedDetails,
   ministry,
   ministryMembership,
   ministryMembershipRole,
-  ministryParticipation,
   role,
-  sector,
-  shift,
-  shiftRequirement,
   volunteer,
 } from '@church/db';
 import { fromDate, toDate } from '@lunalabs/time';
-import { and, asc, eq, gt, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import {
   MinistryId,
   RoleId,
@@ -30,10 +22,10 @@ import type {
   AddTarget,
   ApplyMembershipRolesInput,
   EndMembershipInput,
+  FindAddFactsInput,
   FindMembershipMinistryInput,
   FindMembershipStandingInput,
   ListMembershipRolesInput,
-  ListUpcomingMembershipAssignmentsInput,
   LockAddTargetInput,
   LockMembershipTargetInput,
   LockUndoAddTargetInput,
@@ -42,20 +34,19 @@ import type {
   MinistryMembershipRepository,
   RemoveUndoneAddInput,
   SaveAddInput,
+  SaveEndInput,
   SaveMembershipAccessInput,
   SaveMembershipRolesInput,
   UndoAddTarget,
 } from '../../domain/contracts/infrastructure/ministry-membership.repository';
-import { ACTIVE_ASSIGNMENT_STATUSES } from '../../domain/entities/assignment';
 import type { PersonDetailRole } from '../../domain/entities/people-list-item';
 import { VolunteersInAnotherChurchError } from '../../domain/errors/volunteers-in-another-church';
-import type { UpcomingMembershipAssignment } from '../../domain/upcoming-membership-assignments';
+import type { MembershipAuditFacts } from '../../domain/membership-change-facts';
 import type { AnyDrizzleDb } from './drizzle-db.types';
 import type {
   DrizzleMinistryMembershipRepositoryInput,
   HoldsAnyMembershipInput,
   InsertAddedVolunteerInput,
-  RestoreReopenedChecksInput,
 } from './drizzle-ministry-membership.repository.types';
 import { getClient, isValidUuid, withChurchIsolation } from './helpers';
 import {
@@ -89,14 +80,6 @@ function roleFacts({
       ...target.roleIds.filter((id) => !removed.has(id)),
       ...addedRoleIds,
     ].sort(),
-  };
-}
-
-/** The checks a Role change withdrew and reopened, ids sorted. */
-function checkFacts({ checks }: Pick<SaveMembershipRolesInput, 'checks'>) {
-  return {
-    withdrawnAvailabilityCheckIds: [...checks.withdrawnCheckIds].sort(),
-    reopenedAvailabilityCheckIds: [...checks.reopenedCheckIds].sort(),
   };
 }
 
@@ -184,68 +167,6 @@ export class DrizzleMinistryMembershipRepository
     };
   }
 
-  async listUpcomingMembershipAssignments({
-    churchId,
-    volunteerId,
-    ministryId,
-    scope,
-    at,
-    tx,
-  }: ListUpcomingMembershipAssignmentsInput): Promise<
-    UpcomingMembershipAssignment[]
-  > {
-    if (scope.kind === 'roles' && scope.roleIds.length === 0) return [];
-    const rows = await getClient({ db: this.db, tx })
-      .selectDistinctOn([shift.startTime, assignment.id], {
-        assignmentId: assignment.id,
-        eventId: event.id,
-        eventTitle: event.title,
-        eventTimeBlockId: shift.eventTimeBlockId,
-        shiftId: shift.id,
-        shiftStart: shift.startTime,
-        shiftEnd: shift.endTime,
-        roleId: role.id,
-        roleName: role.name,
-        sectorId: sector.id,
-        sectorName: sector.name,
-        ministryId: ministryParticipation.ministryId,
-        cycleId: event.cycleId,
-      })
-      .from(assignment)
-      .innerJoin(
-        shiftRequirement,
-        eq(shiftRequirement.id, assignment.shiftRequirementId),
-      )
-      .innerJoin(role, eq(role.id, shiftRequirement.roleId))
-      .innerJoin(sector, eq(sector.id, shiftRequirement.sectorId))
-      .innerJoin(shift, eq(shift.id, assignment.shiftId))
-      .innerJoin(
-        ministryParticipation,
-        eq(ministryParticipation.id, shiftRequirement.participationId),
-      )
-      .innerJoin(event, eq(event.id, ministryParticipation.eventId))
-      .where(
-        and(
-          withChurchIsolation({ table: assignment, churchId }),
-          eq(assignment.volunteerId, volunteerId),
-          eq(ministryParticipation.ministryId, ministryId),
-          inArray(assignment.status, ACTIVE_ASSIGNMENT_STATUSES),
-          ne(event.status, 'cancelled'),
-          // The Event end, not the Shift's: a running Event protects its ended Shifts.
-          gt(event.end, toDate({ instant: at })),
-          scope.kind === 'roles'
-            ? inArray(shiftRequirement.roleId, scope.roleIds)
-            : undefined,
-        ),
-      )
-      .orderBy(asc(shift.startTime), asc(assignment.id));
-    return rows.map((row) => ({
-      ...row,
-      shiftStart: fromDate({ date: row.shiftStart }),
-      shiftEnd: fromDate({ date: row.shiftEnd }),
-    }));
-  }
-
   async findMinistryId({
     churchId,
     membershipId,
@@ -277,10 +198,10 @@ export class DrizzleMinistryMembershipRepository
         subjectId: target.subjectUserId,
         action: 'ministry_roles_changed',
         details: {
+          ...input.facts,
           ...membershipFacts(input),
           ...roleFacts(input),
-          ...checkFacts(input),
-        },
+        } as IdentityAuditDetails,
         correlationId,
         timestamp: changedAt,
       });
@@ -313,11 +234,12 @@ export class DrizzleMinistryMembershipRepository
       subjectId: target.subjectUserId,
       action: 'ministry_access_changed',
       details: {
+        ...(rolesChanged ? input.facts : {}),
         ...membershipFacts(input),
         beforeAccessLevel: target.ministryAccessLevel,
         afterAccessLevel: accessLevel,
-        ...(rolesChanged ? { ...roleFacts(input), ...checkFacts(input) } : {}),
-      },
+        ...(rolesChanged ? roleFacts(input) : {}),
+      } as IdentityAuditDetails,
       correlationId,
       timestamp: changedAt,
     });
@@ -358,14 +280,11 @@ export class DrizzleMinistryMembershipRepository
 
   async endMembership({
     churchId,
-    actorId,
     target,
-    correlationId,
     changedAt,
     tx,
   }: EndMembershipInput): Promise<void> {
-    const db = getClient({ db: this.db, tx });
-    await db
+    await getClient({ db: this.db, tx })
       .update(ministryMembership)
       .set({ status: 'inactive', leftAt: changedAt })
       .where(
@@ -374,46 +293,36 @@ export class DrizzleMinistryMembershipRepository
           withChurchIsolation({ table: ministryMembership, churchId }),
         ),
       );
-    // A confirmed check is withdrawn too: its answers could still be edited.
-    const withdrawn = await db
-      .update(availabilityCheck)
-      .set({ withdrawnAt: changedAt })
-      .where(
-        and(
-          eq(availabilityCheck.ministryMembershipId, target.membershipId),
-          withChurchIsolation({ table: availabilityCheck, churchId }),
-          isNull(availabilityCheck.withdrawnAt),
-          inArray(
-            availabilityCheck.cycleId,
-            db
-              .select({ id: cycle.id })
-              .from(cycle)
-              .where(
-                and(
-                  withChurchIsolation({ table: cycle, churchId }),
-                  ne(cycle.state, 'past'),
-                ),
-              ),
-          ),
-        ),
-      )
-      .returning({ id: availabilityCheck.id });
-    const withdrawnCheckIds = withdrawn.map((row) => row.id).sort();
-    await db.insert(identityAudit).values({
-      churchId,
-      actorId,
-      subjectId: target.subjectUserId,
-      action: 'ministry_membership_ended',
-      details: {
-        ...membershipFacts({ target }),
-        retainedRoleIds: [...target.roleIds].sort(),
-        withdrawnAvailabilityCheckIds: withdrawnCheckIds,
-        beforeStatus: 'active',
-        afterStatus: 'inactive',
-      },
-      correlationId,
-      timestamp: changedAt,
-    });
+  }
+
+  async saveEnd({
+    churchId,
+    actorId,
+    target,
+    correlationId,
+    changedAt,
+    facts,
+    tx,
+  }: SaveEndInput): Promise<void> {
+    const details: MembershipAuditFacts = {
+      ...facts,
+      ...membershipFacts({ target }),
+      retainedRoleIds: [...target.roleIds].sort(),
+      beforeStatus: 'active',
+      afterStatus: 'inactive',
+    };
+    await getClient({ db: this.db, tx })
+      .insert(identityAudit)
+      .values({
+        churchId,
+        actorId,
+        subjectId: target.subjectUserId,
+        action: 'ministry_membership_ended',
+        // The answers' facts are kept unread, so the row's shape is known only at runtime.
+        details: details as unknown as IdentityAuditDetails,
+        correlationId,
+        timestamp: changedAt,
+      });
   }
 
   async lockAddTarget({
@@ -546,7 +455,7 @@ export class DrizzleMinistryMembershipRepository
     roleIds,
     correlationId,
     changedAt,
-    reopenedChecks,
+    facts,
     tx,
   }: SaveAddInput): Promise<void> {
     await getClient({ db: this.db, tx })
@@ -557,19 +466,14 @@ export class DrizzleMinistryMembershipRepository
         subjectId: target.subjectUserId,
         action: 'ministry_membership_added',
         details: {
+          ...facts,
           churchMembershipId: target.memberId,
           ministryMembershipId: membershipId,
           ministryId: target.ministryId,
           accessLevel,
           roleIds: [...roleIds].sort(),
           createdVolunteerProfile: !target.volunteerId,
-          reopenedAvailabilityChecks: reopenedChecks
-            .map(({ checkId, fromMinistryMembershipId }) => ({
-              checkId,
-              fromMinistryMembershipId,
-            }))
-            .sort((a, b) => a.checkId.localeCompare(b.checkId)),
-        },
+        } as IdentityAuditDetails,
         correlationId,
         timestamp: changedAt,
       });
@@ -685,17 +589,10 @@ export class DrizzleMinistryMembershipRepository
     target,
     correlationId,
     changedAt,
+    facts,
     tx,
   }: RemoveUndoneAddInput): Promise<void> {
     const db = getClient({ db: this.db, tx });
-    // A rejoin's earlier checks go back where they were; the rest cascade.
-    const restored = await this.restoreReopenedChecks({
-      db,
-      churchId,
-      target,
-      correlationId,
-      changedAt,
-    });
     // Its Roles, Teams and remaining Availability Checks cascade with it.
     await db
       .delete(ministryMembership)
@@ -725,25 +622,23 @@ export class DrizzleMinistryMembershipRepository
       subjectId: target.subjectUserId,
       action: 'ministry_membership_add_undone',
       details: {
+        ...facts,
         ...membershipFacts({ target }),
         removedVolunteerProfile: removeVolunteer,
-        restoredAvailabilityCheckIds: restored,
-      },
+      } as IdentityAuditDetails,
       correlationId,
       timestamp: changedAt,
     });
   }
 
-  /** Moves each check the add's audit says it reopened back, withdrawn; returns their ids, sorted. */
-  private async restoreReopenedChecks({
-    db,
+  async findAddFacts({
     churchId,
-    target,
+    membershipId,
     correlationId,
-    changedAt,
-  }: RestoreReopenedChecksInput): Promise<string[]> {
+    tx,
+  }: FindAddFactsInput): Promise<MembershipAuditFacts> {
     // list-order: the add's one audit row, by its correlation id and membership
-    const [added] = await db
+    const [added] = await getClient({ db: this.db, tx })
       .select({ details: identityAudit.details })
       .from(identityAudit)
       .where(
@@ -751,30 +646,11 @@ export class DrizzleMinistryMembershipRepository
           withChurchIsolation({ table: identityAudit, churchId }),
           eq(identityAudit.correlationId, correlationId),
           eq(identityAudit.action, 'ministry_membership_added'),
-          sql`${identityAudit.details}->>'ministryMembershipId' = ${target.membershipId}`,
+          sql`${identityAudit.details}->>'ministryMembershipId' = ${membershipId}`,
         ),
       )
       .limit(1);
-    const details = added?.details as MinistryMembershipAddedDetails | null;
-    const restored: string[] = [];
-    for (const moved of details?.reopenedAvailabilityChecks ?? []) {
-      const [row] = await db
-        .update(availabilityCheck)
-        .set({
-          ministryMembershipId: moved.fromMinistryMembershipId,
-          withdrawnAt: changedAt,
-        })
-        .where(
-          and(
-            withChurchIsolation({ table: availabilityCheck, churchId }),
-            eq(availabilityCheck.id, moved.checkId),
-            eq(availabilityCheck.ministryMembershipId, target.membershipId),
-          ),
-        )
-        .returning({ id: availabilityCheck.id });
-      if (row) restored.push(row.id);
-    }
-    return restored.sort();
+    return (added?.details ?? {}) as MembershipAuditFacts;
   }
 
   private async holdsAnyMembership({

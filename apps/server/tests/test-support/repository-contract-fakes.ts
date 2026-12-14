@@ -356,7 +356,6 @@ export function createRoleRepositoryFake() {
     rename: vi.fn<RoleRepository['rename']>(),
     lockActiveForUse: vi.fn<RoleRepository['lockActiveForUse']>(),
     lockActiveForArchive: vi.fn<RoleRepository['lockActiveForArchive']>(),
-    listArchiveBlockers: vi.fn<RoleRepository['listArchiveBlockers']>(),
     archive: vi.fn<RoleRepository['archive']>(),
   } satisfies RoleRepository;
 }
@@ -370,7 +369,6 @@ export function createSectorRepositoryFake() {
     create: vi.fn<SectorRepository['create']>(),
     rename: vi.fn<SectorRepository['rename']>(),
     lockActiveForArchive: vi.fn<SectorRepository['lockActiveForArchive']>(),
-    listArchiveBlockers: vi.fn<SectorRepository['listArchiveBlockers']>(),
     markArchived: vi.fn<SectorRepository['markArchived']>(),
   } satisfies SectorRepository;
 }

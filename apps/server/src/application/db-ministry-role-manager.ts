@@ -1,5 +1,6 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { now } from '@lunalabs/time';
+import type { ArchiveBlocker } from '../domain/archive-blockers';
 import type {
   ArchiveMinistryRoleInput,
   CreateMinistryRoleInput,
@@ -9,6 +10,7 @@ import type {
   ListMinistryRolesInput,
   RenameMinistryRoleInput,
 } from '../domain/contracts/application/ministry-role-manager';
+import type { ArchiveBlockerAnswer } from '../domain/contracts/infrastructure/archive-blocker-answer';
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
@@ -19,15 +21,18 @@ export class DbMinistryRoleManager implements IMinistryRoleManager {
   private readonly ministryRepository: MinistryRepository;
   private readonly roleRepository: RoleRepository;
   private readonly unitOfWork: UnitOfWork;
+  private readonly archiveBlockerAnswers: ArchiveBlockerAnswer[];
 
   constructor({
     ministryRepository,
     roleRepository,
     unitOfWork,
+    archiveBlockerAnswers,
   }: DbMinistryRoleManagerDependencies) {
     this.ministryRepository = ministryRepository;
     this.roleRepository = roleRepository;
     this.unitOfWork = unitOfWork;
+    this.archiveBlockerAnswers = archiveBlockerAnswers;
   }
 
   async list(input: ListMinistryRolesInput): Promise<Role[]> {
@@ -61,12 +66,17 @@ export class DbMinistryRoleManager implements IMinistryRoleManager {
         tx,
       });
       const at = now();
-      const blockers = await this.roleRepository.listArchiveBlockers({
-        churchId,
-        roleId,
-        now: at,
-        tx,
-      });
+      const blockers: ArchiveBlocker[] = [];
+      // Sequential: every answer reads through the archive's one transaction.
+      for (const answer of this.archiveBlockerAnswers) {
+        const answered = await answer.listRoleArchiveBlockers({
+          churchId,
+          roleId,
+          now: at,
+          tx,
+        });
+        blockers.push(...answered);
+      }
       if (blockers.length > 0) throw new RoleInUseError({ blockers });
       await this.roleRepository.archive({
         churchId,

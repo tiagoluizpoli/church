@@ -56,7 +56,6 @@ import {
   buildAvailabilityCheckManager,
   seedAskableSchedule,
 } from '@/tests/test-support/asking-schedule';
-import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
@@ -64,6 +63,7 @@ import {
   seedTwoChurchIdentityFixture,
   type TwoChurchIdentityFixture,
 } from '@/tests/test-support/identity-fixtures';
+import { buildDrizzleMembershipChanges } from '@/tests/test-support/membership-changes';
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
 import { RedemptionControllers } from '@/tests/test-support/redemption-controllers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
@@ -131,7 +131,7 @@ beforeEach(async () => {
     unitOfWork,
     verificationCodeRepository,
     failureLog: { record: () => {} },
-    availabilityOpener: buildDrizzleAvailabilityOpener({ db: testDb }),
+    membershipChanges: buildDrizzleMembershipChanges({ db: testDb }),
   });
   const volunteerTransferManager = new DbVolunteerTransferManager({
     churchRepository,
@@ -142,7 +142,7 @@ beforeEach(async () => {
     unitOfWork,
     volunteerRepository,
     volunteerTransferRepository,
-    availabilityOpener: buildDrizzleAvailabilityOpener({ db: testDb }),
+    membershipChanges: buildDrizzleMembershipChanges({ db: testDb }),
   });
   app = await createFastify({
     locale: testLocale,

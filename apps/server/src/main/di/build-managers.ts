@@ -54,6 +54,7 @@ import { ChurchNotifications } from '../../application/church-notifications';
 import { ChurchRecipients } from '../../application/church-recipients';
 import { DbChurchIdentitySnapshotter } from '../../application/db-church-identity-snapshotter';
 import { ScheduleBaseline } from '../../application/schedule-baseline';
+import { SchedulingMinistryMembershipChange } from '../../application/scheduling-ministry-membership-change';
 import { SchedulingNotificationFacts } from '../../application/scheduling-notification-facts';
 import { SwapRequestCoverNotices } from '../../application/swap-request-cover-notices';
 import { UndoWindows } from '../../application/undo-windows';
@@ -97,6 +98,7 @@ export function buildManagers({
     outboxRepository,
     roleRepository,
     sectorRepository,
+    archiveBlockerAnswers,
     scheduleExportRepository,
     eventGroupRepository,
     eventTimeBlockRepository,
@@ -107,6 +109,7 @@ export function buildManagers({
     setupProgressRepository,
     churchAccessRepository,
     ministryMembershipRepository,
+    membershipSchedulingRepository,
     unitOfWork,
   },
   services: {
@@ -229,6 +232,7 @@ export function buildManagers({
       ministryRepository,
       roleRepository,
       unitOfWork,
+      archiveBlockerAnswers,
     });
   const sectorManager =
     overrides.sectorManager ??
@@ -236,6 +240,7 @@ export function buildManagers({
       ministryRepository,
       sectorRepository,
       unitOfWork,
+      archiveBlockerAnswers,
     });
   const ministryInvitationManager =
     overrides.ministryInvitationManager ??
@@ -265,6 +270,14 @@ export function buildManagers({
     ministryRepository,
     churchRepository,
   });
+  // Every Module that answers a Ministry Membership change; Scheduling only, today.
+  const membershipChanges = [
+    new SchedulingMinistryMembershipChange({
+      availabilityOpener,
+      notifications,
+      repository: membershipSchedulingRepository,
+    }),
+  ];
   const redemptionManager =
     overrides.redemptionManager ??
     new DbRedemptionManager({
@@ -277,7 +290,7 @@ export function buildManagers({
       unitOfWork,
       verificationCodeRepository: invitationVerificationCodeRepository,
       failureLog: new ConsoleRedemptionFailureLog(),
-      availabilityOpener,
+      membershipChanges,
       verificationCodeInspector: debugEndpointsEnabled()
         ? verificationCodeInspector
         : undefined,
@@ -293,7 +306,7 @@ export function buildManagers({
       unitOfWork,
       volunteerRepository,
       volunteerTransferRepository,
-      availabilityOpener,
+      membershipChanges,
     });
   const elapsedCycleResolver = new DbElapsedCycleResolver({
     churchRepository,
@@ -622,7 +635,7 @@ export function buildManagers({
       churchAccessRepository,
       membershipRepository: ministryMembershipRepository,
       roleRepository,
-      availabilityOpener,
+      membershipChanges,
       notifications,
       undoWindows,
       unitOfWork,

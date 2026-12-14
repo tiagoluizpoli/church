@@ -95,6 +95,8 @@ import type {
   VolunteerTransferRepository,
   WebShell,
 } from '../../domain/contracts/infrastructure';
+import type { ArchiveBlockerAnswer } from '../../domain/contracts/infrastructure/archive-blocker-answer';
+import type { MembershipSchedulingRepository } from '../../domain/contracts/infrastructure/membership-scheduling.repository';
 
 export interface CompositionRootDependencies {
   config: AppConfig;
@@ -127,6 +129,8 @@ export interface CompositionRootDependencies {
   shiftRepository: ShiftRepository;
   roleRepository: RoleRepository;
   sectorRepository: SectorRepository;
+  /** The Modules answering Core's archive blockers extension point, in order. */
+  archiveBlockerAnswers: ArchiveBlockerAnswer[];
   scheduleExportRepository: ScheduleExportRepository;
   eventGroupRepository: EventGroupRepository;
   eventTimeBlockRepository: EventTimeBlockRepository;
@@ -137,6 +141,7 @@ export interface CompositionRootDependencies {
   setupProgressRepository: SetupProgressRepository;
   churchAccessRepository: ChurchAccessRepository;
   ministryMembershipRepository: MinistryMembershipRepository;
+  membershipSchedulingRepository: MembershipSchedulingRepository;
   unitOfWork: UnitOfWork;
   // Services
   emailSender: EmailSender;

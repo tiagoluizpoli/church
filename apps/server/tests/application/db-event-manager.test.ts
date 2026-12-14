@@ -221,7 +221,6 @@ function createRepos(): Repos {
     create: vi.fn(),
     rename: vi.fn(),
     lockActiveForArchive: vi.fn(),
-    listArchiveBlockers: vi.fn(),
     markArchived: vi.fn(),
   };
 

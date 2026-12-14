@@ -13,7 +13,7 @@ import type {
 } from '../../entities/public-redemption-preview';
 import type { RedemptionBundleMinistry } from '../../entities/redemption-bundle';
 import type { IInvitationVerificationCodeManager } from './invitation-verification-code-manager';
-import type { IAvailabilityOpener } from '@/domain/contracts/application/availability-opener';
+import type { IMinistryMembershipChange } from '@/domain/contracts/application/ministry-membership-change';
 import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
 import type { InvitationVerificationCodeRepository } from '@/domain/contracts/infrastructure/invitation-verification-code.repository';
 import type {
@@ -382,7 +382,8 @@ export interface DbRedemptionManagerDependencies {
   unitOfWork: UnitOfWork;
   verificationCodeRepository: InvitationVerificationCodeRepository;
   failureLog: RedemptionFailureLog;
-  availabilityOpener: IAvailabilityOpener;
+  /** Every Module's answer to a membership change, asked in this order. */
+  membershipChanges: IMinistryMembershipChange[];
   /** Non-production only — see `getDebugVerificationCode`. */
   verificationCodeInspector?: VerificationCodeInspector;
 }
@@ -400,7 +401,10 @@ export interface EnsureChurchMemberInput {
 
 export interface OpenGrantedChecksInput {
   churchId: ChurchId;
+  /** The joiner. */
+  userId: UserId;
   grants: AcceptedMinistryGrant[];
+  acceptedAt: Date;
   tx: TransactionContext;
 }
 

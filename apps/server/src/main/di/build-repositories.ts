@@ -13,6 +13,7 @@ import {
   DrizzleEventTimeBlockRepository,
   DrizzleInvitationListRepository,
   DrizzleInvitationVerificationCodeRepository,
+  DrizzleMembershipSchedulingRepository,
   DrizzleMinistryInvitationRepository,
   DrizzleMinistryMembershipRepository,
   DrizzleMinistryMembersRepository,
@@ -26,6 +27,7 @@ import {
   DrizzleRedemptionRepository,
   DrizzleRoleRepository,
   DrizzleScheduleExportRepository,
+  DrizzleSchedulingArchiveBlockers,
   DrizzleSectorRepository,
   DrizzleSecurityLogRepository,
   DrizzleSetupProgressRepository,
@@ -123,6 +125,9 @@ export function buildRepositories({
     overrides.roleRepository ?? new DrizzleRoleRepository({ db: database });
   const sectorRepository =
     overrides.sectorRepository ?? new DrizzleSectorRepository({ db: database });
+  const archiveBlockerAnswers = overrides.archiveBlockerAnswers ?? [
+    new DrizzleSchedulingArchiveBlockers({ db: database }),
+  ];
   const scheduleExportRepository =
     overrides.scheduleExportRepository ??
     new DrizzleScheduleExportRepository({ db: database });
@@ -144,6 +149,9 @@ export function buildRepositories({
   const ministryMembershipRepository =
     overrides.ministryMembershipRepository ??
     new DrizzleMinistryMembershipRepository({ db: database });
+  const membershipSchedulingRepository =
+    overrides.membershipSchedulingRepository ??
+    new DrizzleMembershipSchedulingRepository({ db: database });
 
   const peopleListRepository =
     overrides.peopleListRepository ??
@@ -185,6 +193,7 @@ export function buildRepositories({
     outboxRepository,
     roleRepository,
     sectorRepository,
+    archiveBlockerAnswers,
     scheduleExportRepository,
     eventGroupRepository,
     eventTimeBlockRepository,
@@ -195,6 +204,7 @@ export function buildRepositories({
     setupProgressRepository,
     churchAccessRepository,
     ministryMembershipRepository,
+    membershipSchedulingRepository,
     unitOfWork,
   };
 }

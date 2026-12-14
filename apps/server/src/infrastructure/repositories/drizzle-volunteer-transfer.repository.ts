@@ -1,33 +1,23 @@
 import {
-  assignment,
-  assignmentAudit,
   church,
-  event,
-  eventTimeBlock,
   identityAudit,
   member,
   ministry,
   ministryInvitation,
   ministryInvitationRole,
   ministryMembership,
-  ministryParticipation,
   organization,
   role,
-  scheduleLastTold,
-  sector,
-  shift,
-  shiftRequirement,
-  swapRequest,
   user,
   volunteer,
   volunteerTransfer,
 } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
-import { and, asc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import {
   MinistryId,
   UserId,
-  type VolunteerId,
+  VolunteerId,
   type VolunteerTransferId,
 } from '../../domain/branded-ids';
 import type {
@@ -42,7 +32,6 @@ import type {
   VolunteerTransferRepository,
   VolunteerTransferResult,
 } from '../../domain/contracts/infrastructure/volunteer-transfer.repository';
-import { ACTIVE_ASSIGNMENT_STATUSES } from '../../domain/entities/assignment';
 import type { AnyDrizzleDb } from './drizzle-db.types';
 import type {
   DrizzleVolunteerTransferRepositoryInput,
@@ -59,10 +48,10 @@ import {
 
 /**
  * Every step of spec §8.5, inside the caller's transaction. The old
- * `volunteer` row is retired (never moved), the destination is born fresh, and
- * only assignments whose **event time block** starts strictly after the commit are
- * cancelled — an event time block already under way is protected even inside a still-running
- * event. The `volunteer_transfer` row is the idempotency key: a replay returns
+ * `volunteer` row is retired (never moved) and the destination is born fresh;
+ * the membership change answers clean up after the ended memberships at
+ * step 6 (Scheduling cancels only Assignments whose event time block starts
+ * strictly after the commit). The `volunteer_transfer` row is the idempotency key: a replay returns
  * the original result and writes nothing (and selects no digests, so nothing
  * is enqueued twice). One digest is selected per affected Ministry (§8.8,
  * issue #60); the caller enqueues them in this same transaction.
@@ -79,7 +68,6 @@ export class DrizzleVolunteerTransferRepository
   async getTransferImpact({
     userId,
     sourceChurchId,
-    now,
   }: GetTransferImpactInput): Promise<TransferImpact> {
     const db = getClient({ db: this.db });
     // list-order: the one live volunteer profile per user (unique index)
@@ -94,7 +82,7 @@ export class DrizzleVolunteerTransferRepository
         ),
       );
     if (!activeProfile) {
-      return { endedMemberships: [], withdrawnAssignments: [] };
+      return { sourceVolunteerId: null, endedMemberships: [] };
     }
 
     const endedMemberships = await db
@@ -110,27 +98,10 @@ export class DrizzleVolunteerTransferRepository
       )
       .orderBy(asc(ministry.name), asc(ministry.id));
 
-    const withdrawnAssignments = await db
-      .select({
-        eventName: event.title,
-        eventTimeBlockStart: eventTimeBlock.startTime,
-        roleName: role.name,
-      })
-      .from(assignment)
-      .innerJoin(shift, eq(shift.id, assignment.shiftId))
-      .innerJoin(eventTimeBlock, eq(eventTimeBlock.id, shift.eventTimeBlockId))
-      .innerJoin(event, eq(event.id, eventTimeBlock.eventId))
-      .innerJoin(role, eq(role.id, assignment.roleId))
-      .where(
-        and(
-          eq(assignment.volunteerId, activeProfile.id),
-          inArray(assignment.status, ACTIVE_ASSIGNMENT_STATUSES),
-          gt(eventTimeBlock.startTime, now),
-        ),
-      )
-      .orderBy(asc(eventTimeBlock.startTime), asc(eventTimeBlock.id));
-
-    return { endedMemberships, withdrawnAssignments };
+    return {
+      sourceVolunteerId: VolunteerId.from(activeProfile.id),
+      endedMemberships,
+    };
   }
 
   async executeTransfer({
@@ -140,6 +111,7 @@ export class DrizzleVolunteerTransferRepository
     destinationChurchId,
     confirmedAt,
     correlationId,
+    endMemberships,
     tx,
   }: ExecuteVolunteerTransferInput): Promise<ExecuteVolunteerTransferOutcome> {
     const db = getClient({ db: this.db, tx });
@@ -305,80 +277,20 @@ export class DrizzleVolunteerTransferRepository
         .where(inArray(ministryMembership.id, membershipIds));
     }
 
-    // 6. Cancel assignments whose event time block starts strictly after the commit
-    //    (§8.4: the cut is the event time block start, not the shift or the event date).
-    const reason = `Volunteer Transfer ${correlationId}`;
-    // list-order: ids feed the cancellation and a per-Ministry Set; order unused
-    const futureAssignments = await db
-      .select({
-        id: assignment.id,
-        ministryId: ministryParticipation.ministryId,
-      })
-      .from(assignment)
-      .innerJoin(shift, eq(shift.id, assignment.shiftId))
-      .innerJoin(eventTimeBlock, eq(eventTimeBlock.id, shift.eventTimeBlockId))
-      .innerJoin(
-        ministryParticipation,
-        eq(ministryParticipation.id, shift.participationId),
-      )
-      .where(
-        and(
-          eq(assignment.volunteerId, activeProfile.id),
-          inArray(assignment.status, ACTIVE_ASSIGNMENT_STATUSES),
-          gt(eventTimeBlock.startTime, confirmedAt),
-        ),
-      );
-    const withdrawnAssignmentIds = futureAssignments.map(({ id }) => id);
-    if (withdrawnAssignmentIds.length > 0) {
-      await db
-        .update(assignment)
-        .set({ status: 'cancelled', reason })
-        .where(inArray(assignment.id, withdrawnAssignmentIds));
-      await db.insert(assignmentAudit).values(
-        withdrawnAssignmentIds.map((assignmentId) => ({
-          churchId: sourceChurchId,
-          assignmentId,
-          actorId: userId,
-          action: 'status_change' as const,
-          reason,
-          correlationId,
-          timestamp: confirmedAt,
-        })),
-      );
-      // Their open Swap requests end as covered (no N8) and the last-told
-      // snapshots forget the withdrawn Assignments, so the leader's swap queue
-      // and the next schedule send hold nothing for them.
-      await db
-        .update(swapRequest)
-        .set({ status: 'covered', closedBy: userId, closedAt: confirmedAt })
-        .where(
-          and(
-            eq(swapRequest.churchId, sourceChurchId),
-            eq(swapRequest.status, 'open'),
-            inArray(swapRequest.assignmentId, withdrawnAssignmentIds),
-          ),
-        );
-      const withdrawn = sql`entry.value ->> 'assignmentId' in (${sql.join(
-        withdrawnAssignmentIds.map((id) => sql`${id}`),
-        sql`, `,
-      )})`;
-      await db
-        .update(scheduleLastTold)
-        .set({
-          assignments: sql`coalesce((
-            select jsonb_agg(entry.value order by entry.position)
-            from jsonb_array_elements(${scheduleLastTold.assignments})
-              with ordinality as entry(value, position)
-            where not (${withdrawn})
-          ), '[]'::jsonb)`,
-        })
-        .where(
-          and(
-            eq(scheduleLastTold.churchId, sourceChurchId),
-            eq(scheduleLastTold.volunteerId, activeProfile.id),
-          ),
-        );
-    }
+    // 6. The membership change answers clean up after the ended memberships
+    //    (Scheduling cancels the Assignments whose event time block starts
+    //    strictly after the commit, §8.4) and report what they withdrew.
+    const withdrawn = await endMemberships({
+      volunteerId: VolunteerId.from(activeProfile.id),
+      memberships: sourceMemberships.map(({ id, ministryId }) => ({
+        membershipId: id,
+        ministryId: MinistryId.from(ministryId),
+      })),
+    });
+    const withdrawnAssignmentCount = withdrawn.reduce(
+      (count, { assignments }) => count + assignments.length,
+      0,
+    );
 
     // 7. Select one digest per affected Ministry (spec §8.8, issue #60) —
     //    affected meaning a Membership ended there or an Assignment was
@@ -396,7 +308,7 @@ export class DrizzleVolunteerTransferRepository
     );
     const affectedMinistryIds = new Set<string>([
       ...sourceMemberships.map(({ ministryId }) => ministryId),
-      ...futureAssignments.map(({ ministryId }) => ministryId),
+      ...withdrawn.map(({ ministryId }) => ministryId),
     ]);
     const digests: TransferDigest[] = [];
     for (const affectedMinistryId of affectedMinistryIds) {
@@ -474,7 +386,7 @@ export class DrizzleVolunteerTransferRepository
         sourceVolunteerId: activeProfile.id,
         destinationVolunteerId: newProfile.id,
         ministryInvitationId,
-        withdrawnAssignmentCount: withdrawnAssignmentIds.length,
+        withdrawnAssignmentCount,
         endedMembershipCount: membershipIds.length,
         confirmedAt,
         correlationId,
@@ -519,7 +431,6 @@ export class DrizzleVolunteerTransferRepository
     churchId,
     ministryId,
     volunteerId,
-    correlationId,
     recipientUserId,
   }: GetTransferDigestDetailsInput): Promise<TransferDigestDetails> {
     const db = getClient({ db: this.db });
@@ -582,47 +493,12 @@ export class DrizzleVolunteerTransferRepository
       );
     }
 
-    // The cancelled Assignment keeps its Shift and requirement, so the actual
-    // Shift bounds and Sector stay readable after the transfer.
-    const withdrawnAssignments = await db
-      .select({
-        startsAt: shift.startTime,
-        endsAt: shift.endTime,
-        eventTitle: event.title,
-        roleName: role.name,
-        sectorName: sector.name,
-      })
-      .from(assignmentAudit)
-      .innerJoin(assignment, eq(assignment.id, assignmentAudit.assignmentId))
-      .innerJoin(shift, eq(shift.id, assignment.shiftId))
-      .innerJoin(
-        ministryParticipation,
-        eq(ministryParticipation.id, shift.participationId),
-      )
-      .innerJoin(eventTimeBlock, eq(eventTimeBlock.id, shift.eventTimeBlockId))
-      .innerJoin(event, eq(event.id, eventTimeBlock.eventId))
-      .innerJoin(role, eq(role.id, assignment.roleId))
-      .innerJoin(
-        shiftRequirement,
-        eq(shiftRequirement.id, assignment.shiftRequirementId),
-      )
-      .innerJoin(sector, eq(sector.id, shiftRequirement.sectorId))
-      .where(
-        and(
-          eq(assignmentAudit.correlationId, correlationId),
-          eq(assignmentAudit.churchId, churchId),
-          eq(ministryParticipation.ministryId, ministryId),
-        ),
-      )
-      .orderBy(asc(shift.startTime), asc(shift.id));
-
     return {
       churchName: churchRow.name,
       churchTimezone: churchRow.timezone,
       recipientName: recipientRow.name,
       ministryName: ministryRow.name,
       volunteerName: volunteerRow.name,
-      withdrawnAssignments,
     };
   }
 }

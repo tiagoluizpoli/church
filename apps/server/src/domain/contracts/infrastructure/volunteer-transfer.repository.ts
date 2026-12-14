@@ -6,33 +6,34 @@ import type {
   VolunteerId,
   VolunteerTransferId,
 } from '../../branded-ids';
+import type { WithdrawnMinistryAssignments } from '../../membership-change-facts';
 import type { TransactionContext } from './transaction-context';
 
 export interface GetTransferImpactInput {
   userId: UserId;
   sourceChurchId: ChurchId;
-  /** Assignments whose event time block starts at or before this instant are already service performed and are left alone. */
-  now: Date;
 }
 
 export interface AffectedMinistryMembership {
   ministryName: string;
 }
 
-export interface WithdrawnAssignmentPreview {
-  eventName: string;
-  eventTimeBlockStart: Date;
-  roleName: string;
-}
-
 /**
- * Spec §8.7 layer 2: the *actual* rows a transfer would retire or withdraw,
- * for the review-and-acknowledge screen. Advisory only — the transaction
+ * Spec §8.7 layer 2: the memberships a transfer would retire, for the
+ * review-and-acknowledge screen, and the source profile whose Assignments the
+ * membership change answers preview. Advisory only — the transaction
  * re-derives everything against the commit instant.
  */
 export interface TransferImpact {
+  /** The live source profile, or null when there is none. */
+  sourceVolunteerId: VolunteerId | null;
   endedMemberships: AffectedMinistryMembership[];
-  withdrawnAssignments: WithdrawnAssignmentPreview[];
+}
+
+/** The source memberships step 5 just ended, for the membership change answers. */
+export interface EndTransferredMembershipsInput {
+  volunteerId: VolunteerId;
+  memberships: { membershipId: string; ministryId: MinistryId }[];
 }
 
 export interface ExecuteVolunteerTransferInput {
@@ -43,6 +44,13 @@ export interface ExecuteVolunteerTransferInput {
   /** The transfer commit instant — the strict cut for assignment cancellation (§8.4). */
   confirmedAt: Date;
   correlationId: string;
+  /**
+   * Step 6, run where it always ran: the ended memberships go through the
+   * membership change answers; returns what they withdrew, per Ministry.
+   */
+  endMemberships: (
+    input: EndTransferredMembershipsInput,
+  ) => Promise<WithdrawnMinistryAssignments[]>;
   tx: TransactionContext;
 }
 
@@ -96,26 +104,15 @@ export interface GetTransferDigestDetailsInput {
   churchId: ChurchId;
   ministryId: MinistryId;
   volunteerId: VolunteerId;
-  correlationId: string;
   /** The digest's one recipient, for the greeting. */
   recipientUserId: UserId;
-}
-
-/** One withdrawn Assignment as its actual Shift, never its EventTimeBlock. */
-export interface WithdrawnShift {
-  startsAt: Date;
-  endsAt: Date;
-  eventTitle: string;
-  roleName: string;
-  sectorName: string;
 }
 
 /**
  * Rendered at send time (spec §4.3) from the ids an outbox row's payload
  * carries — `volunteerName` reads the *retired* source profile's User (never
- * deleted, so still resolvable), and `withdrawnAssignments` is re-derived
- * from `assignment_audit` by `correlationId`, scoped to this one Ministry, not
- * duplicated onto the outbox row itself.
+ * deleted, so still resolvable). The withdrawn Assignments travel in the
+ * notice's data, saved at transfer time.
  */
 export interface TransferDigestDetails {
   /** The former Church — the destination is never read. */
@@ -124,7 +121,6 @@ export interface TransferDigestDetails {
   recipientName: string;
   ministryName: string;
   volunteerName: string;
-  withdrawnAssignments: WithdrawnShift[];
 }
 
 /** One User's completed transfer through one Ministry Invitation. */
@@ -136,7 +132,8 @@ export interface FindVolunteerTransferInput {
 export interface VolunteerTransferRepository {
   getTransferImpact(input: GetTransferImpactInput): Promise<TransferImpact>;
   /**
-   * Steps 1–9 and 11–12 of spec §8.5, inside the caller's transaction. It
+   * Steps 1–9 and 11–12 of spec §8.5, inside the caller's transaction,
+   * step 6 through `endMemberships`. It
    * selects each affected Ministry's digest recipients but enqueues nothing:
    * the caller hands them to the Church notification boundary in the same
    * transaction.

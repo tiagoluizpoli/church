@@ -1,6 +1,4 @@
-import type { Instant } from '@lunalabs/time';
 import type {
-  AvailabilityCheckId,
   ChurchId,
   MinistryId,
   RoleId,
@@ -13,7 +11,7 @@ import type {
   MinistryMembershipStatus,
 } from '../../entities/ministry-membership';
 import type { PersonDetailRole } from '../../entities/people-list-item';
-import type { UpcomingMembershipAssignment } from '../../upcoming-membership-assignments';
+import type { MembershipAuditFacts } from '../../membership-change-facts';
 import type { TransactionContext } from './transaction-context';
 import type { UndoWindow } from '@/domain/contracts/application/undo-window';
 
@@ -40,20 +38,6 @@ export interface MembershipTarget {
   roleIds: RoleId[];
 }
 
-/** Which Assignments a change would strand: every one of the Membership, or only those for some Roles (none when empty). */
-export type UpcomingAssignmentScope =
-  | { kind: 'membership' }
-  | { kind: 'roles'; roleIds: RoleId[] };
-
-export interface ListUpcomingMembershipAssignmentsInput {
-  churchId: ChurchId;
-  volunteerId: VolunteerId;
-  ministryId: MinistryId;
-  scope: UpcomingAssignmentScope;
-  at: Instant;
-  tx: TransactionContext;
-}
-
 export interface FindMembershipMinistryInput {
   churchId: ChurchId;
   /** Ministry Membership id, possibly malformed. */
@@ -69,26 +53,26 @@ export interface ApplyMembershipRolesInput {
   tx: TransactionContext;
 }
 
-/** The Availability Checks a Role change withdrew or reopened, for its audit. */
-export interface MembershipCheckChanges {
-  withdrawnCheckIds: AvailabilityCheckId[];
-  reopenedCheckIds: AvailabilityCheckId[];
-}
-
 export interface SaveMembershipRolesInput extends ApplyMembershipRolesInput {
   actorId: UserId;
   correlationId: string;
   changedAt: Date;
-  checks: MembershipCheckChanges;
+  /** The membership change answers' audit facts, written as given. */
+  facts: MembershipAuditFacts;
 }
 
 export interface EndMembershipInput {
   churchId: ChurchId;
-  actorId: UserId;
   target: MembershipTarget;
-  correlationId: string;
   changedAt: Date;
   tx: TransactionContext;
+}
+
+export interface SaveEndInput extends EndMembershipInput {
+  actorId: UserId;
+  correlationId: string;
+  /** The membership change answers' audit facts, written as given. */
+  facts: MembershipAuditFacts;
 }
 
 export interface SaveMembershipAccessInput extends SaveMembershipRolesInput {
@@ -159,15 +143,9 @@ export interface SaveAddInput {
   roleIds: RoleId[];
   correlationId: string;
   changedAt: Date;
-  /** Earlier checks the availability opener moved onto it and reopened. */
-  reopenedChecks: ReopenedCheck[];
+  /** The membership change answers' audit facts (an undo's facts), written as given. */
+  facts: MembershipAuditFacts;
   tx: TransactionContext;
-}
-
-/** A check moved from the Volunteer's ended membership and reopened. */
-export interface ReopenedCheck {
-  checkId: AvailabilityCheckId;
-  fromMinistryMembershipId: string;
 }
 
 export interface LockUndoAddTargetInput {
@@ -200,6 +178,16 @@ export interface RemoveUndoneAddInput {
   /** The add's `undoKey`, shared by both audit rows. */
   correlationId: UndoKey;
   changedAt: Date;
+  /** The membership change answers' undo audit facts, written as given. */
+  facts: MembershipAuditFacts;
+  tx: TransactionContext;
+}
+
+export interface FindAddFactsInput {
+  churchId: ChurchId;
+  membershipId: string;
+  /** The add's `undoKey`, its audit's correlation id. */
+  correlationId: UndoKey;
   tx: TransactionContext;
 }
 
@@ -218,14 +206,6 @@ export interface MinistryMembershipRepository {
     input: LockMembershipTargetInput,
   ): Promise<MembershipTarget | undefined>;
   /**
-   * Active (`draft`/`pending`) Assignments of the Volunteer in the
-   * Ministry on non-cancelled Events whose end is after `at`, unique and
-   * ordered by Shift start then Assignment id.
-   */
-  listUpcomingMembershipAssignments(
-    input: ListUpcomingMembershipAssignmentsInput,
-  ): Promise<UpcomingMembershipAssignment[]>;
-  /**
    * The Ministry of a membership in a live Ministry, read without a lock (a
    * membership never changes Ministry): what a caller needs to lock the
    * Schedules before the membership. Undefined when unknown or archived.
@@ -237,19 +217,17 @@ export interface MinistryMembershipRepository {
   applyRoles(input: ApplyMembershipRolesInput): Promise<void>;
   /**
    * Writes the one `ministry_roles_changed` audit of a Role difference
-   * already applied, with the checks it withdrew and reopened.
+   * already applied, with the answers' facts.
    */
   saveRoles(input: SaveMembershipRolesInput): Promise<void>;
-  /**
-   * Ends the membership at `changedAt`, keeping its Role rows, withdraws its
-   * actionable Availability Checks in non-past Cycles and writes the one
-   * `ministry_membership_ended` audit, which records the withdrawn check ids.
-   */
+  /** Ends the membership at `changedAt`, keeping its Role rows, with no audit: `saveEnd` writes it. */
   endMembership(input: EndMembershipInput): Promise<void>;
+  /** Writes the one `ministry_membership_ended` audit, with the answers' facts. */
+  saveEnd(input: SaveEndInput): Promise<void>;
   /**
    * Applies the level and writes the one `ministry_access_changed` audit,
    * which carries any Role difference (already applied through `applyRoles`)
-   * with the checks it withdrew and reopened.
+   * with the answers' facts.
    */
   saveAccess(input: SaveMembershipAccessInput): Promise<void>;
   /**
@@ -277,12 +255,13 @@ export interface MinistryMembershipRepository {
   lockUndoAddTarget(
     input: LockUndoAddTargetInput,
   ): Promise<UndoAddTarget | undefined>;
+  /** The audit details of the add an undo targets, as stored; empty when there is none. */
+  findAddFacts(input: FindAddFactsInput): Promise<MembershipAuditFacts>;
   /**
-   * Puts each check the add reopened from an earlier membership (as its
-   * audit recorded) back there, withdrawn with its answers. Then deletes the
-   * membership with its Roles, Teams and remaining Availability Checks,
-   * then the Volunteer profile when the add created it and it holds no other
-   * membership, and writes the one `ministry_membership_add_undone` audit.
+   * Deletes the membership with its Roles, Teams and remaining Availability
+   * Checks, then the Volunteer profile when the add created it and it holds
+   * no other membership, and writes the one `ministry_membership_add_undone`
+   * audit.
    */
   removeUndoneAdd(input: RemoveUndoneAddInput): Promise<void>;
   /** The held Roles in the detail card shape, by name. */

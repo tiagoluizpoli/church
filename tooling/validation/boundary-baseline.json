@@ -148,15 +148,8 @@
       "apps/server/src/domain/contracts/infrastructure/shift.repository.ts",
       "apps/server/src/domain/contracts/infrastructure/unavailable-shift.repository.ts"
     ],
-    "apps/server/src/application/db-ministry-membership-manager.ts": [
-      "apps/server/src/domain/contracts/application/availability-opener.ts",
-      "apps/server/src/domain/errors/upcoming-assignments.ts"
-    ],
     "apps/server/src/application/db-planning-event-manager.ts": [
       "apps/server/src/domain/contracts/application/assignment-lifecycle.ts"
-    ],
-    "apps/server/src/application/db-redemption-manager.ts": [
-      "apps/server/src/domain/contracts/application/availability-opener.ts"
     ],
     "apps/server/src/application/db-volunteer-manager.ts": [
       "apps/server/src/domain/branded-ids/shift-id.ts",
@@ -174,9 +167,6 @@
       "apps/server/src/domain/services/scheduling/listed-assignment.ts",
       "apps/server/src/domain/services/scheduling/unavailable-shifts.ts"
     ],
-    "apps/server/src/application/db-volunteer-transfer-manager.ts": [
-      "apps/server/src/domain/contracts/application/availability-opener.ts"
-    ],
     "apps/server/src/domain/contracts/application/authority-manager.ts": [
       "apps/server/src/domain/branded-ids/shift-id.ts"
     ],
@@ -191,14 +181,8 @@
       "apps/server/src/domain/entities/shift-requirement.ts",
       "apps/server/src/domain/entities/unavailable-shift.ts"
     ],
-    "apps/server/src/domain/contracts/application/ministry-membership-manager.ts": [
-      "apps/server/src/domain/contracts/application/availability-opener.ts"
-    ],
     "apps/server/src/domain/contracts/application/planning-event-manager.ts": [
       "apps/server/src/domain/contracts/application/assignment-lifecycle.ts"
-    ],
-    "apps/server/src/domain/contracts/application/redemption-manager.ts": [
-      "apps/server/src/domain/contracts/application/availability-opener.ts"
     ],
     "apps/server/src/domain/contracts/application/volunteer-manager.ts": [
       "apps/server/src/domain/branded-ids/assignment-id.ts",
@@ -213,13 +197,6 @@
       "apps/server/src/domain/entities/availability-check.ts",
       "apps/server/src/domain/entities/shift-requirement.ts",
       "apps/server/src/domain/services/scheduling/availability-check-days.types.ts"
-    ],
-    "apps/server/src/domain/contracts/application/volunteer-transfer-manager.ts": [
-      "apps/server/src/domain/contracts/application/availability-opener.ts"
-    ],
-    "apps/server/src/domain/contracts/infrastructure/ministry-membership.repository.ts": [
-      "apps/server/src/domain/branded-ids/availability-check-id.ts",
-      "apps/server/src/domain/upcoming-membership-assignments.ts"
     ],
     "apps/server/src/domain/contracts/infrastructure/ministry-participation.repository.ts": [
       "apps/server/src/domain/entities/assignment.ts",
@@ -305,17 +282,6 @@
       "@church/db#ministryParticipation",
       "apps/server/src/infrastructure/repositories/event-time-block-requirements.ts"
     ],
-    "apps/server/src/infrastructure/repositories/drizzle-ministry-membership.repository.ts": [
-      "@church/db#assignment",
-      "@church/db#availabilityCheck",
-      "@church/db#cycle",
-      "@church/db#event",
-      "@church/db#ministryParticipation",
-      "@church/db#shift",
-      "@church/db#shiftRequirement",
-      "apps/server/src/domain/entities/assignment.ts",
-      "apps/server/src/domain/upcoming-membership-assignments.ts"
-    ],
     "apps/server/src/infrastructure/repositories/drizzle-ministry-participation.repository.ts": [
       "@church/db#assignment",
       "@church/db#availabilityCheck",
@@ -364,37 +330,8 @@
       "@church/db#eventTimeBlock",
       "@church/db#eventTimeBlockMove"
     ],
-    "apps/server/src/infrastructure/repositories/drizzle-role.repository.ts": [
-      "@church/db#cycle",
-      "@church/db#event",
-      "@church/db#ministryParticipation",
-      "@church/db#shift",
-      "@church/db#shiftRequirement",
-      "@church/db#usualSetup"
-    ],
-    "apps/server/src/infrastructure/repositories/drizzle-sector.repository.ts": [
-      "@church/db#cycle",
-      "@church/db#event",
-      "@church/db#eventTimeBlock",
-      "@church/db#ministryParticipation",
-      "@church/db#shift",
-      "@church/db#shiftRequirement",
-      "@church/db#usualSetup"
-    ],
     "apps/server/src/infrastructure/repositories/drizzle-setup-progress.repository.ts": [
       "@church/db#cycle"
-    ],
-    "apps/server/src/infrastructure/repositories/drizzle-volunteer-transfer.repository.ts": [
-      "@church/db#assignment",
-      "@church/db#assignmentAudit",
-      "@church/db#event",
-      "@church/db#eventTimeBlock",
-      "@church/db#ministryParticipation",
-      "@church/db#scheduleLastTold",
-      "@church/db#shift",
-      "@church/db#shiftRequirement",
-      "@church/db#swapRequest",
-      "apps/server/src/domain/entities/assignment.ts"
     ],
     "apps/server/src/infrastructure/repositories/live-event-time-block.ts": [
       "@church/db#event",

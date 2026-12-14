@@ -1,5 +1,3 @@
-import type { Instant } from '@lunalabs/time';
-import type { ArchiveBlocker } from '../../archive-blockers';
 import type { ChurchId, MinistryId, SectorId } from '../../branded-ids';
 import type { Sector } from '../../entities/sector';
 import type { TransactionContext } from './transaction-context';
@@ -50,14 +48,6 @@ export interface SectorArchiveInput {
   tx: TransactionContext;
 }
 
-export interface ListSectorArchiveBlockersInput {
-  churchId: ChurchId;
-  sectorId: SectorId;
-  /** Requirements of Events ending after this moment block. */
-  now: Instant;
-  tx: TransactionContext;
-}
-
 export interface SectorRepository {
   /** The Ministry's active Sectors, the choices for new use, ordered by name. */
   listByMinistry(input: ListSectorsByMinistryInput): Promise<Sector[]>;
@@ -79,9 +69,5 @@ export interface SectorRepository {
   rename(input: RenameSectorRecordInput): Promise<Sector>;
   /** Locks an active Sector of the Ministry for archive until `tx` ends; else `NotFoundError`. */
   lockActiveForArchive(input: SectorArchiveInput): Promise<Sector>;
-  /** Upcoming requirement and UsualSetup locations, one per block. */
-  listArchiveBlockers(
-    input: ListSectorArchiveBlockersInput,
-  ): Promise<ArchiveBlocker[]>;
   markArchived(input: SectorArchiveInput): Promise<void>;
 }

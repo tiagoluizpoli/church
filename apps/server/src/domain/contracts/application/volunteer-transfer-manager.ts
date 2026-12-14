@@ -5,8 +5,8 @@ import type {
   VolunteerId,
 } from '../../branded-ids';
 import type { MinistryInvitation } from '../../entities/ministry-invitation';
-import type { IAvailabilityOpener } from '@/domain/contracts/application/availability-opener';
 import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
+import type { IMinistryMembershipChange } from '@/domain/contracts/application/ministry-membership-change';
 import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
 import type { MinistryInvitationRepository } from '@/domain/contracts/infrastructure/ministry-invitation.repository';
 import type { RedemptionIdentityGateway } from '@/domain/contracts/infrastructure/redemption-identity-gateway';
@@ -94,7 +94,8 @@ export interface DbVolunteerTransferManagerDependencies {
   unitOfWork: UnitOfWork;
   volunteerRepository: VolunteerRepository;
   volunteerTransferRepository: VolunteerTransferRepository;
-  availabilityOpener: IAvailabilityOpener;
+  /** The membership change answers (ADR-0022), as `main/di` injects them. */
+  membershipChanges: IMinistryMembershipChange[];
 }
 
 export type ResolvedTransferContext =

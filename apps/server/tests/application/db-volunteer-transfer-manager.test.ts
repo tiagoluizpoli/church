@@ -9,6 +9,10 @@ import {
   VolunteerId,
 } from '@/domain/branded-ids';
 import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
+import type {
+  ApplyMembershipChangeInput,
+  IMinistryMembershipChange,
+} from '@/domain/contracts/application/ministry-membership-change';
 import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
 import type { MinistryInvitationRepository } from '@/domain/contracts/infrastructure/ministry-invitation.repository';
 import type { RedemptionIdentityGateway } from '@/domain/contracts/infrastructure/redemption-identity-gateway';
@@ -17,6 +21,7 @@ import type { TransactionContext } from '@/domain/contracts/infrastructure/trans
 import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
 import type { VolunteerRepository } from '@/domain/contracts/infrastructure/volunteer.repository';
 import type {
+  ExecuteVolunteerTransferInput,
   ExecuteVolunteerTransferOutcome,
   VolunteerTransferRepository,
   VolunteerTransferResult,
@@ -46,6 +51,14 @@ const AFFECTED_MINISTRY_ID = MinistryId.from(
   'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
 );
 const LEADER_ID = UserId.from('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee');
+const SOURCE_MEMBERSHIP_ID = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+const WITHDRAWN_SHIFT = {
+  startsAt: parseInstant({ value: '2026-09-20T09:15:00.000Z' }),
+  endsAt: parseInstant({ value: '2026-09-20T09:45:00.000Z' }),
+  eventTitle: 'Transfer Sunday',
+  roleName: 'Greeter',
+  sectorName: 'Lobby',
+};
 const TX = { label: 'transfer-tx' } as unknown as TransactionContext;
 
 function pendingInvitation(
@@ -164,18 +177,54 @@ function createHarness(overrides: HarnessOverrides = {}) {
 
   const volunteerTransferRepository = {
     getTransferImpact: vi.fn().mockResolvedValue({
+      sourceVolunteerId: SOURCE_VOLUNTEER_ID,
       endedMemberships: [{ ministryName: 'Hospitality' }],
-      withdrawnAssignments: [
-        {
-          eventName: 'Transfer Sunday',
-          eventTimeBlockStart: new Date('2026-09-20T09:00:00Z'),
-          roleName: 'Greeter',
-        },
-      ],
     }),
-    executeTransfer: vi.fn().mockResolvedValue(executeOutcome),
+    // Step 6 runs inside: the one ended membership goes through the answers.
+    executeTransfer: vi.fn(
+      async ({ endMemberships }: ExecuteVolunteerTransferInput) => {
+        if (executeOutcome.kind === 'transferred') {
+          await endMemberships({
+            volunteerId: SOURCE_VOLUNTEER_ID,
+            memberships: [
+              {
+                membershipId: SOURCE_MEMBERSHIP_ID,
+                ministryId: AFFECTED_MINISTRY_ID,
+              },
+            ],
+          });
+        }
+        return executeOutcome;
+      },
+    ),
     findTransfer: vi.fn().mockResolvedValue(completedTransfer),
   } as unknown as VolunteerTransferRepository;
+
+  // Scheduling's answer, faked: it withdrew one Assignment in the ended Ministry.
+  const membershipChange = {
+    lock: vi.fn().mockResolvedValue(undefined),
+    guard: vi.fn().mockResolvedValue(undefined),
+    apply: vi.fn(async ({ change }: ApplyMembershipChangeInput) => ({
+      audit: {},
+      notice: {},
+      ...(change.kind === 'ended' && {
+        withdrawn: [
+          {
+            ministryId: AFFECTED_MINISTRY_ID,
+            assignments: [WITHDRAWN_SHIFT],
+          },
+        ],
+      }),
+    })),
+    undo: vi.fn().mockResolvedValue({}),
+    previewTransferredEnd: vi.fn().mockResolvedValue([
+      {
+        eventName: 'Transfer Sunday',
+        eventTimeBlockStart: new Date('2026-09-20T09:00:00Z'),
+        roleName: 'Greeter',
+      },
+    ]),
+  } satisfies IMinistryMembershipChange;
 
   const unitOfWork: UnitOfWork = {
     async run(fn) {
@@ -199,16 +248,12 @@ function createHarness(overrides: HarnessOverrides = {}) {
     unitOfWork,
     volunteerRepository,
     volunteerTransferRepository,
-    availabilityOpener: {
-      open: vi.fn().mockResolvedValue({ schedules: [] }),
-      lockAskingSchedule: vi.fn(),
-      lockMinistrySchedules: vi.fn().mockResolvedValue(undefined),
-      listPublishedSchedules: vi.fn().mockResolvedValue([]),
-    },
+    membershipChanges: [membershipChange],
   });
 
   return {
     manager,
+    membershipChange,
     identityGateway,
     notifications,
     securityLogRepository,
@@ -339,8 +384,34 @@ describe('DbVolunteerTransferManager', () => {
           ministryId: AFFECTED_MINISTRY_ID,
           volunteerId: SOURCE_VOLUNTEER_ID,
           transferCorrelationId: IDEMPOTENCY_KEY,
+          withdrawnAssignments: [WITHDRAWN_SHIFT],
         },
       });
+    });
+
+    it('ends the source membership as transferred, then starts the destination one, through the answers', async () => {
+      const { manager, membershipChange } = createHarness();
+
+      await manager.confirmTransfer(confirmInput);
+
+      expect(
+        membershipChange.apply.mock.calls.map(([{ churchId, change }]) => ({
+          churchId,
+          change,
+        })),
+      ).toEqual([
+        {
+          churchId: SOURCE_CHURCH_ID,
+          change: {
+            kind: 'ended',
+            reason: 'transferred',
+            volunteerId: SOURCE_VOLUNTEER_ID,
+            correlationId: IDEMPOTENCY_KEY,
+          },
+        },
+        { churchId: DESTINATION_CHURCH_ID, change: { kind: 'started' } },
+      ]);
+      expect(membershipChange.guard).not.toHaveBeenCalled();
     });
 
     it('passes an idempotent replay straight through', async () => {

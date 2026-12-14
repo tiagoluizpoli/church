@@ -48,12 +48,12 @@ import { BetterAuthRedemptionIdentityGateway } from '@/infrastructure/services/b
 import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
 import { auth, createServerAuth } from '@/main/di/server-auth';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
-import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import {
   seedTwoChurchIdentityFixture,
   type TwoChurchIdentityFixture,
 } from '@/tests/test-support/identity-fixtures';
+import { buildDrizzleMembershipChanges } from '@/tests/test-support/membership-changes';
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
 
 /**
@@ -102,7 +102,7 @@ const redemptionManager = new DbRedemptionManager({
   unitOfWork: new DrizzleUnitOfWork({ db: raceDb }),
   verificationCodeRepository,
   failureLog: { record: () => {} },
-  availabilityOpener: buildDrizzleAvailabilityOpener({ db: raceDb }),
+  membershipChanges: buildDrizzleMembershipChanges({ db: raceDb }),
 });
 
 let fixture: TwoChurchIdentityFixture;

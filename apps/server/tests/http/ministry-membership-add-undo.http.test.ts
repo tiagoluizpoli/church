@@ -72,10 +72,10 @@ import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
 } from '@/tests/scheduling-reshape/setup';
-import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { buildDrizzleMembershipChanges } from '@/tests/test-support/membership-changes';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -109,6 +109,10 @@ beforeAll(async () => {
   });
   const outboxRepository = new DrizzleOutboxRepository({ db });
   // Real managers, outbox, undo window, AuthorityService and PostgreSQL; only session and Active Church are seams.
+  const notifications = new ChurchNotifications({
+    churchIdentity: nullChurchIdentity,
+    outboxRepository,
+  });
   const controller = new MinistryMembersController({
     sessionGateway: testSessionGateway(),
     ministryMembersListManager: new DbMinistryMembersListManager({
@@ -120,11 +124,8 @@ beforeAll(async () => {
       churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
       membershipRepository: new DrizzleMinistryMembershipRepository({ db }),
       roleRepository: new DrizzleRoleRepository({ db }),
-      availabilityOpener: buildDrizzleAvailabilityOpener({ db }),
-      notifications: new ChurchNotifications({
-        churchIdentity: nullChurchIdentity,
-        outboxRepository,
-      }),
+      membershipChanges: buildDrizzleMembershipChanges({ db, notifications }),
+      notifications,
       undoWindows: new UndoWindows({ outboxRepository, config: appConfig }),
       unitOfWork: new DrizzleUnitOfWork({ db }),
     }),

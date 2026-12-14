@@ -29,6 +29,7 @@ export type Repositories = Pick<
   | 'outboxRepository'
   | 'roleRepository'
   | 'sectorRepository'
+  | 'archiveBlockerAnswers'
   | 'scheduleExportRepository'
   | 'eventGroupRepository'
   | 'eventTimeBlockRepository'
@@ -39,6 +40,7 @@ export type Repositories = Pick<
   | 'setupProgressRepository'
   | 'churchAccessRepository'
   | 'ministryMembershipRepository'
+  | 'membershipSchedulingRepository'
   | 'unitOfWork'
 >;
 

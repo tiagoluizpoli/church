@@ -210,12 +210,15 @@ function createHarness({
       unitOfWork,
       verificationCodeRepository,
       failureLog: { record: vi.fn() },
-      availabilityOpener: {
-        open: vi.fn().mockResolvedValue({ schedules: [] }),
-        lockAskingSchedule: vi.fn(),
-        lockMinistrySchedules: vi.fn().mockResolvedValue(undefined),
-        listPublishedSchedules: vi.fn().mockResolvedValue([]),
-      },
+      membershipChanges: [
+        {
+          lock: vi.fn().mockResolvedValue(undefined),
+          guard: vi.fn().mockResolvedValue(undefined),
+          apply: vi.fn().mockResolvedValue({ audit: {}, notice: {} }),
+          undo: vi.fn().mockResolvedValue({}),
+          previewTransferredEnd: vi.fn().mockResolvedValue([]),
+        },
+      ],
     }),
     recordChurchOnlyPartialAcceptance,
     verificationCodeManager,

@@ -12,6 +12,7 @@ export { DrizzleEventTemplateRepository } from './drizzle-event-template.reposit
 export { DrizzleEventTimeBlockRepository } from './drizzle-event-time-block.repository';
 export { DrizzleInvitationListRepository } from './drizzle-invitation-list.repository';
 export { DrizzleInvitationVerificationCodeRepository } from './drizzle-invitation-verification-code.repository';
+export { DrizzleMembershipSchedulingRepository } from './drizzle-membership-scheduling.repository';
 export { DrizzleMinistryRepository } from './drizzle-ministry.repository';
 export { DrizzleMinistryInvitationRepository } from './drizzle-ministry-invitation.repository';
 export { DrizzleMinistryMembersRepository } from './drizzle-ministry-members.repository';
@@ -26,6 +27,7 @@ export { DrizzleRedemptionRepository } from './drizzle-redemption.repository';
 export { DrizzleRoleRepository } from './drizzle-role.repository';
 export { DrizzleRuntimeConfigurationRepository } from './drizzle-runtime-configuration.repository';
 export { DrizzleScheduleExportRepository } from './drizzle-schedule-export.repository';
+export { DrizzleSchedulingArchiveBlockers } from './drizzle-scheduling-archive-blockers';
 export { DrizzleSectorRepository } from './drizzle-sector.repository';
 export { DrizzleSecurityLogRepository } from './drizzle-security-log.repository';
 export { DrizzleSetupProgressRepository } from './drizzle-setup-progress.repository';

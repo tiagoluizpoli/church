@@ -95,6 +95,7 @@ import type {
   VolunteerTransferRepository,
   WebShell,
 } from '../../domain/contracts/infrastructure';
+import type { MembershipSchedulingRepository } from '../../domain/contracts/infrastructure/membership-scheduling.repository';
 
 export interface CompositionRootDependencies {
   config: AppConfig;
@@ -137,6 +138,7 @@ export interface CompositionRootDependencies {
   setupProgressRepository: SetupProgressRepository;
   churchAccessRepository: ChurchAccessRepository;
   ministryMembershipRepository: MinistryMembershipRepository;
+  membershipSchedulingRepository: MembershipSchedulingRepository;
   unitOfWork: UnitOfWork;
   // Services
   emailSender: EmailSender;

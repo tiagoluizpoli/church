@@ -120,6 +120,7 @@ export default defineConfig({
             'tests/application/db-volunteer-transfer-manager.test.ts',
             'tests/application/invitation-verification-code-manager.test.ts',
             'tests/application/notification-kind-registry.test.ts',
+            'tests/application/db-ministry-membership-manager.test.ts',
             // The five phase-manager suites #701 moved from integration.
             'tests/application/planning-phase3.managers.test.ts',
             'tests/application/scheduling-phase4.managers.test.ts',

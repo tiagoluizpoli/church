@@ -10,8 +10,8 @@ import type {
 import type { MinistryAccessLevel } from '../../entities/ministry-membership';
 import type { PersonDetailRole } from '../../entities/people-list-item';
 import type { IAuthorityManager } from './authority-manager';
-import type { IAvailabilityOpener } from './availability-opener';
 import type { IChurchNotifications } from './church-notifications';
+import type { IMinistryMembershipChange } from './ministry-membership-change';
 import type {
   IUndoWindows,
   UndoWindow,
@@ -20,7 +20,6 @@ import type { ChurchAccessRepository } from '@/domain/contracts/infrastructure/c
 import type {
   MembershipTarget,
   MinistryMembershipRepository,
-  UpcomingAssignmentScope,
 } from '@/domain/contracts/infrastructure/ministry-membership.repository';
 import type { RoleRepository } from '@/domain/contracts/infrastructure/role.repository';
 import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
@@ -180,7 +179,8 @@ export interface DbMinistryMembershipManagerDependencies {
   churchAccessRepository: ChurchAccessRepository;
   membershipRepository: MinistryMembershipRepository;
   roleRepository: RoleRepository;
-  availabilityOpener: IAvailabilityOpener;
+  /** Every Module's answer to a membership change, asked in this order. */
+  membershipChanges: IMinistryMembershipChange[];
   notifications: IChurchNotifications;
   undoWindows: IUndoWindows;
   unitOfWork: UnitOfWork;
@@ -200,23 +200,6 @@ export type LockAndAuthorizeResult =
   | { kind: 'not-found' }
   | { kind: 'authorized'; target: MembershipTarget };
 
-export interface GuardUpcomingAssignmentsInput {
-  churchId: ChurchId;
-  target: MembershipTarget;
-  /** Removed Roles, or the whole membership when it ends. */
-  scope: UpcomingAssignmentScope;
-  /** The operation's one Instant, also its write and audit time. */
-  at: Instant;
-  tx: TransactionContext;
-}
-
-export interface SettleMembershipChecksInput {
-  churchId: ChurchId;
-  /** The changed membership, its Roles already saved. */
-  target: MembershipTarget;
-  tx: TransactionContext;
-}
-
 export interface LockGrantableRolesInput {
   churchId: ChurchId;
   ministryId: MinistryId;
@@ -227,4 +210,12 @@ export interface LockGrantableRolesInput {
 export interface RoleDifferenceInput {
   held: RoleId[];
   requested: ReadonlySet<RoleId>;
+}
+
+export interface ApplyRolesChangeInput {
+  churchId: ChurchId;
+  /** The changed membership, its Roles already saved. */
+  target: MembershipTarget;
+  at: Instant;
+  tx: TransactionContext;
 }

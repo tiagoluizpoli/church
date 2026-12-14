@@ -2,16 +2,24 @@ import { NotFoundError } from '@lunalabs/building-blocks';
 import { now, toDate } from '@lunalabs/time';
 import { RoleId } from '../domain/branded-ids';
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
-import type { IAvailabilityOpener } from '../domain/contracts/application/availability-opener';
 import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
+import type {
+  ApplyMembershipChangeInput,
+  GuardMembershipChangeInput,
+  IMinistryMembershipChange,
+  LockMembershipChangeInput,
+  MembershipAuditFacts,
+  MembershipChangeFacts,
+  UndoMembershipStartInput,
+} from '../domain/contracts/application/ministry-membership-change';
 import type {
   AddToMinistryOutcome,
   AddToMinistryRequest,
+  ApplyRolesChangeInput,
   ChangeMinistryAccessRequest,
   DbMinistryMembershipManagerDependencies,
   EndMinistryMembershipOutcome,
   EndMinistryMembershipRequest,
-  GuardUpcomingAssignmentsInput,
   IMinistryMembershipManager,
   LockAndAuthorizeInput,
   LockAndAuthorizeResult,
@@ -19,16 +27,12 @@ import type {
   MinistryMembershipOutcome,
   RoleDifferenceInput,
   SetMinistryRolesRequest,
-  SettleMembershipChecksInput,
   UndoMinistryAddOutcome,
   UndoMinistryAddRequest,
 } from '../domain/contracts/application/ministry-membership-manager';
 import type { IUndoWindows } from '../domain/contracts/application/undo-window';
 import type { ChurchAccessRepository } from '../domain/contracts/infrastructure/church-access.repository';
-import type {
-  MembershipCheckChanges,
-  MinistryMembershipRepository,
-} from '../domain/contracts/infrastructure/ministry-membership.repository';
+import type { MinistryMembershipRepository } from '../domain/contracts/infrastructure/ministry-membership.repository';
 import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import { AlreadyMinistryMemberError } from '../domain/errors/already-ministry-member';
@@ -36,7 +40,6 @@ import { InvalidMinistryRoleError } from '../domain/errors/invalid-ministry-role
 import { MinistryMembershipInactiveError } from '../domain/errors/ministry-membership-inactive';
 import { MinistryRoleRequiredError } from '../domain/errors/ministry-role-required';
 import { UndoWindowClosedError } from '../domain/errors/undo-window-closed';
-import { UpcomingAssignmentsError } from '../domain/errors/upcoming-assignments';
 import { VolunteersInAnotherChurchError } from '../domain/errors/volunteers-in-another-church';
 
 /** Compares sets: order and duplicate ids never make a change. */
@@ -58,10 +61,11 @@ function roleDifference({ held, requested }: RoleDifferenceInput) {
  * Membership (both NO KEY UPDATE) → newly granted Roles (SHARE). An add
  * locks the Ministry (SHARE) where a change locks the membership.
  *
- * An add, and a Roles or level change, settle the membership's Availability
- * Checks through the availability opener, so they take its locks first:
- * Church → Ministry (SHARE) → every Schedule of the Ministry in a Cycle not
- * past (Cycle id order) → Volunteer profile → Ministry Membership → Roles.
+ * An add, and a Roles or level change, ask each membership change answer
+ * (Scheduling settles the Availability Checks), so they take its locks
+ * first: Church → Ministry (SHARE) → every Schedule of the Ministry in a
+ * Cycle not past (Cycle id order) → Volunteer profile → Ministry Membership
+ * → Roles.
  * Ask and Publish take the Schedule lock before any membership lock, and an
  * Assignment its participation lock before its membership share lock, so
  * holding the Schedules first never waits on them in the other order.
@@ -71,7 +75,7 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
   private readonly churchAccessRepository: ChurchAccessRepository;
   private readonly membershipRepository: MinistryMembershipRepository;
   private readonly roleRepository: RoleRepository;
-  private readonly availabilityOpener: IAvailabilityOpener;
+  private readonly membershipChanges: IMinistryMembershipChange[];
   private readonly notifications: IChurchNotifications;
   private readonly undoWindows: IUndoWindows;
   private readonly unitOfWork: UnitOfWork;
@@ -81,7 +85,7 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
     churchAccessRepository,
     membershipRepository,
     roleRepository,
-    availabilityOpener,
+    membershipChanges,
     notifications,
     undoWindows,
     unitOfWork,
@@ -90,7 +94,7 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
     this.churchAccessRepository = churchAccessRepository;
     this.membershipRepository = membershipRepository;
     this.roleRepository = roleRepository;
-    this.availabilityOpener = availabilityOpener;
+    this.membershipChanges = membershipChanges;
     this.notifications = notifications;
     this.undoWindows = undoWindows;
     this.unitOfWork = unitOfWork;
@@ -106,13 +110,9 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
   }: AddToMinistryRequest): Promise<AddToMinistryOutcome> {
     return this.unitOfWork.run(async (tx) => {
       await this.churchAccessRepository.lockChurch({ churchId, tx });
-      // The opener's Schedule locks come before the profile's (class comment).
+      // The answers' Schedule locks come before the profile's (class comment).
       try {
-        await this.availabilityOpener.lockMinistrySchedules({
-          churchId,
-          ministryId,
-          tx,
-        });
+        await this.lockChanges({ churchId, ministryId, tx });
       } catch (error) {
         if (error instanceof NotFoundError) return { kind: 'not-found' };
         throw error;
@@ -174,12 +174,16 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
         ...added,
         undo: undoWindow,
       });
-      // A join opens or reopens the check but never sends availability_opened.
-      const { schedules } = await this.availabilityOpener.open({
+      const addedAt = now();
+      const facts = await this.applyChange({
         churchId,
-        ministryId: target.ministryId,
-        ministryMembershipIds: [membershipId],
-        path: 'settle',
+        membership: {
+          membershipId,
+          ministryId: target.ministryId,
+          subjectUserId: target.subjectUserId,
+        },
+        change: { kind: 'started' },
+        at: addedAt,
         tx,
       });
       await this.membershipRepository.saveAdd({
@@ -187,32 +191,11 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
         membershipId,
         // An undo's audit shares it, so the two rows read as one story.
         correlationId: undoWindow.undoKey,
-        changedAt: toDate({ instant: now() }),
-        // The undo puts these back on the membership they came from.
-        reopenedChecks: schedules.flatMap(({ reopened }) =>
-          reopened.flatMap(({ checkId, fromMinistryMembershipId }) =>
-            fromMinistryMembershipId
-              ? [{ checkId, fromMinistryMembershipId }]
-              : [],
-          ),
-        ),
+        changedAt: toDate({ instant: addedAt }),
+        // The undo facts: an undo hands them back to the answers.
+        facts: facts.audit,
       });
       if (notificationPending) {
-        // What's open is resolved now, under the Schedule locks, not at delivery.
-        const openChecks = schedules.flatMap(
-          ({ cycleId, cycleName, created, reopened }) =>
-            [...created, ...reopened].map(({ checkId }) => ({
-              cycleId,
-              cycleName,
-              checkId,
-            })),
-        );
-        const publishedSchedules =
-          await this.availabilityOpener.listPublishedSchedules({
-            churchId,
-            ministryId: target.ministryId,
-            tx,
-          });
         await this.notifications.enqueue({
           tx,
           kind: 'ministry_added',
@@ -221,8 +204,7 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
             membershipId,
             ministryId: target.ministryId,
             actorId,
-            ...(openChecks.length > 0 && { openChecks }),
-            ...(publishedSchedules.length > 0 && { publishedSchedules }),
+            ...facts.notice,
           },
           hold: undoWindow,
         });
@@ -290,21 +272,36 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
       }
       if (undo.actorId !== actorId) return { kind: 'forbidden' };
       const undoneAt = now();
-      await this.guardUpcomingAssignments({
+      await this.guardChange({
         churchId,
-        target,
-        scope: { kind: 'membership' },
+        volunteerId: target.volunteerId,
+        ministryId: target.ministryId,
+        loss: { kind: 'membership' },
         at: undoneAt,
         tx,
       });
       // Throws once the window ended or the Notification left: nothing is undone.
       await this.undoWindows.cancel({ tx, window: undo.window });
+      const added = await this.membershipRepository.findAddFacts({
+        churchId,
+        membershipId,
+        correlationId: undoKey,
+        tx,
+      });
+      const facts = await this.undoStart({
+        churchId,
+        membershipId,
+        facts: added,
+        at: undoneAt,
+        tx,
+      });
       await this.membershipRepository.removeUndoneAdd({
         churchId,
         actorId,
         target,
         correlationId: undoKey,
         changedAt: toDate({ instant: undoneAt }),
+        facts,
         tx,
       });
       return { kind: 'applied' };
@@ -372,10 +369,11 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
         }
       }
       const changedAt = now();
-      await this.guardUpcomingAssignments({
+      await this.guardChange({
         churchId,
-        target,
-        scope: { kind: 'roles', roleIds: removedRoleIds },
+        volunteerId: target.volunteerId,
+        ministryId: target.ministryId,
+        loss: { kind: 'roles', roleIds: removedRoleIds },
         at: changedAt,
         tx,
       });
@@ -384,13 +382,18 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
       const changedAtDate = toDate({ instant: changedAt });
       const roleChange = { churchId, target, addedRoleIds, removedRoleIds, tx };
       await this.membershipRepository.applyRoles(roleChange);
-      const checks = await this.settleChecks({ churchId, target, tx });
+      const { audit } = await this.applyRolesChange({
+        churchId,
+        target,
+        at: changedAt,
+        tx,
+      });
       await this.membershipRepository.saveRoles({
         ...roleChange,
         actorId,
         correlationId,
         changedAt: changedAtDate,
-        checks,
+        facts: audit,
       });
       const roles = await this.membershipRepository.listRoles({
         churchId,
@@ -462,10 +465,11 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
         throw new MinistryRoleRequiredError();
       }
       const changedAt = now();
-      await this.guardUpcomingAssignments({
+      await this.guardChange({
         churchId,
-        target,
-        scope: { kind: 'roles', roleIds: removedRoleIds },
+        volunteerId: target.volunteerId,
+        ministryId: target.ministryId,
+        loss: { kind: 'roles', roleIds: removedRoleIds },
         at: changedAt,
         tx,
       });
@@ -474,13 +478,15 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
       const changedAtDate = toDate({ instant: changedAt });
       const roleChange = { churchId, target, addedRoleIds, removedRoleIds, tx };
       // Only a Role change moves eligibility; a level change alone leaves every check.
-      let checks: MembershipCheckChanges = {
-        withdrawnCheckIds: [],
-        reopenedCheckIds: [],
-      };
+      let facts: MembershipAuditFacts = {};
       if (rolesChanged) {
         await this.membershipRepository.applyRoles(roleChange);
-        checks = await this.settleChecks({ churchId, target, tx });
+        ({ audit: facts } = await this.applyRolesChange({
+          churchId,
+          target,
+          at: changedAt,
+          tx,
+        }));
       }
       await this.membershipRepository.saveAccess({
         ...roleChange,
@@ -489,7 +495,7 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
         rolesChanged,
         correlationId,
         changedAt: changedAtDate,
-        checks,
+        facts,
       });
       // Only a real level change by someone else is told; Roles alone tell no one.
       if (
@@ -542,23 +548,35 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
       if (locked.kind !== 'authorized') return locked;
       const { target } = locked;
       const leftAt = now();
-      await this.guardUpcomingAssignments({
+      await this.guardChange({
         churchId,
-        target,
-        scope: { kind: 'membership' },
+        volunteerId: target.volunteerId,
+        ministryId: target.ministryId,
+        loss: { kind: 'membership' },
         at: leftAt,
         tx,
       });
 
       const correlationId = crypto.randomUUID();
-      const leftAtDate = toDate({ instant: leftAt });
-      await this.membershipRepository.endMembership({
+      const ended = {
         churchId,
-        actorId,
         target,
-        correlationId,
-        changedAt: leftAtDate,
+        changedAt: toDate({ instant: leftAt }),
         tx,
+      };
+      await this.membershipRepository.endMembership(ended);
+      const { audit } = await this.applyChange({
+        churchId,
+        membership: target,
+        change: { kind: 'ended', reason: 'left' },
+        at: leftAt,
+        tx,
+      });
+      await this.membershipRepository.saveEnd({
+        ...ended,
+        actorId,
+        correlationId,
+        facts: audit,
       });
       // Leaving on your own tells nobody; anyone else is told at once, with no undo.
       if (target.subjectUserId !== actorId) {
@@ -585,42 +603,57 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
     });
   }
 
-  /**
-   * Opens, reopens or withdraws the changed membership's checks to match its
-   * Roles. An opened or reopened check is told to that person alone; one that
-   * only grew or was withdrawn tells nobody.
-   */
-  private async settleChecks({
+  /** The changed Roles, already saved, through every answer. */
+  private applyRolesChange({
     churchId,
     target,
+    at,
     tx,
-  }: SettleMembershipChecksInput): Promise<MembershipCheckChanges> {
-    const { schedules } = await this.availabilityOpener.open({
+  }: ApplyRolesChangeInput): Promise<MembershipChangeFacts> {
+    return this.applyChange({
       churchId,
-      ministryId: target.ministryId,
-      ministryMembershipIds: [target.membershipId],
-      path: 'settle',
-      // Losing a Role reaches every unended Cycle, as leaving does.
-      withdrawOnPublished: true,
+      membership: target,
+      change: { kind: 'rolesChanged' },
+      at,
       tx,
     });
-    const checks: MembershipCheckChanges = {
-      withdrawnCheckIds: [],
-      reopenedCheckIds: [],
-    };
-    for (const { cycleId, created, reopened, withdrawn } of schedules) {
-      checks.withdrawnCheckIds.push(...withdrawn.map(({ checkId }) => checkId));
-      checks.reopenedCheckIds.push(...reopened.map(({ checkId }) => checkId));
-      for (const { checkId } of [...created, ...reopened]) {
-        await this.notifications.enqueue({
-          tx,
-          kind: 'availability_opened',
-          to: [{ userId: target.subjectUserId, churchId }],
-          data: { cycleId, ministryId: target.ministryId, checkId },
-        });
-      }
+  }
+
+  private async lockChanges(input: LockMembershipChangeInput): Promise<void> {
+    for (const answer of this.membershipChanges) await answer.lock(input);
+  }
+
+  /** The first answer's refusal stops the change. */
+  private async guardChange(input: GuardMembershipChangeInput): Promise<void> {
+    for (const answer of this.membershipChanges) {
+      const refusal = await answer.guard(input);
+      if (refusal) throw refusal;
     }
-    return checks;
+  }
+
+  /** Every answer's facts, merged unread. */
+  private async applyChange(
+    input: ApplyMembershipChangeInput,
+  ): Promise<MembershipChangeFacts> {
+    let facts: MembershipChangeFacts = { audit: {}, notice: {} };
+    for (const answer of this.membershipChanges) {
+      const { audit, notice } = await answer.apply(input);
+      facts = {
+        audit: { ...facts.audit, ...audit },
+        notice: { ...facts.notice, ...notice },
+      };
+    }
+    return facts;
+  }
+
+  private async undoStart(
+    input: UndoMembershipStartInput,
+  ): Promise<MembershipAuditFacts> {
+    let facts: MembershipAuditFacts = {};
+    for (const answer of this.membershipChanges) {
+      facts = { ...facts, ...(await answer.undo(input)) };
+    }
+    return facts;
   }
 
   /** Only active Roles of the target's Ministry are grantable; the share lock waits out a concurrent archive. */
@@ -656,19 +689,13 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
   }: LockAndAuthorizeInput): Promise<LockAndAuthorizeResult> {
     await this.churchAccessRepository.lockChurch({ churchId, tx });
     if (operation === 'editRoles' || operation === 'changeLevel') {
-      // The opener's Schedule locks come before the membership's (class comment).
+      // The answers' Schedule locks come before the membership's (class comment).
       const ministryId = await this.membershipRepository.findMinistryId({
         churchId,
         membershipId,
         tx,
       });
-      if (ministryId) {
-        await this.availabilityOpener.lockMinistrySchedules({
-          churchId,
-          ministryId,
-          tx,
-        });
-      }
+      if (ministryId) await this.lockChanges({ churchId, ministryId, tx });
     }
     const target = await this.membershipRepository.lockTarget({
       churchId,
@@ -705,27 +732,5 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
     return decision.reason === 'INSUFFICIENT_ACCESS_LEVEL'
       ? { kind: 'forbidden' }
       : { kind: 'not-found' };
-  }
-
-  /** The shared guard: no removed Role, or ended membership, may still be needed by an upcoming Assignment. */
-  private async guardUpcomingAssignments({
-    churchId,
-    target,
-    scope,
-    at,
-    tx,
-  }: GuardUpcomingAssignmentsInput): Promise<void> {
-    const assignments =
-      await this.membershipRepository.listUpcomingMembershipAssignments({
-        churchId,
-        volunteerId: target.volunteerId,
-        ministryId: target.ministryId,
-        scope,
-        at,
-        tx,
-      });
-    if (assignments.length > 0) {
-      throw new UpcomingAssignmentsError({ assignments });
-    }
   }
 }

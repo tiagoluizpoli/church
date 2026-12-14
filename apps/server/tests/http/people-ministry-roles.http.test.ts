@@ -90,6 +90,7 @@ import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availabilit
 import { createChurchNotificationsSpy } from '@/tests/test-support/church-notifications-spy';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { buildDrizzleMembershipChanges } from '@/tests/test-support/membership-changes';
 import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
@@ -144,7 +145,7 @@ beforeAll(async () => {
       churchAccessRepository,
       membershipRepository: new DrizzleMinistryMembershipRepository({ db }),
       roleRepository: new DrizzleRoleRepository({ db }),
-      availabilityOpener: buildDrizzleAvailabilityOpener({ db }),
+      membershipChanges: buildDrizzleMembershipChanges({ db, notifications }),
       notifications,
       undoWindows: new UndoWindows({
         outboxRepository: new DrizzleOutboxRepository({ db }),

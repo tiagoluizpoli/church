@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import type { Notification } from '../../entities/notification';
 import type {
   NotificationPayload,
   NotificationRequestKind,
@@ -70,6 +71,23 @@ export interface NotificationKindHandler<
   inbox?(
     input: NotificationTemplateInput<TFacts, TRecipient>,
   ): NotificationPayload;
+  /**
+   * The kind's stored notices on a loaded inbox page as they read now, one
+   * per notice in the same order; absent, they read as stored.
+   */
+  rewordInbox?(input: RewordInboxInput<TRecipient>): Promise<Notification[]>;
+}
+
+export interface RewordInboxInput<TRecipient> {
+  /** Whose inbox the page was listed from. */
+  owner: TRecipient;
+  /** The page's notices, all of the hook's kind or of every kind. */
+  notices: Notification[];
+}
+
+/** A loaded inbox page as it reads now: each kind's notices reworded by its own hook. */
+export interface IInboxPageRewording<TRecipient> {
+  rewordInboxPage(input: RewordInboxInput<TRecipient>): Promise<Notification[]>;
 }
 
 /** A direct email message whose subject still allows sending. */
@@ -105,7 +123,8 @@ export interface NotificationKindRegistryInput<TRecipient, TMessage> {
 }
 
 /** Every registered kind; a kind looked up but never registered is `undefined`. */
-export interface INotificationKindRegistry<TRecipient, TMessage> {
+export interface INotificationKindRegistry<TRecipient, TMessage>
+  extends IInboxPageRewording<TRecipient> {
   notificationKind(
     input: KindLookupInput,
   ): NotificationKindHandler<TRecipient> | undefined;

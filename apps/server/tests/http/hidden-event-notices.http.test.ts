@@ -50,6 +50,7 @@ import {
 } from '@/tests/test-support/cancellation-fixture';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { schedulingInboxPage } from '@/tests/test-support/inbox-page-rewording';
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
@@ -97,6 +98,7 @@ beforeAll(async () => {
     sessionGateway: testSessionGateway(),
     notificationManager: new DbNotificationManager({
       notificationRepository,
+      notificationKinds: schedulingInboxPage({ db }),
       defaultPageSize: appConfig.notifications.pageSize,
     }),
     activeChurchResolver: activeChurchResolver as never,

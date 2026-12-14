@@ -4,7 +4,9 @@ import type {
   KindLookupInput,
   NotificationKindHandler,
   NotificationKindRegistryInput,
+  RewordInboxInput,
 } from '../domain/contracts/application/notification-kind-registry';
+import type { Notification } from '../domain/entities/notification';
 
 /** Every kind the Modules registered, each once; a second handler for a kind fails at startup. */
 export class NotificationKindRegistry<TRecipient, TMessage>
@@ -53,5 +55,25 @@ export class NotificationKindRegistry<TRecipient, TMessage>
     kind,
   }: KindLookupInput): EmailMessageHandler<TMessage> | undefined {
     return this.byEmailMessageKind.get(kind);
+  }
+
+  async rewordInboxPage({
+    owner,
+    notices,
+  }: RewordInboxInput<TRecipient>): Promise<Notification[]> {
+    const reworded = new Map<Notification, Notification>();
+    await Promise.all(
+      [...this.byNotificationKind.values()].map(async (handler) => {
+        const own = notices.filter(
+          (notice) => notice.payload.kind === handler.kind,
+        );
+        if (!handler.rewordInbox || own.length === 0) return;
+        const worded = await handler.rewordInbox({ owner, notices: own });
+        own.forEach((notice, index) => {
+          reworded.set(notice, worded[index] ?? notice);
+        });
+      }),
+    );
+    return notices.map((notice) => reworded.get(notice) ?? notice);
   }
 }

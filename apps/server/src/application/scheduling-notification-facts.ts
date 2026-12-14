@@ -6,17 +6,23 @@ import type {
   ResolveAvailabilityInput,
   ResolveCycleReadyToPrepareInput,
   SchedulingNotificationFactsDependencies,
+  WordedForHiddenChoiceInput,
 } from '../domain/contracts/application/scheduling-notification-facts';
 import type { AvailabilityCheckRepository } from '../domain/contracts/infrastructure/availability-check.repository';
 import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
 import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.repository';
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { PlanningEventRepository } from '../domain/contracts/infrastructure/planning-event.repository';
+import type { Notification } from '../domain/entities/notification';
 import type {
   AvailabilityDeliveryFacts,
   CycleReadyToPrepareDeliveryFacts,
   ResolvedDeliveryFacts,
 } from '../domain/notification-kinds';
+import {
+  noticeScope,
+  wordedForHiddenChoice,
+} from '../domain/services/notifications/hidden-notice';
 import { webLink } from '../domain/services/notifications/web-link';
 
 /**
@@ -112,6 +118,31 @@ export class SchedulingNotificationFacts
       if (error instanceof NotFoundError) return null;
       throw error;
     }
+  }
+
+  /**
+   * Every reader of stored notices comes through the inbox page, so a hidden
+   * Event's title is dropped there, from the choice as it stands now.
+   */
+  async wordedForHiddenChoice({
+    churchId,
+    notices,
+  }: WordedForHiddenChoiceInput): Promise<Notification[]> {
+    const scopes = notices.flatMap((notification) => {
+      const scope = noticeScope({ notification });
+      return scope ? [scope] : [];
+    });
+    if (scopes.length === 0) return notices;
+    const hidden = await this.eventRepository.listHiddenScopes({
+      churchId,
+      eventIds: scopes.map(({ eventId }) => eventId),
+      eventTimeBlockIds: scopes.flatMap(({ eventTimeBlockId }) =>
+        eventTimeBlockId ? [eventTimeBlockId] : [],
+      ),
+    });
+    return notices.map((notification) =>
+      wordedForHiddenChoice({ notification, hidden }),
+    );
   }
 
   /**

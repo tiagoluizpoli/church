@@ -1,10 +1,4 @@
-import {
-  church,
-  event,
-  eventTimeBlock,
-  ministry,
-  notification,
-} from '@church/db';
+import { church, ministry, notification } from '@church/db';
 import { nowAsDate } from '@lunalabs/time';
 import {
   and,
@@ -30,7 +24,6 @@ import type {
   NotificationRepository,
 } from '../../domain/contracts/infrastructure/notification.repository';
 import type {
-  Notification,
   NotificationOwner,
   NotificationPage,
 } from '../../domain/entities/notification';
@@ -39,16 +32,11 @@ import {
   encodeNotificationCursor,
 } from '../../domain/notification-cursor';
 import { notificationKindsIn } from '../../domain/notification-kinds';
-import {
-  noticeScope,
-  wordedForHiddenChoice,
-} from '../../domain/services/notifications/hidden-notice';
 import { mapNotification } from '../mappers/notification.mapper';
 import type { AnyDrizzleDb } from './drizzle-db.types';
 import type {
   ChurchMidnightInput,
   DrizzleNotificationRepositoryInput,
-  WithHiddenChoiceInput,
 } from './drizzle-notification.repository.types';
 import { getClient } from './helpers';
 
@@ -159,7 +147,7 @@ export class DrizzleNotificationRepository implements NotificationRepository {
     const items = pageRows.map((row) => mapNotification(row));
     const last = pageRows.at(-1);
     return {
-      items: await this.withHiddenChoice({ churchId, items, tx }),
+      items,
       nextCursor:
         rows.length > limit && last
           ? encodeNotificationCursor({
@@ -196,58 +184,6 @@ export class DrizzleNotificationRepository implements NotificationRepository {
         ),
       )
       .orderBy(asc(ministry.name), asc(ministry.id));
-  }
-
-  /**
-   * Every reader of stored notices comes through `list`, so a hidden Event's
-   * title is dropped here, from the choice as it stands now.
-   */
-  private async withHiddenChoice({
-    churchId,
-    items,
-    tx,
-  }: WithHiddenChoiceInput): Promise<Notification[]> {
-    const scopes = items.flatMap((item) => {
-      const scope = noticeScope({ notification: item });
-      return scope ? [scope] : [];
-    });
-    if (scopes.length === 0) return items;
-    const client = getClient({ db: this.db, tx });
-    const eventIds = scopes.map(({ eventId }) => eventId);
-    const blockIds = scopes.flatMap(({ eventTimeBlockId }) =>
-      eventTimeBlockId ? [eventTimeBlockId] : [],
-    );
-    const [events, blocks] = await Promise.all([
-      // list-order: hidden event ids, checked by membership; order unused
-      client
-        .select({ id: event.id })
-        .from(event)
-        .where(
-          and(
-            eq(event.churchId, churchId),
-            eq(event.isHidden, true),
-            inArray(event.id, eventIds),
-          ),
-        ),
-      // list-order: hidden block ids, checked by membership; order unused
-      client
-        .select({ id: eventTimeBlock.id })
-        .from(eventTimeBlock)
-        .where(
-          and(
-            eq(eventTimeBlock.churchId, churchId),
-            eq(eventTimeBlock.isHidden, true),
-            inArray(eventTimeBlock.id, blockIds),
-          ),
-        ),
-    ]);
-    const hidden = {
-      eventIds: events.map(({ id }) => id),
-      eventTimeBlockIds: blocks.map(({ id }) => id),
-    };
-    return items.map((item) =>
-      wordedForHiddenChoice({ notification: item, hidden }),
-    );
   }
 
   async countUnread({

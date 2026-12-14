@@ -41,6 +41,7 @@ import {
 } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { schedulingInboxPage } from '@/tests/test-support/inbox-page-rewording';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -66,6 +67,7 @@ beforeAll(async () => {
     sessionGateway: testSessionGateway(),
     notificationManager: new DbNotificationManager({
       notificationRepository: new DrizzleNotificationRepository({ db }),
+      notificationKinds: schedulingInboxPage({ db }),
       defaultPageSize: PAGE_SIZE,
     }),
     activeChurchResolver: new DbActiveChurchResolver({

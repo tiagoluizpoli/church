@@ -28,6 +28,7 @@ import { ShiftRequirement } from '@/domain/entities/shift-requirement';
 import { UnavailableShift } from '@/domain/entities/unavailable-shift';
 import { buildAssignmentLifecycle } from '@/tests/test-support/assignment-lifecycle';
 import { createChurchNotificationsSpy } from '@/tests/test-support/church-notifications-spy';
+import { passThroughInboxPage } from '@/tests/test-support/inbox-page-rewording';
 import { buildParticipationModules } from '@/tests/test-support/participation-modules';
 import {
   createAssignmentAuditRepositoryFake,
@@ -246,6 +247,7 @@ function createHarness() {
     unitOfWork,
     config: appConfig,
     notificationRepo,
+    notificationKinds: passThroughInboxPage,
     cycleRepo: cycleRepository,
     eventRepo,
     ministryRepo,
@@ -269,6 +271,7 @@ function createHarness() {
     cycleRepository,
     assignment,
     notificationRepo,
+    notificationKinds: passThroughInboxPage,
     shift,
     tx,
   };

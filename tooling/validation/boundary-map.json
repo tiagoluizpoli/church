@@ -344,6 +344,7 @@
     "apps/server/src/domain/contracts/infrastructure/ministry-members.repository.ts": "core",
     "apps/server/src/domain/contracts/infrastructure/ministry-membership.repository.ts": "core",
     "apps/server/src/domain/contracts/infrastructure/ministry-participation.repository.ts": "core",
+    "apps/server/src/domain/contracts/infrastructure/ministry-review-answer.ts": "core",
     "apps/server/src/domain/contracts/infrastructure/ministry.repository.ts": "core",
     "apps/server/src/domain/contracts/infrastructure/people-list.repository.ts": "core",
     "apps/server/src/domain/contracts/infrastructure/planning-event.repository.ts": "core",

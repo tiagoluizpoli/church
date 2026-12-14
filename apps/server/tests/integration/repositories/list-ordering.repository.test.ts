@@ -29,6 +29,7 @@ import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/dr
 import { DrizzleShiftRepository } from '@/infrastructure/repositories/drizzle-shift.repository';
 import { DrizzleUsualSetupRepository } from '@/infrastructure/repositories/drizzle-usual-setup.repository';
 import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
+import { SchedulingMinistryReview } from '@/infrastructure/repositories/ministry-needs-review.sql';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import {
   buildMinistry,
@@ -835,7 +836,10 @@ describe('repository list ordering', () => {
           headcounts: [],
         });
       }
-      const repo = new DrizzleMinistryRepository({ db });
+      const repo = new DrizzleMinistryRepository({
+        db,
+        reviewAnswers: [new SchedulingMinistryReview({ db })],
+      });
       const ids = await repo.listNeedingReviewIds({
         churchId: base.churchId,
         ministryIds: [2, 3, 1].map((n) => MinistryId.from(uuid(n))),

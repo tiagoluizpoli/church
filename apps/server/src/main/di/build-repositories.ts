@@ -39,6 +39,7 @@ import {
   DrizzleUsualSetupRepository,
   DrizzleVolunteerRepository,
   DrizzleVolunteerTransferRepository,
+  SchedulingMinistryReview,
 } from '../../infrastructure/repositories';
 import type {
   BuildRepositoriesInput,
@@ -103,7 +104,10 @@ export function buildRepositories({
     new DrizzlePublicEventRepository({ db: database });
   const ministryRepository =
     overrides.ministryRepository ??
-    new DrizzleMinistryRepository({ db: database });
+    new DrizzleMinistryRepository({
+      db: database,
+      reviewAnswers: [new SchedulingMinistryReview({ db: database })],
+    });
   const invitationVerificationCodeRepository =
     overrides.invitationVerificationCodeRepository ??
     new DrizzleInvitationVerificationCodeRepository({ db: database, config });

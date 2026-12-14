@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { ChurchId, MinistryId } from '@/domain/branded-ids';
 import { usualSetupNeedsReview } from '@/domain/services/scheduling/usual-setup-planner';
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
+import { SchedulingMinistryReview } from '@/infrastructure/repositories/ministry-needs-review.sql';
 import { buildChurch } from '@/seeds/builders/church';
 import { buildEventTemplate } from '@/seeds/builders/planning';
 import {
@@ -49,7 +50,10 @@ const SPAN_PAIRS = SINGLE_SPANS.flatMap((first, index) =>
 );
 const SPLITS = [...SINGLE_SPANS, ...SPAN_PAIRS];
 
-const repository = new DrizzleMinistryRepository({ db });
+const repository = new DrizzleMinistryRepository({
+  db,
+  reviewAnswers: [new SchedulingMinistryReview({ db })],
+});
 
 beforeEach(async () => {
   await resetSchedulingPhase3Db();

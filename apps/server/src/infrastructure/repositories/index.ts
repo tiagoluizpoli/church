@@ -41,3 +41,4 @@ export { DrizzleUsualSetupRepository } from './drizzle-usual-setup.repository';
 export { DrizzleVolunteerRepository } from './drizzle-volunteer.repository';
 export { DrizzleVolunteerTransferRepository } from './drizzle-volunteer-transfer.repository';
 export { getClient, withChurchIsolation } from './helpers';
+export { SchedulingMinistryReview } from './ministry-needs-review.sql';

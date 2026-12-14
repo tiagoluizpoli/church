@@ -21,10 +21,11 @@ import {
   inArray,
   isNull,
   notExists,
+  or,
   type SQL,
   sql,
 } from 'drizzle-orm';
-import type { CycleId, MinistryId } from '../../domain/branded-ids';
+import type { ChurchId, CycleId, MinistryId } from '../../domain/branded-ids';
 import type {
   ArchiveMinistryRecordInput,
   CreateMinistryRecordInput,
@@ -42,6 +43,7 @@ import type {
   RenameMinistryRecordInput,
   UpdateMinistryDefaultDirectionInput,
 } from '../../domain/contracts/infrastructure/ministry.repository';
+import type { MinistryReviewAnswer } from '../../domain/contracts/infrastructure/ministry-review-answer';
 import type {
   Ministry,
   MinistryListCounts,
@@ -65,7 +67,6 @@ import {
   withChurchIsolation,
 } from './helpers';
 import { liveEventTimeBlock } from './live-event-time-block';
-import { ministryNeedsReview } from './ministry-needs-review.sql';
 import { isUniqueViolation } from './unique-violation';
 
 const ACTIVE_NAME_CONSTRAINT = 'ministry_church_active_name_idx';
@@ -91,11 +92,21 @@ async function refuseNameInUse<T>({
 }
 
 export class DrizzleMinistryRepository implements MinistryRepository {
-  constructor({ db }: DrizzleMinistryRepositoryInput) {
+  constructor({ db, reviewAnswers = [] }: DrizzleMinistryRepositoryInput) {
     this.db = db;
+    this.reviewAnswers = reviewAnswers;
   }
 
   private readonly db: AnyDrizzleDb;
+  private readonly reviewAnswers: MinistryReviewAnswer[];
+
+  /** Whether any Module's answer flags the outer query's `ministry` row. */
+  private needsReview(churchId: ChurchId): SQL {
+    const conditions = this.reviewAnswers.map(
+      (answer) => answer.needsReview({ churchId }) as unknown as SQL,
+    );
+    return or(...conditions) ?? sql`false`;
+  }
 
   async getById({ churchId, id, tx }: GetMinistryByIdInput): Promise<Ministry> {
     if (!isValidUuid(id)) {
@@ -176,7 +187,7 @@ export class DrizzleMinistryRepository implements MinistryRepository {
       isNull(ministry.deletedAt),
       ids ? inArray(ministry.id, ids) : undefined,
     );
-    const needsReview = ministryNeedsReview({ client, churchId });
+    const needsReview = this.needsReview(churchId);
     const withoutSectors = notExists(
       client
         .select({ id: sector.id })
@@ -240,7 +251,7 @@ export class DrizzleMinistryRepository implements MinistryRepository {
         and(
           withChurchIsolation({ table: ministry, churchId }),
           inArray(ministry.id, ministryIds),
-          ministryNeedsReview({ client, churchId }),
+          this.needsReview(churchId),
         ),
       )
       .orderBy(asc(ministry.id));

@@ -303,8 +303,7 @@
       "@church/db#event",
       "@church/db#eventTimeBlock",
       "@church/db#ministryParticipation",
-      "@church/db#participationEventTimeBlockInclusion",
-      "apps/server/src/infrastructure/repositories/ministry-needs-review.sql.ts"
+      "@church/db#participationEventTimeBlockInclusion"
     ],
     "apps/server/src/infrastructure/repositories/drizzle-planning-event.repository.ts": [
       "@church/db#assignment",

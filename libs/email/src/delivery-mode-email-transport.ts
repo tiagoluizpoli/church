@@ -1,17 +1,18 @@
 import type {
-  DeliverEmailInput,
-  DeliveryModeEmailSenderInput,
+  DeliveryModeEmailTransportInput,
   DestinationFailure,
   DestinationsForInput,
+} from './delivery-mode-email-transport.types';
+import { EmailSendError } from './email-send-error';
+import type {
+  DeliverableEmail,
+  DeliverEmailInput,
   EmailDestination,
-  EmailSender,
-  PreparedEmail,
-  PrepareEmailInput,
-  SendEmailInput,
+  EmailRouting,
+  EmailTransport,
   SendEmailResult,
-} from '../../domain/contracts/infrastructure/email-sender';
-import type { RuntimeConfigurationRepository } from '../../domain/contracts/infrastructure/runtime-configuration.repository';
-import { EmailSendError } from '../../domain/errors/email-send-error';
+} from './email-transport';
+import type { RuntimeConfigurationRepository } from './runtime-configuration.repository';
 
 const DESTINATIONS_BY_MODE: Record<string, EmailDestination[]> = {
   mailpit: ['mailpit'],
@@ -27,47 +28,41 @@ const SAFE_DESTINATIONS: EmailDestination[] = ['mailpit'];
  * mistyped value never reaches real recipients. Each destination confirms on
  * its own; a retry sends only to those that have not.
  */
-export class DeliveryModeEmailSender implements EmailSender {
-  private readonly senders: Record<EmailDestination, EmailSender>;
+export class DeliveryModeEmailTransport<
+  TEmail extends DeliverableEmail = DeliverableEmail,
+> implements EmailTransport<TEmail>
+{
+  private readonly transports: Record<EmailDestination, EmailTransport<TEmail>>;
   private readonly runtimeConfiguration: RuntimeConfigurationRepository;
 
   constructor({
     mailpit,
     resend,
     runtimeConfiguration,
-  }: DeliveryModeEmailSenderInput) {
-    this.senders = { mailpit, resend };
+  }: DeliveryModeEmailTransportInput<TEmail>) {
+    this.transports = { mailpit, resend };
     this.runtimeConfiguration = runtimeConfiguration;
-  }
-
-  /** Resend's verified sender address; Mailpit accepts any. */
-  prepare(input: PrepareEmailInput): PreparedEmail {
-    return this.senders.resend.prepare(input);
-  }
-
-  /** A direct email reads the mode now; a database failure rejects. */
-  async send({ payload, locale }: SendEmailInput): Promise<SendEmailResult> {
-    const frozenMode = await this.runtimeConfiguration.findEmailDeliveryMode();
-    const email = this.prepare({ payload, locale });
-    return this.deliver({
-      email,
-      routing: { frozenMode, confirmed: [], confirm: async () => {} },
-    });
   }
 
   async deliver({
     email,
     idempotencyKey,
     routing,
-  }: DeliverEmailInput): Promise<SendEmailResult> {
-    const destinations = destinationsFor({ frozenMode: routing?.frozenMode });
-    const confirmed = routing?.confirmed ?? [];
+  }: DeliverEmailInput<TEmail>): Promise<SendEmailResult> {
+    // A direct email has no stored routing: it is created now, so it reads
+    // the mode now; a database failure rejects.
+    const route: EmailRouting = routing ?? {
+      frozenMode: await this.runtimeConfiguration.findEmailDeliveryMode(),
+      confirmed: [],
+      confirm: async () => {},
+    };
+    const destinations = destinationsFor({ frozenMode: route.frozenMode });
     const failures: DestinationFailure[] = [];
     let providerMessageId: string | undefined;
     for (const destination of destinations) {
-      if (confirmed.includes(destination)) continue;
+      if (route.confirmed.includes(destination)) continue;
       try {
-        const result = await this.senders[destination].deliver({
+        const result = await this.transports[destination].deliver({
           email,
           idempotencyKey,
         });
@@ -77,7 +72,7 @@ export class DeliveryModeEmailSender implements EmailSender {
         failures.push({ destination, error });
         continue;
       }
-      await routing?.confirm({ destination });
+      await route.confirm({ destination });
     }
     if (failures.length > 0) {
       throw new EmailSendError({

@@ -69,6 +69,7 @@ describe('classifyChanges', () => {
     expect(plan.workspaceNames).toEqual([
       '@church/server',
       '@lunalabs/building-blocks',
+      '@lunalabs/email',
     ]);
     expect(plan.testLayers).toEqual(['test:unit', 'test:integration']);
   });

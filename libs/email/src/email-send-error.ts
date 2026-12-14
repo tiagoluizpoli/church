@@ -1,12 +1,8 @@
 import { DomainError } from '@lunalabs/building-blocks';
-
-export interface EmailSendErrorInput {
-  message: string;
-  retryable: boolean;
-}
+import type { EmailSendErrorInput } from './email-send-error.types';
 
 /**
- * Thrown by an `EmailSender` adapter. `retryable` distinguishes a transient
+ * Thrown by an `EmailTransport`. `retryable` distinguishes a transient
  * failure (worth a backoff retry) from a terminal one (hard bounce, invalid
  * recipient, bad request) that must not be retried.
  */

@@ -1,5 +1,6 @@
 // biome-ignore-all lint/style/useNamingConvention: Sentry event fields are snake_case on the wire
 import { appConfig } from '@church/app-config';
+import { EmailSendError } from '@lunalabs/email';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DbOutboxDrainer } from '@/application/db-outbox-drainer';
 import type {
@@ -9,7 +10,6 @@ import type {
   UserId,
 } from '@/domain/branded-ids';
 import type { Tracing } from '@/domain/contracts/infrastructure/tracing';
-import { EmailSendError } from '@/domain/errors/email-send-error';
 import { SentryErrorReporter } from '@/infrastructure/services/sentry-error-reporter';
 import {
   type CapturedReports,

@@ -3,10 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   ChainedInvitationEmail,
   ChurchBootstrapInvitationEmail,
-  EmailPayload,
   TransferLeaderlessMinistryEmail,
   TransferMinistryDigestEmail,
 } from '@/domain/contracts/infrastructure/email-sender';
+import { PreparingEmailSender } from '@/infrastructure/services/preparing-email-sender';
+import { TemplateEmailPreparer } from '@/infrastructure/services/template-email-preparer';
 
 const sendMock = vi.fn();
 
@@ -19,9 +20,7 @@ vi.mock('resend', () => ({
   ),
 }));
 
-const { ResendEmailSender } = await import(
-  '@/infrastructure/services/resend-email-sender'
-);
+const { ResendEmailTransport } = await import('@lunalabs/email');
 
 function buildChainedPayload(): ChainedInvitationEmail {
   return {
@@ -90,41 +89,20 @@ function buildLeaderlessPayload(): TransferLeaderlessMinistryEmail {
   };
 }
 
-describe('ResendEmailSender', () => {
+describe('PreparingEmailSender over Resend', () => {
   beforeEach(() => {
     sendMock.mockReset();
   });
 
   function makeSender() {
-    return new ResendEmailSender({
-      apiKey: 'test-key',
-      from: 'Church <hi@church.test>',
-      appName: 'Church',
+    return new PreparingEmailSender({
+      preparer: new TemplateEmailPreparer({
+        from: 'Church <hi@church.test>',
+        appName: 'Church',
+      }),
+      transport: new ResendEmailTransport({ apiKey: 'test-key' }),
     });
   }
-
-  it('refuses to construct without an API key', () => {
-    expect(
-      () =>
-        new ResendEmailSender({
-          apiKey: '',
-          from: 'Church <hi@church.test>',
-          appName: 'Church',
-        }),
-    ).toThrow(/RESEND_API_KEY/);
-  });
-
-  it('maps a rejected send (network/connection error) to a retryable EmailSendError', async () => {
-    sendMock.mockRejectedValue(new Error('fetch failed'));
-    const sender = makeSender();
-
-    await expect(
-      sender.send({ payload: buildChainedPayload(), locale: 'en' }),
-    ).rejects.toMatchObject({
-      message: 'fetch failed',
-      retryable: true,
-    });
-  });
 
   it('sends the composed email through the Resend client', async () => {
     sendMock.mockResolvedValue({ data: { id: 'email-1' }, error: null });
@@ -216,22 +194,6 @@ describe('ResendEmailSender', () => {
     );
   });
 
-  it('delivers a prepared email unchanged, passing the stable idempotency key', async () => {
-    sendMock.mockResolvedValue({ data: { id: 'email-5' }, error: null });
-    const sender = makeSender();
-    const email = sender.prepare({ payload: buildChainedPayload() });
-
-    const result = await sender.deliver({
-      email,
-      idempotencyKey: 'outbox-message/row-1',
-    });
-
-    expect(sendMock).toHaveBeenCalledWith(email.request, {
-      idempotencyKey: 'outbox-message/row-1',
-    });
-    expect(result).toEqual({ providerMessageId: 'email-5' });
-  });
-
   it('sends a layout email with its plain text and Church sender exactly as prepared', async () => {
     sendMock.mockResolvedValue({ data: { id: 'email-6' }, error: null });
     const sender = makeSender();
@@ -256,49 +218,6 @@ describe('ResendEmailSender', () => {
     });
     expect(sendMock).toHaveBeenCalledWith(email.request, {
       idempotencyKey: 'outbox-message/row-2',
-    });
-  });
-
-  it.each([
-    ['invalid_idempotent_request', false],
-    ['concurrent_idempotent_requests', true],
-  ])('maps a 409 %s to retryable=%s', async (name, retryable) => {
-    sendMock.mockResolvedValue({
-      data: null,
-      error: { message: 'idempotency conflict', name, statusCode: 409 },
-    });
-    const sender = makeSender();
-
-    await expect(
-      sender.deliver({
-        email: sender.prepare({ payload: buildChainedPayload() }),
-        idempotencyKey: 'outbox-message/row-1',
-      }),
-    ).rejects.toMatchObject({ retryable });
-  });
-
-  it.each([
-    [400, false],
-    [401, false],
-    [403, false],
-    [422, false],
-    [429, true],
-    [500, true],
-  ])('maps a %i response to retryable=%s', async (statusCode, retryable) => {
-    sendMock.mockResolvedValue({
-      data: null,
-      error: { message: 'send failed', name: 'error', statusCode },
-    });
-    const sender = makeSender();
-
-    await expect(
-      sender.send({
-        payload: buildChainedPayload() as EmailPayload,
-        locale: 'en',
-      }),
-    ).rejects.toMatchObject({
-      message: 'send failed',
-      retryable,
     });
   });
 });

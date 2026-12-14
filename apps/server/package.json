@@ -31,6 +31,7 @@
     "@church/domain-rules": "workspace:*",
     "@church/auth": "workspace:*",
     "@lunalabs/building-blocks": "workspace:*",
+    "@lunalabs/email": "workspace:*",
     "@church/db": "workspace:*",
     "@church/env": "workspace:*",
     "@church/i18n": "workspace:*",
@@ -66,10 +67,7 @@
   "devDependencies": {
     "@church/config": "workspace:*",
     "@types/bun": "catalog:",
-    "@types/nodemailer": "^8.0.2",
-    "@types/smtp-server": "^3.5.13",
     "@vitest/coverage-v8": "^5.0.4",
-    "smtp-server": "^3.21.4",
     "tsdown": "^0.23.0",
     "typescript": "^5",
     "vitest": "catalog:"

@@ -1,6 +1,6 @@
 import { runtimeConfiguration } from '@church/db';
+import type { RuntimeConfigurationRepository } from '@lunalabs/email';
 import { eq, sql } from 'drizzle-orm';
-import type { RuntimeConfigurationRepository } from '../../domain/contracts/infrastructure/runtime-configuration.repository';
 import type { AnyDrizzleDb } from './drizzle-db.types';
 import type { DrizzleRuntimeConfigurationRepositoryInput } from './drizzle-runtime-configuration.repository.types';
 

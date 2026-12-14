@@ -1,7 +1,11 @@
+import {
+  DeliveryModeEmailTransport,
+  ResendEmailTransport,
+  SmtpEmailTransport,
+} from '@lunalabs/email';
 import { CaptureEmailSender } from '../../infrastructure/services/capture-email-sender';
-import { DeliveryModeEmailSender } from '../../infrastructure/services/delivery-mode-email-sender';
-import { ResendEmailSender } from '../../infrastructure/services/resend-email-sender';
-import { SmtpEmailSender } from '../../infrastructure/services/smtp-email-sender';
+import { PreparingEmailSender } from '../../infrastructure/services/preparing-email-sender';
+import { TemplateEmailPreparer } from '../../infrastructure/services/template-email-preparer';
 import type {
   EmailSenderConfig,
   EmailSenders,
@@ -36,23 +40,25 @@ export function createEmailSenders(config: EmailSenderConfig): EmailSenders {
   if (choice !== 'resend' && Boolean(smtp.user) !== Boolean(smtp.password)) {
     throw new Error('SMTP_USER and SMTP_PASSWORD must be set together.');
   }
-  const resendSender = () =>
-    new ResendEmailSender({
-      apiKey: resend.apiKey ?? '',
-      from: resend.from,
-      appName,
-      platform,
-    });
-  const smtpSender = () => new SmtpEmailSender({ ...smtp, appName, platform });
-  const serverEmailSender =
+  const resendTransport = () =>
+    new ResendEmailTransport({ apiKey: resend.apiKey ?? '' });
+  const { from: smtpFrom, ...smtpTransportOptions } = smtp;
+  const smtpTransport = () => new SmtpEmailTransport(smtpTransportOptions);
+  // Delivery mode prepares with Resend's verified sender; Mailpit accepts any.
+  const from = choice === 'smtp' ? smtpFrom : resend.from;
+  const transport =
     choice === 'resend'
-      ? resendSender()
+      ? resendTransport()
       : choice === 'smtp'
-        ? smtpSender()
-        : new DeliveryModeEmailSender({
-            mailpit: smtpSender(),
-            resend: resendSender(),
+        ? smtpTransport()
+        : new DeliveryModeEmailTransport({
+            mailpit: smtpTransport(),
+            resend: resendTransport(),
             runtimeConfiguration: config.runtimeConfiguration,
           });
+  const serverEmailSender = new PreparingEmailSender({
+    preparer: new TemplateEmailPreparer({ from, appName, platform }),
+    transport,
+  });
   return { serverEmailSender, captureEmailSender: undefined };
 }

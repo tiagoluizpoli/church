@@ -1,7 +1,7 @@
-import type { EmailSender } from '../../domain/contracts/infrastructure/email-sender';
+import type { RuntimeConfigurationRepository } from '@lunalabs/email';
 import type { PlatformBranding } from '../../domain/contracts/infrastructure/email-templates';
-import type { RuntimeConfigurationRepository } from '../../domain/contracts/infrastructure/runtime-configuration.repository';
 import type { CaptureEmailSender } from '../../infrastructure/services/capture-email-sender';
+import type { PreparingEmailSender } from '../../infrastructure/services/preparing-email-sender';
 
 export type DevEmailSender = 'smtp' | 'resend' | 'capture';
 
@@ -33,7 +33,7 @@ export interface EmailSenderConfig {
 }
 
 export interface EmailSenders {
-  serverEmailSender: EmailSender;
+  serverEmailSender: PreparingEmailSender;
   /** Present only when capture is the selected sender. */
   captureEmailSender: CaptureEmailSender | undefined;
 }

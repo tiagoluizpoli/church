@@ -4,6 +4,7 @@ import {
   outboxInvitationSubject,
   outboxMessage,
 } from '@church/db';
+import type { EmailDestination } from '@lunalabs/email';
 import { fromDate, toDate } from '@lunalabs/time';
 import {
   and,
@@ -19,10 +20,7 @@ import {
   sql,
 } from 'drizzle-orm';
 import type { ChurchId } from '../../domain/branded-ids';
-import type {
-  EmailDestination,
-  PreparedEmail,
-} from '../../domain/contracts/infrastructure/email-sender';
+import type { PreparedEmail } from '../../domain/contracts/infrastructure/email-sender';
 import type {
   ChainedInvitationOutboxMessage,
   ChannelOutcomes,

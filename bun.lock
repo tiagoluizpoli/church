@@ -44,6 +44,7 @@
         "@fastify/swagger": "^9.7.0",
         "@fastify/swagger-ui": "^6.0.0",
         "@lunalabs/building-blocks": "workspace:*",
+        "@lunalabs/email": "workspace:*",
         "@lunalabs/time": "workspace:*",
         "@opentelemetry/api": "^1.10.0",
         "@opentelemetry/exporter-trace-otlp-http": "^0.302.0",
@@ -71,10 +72,7 @@
       "devDependencies": {
         "@church/config": "workspace:*",
         "@types/bun": "catalog:",
-        "@types/nodemailer": "^8.0.2",
-        "@types/smtp-server": "^3.5.13",
         "@vitest/coverage-v8": "^5.0.4",
-        "smtp-server": "^3.21.4",
         "tsdown": "^0.23.0",
         "typescript": "^5",
         "vitest": "catalog:",
@@ -154,6 +152,23 @@
       "version": "1.0.0",
       "devDependencies": {
         "@types/bun": "catalog:",
+        "typescript": "^5",
+        "vitest": "catalog:",
+      },
+    },
+    "libs/email": {
+      "name": "@lunalabs/email",
+      "version": "1.0.0",
+      "dependencies": {
+        "@lunalabs/building-blocks": "workspace:*",
+        "nodemailer": "^10.5.0",
+        "resend": "^6.18.1",
+      },
+      "devDependencies": {
+        "@types/bun": "catalog:",
+        "@types/nodemailer": "^8.0.2",
+        "@types/smtp-server": "^3.5.13",
+        "smtp-server": "^3.21.4",
         "typescript": "^5",
         "vitest": "catalog:",
       },
@@ -887,6 +902,8 @@
     "@lukeed/ms": ["@lukeed/ms@2.0.2", "", {}, "sha512-9I2Zn6+NJLfaGoz9jN3lpwDgAYvfGeNYdbAIjJOqzs4Tpc+VU3Jqq4IofSUBKajiDS8k9fZIg18/z13mpk1bsA=="],
 
     "@lunalabs/building-blocks": ["@lunalabs/building-blocks@workspace:libs/building-blocks"],
+
+    "@lunalabs/email": ["@lunalabs/email@workspace:libs/email"],
 
     "@lunalabs/time": ["@lunalabs/time@workspace:libs/time"],
 

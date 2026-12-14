@@ -1304,7 +1304,7 @@ describe('seed impact', () => {
     const plan = classifyChanges({
       changedPaths: [
         'packages/db/src/schema/volunteer.ts',
-        'apps/server/tests/application/scheduling-phase6.assign.test.ts',
+        'apps/server/tests/application/db-assignment-manager.assign.test.ts',
       ],
     });
 

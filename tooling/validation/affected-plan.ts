@@ -252,8 +252,8 @@ const SERVER_INTEGRATION_TEST_PATHS = new Set([
   'apps/server/tests/application/planning-phase3.managers.test.ts',
   'apps/server/tests/application/scheduling-phase4.managers.test.ts',
   'apps/server/tests/application/db-volunteer-manager.volunteer-availability.test.ts',
-  'apps/server/tests/application/scheduling-phase6.assign.test.ts',
-  'apps/server/tests/application/scheduling-phase7.live-changes.test.ts',
+  'apps/server/tests/application/db-assignment-manager.assign.test.ts',
+  'apps/server/tests/application/db-assignment-manager.live-changes.test.ts',
   'apps/server/tests/transfer/volunteer-transfer.repository.test.ts',
 ]);
 

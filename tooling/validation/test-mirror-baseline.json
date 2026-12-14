@@ -5,8 +5,6 @@
   "apps/server/tests/api/controllers/redemption-controller.test.ts",
   "apps/server/tests/application/planning-phase3.managers.test.ts",
   "apps/server/tests/application/scheduling-phase4.managers.test.ts",
-  "apps/server/tests/application/scheduling-phase6.assign.test.ts",
-  "apps/server/tests/application/scheduling-phase7.live-changes.test.ts",
   "apps/server/tests/domain/authority-service.test.ts",
   "apps/server/tests/domain/branded-ids.test.ts",
   "apps/server/tests/domain/repositories/branded-ids.test.ts",

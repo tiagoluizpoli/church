@@ -381,6 +381,7 @@ export function buildManagers({
       swapRequestRepo: swapRequestRepository,
       unavailableShiftRepo: unavailableShiftRepository,
       notificationRepo: notificationRepository,
+      notificationKinds,
       cycleRepo: cycleRepository,
       eventRepo: eventRepository,
       shiftRepo: shiftRepository,
@@ -552,6 +553,7 @@ export function buildManagers({
     overrides.notificationManager ??
     new DbNotificationManager({
       notificationRepository,
+      notificationKinds,
       defaultPageSize: config.notifications.pageSize,
     });
 

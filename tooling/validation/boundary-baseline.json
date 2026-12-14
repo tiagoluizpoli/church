@@ -201,15 +201,6 @@
     "apps/server/src/application/inbox-notification-sink.ts": [
       "apps/server/src/domain/contracts/application/church-notifications.ts"
     ],
-    "apps/server/src/application/scheduling-notification-facts.ts": [
-      "apps/server/src/domain/branded-ids/cycle-id.ts",
-      "apps/server/src/domain/branded-ids/ministry-id.ts",
-      "apps/server/src/domain/contracts/infrastructure/availability-check.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/church.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/cycle.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/ministry.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/planning-event.repository.ts"
-    ],
     "apps/server/src/domain/contracts/application/authority-manager.ts": [
       "apps/server/src/domain/branded-ids/shift-id.ts"
     ],
@@ -242,14 +233,6 @@
     ],
     "apps/server/src/domain/contracts/application/redemption-manager.ts": [
       "apps/server/src/domain/contracts/application/availability-opener.ts"
-    ],
-    "apps/server/src/domain/contracts/application/scheduling-notification-facts.ts": [
-      "apps/server/src/domain/contracts/application/church-notifications.ts",
-      "apps/server/src/domain/contracts/infrastructure/availability-check.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/church.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/cycle.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/ministry.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/planning-event.repository.ts"
     ],
     "apps/server/src/domain/contracts/application/volunteer-manager.ts": [
       "apps/server/src/domain/branded-ids/assignment-id.ts",
@@ -419,8 +402,6 @@
     ],
     "apps/server/src/infrastructure/repositories/drizzle-notification.repository.ts": [
       "@church/db#church",
-      "@church/db#event",
-      "@church/db#eventTimeBlock",
       "@church/db#ministry",
       "apps/server/src/infrastructure/repositories/helpers.ts"
     ],

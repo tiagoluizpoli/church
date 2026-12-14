@@ -5,6 +5,7 @@ import type {
   NotificationPage,
 } from '../../entities/notification';
 import type { NotificationCategory } from '../../notification-kinds';
+import type { IInboxPageRewording } from './notification-kind-registry';
 import type { NotificationRepository } from '@/domain/contracts/infrastructure/notification.repository';
 
 /** Narrows the list; each filter left out keeps every row. */
@@ -57,6 +58,8 @@ export interface INotificationManager {
 
 export interface DbNotificationManagerDependencies {
   notificationRepository: NotificationRepository;
+  /** Each Module's rewording of its stored notices, applied to every loaded page. */
+  notificationKinds: IInboxPageRewording<NotificationOwner>;
   /** Page size when the caller names none (validated central config). */
   defaultPageSize: number;
 }

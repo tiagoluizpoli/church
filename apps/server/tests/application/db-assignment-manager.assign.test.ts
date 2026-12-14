@@ -38,6 +38,7 @@ import { UnavailableShift } from '@/domain/entities/unavailable-shift';
 import { Volunteer } from '@/domain/entities/volunteer';
 import { buildAssignmentLifecycle } from '@/tests/test-support/assignment-lifecycle';
 import { createChurchNotificationsSpy } from '@/tests/test-support/church-notifications-spy';
+import { passThroughInboxPage } from '@/tests/test-support/inbox-page-rewording';
 import { buildParticipationModules } from '@/tests/test-support/participation-modules';
 import {
   createAssignmentAuditRepositoryFake,
@@ -277,6 +278,7 @@ function createHarness() {
     assignmentRepo: assignmentRepository,
     unavailableShiftRepo: unavailableShiftRepository,
     notificationRepo: notificationRepository,
+    notificationKinds: passThroughInboxPage,
     cycleRepo: cycleRepository,
     eventRepo: eventRepository,
     shiftRepo: shiftRepository,

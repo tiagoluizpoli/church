@@ -1,4 +1,5 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
+import type { IInboxPageRewording } from '../domain/contracts/application/notification-kind-registry';
 import type {
   DbNotificationManagerDependencies,
   INotificationManager,
@@ -12,13 +13,16 @@ import type { NotificationOwner } from '../domain/entities/notification';
 
 export class DbNotificationManager implements INotificationManager {
   private readonly notificationRepository: NotificationRepository;
+  private readonly notificationKinds: IInboxPageRewording<NotificationOwner>;
   private readonly defaultPageSize: number;
 
   constructor({
     notificationRepository,
+    notificationKinds,
     defaultPageSize,
   }: DbNotificationManagerDependencies) {
     this.notificationRepository = notificationRepository;
+    this.notificationKinds = notificationKinds;
     this.defaultPageSize = defaultPageSize;
   }
 
@@ -34,7 +38,11 @@ export class DbNotificationManager implements INotificationManager {
       }),
       this.notificationRepository.countUnread({ userId, churchId }),
     ]);
-    return { ...page, unreadCount };
+    const items = await this.notificationKinds.rewordInboxPage({
+      owner: { userId, churchId },
+      notices: page.items,
+    });
+    return { ...page, items, unreadCount };
   }
 
   listMinistryOptions(

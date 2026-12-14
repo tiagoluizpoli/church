@@ -37,6 +37,7 @@ import { Shift } from '@/domain/entities/shift';
 import { ShiftRequirement } from '@/domain/entities/shift-requirement';
 import { UnavailableShift } from '@/domain/entities/unavailable-shift';
 import { IsolationBreachError } from '@/domain/errors/isolation-breach-error';
+import { passThroughInboxPage } from '@/tests/test-support/inbox-page-rewording';
 import {
   createAssignmentRepositoryFake,
   createAuthorityManagerFake,
@@ -155,6 +156,7 @@ function createHarness() {
     assignmentRepo,
     unavailableShiftRepo,
     notificationRepo,
+    notificationKinds: passThroughInboxPage,
     cycleRepo,
     eventRepo,
     shiftRepo,
@@ -175,6 +177,7 @@ function createHarness() {
     assignmentRepo,
     unavailableShiftRepo,
     notificationRepo,
+    notificationKinds: passThroughInboxPage,
     eventRepo,
     shiftRepo,
     ministryRepo,

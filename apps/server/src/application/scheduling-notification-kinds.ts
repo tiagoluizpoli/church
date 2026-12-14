@@ -198,6 +198,11 @@ export class SchedulingNotificationKinds
         eventTimeBlockId: data.eventTimeBlockId,
         actionUrl: data.actionUrl,
       }),
+      rewordInbox: ({ owner, notices }) =>
+        this.schedulingFacts.wordedForHiddenChoice({
+          churchId: owner.churchId,
+          notices,
+        }),
       inbox: ({ data }) => ({
         kind: 'event_changed',
         data: eventChangedNotificationDataSchema.parse(data),
@@ -235,6 +240,11 @@ export class SchedulingNotificationKinds
         eventTimeBlockId: data.eventTimeBlockId,
         actionUrl: data.actionUrl,
       }),
+      rewordInbox: ({ owner, notices }) =>
+        this.schedulingFacts.wordedForHiddenChoice({
+          churchId: owner.churchId,
+          notices,
+        }),
       inbox: ({ data }) => ({
         kind: 'event_cancelled',
         data: eventCancelledNotificationDataSchema.parse(data),

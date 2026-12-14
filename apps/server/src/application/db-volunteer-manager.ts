@@ -13,6 +13,7 @@ import {
 } from '@lunalabs/time';
 import { CycleId, type MinistryId, type ShiftId } from '../domain/branded-ids';
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
+import type { IInboxPageRewording } from '../domain/contracts/application/notification-kind-registry';
 import type {
   AnswerAvailabilityCheckInput,
   AssignmentDetail,
@@ -73,6 +74,7 @@ import type {
   Assignment,
   AssignmentStatus,
 } from '../domain/entities/assignment';
+import type { NotificationOwner } from '../domain/entities/notification';
 import { isSwapRequestExpired } from '../domain/entities/swap-request';
 import { AssignmentAccessDeniedError } from '../domain/errors/assignment-access-denied';
 import { CheckAccessDeniedError } from '../domain/errors/check-access-denied';
@@ -198,6 +200,7 @@ export class DbVolunteerManager implements IVolunteerManager {
   private readonly swapRequestRepo: SwapRequestRepository;
   private readonly unavailableShiftRepo: UnavailableShiftRepository;
   private readonly notificationRepo: NotificationRepository;
+  private readonly notificationKinds: IInboxPageRewording<NotificationOwner>;
   private readonly cycleRepo: CycleRepository;
   private readonly eventRepo: EventRepository;
   private readonly shiftRepo: ShiftRepository;
@@ -217,6 +220,7 @@ export class DbVolunteerManager implements IVolunteerManager {
     swapRequestRepo,
     unavailableShiftRepo,
     notificationRepo,
+    notificationKinds,
     cycleRepo,
     eventRepo,
     shiftRepo,
@@ -234,6 +238,7 @@ export class DbVolunteerManager implements IVolunteerManager {
     this.swapRequestRepo = swapRequestRepo;
     this.unavailableShiftRepo = unavailableShiftRepo;
     this.notificationRepo = notificationRepo;
+    this.notificationKinds = notificationKinds;
     this.cycleRepo = cycleRepo;
     this.eventRepo = eventRepo;
     this.shiftRepo = shiftRepo;
@@ -467,7 +472,10 @@ export class DbVolunteerManager implements IVolunteerManager {
           limit: NOTIFICATION_PREVIEW_LIMIT,
         }),
       ]);
-    const notificationPreview = notificationPreviewResult.items;
+    const notificationPreview = await this.notificationKinds.rewordInboxPage({
+      owner: { userId, churchId },
+      notices: notificationPreviewResult.items,
+    });
 
     const defaultMinistryId =
       upcomingAssignments[0]?.ministryId ?? ministries[0]?.id;

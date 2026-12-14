@@ -314,6 +314,7 @@ export function createPlanningEventRepositoryFake() {
     updateEvent: vi.fn<PlanningEventRepository['updateEvent']>(),
     getEvent: vi.fn<PlanningEventRepository['getEvent']>(),
     deleteEvent: vi.fn<PlanningEventRepository['deleteEvent']>(),
+    listHiddenScopes: vi.fn<PlanningEventRepository['listHiddenScopes']>(),
     listCycleEvents: vi.fn<PlanningEventRepository['listCycleEvents']>(),
     listCycleCancellations:
       vi.fn<PlanningEventRepository['listCycleCancellations']>(),

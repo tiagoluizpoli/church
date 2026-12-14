@@ -1,6 +1,6 @@
 import type { UseQueryResult } from '@tanstack/react-query';
-import type { HomeSectionProps } from '@/features/home/components/home-section-props';
 import type { GetScheduleInsights200 } from '@/infrastructure/api/churchAPI.schemas';
+import type { HomeSectionProps } from '@/shared/components/home-section-props.types';
 
 export interface InsightsProps extends HomeSectionProps {
   scope: string;

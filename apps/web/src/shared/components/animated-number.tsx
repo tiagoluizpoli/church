@@ -1,5 +1,5 @@
-import { useAnimatedNumber } from '@/features/home/hooks/use-animated-number';
 import { cn } from '@/lib/utils';
+import { useAnimatedNumber } from '@/shared/hooks/use-animated-number';
 
 interface AnimatedNumberProps {
   value: number;

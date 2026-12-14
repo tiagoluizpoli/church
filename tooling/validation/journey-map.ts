@@ -882,8 +882,7 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     // #218 — shared by every dashboard hook (use-volunteer-dashboard,
     // use-my-schedule-refresh) and by use-notification-inbox, so a change here
     // is verified by both the offline and notification-bell journeys.
-    sourcePathPrefix:
-      'apps/web/src/features/volunteers/hooks/use-online-state.ts',
+    sourcePathPrefix: 'apps/web/src/shared/hooks/use-online-state.ts',
     specPaths: [
       ...VOLUNTEER_DASHBOARD_SPEC_PATHS,
       ...NOTIFICATION_BELL_SPEC_PATHS,

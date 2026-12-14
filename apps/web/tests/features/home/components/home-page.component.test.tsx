@@ -3,7 +3,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
-import { homeSectionQueryKey } from '@/features/home/lib/home-query-keys';
+import { homeSectionQueryKey } from '@/shared/utils/home-query-keys';
 import {
   HOME_USER_ID,
   renderHomePage,

@@ -15,10 +15,10 @@ import type {
   Staffing,
   TrendBarProps,
 } from './home-insights.types';
-import { AnimatedNumber } from '@/features/home/components/animated-number';
-import { HomeWidget } from '@/features/home/components/home-widget';
-import { homeSectionQueryKey } from '@/features/home/lib/home-query-keys';
 import { cn } from '@/lib/utils';
+import { AnimatedNumber } from '@/shared/components/animated-number';
+import { HomeWidget } from '@/shared/components/home-widget';
+import { homeSectionQueryKey } from '@/shared/utils/home-query-keys';
 import {
   nameMorphSource,
   SCHEDULE_TITLE_TRANSITION,

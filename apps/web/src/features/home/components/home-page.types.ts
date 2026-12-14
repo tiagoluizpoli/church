@@ -1,7 +1,9 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { WidgetDefinition } from '@/features/home/components/home-widget-registry.types';
-import type { HomeRole } from '@/features/home/lib/priority.types';
+import type {
+  HomeRole,
+  WidgetDefinition,
+} from '@/shared/components/home-widget-registry.types';
 import type { HomeNotice } from '@/shared/utils/home-notice';
 
 export interface HomePageProps {

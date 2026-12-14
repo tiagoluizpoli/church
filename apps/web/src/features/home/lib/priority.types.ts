@@ -51,6 +51,3 @@ export interface PriorityInput {
   focusAvailability?: { asked: number; answered: number };
   withoutMinistry?: number;
 }
-
-/** The part of Home an Priority belongs to: the caller's own serving, leading schedules, or running the Church. */
-export type HomeRole = 'serving' | 'scheduling' | 'church';

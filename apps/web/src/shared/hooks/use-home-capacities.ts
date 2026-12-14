@@ -1,20 +1,5 @@
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
-
-export interface HomeCapacities {
-  /** Church section: ChurchAdmin. */
-  church: boolean;
-  /** Ministries I lead: ChurchAdmin (every Ministry) or a Ministry leader. */
-  leadership: boolean;
-  /** My serving: serving membership only. */
-  serving: boolean;
-  /** Identity of the leadership authority (admin flag + led Ministries); changes when it grows or shrinks. */
-  leadershipScope: string;
-}
-
-export type HomeCapacityState =
-  | { status: 'resolving' }
-  | { status: 'error'; retry: () => void }
-  | { status: 'ready'; capacities: HomeCapacities };
+import type { HomeCapacityState } from '@/shared/hooks/use-home-capacities.types';
 
 /**
  * Additive Home capacities from the caller-capabilities boundary. `ready`
@@ -27,7 +12,10 @@ export function useHomeCapacities(): HomeCapacityState {
     return { status: 'error', retry: capabilities.retry };
   }
   const { isChurchAdmin, ledMinistryIds } = capabilities;
-  const leadershipScope = `${isChurchAdmin ? 'admin' : 'leader'}:${[...ledMinistryIds].sort().join(',')}`;
+  const ledKey =
+    // list-order: an identity key for the led Ministries, never shown as a list.
+    [...ledMinistryIds].sort().join(',');
+  const leadershipScope = `${isChurchAdmin ? 'admin' : 'leader'}:${ledKey}`;
   return {
     status: 'ready',
     capacities: {

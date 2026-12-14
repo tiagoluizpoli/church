@@ -1,9 +1,9 @@
 import type { CalendarDay } from '@lunalabs/time';
 import type { RefObject } from 'react';
-import type { HomeSectionProps } from '@/features/home/components/home-section-props';
-import type { HomeCapacities } from '@/features/home/hooks/use-home-capacities';
 import type { HomeDashboard } from '@/features/home/lib/home-dashboard-cache';
 import type { ListAvailabilityChecks200ChecksItem } from '@/infrastructure/api/churchAPI.schemas';
+import type { HomeSectionProps } from '@/shared/components/home-section-props.types';
+import type { HomeCapacities } from '@/shared/hooks/use-home-capacities.types';
 
 export interface ShiftLinkInput {
   assignmentId: string;

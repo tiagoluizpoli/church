@@ -1,8 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { MouseEvent } from 'react';
-import type { HomeSectionProps } from '@/features/home/components/home-section-props';
 import type { ShiftLinkInput } from '@/features/home/components/my-serving-section.types';
 import { fetchAssignmentDetail } from '@/features/volunteers/lib/assignment-detail-read';
+import type { HomeSectionProps } from '@/shared/components/home-section-props.types';
 import {
   nameMorphSource,
   SHIFT_PANEL_TRANSITION,

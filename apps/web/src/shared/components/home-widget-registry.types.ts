@@ -1,8 +1,10 @@
 import type { ComponentType } from 'react';
-import type { HomeSectionProps } from '@/features/home/components/home-section-props';
-import type { HomeCapacities } from '@/features/home/hooks/use-home-capacities';
-import type { HomeSection } from '@/features/home/lib/home-query-keys';
-import type { HomeRole } from '@/features/home/lib/priority.types';
+import type { HomeSectionProps } from '@/shared/components/home-section-props.types';
+import type { HomeCapacities } from '@/shared/hooks/use-home-capacities.types';
+import type { HomeSection } from '@/shared/utils/home-query-keys.types';
+
+/** The part of Home an Priority belongs to: the caller's own serving, leading schedules, or running the Church. */
+export type HomeRole = 'serving' | 'scheduling' | 'church';
 
 export interface WidgetProps extends HomeSectionProps {
   scope: string;

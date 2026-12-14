@@ -1,12 +1,12 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { HomeSectionProps } from '@/features/home/components/home-section-props';
-import type { HomeCapacities } from '@/features/home/hooks/use-home-capacities';
 import type {
-  HomeRole,
   Priority,
   PriorityCheck,
 } from '@/features/home/lib/priority.types';
+import type { HomeSectionProps } from '@/shared/components/home-section-props.types';
+import type { HomeRole } from '@/shared/components/home-widget-registry.types';
+import type { HomeCapacities } from '@/shared/hooks/use-home-capacities.types';
 
 export interface PriorityLineProps extends HomeSectionProps {
   capacities: HomeCapacities;

@@ -20,7 +20,6 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { HomeWidget } from '@/features/home/components/home-widget';
 import type {
   MonthDay,
   MonthDaysInput,
@@ -28,6 +27,7 @@ import type {
   ServingStatsProps,
 } from '@/features/home/components/my-serving-section.types';
 import { cn } from '@/lib/utils';
+import { HomeWidget } from '@/shared/components/home-widget';
 import { dayOf, formatTimeOf } from '@/shared/utils/church-time';
 import { pluralMessage } from '@/shared/utils/plural';
 

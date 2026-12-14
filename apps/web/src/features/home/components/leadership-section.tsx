@@ -10,20 +10,20 @@ import {
   Send,
   UsersRound,
 } from 'lucide-react';
-import type { HomeSectionProps } from '@/features/home/components/home-section-props';
-import { HomeWidget } from '@/features/home/components/home-widget';
-import type { WidgetProps } from '@/features/home/components/home-widget-registry.types';
 import type { KindLook } from '@/features/home/components/my-serving-section.types';
 import {
   PrioritySpotlight,
   spotlightOf,
 } from '@/features/home/components/priority-line';
 import { usePriority } from '@/features/home/hooks/use-priority';
-import { homeSectionQueryKey } from '@/features/home/lib/home-query-keys';
 import { priorityRole } from '@/features/home/lib/priority';
 import { ScheduleStatus } from '@/features/scheduling/components/prepare/schedule-rows';
 import type { ListSchedules200SchedulesItem } from '@/infrastructure/api/churchAPI.schemas';
 import { cn } from '@/lib/utils';
+import type { HomeSectionProps } from '@/shared/components/home-section-props.types';
+import { HomeWidget } from '@/shared/components/home-widget';
+import type { WidgetProps } from '@/shared/components/home-widget-registry.types';
+import { homeSectionQueryKey } from '@/shared/utils/home-query-keys';
 import { adminApi } from '@/utils/api-instances';
 
 interface LeadershipSectionProps extends HomeSectionProps {

@@ -3,14 +3,14 @@ import { useQuery } from '@tanstack/react-query';
 import { Settings2 } from 'lucide-react';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
-import { HomeError } from '@/features/home/components/home-error';
+import { SetupChecklist } from '@/features/home/components/setup-checklist';
+import { HomeError } from '@/shared/components/home-error';
 import type {
   HomeReadProps,
   HomeSectionProps,
-} from '@/features/home/components/home-section-props';
-import { HomeWidget } from '@/features/home/components/home-widget';
-import { SetupChecklist } from '@/features/home/components/setup-checklist';
-import { homeSectionQueryKey } from '@/features/home/lib/home-query-keys';
+} from '@/shared/components/home-section-props.types';
+import { HomeWidget } from '@/shared/components/home-widget';
+import { homeSectionQueryKey } from '@/shared/utils/home-query-keys';
 import { setupApi } from '@/utils/api-instances';
 
 /**

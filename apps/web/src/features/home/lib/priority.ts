@@ -1,10 +1,10 @@
 import type {
-  HomeRole,
   Priority,
   PriorityCheck,
   PriorityFocus,
   PriorityInput,
 } from './priority.types';
+import type { HomeRole } from '@/shared/components/home-widget-registry.types';
 
 const answerDay = (check: PriorityCheck) => check.answerBy?.slice(0, 10);
 

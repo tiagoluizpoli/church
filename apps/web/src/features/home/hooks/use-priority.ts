@@ -1,12 +1,12 @@
 import { now, today } from '@lunalabs/time';
 import { useSetupProgress } from '@/features/home/components/church-section';
 import { useScheduleInsights } from '@/features/home/components/home-insights';
-import type { HomeSectionProps } from '@/features/home/components/home-section-props';
 import { usePendingChecks } from '@/features/home/components/my-serving-section';
 import { usePeopleCounts } from '@/features/home/components/summary-widgets';
-import type { HomeCapacities } from '@/features/home/hooks/use-home-capacities';
 import { derivePriority } from '@/features/home/lib/priority';
 import type { Priority } from '@/features/home/lib/priority.types';
+import type { HomeSectionProps } from '@/shared/components/home-section-props.types';
+import type { HomeCapacities } from '@/shared/hooks/use-home-capacities.types';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 
 export interface UsePriorityInput extends HomeSectionProps {

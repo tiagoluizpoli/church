@@ -344,7 +344,6 @@
       "apps/web/src/features/scheduling/components/prepare/schedule-rows.tsx"
     ],
     "apps/web/src/features/home/components/my-serving-section.tsx": [
-      "apps/web/src/features/volunteers/hooks/use-online-state.ts",
       "apps/web/src/features/volunteers/lib/my-schedule-cache.ts"
     ],
     "apps/web/src/features/home/components/next-shift-team.tsx": [
@@ -431,12 +430,6 @@
       "apps/web/src/features/scheduling/components/planning-admin/template-query-keys.ts",
       "apps/web/src/features/scheduling/hooks/use-cycle-breadcrumb.ts"
     ],
-    "apps/web/src/features/notifications/hooks/use-notification-inbox.ts": [
-      "apps/web/src/features/volunteers/hooks/use-online-state.ts"
-    ],
-    "apps/web/src/features/notifications/hooks/use-unread-notifications.ts": [
-      "apps/web/src/features/volunteers/hooks/use-online-state.ts"
-    ],
     "apps/web/src/features/people/authority-refresh.ts": [
       "apps/web/src/features/invitations/invitation-queries.ts",
       "apps/web/src/features/ministries/ministry-queries.ts",
@@ -463,9 +456,6 @@
     "apps/web/src/features/public-church/components/public-legal-section.tsx": [
       "apps/web/src/features/church-settings/church-settings-form.ts"
     ],
-    "apps/web/src/features/scheduling/components/builder/swap-request/swap-request-flow.tsx": [
-      "apps/web/src/features/volunteers/lib/assignment-day-label.ts"
-    ],
     "apps/web/src/features/scheduling/components/planning-admin/template-delete-dialog.tsx": [
       "apps/web/src/features/ministries/ministry-queries.ts"
     ],
@@ -485,14 +475,10 @@
     ],
     "apps/web/src/features/scheduling/components/prepare/schedule-export.tsx": [
       "apps/web/src/features/ministries/ministry-queries.ts",
-      "apps/web/src/features/ministries/role-queries.ts",
-      "apps/web/src/features/volunteers/hooks/use-online-state.ts"
+      "apps/web/src/features/ministries/role-queries.ts"
     ],
     "apps/web/src/features/scheduling/hooks/use-ministry-breadcrumb.ts": [
       "apps/web/src/features/ministries/ministry-queries.ts"
-    ],
-    "apps/web/src/features/volunteers/components/my-ministry-schedule-page.tsx": [
-      "apps/web/src/features/home/components/animated-number.tsx"
     ]
   }
 }

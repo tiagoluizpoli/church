@@ -529,9 +529,7 @@ describe('classifyChanges', () => {
 
   it('selects both the dashboard and notification-bell journeys for use-online-state', () => {
     const plan = classifyChanges({
-      changedPaths: [
-        'apps/web/src/features/volunteers/hooks/use-online-state.ts',
-      ],
+      changedPaths: ['apps/web/src/shared/hooks/use-online-state.ts'],
     });
 
     expect(plan.e2eSpecPaths).toEqual([

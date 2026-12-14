@@ -4,7 +4,6 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useOnlineState } from '../hooks/use-online-state';
 import { assignmentDayLabel } from '../lib/assignment-day-label';
 import { cachedReadOptions, fetchAndCache } from '../lib/my-schedule-cache';
 import { cachedMinistryScheduleSchema } from '../lib/my-schedule-schemas';
@@ -33,10 +32,11 @@ import {
   WorkspaceIntroPanel,
   WorkspacePage,
 } from '@/components/workspace-page';
-import { AnimatedNumber } from '@/features/home/components/animated-number';
 import { STRUCK } from '@/lib/struck';
 import { cn } from '@/lib/utils';
+import { AnimatedNumber } from '@/shared/components/animated-number';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
+import { useOnlineState } from '@/shared/hooks/use-online-state';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatTimeOf } from '@/shared/utils/church-time';
 import { volunteerApi } from '@/utils/api-instances';

@@ -10,12 +10,12 @@ import {
   today,
 } from '@lunalabs/time';
 import { useEffect, useId, useState } from 'react';
-import { AnimatedNumber } from '@/features/home/components/animated-number';
 import type {
   DurationProps,
   ShiftLiveStatusProps,
 } from '@/features/home/components/my-serving-section.types';
 import { cn } from '@/lib/utils';
+import { AnimatedNumber } from '@/shared/components/animated-number';
 import { dayOf, formatTimeOf } from '@/shared/utils/church-time';
 
 const TICK_MS = 30_000;

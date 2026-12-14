@@ -40,12 +40,6 @@ import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
-import { HomeEmpty } from '@/features/home/components/home-empty';
-import type {
-  HomeReadProps,
-  HomeSectionProps,
-} from '@/features/home/components/home-section-props';
-import { HomeWidget } from '@/features/home/components/home-widget';
 import { NextShiftTeam } from '@/features/home/components/next-shift-team';
 import { PriorityCheckCard } from '@/features/home/components/priority-check';
 import { RecentUpdatesWidget } from '@/features/home/components/recent-updates';
@@ -59,15 +53,21 @@ import {
   type HomeDashboard,
   pickHomeDashboard,
 } from '@/features/home/lib/home-dashboard-cache';
-import { homeSectionQueryKey } from '@/features/home/lib/home-query-keys';
-import { useOnlineState } from '@/features/volunteers/hooks/use-online-state';
 import {
   cachedReadOptions,
   fetchAndCache,
 } from '@/features/volunteers/lib/my-schedule-cache';
 import { cn } from '@/lib/utils';
+import { HomeEmpty } from '@/shared/components/home-empty';
+import type {
+  HomeReadProps,
+  HomeSectionProps,
+} from '@/shared/components/home-section-props.types';
+import { HomeWidget } from '@/shared/components/home-widget';
+import { useOnlineState } from '@/shared/hooks/use-online-state';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { dayOf, formatTimeOf } from '@/shared/utils/church-time';
+import { homeSectionQueryKey } from '@/shared/utils/home-query-keys';
 import { volunteerApi } from '@/utils/api-instances';
 
 /** A deadline this many Church days away (or fewer) gets the accent. */

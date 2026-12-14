@@ -10,7 +10,6 @@ import {
   Circle,
 } from 'lucide-react';
 import { useState } from 'react';
-import { useOnlineState } from '../hooks/use-online-state';
 import {
   assignmentDayLabel,
   relativeDayName,
@@ -55,6 +54,7 @@ import {
 } from '@/components/workspace-page';
 import { cn } from '@/lib/utils';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
+import { useOnlineState } from '@/shared/hooks/use-online-state';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { dayOf, formatTimeOf } from '@/shared/utils/church-time';
 import {

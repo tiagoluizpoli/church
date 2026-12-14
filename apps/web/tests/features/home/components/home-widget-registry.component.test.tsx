@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { homeWidgets } from '@/features/home/components/home-widget-registry';
-import type { HomeCapacities } from '@/features/home/hooks/use-home-capacities';
+import type { HomeCapacities } from '@/shared/hooks/use-home-capacities.types';
 
 function widgets(capacities: Partial<HomeCapacities>) {
   const caps: HomeCapacities = {

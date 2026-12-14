@@ -24,27 +24,23 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { WorkspacePage } from '@/components/workspace-page';
-import { HomeError } from '@/features/home/components/home-error';
 import {
   homeWidgets,
   widgetSpanClass,
 } from '@/features/home/components/home-widget-registry';
 import { PriorityLine } from '@/features/home/components/priority-line';
-import {
-  type HomeCapacities,
-  useHomeCapacities,
-} from '@/features/home/hooks/use-home-capacities';
 import { greeting } from '@/features/home/lib/greeting';
-import {
-  type HomeSection,
-  homeSectionQueryPrefix,
-} from '@/features/home/lib/home-query-keys';
-import type { HomeRole } from '@/features/home/lib/priority.types';
 import { authClient } from '@/lib/auth-client';
 import { cn } from '@/lib/utils';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
+import { HomeError } from '@/shared/components/home-error';
+import type { HomeRole } from '@/shared/components/home-widget-registry.types';
+import { useHomeCapacities } from '@/shared/hooks/use-home-capacities';
+import type { HomeCapacities } from '@/shared/hooks/use-home-capacities.types';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { churchOnlyWarningMessage } from '@/shared/utils/church-only-warning';
+import { homeSectionQueryPrefix } from '@/shared/utils/home-query-keys';
+import type { HomeSection } from '@/shared/utils/home-query-keys.types';
 import { membershipRemovedMessage } from '@/shared/utils/membership-removal';
 import { ministryJoinedMessage } from '@/shared/utils/ministry-invitation-result';
 import { activeChurchApi } from '@/utils/api-instances';

@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
-import { HomeError } from '@/features/home/components/home-error';
 import { cn } from '@/lib/utils';
+import { HomeError } from '@/shared/components/home-error';
 
 interface HomeWidgetProps {
   id?: string;

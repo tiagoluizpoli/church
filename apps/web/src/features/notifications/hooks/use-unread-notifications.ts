@@ -11,11 +11,11 @@ import {
 } from '@/features/notifications/lib/notification-cache';
 import type { NotificationScope } from '@/features/notifications/lib/notification-cache.types';
 import { newestFirst } from '@/features/notifications/lib/notification-order';
-import { useOnlineState } from '@/features/volunteers/hooks/use-online-state';
 import type {
   GetNotifications200,
   GetNotifications200ItemsItem,
 } from '@/infrastructure/api/churchAPI.schemas';
+import { useOnlineState } from '@/shared/hooks/use-online-state';
 import { toastRequestError } from '@/shared/utils/toast-request-error';
 import { notificationsApi } from '@/utils/api-instances';
 

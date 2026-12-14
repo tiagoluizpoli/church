@@ -15,13 +15,13 @@ import type {
   CycleTimelineProps,
   SpanInput,
 } from './cycle-band.types';
-import { AnimatedNumber } from '@/features/home/components/animated-number';
-import { HomeWidget } from '@/features/home/components/home-widget';
 import { useHomeSchedules } from '@/features/home/components/leadership-section';
-import { homeSectionQueryKey } from '@/features/home/lib/home-query-keys';
 import { cn } from '@/lib/utils';
+import { AnimatedNumber } from '@/shared/components/animated-number';
+import { HomeWidget } from '@/shared/components/home-widget';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatCalendarDateOnly } from '@/shared/utils/church-time';
+import { homeSectionQueryKey } from '@/shared/utils/home-query-keys';
 import { adminApi } from '@/utils/api-instances';
 
 const STAGES = [

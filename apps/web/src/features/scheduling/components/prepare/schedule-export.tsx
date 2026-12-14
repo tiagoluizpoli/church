@@ -54,8 +54,8 @@ import { useScheduleExportFiles } from '@/features/scheduling/hooks/use-schedule
 import { useScheduleExportWorkbook } from '@/features/scheduling/hooks/use-schedule-export-workbook';
 import { readAllExportParts } from '@/features/scheduling/utils/export/read-all-export-parts';
 import { exportFileGroups } from '@/features/scheduling/utils/export/schedule-export-part-name';
-import { useOnlineState } from '@/features/volunteers/hooks/use-online-state';
 import { MD_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
+import { useOnlineState } from '@/shared/hooks/use-online-state';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { requestErrorMessage } from '@/shared/utils/request-error-message';
 import { exportApi } from '@/utils/api-instances';

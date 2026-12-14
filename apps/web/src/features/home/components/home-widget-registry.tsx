@@ -1,7 +1,3 @@
-import type {
-  WidgetDefinition,
-  WidgetSpan,
-} from './home-widget-registry.types';
 import { ChurchSection } from '@/features/home/components/church-section';
 import { CycleBand } from '@/features/home/components/cycle-band';
 import {
@@ -15,6 +11,10 @@ import {
   AdminSummary,
   NotificationSummary,
 } from '@/features/home/components/summary-widgets';
+import type {
+  WidgetDefinition,
+  WidgetSpan,
+} from '@/shared/components/home-widget-registry.types';
 
 export const widgetSpanClass: Record<WidgetSpan, string> = {
   1: 'md:col-span-1',

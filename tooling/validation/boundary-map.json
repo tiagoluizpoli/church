@@ -107,8 +107,7 @@
     "web-people": "web-feature",
     "web-public-church": "web-feature",
     "web-scheduling": "web-feature",
-    "web-volunteer-transfer": "web-feature",
-    "web-volunteers": "web-feature"
+    "web-volunteer-transfer": "web-feature"
   },
   "entries": {
     "apps/server/src/api/controllers/index.ts": "composition-root",
@@ -753,7 +752,7 @@
     "apps/web/src/features/public-church/**": "web-public-church",
     "apps/web/src/features/scheduling/**": "web-scheduling",
     "apps/web/src/features/volunteer-transfer/**": "web-volunteer-transfer",
-    "apps/web/src/features/volunteers/**": "web-volunteers"
+    "apps/web/src/features/volunteers/**": "web-scheduling"
   },
   "manifests": {
     "libs/*/package.json": "reusable"

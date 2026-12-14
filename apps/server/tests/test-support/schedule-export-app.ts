@@ -1,6 +1,5 @@
 import { TypstCliRenderer } from '@lunalabs/document-rendering';
-import type { LightMyRequestResponse } from 'fastify';
-import { expect, type vi } from 'vitest';
+import type { vi } from 'vitest';
 import { AuthorityGuard } from '@/api/auth/authority-guard';
 import { ScheduleExportController } from '@/api/controllers/schedule-export-controller';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
@@ -27,20 +26,10 @@ import {
 import { createFastify } from '@/main/fastify/setup';
 import { schedulingTestDb } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
+import { TEST_RENDER_TIMEOUT_MS } from '@/tests/test-support/export-render';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
-
-/** The export test apps' Typst render limit: room for a full gate's load, unlike production's. */
-export const TEST_RENDER_TIMEOUT_MS = 60_000;
-
-/** The response's PDF bytes, once it is a PDF: a failed render fails here with the server's error. */
-export function pdfPayload(response: LightMyRequestResponse): Buffer {
-  const failure = `expected a PDF, got ${response.statusCode}: ${response.body}`;
-  expect(response.statusCode, failure).toBe(200);
-  expect(response.headers['content-type'], failure).toBe('application/pdf');
-  return response.rawPayload;
-}
 
 interface ScheduleExportAppInput {
   activeChurchResolver: { resolve: ReturnType<typeof vi.fn> };

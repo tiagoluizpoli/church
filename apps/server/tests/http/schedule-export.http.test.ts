@@ -59,12 +59,12 @@ import {
   schedulingTestDb,
 } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
-import { testLocale } from '@/tests/test-support/fastify-locale';
-import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
 import {
   pdfPayload,
   TEST_RENDER_TIMEOUT_MS,
-} from '@/tests/test-support/schedule-export-app';
+} from '@/tests/test-support/export-render';
+import { testLocale } from '@/tests/test-support/fastify-locale';
+import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
 import {
   EXPORT_CHURCH_A,
   type ExportPersona,
@@ -942,8 +942,8 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
   });
 
   it('returns byte-identical files for identical requests', async () => {
-    const first = (await readPdf()).rawPayload;
-    const second = (await readPdf()).rawPayload;
+    const first = pdfPayload(await readPdf());
+    const second = pdfPayload(await readPdf());
 
     expect(Buffer.compare(first, second)).toBe(0);
   });

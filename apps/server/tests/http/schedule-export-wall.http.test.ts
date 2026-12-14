@@ -21,10 +21,8 @@ import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
 } from '@/tests/scheduling-reshape/setup';
-import {
-  buildScheduleExportApp,
-  pdfPayload,
-} from '@/tests/test-support/schedule-export-app';
+import { pdfPayload } from '@/tests/test-support/export-render';
+import { buildScheduleExportApp } from '@/tests/test-support/schedule-export-app';
 import {
   EXPORT_CHURCH_A,
   type ScheduleExportFixture,

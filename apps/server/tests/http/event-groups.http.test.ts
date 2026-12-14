@@ -52,9 +52,12 @@ import {
   schedulingTestDb,
 } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
+import {
+  pdfPayload,
+  TEST_RENDER_TIMEOUT_MS,
+} from '@/tests/test-support/export-render';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
-import { TEST_RENDER_TIMEOUT_MS } from '@/tests/test-support/schedule-export-app';
 import {
   EXPORT_CHURCH_A,
   EXPORT_CHURCH_B,
@@ -528,8 +531,7 @@ describe('Event groups in the export', () => {
       url: `/api/v1/export/ministries/${fixture.kidsId}/cycles/${fixture.octoberId}/file?format=pdf`,
       cookies: { [appConfig.localeCookieName]: 'pt-BR' },
     });
-    expect(response.statusCode).toBe(200);
-    const text = pdfText(response.rawPayload, { raw: true });
+    const text = pdfText(pdfPayload(response), { raw: true });
     const at = ['4 out', '7 out', '11 out', '14 out', '24 out'].map((day) =>
       text.indexOf(day),
     );
@@ -551,8 +553,7 @@ describe('Event groups in the export', () => {
       url: `/api/v1/export/ministries/${fixture.kidsId}/cycles/${cycleId}/file?format=pdf`,
       cookies: { [appConfig.localeCookieName]: 'pt-BR' },
     });
-    expect(response.statusCode).toBe(200);
-    const pages = pdfPages(response.rawPayload);
+    const pages = pdfPages(pdfPayload(response));
 
     expect(pages).toHaveLength(2);
     for (const [index, page] of pages.entries()) {
@@ -616,8 +617,7 @@ describe('Event groups in the export', () => {
       url: `/api/v1/export/ministries/${fixture.kidsId}/cycles/${cycleId}/file?format=pdf`,
       cookies: { [appConfig.localeCookieName]: 'pt-BR' },
     });
-    expect(response.statusCode).toBe(200);
-    const pages = pdfPages(response.rawPayload, { raw: true });
+    const pages = pdfPages(pdfPayload(response), { raw: true });
 
     expect(pages).toHaveLength(2);
     for (const page of pages) {

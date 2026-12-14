@@ -1,5 +1,4 @@
 import type { Instant } from '@lunalabs/time';
-import type { ArchiveBlocker } from '../../archive-blockers';
 import type { ChurchId, MinistryId, RoleId } from '../../branded-ids';
 import type { Role } from '../../entities/role';
 import type { TransactionContext } from './transaction-context';
@@ -45,11 +44,6 @@ export interface RoleRepository {
 
   /** The active Role, update-locked against concurrent fresh use; else `NotFoundError`. */
   lockActiveForArchive(input: LockActiveRoleForArchiveInput): Promise<Role>;
-
-  /** Upcoming ShiftRequirements and retained UsualSetup headcounts using the Role. */
-  listArchiveBlockers(
-    input: ListRoleArchiveBlockersInput,
-  ): Promise<ArchiveBlocker[]>;
 
   archive(input: ArchiveRoleRecordInput): Promise<void>;
 }
@@ -97,14 +91,6 @@ export interface LockActiveRoleForArchiveInput {
   churchId: ChurchId;
   ministryId: MinistryId;
   roleId: RoleId;
-  tx: TransactionContext;
-}
-
-export interface ListRoleArchiveBlockersInput {
-  churchId: ChurchId;
-  roleId: RoleId;
-  /** Events ending after this Instant, including in-progress ones, block. */
-  now: Instant;
   tx: TransactionContext;
 }
 

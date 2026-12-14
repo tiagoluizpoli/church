@@ -330,23 +330,6 @@
       "@church/db#eventTimeBlock",
       "@church/db#eventTimeBlockMove"
     ],
-    "apps/server/src/infrastructure/repositories/drizzle-role.repository.ts": [
-      "@church/db#cycle",
-      "@church/db#event",
-      "@church/db#ministryParticipation",
-      "@church/db#shift",
-      "@church/db#shiftRequirement",
-      "@church/db#usualSetup"
-    ],
-    "apps/server/src/infrastructure/repositories/drizzle-sector.repository.ts": [
-      "@church/db#cycle",
-      "@church/db#event",
-      "@church/db#eventTimeBlock",
-      "@church/db#ministryParticipation",
-      "@church/db#shift",
-      "@church/db#shiftRequirement",
-      "@church/db#usualSetup"
-    ],
     "apps/server/src/infrastructure/repositories/drizzle-setup-progress.repository.ts": [
       "@church/db#cycle"
     ],

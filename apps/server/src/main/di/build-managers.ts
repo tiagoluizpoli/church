@@ -98,6 +98,7 @@ export function buildManagers({
     outboxRepository,
     roleRepository,
     sectorRepository,
+    archiveBlockerAnswers,
     scheduleExportRepository,
     eventGroupRepository,
     eventTimeBlockRepository,
@@ -231,6 +232,7 @@ export function buildManagers({
       ministryRepository,
       roleRepository,
       unitOfWork,
+      archiveBlockerAnswers,
     });
   const sectorManager =
     overrides.sectorManager ??
@@ -238,6 +240,7 @@ export function buildManagers({
       ministryRepository,
       sectorRepository,
       unitOfWork,
+      archiveBlockerAnswers,
     });
   const ministryInvitationManager =
     overrides.ministryInvitationManager ??

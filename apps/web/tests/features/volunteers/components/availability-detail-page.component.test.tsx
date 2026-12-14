@@ -1,5 +1,10 @@
 import { m } from '@church/i18n/messages';
-import { compareInstants, now, parseInstant, setTestClock } from '@church/time';
+import {
+  compareInstants,
+  now,
+  parseInstant,
+  setTestClock,
+} from '@lunalabs/time';
 import { QueryClient } from '@tanstack/react-query';
 import {
   createBrowserHistory,

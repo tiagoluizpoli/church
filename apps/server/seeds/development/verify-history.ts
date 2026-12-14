@@ -26,7 +26,7 @@ import {
   type CalendarDay,
   enumerateCalendarDays,
   weekdayIndex,
-} from '@church/time';
+} from '@lunalabs/time';
 import { sql } from 'drizzle-orm';
 import { NOTIFICATION_KIND_OPTIONS } from '../../src/domain/notification-kinds';
 import { recurrenceNamesDay } from '../../src/domain/recurrence';

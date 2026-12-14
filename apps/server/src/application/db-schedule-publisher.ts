@@ -1,5 +1,5 @@
-import { NotFoundError } from '@church/building-blocks';
-import { compareCalendarDays, now, today } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { compareCalendarDays, now, today } from '@lunalabs/time';
 import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
 import type { IScheduleChangeReader } from '../domain/contracts/application/schedule-change-reader';
 import type { ISchedulePublishedNotices } from '../domain/contracts/application/schedule-published-notices';

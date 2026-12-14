@@ -1,4 +1,4 @@
-import { NotFoundError } from '@church/building-blocks';
+import { NotFoundError } from '@lunalabs/building-blocks';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ChurchId, EventId, EventTimeBlockId } from '@/domain/branded-ids';
 import type { EventTimeBlockRepository } from '@/domain/contracts/infrastructure/event-time-block.repository';

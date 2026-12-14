@@ -1,4 +1,4 @@
-import { fromDate, instantSchema } from '@church/time';
+import { fromDate, instantSchema } from '@lunalabs/time';
 import { z } from 'zod';
 import type { MinistryId } from '../../domain/branded-ids';
 import type {

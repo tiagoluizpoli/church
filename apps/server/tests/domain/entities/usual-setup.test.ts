@@ -1,4 +1,4 @@
-import { parseTimeOfDay } from '@church/time';
+import { parseTimeOfDay } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import type {
   ChurchId,

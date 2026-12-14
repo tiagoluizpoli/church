@@ -1,4 +1,4 @@
-import { addCalendarDays, type CalendarDay } from '@church/time';
+import { addCalendarDays, type CalendarDay } from '@lunalabs/time';
 
 /** The planning window a scheduling journey creates its own Cycle
  * over. It opens CYCLE_START_OFFSET_DAYS after the anchor and includes

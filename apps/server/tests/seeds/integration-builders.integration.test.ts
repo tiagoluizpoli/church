@@ -11,7 +11,7 @@ import {
   volunteer,
 } from '@church/db';
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
-import { parseCalendarDay, parseInstant, parseTimeOfDay } from '@church/time';
+import { parseCalendarDay, parseInstant, parseTimeOfDay } from '@lunalabs/time';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {

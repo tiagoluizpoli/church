@@ -6,7 +6,7 @@ import {
   fromDate,
   nowAsDate,
   toDate,
-} from '@church/time';
+} from '@lunalabs/time';
 import type { ChurchIdentitySnapshotter } from '../domain/contracts/application/church-identity-snapshotter';
 import type {
   HashVerificationCodeInput,

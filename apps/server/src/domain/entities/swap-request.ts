@@ -1,5 +1,5 @@
-import { Entity } from '@church/building-blocks';
-import { compareInstants, type Instant, now } from '@church/time';
+import { Entity } from '@lunalabs/building-blocks';
+import { compareInstants, type Instant, now } from '@lunalabs/time';
 import type {
   AssignmentId,
   ChurchId,

@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
-import { now } from '@church/time';
 import { useDroppable } from '@dnd-kit/core';
+import { now } from '@lunalabs/time';
 import { PlusIcon, TriangleAlertIcon } from 'lucide-react';
 import { useState } from 'react';
 import type { SuggestedVolunteer } from '../../../utils/builder/cycle-builder-candidate.types';

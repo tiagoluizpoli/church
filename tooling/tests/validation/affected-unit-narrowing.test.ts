@@ -40,16 +40,15 @@ describe('validate:affected unit narrowing', () => {
       tier: 'affected',
     });
 
-    expect(unitSteps(steps)[0]?.args).toEqual([
-      'turbo',
-      'test:unit:related',
-      '--concurrency=2',
-      '--filter',
-      '@church/server',
-      '--only',
-      '--',
-      'src/domain/services/shift-splitter.ts',
-    ]);
+    expect(unitSteps(steps)[0]).toEqual({
+      args: [
+        'tooling/validation/vitest-related.ts',
+        '@church/server',
+        'src/domain/services/shift-splitter.ts',
+      ],
+      command: 'bun',
+      label: 'test:unit',
+    });
   });
 
   it.each([
@@ -61,7 +60,7 @@ describe('validate:affected unit narrowing', () => {
     ['lockfile', 'bun.lock', {}],
     ['tsconfig', 'apps/server/tsconfig.json', {}],
     ['test fixture', 'apps/server/tests/fixtures/sample.ts', {}],
-    ['deleted file', 'packages/building-blocks/src/gone.ts', { deleted: true }],
+    ['deleted file', 'libs/building-blocks/src/gone.ts', { deleted: true }],
     ['file outside src/tests/seeds', 'apps/server/drizzle.config.ts', {}],
   ])('widens exactly as no-docker does when a %s changes', (_name, changedPath, options) => {
     const input = {

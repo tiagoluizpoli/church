@@ -1,5 +1,5 @@
 import { ministry, ministryMembership, role, volunteer } from '@church/db';
-import { parseInstant } from '@church/time';
+import { parseInstant } from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
 import {
   afterAll,

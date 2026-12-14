@@ -1,4 +1,4 @@
-import { addCalendarDays, type CalendarDay } from '@church/time';
+import { addCalendarDays, type CalendarDay } from '@lunalabs/time';
 import {
   type AssignmentStatus,
   buildAssignment,

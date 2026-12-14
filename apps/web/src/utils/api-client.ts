@@ -1,5 +1,5 @@
 import { env } from '@church/env/web';
-import { now } from '@church/time';
+import { now } from '@lunalabs/time';
 import type { AxiosRequestConfig } from 'axios';
 import axios from 'axios';
 import { recordServerDate } from '@/shared/utils/server-clock';

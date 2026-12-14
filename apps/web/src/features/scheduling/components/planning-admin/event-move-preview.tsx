@@ -1,6 +1,6 @@
 import '@/components/dialog-list-fade.css';
 import { m } from '@church/i18n/messages';
-import type { Instant } from '@church/time';
+import type { Instant } from '@lunalabs/time';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CalendarClock } from 'lucide-react';
 import { useState } from 'react';

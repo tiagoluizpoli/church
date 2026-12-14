@@ -1,9 +1,4 @@
-import { fromDate } from '@church/time';
-import type {
-  ChurchId,
-  NotificationId,
-  UserId,
-} from '../../domain/branded-ids';
+import { fromDate } from '@lunalabs/time';
 import { Notification } from '../../domain/entities/notification';
 import {
   isNotificationKind,
@@ -25,12 +20,12 @@ export function mapNotification(row: NotificationRow): Notification {
   return new Notification({
     props: {
       ...payload,
-      userId: row.userId as UserId,
-      churchId: row.churchId as ChurchId,
+      recipientId: row.userId,
+      scopeId: row.churchId,
       sourceOutboxId: row.sourceOutboxId,
       readAt: row.readAt ? fromDate({ date: row.readAt }) : undefined,
     },
-    id: row.id as NotificationId,
+    id: row.id,
     createdAt: row.createdAt,
   });
 }

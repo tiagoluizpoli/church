@@ -15,7 +15,7 @@ import {
   resetClock,
   setTestClock,
   toDate,
-} from '@church/time';
+} from '@lunalabs/time';
 import { eq, sql } from 'drizzle-orm';
 import {
   afterAll,
@@ -89,7 +89,6 @@ async function buildApp({ config = appConfig, notifications }: BuildAppInput) {
         ministryRepository: harness.ministryRepository,
         authorityManager: harness.authorityManager,
         unitOfWork: harness.unitOfWork,
-        outboxRepository: harness.outboxRepository,
         notifications,
         config,
       })

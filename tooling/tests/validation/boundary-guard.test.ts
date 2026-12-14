@@ -11,7 +11,12 @@ import {
 } from '../../validation/boundary-guard';
 
 const MAP: BoundaryMap = {
-  sources: ['apps/server/src/**', 'apps/web/src/**', 'packages/*/src/**'],
+  sources: [
+    'apps/server/src/**',
+    'apps/web/src/**',
+    'packages/*/src/**',
+    'libs/*/src/**',
+  ],
   kinds: {
     'composition-root': { description: 'wiring', mayImport: ['*'] },
     database: { description: 'db plumbing', mayImport: ['*'] },
@@ -21,30 +26,48 @@ const MAP: BoundaryMap = {
         'core',
         'supporting',
         'library',
+        'reusable',
         'building-blocks',
         'database',
       ],
     },
     core: {
       description: 'Core',
-      mayImport: ['supporting', 'library', 'building-blocks', 'database'],
+      mayImport: [
+        'supporting',
+        'library',
+        'reusable',
+        'building-blocks',
+        'database',
+      ],
     },
     supporting: {
       description: 'Supporting Module',
-      mayImport: ['supporting', 'library', 'building-blocks', 'database'],
+      mayImport: [
+        'supporting',
+        'library',
+        'reusable',
+        'building-blocks',
+        'database',
+      ],
     },
     library: {
       description: 'library',
-      mayImport: ['library', 'building-blocks'],
+      mayImport: ['library', 'reusable', 'building-blocks'],
+    },
+    reusable: {
+      description: 'reusable package',
+      mayImport: ['reusable', 'building-blocks'],
+      neverImports: ['@church/'],
     },
     'building-blocks': { description: 'building blocks', mayImport: [] },
     'web-feature': {
       description: 'web feature',
-      mayImport: ['web-shared', 'library', 'building-blocks'],
+      mayImport: ['web-shared', 'library', 'reusable', 'building-blocks'],
     },
     'web-shared': {
       description: 'shared web code',
-      mayImport: ['web-shared', 'library', 'building-blocks'],
+      mayImport: ['web-shared', 'library', 'reusable', 'building-blocks'],
     },
   },
   owners: {
@@ -55,13 +78,22 @@ const MAP: BoundaryMap = {
     kids: 'paid',
     notifications: 'supporting',
     email: 'supporting',
-    time: 'library',
+    env: 'library',
+    time: 'reusable',
+    mailer: 'reusable',
     'building-blocks': 'building-blocks',
     'web-root': 'composition-root',
     'web-shared': 'web-shared',
     'web-people': 'web-feature',
     'web-scheduling': 'web-feature',
   },
+  manifests: { 'libs/*/package.json': 'reusable' },
+  notCrossings: [
+    {
+      between: 'packages/db/src/schema/**',
+      reason: 'foreign keys between tables',
+    },
+  ],
   entries: {
     'apps/server/src/main/**': 'composition-root',
     'apps/server/src/core/**': 'core',
@@ -69,8 +101,10 @@ const MAP: BoundaryMap = {
     'apps/server/src/kids/**': 'kids',
     'apps/server/src/notifications/**': 'notifications',
     'apps/server/src/email/**': 'email',
-    'packages/time/src/**': 'time',
-    'packages/building-blocks/src/**': 'building-blocks',
+    'packages/env/src/**': 'env',
+    'libs/time/src/**': 'time',
+    'libs/mailer/src/**': 'mailer',
+    'libs/building-blocks/src/**': 'building-blocks',
     'packages/db/src/*.ts': 'database',
     'packages/db/src/schema/index.ts': 'database',
     'packages/db/src/schema/core/**': 'core',
@@ -95,17 +129,17 @@ const PROJECT_FILES = {
   'apps/web/tsconfig.json': JSON.stringify({
     compilerOptions: { paths: { '@/*': ['./src/*'] } },
   }),
-  'packages/time/package.json': JSON.stringify({
-    name: '@church/time',
+  'libs/time/package.json': JSON.stringify({
+    name: '@lunalabs/time',
     exports: { '.': './src/index.ts', './now': './src/now.ts' },
   }),
-  'packages/time/src/index.ts': "export * from './now';\n",
-  'packages/time/src/now.ts': 'export const now = () => 0;\n',
-  'packages/building-blocks/package.json': JSON.stringify({
-    name: '@church/building-blocks',
+  'libs/time/src/index.ts': "export * from './now';\n",
+  'libs/time/src/now.ts': 'export const now = () => 0;\n',
+  'libs/building-blocks/package.json': JSON.stringify({
+    name: '@lunalabs/building-blocks',
     exports: { '.': './src/index.ts', './*': './src/*.ts' },
   }),
-  'packages/building-blocks/src/index.ts': 'export class Entity {}\n',
+  'libs/building-blocks/src/index.ts': 'export class Entity {}\n',
   'packages/db/package.json': JSON.stringify({
     name: '@church/db',
     exports: { '.': './src/index.ts', './schema': './src/schema/index.ts' },
@@ -223,7 +257,7 @@ describe('boundary guard rules', () => {
       target: 'apps/server/src/scheduling/shift.ts',
       direction: 'kids (paid) → scheduling (paid)',
       allowed:
-        'paid code may import only core, supporting, library, building-blocks, database',
+        'paid code may import only core, supporting, library, reusable, building-blocks, database',
     },
     {
       name: 'Core importing a paid Module',
@@ -232,7 +266,7 @@ describe('boundary guard rules', () => {
       target: 'apps/server/src/scheduling/shift.ts',
       direction: 'core (core) → scheduling (paid)',
       allowed:
-        'core code may import only supporting, library, building-blocks, database',
+        'core code may import only supporting, library, reusable, building-blocks, database',
     },
     {
       name: 'a Supporting Module importing Core',
@@ -241,7 +275,7 @@ describe('boundary guard rules', () => {
       target: 'apps/server/src/core/ministry.ts',
       direction: 'notifications (supporting) → core (core)',
       allowed:
-        'supporting code may import only supporting, library, building-blocks, database',
+        'supporting code may import only supporting, library, reusable, building-blocks, database',
     },
     {
       name: 'a Supporting Module importing a paid Module',
@@ -250,7 +284,7 @@ describe('boundary guard rules', () => {
       target: 'apps/server/src/scheduling/shift.ts',
       direction: 'notifications (supporting) → scheduling (paid)',
       allowed:
-        'supporting code may import only supporting, library, building-blocks, database',
+        'supporting code may import only supporting, library, reusable, building-blocks, database',
     },
     {
       name: 'a Supporting Module importing the composition root',
@@ -260,22 +294,39 @@ describe('boundary guard rules', () => {
       direction:
         'notifications (supporting) → composition-root (composition-root)',
       allowed:
-        'supporting code may import only supporting, library, building-blocks, database',
+        'supporting code may import only supporting, library, reusable, building-blocks, database',
     },
     {
       name: 'a library importing a Module',
-      importer: 'packages/time/src/now.ts',
+      importer: 'packages/env/src/index.ts',
       specifier: '@church/server/core/ministry',
       target: 'apps/server/src/core/ministry.ts',
-      direction: 'time (library) → core (core)',
-      allowed: 'library code may import only library, building-blocks',
+      direction: 'env (library) → core (core)',
+      allowed:
+        'library code may import only library, reusable, building-blocks',
+    },
+    {
+      name: 'a libs/ package importing a Module',
+      importer: 'libs/time/src/now.ts',
+      specifier: '@church/server/core/ministry',
+      target: 'apps/server/src/core/ministry.ts',
+      direction: 'time (reusable) → core (core)',
+      allowed: 'reusable code may import only reusable, building-blocks',
+    },
+    {
+      name: 'a libs/ package importing a library',
+      importer: 'libs/mailer/src/send.ts',
+      specifier: '@church/env',
+      target: 'packages/env/src/index.ts',
+      direction: 'mailer (reusable) → env (library)',
+      allowed: 'reusable code may import only reusable, building-blocks',
     },
     {
       name: 'building blocks importing a library',
-      importer: 'packages/building-blocks/src/entity.ts',
-      specifier: '@church/time/now',
-      target: 'packages/time/src/now.ts',
-      direction: 'building-blocks (building-blocks) → time (library)',
+      importer: 'libs/building-blocks/src/entity.ts',
+      specifier: '@lunalabs/time/now',
+      target: 'libs/time/src/now.ts',
+      direction: 'building-blocks (building-blocks) → time (reusable)',
       allowed: 'building-blocks code may import nothing',
     },
   ])('fails $name', ({ importer, specifier, target, direction, allowed }) => {
@@ -285,6 +336,11 @@ describe('boundary guard rules', () => {
           'apps/server/src/scheduling/shift.ts': 'export const shift = 1;\n',
           'apps/server/src/core/ministry.ts': 'export const ministry = 1;\n',
           'apps/server/src/main/container.ts': 'export const container = 1;\n',
+          'packages/env/package.json': JSON.stringify({
+            name: '@church/env',
+            exports: { '.': './src/index.ts' },
+          }),
+          'packages/env/src/index.ts': 'export const value = 1;\n',
           [importer]: `import { value } from '${specifier}';\nexport const used = value;\n`,
         },
       }),
@@ -293,9 +349,9 @@ describe('boundary guard rules', () => {
 
   it.each([
     { name: 'an npm package', specifier: 'zod' },
-    { name: 'its own package by name', specifier: '@church/building-blocks' },
+    { name: 'its own package by name', specifier: '@lunalabs/building-blocks' },
   ])('fails building blocks importing $name', ({ specifier }) => {
-    const importer = 'packages/building-blocks/src/entity.ts';
+    const importer = 'libs/building-blocks/src/entity.ts';
     expect(
       check({
         files: {
@@ -311,8 +367,46 @@ describe('boundary guard rules', () => {
     expect(
       check({
         files: {
-          'packages/building-blocks/src/entity.ts':
+          'libs/building-blocks/src/entity.ts':
             "import { randomUUID } from 'node:crypto';\nimport { Entity } from './index';\nexport const used = [Entity, randomUUID];\n",
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it.each([
+    { name: 'a package the map does not cover', specifier: '@church/config' },
+    { name: 'a package that is not installed', specifier: '@church/ui/button' },
+  ])('fails a libs/ package importing $name', ({ specifier }) => {
+    const importer = 'libs/mailer/src/send.ts';
+    expect(
+      check({
+        files: {
+          'packages/config/package.json': JSON.stringify({
+            name: '@church/config',
+          }),
+          [importer]: `import { value } from '${specifier}';\nexport const used = value;\n`,
+        },
+      }),
+    ).toEqual([
+      `${importer}: imports ${specifier}; reusable code never imports @church/*`,
+    ]);
+  });
+
+  it('passes a libs/ package importing another libs/ package, building blocks and npm', () => {
+    expect(
+      check({
+        files: {
+          'libs/mailer/src/send.ts': `import { z } from 'zod';
+import { now } from '@lunalabs/time';
+import { Entity } from '@lunalabs/building-blocks';
+import { sent } from './sent';
+export const send = [z, now, Entity, sent];
+`,
+          'libs/mailer/src/sent.ts': 'export const sent = 1;\n',
+          'packages/env/src/index.ts': `import { now } from '@lunalabs/time';
+export const env = now;
+`,
         },
       }),
     ).toEqual([]);
@@ -324,8 +418,8 @@ describe('boundary guard rules', () => {
         files: {
           'apps/server/src/scheduling/shift.ts': `import { ministry } from '@/core/ministry';
 import { sink } from '@/notifications/sink';
-import { now } from '@church/time';
-import { Entity } from '@church/building-blocks/entity';
+import { now } from '@lunalabs/time';
+import { Entity } from '@lunalabs/building-blocks/entity';
 import { db } from '@church/db';
 export const shift = [ministry, sink, now, Entity, db];
 `,
@@ -336,13 +430,46 @@ export const ministry = sink;
 export const sink = send;
 `,
           'apps/server/src/email/send.ts': 'export const send = 1;\n',
-          'packages/building-blocks/src/entity.ts': 'export class Entity {}\n',
+          'libs/building-blocks/src/entity.ts': 'export class Entity {}\n',
           'apps/server/src/main/container.ts': `import { shift } from '@/scheduling/shift';
 import { room } from '@/kids/room';
 import { ministry } from '@/core/ministry';
 export const container = [shift, room, ministry];
 `,
           'apps/server/src/kids/room.ts': 'export const room = 1;\n',
+        },
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe('boundary guard manifests', () => {
+  it('fails a libs/ manifest that depends on @church/*, in any dependency list', () => {
+    expect(
+      check({
+        files: {
+          'libs/mailer/package.json': JSON.stringify({
+            name: '@lunalabs/mailer',
+            dependencies: { zod: '^4', '@lunalabs/time': 'workspace:*' },
+            devDependencies: { '@church/config': 'workspace:*' },
+            peerDependencies: { '@church/db': 'workspace:*' },
+          }),
+        },
+      }),
+    ).toEqual([
+      'libs/mailer/package.json: devDependencies names @church/config; reusable code never imports @church/*',
+      'libs/mailer/package.json: peerDependencies names @church/db; reusable code never imports @church/*',
+    ]);
+  });
+
+  it('passes a manifest outside libs/ that depends on @church/*', () => {
+    expect(
+      check({
+        files: {
+          'packages/env/package.json': JSON.stringify({
+            name: '@church/env',
+            devDependencies: { '@church/config': 'workspace:*' },
+          }),
         },
       }),
     ).toEqual([]);
@@ -367,7 +494,7 @@ describe('boundary guard web rules', () => {
       target: 'apps/web/src/features/scheduling/query-keys.ts',
       direction: 'web-people (web-feature) → web-scheduling (web-feature)',
       allowed:
-        'web-feature code may import only web-shared, library, building-blocks',
+        'web-feature code may import only web-shared, library, reusable, building-blocks',
     },
     {
       name: 'shared web code importing a feature',
@@ -376,7 +503,7 @@ describe('boundary guard web rules', () => {
       target: 'apps/web/src/features/people/people-page.tsx',
       direction: 'web-shared (web-shared) → web-people (web-feature)',
       allowed:
-        'web-shared code may import only web-shared, library, building-blocks',
+        'web-shared code may import only web-shared, library, reusable, building-blocks',
     },
     {
       name: 'a web feature importing a route',
@@ -385,7 +512,7 @@ describe('boundary guard web rules', () => {
       target: 'apps/web/src/routes/app.tsx',
       direction: 'web-people (web-feature) → web-root (composition-root)',
       allowed:
-        'web-feature code may import only web-shared, library, building-blocks',
+        'web-feature code may import only web-shared, library, reusable, building-blocks',
     },
   ])('fails $name', ({ importer, specifier, target, direction, allowed }) => {
     expect(
@@ -405,7 +532,7 @@ describe('boundary guard web rules', () => {
         files: {
           ...webFiles,
           'apps/web/src/features/people/person-row.tsx': `import { RowActions } from '@/components/row-actions';
-import { now } from '@church/time';
+import { now } from '@lunalabs/time';
 export const PersonRow = [RowActions, now];
 `,
           'apps/web/src/routes/app.tsx': `import { PeoplePage } from '@/features/people/people-page';
@@ -440,7 +567,7 @@ describe('boundary guard barrels', () => {
         importer,
         'apps/server/src/scheduling/shift-id.ts',
         'core (core) → scheduling (paid)',
-        'core code may import only supporting, library, building-blocks, database',
+        'core code may import only supporting, library, reusable, building-blocks, database',
       ),
     ]);
   });
@@ -464,13 +591,51 @@ export type Template = typeof eventTemplate;
         importer,
         '@church/db#cycle',
         'core (core) → scheduling (paid)',
-        'core code may import only supporting, library, building-blocks, database',
+        'core code may import only supporting, library, reusable, building-blocks, database',
       ),
       crossing(
         importer,
         '@church/db#eventTemplate',
         'core (core) → scheduling (paid)',
-        'core code may import only supporting, library, building-blocks, database',
+        'core code may import only supporting, library, reusable, building-blocks, database',
+      ),
+    ]);
+  });
+});
+
+describe('boundary guard foreign keys', () => {
+  it('passes a Core schema file referencing a Scheduling table', () => {
+    expect(
+      check({
+        files: {
+          'packages/db/src/schema/core/church.ts': `import { cycle } from '../scheduling/planning';
+export const church = { currentCycleId: cycle };
+export const ministry = {};
+`,
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it("still counts a repository importing another Module's table", () => {
+    const importer = 'apps/server/src/core/cycle.repository.ts';
+    expect(
+      check({
+        files: {
+          'packages/db/src/schema/core/church.ts': `import { cycle } from '../scheduling/planning';
+export const church = { currentCycleId: cycle };
+export const ministry = {};
+`,
+          [importer]:
+            "import { cycle } from '@church/db/schema';\nexport const read = cycle;\n",
+        },
+      }),
+    ).toEqual([
+      crossing(
+        importer,
+        '@church/db#cycle',
+        'core (core) → scheduling (paid)',
+        'core code may import only supporting, library, reusable, building-blocks, database',
       ),
     ]);
   });
@@ -522,7 +687,7 @@ export const home = [shift, ministry];
         CARD,
         SHIFT,
         'core (core) → scheduling (paid)',
-        'core code may import only supporting, library, building-blocks, database',
+        'core code may import only supporting, library, reusable, building-blocks, database',
       ),
     ]);
   });

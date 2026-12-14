@@ -4,7 +4,7 @@ import { exportPerAllowed } from '@church/domain-rules/schedule-export-per';
 import { exportDayRange } from '@church/domain-rules/schedule-export-wording';
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { now } from '@church/time';
+import { now } from '@lunalabs/time';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDownIcon, DownloadIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';

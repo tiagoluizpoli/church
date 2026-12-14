@@ -1,4 +1,4 @@
-import { parseCalendarDay, parseInstant, parseTimeOfDay } from '@church/time';
+import { parseCalendarDay, parseInstant, parseTimeOfDay } from '@lunalabs/time';
 import { expect, it, vi } from 'vitest';
 import {
   AssignmentId,

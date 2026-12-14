@@ -1,4 +1,4 @@
-import { nowAsDate, toDate } from '@church/time';
+import { nowAsDate, toDate } from '@lunalabs/time';
 import type {
   ChurchIdentitySnapshot,
   ChurchIdentitySnapshotter,
@@ -57,7 +57,7 @@ export class ChurchNotifications implements IChurchNotifications {
         }),
       } as NotificationRequest;
       await this.outboxRepository.enqueueNotification({
-        churchId,
+        scopeId: churchId,
         payload: { to: { userId, churchId }, ...request },
         correlationId,
         // Held rows wait for their undo window; the drainer claims only due rows.

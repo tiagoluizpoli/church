@@ -1,4 +1,4 @@
-import { parseTimeOfDay } from '@church/time';
+import { parseTimeOfDay } from '@lunalabs/time';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { newSpanDraft } from '@/features/scheduling/components/shift-split-editor/shift-split.utils';
 

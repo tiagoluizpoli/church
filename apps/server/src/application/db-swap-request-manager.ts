@@ -1,5 +1,5 @@
-import { DomainError, NotFoundError } from '@church/building-blocks';
-import { compareInstants, now as nowInstant } from '@church/time';
+import { DomainError, NotFoundError } from '@lunalabs/building-blocks';
+import { compareInstants, now as nowInstant } from '@lunalabs/time';
 import type {
   IAssignmentFactsReader,
   IAssignmentLifecycle,

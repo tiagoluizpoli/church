@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { overwriteGetLocale } from '@church/i18n/runtime';
-import { parseInstant, setTestClock } from '@church/time';
+import { parseInstant, setTestClock } from '@lunalabs/time';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';

@@ -1,7 +1,7 @@
 language js
 
 // ADR-0003: every date/time construction, wall-clock read and locale format
-// lives in @church/time. Biome `overrides` cannot exempt a plugin, so the
+// lives in @lunalabs/time. Biome `overrides` cannot exempt a plugin, so the
 // exemptions are matched on $filename here. Covered by date-time-seam.test.ts.
 or {
   `new Date($args)`,
@@ -27,14 +27,14 @@ or {
   `new Intl.DateTimeFormat($args)`
 } as $hit where {
   not $filename <: or {
-    r".*packages/time/src/.*",
+    r".*libs/time/src/.*",
     r".*packages/db/src/schema/.*",
     r".*/tests/.*",
     r".*apps/web/src/components/ui/calendar\.tsx$",
-    // @church/building-blocks is zero-dep by design and cannot import @church/time;
+    // @lunalabs/building-blocks is zero-dep by design and cannot import @lunalabs/time;
     // Entity's created/updated timestamps are internal bookkeeping, not
     // display.
-    r".*packages/building-blocks/src/entity\.ts$"
+    r".*libs/building-blocks/src/entity\.ts$"
   },
-  register_diagnostic(span=$hit, message="Raw date/time API outside @church/time. Use now(), toInstant, today or a format* function from @church/time.")
+  register_diagnostic(span=$hit, message="Raw date/time API outside @lunalabs/time. Use now(), toInstant, today or a format* function from @lunalabs/time.")
 }

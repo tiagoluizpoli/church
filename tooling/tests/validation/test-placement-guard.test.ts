@@ -14,6 +14,13 @@ const failuresFor = (path: string, source = '') =>
   getTestPlacementFailures({ files: [{ path, source }] });
 
 describe('test placement guard', () => {
+  it('rejects ../ climbs inside a libs/ package tests/ folder', () => {
+    const path = 'libs/time/tests/a.test.ts';
+    expect(failuresFor(path, "import { x } from '../src/x';")).toEqual([
+      `${path}: '../src/x' climbs with ../: import it as @/…, @/tests/… or @/seeds/…`,
+    ]);
+  });
+
   it('accepts a clean file under src/', () => {
     expect(failuresFor('apps/web/src/features/x/x.ts', 'export {};')).toEqual(
       [],

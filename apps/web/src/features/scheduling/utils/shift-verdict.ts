@@ -1,4 +1,4 @@
-import { compareInstants, type Instant, parseInstant } from '@church/time';
+import { compareInstants, type Instant, parseInstant } from '@lunalabs/time';
 import type { CycleBuilderShiftSummary } from '../hooks/use-cycle-builder';
 
 /** Whether a leader can act on a Shift or ShiftRequirement now, or why not.

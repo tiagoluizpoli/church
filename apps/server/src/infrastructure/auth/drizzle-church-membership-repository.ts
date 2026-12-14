@@ -1,5 +1,5 @@
 import { church, churchAddress, member, organization } from '@church/db';
-import { nowAsDate } from '@church/time';
+import { nowAsDate } from '@lunalabs/time';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import type { ChurchAccessLevel } from '../../domain/authority/types';
 import type { ChurchId } from '../../domain/branded-ids';

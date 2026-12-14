@@ -7,10 +7,10 @@ import {
   outboxMessage,
   volunteer,
 } from '@church/db';
+import { OutboxDrainer } from '@lunalabs/notifications';
 import { and, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { testDb, truncateAll } from './repositories/setup';
-import { DbOutboxDrainer } from '@/application/db-outbox-drainer';
 import { DbRedemptionManager } from '@/application/db-redemption-manager';
 import { InvitationVerificationCodeManager } from '@/application/invitation-verification-code-manager';
 import {
@@ -57,12 +57,8 @@ const {
   manager: invitationManager,
   churchRepository,
   ministryInvitationRepository,
-  ministryRepository,
   outboxRepository,
-  roleRepository,
-  membershipRepository,
-  volunteerTransferRepository,
-  schedulingFacts,
+  buildKinds,
   buildNotifier,
 } = createMinistryInvitationTestHarness({ db: testDb });
 
@@ -127,21 +123,14 @@ interface CreateOutboxDrainerInput {
 
 function createOutboxDrainer({
   emailSender,
-}: CreateOutboxDrainerInput): DbOutboxDrainer {
-  return new DbOutboxDrainer({
+}: CreateOutboxDrainerInput): OutboxDrainer {
+  return new OutboxDrainer({
     outboxRepository,
-    invitationRepository: ministryInvitationRepository,
-    churchRepository,
-    ministryRepository,
-    roleRepository,
-    membershipRepository,
-    volunteerTransferRepository,
-    emailSender,
+    kinds: buildKinds({ emailSender }),
+    emailTransport: emailSender,
     notifier: buildNotifier({ emailSender }),
-    schedulingFacts,
     unitOfWork,
-    config: appConfig,
-    webBaseUrl: 'https://app.test',
+    policy: appConfig.outbox,
     errorReporter: { report: () => undefined },
     tracing: new OtelTracing(),
   });

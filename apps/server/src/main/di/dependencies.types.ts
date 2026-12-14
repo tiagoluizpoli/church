@@ -1,5 +1,8 @@
 import type { AppConfig } from '@church/app-config';
 import type { db } from '@church/db';
+import type { TypstRenderer } from '@lunalabs/document-rendering';
+import type { ObjectStorage } from '@lunalabs/file-storage';
+import type { IOutboxDrainer } from '@lunalabs/notifications';
 import type {
   IActiveChurchResolver,
   IActiveChurchSelectionManager,
@@ -22,7 +25,6 @@ import type {
   IMinistryMembersListManager,
   IMinistryRoleManager,
   INotificationManager,
-  IOutboxDrainer,
   IPeopleListManager,
   IPlanningEventManager,
   IPrepareManager,
@@ -68,7 +70,6 @@ import type {
   MinistryParticipationRepository,
   MinistryRepository,
   NotificationRepository,
-  ObjectStorage,
   OutboxRepository,
   PeopleListRepository,
   PlanningEventRepository,
@@ -86,7 +87,6 @@ import type {
   SwapRequestRepository,
   TemplatePrecedenceRepository,
   Tracing,
-  TypstRenderer,
   UnavailableShiftRepository,
   UnitOfWork,
   UsualSetupRepository,

@@ -1,4 +1,8 @@
 import { env } from '@church/env/server';
+import {
+  InboxNotificationManager,
+  OutboxDrainer,
+} from '@lunalabs/notifications';
 import { debugEndpointsEnabled } from '../../api/utils/debug-endpoints';
 import {
   DbActiveChurchSelectionManager,
@@ -20,7 +24,6 @@ import {
   DbMinistryMembersListManager,
   DbMinistryRoleManager,
   DbNotificationManager,
-  DbOutboxDrainer,
   DbParticipationReader,
   DbPeopleListManager,
   DbPlanningEventManager,
@@ -61,6 +64,7 @@ import { ShiftSplitter } from '../../domain/services/scheduling/shift-splitter';
 import { ConsoleRedemptionFailureLog } from '../../infrastructure/services/console-redemption-failure-log';
 import { buildChurchNotifier } from './build-church-notifier';
 import type { BuildManagersInput, Managers } from './build-managers.types';
+import { buildNotificationKinds } from './build-notification-kinds';
 
 export function buildManagers({
   config,
@@ -241,7 +245,6 @@ export function buildManagers({
       ministryRepository,
       authorityManager,
       unitOfWork,
-      outboxRepository,
       notifications,
       churchIdentity,
       config,
@@ -296,25 +299,31 @@ export function buildManagers({
     churchRepository,
     cycleRepository,
   });
-  const outboxDrainer =
-    overrides.outboxDrainer ??
-    new DbOutboxDrainer({
-      outboxRepository,
-      invitationRepository: ministryInvitationRepository,
+  const notificationKinds = buildNotificationKinds({
+    config,
+    invitationRepository: ministryInvitationRepository,
+    churchRepository,
+    ministryRepository,
+    roleRepository,
+    membershipRepository: ministryMembershipRepository,
+    volunteerTransferRepository,
+    schedulingFacts: new SchedulingNotificationFacts({
       churchRepository,
       ministryRepository,
-      roleRepository,
-      membershipRepository: ministryMembershipRepository,
-      volunteerTransferRepository,
-      emailSender,
-      schedulingFacts: new SchedulingNotificationFacts({
-        churchRepository,
-        ministryRepository,
-        cycleRepository,
-        eventRepository: planningEventRepository,
-        availabilityCheckRepository,
-        webBaseUrl: env.CORS_ORIGIN,
-      }),
+      cycleRepository,
+      eventRepository: planningEventRepository,
+      availabilityCheckRepository,
+      webBaseUrl: env.CORS_ORIGIN,
+    }),
+    emailPreparer: emailSender,
+    webBaseUrl: env.CORS_ORIGIN,
+  });
+  const outboxDrainer =
+    overrides.outboxDrainer ??
+    new OutboxDrainer({
+      outboxRepository,
+      kinds: notificationKinds,
+      emailTransport: emailSender,
       notifier: buildChurchNotifier({
         config,
         churchRepository,
@@ -322,10 +331,10 @@ export function buildManagers({
         outboxRepository,
         emailSender,
         unitOfWork,
+        kinds: notificationKinds,
       }),
       unitOfWork,
-      config,
-      webBaseUrl: env.CORS_ORIGIN,
+      policy: config.outbox,
       errorReporter,
       tracing,
     });
@@ -374,6 +383,7 @@ export function buildManagers({
       swapRequestRepo: swapRequestRepository,
       unavailableShiftRepo: unavailableShiftRepository,
       notificationRepo: notificationRepository,
+      notificationKinds,
       cycleRepo: cycleRepository,
       eventRepo: eventRepository,
       shiftRepo: shiftRepository,
@@ -544,8 +554,13 @@ export function buildManagers({
   const notificationManager =
     overrides.notificationManager ??
     new DbNotificationManager({
-      notificationRepository,
-      defaultPageSize: config.notifications.pageSize,
+      inbox: new InboxNotificationManager({
+        notificationRepository,
+        defaultPageSize: config.notifications.pageSize,
+      }),
+      notificationKinds,
+      churchRepository,
+      ministryRepository,
     });
 
   const invitationListManager =

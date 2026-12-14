@@ -1,4 +1,4 @@
-import type { CalendarDay, Instant } from '@church/time';
+import type { CalendarDay, Instant } from '@lunalabs/time';
 
 export interface CheckDayShiftInput {
   published: boolean;

@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { getDevelopmentDatabaseUrl } from '@church/db/development-database-url';
-import { addCalendarDays, type CalendarDay, now } from '@church/time';
+import { addCalendarDays, type CalendarDay, now } from '@lunalabs/time';
 import pg from 'pg';
 import { SEED_PERSONA_PASSWORD } from '../blueprints/credentials';
 import { DEVELOPMENT_CHURCH_TIMEZONE } from '../blueprints/development';
@@ -83,9 +83,7 @@ async function reseedDevelopmentDatabase(): Promise<void> {
   // and opens its own pool on import, which must never precede the refusals.
   const { createDevelopmentReseedPhases } = await import('./phases');
   const { env } = await import('@church/env/server');
-  const { S3ObjectStorage } = await import(
-    '../../src/infrastructure/storage/s3-object-storage'
-  );
+  const { S3ObjectStorage } = await import('@lunalabs/file-storage');
   const objectStorage = new S3ObjectStorage({
     endpoint: env.S3_ENDPOINT,
     region: env.S3_REGION,

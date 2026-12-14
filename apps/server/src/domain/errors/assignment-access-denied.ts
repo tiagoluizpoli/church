@@ -1,4 +1,4 @@
-import { DomainError } from '@church/building-blocks';
+import { DomainError } from '@lunalabs/building-blocks';
 
 export class AssignmentAccessDeniedError extends DomainError {
   readonly code = 'ASSIGNMENT_ACCESS_DENIED';

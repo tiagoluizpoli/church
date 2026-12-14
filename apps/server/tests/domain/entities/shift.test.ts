@@ -1,4 +1,4 @@
-import { type Instant, parseInstant } from '@church/time';
+import { type Instant, parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import type {
   ChurchId,

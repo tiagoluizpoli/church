@@ -1,4 +1,4 @@
-import { type Instant, resetClock, setTestClock } from '@church/time';
+import { type Instant, resetClock, setTestClock } from '@lunalabs/time';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChurchNotifications } from '@/application/church-notifications';
 import { ChurchId, UndoKey, UserId } from '@/domain/branded-ids';

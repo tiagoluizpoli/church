@@ -1,5 +1,5 @@
 import { availabilityAsk, eventTimeBlock } from '@church/db';
-import { fromDate } from '@church/time';
+import { fromDate } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ChurchId, CycleId, MinistryId } from '@/domain/branded-ids';

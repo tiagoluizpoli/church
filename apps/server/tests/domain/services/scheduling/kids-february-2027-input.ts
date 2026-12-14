@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { addMinutes, type Instant, parseInstant } from '@church/time';
+import { addMinutes, type Instant, parseInstant } from '@lunalabs/time';
 import type { RoleId, ShiftId } from '@/domain/branded-ids';
 import type { Shift } from '@/domain/entities/shift';
 import type {

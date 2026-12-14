@@ -37,16 +37,16 @@ Per-user/per-viewer timezone display is removed. There is one timezone in, one o
 - `getBrowserTimezone` is deleted (zero production consumers once the toggle is gone).
 - **Display zone and structural Church-Timezone lens are two roles**, identical today, that must not collapse into one API — they diverge only if a per-user display timezone ever ships. The seam (below) keeps them separate.
 
-### The `@church/time` seam and its enforcement
+### The `@lunalabs/time` seam and its enforcement
 
-One seam for all date/time logic: a new package, **`@church/time`** — not `packages/building-blocks` (which is zero-dependency by design) and not one seam per app. The reason it must be its own package: the enforcing lint rule is written against the *import path* ("no `date-fns`/`date-fns-tz` outside `packages/time/**`"), which needs no allowlist only if the seam has a dedicated, unambiguous path.
+One seam for all date/time logic: a new package, **`@lunalabs/time`** — not `libs/building-blocks` (which is zero-dependency by design) and not one seam per app. The reason it must be its own package: the enforcing lint rule is written against the *import path* ("no `date-fns`/`date-fns-tz` outside `libs/time/**`"), which needs no allowlist only if the seam has a dedicated, unambiguous path.
 
 - **All three kinds from the vocabulary section are branded types.** `Instant` is a branded ISO string, not a `Date` — so a raw `Date` never legitimately exists outside the seam, which is what makes the lint rule unconditional rather than needing per-file exceptions.
 - Closing **response-DTO erasure** (tightening the server-side response DTOs to carry the branded types) is required for the seam to hold end to end.
 - **`now()` joins the seam** (88 non-test call sites) as a plain imported function with a module-level test override — not an injected `Clock`. Dependency injection was rejected: it would mean threading a clock through roughly 13 entity constructors for timestamps no test actually asserts on. Roughly 42 of the 88 sites are audit metadata; the migration fixes zero known bugs on its own, but buys a rule with no carve-outs, and means `now` is never migrated again.
-- The premise "make `now` follow the church timezone" is rejected as incoherent — `new Date()` has no timezone. What's real, and what the seam exposes, is `today(tz): CalendarDay` and `currentTimeOfDay(tz): TimeOfDay`. That shape already exists correctly in `apps/server/src/test-support/clock.ts` with zero production consumers; it moves into `@church/time`.
+- The premise "make `now` follow the church timezone" is rejected as incoherent — `new Date()` has no timezone. What's real, and what the seam exposes, is `today(tz): CalendarDay` and `currentTimeOfDay(tz): TimeOfDay`. That shape already exists correctly in `apps/server/src/test-support/clock.ts` with zero production consumers; it moves into `@lunalabs/time`.
 - **`mode: 'string'` (drizzle's `PgTimestampString`) is disqualified on correctness, not deferred.** It staples the *process-local* offset onto the *UTC* wall clock: under `TZ=America/Sao_Paulo`, a `17:38:52Z` row round-trips to `20:38:52Z` (and under `TZ=Asia/Kolkata`, the `+05:30` offset drops the `:30` entirely) — verified as the branch the node-postgres driver hits. Recorded here as a landmine: nobody should "fix" this inconsistency into a bug later.
-- **`toDate`/`fromDate` (Instant ↔ `Date`) live in `@church/time`**, called from the 19 entity mappers and 15 repository query sites that need them. This is not database logic leaking into the seam — both directions are unimplementable outside it, since they need `new Date`/`.toISOString()` directly. They do not live in `mapper-utils.ts` (dead code, zero consumers — deleted) and not behind a mapper base class (all 18 mappers are stateless plain functions; none need injected config — `church.mapper.ts:66` already reads the timezone directly off the row).
+- **`toDate`/`fromDate` (Instant ↔ `Date`) live in `@lunalabs/time`**, called from the 19 entity mappers and 15 repository query sites that need them. This is not database logic leaking into the seam — both directions are unimplementable outside it, since they need `new Date`/`.toISOString()` directly. They do not live in `mapper-utils.ts` (dead code, zero consumers — deleted) and not behind a mapper base class (all 18 mappers are stateless plain functions; none need injected config — `church.mapper.ts:66` already reads the timezone directly off the row).
 - **Enforcement**: `noRestrictedImports` for both `date-fns` and `date-fns-tz`, plus a GritQL plugin rule catching bare `new Date`, wall-clock accessors, `.toISOString()`, `toLocale*`, and `Intl.DateTimeFormat` — verified against Biome 2.4.10. `overrides` cannot exempt a path from a plugin rule (tested); the seam exempts itself via `$filename` matching *inside* the rule instead.
 - Scope: web, server, and db packages; exempted: `db/src/schema/**` and all test files (~115 sites — branding already routes tests through the seam wherever it matters).
 - **Honest ceiling**: `biome-ignore` suppresses the plugin's diagnostics and cannot be disabled at the tool level. Accidental reintroduction is closed by the rule; deliberate bypass is only made *visible*, not prevented — so CI additionally greps for `biome-ignore` comments suppressing these specific rules (the legitimate count is zero).
@@ -55,7 +55,7 @@ One seam for all date/time logic: a new package, **`@church/time`** — not `pac
 
 ### Time format: constants, not configuration
 
-There is no time-format configuration. 24-hour time and `dd/MM/yyyy` dates are **constants inside `@church/time`**; nothing is stored in the database and no API contract carries a format field. The `church.settings` jsonb column stays in the schema, unused — it has zero readers today, one legal value, no writer, and no UI, which makes it a constant wearing a settings column, not an actual setting.
+There is no time-format configuration. 24-hour time and `dd/MM/yyyy` dates are **constants inside `@lunalabs/time`**; nothing is stored in the database and no API contract carries a format field. The `church.settings` jsonb column stays in the schema, unused — it has zero readers today, one legal value, no writer, and no UI, which makes it a constant wearing a settings column, not an actual setting.
 
 - Scope is wider than "time format" alone: dates violate the same "no viewer's clock" principle today (`'PP'` renders `Jan 4, 2027`, while `date-picker-field.tsx` — under test — uses `'dd/MM/yyyy'`), so this decision covers one authored presentation, dates and times together.
 - Scale: beyond the 10 sites calling `format` directly, 16 more call `toLocale*` (most with no arguments at all), almost all under `features/volunteers/` — the audience already missing a timezone indicator ([#127](https://github.com/tiagoluizpoli/church/issues/127)) is also the one worst served here.
@@ -71,7 +71,7 @@ There is no time-format configuration. 24-hour time and `dd/MM/yyyy` dates are *
   - The date picker's locale and month-dropdown formatter come from one seam export, passed only by `date-picker-field.tsx` (`Calendar`'s sole caller); `calendar.tsx` stays unedited.
 - Seconds are an Instant-only property, never part of TimeOfDay (which CONTEXT.md defines as hour-and-minute) — hence `formatInstantPrecise` as a distinct function rather than an option on `formatInstant`. Milliseconds are never formatted.
 - **`formatRecency` lives in the seam** because the seam bans `new Date` everywhere else, so no caller outside it can compute "older than a week" itself. Threshold: 7 days on the absolute distance (so `in 3 days` also renders); a boolean "past/future" parameter was rejected as unreadable at call sites.
-- Enforcement dividend: because no format string ever crosses the package boundary, grepping for the `p`/`P` token family outside `packages/time/**` is a *complete* check — added to CI's grep alongside the `biome-ignore` check above.
+- Enforcement dividend: because no format string ever crosses the package boundary, grepping for the `p`/`P` token family outside `libs/time/**` is a *complete* check — added to CI's grep alongside the `biome-ignore` check above.
 - **One named exemption**: `components/ui/calendar.tsx` (vendored shadcn over `react-day-picker`; owns its own rendering) is exempt by filename and is never edited, which is what keeps `shadcn add` safe to re-run. Exempting `components/ui/**` wholesale was rejected as a hole that grows over time. Forking the calendar to inject church logic was also rejected — a CalendarDay carries no offset, so there is no church logic to inject; the string a user reads already flows from `date-picker-field.tsx` through `formatCalendarDay`.
 
 ### Time-entry component direction
@@ -96,7 +96,7 @@ There is no live production data — every existing row is seed or manual test d
 ### Regression-test strategy
 
 - `now()`'s test override is **`setTestClock(instant)` / `resetClock()`**, plain module-level exports (no DI object — consistent with `now()` being a plain function above). Reset explicitly per test file (`afterEach`) plus a global safety-net `afterEach` in shared vitest setup.
-- `apps/server/src/test-support/clock.ts`'s `Clock`/`FixedClock` types are deleted (zero production consumers; only referenced by their own test). `toChurchDate` — despite living under `test-support/` — has 3 real production call sites and moves into `@church/time` as `today(instant, tz): CalendarDay`, which collapses `getCurrentChurchDate` away entirely.
+- `apps/server/src/test-support/clock.ts`'s `Clock`/`FixedClock` types are deleted (zero production consumers; only referenced by their own test). `toChurchDate` — despite living under `test-support/` — has 3 real production call sites and moves into `@lunalabs/time` as `today(instant, tz): CalendarDay`, which collapses `getCurrentChurchDate` away entirely.
 - **CI runs under a non-UTC, non-Brazil ambient `TZ`.** Today CI sets none, defaulting to the GitHub Actions runner's UTC — exactly the condition that would hide an ambient-timezone-dependent bug like the `mode: 'string'` landmine above.
 - **1–2 fixtures on a DST-observing IANA zone**, placed around a real transition — scoped modestly because the real audience (Brazil, per the Time-format section) never crosses a DST boundary.
 - **The GritQL enforcement rule itself gets a fixture test.** There is no existing precedent for this in the repo (`require-named-object-parameters.grit` ships untested today), and the entire seam's guarantee rests on this rule staying armed across future Biome upgrades.
@@ -113,7 +113,7 @@ There is no live production data — every existing row is seed or manual test d
 | FR-002 | Backend MUST perform duration calculations, overlaps, and conflict checks exclusively in UTC. | **Kept** | Unchanged; consistent with the Instant model. |
 | FR-003 | Presentation Layer MUST convert UTC timestamps to a target timezone (Church-local or User-local) only at render. | **Amended** | "User-local" no longer exists — the toggle is retired. Conversion is to the Church Timezone only, still exclusively at render. |
 | FR-004 | System MUST allow configuring a Home Timezone per Church; new churches default to UTC. | **Kept** | The `timezone` attribute and default-on-creation policy stand; no admin UI to change it is in scope here (see Follow-ups). |
-| FR-005 | API Layer MUST accept/return ISO 8601 strings with explicit UTC indicators (`Z`). | **Kept** | Consistent with `Instant` being a branded ISO string in `@church/time`. |
+| FR-005 | API Layer MUST accept/return ISO 8601 strings with explicit UTC indicators (`Z`). | **Kept** | Consistent with `Instant` being a branded ISO string in `@lunalabs/time`. |
 | FR-006 | System MUST handle DST via IANA timezone names, never fixed offsets. | **Kept** | Unchanged. |
 | FR-007 | Availability input components MUST display a prominent timezone indicator reflecting the Church's timezone. | **Amended** | Reversed, not refined: the toggle and any indicator are removed entirely. Church time is implied for anyone serving — there is no viewer's timezone left to indicate ([#129](https://github.com/tiagoluizpoli/church/issues/129)). |
 
@@ -137,7 +137,7 @@ There is no live production data — every existing row is seed or manual test d
 
 | Assumption | Disposition | Note |
 |---|---|---|
-| `date-fns`/`date-fns-tz` are the standard for date manipulation. | **Superseded** | Both are banned everywhere outside `packages/time/**`; only `@church/time` may import them directly ([#131](https://github.com/tiagoluizpoli/church/issues/131)). |
+| `date-fns`/`date-fns-tz` are the standard for date manipulation. | **Superseded** | Both are banned everywhere outside `libs/time/**`; only `@lunalabs/time` may import them directly ([#131](https://github.com/tiagoluizpoli/church/issues/131)). |
 | Browsers provide reliable timezone info via `Intl.DateTimeFormat().resolvedOptions().timeZone`. | **Superseded** | Moot: `getBrowserTimezone` is deleted along with the toggle; nothing reads the browser's timezone anymore. |
 | Historical data correction for timezone changes is out of scope; absolute UTC timestamps are preserved even if a church's timezone changes. | **Kept** | Consistent with the no-migration cutover ([#136](https://github.com/tiagoluizpoli/church/issues/136)). |
 | Church-local time is the primary display reference by default; the User-local toggle is transient. | **Superseded** | Not "by default" — the only mode. The toggle is deleted, not made more transient. |
@@ -145,13 +145,13 @@ There is no live production data — every existing row is seed or manual test d
 ## Consequences
 
 - The map's destination is reached: a locked set of date/time decisions now exists for someone to write **one spec** covering the enforced seam, church-timezone plumbing, the 24h format, and the time-entry direction. Map issue [church#126](https://github.com/tiagoluizpoli/church/issues/126) is complete.
-- Every future date/time change in web, server, and db is constrained to `@church/time`, mechanically enforced by lint + GritQL + a CI grep — the first time this repository has closed a rule this way.
+- Every future date/time change in web, server, and db is constrained to `@lunalabs/time`, mechanically enforced by lint + GritQL + a CI grep — the first time this repository has closed a rule this way.
 - Two known bugs remain **unfixed by this ADR** (planning-only; no code changed) and must be filed as tickets against the future spec:
   1. The client write path (`quick-create-event-modal.tsx`) stamps literal UTC midnight instead of converting through the church timezone.
   2. `apps/web/src/main.tsx` hardcodes `initialChurchTimezone="America/New_York"` instead of using the real `church.timezone`, which is already served by the API and simply never wired up. This is the worse of the two — it is silently wrong for every church that isn't in that one zone.
 - **Deferred, not scheduled** (unchanged from the map's Out of Scope):
   - A church-settings admin UI — there is nothing to edit even after this ADR; `church.settings` stays on the table, unused.
   - Per-user timezone preference / multi-country churches — the reason the toggle is being removed, not a reason to keep it.
-  - 12-hour display format — the direction must not preclude it, and its cost is now known (one constant in `@church/time`, one prop on the React Aria family), but nothing 12h is designed or built here.
-  - Internationalization — confirmed as a real near-future need (the audience is Brazilian), deliberately not this effort; every displayed word already sits behind `@church/time`, so the i18n pass rewrites one package when it comes. *(Decided 2026-10-12: see the amendment under Time format.)*
+  - 12-hour display format — the direction must not preclude it, and its cost is now known (one constant in `@lunalabs/time`, one prop on the React Aria family), but nothing 12h is designed or built here.
+  - Internationalization — confirmed as a real near-future need (the audience is Brazilian), deliberately not this effort; every displayed word already sits behind `@lunalabs/time`, so the i18n pass rewrites one package when it comes. *(Decided 2026-10-12: see the amendment under Time format.)*
   - `#20` (sub_leader nav detection) and `#121` (E2E suite failures) — unrelated, already scoped separately.

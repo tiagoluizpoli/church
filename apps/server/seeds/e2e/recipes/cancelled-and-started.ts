@@ -3,7 +3,7 @@ import {
   type CalendarDay,
   parseTimeOfDay,
   type TimeOfDay,
-} from '@church/time';
+} from '@lunalabs/time';
 import {
   buildAssignment,
   buildCycle,

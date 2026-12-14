@@ -5,7 +5,7 @@ import {
   ministryMembershipTeam,
   volunteer,
 } from '@church/db';
-import { type Instant, toDate } from '@church/time';
+import { type Instant, toDate } from '@lunalabs/time';
 import type { SeedWriter } from '../recipe';
 import { deriveSeedId } from './derived-id';
 import { buildUser, type SeededUser } from './identity';

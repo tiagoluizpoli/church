@@ -1,4 +1,4 @@
-import { parseInstant, setTestClock } from '@church/time';
+import { parseInstant, setTestClock } from '@lunalabs/time';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DbElapsedCycleResolver } from '@/application/db-elapsed-cycle-resolver';
 import { ChurchId } from '@/domain/branded-ids';

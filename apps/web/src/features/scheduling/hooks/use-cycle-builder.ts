@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import { now } from '@church/time';
+import { now } from '@lunalabs/time';
 import {
   replaceEqualDeep,
   useMutation,

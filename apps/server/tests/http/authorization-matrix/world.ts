@@ -1,6 +1,6 @@
 import { db } from '@church/db';
 import { env } from '@church/env/server';
-import { fromDate, today } from '@church/time';
+import { fromDate, today } from '@lunalabs/time';
 import { sql } from 'drizzle-orm';
 import type pg from 'pg';
 import { type PersonaSessions, signInPersonas } from './personas';

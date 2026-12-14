@@ -20,7 +20,7 @@ import {
   fromDate,
   type Instant,
   toDate,
-} from '@church/time';
+} from '@lunalabs/time';
 import { and, asc, eq } from 'drizzle-orm';
 import type { NotificationPayload } from '../../src/domain/notification-kinds';
 import type {
@@ -328,6 +328,8 @@ export async function loadDevelopmentInbox({
           ministryInvitationId: ministryInvitation.id,
           ...kidsFacts,
           churchName: directory.church.name,
+          churchLogoUrl: null,
+          churchAccent: null,
           churchTimezone: timeZone,
           inviterName: directory.churchAdmin.name,
           ministryAccessLevel: 'volunteer',

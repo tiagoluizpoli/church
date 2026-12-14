@@ -63,28 +63,89 @@ describe('classifyChanges', () => {
 
   it('selects dependents when a shared package changes', () => {
     const plan = classifyChanges({
-      changedPaths: ['packages/building-blocks/src/entity.ts'],
+      changedPaths: ['libs/building-blocks/src/entity.ts'],
     });
 
     expect(plan.workspaceNames).toEqual([
-      '@church/building-blocks',
       '@church/server',
+      '@lunalabs/building-blocks',
+      '@lunalabs/document-rendering',
+      '@lunalabs/email',
+      '@lunalabs/notifications',
     ]);
     expect(plan.testLayers).toEqual(['test:unit', 'test:integration']);
   });
 
-  it('selects transitive dependents of the time seam', () => {
+  it('runs both test layers of the file-storage package and its server dependent', () => {
     const plan = classifyChanges({
-      changedPaths: ['packages/time/src/conversion.ts'],
+      changedPaths: ['libs/file-storage/src/s3-object-storage.ts'],
     });
 
-    // @church/auth depends on @church/db, which depends on @church/time.
+    expect(plan.workspaceNames).toEqual([
+      '@church/server',
+      '@lunalabs/document-rendering',
+      '@lunalabs/file-storage',
+    ]);
+    expect(plan.testLayers).toEqual(['test:unit', 'test:integration']);
+  });
+
+  it('targets a changed file-storage contract suite at its integration layer', () => {
+    const plan = classifyChanges({
+      changedPaths: [
+        'libs/file-storage/tests/s3-object-storage.integration.test.ts',
+      ],
+    });
+
+    expect(plan.testTargets).toEqual([
+      {
+        testLayer: 'test:integration',
+        testPath: 'tests/s3-object-storage.integration.test.ts',
+        workspaceName: '@lunalabs/file-storage',
+      },
+    ]);
+  });
+
+  it('runs the document-rendering integration suite and its server dependent', () => {
+    const plan = classifyChanges({
+      changedPaths: ['libs/document-rendering/src/typst-cli-renderer.ts'],
+    });
+
+    expect(plan.workspaceNames).toEqual([
+      '@church/server',
+      '@lunalabs/document-rendering',
+    ]);
+    expect(plan.testLayers).toEqual(['test:unit', 'test:integration']);
+  });
+
+  it('targets a changed document-rendering suite at its integration layer', () => {
+    const plan = classifyChanges({
+      changedPaths: [
+        'libs/document-rendering/tests/typst-cli-renderer.integration.test.ts',
+      ],
+    });
+
+    expect(plan.testTargets).toEqual([
+      {
+        testLayer: 'test:integration',
+        testPath: 'tests/typst-cli-renderer.integration.test.ts',
+        workspaceName: '@lunalabs/document-rendering',
+      },
+    ]);
+  });
+
+  it('selects transitive dependents of the time seam', () => {
+    const plan = classifyChanges({
+      changedPaths: ['libs/time/src/conversion.ts'],
+    });
+
+    // @church/auth depends on @church/db, which depends on @lunalabs/time.
     expect(plan.workspaceNames).toEqual([
       '@church/auth',
       '@church/db',
       '@church/server',
-      '@church/time',
       '@church/web',
+      '@lunalabs/notifications',
+      '@lunalabs/time',
     ]);
   });
 
@@ -910,41 +971,41 @@ describe('classifyChanges', () => {
 
   it('records why each selected workspace and journey was chosen', () => {
     const plan = classifyChanges({
-      changedPaths: ['packages/building-blocks/src/entity.ts'],
+      changedPaths: ['libs/building-blocks/src/entity.ts'],
     });
 
     expect(plan.workspaceSelectionReasons).toContainEqual({
-      changedPath: 'packages/building-blocks/src/entity.ts',
+      changedPath: 'libs/building-blocks/src/entity.ts',
       detail: 'direct',
-      workspaceName: '@church/building-blocks',
+      workspaceName: '@lunalabs/building-blocks',
     });
     expect(plan.workspaceSelectionReasons).toContainEqual({
-      changedPath: 'packages/building-blocks/src/entity.ts',
-      detail: 'dependent-of:@church/building-blocks',
+      changedPath: 'libs/building-blocks/src/entity.ts',
+      detail: 'dependent-of:@lunalabs/building-blocks',
       workspaceName: '@church/server',
     });
   });
 
   it('records why each selected test layer was chosen, mirroring its workspace reason', () => {
     const plan = classifyChanges({
-      changedPaths: ['packages/building-blocks/src/entity.ts'],
+      changedPaths: ['libs/building-blocks/src/entity.ts'],
     });
 
     expect(plan.testLayerSelectionReasons).toContainEqual({
-      changedPath: 'packages/building-blocks/src/entity.ts',
+      changedPath: 'libs/building-blocks/src/entity.ts',
       detail: 'direct',
       testLayer: 'test:unit',
-      workspaceName: '@church/building-blocks',
+      workspaceName: '@lunalabs/building-blocks',
     });
     expect(plan.testLayerSelectionReasons).toContainEqual({
-      changedPath: 'packages/building-blocks/src/entity.ts',
-      detail: 'dependent-of:@church/building-blocks',
+      changedPath: 'libs/building-blocks/src/entity.ts',
+      detail: 'dependent-of:@lunalabs/building-blocks',
       testLayer: 'test:unit',
       workspaceName: '@church/server',
     });
     expect(plan.testLayerSelectionReasons).toContainEqual({
-      changedPath: 'packages/building-blocks/src/entity.ts',
-      detail: 'dependent-of:@church/building-blocks',
+      changedPath: 'libs/building-blocks/src/entity.ts',
+      detail: 'dependent-of:@lunalabs/building-blocks',
       testLayer: 'test:integration',
       workspaceName: '@church/server',
     });
@@ -1275,7 +1336,7 @@ describe('seed impact', () => {
     const plan = classifyChanges({
       changedPaths: [
         'packages/db/src/schema/volunteer.ts',
-        'apps/server/tests/application/scheduling-phase6.assign.test.ts',
+        'apps/server/tests/application/db-assignment-manager.assign.test.ts',
       ],
     });
 
@@ -1399,7 +1460,7 @@ describe('classifyChanges test narrowing', () => {
 
   it('runs the whole web layer when a dependency source changes with a web test', () => {
     const plan = classifyChanges({
-      changedPaths: ['packages/time/src/display.ts', webTest],
+      changedPaths: ['libs/time/src/display.ts', webTest],
     });
 
     expect(webTargets(plan)).toEqual([]);

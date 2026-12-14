@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { appConfig } from '@church/app-config';
 import { availabilityAsk, ministry } from '@church/db';
-import { addMilliseconds, fromDate, parseInstant } from '@church/time';
+import { addMilliseconds, fromDate, parseInstant } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,

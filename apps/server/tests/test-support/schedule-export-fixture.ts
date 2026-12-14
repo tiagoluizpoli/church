@@ -4,7 +4,7 @@ import {
   parseTimeOfDay,
   type TimeOfDay,
   toInstant,
-} from '@church/time';
+} from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';

@@ -1,4 +1,4 @@
-import type { now } from '@church/time';
+import type { now } from '@lunalabs/time';
 import type { useBoardDragScroll } from '../../../hooks/use-cycle-board-drag-scroll';
 import type {
   CycleBuilderData,

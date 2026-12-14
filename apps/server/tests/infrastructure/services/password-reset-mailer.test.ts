@@ -1,10 +1,12 @@
+import { DeliveryModeEmailTransport } from '@lunalabs/email';
 import { describe, expect, it, vi } from 'vitest';
 import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
-import { DeliveryModeEmailSender } from '@/infrastructure/services/delivery-mode-email-sender';
 import {
   createPasswordResetMailer,
   resetLifetime,
 } from '@/infrastructure/services/password-reset-mailer';
+import { PreparingEmailSender } from '@/infrastructure/services/preparing-email-sender';
+import { TemplateEmailPreparer } from '@/infrastructure/services/template-email-preparer';
 
 describe('resetLifetime', () => {
   it.each([
@@ -45,10 +47,16 @@ describe('createPasswordResetMailer', () => {
     const findEmailDeliveryMode = vi.fn().mockResolvedValue('resend');
     const onSendError = vi.fn();
     const mail = createPasswordResetMailer({
-      emailSender: new DeliveryModeEmailSender({
-        mailpit,
-        resend,
-        runtimeConfiguration: { findEmailDeliveryMode },
+      emailSender: new PreparingEmailSender({
+        preparer: new TemplateEmailPreparer({
+          from: 'Church <hi@church.test>',
+          appName: 'Church',
+        }),
+        transport: new DeliveryModeEmailTransport({
+          mailpit,
+          resend,
+          runtimeConfiguration: { findEmailDeliveryMode },
+        }),
       }),
       config,
       webOrigin: 'https://app.church.test',

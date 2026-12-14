@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import { compareInstants, now, parseInstant } from '@church/time';
+import { compareInstants, now, parseInstant } from '@lunalabs/time';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';

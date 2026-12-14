@@ -1,4 +1,4 @@
-import type { CalendarDay } from '@church/time';
+import type { CalendarDay } from '@lunalabs/time';
 import type { HomeSectionProps } from '@/features/home/components/home-section-props';
 import type { GetCycleAnchors200 } from '@/infrastructure/api/churchAPI.schemas';
 

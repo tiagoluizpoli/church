@@ -1,4 +1,4 @@
-import { parseTimeOfDay, timeOfDaySchema } from '@church/time';
+import { parseTimeOfDay, timeOfDaySchema } from '@lunalabs/time';
 import { z } from 'zod';
 import {
   RoleId,

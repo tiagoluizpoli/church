@@ -14,7 +14,7 @@ import {
 } from '@church/db';
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { m } from '@church/i18n/messages';
-import { parseInstant, resetClock, setTestClock } from '@church/time';
+import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import pg from 'pg';
 import {

@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import { timeOfDaySpan } from '@church/time';
+import { timeOfDaySpan } from '@lunalabs/time';
 import { Trash2Icon } from 'lucide-react';
 import {
   changeShiftSplitMode,

@@ -1,4 +1,4 @@
-import { calendarDaySchema, instantSchema, parseInstant } from '@church/time';
+import { calendarDaySchema, instantSchema, parseInstant } from '@lunalabs/time';
 import { z } from 'zod';
 import type {
   DashboardAssignmentItem,

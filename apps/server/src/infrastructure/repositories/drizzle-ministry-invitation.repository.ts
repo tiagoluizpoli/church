@@ -12,13 +12,14 @@ import {
   user,
   volunteer,
 } from '@church/db';
+import type { OutboxMessageStatus } from '@lunalabs/notifications';
 import {
   addMilliseconds,
   fromDate,
   now,
   nowAsDate,
   toDate,
-} from '@church/time';
+} from '@lunalabs/time';
 import { and, asc, desc, eq, gt, isNull, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import {
@@ -47,6 +48,7 @@ import type {
   FindByIdInput,
   FindChurchInvitationContextInput,
   FindChurchMemberByEmailInput,
+  FindLatestOutboxStatusForMinistryInvitationInput,
   FindMinistryInvitationContextInput,
   FindPendingChurchInvitationByEmailInput,
   FindPendingChurchOfferInput,
@@ -983,6 +985,39 @@ export class DrizzleMinistryInvitationRepository
         ),
       );
     return true;
+  }
+
+  async findLatestStatusForMinistryInvitation(
+    input: FindLatestOutboxStatusForMinistryInvitationInput,
+  ): Promise<OutboxMessageStatus | null> {
+    const { churchId, ministryInvitationId, tx } = input;
+    const [row] = await getClient({ db: this.db, tx })
+      .select({ status: outboxMessage.status })
+      .from(outboxMessage)
+      .where(
+        and(
+          withChurchIsolation({ table: outboxMessage, churchId }),
+          or(
+            and(
+              eq(outboxMessage.kind, 'invitation.chained'),
+              sql`${outboxMessage.payload} ->> 'ministryInvitationId' = ${ministryInvitationId}`,
+            ),
+            and(
+              eq(outboxMessage.kind, 'notification'),
+              sql`${outboxMessage.payload} ->> 'kind' = 'ministry_invitation'`,
+              sql`${outboxMessage.payload} -> 'data' ->> 'ministryInvitationId' = ${ministryInvitationId}`,
+            ),
+            // An admin-upgraded pair is delivered by its Church offer's one T1.
+            and(
+              eq(outboxMessage.kind, 'invitation.church-bootstrap'),
+              sql`${outboxMessage.payload} ->> 'churchInvitationId' IN (SELECT ${ministryInvitation.churchInvitationId} FROM ${ministryInvitation} WHERE ${ministryInvitation.id}::text = ${ministryInvitationId})`,
+            ),
+          ),
+        ),
+      )
+      .orderBy(desc(outboxMessage.createdAt), desc(outboxMessage.id))
+      .limit(1);
+    return row?.status ?? null;
   }
 
   async supersedeUnsentChainedOutbox({

@@ -4,7 +4,7 @@ import {
   type Instant,
   millisecondsBetween,
   now,
-} from '@church/time';
+} from '@lunalabs/time';
 import type { RecordServerDateInput } from './server-clock.types';
 
 /** How far the server's clock is ahead of this device's, in ms; 0 while unknown or within the header's precision. */

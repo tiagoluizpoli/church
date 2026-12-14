@@ -5,7 +5,7 @@ import {
   formatWeekdayShort,
   parseCalendarDay,
   parseTimeOfDay,
-} from '@church/time';
+} from '@lunalabs/time';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   createFileRoute,

@@ -1,4 +1,4 @@
-import { now, parseInstant, setTestClock } from '@church/time';
+import { now, parseInstant, setTestClock } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 
 // Guards that the component project's own `setupFiles` add to the root clock

@@ -1,4 +1,4 @@
-import { now } from '@church/time';
+import { now } from '@lunalabs/time';
 import { fetchAndCache, type MyScheduleCacheScope } from './my-schedule-cache';
 import type { CachedAssignmentDetail } from './my-schedule-schemas.types';
 import { volunteerApi } from '@/utils/api-instances';

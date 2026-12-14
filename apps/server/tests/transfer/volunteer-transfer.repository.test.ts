@@ -19,7 +19,7 @@ import {
   volunteer,
   volunteerTransfer,
 } from '@church/db';
-import { fromDate, parseCalendarDay, parseInstant } from '@church/time';
+import { fromDate, parseCalendarDay, parseInstant } from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {

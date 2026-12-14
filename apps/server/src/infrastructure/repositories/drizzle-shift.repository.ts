@@ -1,4 +1,3 @@
-import { NotFoundError } from '@church/building-blocks';
 import {
   event,
   eventTimeBlock,
@@ -9,7 +8,8 @@ import {
   shift,
   shiftRequirement,
 } from '@church/db';
-import { nowAsDate, toDate } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { nowAsDate, toDate } from '@lunalabs/time';
 import { and, asc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import type {
   CreateShiftsInput,

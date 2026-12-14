@@ -13,7 +13,7 @@ import {
   parseInstant,
   today,
   weekdayIndex,
-} from '@church/time';
+} from '@lunalabs/time';
 import type {
   CycleBuilderEventSummary,
   CycleBuilderEventTimeBlockSummary,

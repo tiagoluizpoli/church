@@ -4,7 +4,7 @@ import {
   now,
   parseCalendarDay,
   today,
-} from '@church/time';
+} from '@lunalabs/time';
 import { CircleCheck, Clock } from 'lucide-react';
 import type {
   AvailabilityCountersProps,

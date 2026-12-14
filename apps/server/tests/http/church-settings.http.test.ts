@@ -1,5 +1,5 @@
 import { eventTimeBlock, templateTimeBlock } from '@church/db';
-import { parseInstant, parseTimeOfDay } from '@church/time';
+import { parseInstant, parseTimeOfDay } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,

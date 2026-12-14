@@ -1,4 +1,4 @@
-import { DomainError } from '@church/building-blocks';
+import { DomainError } from '@lunalabs/building-blocks';
 
 /** The Church Member already holds an active Ministry Membership in the Ministry they would be added to. */
 export class AlreadyMinistryMemberError extends DomainError {

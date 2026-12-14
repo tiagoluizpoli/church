@@ -1,7 +1,10 @@
 import { isDeepStrictEqual } from 'node:util';
 import { type E2eImportGraph, selectSpecsReaching } from './e2e-import-graph';
 import { CRITICAL_SMOKE_SPEC_PATHS, JOURNEY_MAP } from './journey-map';
-import { isProductionSourcePath } from './production-path';
+import {
+  isJourneyMappablePath,
+  isProductionSourcePath,
+} from './production-path';
 import {
   assessSeedImpact,
   SEED_CONTRACT_TARGETS,
@@ -179,30 +182,44 @@ export const WORKSPACES: Workspace[] = [
   { name: '@church/server', path: 'apps/server/' },
   { name: '@church/web', path: 'apps/web/' },
   { name: '@church/auth', path: 'packages/auth/' },
-  { name: '@church/building-blocks', path: 'packages/building-blocks/' },
+  { name: '@lunalabs/building-blocks', path: 'libs/building-blocks/' },
+  { name: '@lunalabs/email', path: 'libs/email/' },
   { name: '@church/db', path: 'packages/db/' },
   { name: '@church/env', path: 'packages/env/' },
   { name: '@church/config', path: 'packages/config/' },
-  { name: '@church/time', path: 'packages/time/' },
+  { name: '@lunalabs/time', path: 'libs/time/' },
+  { name: '@lunalabs/file-storage', path: 'libs/file-storage/' },
+  { name: '@lunalabs/document-rendering', path: 'libs/document-rendering/' },
+  { name: '@lunalabs/notifications', path: 'libs/notifications/' },
 ];
 
 const DEPENDENTS: Record<string, string[]> = {
   '@church/auth': ['@church/server'],
   '@church/config': [
     '@church/auth',
-    '@church/building-blocks',
+    '@lunalabs/building-blocks',
     '@church/db',
     '@church/env',
-    '@church/time',
+    '@lunalabs/time',
     '@church/server',
     '@church/web',
   ],
-  '@church/building-blocks': ['@church/server'],
-  '@church/time': [
+  '@lunalabs/building-blocks': [
+    '@church/server',
+    '@lunalabs/document-rendering',
+    '@lunalabs/email',
+    '@lunalabs/notifications',
+  ],
+  '@lunalabs/document-rendering': ['@church/server'],
+  '@lunalabs/email': ['@church/server', '@lunalabs/notifications'],
+  '@lunalabs/file-storage': ['@church/server', '@lunalabs/document-rendering'],
+  '@lunalabs/notifications': ['@church/server'],
+  '@lunalabs/time': [
     '@church/auth',
     '@church/db',
     '@church/server',
     '@church/web',
+    '@lunalabs/notifications',
   ],
   '@church/db': ['@church/auth', '@church/server'],
   '@church/env': [
@@ -247,9 +264,9 @@ const ROOT_INFRASTRUCTURE_PATHS = new Set([
 const SERVER_INTEGRATION_TEST_PATHS = new Set([
   'apps/server/tests/application/planning-phase3.managers.test.ts',
   'apps/server/tests/application/scheduling-phase4.managers.test.ts',
-  'apps/server/tests/application/scheduling-phase5.volunteer-availability.test.ts',
-  'apps/server/tests/application/scheduling-phase6.assign.test.ts',
-  'apps/server/tests/application/scheduling-phase7.live-changes.test.ts',
+  'apps/server/tests/application/db-volunteer-manager.volunteer-availability.test.ts',
+  'apps/server/tests/application/db-assignment-manager.assign.test.ts',
+  'apps/server/tests/application/db-assignment-manager.live-changes.test.ts',
   'apps/server/tests/transfer/volunteer-transfer.repository.test.ts',
 ]);
 
@@ -455,7 +472,7 @@ export function classifyChanges({
       workspaceSelectionReasons,
     });
 
-    if (!isSharedE2eInfrastructure && isProductionSourcePath({ changedPath })) {
+    if (!isSharedE2eInfrastructure && isJourneyMappablePath({ changedPath })) {
       const journeyMappings = JOURNEY_MAP.filter(({ sourcePathPrefix }) =>
         changedPath.startsWith(sourcePathPrefix),
       );
@@ -470,7 +487,7 @@ export function classifyChanges({
             });
           }
         }
-      } else if (!isDeleted) {
+      } else if (!isDeleted && isProductionSourcePath({ changedPath })) {
         hasUnmappedProductionChange = true;
         missingJourneyMappings.add(changedPath);
       }
@@ -664,17 +681,26 @@ function getTestLayersForWorkspace({
   workspaceName,
 }: GetTestLayersForWorkspaceInput): TestLayer[] {
   if (
-    workspaceName === '@church/building-blocks' ||
+    workspaceName === '@lunalabs/building-blocks' ||
+    workspaceName === '@lunalabs/email' ||
+    workspaceName === '@lunalabs/notifications' ||
     workspaceName === '@church/web'
   ) {
     return ['test:unit'];
   }
 
-  if (workspaceName === '@church/auth' || workspaceName === '@church/db') {
+  if (
+    workspaceName === '@church/auth' ||
+    workspaceName === '@church/db' ||
+    workspaceName === '@lunalabs/document-rendering'
+  ) {
     return ['test:integration'];
   }
 
-  if (workspaceName === '@church/server') {
+  if (
+    workspaceName === '@church/server' ||
+    workspaceName === '@lunalabs/file-storage'
+  ) {
     return ['test:unit', 'test:integration'];
   }
 
@@ -739,8 +765,23 @@ function getTestLayer({
       : 'test:unit';
   }
 
-  if (workspaceName === '@church/building-blocks') return 'test:unit';
-  if (workspaceName === '@church/auth' || workspaceName === '@church/db') {
+  if (
+    workspaceName === '@lunalabs/building-blocks' ||
+    workspaceName === '@lunalabs/email' ||
+    workspaceName === '@lunalabs/notifications'
+  ) {
+    return 'test:unit';
+  }
+  if (workspaceName === '@lunalabs/file-storage') {
+    return changedPath.includes('.integration.test.')
+      ? 'test:integration'
+      : 'test:unit';
+  }
+  if (
+    workspaceName === '@church/auth' ||
+    workspaceName === '@church/db' ||
+    workspaceName === '@lunalabs/document-rendering'
+  ) {
     return 'test:integration';
   }
 

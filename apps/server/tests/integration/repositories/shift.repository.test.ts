@@ -1,5 +1,5 @@
-import { NotFoundError } from '@church/building-blocks';
-import { fromDate, parseInstant, toDate } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { fromDate, parseInstant, toDate } from '@lunalabs/time';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   ChurchId,

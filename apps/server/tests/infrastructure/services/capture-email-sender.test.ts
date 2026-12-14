@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import { fromDate } from '@church/time';
+import { fromDate } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import type { ChainedInvitationEmail } from '@/domain/contracts/infrastructure/email-sender';
 import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
@@ -11,6 +11,8 @@ function buildPayload(
     kind: 'invitation.chained',
     to: 'invitee@example.com',
     churchName: 'Grace Church',
+    churchLogoUrl: null,
+    churchAccent: null,
     ministryName: 'Worship Team',
     ministryAccessLevel: 'volunteer',
     roleNames: ['Vocalist'],
@@ -62,6 +64,8 @@ describe('CaptureEmailSender', () => {
         kind: 'invitation.verification-code',
         to: 'invitee@example.com',
         churchName: 'Grace Church',
+        churchLogoUrl: null,
+        churchAccent: null,
         code: '111111',
         codeLifetime: { minutes: 10 },
       },
@@ -72,6 +76,8 @@ describe('CaptureEmailSender', () => {
         kind: 'invitation.verification-code',
         to: 'invitee@example.com',
         churchName: 'Grace Church',
+        churchLogoUrl: null,
+        churchAccent: null,
         code: '222222',
         codeLifetime: { minutes: 10 },
       },
@@ -90,6 +96,8 @@ describe('CaptureEmailSender', () => {
         kind: 'invitation.verification-code',
         to: 'invitee@example.com',
         churchName: 'Grace Church',
+        churchLogoUrl: null,
+        churchAccent: null,
         code: '333333',
         codeLifetime: { minutes: 10 },
       },
@@ -162,6 +170,8 @@ describe('CaptureEmailSender', () => {
         kind: 'invitation.church-bootstrap',
         to: 'invitee@example.com',
         churchName: 'Grace Church',
+        churchLogoUrl: null,
+        churchAccent: null,
         expiresAt: fromDate({ date: new Date('2026-08-01T00:00:00Z') }),
         churchTimezone: 'UTC',
         redemptionUrl: latest,
@@ -173,6 +183,8 @@ describe('CaptureEmailSender', () => {
         kind: 'invitation.verification-code',
         to: 'invitee@example.com',
         churchName: 'Grace Church',
+        churchLogoUrl: null,
+        churchAccent: null,
         code: '444444',
         codeLifetime: { minutes: 10 },
       },

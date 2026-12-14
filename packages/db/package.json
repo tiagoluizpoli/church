@@ -36,7 +36,7 @@
   "dependencies": {
     "@church/domain-rules": "workspace:*",
     "@church/env": "workspace:*",
-    "@church/time": "workspace:*",
+    "@lunalabs/time": "workspace:*",
     "date-fns": "^4.1.0",
     "drizzle-orm": "catalog:",
     "pg": "^8.17.1",

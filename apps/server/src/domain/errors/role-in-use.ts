@@ -1,4 +1,4 @@
-import { DomainError } from '@church/building-blocks';
+import { DomainError } from '@lunalabs/building-blocks';
 import type { ArchiveBlocker } from '../archive-blockers';
 
 export interface RoleInUseErrorInput {

@@ -1,4 +1,4 @@
-import type { now } from '@church/time';
+import type { now } from '@lunalabs/time';
 import type { ReactNode } from 'react';
 import type {
   CycleBuilderAssignment,

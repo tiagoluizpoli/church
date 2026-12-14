@@ -13,10 +13,7 @@ import {
   notificationMinistryIds,
   notificationRequestDataSchemas,
 } from '@/domain/notification-kinds';
-import {
-  legacyEventCancelledCase,
-  notificationKindCases,
-} from '@/tests/domain/notification-kind-cases';
+import { notificationKindCases } from '@/tests/domain/notification-kind-cases';
 
 describe('notification kinds', () => {
   it('keeps the retained scheduling kinds and N2, and none of the dropped ones', () => {
@@ -51,6 +48,7 @@ describe('notification kinds', () => {
   it('enqueues identifiers only, rejecting anything else', () => {
     const identity = { churchLogoUrl: null, churchAccent: '#112233' };
     const ids = {
+      checkId: '33333333-3333-4333-8333-333333333333',
       cycleId: '11111111-1111-4111-8111-111111111111',
       ministryId: '22222222-2222-4222-8222-222222222222',
     };
@@ -173,11 +171,13 @@ describe('Swap request cover kinds', () => {
       notificationDeliveryFactsSchemas.swap_request_placed.parse({
         ...leaked,
         churchName: 'Igreja',
+        ...identity,
         actionUrl: 'https://app.church.test/app/my-schedule/x',
       }),
     ).toEqual({
       ...placed,
       churchName: 'Igreja',
+      ...identity,
       actionUrl: 'https://app.church.test/app/my-schedule/x',
     });
   });
@@ -233,12 +233,14 @@ describe('Removed from a Ministry kind', () => {
         ...stored,
         message: 'Obrigado',
         churchName: 'Igreja',
+        ...identity,
         actionUrl: 'https://app.church.test/app',
       }),
     ).toEqual({
       ...stored,
       message: 'Obrigado',
       churchName: 'Igreja',
+      ...identity,
       actionUrl: 'https://app.church.test/app',
     });
     const { actorName: _actor, ...withoutActor } = stored;
@@ -294,11 +296,13 @@ describe('Leader level changed kind', () => {
       notificationDeliveryFactsSchemas.ministry_leader_level_changed.parse({
         ...stored,
         churchName: 'Igreja',
+        ...identity,
         actionUrl: 'https://app.church.test/app',
       }),
     ).toEqual({
       ...stored,
       churchName: 'Igreja',
+      ...identity,
       actionUrl: 'https://app.church.test/app',
     });
     const { ministryName: _name, ...withoutName } = stored;
@@ -356,11 +360,13 @@ describe('Added to a Ministry kind', () => {
       notificationDeliveryFactsSchemas.ministry_added.parse({
         ...stored,
         churchName: 'Igreja',
+        ...identity,
         actionUrl: 'https://app.church.test/app',
       }),
     ).toEqual({
       ...stored,
       churchName: 'Igreja',
+      ...identity,
       actionUrl: 'https://app.church.test/app',
     });
     for (const missing of [
@@ -407,11 +413,53 @@ describe('the category and Ministries each inbox kind names', () => {
     expect(notificationCategoryOf({ kind: payload.kind })).toBe(category);
     expect(notificationMinistryIds({ payload })).toEqual(ministryIds);
   });
+});
 
-  it('names no Ministry for an Event cancelled queued before its Shifts carried one', () => {
-    expect(
-      notificationMinistryIds({ payload: legacyEventCancelledCase.payload }),
-    ).toEqual([]);
+describe('inbox data stored before a field existed (owner decided in #1537)', () => {
+  const offer = {
+    ministryInvitationId: '51000000-0000-4000-8000-000000000001',
+    ministryId: '22222222-2222-4222-8222-222222222222',
+    ministryName: 'Kids',
+  };
+  const availability = {
+    cycleId: '11111111-1111-4111-8111-111111111111',
+    ministryId: '22222222-2222-4222-8222-222222222222',
+    ministryName: 'Louvor',
+    cycleName: 'Dezembro',
+    cycleStartDate: '2026-12-01',
+    cycleEndDate: '2026-12-31',
+  };
+  const cancelledShift = {
+    eventTitle: 'Culto',
+    roleName: 'Violão',
+    sectorName: 'Palco',
+    startsAt: '2026-12-13T13:30:00.000Z',
+    endsAt: '2026-12-13T15:00:00.000Z',
+  };
+
+  it.each([
+    ['an invitation without its offer facts', 'ministry_invitation', offer],
+    [
+      'an availability notice without its check',
+      'availability_opened',
+      availability,
+    ],
+    [
+      'an Event cancellation whose Shift names no Ministry',
+      'event_cancelled',
+      {
+        cycleId: '11111111-1111-4111-8111-111111111111',
+        eventId: '33333333-3333-4333-8333-333333333333',
+        eventTitle: 'Culto',
+        start: '2026-12-13T13:00:00.000Z',
+        churchTimezone: 'America/Sao_Paulo',
+        shifts: [cancelledShift],
+      },
+    ],
+  ] as const)('refuses %s', (_name, kind, data) => {
+    expect(notificationKindDataSchemas[kind].safeParse(data).success).toBe(
+      false,
+    );
   });
 });
 

@@ -1,4 +1,4 @@
-import type { Instant } from '@church/time';
+import type { Instant } from '@lunalabs/time';
 import type { ArchiveBlocker } from '../../archive-blockers';
 import type { ChurchId, MinistryId, SectorId } from '../../branded-ids';
 import type { Sector } from '../../entities/sector';

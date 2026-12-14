@@ -1,11 +1,14 @@
+import {
+  EmailNotificationSink,
+  InboxNotificationSink,
+  Notifier,
+} from '@lunalabs/notifications';
 import { registerChurchSinks } from '../../application/church-notifier';
-import { EmailNotificationSink } from '../../application/email-notification-sink';
-import { InboxNotificationSink } from '../../application/inbox-notification-sink';
-import { Notifier } from '../../application/notifier';
 import type {
   BuildChurchNotifierInput,
   ChurchNotifier,
 } from '../../domain/contracts/application/church-notifier';
+import { notificationMinistryIds } from '../../domain/notification-kinds';
 
 /** The Church's Notifier over its email and inbox sinks. */
 export function buildChurchNotifier({
@@ -15,6 +18,7 @@ export function buildChurchNotifier({
   outboxRepository,
   emailSender,
   unitOfWork,
+  kinds,
 }: BuildChurchNotifierInput): ChurchNotifier {
   const { emailIdempotencyRetentionMs } = config.outbox;
   const emailSink = new EmailNotificationSink({
@@ -23,12 +27,17 @@ export function buildChurchNotifier({
     unitOfWork,
     emailIdempotencyRetentionMs,
   });
-  const inboxSink = new InboxNotificationSink({ notificationRepository });
+  const inboxSink = new InboxNotificationSink({
+    notificationRepository,
+    // The tags are the Ministries the notice names.
+    tagsOf: notificationMinistryIds,
+  });
   const sinks = registerChurchSinks({
     config,
     churchRepository,
     emailSink,
     inboxSink,
+    kinds,
   });
   return new Notifier({ sinks });
 }

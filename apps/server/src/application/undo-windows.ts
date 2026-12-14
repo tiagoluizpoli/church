@@ -1,4 +1,9 @@
-import { addMilliseconds, compareInstants, fromDate, now } from '@church/time';
+import {
+  addMilliseconds,
+  compareInstants,
+  fromDate,
+  now,
+} from '@lunalabs/time';
 import { UndoKey } from '../domain/branded-ids';
 import type {
   CancelUndoWindowInput,

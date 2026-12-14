@@ -1,4 +1,5 @@
-import { compareCalendarDays } from '@church/time';
+import type { TypstRenderer } from '@lunalabs/document-rendering';
+import { compareCalendarDays } from '@lunalabs/time';
 import { accentTextColor } from '../domain/church-settings';
 import type { IScheduleChangeReader } from '../domain/contracts/application/schedule-change-reader';
 import type {
@@ -14,7 +15,6 @@ import type {
 } from '../domain/contracts/application/schedule-export-reader';
 import type { EventGroupRepository } from '../domain/contracts/infrastructure/event-group.repository';
 import type { ScheduleExportRepository } from '../domain/contracts/infrastructure/schedule-export.repository';
-import type { TypstRenderer } from '../domain/contracts/infrastructure/typst-renderer';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import {
   ExportRangeOutsideCycleError,
@@ -110,7 +110,7 @@ export class DbScheduleExportReader implements IScheduleExportReader {
     const { accentColor, logoKey, changedAt } = exported;
     return {
       creationTimestamp: changedAt,
-      logoKey: logoKey ?? undefined,
+      assetKeys: logoKey ? { logo: logoKey } : undefined,
       // Bars and time bands carry text on the accent: white or near-black.
       inputs: accentColor
         ? { accent: accentColor, accentText: accentTextColor({ accentColor }) }

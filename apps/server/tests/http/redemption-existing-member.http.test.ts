@@ -19,7 +19,7 @@ import {
 } from '@church/db';
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { env } from '@church/env/server';
-import { parseInstant, resetClock, setTestClock } from '@church/time';
+import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { hashPassword, makeSignature } from 'better-auth/crypto';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import pg from 'pg';

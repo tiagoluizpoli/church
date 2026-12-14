@@ -3,7 +3,7 @@ import {
   parseCalendarDay,
   parseInstant,
   parseTimeOfDay,
-} from '@church/time';
+} from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import type {
   EventId,

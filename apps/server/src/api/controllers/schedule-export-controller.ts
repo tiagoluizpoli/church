@@ -1,9 +1,9 @@
-import { NotFoundError } from '@church/building-blocks';
 import {
   exportFiles,
   exportPerLevels,
 } from '@church/domain-rules/schedule-export-per';
 import { m } from '@church/i18n/messages';
+import { NotFoundError } from '@lunalabs/building-blocks';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type {

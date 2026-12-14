@@ -1,4 +1,4 @@
-import { fromDateColumn } from '@church/time';
+import { fromDateColumn } from '@lunalabs/time';
 import type { ChurchId, CycleId } from '../../domain/branded-ids';
 import type { CycleProps } from '../../domain/entities/cycle';
 import { Cycle } from '../../domain/entities/cycle';

@@ -1,3 +1,4 @@
+import type { ObjectStorage } from '@lunalabs/file-storage';
 import type { ChurchId } from '../../branded-ids';
 import type { ChurchAddressUsage } from '../../church-address';
 import type {
@@ -6,7 +7,6 @@ import type {
   ChurchSlugAvailability,
 } from '../../church-settings';
 import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
-import type { ObjectStorage } from '@/domain/contracts/infrastructure/object-storage';
 import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
 import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
 

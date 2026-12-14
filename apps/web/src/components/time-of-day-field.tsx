@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
-import { parseTimeOfDay, type TimeOfDay } from '@church/time';
 import { parseTime } from '@internationalized/date';
+import { parseTimeOfDay, type TimeOfDay } from '@lunalabs/time';
 import { ChevronDown } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';

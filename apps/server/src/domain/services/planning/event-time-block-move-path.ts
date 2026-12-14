@@ -1,4 +1,4 @@
-import { compareInstants } from '@church/time';
+import { compareInstants } from '@lunalabs/time';
 import type {
   EventTimeBlockMovePath,
   EventTimeBlockMovePathInput,

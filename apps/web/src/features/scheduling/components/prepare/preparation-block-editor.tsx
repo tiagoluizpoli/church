@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { formatDayAndMonth, formatWeekdayShort } from '@church/time';
+import { formatDayAndMonth, formatWeekdayShort } from '@lunalabs/time';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useBlocker, useNavigate, useSearch } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';

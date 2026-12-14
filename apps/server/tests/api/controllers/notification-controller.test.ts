@@ -1,5 +1,7 @@
-import { NotFoundError } from '@church/building-blocks';
 import { m } from '@church/i18n/messages';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { encodeNotificationCursor } from '@lunalabs/notifications';
+import { parseInstant } from '@lunalabs/time';
 import {
   afterAll,
   beforeAll,
@@ -11,7 +13,6 @@ import {
 } from 'vitest';
 import { NotificationController } from '@/api/controllers/notification-controller';
 import { Notification } from '@/domain/entities/notification';
-import { encodeNotificationCursor } from '@/domain/notification-cursor';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
@@ -94,14 +95,22 @@ const operations = [
 function invitation(): Notification {
   return new Notification({
     props: {
-      userId: 'current-user',
-      churchId: CHURCH_ID,
+      recipientId: 'current-user',
+      scopeId: CHURCH_ID,
       sourceOutboxId: NOTIFICATION_ID,
       kind: 'ministry_invitation',
       data: {
         ministryInvitationId: NOTIFICATION_ID,
         ministryId: MINISTRY_ID,
         ministryName: 'Worship',
+        churchName: 'Igreja Graça',
+        churchLogoUrl: null,
+        churchAccent: null,
+        churchTimezone: 'America/Sao_Paulo',
+        inviterName: 'Lídia',
+        ministryAccessLevel: 'volunteer',
+        roleNames: ['Recepção'],
+        expiresAt: parseInstant({ value: '2026-12-20T13:00:00.000Z' }),
       },
     },
     id: NOTIFICATION_ID,
@@ -280,6 +289,14 @@ describe('Notification routes for a member without a Volunteer profile', () => {
             ministryInvitationId: NOTIFICATION_ID,
             ministryId: MINISTRY_ID,
             ministryName: 'Worship',
+            churchName: 'Igreja Graça',
+            churchLogoUrl: null,
+            churchAccent: null,
+            churchTimezone: 'America/Sao_Paulo',
+            inviterName: 'Lídia',
+            ministryAccessLevel: 'volunteer',
+            roleNames: ['Recepção'],
+            expiresAt: '2026-12-20T13:00:00.000Z',
           },
           createdAt: '2026-07-01T10:00:00.000Z',
         },

@@ -1,5 +1,5 @@
 import * as schema from '@church/db';
-import { fromDate } from '@church/time';
+import { fromDate } from '@lunalabs/time';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ChurchId, CycleId, EventId } from '@/domain/branded-ids';

@@ -3,7 +3,7 @@ import {
   compareInstants,
   timeOfDaySpan,
   toInstant,
-} from '@church/time';
+} from '@lunalabs/time';
 import type { EventTemplateId, TemplateTimeBlockId } from '../../branded-ids';
 import { expandRecurrence } from '../../recurrence';
 import type {

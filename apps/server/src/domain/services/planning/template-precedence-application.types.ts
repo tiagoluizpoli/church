@@ -1,4 +1,4 @@
-import type { CalendarDay } from '@church/time';
+import type { CalendarDay } from '@lunalabs/time';
 import type { EventId, EventTimeBlockId } from '../../branded-ids';
 import type { Recurrence } from '../../recurrence';
 

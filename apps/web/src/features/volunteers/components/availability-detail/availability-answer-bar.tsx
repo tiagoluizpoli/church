@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { formatDayLabel, parseCalendarDay } from '@church/time';
+import { formatDayLabel, parseCalendarDay } from '@lunalabs/time';
 import { useId } from 'react';
 import {
   AvailabilityAnswerActions,

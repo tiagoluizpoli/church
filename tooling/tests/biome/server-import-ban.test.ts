@@ -38,8 +38,8 @@ const CLIENT_DIRS = [
   'apps/web/src/shared/x',
   'apps/web/tests/features/x',
   'apps/desktop/src/x',
-  'packages/building-blocks/src/x',
-  'packages/time/src/x',
+  'libs/building-blocks/src/x',
+  'libs/time/src/x',
 ];
 
 const banned = (dir: string): Record<string, string> => {
@@ -72,15 +72,15 @@ const ENV_SERVER =
 
 const ALLOWED_FIXTURES: Record<string, string> = {
   'apps/web/src/features/x/env-server.ts': ENV_SERVER,
-  'packages/building-blocks/src/x/env-server.ts': ENV_SERVER,
+  'libs/building-blocks/src/x/env-server.ts': ENV_SERVER,
   'apps/web/src/features/x/church-core.ts':
-    "import { core } from '@church/building-blocks';\nexport const c = core;\n",
+    "import { core } from '@lunalabs/building-blocks';\nexport const c = core;\n",
   'apps/server/src/api/imports-server.ts':
     "import { app } from '@church/server';\nexport const a = app;\n",
   'apps/server/tests/api/imports-server.test.ts':
     "import { app } from '@church/server';\nexport const a = app;\n",
-  // Guards the packages/time date-fns exemption alongside the server ban.
-  'packages/time/src/x/date-fns.ts':
+  // Guards the libs/time date-fns exemption alongside the server ban.
+  'libs/time/src/x/date-fns.ts':
     "import { format } from 'date-fns';\nexport const f = format;\n",
   // Relative `server` specifiers that stay inside the workspace are not the server.
   'packages/env/src/sub/a.ts':
@@ -131,6 +131,7 @@ beforeAll(() => {
       '--max-diagnostics=500',
       'apps',
       'packages',
+      'libs',
     ],
     { cwd: workDir },
   );

@@ -1,4 +1,3 @@
-import { NotFoundError } from '@church/building-blocks';
 import {
   assignment,
   assignmentAudit,
@@ -23,6 +22,7 @@ import {
   volunteer,
   volunteerTransfer,
 } from '@church/db';
+import { NotFoundError } from '@lunalabs/building-blocks';
 import { and, asc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import {
   MinistryId,

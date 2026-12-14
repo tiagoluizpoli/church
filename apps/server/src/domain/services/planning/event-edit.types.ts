@@ -1,4 +1,4 @@
-import type { Instant } from '@church/time';
+import type { Instant } from '@lunalabs/time';
 import type { EventTimeBlockId } from '../../branded-ids';
 import type { Cycle } from '../../entities/cycle';
 import type { Event } from '../../entities/event';

@@ -1,4 +1,4 @@
-import { DomainError } from '@church/building-blocks';
+import { DomainError } from '@lunalabs/building-blocks';
 
 export class InviteeAlreadyMinistryMemberError extends DomainError {
   readonly code = 'INVITEE_ALREADY_MINISTRY_MEMBER' as const;

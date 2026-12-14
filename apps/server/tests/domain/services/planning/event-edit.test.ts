@@ -1,5 +1,5 @@
-import { NotFoundError } from '@church/building-blocks';
-import { parseCalendarDay, parseInstant } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { parseCalendarDay, parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import type {
   AssignmentId,

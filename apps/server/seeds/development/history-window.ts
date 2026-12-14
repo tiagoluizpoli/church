@@ -2,7 +2,7 @@ import {
   addCalendarDays,
   type CalendarDay,
   parseCalendarDay,
-} from '@church/time';
+} from '@lunalabs/time';
 
 export interface HistoricalCycleWindowInput {
   anchor: CalendarDay;

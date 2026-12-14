@@ -1,4 +1,4 @@
-import { compareCalendarDays } from '@church/time';
+import { compareCalendarDays } from '@lunalabs/time';
 import { deriveScheduleStage } from '../../entities/ministry-participation';
 import type {
   CycleAskRefusalInput,

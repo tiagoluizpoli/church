@@ -9,7 +9,7 @@ import {
   parseTimeOfDay,
   today,
   toInstant,
-} from '@church/time';
+} from '@lunalabs/time';
 import { isAxiosError } from 'axios';
 import type {
   AddBlockInput,

@@ -1,4 +1,4 @@
-import { DomainError } from '@church/building-blocks';
+import { DomainError } from '@lunalabs/building-blocks';
 
 export class CrossMinistryScopeError extends DomainError {
   readonly code = 'CROSS_MINISTRY_SCOPE' as const;

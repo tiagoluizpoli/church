@@ -1,0 +1,253 @@
+import type { DeliverableEmail, EmailDestination } from '@lunalabs/email';
+import type { Instant } from '@lunalabs/time';
+
+export const OUTBOX_MESSAGE_STATUS_OPTIONS = [
+  'pending',
+  'processing',
+  'sent',
+  'failed',
+] as const;
+export type OutboxMessageStatus =
+  (typeof OUTBOX_MESSAGE_STATUS_OPTIONS)[number];
+
+/** The kind of every Notification row; any other kind is a direct email message. */
+export const NOTIFICATION_MESSAGE_KIND = 'notification';
+
+export interface OutboxMessageBase<TEmail extends DeliverableEmail> {
+  id: string;
+  /** The scope (tenant) the row was queued in. */
+  scopeId: string;
+  status: OutboxMessageStatus;
+  attempts: number;
+  scheduledFor: Date;
+  lastError?: string;
+  providerMessageId?: string;
+  correlationId: string;
+  sentAt?: Date;
+  /** Present once the email was prepared, before its first external attempt. */
+  emailDelivery?: OutboxEmailDelivery<TEmail>;
+}
+
+/** A sink's outcome once it no longer needs an attempt. */
+export type SettledChannelOutcome = 'delivered' | 'skipped' | 'failed';
+
+/** Settled outcomes of a `notification` row, by sink name. */
+export type ChannelOutcomes = Record<string, SettledChannelOutcome>;
+
+/**
+ * The email channel's durable delivery state for one row: the exact request
+ * every attempt resends, the stable provider idempotency key, when the first
+ * attempt began (bounding the provider's retention window) and, once the
+ * provider confirmed it, the receipt Instant that suppresses a replay.
+ */
+export interface OutboxEmailDelivery<TEmail extends DeliverableEmail> {
+  email: TEmail;
+  idempotencyKey: string;
+  firstAttemptAt: Instant;
+  deliveredAt?: Instant;
+  /** The raw email delivery mode frozen when the row was written. */
+  frozenMode: unknown;
+  /** Destinations that already confirmed this email. */
+  confirmedDestinations: EmailDestination[];
+}
+
+/** One Notification to one recipient, as the row carries it. */
+export interface NotificationOutboxPayload<TRecipient> {
+  kind: string;
+  data: unknown;
+  to: TRecipient;
+  /** Display facts frozen at the row's first resolution; retries reuse them. */
+  facts?: unknown;
+}
+
+export interface NotificationOutboxMessage<
+  TRecipient,
+  TEmail extends DeliverableEmail,
+  TPayload extends
+    NotificationOutboxPayload<TRecipient> = NotificationOutboxPayload<TRecipient>,
+> extends OutboxMessageBase<TEmail> {
+  kind: typeof NOTIFICATION_MESSAGE_KIND;
+  payload: TPayload;
+  channelOutcomes: ChannelOutcomes;
+}
+
+/** A direct email message (an invitation), delivered outside the notification sinks. */
+export interface EmailOutboxMessage<TEmail extends DeliverableEmail>
+  extends OutboxMessageBase<TEmail> {
+  kind: string;
+  payload: unknown;
+}
+
+export type OutboxMessage<TRecipient, TEmail extends DeliverableEmail> =
+  | NotificationOutboxMessage<TRecipient, TEmail>
+  | EmailOutboxMessage<TEmail>;
+
+export interface ClaimPendingOutboxMessagesInput<TTx> {
+  limit: number;
+  now: Date;
+  /** A `processing` row claimed before this is stranded and is reclaimed. */
+  staleBefore: Date;
+  tx: TTx;
+}
+
+export interface MarkOutboxMessageSentInput<TTx> {
+  id: string;
+  providerMessageId?: string;
+  sentAt: Date;
+  /** A `notification` row's settled sinks, persisted with its completion. */
+  channelOutcomes?: ChannelOutcomes;
+  tx: TTx;
+}
+
+export interface MarkOutboxMessageFailedInput<TTx> {
+  id: string;
+  lastError: string;
+  attempts: number;
+  /** `pending` to retry later (with `scheduledFor` bumped), `failed` when terminal. */
+  status: OutboxMessageStatus;
+  scheduledFor?: Date;
+  /** Settled sinks survive the retry or terminal failure of another sink. */
+  channelOutcomes?: ChannelOutcomes;
+  tx: TTx;
+}
+
+export interface RecordOutboxEmailPreparedInput<TTx, TEmail> {
+  id: string;
+  email: TEmail;
+  idempotencyKey: string;
+  firstAttemptAt: Instant;
+  tx: TTx;
+}
+
+export interface RecordOutboxEmailDeliveredInput<TTx> {
+  id: string;
+  providerMessageId?: string;
+  deliveredAt: Instant;
+  tx: TTx;
+}
+
+export interface RecordOutboxEmailDestinationConfirmedInput<TTx> {
+  id: string;
+  destination: EmailDestination;
+  tx: TTx;
+}
+
+export interface RecordOutboxDeliveryFactsInput<TTx> {
+  id: string;
+  /** Loaded by the row's own kind handler. */
+  facts: unknown;
+  tx: TTx;
+}
+
+export interface EnqueueNotificationOutboxMessageInput<TTx, TPayload> {
+  scopeId: string;
+  payload: TPayload;
+  correlationId: string;
+  scheduledFor: Date;
+  /** Groups the held rows of one undoable action; absent on unheld rows. */
+  undoKey?: string;
+  /** The caller's own transaction: the row commits or rolls back with it. */
+  tx: TTx;
+}
+
+export interface UndoKeyRowsInput<TTx> {
+  undoKey: string;
+  tx: TTx;
+}
+
+/** A held row as an undo sees it under its lock. */
+export interface HeldOutboxRow {
+  id: string;
+  status: OutboxMessageStatus;
+  scheduledFor: Date;
+}
+
+export interface FindOutboxEmailDeliveryInput<TTx> {
+  id: string;
+  tx?: TTx;
+}
+
+export interface DeleteSentOutboxMessagesInput {
+  sentBefore: Date;
+}
+
+/**
+ * The outbox's storage, implemented by the app over its own tables. `TTx` is
+ * the app's transaction, passed through unopened.
+ */
+export interface OutboxRepository<
+  TTx,
+  TMessage extends OutboxMessage<unknown, TEmail>,
+  TEmail extends DeliverableEmail,
+  TNotificationPayload = Extract<
+    TMessage,
+    { kind: typeof NOTIFICATION_MESSAGE_KIND }
+  >['payload'],
+> {
+  /**
+   * Claims up to `limit` due, pending rows (or stale `processing` ones, whose
+   * replay is safe under the email idempotency key) via `FOR UPDATE SKIP LOCKED` and
+   * transitions them to `processing`, all within the caller's transaction —
+   * which the caller commits immediately after this call returns. The actual
+   * send happens outside any open transaction (so a slow or hung email
+   * provider never holds a database connection), then `markSent`/`markFailed`
+   * runs in a second, separate transaction. Concurrent workers never claim
+   * the same row twice because the lock is held for the claim+transition
+   * step, not the whole send attempt.
+   */
+  claimPending(
+    input: ClaimPendingOutboxMessagesInput<TTx>,
+  ): Promise<TMessage[]>;
+
+  markSent(input: MarkOutboxMessageSentInput<TTx>): Promise<void>;
+
+  markFailed(input: MarkOutboxMessageFailedInput<TTx>): Promise<void>;
+
+  /** Persists the prepared email, key and first-attempt Instant — committed
+   * before the provider is called, so a retry resends exactly this. Returns
+   * the row's full email delivery state. */
+  recordEmailPrepared(
+    input: RecordOutboxEmailPreparedInput<TTx, TEmail>,
+  ): Promise<OutboxEmailDelivery<TEmail>>;
+
+  /** Adds one destination's confirmation; a retry skips it. */
+  recordEmailDestinationConfirmed(
+    input: RecordOutboxEmailDestinationConfirmedInput<TTx>,
+  ): Promise<void>;
+
+  /** Freezes a `notification` row's resolved display facts into its payload. */
+  recordDeliveryFacts(
+    input: RecordOutboxDeliveryFactsInput<TTx>,
+  ): Promise<void>;
+
+  /** Persists the provider's confirmed receipt for the email channel. */
+  recordEmailDelivered(
+    input: RecordOutboxEmailDeliveredInput<TTx>,
+  ): Promise<void>;
+
+  /** Writes one `notification` row in the caller's transaction. */
+  enqueueNotification(
+    input: EnqueueNotificationOutboxMessageInput<TTx, TNotificationPayload>,
+  ): Promise<void>;
+
+  /**
+   * Locks every row tagged with `undoKey`, whatever its status, in the
+   * caller's transaction: a drain cannot claim them until it ends, and one
+   * that already did shows here as no longer pending.
+   */
+  lockByUndoKey(input: UndoKeyRowsInput<TTx>): Promise<HeldOutboxRow[]>;
+
+  /**
+   * Deletes rows sent before `sentBefore`, except those an inbox Notification
+   * points at and the rows the app keeps as delivery history.
+   */
+  deleteSentBefore(input: DeleteSentOutboxMessagesInput): Promise<void>;
+
+  /** Deletes the still-pending rows tagged with `undoKey`. */
+  deletePendingByUndoKey(input: UndoKeyRowsInput<TTx>): Promise<void>;
+
+  /** The email channel's persisted delivery state for a row, if prepared. */
+  findEmailDelivery(
+    input: FindOutboxEmailDeliveryInput<TTx>,
+  ): Promise<OutboxEmailDelivery<TEmail> | null>;
+}

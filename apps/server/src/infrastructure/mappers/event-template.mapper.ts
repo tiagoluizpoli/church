@@ -1,4 +1,4 @@
-import { fromTimeColumn } from '@church/time';
+import { fromTimeColumn } from '@lunalabs/time';
 import type {
   ChurchId,
   EventTemplateId,

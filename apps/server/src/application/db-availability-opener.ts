@@ -1,4 +1,4 @@
-import { now, parseTimeOfDay, toDate, today, toInstant } from '@church/time';
+import { now, parseTimeOfDay, toDate, today, toInstant } from '@lunalabs/time';
 import type {
   AskingScheduleLock,
   DbAvailabilityOpenerDependencies,

@@ -1,4 +1,3 @@
-import { NotFoundError } from '@church/building-blocks';
 import {
   ministry,
   ministryMembership,
@@ -6,7 +5,8 @@ import {
   user,
   volunteer,
 } from '@church/db';
-import { nowAsDate } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { nowAsDate } from '@lunalabs/time';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { MinistryId, UserId, VolunteerId } from '../../domain/branded-ids';
 import type {

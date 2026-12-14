@@ -1,4 +1,4 @@
-import { type Instant, isInstant, parseInstant } from '@church/time';
+import { type Instant, isInstant, parseInstant } from '@lunalabs/time';
 import type { PublicEventCursor } from './entities/public-event';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

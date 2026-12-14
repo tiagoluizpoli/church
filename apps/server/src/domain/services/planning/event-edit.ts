@@ -1,9 +1,9 @@
-import { NotFoundError } from '@church/building-blocks';
+import { NotFoundError } from '@lunalabs/building-blocks';
 import {
   addMilliseconds,
   compareInstants,
   millisecondsBetween,
-} from '@church/time';
+} from '@lunalabs/time';
 import type { EventTimeBlock } from '../../entities/event-time-block';
 import { EditWindowClosedError } from '../../errors/edit-window-closed';
 import { StaffedEventTimeBlockDropError } from '../../errors/staffed-event-time-block-drop';

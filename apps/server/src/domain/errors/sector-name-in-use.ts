@@ -1,4 +1,4 @@
-import { DomainError } from '@church/building-blocks';
+import { DomainError } from '@lunalabs/building-blocks';
 
 /** Another active Sector of the Ministry already has this name, ignoring case. */
 export class SectorNameInUseError extends DomainError {

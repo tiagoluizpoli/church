@@ -5,7 +5,7 @@ import {
   parseTimeOfDay,
   resetClock,
   setTestClock,
-} from '@church/time';
+} from '@lunalabs/time';
 import { describe, expect, it, vi } from 'vitest';
 import { DbCycleManager } from '@/application/db-cycle-manager';
 import { DbPlanningEventManager } from '@/application/db-planning-event-manager';

@@ -1,4 +1,4 @@
-import { NotFoundError } from '@church/building-blocks';
+import { NotFoundError } from '@lunalabs/building-blocks';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ChurchId, RoleId } from '@/domain/branded-ids';
 import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';

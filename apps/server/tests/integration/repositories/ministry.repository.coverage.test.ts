@@ -1,5 +1,5 @@
-import { NotFoundError } from '@church/building-blocks';
 import { ministry } from '@church/db';
+import { NotFoundError } from '@lunalabs/building-blocks';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ChurchId, MinistryId } from '@/domain/branded-ids';

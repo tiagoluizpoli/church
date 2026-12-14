@@ -1,4 +1,3 @@
-import { NotFoundError } from '@church/building-blocks';
 import {
   church,
   churchAddress,
@@ -16,7 +15,8 @@ import {
   templateTimeBlock,
   user,
 } from '@church/db';
-import { fromDate, nowAsDate } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { fromDate, nowAsDate } from '@lunalabs/time';
 import {
   and,
   asc,

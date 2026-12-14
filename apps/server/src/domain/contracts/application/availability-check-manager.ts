@@ -1,6 +1,6 @@
 import type { AppConfig } from '@church/app-config';
 import type { AnswerStatus } from '@church/domain-rules/answer-status';
-import type { CalendarDay, Instant } from '@church/time';
+import type { CalendarDay, Instant } from '@lunalabs/time';
 import type { ChurchId, CycleId, MinistryId, RoleId } from '../../branded-ids';
 import type { AvailabilityCheckState } from '../../entities/availability-check';
 import type { Cycle } from '../../entities/cycle';

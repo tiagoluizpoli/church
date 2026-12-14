@@ -13,13 +13,11 @@ import {
   outboxMessage,
   role,
   scheduleLastTold,
-  shift,
-  shiftRequirement,
   swapRequest,
   volunteer,
   volunteerTransfer,
 } from '@church/db';
-import { fromDate, parseCalendarDay, parseInstant } from '@lunalabs/time';
+import { fromDate, parseCalendarDay } from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -31,14 +29,12 @@ import {
 } from '@/domain/branded-ids';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories';
 import { DrizzleVolunteerTransferRepository } from '@/infrastructure/repositories/drizzle-volunteer-transfer.repository';
-import { buildSector } from '@/seeds/builders/ministry';
 import {
   buildAssignedShift,
   buildCycle,
   buildEvent,
   buildMinistryParticipation,
 } from '@/seeds/builders/scheduling';
-import { buildAvailabilityCheck } from '@/seeds/builders/unavailable-shift';
 import {
   buildMinistryMembership,
   buildVolunteer,
@@ -48,10 +44,11 @@ import {
   seedTwoChurchIdentityFixture,
   type TwoChurchIdentityFixture,
 } from '@/tests/test-support/identity-fixtures';
+import { endTransferredThrough } from '@/tests/test-support/membership-changes';
 import {
-  buildDrizzleMembershipChanges,
-  endTransferredThrough,
-} from '@/tests/test-support/membership-changes';
+  type ScheduleAssignmentIds,
+  seedChurchBSchedule,
+} from '@/tests/test-support/transfer-schedule';
 
 const COMMIT = new Date('2026-09-15T12:00:00.000Z');
 const CORRELATION_ID = 'transfer-corr-0001';
@@ -59,92 +56,9 @@ const CORRELATION_ID = 'transfer-corr-0001';
 const repository = new DrizzleVolunteerTransferRepository({ db: testDb });
 const unitOfWork = new DrizzleUnitOfWork({ db: testDb });
 
-interface ScheduleAssignmentIds {
-  untouchedBefore: string;
-  cancelledAfter: string;
-  startedRunning: string;
-  alreadyCancelled: string;
-}
-
 let fixture: TwoChurchIdentityFixture;
 let invitationId: string;
 let assignmentIds: ScheduleAssignmentIds;
-
-interface SeedScheduleResult {
-  cycleId: string;
-  assignmentIds: ScheduleAssignmentIds;
-  availabilityCheckId: string;
-}
-
-/**
- * Church B schedule for `dualMemberAB`: four assignments across four time
- * event time blocks, spanning the commit instant to the second.
- */
-async function seedChurchBSchedule(): Promise<SeedScheduleResult> {
-  const churchId = fixture.churchB.id;
-  const cycle = await buildCycle({
-    db: testDb,
-    churchId,
-    name: 'Transfer Cycle',
-    startDate: parseCalendarDay({ value: '2026-09-01' }),
-    endDate: parseCalendarDay({ value: '2026-10-01' }),
-    state: 'draft',
-  });
-  const runningEvent = await buildEvent({
-    db: testDb,
-    churchId,
-    cycleId: cycle.id,
-    title: 'Transfer Sunday',
-    // Event runs from before to well after the commit instant.
-    start: parseInstant({ value: '2026-09-15T09:00:00Z' }),
-    end: parseInstant({ value: '2026-09-15T18:00:00Z' }),
-    status: 'draft',
-  });
-  const participation = await buildMinistryParticipation({
-    db: testDb,
-    churchId,
-    ministryId: fixture.ministryInB,
-    eventId: runningEvent.id,
-    state: 'preparing',
-    eventTimeBlockIds: [],
-  });
-
-  const eventTimeBlockSpecs = [
-    { key: 'untouchedBefore', start: new Date(COMMIT.getTime() - 1000) },
-    { key: 'cancelledAfter', start: new Date(COMMIT.getTime() + 1000) },
-    {
-      key: 'startedRunning',
-      start: new Date('2026-09-15T11:00:00Z'),
-    },
-    { key: 'alreadyCancelled', start: new Date(COMMIT.getTime() + 3_600_000) },
-  ] as const;
-
-  const ids: Partial<ScheduleAssignmentIds> = {};
-  for (const spec of eventTimeBlockSpecs) {
-    const booked = await buildAssignedShift({
-      db: testDb,
-      churchId,
-      eventId: runningEvent.id,
-      participationId: participation.id,
-      volunteerId: fixture.dualMemberABVolunteerInB,
-      roleId: fixture.roleInMinistryInB,
-      start: fromDate({ date: spec.start }),
-      end: fromDate({ date: new Date(spec.start.getTime() + 3_600_000) }),
-      status: spec.key === 'alreadyCancelled' ? 'cancelled' : 'pending',
-    });
-    ids[spec.key] = booked.assignment.id;
-  }
-  const assignmentIds = ids as ScheduleAssignmentIds;
-
-  const check = await buildAvailabilityCheck({
-    db: testDb,
-    churchId,
-    cycleId: cycle.id,
-    ministryMembershipId: fixture.dualMemberABMembershipInB,
-  });
-
-  return { assignmentIds, availabilityCheckId: check.id, cycleId: cycle.id };
-}
 
 async function seedPendingInvitationInChurchA(): Promise<string> {
   const [invitation] = await testDb
@@ -194,7 +108,7 @@ let cycleId: string;
 beforeEach(async () => {
   await truncateAll();
   fixture = await seedTwoChurchIdentityFixture({ db: testDb });
-  const schedule = await seedChurchBSchedule();
+  const schedule = await seedChurchBSchedule({ fixture, commit: COMMIT });
   assignmentIds = schedule.assignmentIds;
   availabilityCheckId = schedule.availabilityCheckId;
   cycleId = schedule.cycleId;
@@ -735,86 +649,5 @@ describe('DrizzleVolunteerTransferRepository.getDigestDetails', () => {
       churchTimezone: 'America/Sao_Paulo',
       recipientName: 'Fixture Admin B',
     });
-  });
-});
-
-describe('SchedulingMinistryMembershipChange.apply — a transferred end', () => {
-  const [answer] = buildDrizzleMembershipChanges({ db: testDb });
-
-  async function endTransferred() {
-    if (!answer) throw new Error('unreachable');
-    const facts = await unitOfWork.run((tx) =>
-      answer.apply({
-        churchId: ChurchId.from(fixture.churchB.id),
-        membership: {
-          membershipId: fixture.dualMemberABMembershipInB,
-          ministryId: MinistryId.from(fixture.ministryInB),
-          subjectUserId: UserId.from(fixture.dualMemberAB),
-        },
-        change: {
-          kind: 'ended',
-          reason: 'transferred',
-          volunteerId: VolunteerId.from(fixture.dualMemberABVolunteerInB),
-          correlationId: CORRELATION_ID,
-        },
-        at: fromDate({ date: COMMIT }),
-        tx,
-      }),
-    );
-    return facts.withdrawn ?? [];
-  }
-
-  it('reports the withdrawn assignment for this Ministry only', async () => {
-    const withdrawn = await endTransferred();
-
-    expect(withdrawn.map(({ ministryId }) => ministryId)).toEqual([
-      fixture.ministryInB,
-    ]);
-    const assignments = withdrawn[0]?.assignments ?? [];
-    expect(assignments).toHaveLength(1);
-    expect(assignments[0]).toMatchObject({
-      eventTitle: 'Transfer Sunday',
-      roleName: expect.stringContaining('Greeter'),
-    });
-  });
-
-  it('reads the actual Shift bounds and Sector, never the EventTimeBlock bounds', async () => {
-    // The Shift sits inside its EventTimeBlock: 12:15–12:45 within 12:00:01–13:00:01.
-    const [booked] = await testDb
-      .select({
-        shiftId: assignment.shiftId,
-        requirementId: assignment.shiftRequirementId,
-      })
-      .from(assignment)
-      .where(eq(assignment.id, assignmentIds.cancelledAfter));
-    await testDb
-      .update(shift)
-      .set({
-        startTime: new Date('2026-09-15T12:15:00Z'),
-        endTime: new Date('2026-09-15T12:45:00Z'),
-      })
-      .where(eq(shift.id, booked?.shiftId ?? ''));
-    const door = await buildSector({
-      db: testDb,
-      churchId: fixture.churchB.id,
-      ministryId: fixture.ministryInB,
-      name: 'Main <door>',
-    });
-    await testDb
-      .update(shiftRequirement)
-      .set({ sectorId: door.id })
-      .where(eq(shiftRequirement.id, booked?.requirementId ?? ''));
-
-    const withdrawn = await endTransferred();
-
-    expect(withdrawn[0]?.assignments).toEqual([
-      {
-        startsAt: fromDate({ date: new Date('2026-09-15T12:15:00Z') }),
-        endsAt: fromDate({ date: new Date('2026-09-15T12:45:00Z') }),
-        eventTitle: 'Transfer Sunday',
-        roleName: expect.stringContaining('Greeter'),
-        sectorName: 'Main <door>',
-      },
-    ]);
   });
 });

@@ -531,6 +531,14 @@ kind once its code imports only what the kind allows: file storage and
 document rendering did; email (#1658) and notifications (#1663) switched
 when their code moved to `libs/`, so the switch added no baseline entry.
 
+A `libs/` package's scripts, configs and `.env.schema` never reach `../../`
+(`validate:workspace-scope` fails them): its scripts are plain Vitest. The
+root adds the repository wrapping: `tooling/validation/vitest-related.ts`
+runs a workspace's `test:unit:related` with the whole-suite fallback, and
+the affected gate and the root `test:integration:libs` run a libs/
+integration suite with `CHURCH_EXEC_PURPOSE=integration`, the managed runner
+and the root env values (`varlock run --path .`).
+
 **The server shared zone** (`server-shared`) holds generic server plumbing
 that every Module uses, so using it is not a tangle: the unit of work and
 transaction context (contracts and Drizzle implementations), the tracing
@@ -941,8 +949,9 @@ in-memory fake (`apps/server/tests/test-support/in-memory-object-storage.ts`).
   (`tooling/i18n/compile.ts`); if the retry fails too, rerun the bootstrap.
 - **Primary checkout**: run `bun run worktree:bootstrap` once, explicitly.
   `env:local` refuses to run while a package value file exists
-  (`apps/{server,web}/.env[.local]`, `packages/{db,auth}/.env[.local]`):
-  Varlock would prefer it over the root `.env.local`. Move any
+  (`apps/{server,web}/.env[.local]`, `packages/{db,auth}/.env[.local]`,
+  any `libs/*/.env*` but `.env.schema`): Varlock would prefer it over the
+  values the root gives. Move any
   machine-shared value it holds into `church-shared.env` (above), then
   delete it. The generated URL set and secret then override the legacy root
   `.env` (`church-develop.<CHURCH_DEV_DOMAIN>` URLs, or

@@ -34,6 +34,33 @@ describe('journey selection for changes no mapping decides', () => {
   });
 });
 
+describe('journey selection for libs/ changes', () => {
+  it('selects the journeys a libs/ source file is mapped to', () => {
+    const changedPath = 'libs/file-storage/src/s3-object-storage.ts';
+    const plan = classifyChanges({ changedPaths: [changedPath] });
+
+    expect(plan.e2eSpecPaths).toEqual([
+      'tests/church-identity/church-identity-journey.spec.ts',
+    ]);
+    expect(plan.journeySelectionReasons).toContainEqual({
+      changedPath,
+      detail: 'mapped:libs/file-storage/src/',
+      specPath: 'tests/church-identity/church-identity-journey.spec.ts',
+    });
+  });
+
+  it('never maps a libs/ test file', () => {
+    const plan = classifyChanges({
+      changedPaths: [
+        'libs/file-storage/tests/s3-object-storage.integration.test.ts',
+      ],
+    });
+
+    expect(plan.e2eSpecPaths).toEqual([]);
+    expect(plan.missingJourneyMappings).toEqual([]);
+  });
+});
+
 describe('ignored changed files', () => {
   it('lists every changed file that selected no journey', () => {
     const plan = classifyChanges({

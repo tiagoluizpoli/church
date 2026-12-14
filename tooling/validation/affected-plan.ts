@@ -1,7 +1,10 @@
 import { isDeepStrictEqual } from 'node:util';
 import { type E2eImportGraph, selectSpecsReaching } from './e2e-import-graph';
 import { CRITICAL_SMOKE_SPEC_PATHS, JOURNEY_MAP } from './journey-map';
-import { isProductionSourcePath } from './production-path';
+import {
+  isJourneyMappablePath,
+  isProductionSourcePath,
+} from './production-path';
 import {
   assessSeedImpact,
   SEED_CONTRACT_TARGETS,
@@ -469,7 +472,7 @@ export function classifyChanges({
       workspaceSelectionReasons,
     });
 
-    if (!isSharedE2eInfrastructure && isProductionSourcePath({ changedPath })) {
+    if (!isSharedE2eInfrastructure && isJourneyMappablePath({ changedPath })) {
       const journeyMappings = JOURNEY_MAP.filter(({ sourcePathPrefix }) =>
         changedPath.startsWith(sourcePathPrefix),
       );
@@ -484,7 +487,7 @@ export function classifyChanges({
             });
           }
         }
-      } else if (!isDeleted) {
+      } else if (!isDeleted && isProductionSourcePath({ changedPath })) {
         hasUnmappedProductionChange = true;
         missingJourneyMappings.add(changedPath);
       }

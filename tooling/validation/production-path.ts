@@ -22,3 +22,20 @@ export function isProductionSourcePath({
 
   return true;
 }
+
+/**
+ * What a JOURNEY_MAP prefix may select: a production file, or a libs/
+ * package's source, whose journeys are those of the apps using it. An
+ * unmapped libs/ change selects no journey, so only mapped ones run.
+ */
+export function isJourneyMappablePath({
+  changedPath,
+}: {
+  changedPath: string;
+}): boolean {
+  if (isProductionSourcePath({ changedPath })) return true;
+  return (
+    /^libs\/[^/]+\/src\/.+\.tsx?$/.test(changedPath) &&
+    !changedPath.includes('.test.')
+  );
+}

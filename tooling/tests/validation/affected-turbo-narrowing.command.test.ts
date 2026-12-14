@@ -19,6 +19,7 @@ const EVERY_WORKSPACE = [
   '@church/server',
   '@church/web',
   '@lunalabs/building-blocks',
+  '@lunalabs/email',
   '@lunalabs/time',
 ];
 

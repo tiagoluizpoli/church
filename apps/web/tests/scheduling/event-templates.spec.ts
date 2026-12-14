@@ -126,3 +126,27 @@ test('church admin lists Event templates, creates an overnight one, edits it in 
     page.getByTestId('saved-template-row').filter({ hasText: renamed }),
   ).toHaveCount(0);
 });
+
+test.describe('template dialog on a short desktop screen', () => {
+  test.use({ viewport: { width: 1280, height: 720 } });
+
+  test('a long create form scrolls inside its body, never under its footer', async ({
+    page,
+  }, testInfo) => {
+    const journey = loadEventTemplatesJourney({ testInfo });
+    await signInPersonaPage({ page, persona: journey.personas.admin });
+    await page.goto('/app/event-templates/new');
+    const create = page.getByTestId('template-create-dialog');
+    await expect(create).toBeVisible();
+
+    // Three blocks outgrow the dialog's 85dvh cap at 720px.
+    await create.getByTestId('add-template-time-block-button').click();
+    await create.getByTestId('add-template-time-block-button').click();
+    await expect(create.getByTestId('template-time-block-row')).toHaveCount(3);
+
+    // The body scrolls, never the dialog around it (which would slide the body over the footer).
+    expect(
+      await create.evaluate((popup) => popup.scrollHeight - popup.clientHeight),
+    ).toBe(0);
+  });
+});

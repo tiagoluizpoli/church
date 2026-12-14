@@ -96,16 +96,6 @@ describe('SmtpEmailSender', () => {
     expect(received[0]?.raw).toContain('text/plain');
   });
 
-  it('replays a historical html-only request without adding text', async () => {
-    const smtp = sender();
-    const prepared = smtp.prepare({ payload, locale: 'en' });
-    const { text: _text, ...htmlOnly } = prepared.request;
-    await smtp.deliver({ email: { ...prepared, request: htmlOnly } });
-
-    expect(received[0]?.raw).toContain('text/html');
-    expect(received[0]?.raw).not.toContain('text/plain');
-  });
-
   it('sends to every recipient of a multi-recipient request', async () => {
     const smtp = sender();
     const prepared = smtp.prepare({ payload, locale: 'en' });

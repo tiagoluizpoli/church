@@ -30,7 +30,6 @@ import { buildNotification } from '@/seeds/builders/notification';
 import {
   notificationKindCases as cases,
   KIDS_ID,
-  legacyEventCancelledCase,
   MEDIA_ID,
   type NotificationKindCase,
   WORSHIP_ID,
@@ -119,8 +118,8 @@ interface InboxRow {
 }
 
 /**
- * The caller's inbox in Church A (America/Sao_Paulo, UTC-3): one row per kind
- * plus a legacy cancellation naming no Ministry. Row 1 is the last instant of
+ * The caller's inbox in Church A (America/Sao_Paulo, UTC-3): one row per
+ * kind. Row 1 is the last instant of
  * 2026-12-02 there, row 2 the first of 2026-12-03, row 4 the last of
  * 2026-12-03 and row 5 the first of 2026-12-04; rows 6-8 share one Instant.
  */
@@ -189,10 +188,9 @@ const inbox: InboxRow[] = [
     at: '2026-12-06T13:00:00.000Z',
     read: true,
   },
-  { n: 16, kindCase: legacyEventCancelledCase, at: '2026-12-06T14:00:00.000Z' },
 ];
 
-const UNREAD_COUNT = 11;
+const UNREAD_COUNT = 10;
 
 /**
  * The caller's inbox, plus rows that must never show: another User's in the
@@ -259,6 +257,14 @@ async function seedInbox() {
         ministryInvitationId: '5b000000-0000-4000-8000-000000000001',
         ministryId: CHOIR_ID,
         ministryName: 'Coral',
+        churchName: 'Igreja Graça',
+        churchLogoUrl: null,
+        churchAccent: null,
+        churchTimezone: 'America/Sao_Paulo',
+        inviterName: 'Lídia',
+        ministryAccessLevel: 'volunteer',
+        roleNames: ['Recepção'],
+        expiresAt: parseInstant({ value: '2026-12-20T13:00:00.000Z' }),
       },
     },
   });
@@ -273,6 +279,14 @@ async function seedInbox() {
         ministryInvitationId: '5b000000-0000-4000-8000-000000000002',
         ministryId: ministryBId,
         ministryName: 'Scheduling Ministry B',
+        churchName: 'Igreja Graça',
+        churchLogoUrl: null,
+        churchAccent: null,
+        churchTimezone: 'America/Sao_Paulo',
+        inviterName: 'Lídia',
+        ministryAccessLevel: 'volunteer',
+        roleNames: ['Recepção'],
+        expiresAt: parseInstant({ value: '2026-12-20T13:00:00.000Z' }),
       },
     },
   });
@@ -304,7 +318,7 @@ async function rows(query: string): Promise<number[]> {
   return page.items.map(({ id }) => Number(id.slice(-12)));
 }
 
-const NEWEST_FIRST = [16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
+const NEWEST_FIRST = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
 
 describe('GET /notifications filters', () => {
   it('lists the whole inbox newest first, equal Instants by id, each with its category', async () => {
@@ -328,7 +342,7 @@ describe('GET /notifications filters', () => {
     await seedInbox();
 
     expect(await rows('unread=true')).toEqual([
-      16, 14, 13, 12, 10, 8, 7, 5, 4, 3, 1,
+      14, 13, 12, 10, 8, 7, 5, 4, 3, 1,
     ]);
     expect(await rows('unread=false')).toEqual(NEWEST_FIRST);
   });
@@ -338,7 +352,7 @@ describe('GET /notifications filters', () => {
     ['availability', [3, 2]],
     ['swaps', [7, 6]],
     ['ministries', [13, 12, 11, 10]],
-    ['events', [16, 15, 14]],
+    ['events', [15, 14]],
   ])('keeps only the %s category', async (category, expected) => {
     await seedInbox();
 
@@ -359,7 +373,7 @@ describe('GET /notifications filters', () => {
     expect(await rows('from=2026-12-02&to=2026-12-02')).toEqual([1]);
     expect(await rows('from=2026-12-03&to=2026-12-03')).toEqual([4, 3, 2]);
     expect(await rows('from=2026-12-04')).toEqual([
-      16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5,
+      15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5,
     ]);
     expect(await rows('to=2026-12-03')).toEqual([4, 3, 2, 1]);
     expect(await rows('from=2026-12-07')).toEqual([]);
@@ -407,7 +421,7 @@ describe('GET /notifications filters', () => {
 
     expect(await pageThrough('category=schedules')).toEqual([9, 8, 5, 4, 1]);
     expect(await pageThrough('unread=true&from=2026-12-04')).toEqual([
-      16, 14, 13, 12, 10, 8, 7, 5,
+      14, 13, 12, 10, 8, 7, 5,
     ]);
     expect(await pageThrough(`ministryId=${WORSHIP_ID}`)).toEqual([
       15, 14, 11, 8, 6, 5, 2, 1,

@@ -60,6 +60,14 @@ const invitation: GetNotifications200ItemsItem = {
     ministryInvitationId: INVITATION_ID,
     ministryId: MINISTRY_ID,
     ministryName: 'Louvor',
+    churchName: 'Igreja Graça',
+    churchLogoUrl: null,
+    churchAccent: null,
+    churchTimezone: 'America/Sao_Paulo',
+    inviterName: 'Ana Souza',
+    ministryAccessLevel: 'volunteer',
+    roleNames: ['Voz'],
+    expiresAt: '2026-12-20T13:00:00.000Z',
   },
   // 00:10Z on the 2nd is 21:10 on the 1st in São Paulo.
   createdAt: '2026-12-02T00:10:00.000Z',
@@ -137,10 +145,14 @@ describe('NotificationBell', () => {
     await openBell();
 
     const accept = await screen.findByRole('button', {
-      name: /^Não lida:\s*Você foi convidado para Louvor/,
+      name: /^Não lida:\s*Você foi convidado para servir em Louvor/,
     });
     expect(accept).toHaveTextContent(
-      m.notification_ministry_invitation_body({ ministryName: 'Louvor' }),
+      m.email_invitation_serve_body_inviter({
+        inviterName: 'Ana Souza',
+        ministryName: 'Louvor',
+        churchName: 'Igreja Graça',
+      }),
     );
     expect(accept).toHaveTextContent('Ontem, 21:10');
     expect(accept).toHaveTextContent('Aceitar');
@@ -162,7 +174,7 @@ describe('NotificationBell', () => {
     expect(
       await screen.findByRole('button', { name: /Você foi convidado/ }),
     ).toHaveAccessibleName(
-      `${m.notification_unread_badge()}: Você foi convidado para Louvor. ${m.notification_ministry_invitation_body({ ministryName: 'Louvor' })} Ontem, 21:10 ${m.notification_action_accept()}`,
+      `${m.notification_unread_badge()}: Você foi convidado para servir em Louvor. ${m.email_invitation_serve_body_inviter({ inviterName: 'Ana Souza', ministryName: 'Louvor', churchName: 'Igreja Graça' })} Ontem, 21:10 ${m.notification_action_accept()}`,
     );
   });
 

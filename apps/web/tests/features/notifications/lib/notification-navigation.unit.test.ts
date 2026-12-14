@@ -100,11 +100,6 @@ const targets: TargetCase[] = [
     },
   },
   {
-    name: 'availability opened without a check opens the availability list',
-    item: notification('availability_opened', {}),
-    target: { to: '/app/availability' },
-  },
-  {
     name: 'availability reminder opens its AvailabilityCheck',
     item: notification('availability_reminder', { checkId: CHECK_ID }),
     target: {

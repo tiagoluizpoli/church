@@ -186,6 +186,14 @@ export const notificationKindCases: Record<
         ministryInvitationId: '51000000-0000-4000-8000-000000000001',
         ministryId: KIDS_ID,
         ministryName: 'Kids',
+        churchName: 'Igreja Graça',
+        churchLogoUrl: null,
+        churchAccent: null,
+        churchTimezone: TIMEZONE,
+        inviterName: 'Lídia',
+        ministryAccessLevel: 'volunteer',
+        roleNames: ['Recepção'],
+        expiresAt: parseInstant({ value: '2026-12-20T13:00:00.000Z' }),
       },
     },
     category: 'ministries',
@@ -292,21 +300,4 @@ export const notificationKindCases: Record<
     category: 'events',
     ministryIds: [WORSHIP_ID, MEDIA_ID],
   },
-};
-
-/** An Event cancelled row queued before Shifts carried their Ministry: it names none. */
-export const legacyEventCancelledCase: NotificationKindCase = {
-  payload: {
-    kind: 'event_cancelled',
-    data: {
-      cycleId: CYCLE_ID,
-      eventId: EVENT_ID,
-      eventTitle: 'Culto',
-      start: parseInstant({ value: '2026-12-13T13:00:00.000Z' }),
-      churchTimezone: TIMEZONE,
-      shifts: [{ ...shift, ministryName: 'Louvor' }],
-    },
-  },
-  category: 'events',
-  ministryIds: [],
 };

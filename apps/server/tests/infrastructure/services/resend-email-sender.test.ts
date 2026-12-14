@@ -28,6 +28,8 @@ function buildChainedPayload(): ChainedInvitationEmail {
     kind: 'invitation.chained',
     to: 'invitee@example.com',
     churchName: 'Grace Church',
+    churchLogoUrl: null,
+    churchAccent: null,
     ministryName: 'Worship Team',
     ministryAccessLevel: 'volunteer',
     roleNames: ['Vocalist'],
@@ -43,6 +45,8 @@ function buildBootstrapPayload(): ChurchBootstrapInvitationEmail {
     kind: 'invitation.church-bootstrap',
     to: 'admin@example.com',
     churchName: 'Grace Church',
+    churchLogoUrl: null,
+    churchAccent: null,
     expiresAt: '2026-12-01T02:30:00.000Z' as Instant,
     churchTimezone: 'America/Sao_Paulo',
     redemptionUrl: 'https://app.church.test/invitations/church/xyz',
@@ -51,6 +55,8 @@ function buildBootstrapPayload(): ChurchBootstrapInvitationEmail {
 
 const digestFacts = {
   churchName: 'Grace Church',
+  churchLogoUrl: null,
+  churchAccent: null,
   churchTimezone: 'UTC',
   recipientFirstName: 'Sam',
   ministryName: 'Hospitality',
@@ -234,6 +240,8 @@ describe('ResendEmailSender', () => {
         kind: 'invitation.verification-code',
         to: 'invitee@example.com',
         churchName: 'Grace, "Truth" <Church>',
+        churchLogoUrl: null,
+        churchAccent: null,
         code: '123456',
         codeLifetime: { minutes: 10 },
       },
@@ -249,36 +257,6 @@ describe('ResendEmailSender', () => {
     expect(sendMock).toHaveBeenCalledWith(email.request, {
       idempotencyKey: 'outbox-message/row-2',
     });
-  });
-
-  it('replays a historical html-only request unchanged, without adding text', async () => {
-    sendMock.mockResolvedValue({ data: { id: 'email-7' }, error: null });
-    const sender = makeSender();
-    const historical = {
-      payload: buildChainedPayload(),
-      locale: 'en' as const,
-      request: {
-        from: 'Old Name <old@church.test>',
-        to: 'invitee@example.com',
-        subject: 'Saved subject',
-        html: '<p>Saved body</p>',
-      },
-    };
-
-    await sender.deliver({
-      email: historical,
-      idempotencyKey: 'outbox-message/row-3',
-    });
-
-    expect(sendMock).toHaveBeenCalledWith(
-      {
-        from: 'Old Name <old@church.test>',
-        to: 'invitee@example.com',
-        subject: 'Saved subject',
-        html: '<p>Saved body</p>',
-      },
-      { idempotencyKey: 'outbox-message/row-3' },
-    );
   });
 
   it.each([

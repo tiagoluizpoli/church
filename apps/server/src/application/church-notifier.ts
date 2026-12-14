@@ -441,10 +441,7 @@ function availabilityEmailFacts(data: AvailabilityDeliveryFacts) {
     cycleName: data.cycleName,
     cycleStartDate: data.cycleStartDate,
     cycleEndDate: data.cycleEndDate,
-    // Frozen pre-deep-link facts still carry the retired dashboard URL.
-    actionUrl: data.checkId
-      ? data.actionUrl
-      : new URL('/app/availability', data.actionUrl).href,
+    actionUrl: data.actionUrl,
     shiftCount: data.shiftCount,
     answerBy: data.answerBy,
     deadlinePassed: data.deadlinePassed,

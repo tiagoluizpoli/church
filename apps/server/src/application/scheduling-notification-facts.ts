@@ -15,6 +15,7 @@ import type { PlanningEventRepository } from '../domain/contracts/infrastructure
 import type {
   AvailabilityDeliveryFacts,
   CycleReadyToPrepareDeliveryFacts,
+  ResolvedDeliveryFacts,
 } from '../domain/notification-kinds';
 import { webLink } from '../domain/services/notifications/web-link';
 
@@ -59,7 +60,7 @@ export class SchedulingNotificationFacts
     churchId,
     userId,
     data,
-  }: ResolveAvailabilityInput): Promise<AvailabilityDeliveryFacts | null> {
+  }: ResolveAvailabilityInput): Promise<ResolvedDeliveryFacts<AvailabilityDeliveryFacts> | null> {
     try {
       const schedule = {
         churchId,
@@ -102,9 +103,7 @@ export class SchedulingNotificationFacts
         cycleEndDate: cycle.endDate,
         actionUrl: webLink({
           baseUrl: this.webBaseUrl,
-          path: data.checkId
-            ? `/app/availability/${data.checkId}`
-            : '/app/availability',
+          path: `/app/availability/${data.checkId}`,
         }),
         shiftCount: shiftTotal?.shiftCount,
         ...deadline,
@@ -123,7 +122,7 @@ export class SchedulingNotificationFacts
   async cycleReadyToPrepare({
     churchId,
     data,
-  }: ResolveCycleReadyToPrepareInput): Promise<CycleReadyToPrepareDeliveryFacts | null> {
+  }: ResolveCycleReadyToPrepareInput): Promise<ResolvedDeliveryFacts<CycleReadyToPrepareDeliveryFacts> | null> {
     try {
       const cycleId = CycleId.from(data.cycleId);
       const [church, cycle, ministries, events] = await Promise.all([

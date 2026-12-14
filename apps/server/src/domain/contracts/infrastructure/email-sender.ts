@@ -23,10 +23,10 @@ export interface ChainedInvitationEmail {
   kind: 'invitation.chained';
   to: string;
   churchName: string;
-  /** Absolute URL; absent on payloads queued before the Church identity. */
-  churchLogoUrl?: string | null;
-  /** `#rrggbb`; absent means the app's default brand colour. */
-  churchAccent?: string | null;
+  /** Absolute URL; null when the Church has no logo. */
+  churchLogoUrl: string | null;
+  /** `#rrggbb`; null means the app's default brand colour. */
+  churchAccent: string | null;
   /** The Main Address's "bairro, city/UF", frozen when queued; absent without an address. */
   churchLocality?: string;
   ministryName: string;
@@ -44,10 +44,10 @@ export interface MinistryInvitationEmail {
   kind: 'invitation.ministry';
   to: string;
   churchName: string;
-  /** Absolute URL; absent on payloads queued before the Church identity. */
-  churchLogoUrl?: string | null;
-  /** `#rrggbb`; absent means the app's default brand colour. */
-  churchAccent?: string | null;
+  /** Absolute URL; null when the Church has no logo. */
+  churchLogoUrl: string | null;
+  /** `#rrggbb`; null means the app's default brand colour. */
+  churchAccent: string | null;
   /** The Main Address's "bairro, city/UF", frozen when queued; absent without an address. */
   churchLocality?: string;
   recipientFirstName: string;
@@ -76,10 +76,10 @@ export interface VerificationCodeEmail {
   kind: 'invitation.verification-code';
   to: string;
   churchName: string;
-  /** Absolute URL; absent on payloads queued before the Church identity. */
-  churchLogoUrl?: string | null;
-  /** `#rrggbb`; absent means the app's default brand colour. */
-  churchAccent?: string | null;
+  /** Absolute URL; null when the Church has no logo. */
+  churchLogoUrl: string | null;
+  /** `#rrggbb`; null means the app's default brand colour. */
+  churchAccent: string | null;
   code: string;
   /** How long the code stays valid, from the same policy that enforces it. */
   codeLifetime: EmailDuration;
@@ -110,10 +110,10 @@ export interface ChurchBootstrapInvitationEmail {
   kind: 'invitation.church-bootstrap';
   to: string;
   churchName: string;
-  /** Absolute URL; absent on payloads queued before the Church identity. */
-  churchLogoUrl?: string | null;
-  /** `#rrggbb`; absent means the app's default brand colour. */
-  churchAccent?: string | null;
+  /** Absolute URL; null when the Church has no logo. */
+  churchLogoUrl: string | null;
+  /** `#rrggbb`; null means the app's default brand colour. */
+  churchAccent: string | null;
   /** The Main Address's "bairro, city/UF", frozen when queued; absent without an address. */
   churchLocality?: string;
   expiresAt: Instant;
@@ -155,18 +155,19 @@ export interface AvailabilityEmail {
   kind: 'availability.opened' | 'availability.reminder';
   to: string;
   churchName: string;
-  /** Absolute URL; absent on payloads queued before the Church identity. */
-  churchLogoUrl?: string | null;
-  /** `#rrggbb`; absent means the app's default brand colour. */
-  churchAccent?: string | null;
+  /** Absolute URL; null when the Church has no logo. */
+  churchLogoUrl: string | null;
+  /** `#rrggbb`; null means the app's default brand colour. */
+  churchAccent: string | null;
   recipientFirstName: string;
   ministryName: string;
   cycleName: string;
   cycleStartDate: CalendarDay;
   cycleEndDate: CalendarDay;
   actionUrl: string;
-  /** Absent only on rows frozen before these facts existed. */
+  /** Absent once the recipient left the Ministry. */
   shiftCount?: number;
+  /** Absent when the ask has no Deadline. */
   answerBy?: CalendarDay;
   deadlinePassed?: boolean;
 }
@@ -183,10 +184,10 @@ export interface SchedulePublishedEmail {
   kind: 'schedule.published';
   to: string;
   churchName: string;
-  /** Absolute URL; absent on payloads queued before the Church identity. */
-  churchLogoUrl?: string | null;
-  /** `#rrggbb`; absent means the app's default brand colour. */
-  churchAccent?: string | null;
+  /** Absolute URL; null when the Church has no logo. */
+  churchLogoUrl: string | null;
+  /** `#rrggbb`; null means the app's default brand colour. */
+  churchAccent: string | null;
   recipientFirstName: string;
   ministryName: string;
   cycleName: string;
@@ -218,10 +219,10 @@ export interface CycleReadyToPrepareEmail {
   kind: 'cycle.ready-to-prepare';
   to: string;
   churchName: string;
-  /** Absolute URL; absent on payloads queued before the Church identity. */
-  churchLogoUrl?: string | null;
-  /** `#rrggbb`; absent means the app's default brand colour. */
-  churchAccent?: string | null;
+  /** Absolute URL; null when the Church has no logo. */
+  churchLogoUrl: string | null;
+  /** `#rrggbb`; null means the app's default brand colour. */
+  churchAccent: string | null;
   recipientFirstName: string;
   cycleName: string;
   cycleStartDate: CalendarDay;
@@ -236,10 +237,10 @@ export interface EventChangedEmail {
   kind: 'event.changed';
   to: string;
   churchName: string;
-  /** Absolute URL; absent on payloads queued before the Church identity. */
-  churchLogoUrl?: string | null;
-  /** `#rrggbb`; absent means the app's default brand colour. */
-  churchAccent?: string | null;
+  /** Absolute URL; null when the Church has no logo. */
+  churchLogoUrl: string | null;
+  /** `#rrggbb`; null means the app's default brand colour. */
+  churchAccent: string | null;
   recipientFirstName: string;
   cycleName: string;
   eventTitle: string;
@@ -258,10 +259,10 @@ export interface EventCancelledEmail {
   kind: 'event.cancelled';
   to: string;
   churchName: string;
-  /** Absolute URL; absent on payloads queued before the Church identity. */
-  churchLogoUrl?: string | null;
-  /** `#rrggbb`; absent means the app's default brand colour. */
-  churchAccent?: string | null;
+  /** Absolute URL; null when the Church has no logo. */
+  churchLogoUrl: string | null;
+  /** `#rrggbb`; null means the app's default brand colour. */
+  churchAccent: string | null;
   recipientFirstName: string;
   eventTitle: string;
   /** The cancelled scope's start; its day names the message. */
@@ -279,10 +280,10 @@ export interface SwapRequestEmail {
   kind: 'swap.request';
   to: string;
   churchName: string;
-  /** Absolute URL; absent on payloads queued before the Church identity. */
-  churchLogoUrl?: string | null;
-  /** `#rrggbb`; absent means the app's default brand colour. */
-  churchAccent?: string | null;
+  /** Absolute URL; null when the Church has no logo. */
+  churchLogoUrl: string | null;
+  /** `#rrggbb`; null means the app's default brand colour. */
+  churchAccent: string | null;
   recipientFirstName: string;
   ministryName: string;
   churchTimezone: string;
@@ -297,10 +298,10 @@ export interface SwapRequestAnsweredEmail {
   kind: 'swap-request.answered';
   to: string;
   churchName: string;
-  /** Absolute URL; absent on payloads queued before the Church identity. */
-  churchLogoUrl?: string | null;
-  /** `#rrggbb`; absent means the app's default brand colour. */
-  churchAccent?: string | null;
+  /** Absolute URL; null when the Church has no logo. */
+  churchLogoUrl: string | null;
+  /** `#rrggbb`; null means the app's default brand colour. */
+  churchAccent: string | null;
   recipientFirstName: string;
   ministryName: string;
   leaderName: string;
@@ -315,10 +316,10 @@ export interface SwapRequestCoveredEmail {
   kind: 'swap-request.covered';
   to: string;
   churchName: string;
-  /** Absolute URL; absent on payloads queued before the Church identity. */
-  churchLogoUrl?: string | null;
-  /** `#rrggbb`; absent means the app's default brand colour. */
-  churchAccent?: string | null;
+  /** Absolute URL; null when the Church has no logo. */
+  churchLogoUrl: string | null;
+  /** `#rrggbb`; null means the app's default brand colour. */
+  churchAccent: string | null;
   recipientFirstName: string;
   ministryName: string;
   leaderName: string;
@@ -334,10 +335,10 @@ export interface SwapRequestPlacedEmail {
   kind: 'swap-request.placed';
   to: string;
   churchName: string;
-  /** Absolute URL; absent on payloads queued before the Church identity. */
-  churchLogoUrl?: string | null;
-  /** `#rrggbb`; absent means the app's default brand colour. */
-  churchAccent?: string | null;
+  /** Absolute URL; null when the Church has no logo. */
+  churchLogoUrl: string | null;
+  /** `#rrggbb`; null means the app's default brand colour. */
+  churchAccent: string | null;
   recipientFirstName: string;
   ministryName: string;
   churchTimezone: string;
@@ -352,10 +353,10 @@ export interface MinistryAddedEmail {
   kind: 'ministry.added';
   to: string;
   churchName: string;
-  /** Absolute URL; absent on payloads queued before the Church identity. */
-  churchLogoUrl?: string | null;
-  /** `#rrggbb`; absent means the app's default brand colour. */
-  churchAccent?: string | null;
+  /** Absolute URL; null when the Church has no logo. */
+  churchLogoUrl: string | null;
+  /** `#rrggbb`; null means the app's default brand colour. */
+  churchAccent: string | null;
   recipientFirstName: string;
   ministryName: string;
   actorName: string;
@@ -375,10 +376,10 @@ export interface MinistryRemovedEmail {
   kind: 'ministry.removed';
   to: string;
   churchName: string;
-  /** Absolute URL; absent on payloads queued before the Church identity. */
-  churchLogoUrl?: string | null;
-  /** `#rrggbb`; absent means the app's default brand colour. */
-  churchAccent?: string | null;
+  /** Absolute URL; null when the Church has no logo. */
+  churchLogoUrl: string | null;
+  /** `#rrggbb`; null means the app's default brand colour. */
+  churchAccent: string | null;
   recipientFirstName: string;
   ministryName: string;
   actorName: string;
@@ -392,10 +393,10 @@ export interface MinistryLeaderLevelChangedEmail {
   kind: 'ministry.leader-level-changed';
   to: string;
   churchName: string;
-  /** Absolute URL; absent on payloads queued before the Church identity. */
-  churchLogoUrl?: string | null;
-  /** `#rrggbb`; absent means the app's default brand colour. */
-  churchAccent?: string | null;
+  /** Absolute URL; null when the Church has no logo. */
+  churchLogoUrl: string | null;
+  /** `#rrggbb`; null means the app's default brand colour. */
+  churchAccent: string | null;
   recipientFirstName: string;
   ministryName: string;
   /** The new level. */
@@ -429,7 +430,7 @@ export type EmailPayload =
 export type EmailLocale = 'en' | 'pt-BR';
 
 /** The exact provider request: what a retry must resend byte for byte.
- * Every newly prepared layout request carries its plain-text alternative. */
+ * Every request carries its plain-text alternative. */
 export interface EmailRequest {
   from: string;
   to: string | string[];
@@ -437,12 +438,6 @@ export interface EmailRequest {
   html: string;
   text: string;
 }
-
-/** A request without plain text: saved before the shared layout existed.
- * Replayed as stored, never re-rendered to add text. */
-export type HtmlOnlyEmailRequest = Omit<EmailRequest, 'text'> & {
-  text?: never;
-};
 
 /**
  * A rendered email, fixed once before its first external attempt. Every field
@@ -455,17 +450,6 @@ export interface PreparedEmail {
   locale: EmailLocale;
   request: EmailRequest;
 }
-
-/** A prepared email whose request has no plain text (see HtmlOnlyEmailRequest). */
-export interface HtmlOnlyPreparedEmail {
-  payload: EmailPayload;
-  locale: EmailLocale;
-  request: HtmlOnlyEmailRequest;
-}
-
-/** What the outbox stores and a transport replays: a layout email, or a
- * historical html-only one. New preparations are always `PreparedEmail`. */
-export type ReplayableEmail = PreparedEmail | HtmlOnlyPreparedEmail;
 
 export interface SendEmailResult {
   /** Absent for the capture adapter — nothing was actually dispatched. */
@@ -501,7 +485,7 @@ export interface EmailRouting {
 }
 
 export interface DeliverEmailInput {
-  email: ReplayableEmail;
+  email: PreparedEmail;
   /**
    * Stable per delivery (derived from the outbox row), so a replay inside the
    * provider's retention window is deduplicated rather than sent twice.

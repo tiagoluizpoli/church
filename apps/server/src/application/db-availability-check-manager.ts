@@ -336,9 +336,11 @@ export class DbAvailabilityCheckManager implements IAvailabilityCheckManager {
             tx,
           })
         : new Set(pendingCheckIds.values());
-      const notConfirmed = memberships.filter(({ ministryMembershipId }) => {
-        const checkId = pendingCheckIds.get(ministryMembershipId);
-        return checkId !== undefined && reachable.has(checkId);
+      const notConfirmed = memberships.flatMap((membership) => {
+        const checkId = pendingCheckIds.get(membership.ministryMembershipId);
+        return checkId !== undefined && reachable.has(checkId)
+          ? [{ ...membership, checkId }]
+          : [];
       });
 
       // A published Schedule opens no check.
@@ -353,7 +355,7 @@ export class DbAvailabilityCheckManager implements IAvailabilityCheckManager {
                 ),
             })
           ).createdCheckCount;
-      for (const { ministryMembershipId, userId } of notConfirmed) {
+      for (const { checkId, userId } of notConfirmed) {
         await this.notifications.enqueue({
           tx,
           kind: 'availability_reminder',
@@ -361,7 +363,7 @@ export class DbAvailabilityCheckManager implements IAvailabilityCheckManager {
           data: {
             cycleId,
             ministryId,
-            checkId: pendingCheckIds.get(ministryMembershipId),
+            checkId,
           },
         });
       }

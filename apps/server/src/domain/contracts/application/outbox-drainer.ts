@@ -94,8 +94,6 @@ export interface ProcessChurchOfferMessageInput {
 export interface LoadPendingInvitationFactsInput {
   churchId: ChurchId;
   ministryInvitationId: string;
-  churchLogoUrl?: string | null;
-  churchAccent?: string | null;
   churchLocality?: string;
 }
 

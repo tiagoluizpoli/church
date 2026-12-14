@@ -334,29 +334,12 @@ function messageOf(message: string | undefined): MessageLine {
     : {};
 }
 
-/**
- * T1's inviter-led offer from the frozen facts. A row stored before those
- * facts existed keeps its original words rather than guessing them.
- */
+/** T1's inviter-led offer from the frozen facts. */
 function ministryInvitationWords(
   data: MinistryInvitationData,
 ): NotificationWords {
   const { ministryName, churchName, churchTimezone, inviterName } = data;
   const { ministryAccessLevel, roleNames, expiresAt } = data;
-  if (
-    churchName === undefined ||
-    churchTimezone === undefined ||
-    inviterName === undefined ||
-    ministryAccessLevel === undefined ||
-    roleNames === undefined ||
-    expiresAt === undefined
-  ) {
-    return {
-      title: m.notification_ministry_invitation_title({ ministryName }),
-      summary: m.notification_ministry_invitation_body({ ministryName }),
-      details: [],
-    };
-  }
   const names = { inviterName, ministryName, churchName };
   const isLeader = ministryAccessLevel === 'leader';
   const expires = m.email_invitation_expires({

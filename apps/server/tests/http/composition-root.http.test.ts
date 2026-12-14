@@ -97,6 +97,8 @@ describe('composition root', () => {
         kind: 'invitation.verification-code',
         to: 'invitee@example.com',
         churchName: 'Church',
+        churchLogoUrl: null,
+        churchAccent: null,
         code: '123456',
         codeLifetime: { minutes: 10 },
       },
@@ -108,6 +110,8 @@ describe('composition root', () => {
         findPublicRedemptionPreview: async () => ({
           email: 'invitee@example.com',
           churchName: 'Church',
+          churchLogoUrl: null,
+          churchAccent: null,
         }),
       } as unknown as MinistryInvitationRepository,
     });
@@ -136,6 +140,8 @@ describe('composition root', () => {
         kind: 'invitation.church-bootstrap',
         to: 'invitee@example.com',
         churchName: 'Church',
+        churchLogoUrl: null,
+        churchAccent: null,
         expiresAt: parseInstant({ value: '2026-08-01T00:00:00.000Z' }),
         churchTimezone: 'UTC',
         redemptionUrl,

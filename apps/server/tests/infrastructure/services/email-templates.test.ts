@@ -22,6 +22,8 @@ const memberInvitation: MinistryInvitationEmail = {
   kind: 'invitation.ministry',
   to: 'member@example.com',
   churchName: 'Grace & <Truth>',
+  churchLogoUrl: null,
+  churchAccent: null,
   inviterName: 'Ana "<Admin>"',
   ministryName: '<b>Worship</b>',
   ministryAccessLevel: 'volunteer',
@@ -135,6 +137,8 @@ describe('prepareEmail — T1 ChurchAdmin invitation', () => {
     kind: 'invitation.church-bootstrap',
     to: 'admin@example.com',
     churchName: 'Grace Church',
+    churchLogoUrl: null,
+    churchAccent: null,
     expiresAt: '2026-12-01T02:30:00.000Z' as Instant,
     churchTimezone: 'America/Sao_Paulo',
     redemptionUrl: 'https://app.church.test/invitations/church/xyz',
@@ -242,6 +246,8 @@ describe('prepareEmail — member Ministry Invitation (N1)', () => {
     const { locale, request } = prepare();
     const offer = {
       churchName: 'Grace & <Truth>',
+      churchLogoUrl: null,
+      churchAccent: null,
       ministryName: '<b>Worship</b>',
       inviterName: 'Ana "<Admin>"',
     };
@@ -299,6 +305,8 @@ describe('prepareEmail — member Ministry Invitation (N1)', () => {
     }).request;
     const offer = {
       churchName: 'Grace & <Truth>',
+      churchLogoUrl: null,
+      churchAccent: null,
       ministryName: '<b>Worship</b>',
       inviterName: 'Ana "<Admin>"',
     };
@@ -334,6 +342,8 @@ describe('prepareEmail — Volunteer Transfer digests (N11–12)', () => {
     kind: 'transfer.ministry-digest',
     to: ['leader@example.com'],
     churchName,
+    churchLogoUrl: null,
+    churchAccent: null,
     churchTimezone: 'America/Sao_Paulo',
     recipientFirstName: 'Léo',
     ministryName,
@@ -452,6 +462,8 @@ describe('prepareEmail — retained scheduling Notifications (N3–N5)', () => {
   const member = {
     to: 'member@example.com',
     churchName: 'Igreja & <Graça>',
+    churchLogoUrl: null,
+    churchAccent: null,
     recipientFirstName: 'João',
   };
 
@@ -742,6 +754,8 @@ describe('prepareEmail — Schedule updates', () => {
         kind: 'schedule.updated',
         to: 'member@example.com',
         churchName: 'Church',
+        churchLogoUrl: null,
+        churchAccent: null,
         recipientFirstName: 'Ana',
         ministryName: 'Louvor',
         cycleName: 'Dezembro',
@@ -786,6 +800,8 @@ describe('prepareEmail — verification code (T2)', () => {
         kind: 'invitation.verification-code',
         to: 'invitee@example.com',
         churchName,
+        churchLogoUrl: null,
+        churchAccent: null,
         code: '042137',
         codeLifetime: { minutes: 10 },
       },
@@ -850,6 +866,8 @@ describe('prepareEmail — Church sender display name', () => {
         kind: 'invitation.verification-code',
         to: 'invitee@example.com',
         churchName: 'Grace\r\nBcc: victim@example.com',
+        churchLogoUrl: null,
+        churchAccent: null,
         code: '042137',
         codeLifetime: { minutes: 10 },
       },
@@ -971,6 +989,8 @@ describe('prepareEmail — platform layout (Faixa)', () => {
     kind: 'transfer.ministry-digest',
     to: ['leader@example.com'],
     churchName: 'Grace',
+    churchLogoUrl: null,
+    churchAccent: null,
     churchTimezone: 'America/Sao_Paulo',
     recipientFirstName: 'Léo',
     ministryName: 'Hospitality',
@@ -1131,6 +1151,8 @@ describe('prepareEmail — Swap request cover notices', () => {
   const member = {
     to: 'ana@example.com',
     churchName: 'Igreja & <Graça>',
+    churchLogoUrl: null,
+    churchAccent: null,
     recipientFirstName: 'Ana',
     ministryName: 'Louvor',
     churchTimezone: 'America/Sao_Paulo',

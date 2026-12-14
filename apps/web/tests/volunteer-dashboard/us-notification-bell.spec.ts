@@ -22,7 +22,7 @@ test('US2: bell shows unread count, opens dropdown, deep-links, and views full h
   await expect(bellTrigger.locator('[data-slot="badge"]')).toHaveText('1');
 
   await bellTrigger.click();
-  const title = m.notification_ministry_invitation_title(
+  const title = m.email_invitation_serve_title(
     { ministryName: journey.notification.ministryName },
     { locale: 'pt-BR' },
   );

@@ -101,6 +101,14 @@ const invitation: GetNotifications200ItemsItem = {
     ministryInvitationId: INVITATION_ID,
     ministryId: ID,
     ministryName: 'Recepção',
+    churchName: 'Igreja Graça',
+    churchLogoUrl: null,
+    churchAccent: null,
+    churchTimezone: 'America/Sao_Paulo',
+    inviterName: 'Ana Souza',
+    ministryAccessLevel: 'volunteer',
+    roleNames: ['Voz'],
+    expiresAt: '2026-12-20T13:00:00.000Z',
   },
   createdAt: '2026-12-02T15:00:00.000Z',
 };
@@ -214,7 +222,7 @@ describe('Notifications page', () => {
         'Hoje',
         expect.stringContaining('Escala de Louvor atualizada'),
         'Ontem',
-        expect.stringContaining('Você foi convidado para Recepção'),
+        expect.stringContaining('Você foi convidado para servir em Recepção'),
         'Terça, 1 de dez.',
         expect.stringContaining('Você agora faz parte de Mídia'),
       ],
@@ -227,11 +235,11 @@ describe('Notifications page', () => {
     getNotifications.mockResolvedValue(page([updated, invitation]));
     const { router } = renderPage();
 
-    const row = await desktopRow('Você foi convidado para Recepção');
+    const row = await desktopRow('Você foi convidado para servir em Recepção');
     await userEvent.click(
       within(row).getByRole('button', {
         name: m.row_actions_view_label({
-          name: 'Você foi convidado para Recepção',
+          name: 'Você foi convidado para servir em Recepção',
         }),
       }),
     );
@@ -248,9 +256,9 @@ describe('Notifications page', () => {
     getNotifications.mockResolvedValue(page([updated, invitation]));
     const { router } = renderPage();
 
-    const row = await desktopRow('Você foi convidado para Recepção');
+    const row = await desktopRow('Você foi convidado para servir em Recepção');
     await userEvent.click(
-      within(row).getByText('Você foi convidado para Recepção'),
+      within(row).getByText('Você foi convidado para servir em Recepção'),
     );
 
     expect(markNotificationRead).toHaveBeenCalledWith('invitation');
@@ -267,7 +275,7 @@ describe('Notifications page', () => {
 
     const list = await mobileList();
     await userEvent.click(
-      within(list).getByText('Você foi convidado para Recepção'),
+      within(list).getByText('Você foi convidado para servir em Recepção'),
     );
 
     expect(markNotificationRead).toHaveBeenCalledWith('invitation');
@@ -517,13 +525,15 @@ describe('Notifications page', () => {
     renderPage();
 
     await markReadFromMenu(
-      await desktopRow('Você foi convidado para Recepção'),
-      'Você foi convidado para Recepção',
+      await desktopRow('Você foi convidado para servir em Recepção'),
+      'Você foi convidado para servir em Recepção',
     );
 
     await waitFor(() =>
       expect(document.activeElement).toHaveAccessibleName(
-        m.row_actions_view_label({ name: 'Você foi convidado para Recepção' }),
+        m.row_actions_view_label({
+          name: 'Você foi convidado para servir em Recepção',
+        }),
       ),
     );
   });
@@ -532,9 +542,9 @@ describe('Notifications page', () => {
     getNotifications.mockResolvedValue(page([invitation]));
     renderPage();
 
-    const row = await desktopRow('Você foi convidado para Recepção');
+    const row = await desktopRow('Você foi convidado para servir em Recepção');
     expect(within(row).getByRole('rowheader')).toHaveAccessibleName(
-      `${m.notification_unread_badge()}: Você foi convidado para Recepção. ${m.notification_ministry_invitation_body({ ministryName: 'Recepção' })} ${m.notification_action_accept()}`,
+      `${m.notification_unread_badge()}: Você foi convidado para servir em Recepção. ${m.email_invitation_serve_body_inviter({ inviterName: 'Ana Souza', ministryName: 'Recepção', churchName: 'Igreja Graça' })} ${m.notification_action_accept()}`,
     );
   });
 
@@ -729,7 +739,7 @@ describe('Notifications page', () => {
         }),
       ).not.toBeInTheDocument();
       expect(
-        await desktopRow('Você foi convidado para Recepção'),
+        await desktopRow('Você foi convidado para servir em Recepção'),
       ).not.toHaveClass('opacity-60');
 
       await userEvent.click(

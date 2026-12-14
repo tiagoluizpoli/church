@@ -9,7 +9,6 @@ import { buildChurch } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildNotification } from '@/seeds/builders/notification';
 import {
-  legacyEventCancelledCase,
   type NotificationKindCase,
   notificationKindCases,
 } from '@/tests/domain/notification-kind-cases';
@@ -32,11 +31,10 @@ const BACKFILL = MIGRATION.split('--> statement-breakpoint').filter(
 const CHURCH = 'a2222222-2222-4222-8222-222222222222';
 const MEMBER = 'member';
 
-/** Every stored kind, plus an Event cancelled queued before Shifts named a Ministry. */
-const CASES: [string, NotificationKindCase][] = [
-  ...Object.entries(notificationKindCases),
-  ['legacy event_cancelled', legacyEventCancelledCase],
-];
+/** Every stored kind. */
+const CASES: [string, NotificationKindCase][] = Object.entries(
+  notificationKindCases,
+);
 
 /** Stores each case as a row from before the column existed: no Ministry ids yet. */
 async function storeRowsBeforeTheColumn(): Promise<Map<string, string>> {

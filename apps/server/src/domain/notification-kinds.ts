@@ -17,10 +17,11 @@ const ministryInvitationOfferFactsSchema = z.object({
   expiresAt: instantSchema,
 });
 
-/** The Church identity frozen when the notification is queued; absent on older rows. */
+/** The Church identity frozen when the notification is queued. */
 const queuedChurchIdentitySchema = z.object({
-  churchLogoUrl: z.string().nullable().optional(),
-  churchAccent: z.string().nullable().optional(),
+  churchLogoUrl: z.string().nullable(),
+  churchAccent: z.string().nullable(),
+  /** Absent when the Church has no Main Address. */
   churchLocality: z.string().optional(),
 });
 
@@ -35,30 +36,26 @@ const requiredChurchIdentitySchema = z.object({
  * identifiers for deep links plus display facts frozen at first delivery —
  * never finished text, so the UI renders words at read time in its locale.
  * Later Flow specs add their kind here together with its catalog messages.
- *
- * Inbox rows stored before Spec 15 hold only the deep-link identity and
- * Ministry name; they stay supported, so the offer facts are optional here
- * and required only where an email is prepared.
  */
 export const ministryInvitationNotificationDataSchema = z.object({
   ministryInvitationId: z.uuid(),
   ministryId: z.uuid(),
   ministryName: z.string(),
-  ...ministryInvitationOfferFactsSchema.partial().shape,
+  ...ministryInvitationOfferFactsSchema.shape,
   ...queuedChurchIdentitySchema.shape,
 });
 
 /** Availability opened (initial Ask) and the reminder share their facts. */
 export const availabilityNotificationDataSchema = z.object({
-  /** The recipient's check; absent on rows frozen before deep links. */
-  checkId: z.uuid().optional(),
+  /** The recipient's check. */
+  checkId: z.uuid(),
   cycleId: z.uuid(),
   ministryId: z.uuid(),
   ministryName: z.string(),
   cycleName: z.string(),
   cycleStartDate: calendarDaySchema,
   cycleEndDate: calendarDaySchema,
-  /** The recipient's own relevant Shifts; absent on rows frozen before it. */
+  /** The recipient's own relevant Shifts; absent once they left the Ministry. */
   shiftCount: z.number().int().nonnegative().optional(),
   /** The ask record's Deadline at first delivery, when one was set. */
   answerBy: calendarDaySchema.optional(),
@@ -177,7 +174,7 @@ const ministryAddedPublishedScheduleSchema = z.object({
 
 /**
  * What was open for the recipient in the Ministry when the add committed.
- * Optional: rows stored before them render no open lines.
+ * Each list is left out when empty, so its absence means none.
  */
 const ministryAddedOpenSchema = z.object({
   openChecks: z.array(ministryAddedOpenCheckSchema).optional(),
@@ -337,9 +334,9 @@ export const eventCancelledNotificationDataSchema = z.object({
   shifts: z
     .array(
       schedulePublishedShiftSchema.extend({
-        /** The Volunteer's own Ministry; absent on rows queued before it. */
-        ministryId: z.uuid().optional(),
-        ministryName: z.string().optional(),
+        /** The Volunteer's own Ministry. */
+        ministryId: z.uuid(),
+        ministryName: z.string(),
       }),
     )
     .min(1),
@@ -546,10 +543,9 @@ export const notificationMinistryIdReaders: NotificationMinistryIdReaders = {
   ministry_leader_level_changed: oneMinistry,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   event_changed: listedMinistries,
-  // Rows queued before Shifts carried their Ministry name none.
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   event_cancelled: ({ data }) =>
-    data.shifts.flatMap(({ ministryId }) => (ministryId ? [ministryId] : [])),
+    data.shifts.map(({ ministryId }) => ministryId),
 };
 
 export interface NotificationMinistryIdsInput {
@@ -588,7 +584,7 @@ const transferDigestRequestDataSchema = z.object({
  * template for them and stores no row.
  */
 const availabilityRequestDataSchema = z.object({
-  checkId: z.uuid().optional(),
+  checkId: z.uuid(),
   cycleId: z.uuid(),
   ministryId: z.uuid(),
 });
@@ -788,8 +784,8 @@ export interface MinistryInvitationDeliveryFacts {
   ministryId: string;
   ministryName: string;
   churchName: string;
-  churchLogoUrl?: string | null;
-  churchAccent?: string | null;
+  churchLogoUrl: string | null;
+  churchAccent: string | null;
   churchLocality?: string;
   churchTimezone: string;
   inviterName: string;
@@ -803,77 +799,77 @@ export interface MinistryInvitationDeliveryFacts {
 export type AvailabilityDeliveryFacts =
   NotificationDataOf<'availability_opened'> & {
     churchName: string;
-    churchLogoUrl?: string | null;
-    churchAccent?: string | null;
+    churchLogoUrl: string | null;
+    churchAccent: string | null;
     actionUrl: string;
   };
 export type SchedulePublishedDeliveryFacts =
   NotificationDataOf<'schedule_published'> & {
     churchName: string;
-    churchLogoUrl?: string | null;
-    churchAccent?: string | null;
+    churchLogoUrl: string | null;
+    churchAccent: string | null;
     actionUrl: string;
   };
 export type ScheduleUpdatedDeliveryFacts =
   NotificationDataOf<'schedule_updated'> & {
     churchName: string;
-    churchLogoUrl?: string | null;
-    churchAccent?: string | null;
+    churchLogoUrl: string | null;
+    churchAccent: string | null;
     actionUrl: string;
   };
 export type SwapRequestAnsweredDeliveryFacts =
   NotificationDataOf<'swap_request_answered'> & {
     churchName: string;
-    churchLogoUrl?: string | null;
-    churchAccent?: string | null;
+    churchLogoUrl: string | null;
+    churchAccent: string | null;
     /** The Assignment page. */
     actionUrl: string;
   };
 export type SwapRequestCoveredDeliveryFacts =
   NotificationDataOf<'swap_request_covered'> & {
     churchName: string;
-    churchLogoUrl?: string | null;
-    churchAccent?: string | null;
+    churchLogoUrl: string | null;
+    churchAccent: string | null;
     /** My schedule. */
     actionUrl: string;
   };
 export type SwapRequestPlacedDeliveryFacts =
   NotificationDataOf<'swap_request_placed'> & {
     churchName: string;
-    churchLogoUrl?: string | null;
-    churchAccent?: string | null;
+    churchLogoUrl: string | null;
+    churchAccent: string | null;
     /** The new Assignment's page. */
     actionUrl: string;
   };
 export type MinistryAddedDeliveryFacts =
   NotificationDataOf<'ministry_added'> & {
     churchName: string;
-    churchLogoUrl?: string | null;
-    churchAccent?: string | null;
+    churchLogoUrl: string | null;
+    churchAccent: string | null;
     /** Início. */
     actionUrl: string;
   };
 export type MinistryRemovedDeliveryFacts =
   NotificationDataOf<'ministry_removed'> & {
     churchName: string;
-    churchLogoUrl?: string | null;
-    churchAccent?: string | null;
+    churchLogoUrl: string | null;
+    churchAccent: string | null;
     /** Início. */
     actionUrl: string;
   };
 export type MinistryLeaderLevelChangedDeliveryFacts =
   NotificationDataOf<'ministry_leader_level_changed'> & {
     churchName: string;
-    churchLogoUrl?: string | null;
-    churchAccent?: string | null;
+    churchLogoUrl: string | null;
+    churchAccent: string | null;
     /** Início. */
     actionUrl: string;
   };
 export type CycleReadyToPrepareDeliveryFacts =
   NotificationDataOf<'cycle_ready_to_prepare'> & {
     churchName: string;
-    churchLogoUrl?: string | null;
-    churchAccent?: string | null;
+    churchLogoUrl: string | null;
+    churchAccent: string | null;
     churchTimezone: string;
     /** The single Ministry's Schedule, or the Cycle-preserving picker. */
     actionUrl: string;
@@ -881,8 +877,8 @@ export type CycleReadyToPrepareDeliveryFacts =
 
 export type EventChangedDeliveryFacts = NotificationDataOf<'event_changed'> & {
   churchName: string;
-  churchLogoUrl?: string | null;
-  churchAccent?: string | null;
+  churchLogoUrl: string | null;
+  churchAccent: string | null;
   /** The single Ministry's Schedule, or the Cycle-preserving picker. */
   actionUrl: string;
 };
@@ -890,16 +886,16 @@ export type EventChangedDeliveryFacts = NotificationDataOf<'event_changed'> & {
 export type EventCancelledDeliveryFacts =
   NotificationDataOf<'event_cancelled'> & {
     churchName: string;
-    churchLogoUrl?: string | null;
-    churchAccent?: string | null;
+    churchLogoUrl: string | null;
+    churchAccent: string | null;
     /** My schedule. */
     actionUrl: string;
   };
 
 export type SwapRequestDeliveryFacts = NotificationDataOf<'swap_request'> & {
   churchName: string;
-  churchLogoUrl?: string | null;
-  churchAccent?: string | null;
+  churchLogoUrl: string | null;
+  churchAccent: string | null;
   /** The board with this request open. */
   actionUrl: string;
 };
@@ -920,10 +916,10 @@ export interface WithdrawnAssignmentEmailLine {
  */
 export interface TransferDigestDeliveryFacts {
   churchName: string;
-  /** Absolute URL; absent on payloads queued before the Church identity. */
-  churchLogoUrl?: string | null;
-  /** `#rrggbb`; absent means the app's default brand colour. */
-  churchAccent?: string | null;
+  /** Absolute URL; null when the Church has no logo. */
+  churchLogoUrl: string | null;
+  /** `#rrggbb`; null means the app's default brand colour. */
+  churchAccent: string | null;
   churchTimezone: string;
   recipientFirstName: string;
   ministryName: string;
@@ -973,6 +969,12 @@ export interface NotificationDeliveryDataByKind {
 
 export type NotificationDeliveryData =
   NotificationDeliveryDataByKind[NotificationRequestKind];
+
+/** Delivery facts as read at delivery, before the Church identity frozen at
+ * queue time is added to them. */
+export type ResolvedDeliveryFacts<F> = F extends unknown
+  ? Omit<F, 'churchLogoUrl' | 'churchAccent'>
+  : never;
 
 const transferDigestDeliveryFactsSchema = z.object({
   churchName: z.string(),

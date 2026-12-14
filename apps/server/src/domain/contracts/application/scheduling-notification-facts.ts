@@ -2,6 +2,7 @@ import type {
   AvailabilityDeliveryFacts,
   CycleReadyToPrepareDeliveryFacts,
   NotificationRequestDataOf,
+  ResolvedDeliveryFacts,
 } from '../../notification-kinds';
 import type { ChurchRecipient } from './church-notifications';
 import type { AvailabilityCheckRepository } from '@/domain/contracts/infrastructure/availability-check.repository';
@@ -34,8 +35,8 @@ export interface ResolveCycleReadyToPrepareInput {
 export interface ISchedulingNotificationFacts {
   availability(
     input: ResolveAvailabilityInput,
-  ): Promise<AvailabilityDeliveryFacts | null>;
+  ): Promise<ResolvedDeliveryFacts<AvailabilityDeliveryFacts> | null>;
   cycleReadyToPrepare(
     input: ResolveCycleReadyToPrepareInput,
-  ): Promise<CycleReadyToPrepareDeliveryFacts | null>;
+  ): Promise<ResolvedDeliveryFacts<CycleReadyToPrepareDeliveryFacts> | null>;
 }

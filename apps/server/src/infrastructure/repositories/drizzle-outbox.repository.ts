@@ -21,7 +21,7 @@ import {
 import type { ChurchId } from '../../domain/branded-ids';
 import type {
   EmailDestination,
-  ReplayableEmail,
+  PreparedEmail,
 } from '../../domain/contracts/infrastructure/email-sender';
 import type {
   ChainedInvitationOutboxMessage,
@@ -344,7 +344,7 @@ function mapOutboxMessage(row: OutboxMessageRow): OutboxMessage {
 }
 
 /** `email_request` is jsonb written only by `recordEmailPrepared`, from a
- * JSON-safe `ReplayableEmail` (with or without text), so the read-back is that same shape. */
+ * JSON-safe `PreparedEmail`, so the read-back is that same shape. */
 function mapEmailDelivery(
   row: OutboxMessageRow,
 ): OutboxEmailDelivery | undefined {
@@ -353,7 +353,7 @@ function mapEmailDelivery(
     return undefined;
   }
   return {
-    email: emailRequest as ReplayableEmail,
+    email: emailRequest as PreparedEmail,
     idempotencyKey: emailIdempotencyKey,
     firstAttemptAt: fromDate({ date: emailFirstAttemptAt }),
     deliveredAt: row.emailDeliveredAt

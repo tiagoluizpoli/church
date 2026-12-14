@@ -4,7 +4,7 @@ import type {
   NotificationDeliveryData,
   NotificationRequest,
 } from '../../notification-kinds';
-import type { EmailDestination, ReplayableEmail } from './email-sender';
+import type { EmailDestination, PreparedEmail } from './email-sender';
 import type { TransactionContext } from './transaction-context';
 import type { ChurchRecipient } from '@/domain/contracts/application/church-notifications';
 
@@ -49,7 +49,7 @@ export type ChannelOutcomes = Record<string, SettledChannelOutcome>;
  * provider confirmed it, the receipt Instant that suppresses a replay.
  */
 export interface OutboxEmailDelivery {
-  email: ReplayableEmail;
+  email: PreparedEmail;
   idempotencyKey: string;
   firstAttemptAt: Instant;
   deliveredAt?: Instant;
@@ -59,10 +59,10 @@ export interface OutboxEmailDelivery {
   confirmedDestinations: EmailDestination[];
 }
 
-/** The Church identity frozen when the row is queued; absent on older rows. */
+/** The Church identity frozen when the row is queued. */
 export interface OutboxChurchIdentity {
-  churchLogoUrl?: string | null;
-  churchAccent?: string | null;
+  churchLogoUrl: string | null;
+  churchAccent: string | null;
   churchLocality?: string;
 }
 
@@ -140,7 +140,7 @@ export interface MarkOutboxMessageFailedInput {
 
 export interface RecordOutboxEmailPreparedInput {
   id: string;
-  email: ReplayableEmail;
+  email: PreparedEmail;
   idempotencyKey: string;
   firstAttemptAt: Instant;
   tx: TransactionContext;

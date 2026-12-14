@@ -10,7 +10,7 @@ function setting(name: string, fallback?: string): string {
 }
 
 /**
- * Object-storage adapter contract against the local RustFS (#1014): the
+ * Object-storage adapter contract against the local RustFS: the
  * worktree bucket `db:bootstrap` created, with anonymous read on `public/*`.
  */
 const storage = new S3ObjectStorage({

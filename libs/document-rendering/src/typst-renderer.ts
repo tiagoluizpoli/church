@@ -32,7 +32,7 @@ export type TypstPageCountInput = Omit<
   'format' | 'page' | 'ppi'
 >;
 
-/** Renders Typst templates to files, one CLI process per render (#1242). */
+/** Renders Typst templates to files, one CLI process per render. */
 export interface TypstRenderer {
   /** Throws `TypstRenderError` when the render fails or times out. */
   render(input: TypstRenderInput): Promise<Uint8Array>;

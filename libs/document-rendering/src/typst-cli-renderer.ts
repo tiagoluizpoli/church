@@ -167,7 +167,7 @@ export class TypstCliRenderer implements TypstRenderer {
   }
 
   private async compile(input: TypstRenderInput): Promise<Uint8Array> {
-    const root = await mkdtemp(join(tmpdir(), 'church-typst-'));
+    const root = await mkdtemp(join(tmpdir(), 'typst-render-'));
     try {
       // The template and the shared module side by side, so a template
       // imports `../_shared/shared.typ` here as it does in the repo.

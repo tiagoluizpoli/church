@@ -2,7 +2,7 @@ import type { DeliverableEmail } from '@lunalabs/email';
 import type { z } from 'zod';
 
 /**
- * What the drainer looks up per kind (spec #1537, decisions 6 and 7). The
+ * What the drainer looks up per kind. The
  * drainer knows no kind: the app registers each kind's handler, and what a
  * kind means (its facts, wording, links, locale) lives there.
  */

@@ -1,5 +1,6 @@
 import type { ChurchId, MinistryId, RoleId } from '../../branded-ids';
 import type { Role } from '../../entities/role';
+import type { ArchiveBlockerAnswer } from '@/domain/contracts/infrastructure/archive-blocker-answer';
 import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
 import type { RoleRepository } from '@/domain/contracts/infrastructure/role.repository';
 import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
@@ -53,6 +54,8 @@ export interface DbMinistryRoleManagerDependencies {
   ministryRepository: MinistryRepository;
   roleRepository: RoleRepository;
   unitOfWork: UnitOfWork;
+  /** The Modules answering the archive blockers extension point, in order. */
+  archiveBlockerAnswers: ArchiveBlockerAnswer[];
 }
 
 export interface EnsureActiveMinistryInput {

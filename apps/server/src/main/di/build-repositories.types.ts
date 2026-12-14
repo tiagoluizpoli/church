@@ -29,6 +29,7 @@ export type Repositories = Pick<
   | 'outboxRepository'
   | 'roleRepository'
   | 'sectorRepository'
+  | 'archiveBlockerAnswers'
   | 'scheduleExportRepository'
   | 'eventGroupRepository'
   | 'eventTimeBlockRepository'

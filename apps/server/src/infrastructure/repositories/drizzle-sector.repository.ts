@@ -1,24 +1,12 @@
-import {
-  cycle,
-  event,
-  eventTimeBlock,
-  ministry,
-  ministryParticipation,
-  sector,
-  shift,
-  shiftRequirement,
-  usualSetup,
-} from '@church/db';
+import { sector } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
-import { nowAsDate, toDate } from '@lunalabs/time';
-import { and, asc, count, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
-import type { ArchiveBlocker } from '../../domain/archive-blockers';
+import { nowAsDate } from '@lunalabs/time';
+import { and, asc, count, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { MinistryId, SectorId } from '../../domain/branded-ids';
 import type {
   CountActiveSectorsByMinistryInput,
   CreateSectorRecordInput,
   GetSectorInput,
-  ListSectorArchiveBlockersInput,
   ListSectorsByMinistryInput,
   LockActiveSectorsInput,
   RenameSectorRecordInput,
@@ -202,76 +190,6 @@ export class DrizzleSectorRepository implements SectorRepository {
       .for('update');
     if (!row) throw new NotFoundError(`Sector not found: ${sectorId}`);
     return mapSector(row);
-  }
-
-  async listArchiveBlockers({
-    churchId,
-    sectorId,
-    now,
-    tx,
-  }: ListSectorArchiveBlockersInput): Promise<ArchiveBlocker[]> {
-    const client = getClient({ db: this.db, tx });
-    const requirementRows = await client
-      .selectDistinct({
-        ministryId: ministry.id,
-        ministryName: ministry.name,
-        cycleId: cycle.id,
-        cycleName: cycle.name,
-        eventId: event.id,
-        eventTimeBlockId: eventTimeBlock.id,
-        eventStart: event.start,
-        blockStart: eventTimeBlock.startTime,
-      })
-      .from(shiftRequirement)
-      .innerJoin(shift, eq(shift.id, shiftRequirement.shiftId))
-      .innerJoin(eventTimeBlock, eq(eventTimeBlock.id, shift.eventTimeBlockId))
-      .innerJoin(event, eq(event.id, eventTimeBlock.eventId))
-      .innerJoin(cycle, eq(cycle.id, event.cycleId))
-      .innerJoin(
-        ministryParticipation,
-        eq(ministryParticipation.id, shiftRequirement.participationId),
-      )
-      .innerJoin(ministry, eq(ministry.id, ministryParticipation.ministryId))
-      .where(
-        and(
-          eq(shiftRequirement.sectorId, sectorId),
-          withChurchIsolation({ table: shiftRequirement, churchId }),
-          // An ongoing Event still blocks: only its end makes it past.
-          gt(event.end, toDate({ instant: now })),
-        ),
-      )
-      .orderBy(
-        asc(event.start),
-        asc(eventTimeBlock.startTime),
-        asc(eventTimeBlock.id),
-      );
-    const usualSetupRows = await client
-      .select({
-        ministryId: ministry.id,
-        ministryName: ministry.name,
-        templateTimeBlockId: usualSetup.sourceTemplateTimeBlockId,
-      })
-      .from(usualSetup)
-      .innerJoin(ministry, eq(ministry.id, usualSetup.ministryId))
-      .where(
-        and(
-          withChurchIsolation({ table: usualSetup, churchId }),
-          sql`${usualSetup.headcounts} @> ${JSON.stringify([{ sectorId }])}::jsonb`,
-        ),
-      )
-      .orderBy(asc(usualSetup.sourceTemplateTimeBlockId), asc(usualSetup.id));
-    return [
-      ...requirementRows.map(
-        ({ eventStart: _start, blockStart: _block, ...location }) => ({
-          kind: 'requirement' as const,
-          ...location,
-        }),
-      ),
-      ...usualSetupRows.map((location) => ({
-        kind: 'usual_setup' as const,
-        ...location,
-      })),
-    ];
   }
 
   async markArchived({

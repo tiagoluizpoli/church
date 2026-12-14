@@ -95,6 +95,7 @@ import type {
   VolunteerTransferRepository,
   WebShell,
 } from '../../domain/contracts/infrastructure';
+import type { ArchiveBlockerAnswer } from '../../domain/contracts/infrastructure/archive-blocker-answer';
 
 export interface CompositionRootDependencies {
   config: AppConfig;
@@ -127,6 +128,8 @@ export interface CompositionRootDependencies {
   shiftRepository: ShiftRepository;
   roleRepository: RoleRepository;
   sectorRepository: SectorRepository;
+  /** The Modules answering Core's archive blockers extension point, in order. */
+  archiveBlockerAnswers: ArchiveBlockerAnswer[];
   scheduleExportRepository: ScheduleExportRepository;
   eventGroupRepository: EventGroupRepository;
   eventTimeBlockRepository: EventTimeBlockRepository;

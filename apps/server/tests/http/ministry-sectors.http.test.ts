@@ -29,6 +29,7 @@ import { DbSectorManager } from '@/application/db-sector-manager';
 import { ChurchId, MinistryId, SectorId } from '@/domain/branded-ids';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleSchedulingArchiveBlockers } from '@/infrastructure/repositories/drizzle-scheduling-archive-blockers';
 import { DrizzleSectorRepository } from '@/infrastructure/repositories/drizzle-sector.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { DrizzleUsualSetupRepository } from '@/infrastructure/repositories/drizzle-usual-setup.repository';
@@ -118,6 +119,7 @@ beforeAll(async () => {
       sectorRepository: new DrizzleSectorRepository({ db }),
       ministryRepository: ministryRepo,
       unitOfWork: new DrizzleUnitOfWork({ db }),
+      archiveBlockerAnswers: [new DrizzleSchedulingArchiveBlockers({ db })],
     }),
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard,
@@ -858,8 +860,8 @@ describe('archive racing a UsualSetup write', () => {
     const block = await seedUsualSetup(fixture.stageId);
     signIn('admin');
     const guard = gate(
-      DrizzleSectorRepository.prototype,
-      'listArchiveBlockers',
+      DrizzleSchedulingArchiveBlockers.prototype,
+      'listSectorArchiveBlockers',
     );
 
     const archived = archive(fixture.worshipId, fixture.babiesId);
@@ -893,6 +895,7 @@ describe('DbSectorManager on an archived Ministry', () => {
       sectorRepository: new DrizzleSectorRepository({ db }),
       ministryRepository: new DrizzleMinistryRepository({ db }),
       unitOfWork: new DrizzleUnitOfWork({ db }),
+      archiveBlockerAnswers: [new DrizzleSchedulingArchiveBlockers({ db })],
     });
     const scope = {
       churchId: ChurchId.from(CHURCH_A),

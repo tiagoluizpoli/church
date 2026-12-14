@@ -27,10 +27,12 @@ import { AuthorityGuard } from '@/api/auth/authority-guard';
 import { MinistryRoleController } from '@/api/controllers/ministry-role-controller';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbMinistryRoleManager } from '@/application/db-ministry-role-manager';
+import type { ArchiveBlockerAnswer } from '@/domain/contracts/infrastructure/archive-blocker-answer';
 import type { RoleRepository } from '@/domain/contracts/infrastructure/role.repository';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
+import { DrizzleSchedulingArchiveBlockers } from '@/infrastructure/repositories/drizzle-scheduling-archive-blockers';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
@@ -94,6 +96,7 @@ beforeAll(async () => {
       ministryRepository: ministryRepo,
       roleRepository,
       unitOfWork: new DrizzleUnitOfWork({ db }),
+      archiveBlockerAnswers: [new DrizzleSchedulingArchiveBlockers({ db })],
     }),
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: new AuthorityGuard({
@@ -955,16 +958,18 @@ describe('archive racing fresh use', () => {
     const paused = gate();
     const archiveLocked = gate();
     // The archive pauses holding its Role lock, before reading blockers.
-    const pausingRepository: RoleRepository = Object.create(roleRepository);
-    pausingRepository.listArchiveBlockers = async (input) => {
+    const schedulingAnswer = new DrizzleSchedulingArchiveBlockers({ db });
+    const pausingAnswer: ArchiveBlockerAnswer = Object.create(schedulingAnswer);
+    pausingAnswer.listRoleArchiveBlockers = async (input) => {
       archiveLocked.open();
       await paused.wait;
-      return roleRepository.listArchiveBlockers(input);
+      return schedulingAnswer.listRoleArchiveBlockers(input);
     };
     const archiving = new DbMinistryRoleManager({
       ministryRepository: new DrizzleMinistryRepository({ db }),
-      roleRepository: pausingRepository,
+      roleRepository,
       unitOfWork: new DrizzleUnitOfWork({ db }),
+      archiveBlockerAnswers: [pausingAnswer],
     }).archive({
       churchId: CHURCH_A as never,
       ministryId: fixture.worshipId as never,

@@ -1,5 +1,6 @@
 import type { ChurchId, MinistryId, SectorId } from '../../branded-ids';
 import type { Sector } from '../../entities/sector';
+import type { ArchiveBlockerAnswer } from '@/domain/contracts/infrastructure/archive-blocker-answer';
 import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
 import type { SectorRepository } from '@/domain/contracts/infrastructure/sector.repository';
 import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
@@ -48,6 +49,8 @@ export interface DbSectorManagerDependencies {
   ministryRepository: MinistryRepository;
   sectorRepository: SectorRepository;
   unitOfWork: UnitOfWork;
+  /** The Modules answering the archive blockers extension point, in order. */
+  archiveBlockerAnswers: ArchiveBlockerAnswer[];
 }
 
 export interface LockActiveMinistryInput {

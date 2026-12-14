@@ -26,6 +26,7 @@ import {
   DrizzleRedemptionRepository,
   DrizzleRoleRepository,
   DrizzleScheduleExportRepository,
+  DrizzleSchedulingArchiveBlockers,
   DrizzleSectorRepository,
   DrizzleSecurityLogRepository,
   DrizzleSetupProgressRepository,
@@ -123,6 +124,9 @@ export function buildRepositories({
     overrides.roleRepository ?? new DrizzleRoleRepository({ db: database });
   const sectorRepository =
     overrides.sectorRepository ?? new DrizzleSectorRepository({ db: database });
+  const archiveBlockerAnswers = overrides.archiveBlockerAnswers ?? [
+    new DrizzleSchedulingArchiveBlockers({ db: database }),
+  ];
   const scheduleExportRepository =
     overrides.scheduleExportRepository ??
     new DrizzleScheduleExportRepository({ db: database });
@@ -185,6 +189,7 @@ export function buildRepositories({
     outboxRepository,
     roleRepository,
     sectorRepository,
+    archiveBlockerAnswers,
     scheduleExportRepository,
     eventGroupRepository,
     eventTimeBlockRepository,

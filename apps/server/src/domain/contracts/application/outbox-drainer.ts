@@ -1,20 +1,11 @@
 import type { AppConfig } from '@church/app-config';
+import type { EmailTransport } from '@lunalabs/email';
 import type { Instant } from '@lunalabs/time';
-import type { ChurchId } from '../../branded-ids';
-import type { NotificationRequest } from '../../notification-kinds';
 import type { ChurchRecipient } from './church-notifications';
 import type { ChurchNotifier } from './church-notifier';
-import type { ISchedulingNotificationFacts } from './scheduling-notification-facts';
-import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
-import type {
-  EmailLocale,
-  EmailPayload,
-  EmailSender,
-} from '@/domain/contracts/infrastructure/email-sender';
+import type { INotificationKindRegistry } from './notification-kind-registry';
+import type { PreparedEmail } from '@/domain/contracts/infrastructure/email-sender';
 import type { ErrorReporter } from '@/domain/contracts/infrastructure/error-reporter';
-import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
-import type { MinistryInvitationRepository } from '@/domain/contracts/infrastructure/ministry-invitation.repository';
-import type { MinistryMembershipRepository } from '@/domain/contracts/infrastructure/ministry-membership.repository';
 import type {
   ChainedInvitationOutboxMessage,
   ChurchBootstrapOutboxMessage,
@@ -23,10 +14,8 @@ import type {
   OutboxMessage,
   OutboxRepository,
 } from '@/domain/contracts/infrastructure/outbox.repository';
-import type { RoleRepository } from '@/domain/contracts/infrastructure/role.repository';
 import type { Tracing } from '@/domain/contracts/infrastructure/tracing';
 import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
-import type { VolunteerTransferRepository } from '@/domain/contracts/infrastructure/volunteer-transfer.repository';
 
 export interface DrainOnceInput {
   limit: number;
@@ -43,36 +32,25 @@ export interface IOutboxDrainer {
   drainOnce(input: DrainOnceInput): Promise<DrainOnceResult>;
 }
 
-export interface MinistryInvitationSubject {
-  ministryInvitationId: string;
-}
+/** The kinds the drainer looks up; it knows none of them itself. */
+export type OutboxKindRegistry = INotificationKindRegistry<
+  ChurchRecipient,
+  OutboxMessage
+>;
 
 export interface DbOutboxDrainerDependencies {
   config: AppConfig;
   outboxRepository: OutboxRepository;
-  invitationRepository: MinistryInvitationRepository;
-  churchRepository: ChurchRepository;
-  ministryRepository: MinistryRepository;
-  roleRepository: RoleRepository;
-  /** Reads an added membership's level and Roles at delivery. */
-  membershipRepository: MinistryMembershipRepository;
-  volunteerTransferRepository: VolunteerTransferRepository;
-  emailSender: EmailSender;
+  kinds: OutboxKindRegistry;
+  emailTransport: EmailTransport<PreparedEmail>;
   notifier: ChurchNotifier;
-  schedulingFacts: ISchedulingNotificationFacts;
   unitOfWork: UnitOfWork;
-  /** Base URL of the web app, for deep links in emails. */
-  webBaseUrl: string;
   errorReporter: ErrorReporter;
   tracing: Tracing;
 }
 
 export interface ReportFailureInput {
   message: OutboxMessage;
-}
-
-export interface LocaleForInput {
-  email: string;
 }
 
 export interface PruneSentInput {
@@ -83,51 +61,8 @@ export interface ProcessOneInput {
   message: OutboxMessage;
 }
 
-export interface ProcessInvitationMessageInput {
-  message: ChainedInvitationOutboxMessage;
-}
-
-export interface ProcessChurchOfferMessageInput {
-  message: ChurchBootstrapOutboxMessage;
-}
-
-export interface LoadPendingInvitationFactsInput {
-  churchId: ChurchId;
-  ministryInvitationId: string;
-  churchLocality?: string;
-}
-
-export interface LoadDeliveryFactsInput {
-  churchId: ChurchId;
-  to: ChurchRecipient;
-  request: NotificationRequest;
-}
-
-export interface LoadMinistryAddedFactsInput {
-  churchId: ChurchId;
-  data: Extract<NotificationRequest, { kind: 'ministry_added' }>['data'];
-}
-
-export interface LoadMinistryRemovedFactsInput {
-  churchId: ChurchId;
-  data: Extract<NotificationRequest, { kind: 'ministry_removed' }>['data'];
-}
-
-export interface LoadMinistryLeaderLevelChangedFactsInput {
-  churchId: ChurchId;
-  data: Extract<
-    NotificationRequest,
-    { kind: 'ministry_leader_level_changed' }
-  >['data'];
-}
-
-export interface LoadTransferDigestFactsInput {
-  churchId: ChurchId;
-  to: ChurchRecipient;
-  request: Extract<
-    NotificationRequest,
-    { kind: 'transfer_ministry_digest' | 'transfer_leaderless_ministry' }
-  >;
+export interface ProcessEmailMessageInput {
+  message: ChainedInvitationOutboxMessage | ChurchBootstrapOutboxMessage;
 }
 
 export interface ProcessNotificationMessageInput {
@@ -136,8 +71,7 @@ export interface ProcessNotificationMessageInput {
 
 export interface PrepareAndDeliverInput {
   message: OutboxMessage;
-  payload: EmailPayload;
-  locale: EmailLocale;
+  email: PreparedEmail;
 }
 
 export interface DeliverEmailInput {

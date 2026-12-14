@@ -1,17 +1,14 @@
 import type { AppConfig } from '@church/app-config';
 import type {
   NotificationDeliveryData,
-  NotificationDeliveryDataByKind,
   NotificationRequestKind,
-  TransferDigestDeliveryFacts,
 } from '../../notification-kinds';
 import type { ChurchRecipient } from './church-notifications';
-import type {
-  EmailRecipientAddress,
-  IEmailNotificationSink,
-} from './email-notification-sink';
+import type { IEmailNotificationSink } from './email-notification-sink';
 import type { IInboxNotificationSink } from './inbox-notification-sink';
+import type { NotificationKindHandler } from './notification-kind-registry';
 import type { INotifier, NotificationTemplate } from './notifier';
+import type { OutboxKindRegistry } from './outbox-drainer';
 import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
 import type { EmailSender } from '@/domain/contracts/infrastructure/email-sender';
 import type { NotificationRepository } from '@/domain/contracts/infrastructure/notification.repository';
@@ -25,19 +22,18 @@ export type ChurchNotifier = INotifier<
   NotificationDeliveryData
 >;
 
-/** Each kind's template sees that kind's own delivery facts. */
-export type TemplatesByKind<TAddress, TContent> = {
-  [K in NotificationRequestKind]?: NotificationTemplate<
-    NotificationDeliveryDataByKind[K],
-    TAddress,
-    TContent
-  >;
-};
+export interface SinkTemplateRenderInput {
+  handler: NotificationKindHandler<ChurchRecipient>;
+}
 
-export interface TransferDigestEmailInput {
-  kind: 'transfer.ministry-digest' | 'transfer.leaderless-ministry';
-  data: TransferDigestDeliveryFacts;
-  address: EmailRecipientAddress;
+export interface SinkTemplatesInput<TAddress, TContent> {
+  kinds: OutboxKindRegistry;
+  /** The handler's template on this channel; `undefined` when the kind skips it. */
+  render: (
+    input: SinkTemplateRenderInput,
+  ) =>
+    | NotificationTemplate<NotificationDeliveryData, TAddress, TContent>
+    | undefined;
 }
 
 export interface BuildChurchNotifierInput {
@@ -47,6 +43,7 @@ export interface BuildChurchNotifierInput {
   outboxRepository: OutboxRepository;
   emailSender: EmailSender;
   unitOfWork: UnitOfWork;
+  kinds: OutboxKindRegistry;
 }
 
 export interface RegisterChurchSinksInput {
@@ -54,4 +51,5 @@ export interface RegisterChurchSinksInput {
   churchRepository: ChurchRepository;
   emailSink: IEmailNotificationSink;
   inboxSink: IInboxNotificationSink;
+  kinds: OutboxKindRegistry;
 }

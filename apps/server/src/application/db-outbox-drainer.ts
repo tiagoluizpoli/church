@@ -1,16 +1,13 @@
 import type { AppConfig } from '@church/app-config';
-import { NotFoundError } from '@lunalabs/building-blocks';
-import { EmailSendError } from '@lunalabs/email';
+import { EmailSendError, type EmailTransport } from '@lunalabs/email';
 import {
   addMilliseconds,
-  fromDate,
   type Instant,
   millisecondsBetween,
   now,
   nowAsDate,
   toDate,
 } from '@lunalabs/time';
-import { MinistryId, UserId } from '../domain/branded-ids';
 import type { ChurchNotifier } from '../domain/contracts/application/church-notifier';
 import type {
   DbOutboxDrainerDependencies,
@@ -20,18 +17,10 @@ import type {
   EmailIdempotencyKeyForInput,
   FailTerminallyInput,
   IOutboxDrainer,
-  LoadDeliveryFactsInput,
-  LoadMinistryAddedFactsInput,
-  LoadMinistryLeaderLevelChangedFactsInput,
-  LoadMinistryRemovedFactsInput,
-  LoadPendingInvitationFactsInput,
-  LoadTransferDigestFactsInput,
-  LocaleForInput,
   MarkSentInput,
-  MinistryInvitationSubject,
+  OutboxKindRegistry,
   PrepareAndDeliverInput,
-  ProcessChurchOfferMessageInput,
-  ProcessInvitationMessageInput,
+  ProcessEmailMessageInput,
   ProcessNotificationMessageInput,
   ProcessOneInput,
   PruneSentInput,
@@ -39,45 +28,19 @@ import type {
   RetryOrFailInput,
   SkipDeliveryInput,
 } from '../domain/contracts/application/outbox-drainer';
-import type { ISchedulingNotificationFacts } from '../domain/contracts/application/scheduling-notification-facts';
-import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
-import type {
-  ChainedInvitationEmail,
-  ChurchBootstrapInvitationEmail,
-  EmailLocale,
-  EmailSender,
-} from '../domain/contracts/infrastructure/email-sender';
+import type { PreparedEmail } from '../domain/contracts/infrastructure/email-sender';
 import type { ErrorReporter } from '../domain/contracts/infrastructure/error-reporter';
-import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
-import type { MinistryInvitationRepository } from '../domain/contracts/infrastructure/ministry-invitation.repository';
-import type { MinistryMembershipRepository } from '../domain/contracts/infrastructure/ministry-membership.repository';
 import type {
   ChannelOutcomes,
   OutboxRepository,
 } from '../domain/contracts/infrastructure/outbox.repository';
-import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
 import type { Tracing } from '../domain/contracts/infrastructure/tracing';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
-import type { VolunteerTransferRepository } from '../domain/contracts/infrastructure/volunteer-transfer.repository';
-import {
-  type MinistryAddedDeliveryFacts,
-  type MinistryInvitationDeliveryFacts,
-  type MinistryLeaderLevelChangedDeliveryFacts,
-  type MinistryRemovedDeliveryFacts,
-  type NotificationDeliveryData,
-  type NotificationRequest,
-  notificationDeliveryFactsSchemas,
-  notificationRequestDataSchemas,
-  type ResolvedDeliveryFacts,
-  type TransferDigestDeliveryFacts,
-} from '../domain/notification-kinds';
-import { redemptionPathFor } from '../domain/services/invitations/ministry-invitation-redemption-path';
+import type { NotificationDeliveryData } from '../domain/notification-kinds';
 import {
   hasExhaustedRetries,
   nextRetryAt,
 } from '../domain/services/notifications/outbox-retry-policy';
-import { recipientLocale } from '../domain/services/notifications/recipient-locale';
-import { webLink } from '../domain/services/notifications/web-link';
 import { CHURCH_SINK_NAMES } from './church-notifier';
 import { emailRoutingFor } from './email-routing';
 
@@ -91,57 +54,34 @@ class OutboxDeliveryFailedError extends Error {
 
 export class DbOutboxDrainer implements IOutboxDrainer {
   private readonly outboxRepository: OutboxRepository;
-  private readonly invitationRepository: MinistryInvitationRepository;
-  private readonly churchRepository: ChurchRepository;
-  private readonly ministryRepository: MinistryRepository;
-  private readonly roleRepository: RoleRepository;
-  private readonly membershipRepository: MinistryMembershipRepository;
-  private readonly volunteerTransferRepository: VolunteerTransferRepository;
-  private readonly emailSender: EmailSender;
+  private readonly kinds: OutboxKindRegistry;
+  private readonly emailTransport: EmailTransport<PreparedEmail>;
   private readonly notifier: ChurchNotifier;
-  private readonly schedulingFacts: ISchedulingNotificationFacts;
   private readonly unitOfWork: UnitOfWork;
   private readonly errorReporter: ErrorReporter;
   private readonly tracing: Tracing;
   private readonly outboxPolicy: AppConfig['outbox'];
   private readonly emailIdempotencyRetentionMs: number;
-  private readonly webBaseUrl: string;
-  private readonly defaultLocale: AppConfig['defaultLocale'];
   private lastPrunedAt: Instant | undefined;
 
   constructor({
     outboxRepository,
-    invitationRepository,
-    churchRepository,
-    ministryRepository,
-    roleRepository,
-    membershipRepository,
-    volunteerTransferRepository,
-    emailSender,
+    kinds,
+    emailTransport,
     notifier,
-    schedulingFacts,
     unitOfWork,
     config,
-    webBaseUrl,
     errorReporter,
     tracing,
   }: DbOutboxDrainerDependencies) {
     this.errorReporter = errorReporter;
     this.tracing = tracing;
     this.outboxRepository = outboxRepository;
-    this.invitationRepository = invitationRepository;
-    this.churchRepository = churchRepository;
-    this.ministryRepository = ministryRepository;
-    this.roleRepository = roleRepository;
-    this.membershipRepository = membershipRepository;
-    this.volunteerTransferRepository = volunteerTransferRepository;
-    this.emailSender = emailSender;
+    this.kinds = kinds;
+    this.emailTransport = emailTransport;
     this.notifier = notifier;
-    this.schedulingFacts = schedulingFacts;
     this.unitOfWork = unitOfWork;
-    this.webBaseUrl = webBaseUrl;
-    const { outbox, defaultLocale } = config;
-    this.defaultLocale = defaultLocale;
+    const { outbox } = config;
     this.outboxPolicy = outbox;
     this.emailIdempotencyRetentionMs = outbox.emailIdempotencyRetentionMs;
   }
@@ -237,420 +177,41 @@ export class DbOutboxDrainer implements IOutboxDrainer {
   private async processOne({
     message,
   }: ProcessOneInput): Promise<'sent' | 'failed'> {
-    switch (message.kind) {
-      case 'invitation.chained':
-        return this.processInvitationMessage({ message });
-      case 'notification':
-        return this.processNotificationMessage({ message });
-      case 'invitation.church-bootstrap':
-        return this.processChurchOfferMessage({ message });
+    if (message.kind === 'notification') {
+      return this.processNotificationMessage({ message });
     }
+    return this.processEmailMessage({ message });
   }
 
   /**
-   * T1 for an admin Church offer. Only the admin invite enqueues this kind;
-   * first-admin provisioning never does, so it stays print-only. An upgraded
-   * pair names its pending Ministry halves in the same email.
+   * A direct email message (an invitation): its handler reads the subject
+   * before every attempt and fixes the email before the first one.
    */
-  private async processChurchOfferMessage({
+  private async processEmailMessage({
     message,
-  }: ProcessChurchOfferMessageInput): Promise<'sent' | 'failed'> {
-    const { churchId } = message;
-    const { churchInvitationId } = message.payload;
-    const offer = await this.invitationRepository.findPendingChurchOffer({
-      churchId,
-      churchInvitationId,
-    });
-    if (!offer) {
+  }: ProcessEmailMessageInput): Promise<'sent' | 'failed'> {
+    const handler = this.kinds.emailMessageKind({ kind: message.kind });
+    if (!handler) {
       await this.failTerminally({
         message,
-        reason: 'Invitation is no longer pending',
+        reason: `Unregistered outbox message kind "${message.kind}"`,
       });
+      return 'failed';
+    }
+    const subject = await handler.load({ message });
+    if (subject.status === 'refused') {
+      await this.failTerminally({ message, reason: subject.reason });
       return 'failed';
     }
     if (message.emailDelivery) {
       return this.deliverEmail({ message, delivery: message.emailDelivery });
     }
-
-    const [church, ...halves] = await Promise.all([
-      this.churchRepository.getById({ id: churchId }),
-      ...offer.pendingMinistryInvitationIds.map((ministryInvitationId) =>
-        this.loadPendingInvitationFacts({ churchId, ministryInvitationId }),
-      ),
-    ]);
-    // A half that closed meanwhile, or lacks its frozen inviter name, is left
-    // out; the offer itself being pending is what makes this T1 worth sending.
-    const ministryOffers = halves.filter((half) => half !== null);
-    if (ministryOffers.length !== halves.length) {
-      console.warn(
-        `[Outbox] church offer ${churchInvitationId} T1 omits ${halves.length - ministryOffers.length} unavailable Ministry half(s)`,
-      );
-    }
-
-    const payload: ChurchBootstrapInvitationEmail = {
-      kind: message.kind,
-      to: offer.email,
-      churchName: church.name,
-      churchLogoUrl: message.payload.churchLogoUrl,
-      churchAccent: message.payload.churchAccent,
-      churchLocality: message.payload.churchLocality,
-      expiresAt: fromDate({ date: offer.expiresAt }),
-      churchTimezone: church.timezone,
-      redemptionUrl: webLink({
-        baseUrl: this.webBaseUrl,
-        path: `/invitations/church/${churchInvitationId}`,
-      }),
-      ministryOffers: ministryOffers.map(
-        ({ ministryName, ministryAccessLevel, roleNames, inviterName }) => ({
-          ministryName,
-          ministryAccessLevel,
-          roleNames,
-          inviterName,
-        }),
-      ),
-    };
-    return this.prepareAndDeliver({
-      message,
-      payload,
-      locale: this.localeFor({ email: offer.email }),
-    });
-  }
-
-  private async processInvitationMessage({
-    message,
-  }: ProcessInvitationMessageInput): Promise<'sent' | 'failed'> {
-    const invitation = await this.invitationRepository.findById({
-      churchId: message.churchId,
-      ministryInvitationId: message.payload.ministryInvitationId,
-    });
-
-    if (!invitation || invitation.status !== 'pending') {
-      await this.failTerminally({
-        message,
-        reason: 'Invitation is no longer pending',
-      });
+    const prepared = await subject.prepare();
+    if (prepared.status === 'refused') {
+      await this.failTerminally({ message, reason: prepared.reason });
       return 'failed';
     }
-    if (message.emailDelivery) {
-      return this.deliverEmail({ message, delivery: message.emailDelivery });
-    }
-
-    const [church, ministry, email, inviterName] = await Promise.all([
-      this.churchRepository.getById({ id: message.churchId }),
-      this.ministryRepository.getById({
-        churchId: message.churchId,
-        id: invitation.ministryId,
-      }),
-      this.invitationRepository.resolveRecipientEmail({
-        ministryInvitation: invitation,
-      }),
-      this.churchRepository.findUserName({ userId: invitation.inviterId }),
-    ]);
-    const roles = await Promise.all(
-      invitation.roleIds.map((roleId) =>
-        this.roleRepository.getById({ churchId: message.churchId, id: roleId }),
-      ),
-    );
-
-    if (inviterName === null) {
-      // T1 names who invited; without it there is nothing correct to send.
-      await this.failTerminally({
-        message,
-        reason: 'Invitation inviter could not be resolved',
-      });
-      return 'failed';
-    }
-
-    const payload: ChainedInvitationEmail = {
-      kind: message.kind,
-      to: email,
-      churchName: church.name,
-      churchLogoUrl: message.payload.churchLogoUrl,
-      churchAccent: message.payload.churchAccent,
-      churchLocality: message.payload.churchLocality,
-      ministryName: ministry.name,
-      ministryAccessLevel: invitation.ministryAccessLevel,
-      roleNames: roles.map((role) => role.name),
-      inviterName,
-      expiresAt: invitation.expiresAt,
-      churchTimezone: church.timezone,
-      redemptionUrl: webLink({
-        baseUrl: this.webBaseUrl,
-        path: redemptionPathFor(invitation),
-      }),
-    };
-
-    return this.prepareAndDeliver({
-      message,
-      payload,
-      locale: this.localeFor({ email }),
-    });
-  }
-
-  private localeFor({ email }: LocaleForInput): EmailLocale {
-    return recipientLocale({
-      recipient: { email },
-      defaultLocale: this.defaultLocale,
-    });
-  }
-
-  /** The invitation's display facts, read now; `null` once it is no longer
-   * pending or its inviter has no name. */
-  private async loadPendingInvitationFacts({
-    churchId,
-    ministryInvitationId,
-    churchLocality,
-  }: LoadPendingInvitationFactsInput): Promise<ResolvedDeliveryFacts<MinistryInvitationDeliveryFacts> | null> {
-    const invitation = await this.invitationRepository.findById({
-      churchId,
-      ministryInvitationId,
-    });
-    if (!invitation || invitation.status !== 'pending') return null;
-    const [church, ministry, roles, inviterName] = await Promise.all([
-      this.churchRepository.getById({ id: churchId }),
-      this.ministryRepository.getById({ churchId, id: invitation.ministryId }),
-      Promise.all(
-        invitation.roleIds.map((roleId) =>
-          this.roleRepository.getById({ churchId, id: roleId }),
-        ),
-      ),
-      this.churchRepository.findUserName({ userId: invitation.inviterId }),
-    ]);
-    // N1 names who invited, as T1 does; without a name there is nothing correct to send.
-    if (inviterName === null) return null;
-    return {
-      ministryInvitationId: invitation.id,
-      ministryId: invitation.ministryId,
-      ministryName: ministry.name,
-      churchName: church.name,
-      churchLocality,
-      churchTimezone: church.timezone,
-      inviterName,
-      ministryAccessLevel: invitation.ministryAccessLevel,
-      roleNames: roles.map((role) => role.name),
-      expiresAt: invitation.expiresAt,
-      redemptionUrl: webLink({
-        baseUrl: this.webBaseUrl,
-        path: redemptionPathFor(invitation),
-      }),
-    };
-  }
-
-  /** The kind's display facts, read now; `null` when the kind's subject is gone. */
-  private async loadDeliveryFacts({
-    churchId,
-    to,
-    request,
-  }: LoadDeliveryFactsInput): Promise<ResolvedDeliveryFacts<NotificationDeliveryData> | null> {
-    switch (request.kind) {
-      case 'ministry_invitation':
-        return this.loadPendingInvitationFacts({
-          churchId,
-          ministryInvitationId: request.data.ministryInvitationId,
-          churchLocality: request.data.churchLocality,
-        });
-      case 'availability_opened':
-      case 'availability_reminder':
-        return this.schedulingFacts.availability({
-          churchId,
-          userId: to.userId,
-          data: request.data,
-        });
-      case 'cycle_ready_to_prepare':
-        return this.schedulingFacts.cycleReadyToPrepare({
-          churchId,
-          data: request.data,
-        });
-      case 'schedule_published':
-      case 'schedule_updated':
-      case 'event_cancelled':
-      case 'swap_request_covered':
-        return {
-          ...request.data,
-          actionUrl: webLink({
-            baseUrl: this.webBaseUrl,
-            path: '/app/my-schedule',
-          }),
-        };
-      case 'swap_request':
-        return {
-          ...request.data,
-          actionUrl: webLink({
-            baseUrl: this.webBaseUrl,
-            path: `/app/schedules/${request.data.ministryId}/${request.data.cycleId}/assign?swapRequest=${request.data.swapRequestId}`,
-          }),
-        };
-      case 'event_changed': {
-        const { cycleId, ministries } = request.data;
-        const [only, ...others] = ministries;
-        const path =
-          only && others.length === 0
-            ? `/app/schedules/${only.id}/${cycleId}`
-            : `/app/schedules?cycleId=${cycleId}&ministryIds=${ministries.map(({ id }) => id).join(',')}`;
-        return {
-          ...request.data,
-          actionUrl: webLink({ baseUrl: this.webBaseUrl, path }),
-        };
-      }
-      case 'swap_request_answered':
-      case 'swap_request_placed':
-        return {
-          ...request.data,
-          actionUrl: webLink({
-            baseUrl: this.webBaseUrl,
-            path: `/app/my-schedule/${request.data.assignmentId}`,
-          }),
-        };
-      case 'transfer_ministry_digest':
-      case 'transfer_leaderless_ministry':
-        return this.loadTransferDigestFacts({ churchId, to, request });
-      case 'ministry_added':
-        return this.loadMinistryAddedFacts({ churchId, data: request.data });
-      case 'ministry_removed':
-        return this.loadMinistryRemovedFacts({ churchId, data: request.data });
-      case 'ministry_leader_level_changed':
-        return this.loadMinistryLeaderLevelChangedFacts({
-          churchId,
-          data: request.data,
-        });
-    }
-  }
-
-  /** The Ministry named now; `null` when it is gone. */
-  private async loadMinistryLeaderLevelChangedFacts({
-    churchId,
-    data,
-  }: LoadMinistryLeaderLevelChangedFactsInput): Promise<ResolvedDeliveryFacts<MinistryLeaderLevelChangedDeliveryFacts> | null> {
-    try {
-      const [church, ministry] = await Promise.all([
-        this.churchRepository.getById({ id: churchId }),
-        this.ministryRepository.getById({
-          churchId,
-          id: MinistryId.from(data.ministryId),
-        }),
-      ]);
-      return {
-        membershipId: data.membershipId,
-        ministryId: ministry.id,
-        ministryName: ministry.name,
-        ministryAccessLevel: data.ministryAccessLevel,
-        churchName: church.name,
-        actionUrl: webLink({ baseUrl: this.webBaseUrl, path: '/app' }),
-      };
-    } catch (error) {
-      if (error instanceof NotFoundError) return null;
-      throw error;
-    }
-  }
-
-  /**
-   * The Ministry, the adder and the membership's level and Roles, read now;
-   * `null` when any is gone, so nothing is ever invented.
-   */
-  private async loadMinistryAddedFacts({
-    churchId,
-    data,
-  }: LoadMinistryAddedFactsInput): Promise<ResolvedDeliveryFacts<MinistryAddedDeliveryFacts> | null> {
-    try {
-      const [church, ministry, actorName, standing] = await Promise.all([
-        this.churchRepository.getById({ id: churchId }),
-        this.ministryRepository.getById({
-          churchId,
-          id: MinistryId.from(data.ministryId),
-        }),
-        this.churchRepository.findUserName({
-          userId: UserId.from(data.actorId),
-        }),
-        this.membershipRepository.findStanding({
-          churchId,
-          membershipId: data.membershipId,
-        }),
-      ]);
-      if (actorName === null || !standing) return null;
-      return {
-        membershipId: data.membershipId,
-        ministryId: ministry.id,
-        ministryName: ministry.name,
-        actorName,
-        ministryAccessLevel: standing.ministryAccessLevel,
-        roleNames: standing.roleNames,
-        // Resolved when the add committed; each is left out when empty.
-        ...(data.openChecks && { openChecks: data.openChecks }),
-        ...(data.publishedSchedules && {
-          publishedSchedules: data.publishedSchedules,
-        }),
-        churchName: church.name,
-        actionUrl: webLink({ baseUrl: this.webBaseUrl, path: '/app' }),
-      };
-    } catch (error) {
-      if (error instanceof NotFoundError) return null;
-      throw error;
-    }
-  }
-
-  /** The Ministry and remover named now; `null` when either is gone. */
-  private async loadMinistryRemovedFacts({
-    churchId,
-    data,
-  }: LoadMinistryRemovedFactsInput): Promise<ResolvedDeliveryFacts<MinistryRemovedDeliveryFacts> | null> {
-    try {
-      const [church, ministry, actorName] = await Promise.all([
-        this.churchRepository.getById({ id: churchId }),
-        this.ministryRepository.getById({
-          churchId,
-          id: MinistryId.from(data.ministryId),
-        }),
-        this.churchRepository.findUserName({
-          userId: UserId.from(data.actorId),
-        }),
-      ]);
-      if (actorName === null) return null;
-      return {
-        membershipId: data.membershipId,
-        ministryId: ministry.id,
-        ministryName: ministry.name,
-        actorName,
-        ...(data.message ? { message: data.message } : {}),
-        churchName: church.name,
-        actionUrl: webLink({ baseUrl: this.webBaseUrl, path: '/app' }),
-      };
-    } catch (error) {
-      if (error instanceof NotFoundError) return null;
-      throw error;
-    }
-  }
-
-  /** Transfer facts are historical: the retired profile and the audit rows
-   * never change, so they always resolve. */
-  private async loadTransferDigestFacts({
-    churchId,
-    to,
-    request,
-  }: LoadTransferDigestFactsInput): Promise<
-    ResolvedDeliveryFacts<TransferDigestDeliveryFacts>
-  > {
-    const details = await this.volunteerTransferRepository.getDigestDetails({
-      churchId,
-      ministryId: request.data.ministryId,
-      volunteerId: request.data.volunteerId,
-      correlationId: request.data.transferCorrelationId,
-      recipientUserId: to.userId,
-    });
-    return {
-      churchName: details.churchName,
-      churchTimezone: details.churchTimezone,
-      recipientFirstName: firstNameOf(details.recipientName),
-      ministryName: details.ministryName,
-      volunteerName: details.volunteerName,
-      withdrawnAssignments: details.withdrawnAssignments.map(
-        ({ startsAt, endsAt, ...names }) => ({
-          ...names,
-          startsAt: fromDate({ date: startsAt }),
-          endsAt: fromDate({ date: endsAt }),
-        }),
-      ),
-      actionUrl: webLink({ baseUrl: this.webBaseUrl, path: '/app/schedules' }),
-    };
+    return this.prepareAndDeliver({ message, email: prepared.email });
   }
 
   /**
@@ -663,8 +224,16 @@ export class DbOutboxDrainer implements IOutboxDrainer {
     message,
   }: ProcessNotificationMessageInput): Promise<'sent' | 'failed'> {
     const { to, kind, data } = message.payload;
-    const request = notificationRequestDataSchemas[kind]?.safeParse(data);
-    if (!request?.success) {
+    const handler = this.kinds.notificationKind({ kind });
+    if (!handler) {
+      await this.failTerminally({
+        message,
+        reason: `Unregistered notification kind "${kind}"`,
+      });
+      return 'failed';
+    }
+    const request = handler.dataSchema.safeParse(data);
+    if (!request.success) {
       await this.failTerminally({
         message,
         reason: `Invalid data for notification kind "${kind}"`,
@@ -676,7 +245,7 @@ export class DbOutboxDrainer implements IOutboxDrainer {
     if (
       facts &&
       !message.emailDelivery &&
-      !notificationDeliveryFactsSchemas[kind].safeParse(facts).success
+      !handler.factsSchema.safeParse(facts).success
     ) {
       // Frozen before a required fact existed: never render a guess.
       await this.skipDelivery({
@@ -686,28 +255,12 @@ export class DbOutboxDrainer implements IOutboxDrainer {
       return 'sent';
     }
     if (!facts) {
-      const resolved = await this.loadDeliveryFacts({
-        churchId: message.churchId,
-        to,
-        // Parsed by this kind's own schema just above.
-        request: { kind, data: request.data } as NotificationRequest,
-      });
-      if (!resolved) {
-        if (kind === 'ministry_invitation') {
-          const stillPending = await this.invitationRepository.findById({
-            churchId: message.churchId,
-            ministryInvitationId: (request.data as MinistryInvitationSubject)
-              .ministryInvitationId,
-          });
-          await this.failTerminally({
-            message,
-            reason:
-              stillPending?.status === 'pending'
-                ? 'Invitation inviter could not be resolved'
-                : 'Invitation is no longer pending',
-          });
-          return 'failed';
-        }
+      const loaded = await handler.loadFacts({ to, data: request.data });
+      if (loaded.status === 'refused') {
+        await this.failTerminally({ message, reason: loaded.reason });
+        return 'failed';
+      }
+      if (loaded.status === 'gone') {
         // The change is gone before anything was delivered: nothing to render.
         await this.skipDelivery({
           message,
@@ -715,9 +268,8 @@ export class DbOutboxDrainer implements IOutboxDrainer {
         });
         return 'sent';
       }
-      // The identity frozen at queue time, never the Church's current one.
-      const { churchLogoUrl, churchAccent } = request.data;
-      facts = { ...resolved, churchLogoUrl, churchAccent };
+      // Loaded by this kind's own handler, so they are this kind's facts.
+      facts = loaded.facts as NotificationDeliveryData;
       const frozenFacts = facts;
       // Every retry re-renders from these, never from live scheduling objects.
       await this.unitOfWork.run((tx) =>
@@ -828,13 +380,12 @@ export class DbOutboxDrainer implements IOutboxDrainer {
    */
   private async prepareAndDeliver({
     message,
-    payload,
-    locale,
+    email,
   }: PrepareAndDeliverInput): Promise<'sent' | 'failed'> {
     const delivery = await this.unitOfWork.run((tx) =>
       this.outboxRepository.recordEmailPrepared({
         id: message.id,
-        email: this.emailSender.prepare({ payload, locale }),
+        email,
         idempotencyKey: emailIdempotencyKeyFor({ message }),
         firstAttemptAt: now(),
         tx,
@@ -867,7 +418,7 @@ export class DbOutboxDrainer implements IOutboxDrainer {
       return 'failed';
     }
     try {
-      const result = await this.emailSender.deliver({
+      const result = await this.emailTransport.deliver({
         email: delivery.email,
         idempotencyKey: delivery.idempotencyKey,
         routing: emailRoutingFor({
@@ -987,9 +538,4 @@ function emailIdempotencyKeyFor({
   message,
 }: EmailIdempotencyKeyForInput): string {
   return `outbox-message/${message.id}`;
-}
-
-/** The greeting's name: the first word of the User's display name. */
-function firstNameOf(name: string): string {
-  return name.trim().split(/\s+/)[0] ?? name;
 }

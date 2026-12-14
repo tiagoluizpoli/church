@@ -189,18 +189,11 @@ async function drain(locale: EmailLocale = 'en') {
   const emailSender = new CaptureEmailSender({ appName: 'Church' });
   const result = await new DbOutboxDrainer({
     outboxRepository: harness.outboxRepository,
-    invitationRepository: harness.ministryInvitationRepository,
-    churchRepository,
-    ministryRepository: harness.ministryRepository,
-    roleRepository: harness.roleRepository,
-    membershipRepository: harness.membershipRepository,
-    volunteerTransferRepository: harness.volunteerTransferRepository,
-    emailSender,
+    kinds: harness.buildKinds({ emailSender, config }),
+    emailTransport: emailSender,
     notifier: harness.buildNotifier({ emailSender, config }),
-    schedulingFacts: harness.schedulingFacts,
     unitOfWork,
     config,
-    webBaseUrl: 'https://app.test',
     errorReporter: { report: () => undefined },
     tracing: new OtelTracing(),
   }).drainOnce({ limit: 10 });

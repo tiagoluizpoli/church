@@ -14,14 +14,9 @@ import type {
 import type { Assignment } from '../../entities/assignment';
 import type { AvailabilityCheckState } from '../../entities/availability-check';
 import type { EventWithEventTimeBlocks } from '../../entities/event';
-import type {
-  Notification,
-  NotificationOwner,
-} from '../../entities/notification';
 import type { ShiftRequirement } from '../../entities/shift-requirement';
 import type { CheckDayState } from '../../services/scheduling/availability-check-days.types';
 import type { IAuthorityManager } from './authority-manager';
-import type { IInboxPageRewording } from './notification-kind-registry';
 import type { AssignmentRepository } from '@/domain/contracts/infrastructure/assignment.repository';
 import type {
   AvailabilityCheckRepository,
@@ -32,7 +27,6 @@ import type { CycleRepository } from '@/domain/contracts/infrastructure/cycle.re
 import type { EventRepository } from '@/domain/contracts/infrastructure/event.repository';
 import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
 import type { MinistryParticipationRepository } from '@/domain/contracts/infrastructure/ministry-participation.repository';
-import type { NotificationRepository } from '@/domain/contracts/infrastructure/notification.repository';
 import type { RoleRepository } from '@/domain/contracts/infrastructure/role.repository';
 import type { ShiftRepository } from '@/domain/contracts/infrastructure/shift.repository';
 import type { SwapRequestRepository } from '@/domain/contracts/infrastructure/swap-request.repository';
@@ -40,79 +34,6 @@ import type { TransactionContext } from '@/domain/contracts/infrastructure/trans
 import type { UnavailableShiftRepository } from '@/domain/contracts/infrastructure/unavailable-shift.repository';
 import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
 import type { VolunteerRepository } from '@/domain/contracts/infrastructure/volunteer.repository';
-
-export interface DashboardAssignmentItem {
-  assignmentId: string;
-  eventTimeBlockId: string;
-  shiftId: string;
-  participationId: string;
-  roleId: string;
-  roleName: string;
-  sectorName: string;
-  startTime: string;
-  endTime: string;
-  status: 'pending';
-  timingState: 'in_progress' | 'upcoming';
-  /** An open Swap request is waiting on the Ministry leader. */
-  swapRequested: boolean;
-  /** A cover put the caller in as the Replacement. */
-  replacing: boolean;
-}
-
-export interface DashboardMinistryOption {
-  id: string;
-  name: string;
-}
-
-/** An upcoming Shift of the volunteer's, with its Event and Ministry. */
-export interface DashboardUpcomingAssignment extends DashboardAssignmentItem {
-  eventId: string;
-  eventTitle: string;
-  ministryId: string;
-  ministryName: string;
-}
-
-/** A Shift as a month's detail lists it. */
-export interface DashboardMonthShift {
-  assignmentId: string;
-  eventTitle: string;
-  startTime: Instant;
-  endTime: Instant;
-  roleName: string;
-  sectorName: string;
-}
-
-/** Published Assignments whose Shift starts in one Church month. */
-export interface DashboardServingMonth {
-  /** First day of the month. */
-  month: CalendarDay;
-  served: number;
-  /** The served shifts behind the count, earliest first. */
-  shifts: DashboardMonthShift[];
-}
-
-/** Shifts still ahead in one Church month. */
-export interface DashboardScheduledMonth {
-  /** First day of the month. */
-  month: CalendarDay;
-  /** Earliest first. */
-  shifts: DashboardMonthShift[];
-}
-
-export interface VolunteerDashboard {
-  nextAssignment: DashboardUpcomingAssignment | null;
-  /** The first upcoming Shifts (capped), earliest first; the next one included. */
-  upcomingAssignments: DashboardUpcomingAssignment[];
-  unreadNotificationCount: number;
-  /** The caller's own latest member Notifications (User + Active Church). */
-  notificationPreview: Notification[];
-  defaultMinistryId?: string;
-  ministryOptions: DashboardMinistryOption[];
-  /** The latest months up to the Church's current one, oldest first. */
-  servingHistory: DashboardServingMonth[];
-  /** Every month from the current one holding a Shift not yet started, oldest first. */
-  scheduledByMonth: DashboardScheduledMonth[];
-}
 
 export interface VolunteerScheduleAssignment {
   assignmentId: string;
@@ -404,12 +325,6 @@ export interface AnswerAvailabilityCheckInput {
   wholeDayDates?: string[];
 }
 
-export interface GetDashboardInput {
-  userId: UserId;
-  volunteerId: VolunteerId;
-  churchId: ChurchId;
-}
-
 export interface VolunteerScheduleFilters {
   /** Case-insensitive literal substring of the Event title. */
   search?: string;
@@ -442,31 +357,6 @@ export interface MinistryScheduleFilters {
   search?: string;
 }
 
-export interface IVolunteerManager {
-  getDashboard(input: GetDashboardInput): Promise<VolunteerDashboard>;
-  getPublishedSchedule(
-    input: GetPublishedScheduleInput,
-  ): Promise<VolunteerPublishedSchedule>;
-  getMinistrySchedule(
-    input: GetMinistryScheduleInput,
-  ): Promise<MinistrySchedule>;
-  getAssignmentDetail(
-    input: GetAssignmentDetailInput,
-  ): Promise<AssignmentDetail>;
-  listAvailabilityChecks(
-    input: ListAvailabilityChecksInput,
-  ): Promise<VolunteerAvailabilityCheckSummary[]>;
-  countAvailabilityChecks(
-    input: CountAvailabilityChecksInput,
-  ): Promise<VolunteerAvailabilityCheckStateCounts>;
-  getAvailabilityCheck(
-    input: GetAvailabilityCheckInput,
-  ): Promise<VolunteerAvailabilityCheckDetail>;
-  answerAvailabilityCheck(
-    input: AnswerAvailabilityCheckInput,
-  ): Promise<VolunteerAvailabilityCheckDetail>;
-}
-
 export interface InCancelledScopeInput {
   /** The Assignment's or Shift's Event with its blocks; absent reads as live. */
   group: EventWithEventTimeBlocks | undefined;
@@ -493,14 +383,40 @@ export interface ResolveCheckDetailInput {
   input: GetAvailabilityCheckInput;
 }
 
+export interface HasStartedInput {
+  startTime: Instant;
+  at: Instant;
+}
+
+export interface IVolunteerManager {
+  getPublishedSchedule(
+    input: GetPublishedScheduleInput,
+  ): Promise<VolunteerPublishedSchedule>;
+  getMinistrySchedule(
+    input: GetMinistryScheduleInput,
+  ): Promise<MinistrySchedule>;
+  getAssignmentDetail(
+    input: GetAssignmentDetailInput,
+  ): Promise<AssignmentDetail>;
+  listAvailabilityChecks(
+    input: ListAvailabilityChecksInput,
+  ): Promise<VolunteerAvailabilityCheckSummary[]>;
+  countAvailabilityChecks(
+    input: CountAvailabilityChecksInput,
+  ): Promise<VolunteerAvailabilityCheckStateCounts>;
+  getAvailabilityCheck(
+    input: GetAvailabilityCheckInput,
+  ): Promise<VolunteerAvailabilityCheckDetail>;
+  answerAvailabilityCheck(
+    input: AnswerAvailabilityCheckInput,
+  ): Promise<VolunteerAvailabilityCheckDetail>;
+}
+
 export interface DbVolunteerManagerDependencies {
   volunteerRepo: VolunteerRepository;
   assignmentRepo: AssignmentRepository;
   swapRequestRepo: SwapRequestRepository;
   unavailableShiftRepo: UnavailableShiftRepository;
-  notificationRepo: NotificationRepository;
-  /** Each Module's rewording of its stored notices, applied to the preview. */
-  notificationKinds: IInboxPageRewording<NotificationOwner>;
   cycleRepo: CycleRepository;
   eventRepo: EventRepository;
   shiftRepo: ShiftRepository;
@@ -511,10 +427,15 @@ export interface DbVolunteerManagerDependencies {
   churchRepo: ChurchRepository;
   authorityManager: Pick<IAuthorityManager, 'decideAuthority'>;
   unitOfWork: UnitOfWork;
-  config: AppConfig;
 }
 
-export interface HasStartedInput {
-  startTime: Instant;
-  at: Instant;
+export interface SchedulingVolunteerHomeAnswerDependencies {
+  assignmentRepo: AssignmentRepository;
+  swapRequestRepo: SwapRequestRepository;
+  eventRepo: EventRepository;
+  shiftRepo: ShiftRepository;
+  participationRepo: MinistryParticipationRepository;
+  roleRepo: RoleRepository;
+  churchRepo: ChurchRepository;
+  config: AppConfig;
 }

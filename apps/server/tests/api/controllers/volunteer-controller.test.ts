@@ -10,6 +10,7 @@ import {
   vi,
 } from 'vitest';
 import { VolunteerController } from '@/api/controllers/volunteer-controller';
+import { VolunteerSchedulingController } from '@/api/controllers/volunteer-schedule-controller';
 import { CheckAccessDeniedError } from '@/domain/errors/check-access-denied';
 import { IsolationBreachError } from '@/domain/errors/isolation-breach-error';
 import { createFastify } from '@/main/fastify/setup';
@@ -30,7 +31,7 @@ const mockGetSession = vi.mocked(
   (await import('@/main/di/server-auth')).auth.api.getSession,
 );
 
-const volunteerManager = {
+const volunteerHomeManager = {
   getDashboard: vi.fn(),
   getPublishedSchedule: vi.fn(),
   getMinistrySchedule: vi.fn(),
@@ -54,16 +55,26 @@ beforeAll(async () => {
     locale: testLocale,
     errorReporter: testErrorReporter,
   });
-  const controller = new VolunteerController({
-    sessionGateway: testSessionGateway(),
-    volunteerManager: volunteerManager as never,
-    activeChurchResolver: activeChurchResolver as never,
-  });
+  // Core's Home first, then Scheduling's routes on the same prefix, as the app registers them.
+  const controllers = [
+    new VolunteerController({
+      sessionGateway: testSessionGateway(),
+      volunteerHomeManager: volunteerHomeManager as never,
+      activeChurchResolver: activeChurchResolver as never,
+    }),
+    new VolunteerSchedulingController({
+      sessionGateway: testSessionGateway(),
+      volunteerManager: volunteerHomeManager as never,
+      activeChurchResolver: activeChurchResolver as never,
+    }),
+  ];
   await app.register(
     async (instance) => {
-      instance.register(controller.registerRoutes.bind(controller), {
-        prefix: controller.prefix,
-      });
+      for (const controller of controllers) {
+        instance.register(controller.registerRoutes.bind(controller), {
+          prefix: controller.prefix,
+        });
+      }
     },
     { prefix: '/api/v1' },
   );
@@ -154,7 +165,7 @@ describe('Volunteer route access', () => {
 
     expect(response.statusCode).toBe(403);
     expect(response.json().error).toBe('FORBIDDEN');
-    for (const operation of Object.values(volunteerManager)) {
+    for (const operation of Object.values(volunteerHomeManager)) {
       expect(operation).not.toHaveBeenCalled();
     }
   });
@@ -164,7 +175,7 @@ describe('Volunteer route access', () => {
       name: 'GET check',
       method: 'GET' as const,
       url: `/api/v1/volunteer/availability-checks/${CHECK_ID}`,
-      operation: volunteerManager.getAvailabilityCheck,
+      operation: volunteerHomeManager.getAvailabilityCheck,
       payload: undefined,
     },
   ])("$name returns the same 404 for a missing and another Volunteer's check", async ({
@@ -190,7 +201,7 @@ describe('Volunteer route access', () => {
   });
 
   it('returns a serving Volunteer their own check', async () => {
-    volunteerManager.getAvailabilityCheck.mockResolvedValue({
+    volunteerHomeManager.getAvailabilityCheck.mockResolvedValue({
       answerBy: null,
       readOnly: false,
       id: CHECK_ID,
@@ -215,11 +226,11 @@ describe('Volunteer route access', () => {
 
   it('returns the same 404 for a missing and a non-member Ministry schedule', async () => {
     const url = `/api/v1/volunteer/ministries/${MINISTRY_ID}/schedule?cycleId=${CYCLE_ID}`;
-    volunteerManager.getMinistrySchedule.mockRejectedValueOnce(
+    volunteerHomeManager.getMinistrySchedule.mockRejectedValueOnce(
       new NotFoundError(`Ministry not found: ${MINISTRY_ID}`),
     );
     const missing = await app.inject({ method: 'GET', url });
-    volunteerManager.getMinistrySchedule.mockRejectedValueOnce(
+    volunteerHomeManager.getMinistrySchedule.mockRejectedValueOnce(
       new IsolationBreachError(),
     );
     const hidden = await app.inject({ method: 'GET', url });
@@ -242,7 +253,7 @@ describe('GET /api/v1/volunteer/ministries/:ministryId/schedule', () => {
   });
 
   it('returns the Sector for occupied and open requirement rows', async () => {
-    volunteerManager.getMinistrySchedule.mockResolvedValue({
+    volunteerHomeManager.getMinistrySchedule.mockResolvedValue({
       ministryId: MINISTRY_ID,
       ministryName: 'Kids',
       cycleId: CYCLE_ID,
@@ -308,13 +319,13 @@ describe('GET /api/v1/volunteer/ministries/:ministryId/schedule', () => {
     for (const row of response.json().events[0].rows) {
       expect(row).not.toHaveProperty('confirmationState');
     }
-    expect(volunteerManager.getMinistrySchedule).toHaveBeenCalledWith(
+    expect(volunteerHomeManager.getMinistrySchedule).toHaveBeenCalledWith(
       expect.objectContaining({ cycleId: CYCLE_ID }),
     );
   });
 
   it('passes the full schedule filters through, and refuses a malformed one', async () => {
-    volunteerManager.getMinistrySchedule.mockResolvedValue({
+    volunteerHomeManager.getMinistrySchedule.mockResolvedValue({
       ministryId: MINISTRY_ID,
       ministryName: 'Kids',
       cycleId: CYCLE_ID,
@@ -333,7 +344,7 @@ describe('GET /api/v1/volunteer/ministries/:ministryId/schedule', () => {
     });
 
     expect(response.statusCode).toBe(200);
-    expect(volunteerManager.getMinistrySchedule).toHaveBeenCalledWith(
+    expect(volunteerHomeManager.getMinistrySchedule).toHaveBeenCalledWith(
       expect.objectContaining({
         filters: { eventId, sectorId, mine: true, search: 'Ana' },
       }),

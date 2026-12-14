@@ -29,7 +29,7 @@ import {
 } from 'vitest';
 import { AuthorityGuard } from '@/api/auth/authority-guard';
 import { PeopleController } from '@/api/controllers/people-controller';
-import { VolunteerController } from '@/api/controllers/volunteer-controller';
+import { VolunteerSchedulingController } from '@/api/controllers/volunteer-schedule-controller';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbAvailabilityCheckManager } from '@/application/db-availability-check-manager';
 import { DbChurchAccessManager } from '@/application/db-church-access-manager';
@@ -180,7 +180,7 @@ beforeAll(async () => {
     config: appConfig,
   });
   // The Volunteer's own check links and the leader's Ask/Remind, behind the same stubbed area gate.
-  const volunteer = new VolunteerController({
+  const volunteer = new VolunteerSchedulingController({
     sessionGateway: testSessionGateway(),
     volunteerManager: scheduling.volunteerManager,
     activeChurchResolver: activeChurchResolver as never,

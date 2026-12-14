@@ -10,7 +10,6 @@ import {
   vi,
 } from 'vitest';
 import { VolunteerController } from '@/api/controllers/volunteer-controller';
-import { DbVolunteerManager } from '@/application/db-volunteer-manager';
 import {
   ChurchId,
   MinistryId,
@@ -49,6 +48,7 @@ import {
   createVolunteerRepositoryFake,
 } from '@/tests/test-support/repository-contract-fakes';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
+import { buildVolunteerManagers } from '@/tests/test-support/volunteer-managers';
 
 vi.mock('@/main/di/server-auth', () => ({
   auth: { api: { getSession: vi.fn() } },
@@ -79,7 +79,7 @@ beforeAll(async () => {
       props: { name: 'Church', slug: 'church', timezone: 'America/Sao_Paulo' },
     }),
   );
-  const manager = new DbVolunteerManager({
+  const { volunteerHomeManager: manager } = buildVolunteerManagers({
     volunteerRepo,
     assignmentRepo,
     eventRepo,
@@ -100,7 +100,7 @@ beforeAll(async () => {
   });
   const controller = new VolunteerController({
     sessionGateway: testSessionGateway(),
-    volunteerManager: manager,
+    volunteerHomeManager: manager,
     activeChurchResolver: {
       resolve: vi.fn().mockResolvedValue({
         status: 'resolved',

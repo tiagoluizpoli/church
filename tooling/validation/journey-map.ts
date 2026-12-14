@@ -1021,6 +1021,8 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     'apps/server/src/api/utils/error-messages.ts',
     'apps/server/src/api/utils/error-table.ts',
     'apps/server/src/application/db-volunteer-manager.ts',
+    'apps/server/src/application/db-volunteer-home-manager.ts',
+    'apps/server/src/application/scheduling-volunteer-home-answer.ts',
     'apps/server/src/domain/errors/index.ts',
     'apps/server/src/domain/errors/validation-rule-error.ts',
     'apps/web/src/infrastructure/api/churchAPI.schemas.ts',
@@ -1249,6 +1251,8 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   ...mapEach({
     paths: [
       'apps/server/src/domain/contracts/application/volunteer-manager.ts',
+      'apps/server/src/domain/contracts/application/volunteer-home-manager.ts',
+      'apps/server/src/domain/contracts/application/volunteer-home-answer.ts',
     ],
     specPaths: [
       ...VOLUNTEER_AVAILABILITY_SPEC_PATHS,

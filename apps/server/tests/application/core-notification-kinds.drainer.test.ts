@@ -1,8 +1,8 @@
 // biome-ignore-all lint/style/useNamingConvention: Sentry event fields are snake_case on the wire
 import { appConfig } from '@church/app-config';
 import { EmailSendError } from '@lunalabs/email';
+import { OutboxDrainer } from '@lunalabs/notifications';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DbOutboxDrainer } from '@/application/db-outbox-drainer';
 import type {
   ChurchId,
   MinistryId,
@@ -59,8 +59,8 @@ const tracing: Tracing = {
 };
 const unitOfWork = { run: vi.fn((fn: (tx: unknown) => unknown) => fn(fakeTx)) };
 
-function createDrainer(): DbOutboxDrainer {
-  return new DbOutboxDrainer({
+function createDrainer(): OutboxDrainer {
+  return new OutboxDrainer({
     outboxRepository: outboxRepository as never,
     kinds: buildNotificationKinds({
       config: appConfig,
@@ -77,7 +77,7 @@ function createDrainer(): DbOutboxDrainer {
     emailTransport: emailSender as never,
     notifier: { send: vi.fn() },
     unitOfWork: unitOfWork as never,
-    config: appConfig,
+    policy: appConfig.outbox,
     errorReporter: new SentryErrorReporter(),
     tracing,
   });
@@ -142,7 +142,7 @@ beforeEach(() => {
   );
 });
 
-describe('DbOutboxDrainer.drainOnce', () => {
+describe('OutboxDrainer.drainOnce', () => {
   it('sends a claimed pending invitation and marks it sent', async () => {
     const message = buildMessage();
     outboxRepository.claimPending.mockResolvedValue([message]);

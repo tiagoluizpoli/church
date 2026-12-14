@@ -69,7 +69,6 @@ const manager = new DbMinistryInvitationManager({
   ministryRepository,
   authorityManager,
   unitOfWork,
-  outboxRepository,
   notifications: new ChurchNotifications({
     outboxRepository,
     churchIdentity: nullChurchIdentity,
@@ -100,7 +99,6 @@ function createOneConnectionManager() {
       ministryRepository: ministries,
     }),
     unitOfWork: new DrizzleUnitOfWork({ db }),
-    outboxRepository: outbox,
     notifications: new ChurchNotifications({
       outboxRepository: outbox,
       churchIdentity: nullChurchIdentity,
@@ -418,7 +416,6 @@ function createManagerWithChurchTtl({
     ministryRepository,
     authorityManager,
     unitOfWork,
-    outboxRepository,
     notifications: new ChurchNotifications({
       outboxRepository,
       churchIdentity: nullChurchIdentity,

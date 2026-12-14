@@ -33,6 +33,7 @@
     "@lunalabs/building-blocks": "workspace:*",
     "@lunalabs/email": "workspace:*",
     "@lunalabs/file-storage": "workspace:*",
+    "@lunalabs/notifications": "workspace:*",
     "@church/db": "workspace:*",
     "@church/env": "workspace:*",
     "@church/i18n": "workspace:*",

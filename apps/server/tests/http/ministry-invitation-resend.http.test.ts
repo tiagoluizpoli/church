@@ -89,7 +89,6 @@ async function buildApp({ config = appConfig, notifications }: BuildAppInput) {
         ministryRepository: harness.ministryRepository,
         authorityManager: harness.authorityManager,
         unitOfWork: harness.unitOfWork,
-        outboxRepository: harness.outboxRepository,
         notifications,
         config,
       })

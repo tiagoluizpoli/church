@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { OutboxPoller } from '@/main/outbox-poller';
+import { OutboxPoller } from '@/outbox-poller';
 
 const drainer = { drainOnce: vi.fn() };
 const logError = vi.fn();
@@ -26,6 +26,7 @@ function createPoller(overrides: CreatePollerOverrides = {}) {
     intervalMs: overrides.intervalMs ?? 5000,
     batchSize: overrides.batchSize ?? 10,
     logError,
+    tracing: { inSpan: ({ run }) => run() },
   });
 }
 

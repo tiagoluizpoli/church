@@ -46,6 +46,7 @@
         "@lunalabs/building-blocks": "workspace:*",
         "@lunalabs/email": "workspace:*",
         "@lunalabs/file-storage": "workspace:*",
+        "@lunalabs/notifications": "workspace:*",
         "@lunalabs/time": "workspace:*",
         "@opentelemetry/api": "^1.10.0",
         "@opentelemetry/exporter-trace-otlp-http": "^0.302.0",
@@ -179,6 +180,21 @@
       "version": "1.0.0",
       "dependencies": {
         "@aws-sdk/client-s3": "^3.1175.0",
+      },
+      "devDependencies": {
+        "@types/bun": "catalog:",
+        "typescript": "^5",
+        "vitest": "catalog:",
+      },
+    },
+    "libs/notifications": {
+      "name": "@lunalabs/notifications",
+      "version": "1.0.0",
+      "dependencies": {
+        "@lunalabs/building-blocks": "workspace:*",
+        "@lunalabs/email": "workspace:*",
+        "@lunalabs/time": "workspace:*",
+        "zod": "catalog:",
       },
       "devDependencies": {
         "@types/bun": "catalog:",
@@ -919,6 +935,8 @@
     "@lunalabs/email": ["@lunalabs/email@workspace:libs/email"],
 
     "@lunalabs/file-storage": ["@lunalabs/file-storage@workspace:libs/file-storage"],
+
+    "@lunalabs/notifications": ["@lunalabs/notifications@workspace:libs/notifications"],
 
     "@lunalabs/time": ["@lunalabs/time@workspace:libs/time"],
 

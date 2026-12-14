@@ -41,7 +41,7 @@ export function wordedForHiddenChoice({
   notification,
   hidden,
 }: WordedForHiddenChoiceInput): Notification {
-  const { payload, id, userId, churchId, sourceOutboxId, readAt } =
+  const { payload, id, recipientId, scopeId, sourceOutboxId, readAt } =
     notification;
   if (!isHideable(payload)) return notification;
   const { eventId, eventTimeBlockId = '' } = payload.data;
@@ -52,7 +52,7 @@ export function wordedForHiddenChoice({
   const stored = { kind: payload.kind, data } as HideablePayload;
   const worded = isHidden ? anonymised(stored) : stored;
   return new Notification({
-    props: { ...worded, userId, churchId, sourceOutboxId, readAt },
+    props: { ...worded, recipientId, scopeId, sourceOutboxId, readAt },
     id,
     createdAt: notification.createdAt,
   });

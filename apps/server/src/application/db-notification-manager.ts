@@ -1,4 +1,4 @@
-import { NotFoundError } from '@lunalabs/building-blocks';
+import type { IInboxNotificationManager } from '@lunalabs/notifications';
 import type { IInboxPageRewording } from '../domain/contracts/application/notification-kind-registry';
 import type {
   DbNotificationManagerDependencies,
@@ -8,56 +8,86 @@ import type {
   MemberNotificationPage,
   NotificationMinistryOption,
 } from '../domain/contracts/application/notification-manager';
-import type { NotificationRepository } from '../domain/contracts/infrastructure/notification.repository';
+import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
+import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { NotificationOwner } from '../domain/entities/notification';
+import {
+  type NotificationPayload,
+  notificationKindsIn,
+} from '../domain/notification-kinds';
 
+/**
+ * A Church Member's inbox: the package's inbox addressed by User (recipient)
+ * and Church (scope), with the Church's filters, wording and Ministry options.
+ */
 export class DbNotificationManager implements INotificationManager {
-  private readonly notificationRepository: NotificationRepository;
+  private readonly inbox: IInboxNotificationManager<NotificationPayload>;
   private readonly notificationKinds: IInboxPageRewording<NotificationOwner>;
-  private readonly defaultPageSize: number;
+  private readonly churchRepository: ChurchRepository;
+  private readonly ministryRepository: MinistryRepository;
 
   constructor({
-    notificationRepository,
+    inbox,
     notificationKinds,
-    defaultPageSize,
+    churchRepository,
+    ministryRepository,
   }: DbNotificationManagerDependencies) {
-    this.notificationRepository = notificationRepository;
+    this.inbox = inbox;
     this.notificationKinds = notificationKinds;
-    this.defaultPageSize = defaultPageSize;
+    this.churchRepository = churchRepository;
+    this.ministryRepository = ministryRepository;
   }
 
   async list({
-    limit,
+    userId,
+    churchId,
+    category,
+    ministryId,
+    from,
+    to,
     ...input
   }: ListMemberNotificationsInput): Promise<MemberNotificationPage> {
-    const { userId, churchId } = input;
-    const [page, unreadCount] = await Promise.all([
-      this.notificationRepository.list({
-        ...input,
-        limit: limit ?? this.defaultPageSize,
-      }),
-      this.notificationRepository.countUnread({ userId, churchId }),
-    ]);
+    // The days are Church-local: only a dated filter needs the Church Timezone.
+    const timeZone =
+      from || to
+        ? (await this.churchRepository.getById({ id: churchId })).timezone
+        : undefined;
+    const page = await this.inbox.list({
+      ...input,
+      recipientId: userId,
+      scopeId: churchId,
+      kinds: category ? notificationKindsIn({ category }) : undefined,
+      tag: ministryId,
+      from,
+      to,
+      timeZone,
+    });
     const items = await this.notificationKinds.rewordInboxPage({
       owner: { userId, churchId },
       notices: page.items,
     });
-    return { ...page, items, unreadCount };
+    return { ...page, items };
   }
 
   listMinistryOptions(
     input: NotificationOwner,
   ): Promise<NotificationMinistryOption[]> {
-    return this.notificationRepository.listMinistryOptions(input);
+    return this.ministryRepository.listNamedInNotifications(input);
   }
 
-  async markRead(input: MarkMemberNotificationReadInput): Promise<void> {
-    if (!(await this.notificationRepository.markRead(input))) {
-      throw new NotFoundError('Notification not found');
-    }
+  async markRead({
+    userId,
+    churchId,
+    notificationId,
+  }: MarkMemberNotificationReadInput): Promise<void> {
+    await this.inbox.markRead({
+      recipientId: userId,
+      scopeId: churchId,
+      notificationId,
+    });
   }
 
-  async markAllRead(input: NotificationOwner): Promise<void> {
-    await this.notificationRepository.markAllRead(input);
+  async markAllRead({ userId, churchId }: NotificationOwner): Promise<void> {
+    await this.inbox.markAllRead({ recipientId: userId, scopeId: churchId });
   }
 }

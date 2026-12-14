@@ -18,7 +18,7 @@ import {
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
 import { storeMemberInvitation } from '@/tests/test-support/stored-member-invitation';
 
-const { outboxRepository, unitOfWork, manager } =
+const { outboxRepository, ministryInvitationRepository, unitOfWork, manager } =
   createMinistryInvitationTestHarness({ db: testDb });
 
 let fixture: TwoChurchIdentityFixture;
@@ -228,16 +228,15 @@ describe('DrizzleOutboxRepository', () => {
   });
 });
 
-describe('DrizzleOutboxRepository.findLatestStatusForMinistryInvitation', () => {
+describe('DrizzleMinistryInvitationRepository.findLatestStatusForMinistryInvitation', () => {
   it('reads the pending status enqueued by minting', async () => {
     const invitation = await mintOne();
 
-    const status = await outboxRepository.findLatestStatusForMinistryInvitation(
-      {
+    const status =
+      await ministryInvitationRepository.findLatestStatusForMinistryInvitation({
         churchId: ChurchId.from(fixture.churchA.id),
         ministryInvitationId: invitation.id,
-      },
-    );
+      });
 
     expect(status).toBe('pending');
   });
@@ -263,12 +262,11 @@ describe('DrizzleOutboxRepository.findLatestStatusForMinistryInvitation', () => 
       }),
     );
 
-    const status = await outboxRepository.findLatestStatusForMinistryInvitation(
-      {
+    const status =
+      await ministryInvitationRepository.findLatestStatusForMinistryInvitation({
         churchId: ChurchId.from(fixture.churchA.id),
         ministryInvitationId: invitation.id,
-      },
-    );
+      });
 
     expect(status).toBe('sent');
   });
@@ -300,23 +298,21 @@ describe('DrizzleOutboxRepository.findLatestStatusForMinistryInvitation', () => 
       callerId: UserId.from(fixture.adminA),
     });
 
-    const status = await outboxRepository.findLatestStatusForMinistryInvitation(
-      {
+    const status =
+      await ministryInvitationRepository.findLatestStatusForMinistryInvitation({
         churchId: ChurchId.from(fixture.churchA.id),
         ministryInvitationId: invitation.id,
-      },
-    );
+      });
 
     expect(status).toBe('pending');
   });
 
   it('returns null when no outbox row exists for the invitation', async () => {
-    const status = await outboxRepository.findLatestStatusForMinistryInvitation(
-      {
+    const status =
+      await ministryInvitationRepository.findLatestStatusForMinistryInvitation({
         churchId: ChurchId.from(fixture.churchA.id),
         ministryInvitationId: 'non-existent-invitation' as MinistryInvitationId,
-      },
-    );
+      });
 
     expect(status).toBeNull();
   });
@@ -324,12 +320,11 @@ describe('DrizzleOutboxRepository.findLatestStatusForMinistryInvitation', () => 
   it('is church-isolated: another Church cannot read this invitation delivery status', async () => {
     const invitation = await mintOne();
 
-    const status = await outboxRepository.findLatestStatusForMinistryInvitation(
-      {
+    const status =
+      await ministryInvitationRepository.findLatestStatusForMinistryInvitation({
         churchId: ChurchId.from(fixture.churchB.id),
         ministryInvitationId: invitation.id,
-      },
-    );
+      });
 
     expect(status).toBeNull();
   });

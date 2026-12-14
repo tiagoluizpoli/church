@@ -74,8 +74,8 @@ describe('volunteerMapper', () => {
         notificationPreview: [
           new Notification({
             props: {
-              userId: 'user-1',
-              churchId: 'church-1',
+              recipientId: 'user-1',
+              scopeId: 'church-1',
               sourceOutboxId: randomUUID(),
               kind: 'ministry_invitation',
               data: {

@@ -38,6 +38,7 @@ const repo = {
   createChurchInvitation: vi.fn(),
   create: vi.fn(),
   enqueueOutboxMessage: vi.fn(),
+  findLatestStatusForMinistryInvitation: vi.fn(),
 };
 
 const roleRepository = { lockActiveForUse: vi.fn() };
@@ -47,7 +48,6 @@ const authorityManager = {
   canManageInvitations: vi.fn(),
 };
 const unitOfWork = { run: vi.fn((fn: (tx: unknown) => unknown) => fn(fakeTx)) };
-const outboxRepository = { findLatestStatusForMinistryInvitation: vi.fn() };
 const notifications = { enqueue: vi.fn() };
 
 function createManager(
@@ -60,7 +60,6 @@ function createManager(
     ministryRepository: ministryRepository as never,
     authorityManager: authorityManager as never,
     unitOfWork: unitOfWork as never,
-    outboxRepository: outboxRepository as never,
     notifications,
     config,
   });
@@ -224,9 +223,7 @@ describe('DbMinistryInvitationManager.mint — recipient resolution', () => {
 
 describe('DbMinistryInvitationManager.getDeliveryStatus', () => {
   it('returns the outbox repository status for the invitation', async () => {
-    outboxRepository.findLatestStatusForMinistryInvitation.mockResolvedValueOnce(
-      'sent',
-    );
+    repo.findLatestStatusForMinistryInvitation.mockResolvedValueOnce('sent');
 
     const status = await createManager().getDeliveryStatus({
       churchId,
@@ -234,16 +231,14 @@ describe('DbMinistryInvitationManager.getDeliveryStatus', () => {
     });
 
     expect(status).toBe('sent');
-    expect(
-      outboxRepository.findLatestStatusForMinistryInvitation,
-    ).toHaveBeenCalledWith({
+    expect(repo.findLatestStatusForMinistryInvitation).toHaveBeenCalledWith({
       churchId,
       ministryInvitationId: 'invitation-1',
     });
   });
 
   it("maps the infrastructure 'processing' status to 'pending'", async () => {
-    outboxRepository.findLatestStatusForMinistryInvitation.mockResolvedValueOnce(
+    repo.findLatestStatusForMinistryInvitation.mockResolvedValueOnce(
       'processing',
     );
 
@@ -256,9 +251,7 @@ describe('DbMinistryInvitationManager.getDeliveryStatus', () => {
   });
 
   it('throws when no outbox message exists for the invitation', async () => {
-    outboxRepository.findLatestStatusForMinistryInvitation.mockResolvedValueOnce(
-      null,
-    );
+    repo.findLatestStatusForMinistryInvitation.mockResolvedValueOnce(null);
 
     await expect(
       createManager().getDeliveryStatus({

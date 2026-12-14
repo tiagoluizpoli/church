@@ -1,5 +1,6 @@
 import { ministry } from '@church/db';
 import { m } from '@church/i18n/messages';
+import { InboxNotificationManager } from '@lunalabs/notifications';
 import { parseInstant } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
@@ -19,6 +20,7 @@ import { DbNotificationManager } from '@/application/db-notification-manager';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleNotificationRepository } from '@/infrastructure/repositories/drizzle-notification.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { createFastify } from '@/main/fastify/setup';
@@ -66,9 +68,13 @@ beforeAll(async () => {
   const controller = new NotificationController({
     sessionGateway: testSessionGateway(),
     notificationManager: new DbNotificationManager({
-      notificationRepository: new DrizzleNotificationRepository({ db }),
+      inbox: new InboxNotificationManager({
+        notificationRepository: new DrizzleNotificationRepository({ db }),
+        defaultPageSize: PAGE_SIZE,
+      }),
       notificationKinds: schedulingInboxPage({ db }),
-      defaultPageSize: PAGE_SIZE,
+      churchRepository: new DrizzleChurchRepository({ db }),
+      ministryRepository: new DrizzleMinistryRepository({ db }),
     }),
     activeChurchResolver: new DbActiveChurchResolver({
       actorRepository,

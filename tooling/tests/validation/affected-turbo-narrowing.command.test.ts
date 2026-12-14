@@ -21,6 +21,7 @@ const EVERY_WORKSPACE = [
   '@lunalabs/building-blocks',
   '@lunalabs/email',
   '@lunalabs/file-storage',
+  '@lunalabs/notifications',
   '@lunalabs/time',
 ];
 

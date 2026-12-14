@@ -465,10 +465,13 @@ export class DbVolunteerManager implements IVolunteerManager {
 
     const [unreadNotificationCount, notificationPreviewResult] =
       await Promise.all([
-        this.notificationRepo.countUnread({ churchId, userId }),
+        this.notificationRepo.countUnread({
+          scopeId: churchId,
+          recipientId: userId,
+        }),
         this.notificationRepo.list({
-          churchId,
-          userId,
+          scopeId: churchId,
+          recipientId: userId,
           limit: NOTIFICATION_PREVIEW_LIMIT,
         }),
       ]);

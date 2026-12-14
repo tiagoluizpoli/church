@@ -42,7 +42,6 @@ import type {
   LockedChurchInvitation,
   MinistryInvitationRepository,
 } from '../domain/contracts/infrastructure/ministry-invitation.repository';
-import type { OutboxRepository } from '../domain/contracts/infrastructure/outbox.repository';
 import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import type { MinistryInvitation } from '../domain/entities/ministry-invitation';
@@ -74,7 +73,6 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
   private readonly ministryRepository: MinistryRepository;
   private readonly authorityManager: IAuthorityManager;
   private readonly unitOfWork: UnitOfWork;
-  private readonly outboxRepository: OutboxRepository;
   private readonly notifications: IChurchNotifications;
   private readonly churchIdentity: ChurchIdentitySnapshotter;
 
@@ -89,7 +87,6 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
     ministryRepository,
     authorityManager,
     unitOfWork,
-    outboxRepository,
     notifications,
     churchIdentity,
     config,
@@ -99,7 +96,6 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
     this.ministryRepository = ministryRepository;
     this.authorityManager = authorityManager;
     this.unitOfWork = unitOfWork;
-    this.outboxRepository = outboxRepository;
     this.notifications = notifications;
     this.churchIdentity = churchIdentity;
     const { ministryInvitation, churchInvitation, invitationResend } = config;
@@ -609,11 +605,10 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
     input: GetMinistryInvitationDeliveryStatusInput,
   ): Promise<MinistryInvitationDeliveryStatus> {
     const { churchId, ministryInvitationId } = input;
-    const status =
-      await this.outboxRepository.findLatestStatusForMinistryInvitation({
-        churchId,
-        ministryInvitationId,
-      });
+    const status = await this.repo.findLatestStatusForMinistryInvitation({
+      churchId,
+      ministryInvitationId,
+    });
     if (status == null) {
       throw new MissingOutboxDeliveryRecordError({ ministryInvitationId });
     }

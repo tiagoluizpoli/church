@@ -6,7 +6,7 @@ import type {
   RegisteredSink,
   SinkOutcome,
   SinkRegistration,
-} from '../domain/contracts/application/notifier';
+} from './notifier.types';
 
 export function registerSink<
   TRecipient,
@@ -80,3 +80,6 @@ export class Notifier<TRecipient, TKind extends string, TData>
     return { outcomes: Object.fromEntries(attempted) };
   }
 }
+
+/** The email and inbox sinks' registered names; a row's `channelOutcomes` is keyed by these. */
+export const SINK_NAMES = { email: 'email', inbox: 'inbox' } as const;

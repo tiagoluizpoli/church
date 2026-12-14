@@ -221,6 +221,8 @@ export function createMinistryRepositoryFake() {
     listUnendedParticipationCycles:
       vi.fn<MinistryRepository['listUnendedParticipationCycles']>(),
     archive: vi.fn<MinistryRepository['archive']>(),
+    listNamedInNotifications:
+      vi.fn<MinistryRepository['listNamedInNotifications']>(),
     getSettings: vi.fn<MinistryRepository['getSettings']>(),
     updateDefaultDirection:
       vi.fn<MinistryRepository['updateDefaultDirection']>(),
@@ -301,7 +303,6 @@ export function createNotificationRepositoryFake() {
   return {
     create: vi.fn<NotificationRepository['create']>(),
     list: vi.fn<NotificationRepository['list']>(),
-    listMinistryOptions: vi.fn<NotificationRepository['listMinistryOptions']>(),
     countUnread: vi.fn<NotificationRepository['countUnread']>(),
     markRead: vi.fn<NotificationRepository['markRead']>(),
     markAllRead: vi.fn<NotificationRepository['markAllRead']>(),

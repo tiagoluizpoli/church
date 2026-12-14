@@ -307,7 +307,7 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
       kind: 'invitation.chained',
       load: async ({ message }) => {
         const invitation = await this.invitationRepository.findById({
-          churchId: message.churchId,
+          churchId: message.scopeId,
           ministryInvitationId: message.payload.ministryInvitationId,
         });
         if (!invitation || invitation.status !== 'pending') {
@@ -320,9 +320,9 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
           status: 'ready',
           prepare: async () => {
             const [church, ministry, email, inviterName] = await Promise.all([
-              this.churchRepository.getById({ id: message.churchId }),
+              this.churchRepository.getById({ id: message.scopeId }),
               this.ministryRepository.getById({
-                churchId: message.churchId,
+                churchId: message.scopeId,
                 id: invitation.ministryId,
               }),
               this.invitationRepository.resolveRecipientEmail({
@@ -335,7 +335,7 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
             const roles = await Promise.all(
               invitation.roleIds.map((roleId) =>
                 this.roleRepository.getById({
-                  churchId: message.churchId,
+                  churchId: message.scopeId,
                   id: roleId,
                 }),
               ),
@@ -381,7 +381,7 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
     const churchBootstrap: EmailMessageHandler<ChurchBootstrapOutboxMessage> = {
       kind: 'invitation.church-bootstrap',
       load: async ({ message }) => {
-        const { churchId } = message;
+        const { scopeId: churchId } = message;
         const { churchInvitationId } = message.payload;
         const offer = await this.invitationRepository.findPendingChurchOffer({
           churchId,

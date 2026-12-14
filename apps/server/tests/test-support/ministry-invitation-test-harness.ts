@@ -4,8 +4,10 @@ import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbChurchIdentitySnapshotter } from '@/application/db-church-identity-snapshotter';
 import { DbMinistryInvitationManager } from '@/application/db-ministry-invitation-manager';
 import { SchedulingNotificationFacts } from '@/application/scheduling-notification-facts';
-import type { ChurchNotifier } from '@/domain/contracts/application/church-notifier';
-import type { OutboxKindRegistry } from '@/domain/contracts/application/outbox-drainer';
+import type {
+  ChurchNotifier,
+  OutboxKindRegistry,
+} from '@/domain/contracts/application/church-notifier';
 import type { EmailSender } from '@/domain/contracts/infrastructure/email-sender';
 import type { NotificationRepository } from '@/domain/contracts/infrastructure/notification.repository';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
@@ -104,7 +106,6 @@ export function createMinistryInvitationTestHarness({
     ministryRepository,
     authorityManager,
     unitOfWork,
-    outboxRepository,
     notifications,
     config: harnessConfig,
   });

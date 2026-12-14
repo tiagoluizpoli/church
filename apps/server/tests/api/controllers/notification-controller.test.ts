@@ -1,5 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { NotFoundError } from '@lunalabs/building-blocks';
+import { encodeNotificationCursor } from '@lunalabs/notifications';
 import { parseInstant } from '@lunalabs/time';
 import {
   afterAll,
@@ -12,7 +13,6 @@ import {
 } from 'vitest';
 import { NotificationController } from '@/api/controllers/notification-controller';
 import { Notification } from '@/domain/entities/notification';
-import { encodeNotificationCursor } from '@/domain/notification-cursor';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
@@ -95,8 +95,8 @@ const operations = [
 function invitation(): Notification {
   return new Notification({
     props: {
-      userId: 'current-user',
-      churchId: CHURCH_ID,
+      recipientId: 'current-user',
+      scopeId: CHURCH_ID,
       sourceOutboxId: NOTIFICATION_ID,
       kind: 'ministry_invitation',
       data: {

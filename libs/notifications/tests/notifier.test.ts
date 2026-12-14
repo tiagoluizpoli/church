@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Notifier, registerSink } from '@/application/notifier';
-import type { SinkOutcome } from '@/domain/contracts/application/notifier';
+import { Notifier, registerSink } from '@/notifier';
+import type { SinkOutcome } from '@/notifier.types';
 
 type Kind = 'greeting' | 'farewell';
 

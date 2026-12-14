@@ -401,8 +401,8 @@ describe('volunteer dashboard', () => {
       });
       const notification = new Notification({
         props: {
-          churchId,
-          userId,
+          scopeId: churchId,
+          recipientId: userId,
           sourceOutboxId: 'outbox',
           kind: 'ministry_invitation',
           data: {
@@ -481,8 +481,8 @@ describe('volunteer dashboard', () => {
       expect(dashboard.unreadNotificationCount).toBe(2);
       expect(dashboard.notificationPreview).toEqual([notification]);
       expect(f.notificationRepo.list).toHaveBeenCalledWith({
-        churchId,
-        userId,
+        scopeId: churchId,
+        recipientId: userId,
         limit: 3,
       });
       expect(dashboard.defaultMinistryId).toBe(ministryId);

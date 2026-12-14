@@ -1,5 +1,5 @@
 import type { Instant } from '@lunalabs/time';
-import type { ChurchId, CycleId, MinistryId } from '../../branded-ids';
+import type { ChurchId, CycleId, MinistryId, UserId } from '../../branded-ids';
 import type {
   DefaultDirection,
   Ministry,
@@ -8,6 +8,7 @@ import type {
   MinistrySettings,
 } from '../../entities/ministry';
 import type { TransactionContext } from './transaction-context';
+import type { NotificationMinistryOption } from '@/domain/contracts/application/notification-manager';
 
 export interface UpdateMinistryDefaultDirectionInput {
   churchId: ChurchId;
@@ -16,8 +17,18 @@ export interface UpdateMinistryDefaultDirectionInput {
   tx?: TransactionContext;
 }
 
+export interface ListMinistriesNamedInNotificationsInput {
+  userId: UserId;
+  churchId: ChurchId;
+  tx?: TransactionContext;
+}
+
 export interface MinistryRepository {
   getById(input: GetMinistryByIdInput): Promise<Ministry>;
+  /** The owner's notices' named Ministries that still exist, by current name then id. */
+  listNamedInNotifications(
+    input: ListMinistriesNamedInNotificationsInput,
+  ): Promise<NotificationMinistryOption[]>;
 
   /** Active Ministries only, alphabetical ignoring case. */
   listByChurch(input: ListMinistriesByChurchInput): Promise<Ministry[]>;

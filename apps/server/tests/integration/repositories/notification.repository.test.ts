@@ -54,7 +54,9 @@ async function seedInboxes() {
     userId: UserId.from(seed.adminUserId),
     churchId: ChurchId.from(seed.churchAId),
   };
-  return { seed, owner };
+  // The same owner as the package addresses it: User as recipient, Church as scope.
+  const inbox = { recipientId: owner.userId, scopeId: owner.churchId };
+  return { seed, owner, inbox };
 }
 
 describe('DrizzleNotificationRepository', () => {
@@ -63,7 +65,7 @@ describe('DrizzleNotificationRepository', () => {
   });
 
   it('pages newest first without losing equal-Instant rows', async () => {
-    const { seed, owner } = await seedInboxes();
+    const { seed, owner, inbox } = await seedInboxes();
     const sameInstant = parseInstant({ value: '2026-07-01T10:00:00.000Z' });
     for (let i = 0; i < 5; i++) {
       await buildNotification({
@@ -86,21 +88,21 @@ describe('DrizzleNotificationRepository', () => {
     const seen: string[] = [];
     let cursor: string | undefined;
     do {
-      const page = await repo.list({ ...owner, cursor, limit: 2 });
+      const page = await repo.list({ ...inbox, cursor, limit: 2 });
       seen.push(...page.items.map((item) => item.id));
       cursor = page.nextCursor;
     } while (cursor);
 
     expect(new Set(seen).size).toBe(6);
     expect(seen).toHaveLength(6);
-    const first = await repo.list({ ...owner, limit: 1 });
+    const first = await repo.list({ ...inbox, limit: 1 });
     expect(first.items[0]?.payload.data).toMatchObject({
       ministryName: 'Newest',
     });
   });
 
   it('counts unread across the whole inbox, not only the loaded page', async () => {
-    const { seed, owner } = await seedInboxes();
+    const { seed, owner, inbox } = await seedInboxes();
     for (let i = 0; i < 3; i++) {
       await buildNotification({
         db,
@@ -110,14 +112,14 @@ describe('DrizzleNotificationRepository', () => {
       });
     }
 
-    const page = await repo.list({ ...owner, limit: 1 });
+    const page = await repo.list({ ...inbox, limit: 1 });
 
     expect(page.items).toHaveLength(1);
-    expect(await repo.countUnread(owner)).toBe(3);
+    expect(await repo.countUnread(inbox)).toBe(3);
   });
 
   it('keeps the first read Instant when read twice and refuses a foreign owner', async () => {
-    const { seed, owner } = await seedInboxes();
+    const { seed, owner, inbox } = await seedInboxes();
     const row = await buildNotification({
       db,
       ...owner,
@@ -128,25 +130,25 @@ describe('DrizzleNotificationRepository', () => {
 
     expect(
       await repo.markRead({
-        ...owner,
-        userId: UserId.from('other-user'),
+        ...inbox,
+        recipientId: UserId.from('other-user'),
         notificationId,
       }),
     ).toBe(false);
     expect(
       await repo.markRead({
-        ...owner,
-        churchId: ChurchId.from(seed.churchBId),
+        ...inbox,
+        scopeId: ChurchId.from(seed.churchBId),
         notificationId,
       }),
     ).toBe(false);
-    expect(await repo.markRead({ ...owner, notificationId })).toBe(true);
+    expect(await repo.markRead({ ...inbox, notificationId })).toBe(true);
     const [first] = await db
       .select()
       .from(notification)
       .where(eq(notification.id, row.id));
     await new Promise((resolve) => setTimeout(resolve, 5));
-    expect(await repo.markRead({ ...owner, notificationId })).toBe(true);
+    expect(await repo.markRead({ ...inbox, notificationId })).toBe(true);
     const [second] = await db
       .select()
       .from(notification)
@@ -157,7 +159,7 @@ describe('DrizzleNotificationRepository', () => {
   });
 
   it('marks all unloaded rows read for the caller in their Church only', async () => {
-    const { seed, owner } = await seedInboxes();
+    const { seed, owner, inbox } = await seedInboxes();
     const base = {
       db,
       createdAt: parseInstant({ value: '2026-07-01T10:00:00.000Z' }),
@@ -178,50 +180,53 @@ describe('DrizzleNotificationRepository', () => {
       payload,
     });
 
-    await repo.markAllRead(owner);
-    await repo.markAllRead(owner);
+    await repo.markAllRead(inbox);
+    await repo.markAllRead(inbox);
 
-    expect(await repo.countUnread(owner)).toBe(0);
+    expect(await repo.countUnread(inbox)).toBe(0);
     expect(
       await repo.countUnread({
-        ...owner,
-        churchId: ChurchId.from(seed.churchBId),
+        ...inbox,
+        scopeId: ChurchId.from(seed.churchBId),
       }),
     ).toBe(1);
     expect(
-      await repo.countUnread({ ...owner, userId: UserId.from('other-user') }),
+      await repo.countUnread({
+        ...inbox,
+        recipientId: UserId.from('other-user'),
+      }),
     ).toBe(1);
   });
 
   it('creates idempotently on the source outbox id and never resets read state', async () => {
-    const { seed, owner } = await seedInboxes();
+    const { seed, inbox } = await seedInboxes();
     const sourceOutboxId = randomUUID();
     const payload = invitation({ ministryId: seed.ministryAId, name: 'Once' });
 
     const ministryIds = [seed.ministryAId];
 
     const created = await repo.create({
-      ...owner,
+      ...inbox,
       payload,
-      ministryIds,
+      tags: ministryIds,
       sourceOutboxId,
     });
-    await repo.markRead({ ...owner, notificationId: created.id });
+    await repo.markRead({ ...inbox, notificationId: created.id });
     const replay = await repo.create({
-      ...owner,
+      ...inbox,
       payload: invitation({ ministryId: seed.ministryAId, name: 'Renamed' }),
-      ministryIds,
+      tags: ministryIds,
       sourceOutboxId,
     });
 
     expect(replay.id).toBe(created.id);
     expect(replay.payload.data).toMatchObject({ ministryName: 'Once' });
     expect(replay.readAt).toBeDefined();
-    expect((await repo.list({ ...owner, limit: 10 })).items).toHaveLength(1);
+    expect((await repo.list({ ...inbox, limit: 10 })).items).toHaveLength(1);
   });
 
   it('keeps history when a scheduling object it mentions is deleted', async () => {
-    const { seed, owner } = await seedInboxes();
+    const { seed, owner, inbox } = await seedInboxes();
     await buildNotification({
       db,
       ...owner,
@@ -231,6 +236,6 @@ describe('DrizzleNotificationRepository', () => {
 
     await db.delete(ministry).where(eq(ministry.id, seed.ministryAId));
 
-    expect((await repo.list({ ...owner, limit: 10 })).items).toHaveLength(1);
+    expect((await repo.list({ ...inbox, limit: 10 })).items).toHaveLength(1);
   });
 });

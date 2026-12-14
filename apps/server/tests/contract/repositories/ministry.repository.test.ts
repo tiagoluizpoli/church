@@ -1,5 +1,6 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import type { ChurchId, MinistryId } from '@/domain/branded-ids';
+import type { NotificationMinistryOption } from '@/domain/contracts/application/notification-manager';
 import type {
   ArchiveMinistryRecordInput,
   CreateMinistryRecordInput,
@@ -44,6 +45,11 @@ class MockMinistryRepository implements MinistryRepository {
     this.ministries.set(min1.id, min1);
     this.ministries.set(min2.id, min2);
     this.ministries.set(min3.id, min3);
+  }
+
+  // The inbox's Ministry options are no part of the contract under test.
+  async listNamedInNotifications(): Promise<NotificationMinistryOption[]> {
+    return [];
   }
 
   async getById({ churchId, id }: GetMinistryByIdInput): Promise<Ministry> {

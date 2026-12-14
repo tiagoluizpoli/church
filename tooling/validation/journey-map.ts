@@ -900,7 +900,8 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     'apps/server/src/domain/schedule-changes.ts',
     'apps/server/src/domain/notification-kinds.ts',
     'apps/server/src/application/church-notifier.ts',
-    'apps/server/src/application/db-outbox-drainer.ts',
+    // The drainer moved to @lunalabs/notifications (#1663); its Scheduling kinds stay here.
+    'apps/server/src/application/scheduling-notification-kinds.ts',
     'apps/web/src/features/notifications/lib/notification-render.ts',
     'apps/web/src/features/notifications/lib/notification-navigation.ts',
     'apps/web/src/features/scheduling/components/builder/schedule-publish.tsx',
@@ -1073,7 +1074,9 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     specPaths: CYCLE_HANDOFF_SPEC_PATHS,
   },
   {
-    sourcePathPrefix: 'apps/server/src/application/db-outbox-drainer.ts',
+    // N2's delivery; the drainer itself moved to @lunalabs/notifications (#1663).
+    sourcePathPrefix:
+      'apps/server/src/application/scheduling-notification-kinds.ts',
     specPaths: CYCLE_HANDOFF_SPEC_PATHS,
   },
   // #217 — the assign controllers own shift assignment, unassignment, and

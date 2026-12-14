@@ -1,13 +1,16 @@
+import {
+  type NotificationOwner as InboxAddress,
+  type NotificationTemplate,
+  type RegisteredSink,
+  registerSink,
+  SINK_NAMES,
+} from '@lunalabs/notifications';
 import type { ChurchRecipient } from '../domain/contracts/application/church-notifications';
 import type {
   RegisterChurchSinksInput,
   SinkTemplatesInput,
 } from '../domain/contracts/application/church-notifier';
-import type { EmailRecipientAddress } from '../domain/contracts/application/email-notification-sink';
-import type {
-  NotificationTemplate,
-  RegisteredSink,
-} from '../domain/contracts/application/notifier';
+import type { EmailRecipientAddress } from '../domain/contracts/application/notification-kind-registry';
 import type { EmailPayload } from '../domain/contracts/infrastructure/email-sender';
 import type {
   NotificationDeliveryData,
@@ -15,10 +18,6 @@ import type {
   NotificationRequestKind,
 } from '../domain/notification-kinds';
 import { recipientLocale } from '../domain/services/notifications/recipient-locale';
-import { registerSink } from './notifier';
-
-/** The registered sinks; a row's `channelOutcomes` is keyed by these. */
-export const CHURCH_SINK_NAMES = { email: 'email', inbox: 'inbox' } as const;
 
 /**
  * One channel's templates, one per registered kind that renders on it. The
@@ -69,7 +68,7 @@ export function registerChurchSinks({
     EmailRecipientAddress,
     EmailPayload
   >({
-    name: CHURCH_SINK_NAMES.email,
+    name: SINK_NAMES.email,
     enabled: config.notifications.email.enabled,
     lookup: async ({ to }) => {
       const contact = await churchRepository.findMemberContact({
@@ -101,10 +100,10 @@ export function registerChurchSinks({
     ChurchRecipient,
     NotificationRequestKind,
     NotificationDeliveryData,
-    ChurchRecipient,
+    InboxAddress,
     NotificationPayload
   >({
-    name: CHURCH_SINK_NAMES.inbox,
+    name: SINK_NAMES.inbox,
     enabled: config.notifications.inbox.enabled,
     lookup: async ({ to }) =>
       (await churchRepository.findMemberEmail({
@@ -112,9 +111,9 @@ export function registerChurchSinks({
         userId: to.userId,
       })) === null
         ? null
-        : to,
+        : { recipientId: to.userId, scopeId: to.churchId },
     // An email-only kind has no inbox template, so the inbox skips it.
-    templates: sinkTemplates<ChurchRecipient, NotificationPayload>({
+    templates: sinkTemplates<InboxAddress, NotificationPayload>({
       kinds,
       render: ({ handler }) => {
         const { inbox } = handler;

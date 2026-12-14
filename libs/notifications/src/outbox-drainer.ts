@@ -1,5 +1,8 @@
-import type { AppConfig } from '@church/app-config';
-import { EmailSendError, type EmailTransport } from '@lunalabs/email';
+import {
+  type DeliverableEmail,
+  EmailSendError,
+  type EmailTransport,
+} from '@lunalabs/email';
 import {
   addMilliseconds,
   type Instant,
@@ -8,9 +11,18 @@ import {
   nowAsDate,
   toDate,
 } from '@lunalabs/time';
-import type { ChurchNotifier } from '../domain/contracts/application/church-notifier';
+import { emailRoutingFor } from './email-routing';
+import { SINK_NAMES } from './notifier';
+import type { INotifier } from './notifier.types';
+import type { ErrorReporter, TraceReader, UnitOfWork } from './observability';
+import {
+  type ChannelOutcomes,
+  NOTIFICATION_MESSAGE_KIND,
+  type NotificationOutboxMessage,
+  type OutboxMessage,
+  type OutboxRepository,
+} from './outbox.repository';
 import type {
-  DbOutboxDrainerDependencies,
   DeliverEmailInput,
   DrainOnceInput,
   DrainOnceResult,
@@ -18,7 +30,8 @@ import type {
   FailTerminallyInput,
   IOutboxDrainer,
   MarkSentInput,
-  OutboxKindRegistry,
+  OutboxDeliveryPolicy,
+  OutboxDrainerDependencies,
   PrepareAndDeliverInput,
   ProcessEmailMessageInput,
   ProcessNotificationMessageInput,
@@ -27,22 +40,9 @@ import type {
   ReportFailureInput,
   RetryOrFailInput,
   SkipDeliveryInput,
-} from '../domain/contracts/application/outbox-drainer';
-import type { PreparedEmail } from '../domain/contracts/infrastructure/email-sender';
-import type { ErrorReporter } from '../domain/contracts/infrastructure/error-reporter';
-import type {
-  ChannelOutcomes,
-  OutboxRepository,
-} from '../domain/contracts/infrastructure/outbox.repository';
-import type { Tracing } from '../domain/contracts/infrastructure/tracing';
-import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
-import type { NotificationDeliveryData } from '../domain/notification-kinds';
-import {
-  hasExhaustedRetries,
-  nextRetryAt,
-} from '../domain/services/notifications/outbox-retry-policy';
-import { CHURCH_SINK_NAMES } from './church-notifier';
-import { emailRoutingFor } from './email-routing';
+} from './outbox-drainer.types';
+import type { OutboxKindLookup } from './outbox-kinds';
+import { hasExhaustedRetries, nextRetryAt } from './outbox-retry-policy';
 
 /** Sent-row pruning runs hourly, not on every poll: its delete scans the sent history. */
 const PRUNE_SENT_INTERVAL_MS = 60 * 60 * 1000;
@@ -52,15 +52,45 @@ class OutboxDeliveryFailedError extends Error {
   override name = 'OutboxDeliveryFailedError';
 }
 
-export class DbOutboxDrainer implements IOutboxDrainer {
-  private readonly outboxRepository: OutboxRepository;
-  private readonly kinds: OutboxKindRegistry;
-  private readonly emailTransport: EmailTransport<PreparedEmail>;
-  private readonly notifier: ChurchNotifier;
-  private readonly unitOfWork: UnitOfWork;
+type Message<TRecipient, TEmail extends DeliverableEmail> = OutboxMessage<
+  TRecipient,
+  TEmail
+>;
+
+/** A row of the notification kind; every other kind is a direct email message. */
+function isNotificationMessage<TRecipient, TEmail extends DeliverableEmail>(
+  message: Message<TRecipient, TEmail>,
+): message is NotificationOutboxMessage<TRecipient, TEmail> {
+  return message.kind === NOTIFICATION_MESSAGE_KIND;
+}
+
+/**
+ * Delivers the outbox: each claimed row goes to its kind's handler (a direct
+ * email message) or to every sink (a Notification), with retries, a
+ * processing lease and pruning of sent history.
+ */
+export class OutboxDrainer<
+  TTx = unknown,
+  TRecipient = unknown,
+  TEmail extends DeliverableEmail = DeliverableEmail,
+> implements IOutboxDrainer
+{
+  private readonly outboxRepository: OutboxRepository<
+    TTx,
+    Message<TRecipient, TEmail>,
+    TEmail
+  >;
+  private readonly kinds: OutboxKindLookup<
+    TRecipient,
+    Message<TRecipient, TEmail>,
+    TEmail
+  >;
+  private readonly emailTransport: EmailTransport<TEmail>;
+  private readonly notifier: INotifier<TRecipient, string, unknown>;
+  private readonly unitOfWork: UnitOfWork<TTx>;
   private readonly errorReporter: ErrorReporter;
-  private readonly tracing: Tracing;
-  private readonly outboxPolicy: AppConfig['outbox'];
+  private readonly tracing: TraceReader;
+  private readonly outboxPolicy: OutboxDeliveryPolicy;
   private readonly emailIdempotencyRetentionMs: number;
   private lastPrunedAt: Instant | undefined;
 
@@ -70,10 +100,10 @@ export class DbOutboxDrainer implements IOutboxDrainer {
     emailTransport,
     notifier,
     unitOfWork,
-    config,
+    policy,
     errorReporter,
     tracing,
-  }: DbOutboxDrainerDependencies) {
+  }: OutboxDrainerDependencies<TTx, TRecipient, TEmail>) {
     this.errorReporter = errorReporter;
     this.tracing = tracing;
     this.outboxRepository = outboxRepository;
@@ -81,9 +111,8 @@ export class DbOutboxDrainer implements IOutboxDrainer {
     this.emailTransport = emailTransport;
     this.notifier = notifier;
     this.unitOfWork = unitOfWork;
-    const { outbox } = config;
-    this.outboxPolicy = outbox;
-    this.emailIdempotencyRetentionMs = outbox.emailIdempotencyRetentionMs;
+    this.outboxPolicy = policy;
+    this.emailIdempotencyRetentionMs = policy.emailIdempotencyRetentionMs;
   }
 
   async drainOnce(input: DrainOnceInput): Promise<DrainOnceResult> {
@@ -146,7 +175,7 @@ export class DbOutboxDrainer implements IOutboxDrainer {
    */
   private async processIsolated({
     message,
-  }: ProcessOneInput): Promise<'sent' | 'failed'> {
+  }: ProcessOneInput<Message<TRecipient, TEmail>>): Promise<'sent' | 'failed'> {
     try {
       // A reclaimed row that keeps stranding is a poison message.
       if (
@@ -176,8 +205,8 @@ export class DbOutboxDrainer implements IOutboxDrainer {
 
   private async processOne({
     message,
-  }: ProcessOneInput): Promise<'sent' | 'failed'> {
-    if (message.kind === 'notification') {
+  }: ProcessOneInput<Message<TRecipient, TEmail>>): Promise<'sent' | 'failed'> {
+    if (isNotificationMessage(message)) {
       return this.processNotificationMessage({ message });
     }
     return this.processEmailMessage({ message });
@@ -189,7 +218,7 @@ export class DbOutboxDrainer implements IOutboxDrainer {
    */
   private async processEmailMessage({
     message,
-  }: ProcessEmailMessageInput): Promise<'sent' | 'failed'> {
+  }: ProcessEmailMessageInput<TEmail>): Promise<'sent' | 'failed'> {
     const handler = this.kinds.emailMessageKind({ kind: message.kind });
     if (!handler) {
       await this.failTerminally({
@@ -222,7 +251,9 @@ export class DbOutboxDrainer implements IOutboxDrainer {
    */
   private async processNotificationMessage({
     message,
-  }: ProcessNotificationMessageInput): Promise<'sent' | 'failed'> {
+  }: ProcessNotificationMessageInput<TRecipient, TEmail>): Promise<
+    'sent' | 'failed'
+  > {
     const { to, kind, data } = message.payload;
     const handler = this.kinds.notificationKind({ kind });
     if (!handler) {
@@ -268,10 +299,9 @@ export class DbOutboxDrainer implements IOutboxDrainer {
         });
         return 'sent';
       }
-      // Loaded by this kind's own handler, so they are this kind's facts.
-      facts = loaded.facts as NotificationDeliveryData;
+      facts = loaded.facts;
       const frozenFacts = facts;
-      // Every retry re-renders from these, never from live scheduling objects.
+      // Every retry re-renders from these, never from live objects.
       await this.unitOfWork.run((tx) =>
         this.outboxRepository.recordDeliveryFacts({
           id: message.id,
@@ -355,7 +385,9 @@ export class DbOutboxDrainer implements IOutboxDrainer {
   private async skipDelivery({
     message,
     why,
-  }: SkipDeliveryInput): Promise<void> {
+  }: SkipDeliveryInput<
+    NotificationOutboxMessage<TRecipient, TEmail>
+  >): Promise<void> {
     console.warn(
       `[Outbox] notification ${message.id} (${message.payload.kind}) skipped: ${why}`,
     );
@@ -364,8 +396,8 @@ export class DbOutboxDrainer implements IOutboxDrainer {
         id: message.id,
         sentAt: nowAsDate(),
         channelOutcomes: {
-          [CHURCH_SINK_NAMES.email]: 'skipped',
-          [CHURCH_SINK_NAMES.inbox]: 'skipped',
+          [SINK_NAMES.email]: 'skipped',
+          [SINK_NAMES.inbox]: 'skipped',
           ...message.channelOutcomes,
         },
         tx,
@@ -381,7 +413,9 @@ export class DbOutboxDrainer implements IOutboxDrainer {
   private async prepareAndDeliver({
     message,
     email,
-  }: PrepareAndDeliverInput): Promise<'sent' | 'failed'> {
+  }: PrepareAndDeliverInput<Message<TRecipient, TEmail>, TEmail>): Promise<
+    'sent' | 'failed'
+  > {
     const delivery = await this.unitOfWork.run((tx) =>
       this.outboxRepository.recordEmailPrepared({
         id: message.id,
@@ -399,7 +433,9 @@ export class DbOutboxDrainer implements IOutboxDrainer {
   private async deliverEmail({
     message,
     delivery,
-  }: DeliverEmailInput): Promise<'sent' | 'failed'> {
+  }: DeliverEmailInput<Message<TRecipient, TEmail>, TEmail>): Promise<
+    'sent' | 'failed'
+  > {
     if (delivery.deliveredAt) {
       await this.markSent({ message });
       return 'sent';
@@ -455,7 +491,9 @@ export class DbOutboxDrainer implements IOutboxDrainer {
     }
   }
 
-  private async markSent({ message }: MarkSentInput): Promise<void> {
+  private async markSent({
+    message,
+  }: MarkSentInput<Message<TRecipient, TEmail>>): Promise<void> {
     await this.unitOfWork.run((tx) =>
       this.outboxRepository.markSent({
         id: message.id,
@@ -470,7 +508,7 @@ export class DbOutboxDrainer implements IOutboxDrainer {
     message,
     reason,
     retryable,
-  }: RetryOrFailInput): Promise<void> {
+  }: RetryOrFailInput<Message<TRecipient, TEmail>>): Promise<void> {
     const attempts = message.attempts + 1;
     if (
       retryable &&
@@ -500,7 +538,9 @@ export class DbOutboxDrainer implements IOutboxDrainer {
    * A message that will never be delivered: the maintainer must notice.
    * Terminal failures only; a retry is expected noise, a dead letter is not.
    */
-  private reportFailure({ message }: ReportFailureInput): void {
+  private reportFailure({
+    message,
+  }: ReportFailureInput<Message<TRecipient, TEmail>>): void {
     // Runs inside the outbox.delivery span.
     const traceId = this.tracing.activeTraceId();
     this.errorReporter.report({
@@ -519,7 +559,7 @@ export class DbOutboxDrainer implements IOutboxDrainer {
     message,
     reason,
     attempts = message.attempts,
-  }: FailTerminallyInput): Promise<void> {
+  }: FailTerminallyInput<Message<TRecipient, TEmail>>): Promise<void> {
     this.reportFailure({ message });
     await this.unitOfWork.run((tx) =>
       this.outboxRepository.markFailed({

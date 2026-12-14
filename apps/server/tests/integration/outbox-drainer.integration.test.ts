@@ -18,6 +18,7 @@ import {
 } from '@church/db';
 import { m } from '@church/i18n/messages';
 import { DeliveryModeEmailTransport, EmailSendError } from '@lunalabs/email';
+import { OutboxDrainer } from '@lunalabs/notifications';
 import {
   addMilliseconds,
   fromDate,
@@ -31,7 +32,6 @@ import {
 import { and, eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testDb, truncateAll } from './repositories/setup';
-import { DbOutboxDrainer } from '@/application/db-outbox-drainer';
 import { DbVolunteerTransferManager } from '@/application/db-volunteer-transfer-manager';
 import { UndoWindows } from '@/application/undo-windows';
 import {
@@ -109,14 +109,14 @@ interface BuildDrainerInput {
   emailSender: EmailSender;
 }
 
-function buildDrainer({ emailSender }: BuildDrainerInput): DbOutboxDrainer {
-  return new DbOutboxDrainer({
+function buildDrainer({ emailSender }: BuildDrainerInput): OutboxDrainer {
+  return new OutboxDrainer({
     outboxRepository,
     kinds: buildKinds({ emailSender }),
     emailTransport: emailSender,
     notifier: buildNotifier({ emailSender }),
     unitOfWork,
-    config: appConfig,
+    policy: appConfig.outbox,
     errorReporter: { report: () => undefined },
     tracing: new OtelTracing(),
   });
@@ -155,7 +155,7 @@ async function mintOrStore({ email }: MintOrStoreInput): Promise<void> {
   }
 }
 
-describe('DbOutboxDrainer (integration)', () => {
+describe('OutboxDrainer (integration)', () => {
   it('sends a real minted invitation end to end and marks it sent', async () => {
     await storeMemberInvitation({
       db: testDb,
@@ -280,7 +280,7 @@ class FlakyEmailSender extends CaptureEmailSender {
   }
 }
 
-describe('DbOutboxDrainer — sent row retention (#1487 P21, integration)', () => {
+describe('OutboxDrainer — sent row retention (#1487 P21, integration)', () => {
   const at = '2026-11-02T12:00:00.000Z' as Instant;
   const { sentRetentionMs } = appConfig.outbox;
   const ago = (ms: number) =>
@@ -387,7 +387,7 @@ describe('DbOutboxDrainer — sent row retention (#1487 P21, integration)', () =
   });
 });
 
-describe('DbOutboxDrainer — invitation email retry safety (issue #619, integration)', () => {
+describe('OutboxDrainer — invitation email retry safety (issue #619, integration)', () => {
   const firstAttempt = '2026-11-02T12:00:00.000Z' as Instant;
   const { emailIdempotencyRetentionMs, maxAttempts, backoffCapMinutes } =
     appConfig.outbox;
@@ -620,7 +620,7 @@ describe('DbOutboxDrainer — invitation email retry safety (issue #619, integra
   });
 });
 
-describe('DbOutboxDrainer — development/staging email delivery mode (ticket #884, integration)', () => {
+describe('OutboxDrainer — development/staging email delivery mode (ticket #884, integration)', () => {
   const firstAttempt = '2026-11-02T12:00:00.000Z' as Instant;
   const { backoffCapMinutes, maxAttempts } = appConfig.outbox;
   // The chained path (no User) is drained directly; a Church Member's N1 goes
@@ -1360,14 +1360,14 @@ describe('Ministry Invitation Notification through email and inbox (ticket #621,
     emailSender,
     config = appConfig,
     inboxRepository,
-  }: DrainerForInput): DbOutboxDrainer {
-    return new DbOutboxDrainer({
+  }: DrainerForInput): OutboxDrainer {
+    return new OutboxDrainer({
       outboxRepository,
       kinds: buildKinds({ emailSender, config }),
       emailTransport: emailSender,
       notifier: buildNotifier({ emailSender, config, inboxRepository }),
       unitOfWork,
-      config,
+      policy: config.outbox,
       errorReporter: { report: () => undefined },
       tracing: new OtelTracing(),
     });

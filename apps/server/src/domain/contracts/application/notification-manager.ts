@@ -1,12 +1,17 @@
+import type { IInboxNotificationManager } from '@lunalabs/notifications';
 import type { CalendarDay } from '@lunalabs/time';
 import type { NotificationId } from '../../branded-ids';
 import type {
+  Notification,
   NotificationOwner,
-  NotificationPage,
 } from '../../entities/notification';
-import type { NotificationCategory } from '../../notification-kinds';
+import type {
+  NotificationCategory,
+  NotificationPayload,
+} from '../../notification-kinds';
 import type { IInboxPageRewording } from './notification-kind-registry';
-import type { NotificationRepository } from '@/domain/contracts/infrastructure/notification.repository';
+import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
+import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
 
 /** Narrows the list; each filter left out keeps every row. */
 export interface NotificationListFilters {
@@ -34,7 +39,10 @@ export interface NotificationMinistryOption {
   name: string;
 }
 
-export interface MemberNotificationPage extends NotificationPage {
+export interface MemberNotificationPage {
+  items: Notification[];
+  /** Opaque cursor for the next page; absent on the last one. */
+  nextCursor?: string;
   /** Unread rows in the whole inbox, not only the loaded pages. */
   unreadCount: number;
 }
@@ -57,9 +65,12 @@ export interface INotificationManager {
 }
 
 export interface DbNotificationManagerDependencies {
-  notificationRepository: NotificationRepository;
+  /** The package's inbox, addressed by recipient and scope. */
+  inbox: IInboxNotificationManager<NotificationPayload>;
   /** Each Module's rewording of its stored notices, applied to every loaded page. */
   notificationKinds: IInboxPageRewording<NotificationOwner>;
-  /** Page size when the caller names none (validated central config). */
-  defaultPageSize: number;
+  /** Reads the Church Timezone the `from`/`to` days are in. */
+  churchRepository: ChurchRepository;
+  /** The Ministry filter's options ("ministries with notices"). */
+  ministryRepository: MinistryRepository;
 }

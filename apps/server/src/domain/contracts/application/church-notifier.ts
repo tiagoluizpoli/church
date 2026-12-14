@@ -1,19 +1,51 @@
 import type { AppConfig } from '@church/app-config';
 import type {
+  IEmailNotificationSink,
+  IInboxNotificationSink,
+  INotifier,
+  NotificationTemplate,
+} from '@lunalabs/notifications';
+import type {
   NotificationDeliveryData,
+  NotificationPayload,
   NotificationRequestKind,
 } from '../../notification-kinds';
 import type { ChurchRecipient } from './church-notifications';
-import type { IEmailNotificationSink } from './email-notification-sink';
-import type { IInboxNotificationSink } from './inbox-notification-sink';
-import type { NotificationKindHandler } from './notification-kind-registry';
-import type { INotifier, NotificationTemplate } from './notifier';
-import type { OutboxKindRegistry } from './outbox-drainer';
+import type {
+  INotificationKindRegistry,
+  NotificationKindHandler,
+} from './notification-kind-registry';
 import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
-import type { EmailSender } from '@/domain/contracts/infrastructure/email-sender';
+import type {
+  EmailLocale,
+  EmailPayload,
+  EmailSender,
+} from '@/domain/contracts/infrastructure/email-sender';
 import type { NotificationRepository } from '@/domain/contracts/infrastructure/notification.repository';
-import type { OutboxRepository } from '@/domain/contracts/infrastructure/outbox.repository';
+import type {
+  OutboxMessage,
+  OutboxRepository,
+} from '@/domain/contracts/infrastructure/outbox.repository';
 import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
+
+/** The kinds the drainer and the sinks look up; they know none of them themselves. */
+export type OutboxKindRegistry = INotificationKindRegistry<
+  ChurchRecipient,
+  OutboxMessage
+>;
+
+/** The Church's email sink: a member's address, a Church email payload. */
+export type ChurchEmailNotificationSink = IEmailNotificationSink<
+  ChurchRecipient,
+  EmailPayload,
+  EmailLocale
+>;
+
+/** The Church's inbox sink, writing Church notices. */
+export type ChurchInboxNotificationSink = IInboxNotificationSink<
+  ChurchRecipient,
+  NotificationPayload
+>;
 
 /** The Notifier with the Church's recipient, kinds and delivery facts fixed. */
 export type ChurchNotifier = INotifier<
@@ -49,7 +81,7 @@ export interface BuildChurchNotifierInput {
 export interface RegisterChurchSinksInput {
   config: AppConfig;
   churchRepository: ChurchRepository;
-  emailSink: IEmailNotificationSink;
-  inboxSink: IInboxNotificationSink;
+  emailSink: ChurchEmailNotificationSink;
+  inboxSink: ChurchInboxNotificationSink;
   kinds: OutboxKindRegistry;
 }

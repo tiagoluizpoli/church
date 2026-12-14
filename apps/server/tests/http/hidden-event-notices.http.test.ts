@@ -1,5 +1,9 @@
 import { type AppConfig, appConfig } from '@church/app-config';
 import { event, outboxMessage } from '@church/db';
+import {
+  InboxNotificationManager,
+  OutboxDrainer,
+} from '@lunalabs/notifications';
 import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import {
   afterAll,
@@ -16,7 +20,6 @@ import { NotificationController } from '@/api/controllers/notification-controlle
 import { ChurchRecipients } from '@/application/church-recipients';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbNotificationManager } from '@/application/db-notification-manager';
-import { DbOutboxDrainer } from '@/application/db-outbox-drainer';
 import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
 import {
   ChurchId,
@@ -97,9 +100,13 @@ beforeAll(async () => {
   const controller = new NotificationController({
     sessionGateway: testSessionGateway(),
     notificationManager: new DbNotificationManager({
-      notificationRepository,
+      inbox: new InboxNotificationManager({
+        notificationRepository,
+        defaultPageSize: appConfig.notifications.pageSize,
+      }),
       notificationKinds: schedulingInboxPage({ db }),
-      defaultPageSize: appConfig.notifications.pageSize,
+      churchRepository,
+      ministryRepository: harness.ministryRepository,
     }),
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: new AuthorityGuard({
@@ -189,13 +196,13 @@ async function drain(locale: EmailLocale = 'en') {
     defaultLocale: locale,
   };
   const emailSender = new CaptureEmailSender({ appName: 'Church' });
-  const result = await new DbOutboxDrainer({
+  const result = await new OutboxDrainer({
     outboxRepository: harness.outboxRepository,
     kinds: harness.buildKinds({ emailSender, config }),
     emailTransport: emailSender,
     notifier: harness.buildNotifier({ emailSender, config }),
     unitOfWork,
-    config,
+    policy: config.outbox,
     errorReporter: { report: () => undefined },
     tracing: new OtelTracing(),
   }).drainOnce({ limit: 10 });

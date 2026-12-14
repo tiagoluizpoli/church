@@ -1,4 +1,8 @@
 import { env } from '@church/env/server';
+import {
+  InboxNotificationManager,
+  OutboxDrainer,
+} from '@lunalabs/notifications';
 import { debugEndpointsEnabled } from '../../api/utils/debug-endpoints';
 import {
   DbActiveChurchSelectionManager,
@@ -20,7 +24,6 @@ import {
   DbMinistryMembersListManager,
   DbMinistryRoleManager,
   DbNotificationManager,
-  DbOutboxDrainer,
   DbParticipationReader,
   DbPeopleListManager,
   DbPlanningEventManager,
@@ -242,7 +245,6 @@ export function buildManagers({
       ministryRepository,
       authorityManager,
       unitOfWork,
-      outboxRepository,
       notifications,
       churchIdentity,
       config,
@@ -318,7 +320,7 @@ export function buildManagers({
   });
   const outboxDrainer =
     overrides.outboxDrainer ??
-    new DbOutboxDrainer({
+    new OutboxDrainer({
       outboxRepository,
       kinds: notificationKinds,
       emailTransport: emailSender,
@@ -332,7 +334,7 @@ export function buildManagers({
         kinds: notificationKinds,
       }),
       unitOfWork,
-      config,
+      policy: config.outbox,
       errorReporter,
       tracing,
     });
@@ -552,9 +554,13 @@ export function buildManagers({
   const notificationManager =
     overrides.notificationManager ??
     new DbNotificationManager({
-      notificationRepository,
+      inbox: new InboxNotificationManager({
+        notificationRepository,
+        defaultPageSize: config.notifications.pageSize,
+      }),
       notificationKinds,
-      defaultPageSize: config.notifications.pageSize,
+      churchRepository,
+      ministryRepository,
     });
 
   const invitationListManager =

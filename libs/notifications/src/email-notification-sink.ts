@@ -1,37 +1,43 @@
-import { EmailSendError } from '@lunalabs/email';
+import { type DeliverableEmail, EmailSendError } from '@lunalabs/email';
 import { millisecondsBetween, now } from '@lunalabs/time';
-import type { ChurchRecipient } from '../domain/contracts/application/church-notifications';
 import type {
   EmailNotificationSinkDependencies,
   EmailRecipientAddress,
   IEmailNotificationSink,
+  NotificationEmailSender,
   PrepareInput,
-} from '../domain/contracts/application/email-notification-sink';
-import type {
-  SinkDeliverInput,
-  SinkOutcome,
-} from '../domain/contracts/application/notifier';
-import type {
-  EmailPayload,
-  EmailSender,
-} from '../domain/contracts/infrastructure/email-sender';
-import type {
-  OutboxEmailDelivery,
-  OutboxRepository,
-} from '../domain/contracts/infrastructure/outbox.repository';
-import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
+} from './email-notification-sink.types';
 import { emailRoutingFor } from './email-routing';
+import type { SinkDeliverInput, SinkOutcome } from './notifier.types';
+import type { UnitOfWork } from './observability';
+import type { OutboxEmailDelivery } from './outbox.repository';
 
 /**
- * Delivers through the prepared-request boundary (ticket 09.1): the request,
+ * Delivers through the prepared-request boundary: the request,
  * the delivery-derived key and the first-attempt Instant are persisted before
  * the first provider call and resent unchanged; a confirmed receipt
  * suppresses any replay.
  */
-export class EmailNotificationSink implements IEmailNotificationSink {
-  private readonly emailSender: EmailSender;
-  private readonly outboxRepository: OutboxRepository;
-  private readonly unitOfWork: UnitOfWork;
+export class EmailNotificationSink<
+  TTx,
+  TRecipient,
+  TContent,
+  TLocale,
+  TEmail extends DeliverableEmail,
+> implements IEmailNotificationSink<TRecipient, TContent, TLocale>
+{
+  private readonly emailSender: NotificationEmailSender<
+    TContent,
+    TLocale,
+    TEmail
+  >;
+  private readonly outboxRepository: EmailNotificationSinkDependencies<
+    TTx,
+    TContent,
+    TLocale,
+    TEmail
+  >['outboxRepository'];
+  private readonly unitOfWork: UnitOfWork<TTx>;
   private readonly emailIdempotencyRetentionMs: number;
 
   constructor({
@@ -39,7 +45,7 @@ export class EmailNotificationSink implements IEmailNotificationSink {
     outboxRepository,
     unitOfWork,
     emailIdempotencyRetentionMs,
-  }: EmailNotificationSinkDependencies) {
+  }: EmailNotificationSinkDependencies<TTx, TContent, TLocale, TEmail>) {
     this.emailSender = emailSender;
     this.outboxRepository = outboxRepository;
     this.unitOfWork = unitOfWork;
@@ -51,9 +57,9 @@ export class EmailNotificationSink implements IEmailNotificationSink {
     deliveryId,
     render,
   }: SinkDeliverInput<
-    ChurchRecipient,
-    EmailRecipientAddress,
-    EmailPayload
+    TRecipient,
+    EmailRecipientAddress<TLocale>,
+    TContent
   >): Promise<SinkOutcome> {
     const saved = await this.outboxRepository.findEmailDelivery({
       id: deliveryId,
@@ -106,7 +112,7 @@ export class EmailNotificationSink implements IEmailNotificationSink {
     deliveryId,
     payload,
     address,
-  }: PrepareInput): Promise<OutboxEmailDelivery> {
+  }: PrepareInput<TContent, TLocale>): Promise<OutboxEmailDelivery<TEmail>> {
     return this.unitOfWork.run((tx) =>
       this.outboxRepository.recordEmailPrepared({
         id: deliveryId,

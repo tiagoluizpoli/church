@@ -507,10 +507,10 @@ zone owns each file:
 | `database` | anything | the `@church/db` client and plumbing, which assemble every Module's tables |
 | `paid` | Core, Supporting, server shared, libraries, reusable, building blocks, database | `scheduling` |
 | `core` | Supporting, server shared, libraries, reusable, building blocks, database | `core` |
-| `supporting` | Supporting, server shared, libraries, reusable, building blocks, database | `notifications`, `email` until their code moves to `libs/` (#1658, #1663) |
+| `supporting` | Supporting, server shared, libraries, reusable, building blocks, database | none: `email` and `notifications` moved to `libs/` (#1658, #1663) |
 | `server-shared` | server shared, libraries, reusable, building blocks, database | `server-shared`: generic server plumbing, below |
 | `library` | libraries, reusable, building blocks | `i18n`, `env`, `app-config`, `domain-rules` |
-| `reusable` | reusable, building blocks and npm packages; never `@church/*` | `time`, `file-storage`, `document-rendering`: the `libs/` packages (ADR-0028) |
+| `reusable` | reusable, building blocks and npm packages; never `@church/*` | `time`, `email`, `file-storage`, `document-rendering`, `notifications`: the `libs/` packages (ADR-0028) |
 | `building-blocks` | nothing: only relative files and `node:` built-ins, no npm or workspace package | `@lunalabs/building-blocks` |
 | `web-feature` | shared web code, libraries, reusable, building blocks | `web-<feature>`, one per web feature |
 | `web-shared` | shared web code, libraries, reusable, building blocks | `web-shared`: components, hooks, lib, shared, utils, the API client |
@@ -528,8 +528,8 @@ packages and `node:` built-ins. Any `@church/*` import fails, even one of a
 package no entry covers (`@church/config`), and so does a `@church/*` name in
 any dependency list of a `libs/*/package.json`. A Supporting Module takes this
 kind once its code imports only what the kind allows: file storage and
-document rendering already do; email (#1658) and notifications (#1663) switch
-when their code moves to `libs/`, so the switch adds no baseline entry.
+document rendering did; email (#1658) and notifications (#1663) switched
+when their code moved to `libs/`, so the switch added no baseline entry.
 
 **The server shared zone** (`server-shared`) holds generic server plumbing
 that every Module uses, so using it is not a tangle: the unit of work and

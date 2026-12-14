@@ -19,7 +19,6 @@ export { DbMinistryMembersListManager } from './db-ministry-members-list-manager
 export { DbMinistryMembershipManager } from './db-ministry-membership-manager';
 export { DbMinistryRoleManager } from './db-ministry-role-manager';
 export { DbNotificationManager } from './db-notification-manager';
-export { DbOutboxDrainer } from './db-outbox-drainer';
 export { DbParticipationReader } from './db-participation-reader';
 export { DbPeopleListManager } from './db-people-list-manager';
 export { DbPlanningEventManager } from './db-planning-event-manager';

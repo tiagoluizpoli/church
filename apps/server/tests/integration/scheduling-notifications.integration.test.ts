@@ -17,6 +17,7 @@ import {
   swapRequest,
 } from '@church/db';
 import { m } from '@church/i18n/messages';
+import { OutboxDrainer } from '@lunalabs/notifications';
 import {
   type Instant,
   parseCalendarDay,
@@ -29,7 +30,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChurchNotifications } from '@/application/church-notifications';
 import { ChurchRecipients } from '@/application/church-recipients';
 import { DbAvailabilityCheckManager } from '@/application/db-availability-check-manager';
-import { DbOutboxDrainer } from '@/application/db-outbox-drainer';
 import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
 import {
   AssignmentId,
@@ -124,14 +124,14 @@ class FlakyInboxRepository extends DrizzleNotificationRepository {
 function buildDrainer(
   emailSender: CaptureEmailSender,
   inboxRepository?: DrizzleNotificationRepository,
-): DbOutboxDrainer {
-  return new DbOutboxDrainer({
+): OutboxDrainer {
+  return new OutboxDrainer({
     outboxRepository,
     kinds: harness.buildKinds({ emailSender }),
     emailTransport: emailSender,
     notifier: harness.buildNotifier({ emailSender, inboxRepository }),
     unitOfWork,
-    config: appConfig,
+    policy: appConfig.outbox,
     errorReporter: { report: () => undefined },
     tracing: new OtelTracing(),
   });

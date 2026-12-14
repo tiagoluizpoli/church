@@ -5,9 +5,9 @@ import type {
   TransferDigestDeliveryFacts,
 } from '../../notification-kinds';
 import type { ChurchRecipient } from './church-notifications';
-import type { EmailRecipientAddress } from './email-notification-sink';
 import type {
   EmailMessageHandler,
+  EmailRecipientAddress,
   NotificationKindHandler,
 } from './notification-kind-registry';
 import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';

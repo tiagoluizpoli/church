@@ -1,3 +1,4 @@
+import type { OutboxMessageStatus } from '@lunalabs/notifications';
 import type { Instant } from '@lunalabs/time';
 import type {
   ChurchId,
@@ -343,7 +344,27 @@ interface EnqueueOutboxMessageBase {
 export type EnqueueOutboxMessageInput = EnqueueOutboxMessageBase &
   InvitationEnqueue;
 
+export interface FindLatestOutboxStatusForMinistryInvitationInput {
+  churchId: ChurchId;
+  ministryInvitationId: string;
+  tx?: TransactionContext;
+}
+
 export interface MinistryInvitationRepository {
+  /**
+   * Reads the most recent outbox row's status for a Ministry Invitation.
+   * There is no FK column — `payload` is jsonb — so this matches
+   * structurally on the invitation id (top level for Transactional rows,
+   * under `data` for `ministry_invitation` Notifications), scoped by Church. A
+   * resend enqueues a second row for the same invitation, so "latest" is
+   * ordered by `createdAt` descending; the minting API's response surfaces
+   * this as the invitation's delivery status (spec #56 §6.4). Returns
+   * `null` when no outbox row exists yet for that invitation.
+   */
+  findLatestStatusForMinistryInvitation(
+    input: FindLatestOutboxStatusForMinistryInvitationInput,
+  ): Promise<OutboxMessageStatus | null>;
+
   /**
    * Serializes concurrent mints for the same (Ministry, normalized email)
    * pair behind a transaction-scoped advisory lock, so two simultaneous

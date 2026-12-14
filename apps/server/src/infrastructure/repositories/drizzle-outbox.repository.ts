@@ -1,15 +1,28 @@
 import {
-  ministryInvitation,
   notification,
   outboxInvitationSubject,
   outboxMessage,
 } from '@church/db';
 import type { EmailDestination } from '@lunalabs/email';
+import type {
+  ChannelOutcomes,
+  ClaimPendingOutboxMessagesInput,
+  DeleteSentOutboxMessagesInput,
+  EnqueueNotificationOutboxMessageInput,
+  FindOutboxEmailDeliveryInput,
+  HeldOutboxRow,
+  MarkOutboxMessageFailedInput,
+  MarkOutboxMessageSentInput,
+  RecordOutboxDeliveryFactsInput,
+  RecordOutboxEmailDeliveredInput,
+  RecordOutboxEmailDestinationConfirmedInput,
+  RecordOutboxEmailPreparedInput,
+  UndoKeyRowsInput,
+} from '@lunalabs/notifications';
 import { fromDate, toDate } from '@lunalabs/time';
 import {
   and,
   asc,
-  desc,
   eq,
   inArray,
   isNull,
@@ -23,34 +36,20 @@ import type { ChurchId } from '../../domain/branded-ids';
 import type { PreparedEmail } from '../../domain/contracts/infrastructure/email-sender';
 import type {
   ChainedInvitationOutboxMessage,
-  ChannelOutcomes,
   ChurchBootstrapOutboxMessage,
-  ClaimPendingOutboxMessagesInput,
-  DeleteSentOutboxMessagesInput,
-  EnqueueNotificationOutboxMessageInput,
-  FindLatestOutboxStatusForMinistryInvitationInput,
-  FindOutboxEmailDeliveryInput,
-  HeldOutboxRow,
-  MarkOutboxMessageFailedInput,
-  MarkOutboxMessageSentInput,
   NotificationOutboxMessage,
   OutboxEmailDelivery,
   OutboxMessage,
-  OutboxMessageStatus,
   OutboxRepository,
-  RecordOutboxDeliveryFactsInput,
-  RecordOutboxEmailDeliveredInput,
-  RecordOutboxEmailDestinationConfirmedInput,
-  RecordOutboxEmailPreparedInput,
-  UndoKeyRowsInput,
 } from '../../domain/contracts/infrastructure/outbox.repository';
+import type { TransactionContext } from '../../domain/contracts/infrastructure/transaction-context';
 import type { AnyDrizzleDb } from './drizzle-db.types';
 import type {
   DrizzleOutboxRepositoryInput,
   OutboxMessageRow,
 } from './drizzle-outbox.repository.types';
 import { currentEmailDeliveryMode } from './drizzle-runtime-configuration.repository';
-import { getClient, withChurchIsolation } from './helpers';
+import { getClient } from './helpers';
 
 export class DrizzleOutboxRepository implements OutboxRepository {
   constructor({ db }: DrizzleOutboxRepositoryInput) {
@@ -60,7 +59,7 @@ export class DrizzleOutboxRepository implements OutboxRepository {
   private readonly db: AnyDrizzleDb;
 
   async claimPending(
-    input: ClaimPendingOutboxMessagesInput,
+    input: ClaimPendingOutboxMessagesInput<TransactionContext>,
   ): Promise<OutboxMessage[]> {
     const { limit, now, staleBefore, tx } = input;
     const client = getClient({ db: this.db, tx });
@@ -106,7 +105,9 @@ export class DrizzleOutboxRepository implements OutboxRepository {
       .map(mapOutboxMessage);
   }
 
-  async markSent(input: MarkOutboxMessageSentInput): Promise<void> {
+  async markSent(
+    input: MarkOutboxMessageSentInput<TransactionContext>,
+  ): Promise<void> {
     const { id, providerMessageId, sentAt, channelOutcomes, tx } = input;
     await getClient({ db: this.db, tx })
       .update(outboxMessage)
@@ -114,7 +115,9 @@ export class DrizzleOutboxRepository implements OutboxRepository {
       .where(eq(outboxMessage.id, id));
   }
 
-  async markFailed(input: MarkOutboxMessageFailedInput): Promise<void> {
+  async markFailed(
+    input: MarkOutboxMessageFailedInput<TransactionContext>,
+  ): Promise<void> {
     const {
       id,
       lastError,
@@ -131,7 +134,7 @@ export class DrizzleOutboxRepository implements OutboxRepository {
   }
 
   async recordEmailPrepared(
-    input: RecordOutboxEmailPreparedInput,
+    input: RecordOutboxEmailPreparedInput<TransactionContext, PreparedEmail>,
   ): Promise<OutboxEmailDelivery> {
     const { id, email, idempotencyKey, firstAttemptAt, tx } = input;
     const [row] = await getClient({ db: this.db, tx })
@@ -149,7 +152,7 @@ export class DrizzleOutboxRepository implements OutboxRepository {
   }
 
   async recordEmailDestinationConfirmed(
-    input: RecordOutboxEmailDestinationConfirmedInput,
+    input: RecordOutboxEmailDestinationConfirmedInput<TransactionContext>,
   ): Promise<void> {
     const { id, destination, tx } = input;
     const { emailConfirmedDestinations: confirmed } = outboxMessage;
@@ -163,7 +166,7 @@ export class DrizzleOutboxRepository implements OutboxRepository {
   }
 
   async recordDeliveryFacts(
-    input: RecordOutboxDeliveryFactsInput,
+    input: RecordOutboxDeliveryFactsInput<TransactionContext>,
   ): Promise<void> {
     const { id, facts, tx } = input;
     await getClient({ db: this.db, tx })
@@ -175,7 +178,7 @@ export class DrizzleOutboxRepository implements OutboxRepository {
   }
 
   async recordEmailDelivered(
-    input: RecordOutboxEmailDeliveredInput,
+    input: RecordOutboxEmailDeliveredInput<TransactionContext>,
   ): Promise<void> {
     const { id, providerMessageId, deliveredAt, tx } = input;
     await getClient({ db: this.db, tx })
@@ -188,12 +191,15 @@ export class DrizzleOutboxRepository implements OutboxRepository {
   }
 
   async enqueueNotification(
-    input: EnqueueNotificationOutboxMessageInput,
+    input: EnqueueNotificationOutboxMessageInput<
+      TransactionContext,
+      NotificationOutboxMessage['payload']
+    >,
   ): Promise<void> {
-    const { churchId, payload, correlationId, scheduledFor, undoKey, tx } =
+    const { scopeId, payload, correlationId, scheduledFor, undoKey, tx } =
       input;
     await getClient({ db: this.db, tx }).insert(outboxMessage).values({
-      churchId,
+      churchId: scopeId,
       kind: 'notification',
       payload,
       correlationId,
@@ -203,7 +209,9 @@ export class DrizzleOutboxRepository implements OutboxRepository {
     });
   }
 
-  async lockByUndoKey(input: UndoKeyRowsInput): Promise<HeldOutboxRow[]> {
+  async lockByUndoKey(
+    input: UndoKeyRowsInput<TransactionContext>,
+  ): Promise<HeldOutboxRow[]> {
     const { undoKey, tx } = input;
     // list-order: a row lock; the undo checks every row, in no order
     const rows = await getClient({ db: this.db, tx })
@@ -240,7 +248,9 @@ export class DrizzleOutboxRepository implements OutboxRepository {
       );
   }
 
-  async deletePendingByUndoKey(input: UndoKeyRowsInput): Promise<void> {
+  async deletePendingByUndoKey(
+    input: UndoKeyRowsInput<TransactionContext>,
+  ): Promise<void> {
     const { undoKey, tx } = input;
     await getClient({ db: this.db, tx })
       .delete(outboxMessage)
@@ -253,7 +263,7 @@ export class DrizzleOutboxRepository implements OutboxRepository {
   }
 
   async findEmailDelivery(
-    input: FindOutboxEmailDeliveryInput,
+    input: FindOutboxEmailDeliveryInput<TransactionContext>,
   ): Promise<OutboxEmailDelivery | null> {
     const { id, tx } = input;
     // list-order: one outbox message by primary key
@@ -262,39 +272,6 @@ export class DrizzleOutboxRepository implements OutboxRepository {
       .from(outboxMessage)
       .where(eq(outboxMessage.id, id));
     return (row && mapEmailDelivery(row)) ?? null;
-  }
-
-  async findLatestStatusForMinistryInvitation(
-    input: FindLatestOutboxStatusForMinistryInvitationInput,
-  ): Promise<OutboxMessageStatus | null> {
-    const { churchId, ministryInvitationId, tx } = input;
-    const [row] = await getClient({ db: this.db, tx })
-      .select({ status: outboxMessage.status })
-      .from(outboxMessage)
-      .where(
-        and(
-          withChurchIsolation({ table: outboxMessage, churchId }),
-          or(
-            and(
-              eq(outboxMessage.kind, 'invitation.chained'),
-              sql`${outboxMessage.payload} ->> 'ministryInvitationId' = ${ministryInvitationId}`,
-            ),
-            and(
-              eq(outboxMessage.kind, 'notification'),
-              sql`${outboxMessage.payload} ->> 'kind' = 'ministry_invitation'`,
-              sql`${outboxMessage.payload} -> 'data' ->> 'ministryInvitationId' = ${ministryInvitationId}`,
-            ),
-            // An admin-upgraded pair is delivered by its Church offer's one T1.
-            and(
-              eq(outboxMessage.kind, 'invitation.church-bootstrap'),
-              sql`${outboxMessage.payload} ->> 'churchInvitationId' IN (SELECT ${ministryInvitation.churchInvitationId} FROM ${ministryInvitation} WHERE ${ministryInvitation.id}::text = ${ministryInvitationId})`,
-            ),
-          ),
-        ),
-      )
-      .orderBy(desc(outboxMessage.createdAt), desc(outboxMessage.id))
-      .limit(1);
-    return row?.status ?? null;
   }
 }
 
@@ -307,7 +284,7 @@ export class DrizzleOutboxRepository implements OutboxRepository {
 function mapOutboxMessage(row: OutboxMessageRow): OutboxMessage {
   const base = {
     id: row.id,
-    churchId: row.churchId as ChurchId,
+    scopeId: row.churchId as ChurchId,
     status: row.status,
     attempts: row.attempts,
     scheduledFor: row.scheduledFor,

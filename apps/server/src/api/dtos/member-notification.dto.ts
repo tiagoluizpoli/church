@@ -1,8 +1,8 @@
+import { decodeNotificationCursor } from '@lunalabs/notifications';
 import { calendarDaySchema, fromDate, instantSchema } from '@lunalabs/time';
 import { z } from 'zod';
 import type { MemberNotificationPage } from '../../domain/contracts/application/notification-manager';
 import type { Notification } from '../../domain/entities/notification';
-import { decodeNotificationCursor } from '../../domain/notification-cursor';
 import {
   availabilityNotificationDataSchema,
   cycleReadyToPrepareNotificationDataSchema,

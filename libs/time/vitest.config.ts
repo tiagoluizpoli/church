@@ -7,6 +7,9 @@ export default defineConfig({
     alias: [{ find: /^@\//, replacement: `${import.meta.dirname}/src/` }],
   },
   test: {
+    // Own module cache per workspace: the shared root default is cleared
+    // under parallel runs (#1672). Resolved from this package's root.
+    fsModuleCachePath: 'node_modules/.vitest-cache',
     environment: 'node',
     setupFiles: ['./tests/setup.ts'],
   },

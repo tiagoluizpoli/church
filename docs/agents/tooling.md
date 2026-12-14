@@ -911,8 +911,9 @@ Object storage is the Compose `storage` service (RustFS, S3 API on port
 and at the worktree's own `church-<worktree>` bucket, which `db:bootstrap`
 creates with anonymous read on `public/*` only; worktree removal and
 `db:prune -- --apply` delete it. The adapter contract suite
-(`apps/server/tests/integration/storage/`) runs against it; HTTP tests inject
-the in-memory fake (`tests/test-support/in-memory-object-storage.ts`).
+(`libs/file-storage/tests/s3-object-storage.integration.test.ts`, the
+package's `test:integration`) runs against it; server HTTP tests inject the
+in-memory fake (`apps/server/tests/test-support/in-memory-object-storage.ts`).
 
 - **Approval**: Worktrunk asks once to approve the project hook and again
   whenever its command changes; `--yes` approves non-interactively. Declining

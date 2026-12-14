@@ -3,10 +3,7 @@ import {
   HeadBucketCommand,
   ListObjectsV2Command,
 } from '@aws-sdk/client-s3';
-import type {
-  S3Bucket,
-  S3BucketConfig,
-} from '../../domain/contracts/infrastructure/object-storage';
+import type { S3Bucket, S3BucketConfig } from './object-storage';
 import { s3Client } from './s3-client';
 
 /**

@@ -361,7 +361,6 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     'apps/server/src/application/church-logo-pipeline.ts',
     'apps/server/src/domain/church-settings.ts',
     'apps/server/src/domain/church-logo.ts',
-    'apps/server/src/infrastructure/storage/',
   ].map((sourcePathPrefix) => ({
     sourcePathPrefix,
     specPaths: CHURCH_IDENTITY_JOURNEY_SPEC_PATHS,

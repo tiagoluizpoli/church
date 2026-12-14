@@ -32,6 +32,7 @@
     "@church/auth": "workspace:*",
     "@lunalabs/building-blocks": "workspace:*",
     "@lunalabs/email": "workspace:*",
+    "@lunalabs/file-storage": "workspace:*",
     "@church/db": "workspace:*",
     "@church/env": "workspace:*",
     "@church/i18n": "workspace:*",

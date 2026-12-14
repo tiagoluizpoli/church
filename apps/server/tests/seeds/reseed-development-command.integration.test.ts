@@ -13,12 +13,11 @@ import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { declaredScopedWorktree } from '@church/db/machine-scope';
 import { scratchDatabaseName } from '@church/db/scratch-database-name';
 import { env } from '@church/env/server';
+import { s3Bucket, s3Client } from '@lunalabs/file-storage';
 import { fromDate, today } from '@lunalabs/time';
 import { verifyPassword } from 'better-auth/crypto';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { s3Bucket } from '@/infrastructure/storage/s3-bucket-admin';
-import { s3Client } from '@/infrastructure/storage/s3-client';
 import { SEED_PERSONA_PASSWORD } from '@/seeds/blueprints/credentials';
 import { DEVELOPMENT_CHURCH_TIMEZONE } from '@/seeds/blueprints/development';
 

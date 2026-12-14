@@ -11,8 +11,8 @@ import {
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { promisify } from 'node:util';
+import type { ObjectStorage } from '@lunalabs/file-storage';
 import { TYPST_VERSION } from './typst-paths';
-import type { ObjectStorage } from '@/domain/contracts/infrastructure/object-storage';
 import type {
   TypstCliRendererDependencies,
   TypstDirectoryInput,

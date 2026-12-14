@@ -1,19 +1,26 @@
 import { randomUUID } from 'node:crypto';
-import { env } from '@church/env/server';
 import { describe, expect, it } from 'vitest';
-import { S3ObjectStorage } from '@/infrastructure/storage/s3-object-storage';
+import { S3ObjectStorage } from '@/s3-object-storage';
+
+/** A storage value Varlock loaded from `.env.schema`. */
+function setting(name: string, fallback?: string): string {
+  const value = process.env[name] || fallback;
+  if (!value) throw new Error(`${name} is not set (.env.schema)`);
+  return value;
+}
 
 /**
  * Object-storage adapter contract against the local RustFS (#1014): the
  * worktree bucket `db:bootstrap` created, with anonymous read on `public/*`.
  */
 const storage = new S3ObjectStorage({
-  endpoint: env.S3_ENDPOINT,
-  region: env.S3_REGION,
-  bucket: env.S3_BUCKET,
-  accessKeyId: env.S3_ACCESS_KEY_ID,
-  secretAccessKey: env.S3_SECRET_ACCESS_KEY,
-  publicUrl: env.STORAGE_PUBLIC_URL,
+  endpoint: setting('S3_ENDPOINT'),
+  // The server's env contract defaults the region the same way.
+  region: setting('S3_REGION', 'us-east-1'),
+  bucket: setting('S3_BUCKET'),
+  accessKeyId: setting('S3_ACCESS_KEY_ID'),
+  secretAccessKey: setting('S3_SECRET_ACCESS_KEY'),
+  publicUrl: setting('STORAGE_PUBLIC_URL'),
 });
 
 const bytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);

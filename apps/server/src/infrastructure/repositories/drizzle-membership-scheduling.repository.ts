@@ -21,12 +21,14 @@ import type {
   ListUpcomingMembershipAssignmentsInput,
   MembershipSchedulingRepository,
   RestoreReopenedChecksInput,
-  TransferredEndPreviewAssignment,
   WithdrawMembershipChecksInput,
-  WithdrawnMinistryAssignments,
   WithdrawTransferredAssignmentsInput,
 } from '../../domain/contracts/infrastructure/membership-scheduling.repository';
 import { ACTIVE_ASSIGNMENT_STATUSES } from '../../domain/entities/assignment';
+import type {
+  TransferredEndPreviewAssignment,
+  WithdrawnMinistryAssignments,
+} from '../../domain/membership-change-facts';
 import type { UpcomingMembershipAssignment } from '../../domain/upcoming-membership-assignments';
 import type { AnyDrizzleDb } from './drizzle-db.types';
 import type { DrizzleMembershipSchedulingRepositoryInput } from './drizzle-membership-scheduling.repository.types';
@@ -163,6 +165,7 @@ export class DrizzleMembershipSchedulingRepository
         .returning({ id: availabilityCheck.id });
       if (row) restored.push(row.id);
     }
+    // list-order: the restored ids are audited sorted, as before the extension point
     return restored.sort();
   }
 

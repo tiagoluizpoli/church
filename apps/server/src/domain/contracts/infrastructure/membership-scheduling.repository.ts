@@ -6,13 +6,13 @@ import type {
   UserId,
   VolunteerId,
 } from '../../branded-ids';
-import type { UpcomingMembershipAssignment } from '../../upcoming-membership-assignments';
-import type { TransactionContext } from './transaction-context';
 import type {
-  MembershipLoss,
   TransferredEndPreviewAssignment,
   WithdrawnMinistryAssignments,
-} from '@/domain/contracts/application/ministry-membership-change';
+} from '../../membership-change-facts';
+import type { UpcomingMembershipAssignment } from '../../upcoming-membership-assignments';
+import type { TransactionContext } from './transaction-context';
+import type { MembershipLoss } from '@/domain/contracts/application/ministry-membership-change';
 
 export interface ListUpcomingMembershipAssignmentsInput {
   churchId: ChurchId;
@@ -60,8 +60,6 @@ export interface ListTransferredEndPreviewInput {
   volunteerId: VolunteerId;
   at: Date;
 }
-
-export type { TransferredEndPreviewAssignment, WithdrawnMinistryAssignments };
 
 /** Scheduling's reads and writes for a Ministry Membership change, in the caller's transaction. */
 export interface MembershipSchedulingRepository {

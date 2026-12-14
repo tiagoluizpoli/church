@@ -41,6 +41,7 @@ import type {
 } from '../../domain/contracts/infrastructure/ministry-membership.repository';
 import type { PersonDetailRole } from '../../domain/entities/people-list-item';
 import { VolunteersInAnotherChurchError } from '../../domain/errors/volunteers-in-another-church';
+import type { MembershipAuditFacts } from '../../domain/membership-change-facts';
 import type { AnyDrizzleDb } from './drizzle-db.types';
 import type {
   DrizzleMinistryMembershipRepositoryInput,
@@ -197,9 +198,9 @@ export class DrizzleMinistryMembershipRepository
         subjectId: target.subjectUserId,
         action: 'ministry_roles_changed',
         details: {
+          ...input.facts,
           ...membershipFacts(input),
           ...roleFacts(input),
-          ...input.facts,
         } as IdentityAuditDetails,
         correlationId,
         timestamp: changedAt,
@@ -233,10 +234,11 @@ export class DrizzleMinistryMembershipRepository
       subjectId: target.subjectUserId,
       action: 'ministry_access_changed',
       details: {
+        ...(rolesChanged ? input.facts : {}),
         ...membershipFacts(input),
         beforeAccessLevel: target.ministryAccessLevel,
         afterAccessLevel: accessLevel,
-        ...(rolesChanged ? { ...roleFacts(input), ...input.facts } : {}),
+        ...(rolesChanged ? roleFacts(input) : {}),
       } as IdentityAuditDetails,
       correlationId,
       timestamp: changedAt,
@@ -302,10 +304,10 @@ export class DrizzleMinistryMembershipRepository
     facts,
     tx,
   }: SaveEndInput): Promise<void> {
-    const details: SaveEndInput['facts'] = {
+    const details: MembershipAuditFacts = {
+      ...facts,
       ...membershipFacts({ target }),
       retainedRoleIds: [...target.roleIds].sort(),
-      ...facts,
       beforeStatus: 'active',
       afterStatus: 'inactive',
     };
@@ -464,13 +466,13 @@ export class DrizzleMinistryMembershipRepository
         subjectId: target.subjectUserId,
         action: 'ministry_membership_added',
         details: {
+          ...facts,
           churchMembershipId: target.memberId,
           ministryMembershipId: membershipId,
           ministryId: target.ministryId,
           accessLevel,
           roleIds: [...roleIds].sort(),
           createdVolunteerProfile: !target.volunteerId,
-          ...facts,
         } as IdentityAuditDetails,
         correlationId,
         timestamp: changedAt,
@@ -620,9 +622,9 @@ export class DrizzleMinistryMembershipRepository
       subjectId: target.subjectUserId,
       action: 'ministry_membership_add_undone',
       details: {
+        ...facts,
         ...membershipFacts({ target }),
         removedVolunteerProfile: removeVolunteer,
-        ...facts,
       } as IdentityAuditDetails,
       correlationId,
       timestamp: changedAt,
@@ -634,7 +636,7 @@ export class DrizzleMinistryMembershipRepository
     membershipId,
     correlationId,
     tx,
-  }: FindAddFactsInput): Promise<SaveEndInput['facts']> {
+  }: FindAddFactsInput): Promise<MembershipAuditFacts> {
     // list-order: the add's one audit row, by its correlation id and membership
     const [added] = await getClient({ db: this.db, tx })
       .select({ details: identityAudit.details })
@@ -648,7 +650,7 @@ export class DrizzleMinistryMembershipRepository
         ),
       )
       .limit(1);
-    return (added?.details ?? {}) as SaveEndInput['facts'];
+    return (added?.details ?? {}) as MembershipAuditFacts;
   }
 
   private async holdsAnyMembership({

@@ -446,6 +446,7 @@
     "apps/server/src/domain/errors/volunteers-in-another-church.ts": "core",
     "apps/server/src/domain/event-time-block-cancellation.ts": "core",
     "apps/server/src/domain/invitation-list-cursor.ts": "core",
+    "apps/server/src/domain/membership-change-facts.ts": "core",
     "apps/server/src/domain/ministry-list-cursor.ts": "core",
     "apps/server/src/domain/ministry-person-cursor.ts": "core",
     "apps/server/src/domain/people-list-cursor.ts": "core",

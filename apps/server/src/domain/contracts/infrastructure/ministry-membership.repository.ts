@@ -11,8 +11,8 @@ import type {
   MinistryMembershipStatus,
 } from '../../entities/ministry-membership';
 import type { PersonDetailRole } from '../../entities/people-list-item';
+import type { MembershipAuditFacts } from '../../membership-change-facts';
 import type { TransactionContext } from './transaction-context';
-import type { MembershipAuditFacts } from '@/domain/contracts/application/ministry-membership-change';
 import type { UndoWindow } from '@/domain/contracts/application/undo-window';
 
 export interface LockMembershipTargetInput {

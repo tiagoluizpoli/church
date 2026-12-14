@@ -1,10 +1,7 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { compareInstants, fromDate, nowAsDate } from '@lunalabs/time';
 import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
-import type {
-  IMinistryMembershipChange,
-  WithdrawnMinistryAssignments,
-} from '../domain/contracts/application/ministry-membership-change';
+import type { IMinistryMembershipChange } from '../domain/contracts/application/ministry-membership-change';
 import type {
   ConfirmTransferInput,
   ConfirmTransferOutcome,
@@ -23,6 +20,10 @@ import type { SecurityLogRepository } from '../domain/contracts/infrastructure/s
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import type { VolunteerRepository } from '../domain/contracts/infrastructure/volunteer.repository';
 import type { VolunteerTransferRepository } from '../domain/contracts/infrastructure/volunteer-transfer.repository';
+import type {
+  TransferredEndPreviewAssignment,
+  WithdrawnMinistryAssignments,
+} from '../domain/membership-change-facts';
 
 /**
  * Volunteer Transfer (spec §8), reachable only from invitation redemption.
@@ -93,15 +94,15 @@ export class DbVolunteerTransferManager implements IVolunteerTransferManager {
       userId,
       sourceChurchId: resolved.sourceChurchId,
     });
-    const withdrawnAssignments = [];
+    const withdrawnAssignments: TransferredEndPreviewAssignment[] = [];
     if (impact.sourceVolunteerId) {
+      const at = fromDate({ date: now });
       for (const answer of this.membershipChanges) {
-        withdrawnAssignments.push(
-          ...(await answer.previewTransferredEnd({
-            volunteerId: impact.sourceVolunteerId,
-            at: fromDate({ date: now }),
-          })),
-        );
+        const previewed = await answer.previewTransferredEnd({
+          volunteerId: impact.sourceVolunteerId,
+          at,
+        });
+        withdrawnAssignments.push(...previewed);
       }
     }
     const sourceChurch = await this.churchRepository.getById({
@@ -236,12 +237,14 @@ export class DbVolunteerTransferManager implements IVolunteerTransferManager {
         tx,
       });
       if (executed.kind !== 'transferred') return executed;
+      const { ministryMembershipId, ministryId: grantedMinistryId } =
+        executed.grantedMembership;
       for (const answer of this.membershipChanges) {
         await answer.apply({
           churchId: destinationChurchId,
           membership: {
-            membershipId: executed.grantedMembership.ministryMembershipId,
-            ministryId: executed.grantedMembership.ministryId,
+            membershipId: ministryMembershipId,
+            ministryId: grantedMinistryId,
             subjectUserId: userId,
           },
           change: { kind: 'started' },

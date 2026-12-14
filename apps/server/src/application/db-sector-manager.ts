@@ -61,14 +61,13 @@ export class DbSectorManager implements ISectorManager {
       const blockers: ArchiveBlocker[] = [];
       // Sequential: every answer reads through the archive's one transaction.
       for (const answer of this.archiveBlockerAnswers) {
-        blockers.push(
-          ...(await answer.listSectorArchiveBlockers({
-            churchId: input.churchId,
-            sectorId: input.sectorId,
-            now: at,
-            tx,
-          })),
-        );
+        const answered = await answer.listSectorArchiveBlockers({
+          churchId: input.churchId,
+          sectorId: input.sectorId,
+          now: at,
+          tx,
+        });
+        blockers.push(...answered);
       }
       if (blockers.length > 0) throw new SectorInUseError({ blockers });
       await this.sectorRepository.markArchived({ ...input, tx });

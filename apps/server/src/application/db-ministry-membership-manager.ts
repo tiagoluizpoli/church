@@ -8,7 +8,6 @@ import type {
   GuardMembershipChangeInput,
   IMinistryMembershipChange,
   LockMembershipChangeInput,
-  MembershipAuditFacts,
   MembershipChangeFacts,
   UndoMembershipStartInput,
 } from '../domain/contracts/application/ministry-membership-change';
@@ -41,6 +40,7 @@ import { MinistryMembershipInactiveError } from '../domain/errors/ministry-membe
 import { MinistryRoleRequiredError } from '../domain/errors/ministry-role-required';
 import { UndoWindowClosedError } from '../domain/errors/undo-window-closed';
 import { VolunteersInAnotherChurchError } from '../domain/errors/volunteers-in-another-church';
+import type { MembershipAuditFacts } from '../domain/membership-change-facts';
 
 /** Compares sets: order and duplicate ids never make a change. */
 function roleDifference({ held, requested }: RoleDifferenceInput) {

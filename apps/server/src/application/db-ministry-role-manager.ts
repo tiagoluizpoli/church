@@ -69,14 +69,13 @@ export class DbMinistryRoleManager implements IMinistryRoleManager {
       const blockers: ArchiveBlocker[] = [];
       // Sequential: every answer reads through the archive's one transaction.
       for (const answer of this.archiveBlockerAnswers) {
-        blockers.push(
-          ...(await answer.listRoleArchiveBlockers({
-            churchId,
-            roleId,
-            now: at,
-            tx,
-          })),
-        );
+        const answered = await answer.listRoleArchiveBlockers({
+          churchId,
+          roleId,
+          now: at,
+          tx,
+        });
+        blockers.push(...answered);
       }
       if (blockers.length > 0) throw new RoleInUseError({ blockers });
       await this.roleRepository.archive({

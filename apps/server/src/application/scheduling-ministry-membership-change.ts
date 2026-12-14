@@ -6,10 +6,8 @@ import type {
   GuardMembershipChangeInput,
   IMinistryMembershipChange,
   LockMembershipChangeInput,
-  MembershipAuditFacts,
   MembershipChangeFacts,
   PreviewTransferredEndInput,
-  TransferredEndPreviewAssignment,
   UndoMembershipStartInput,
 } from '../domain/contracts/application/ministry-membership-change';
 import type {
@@ -21,6 +19,10 @@ import type {
   ReopenedCheck,
 } from '../domain/contracts/infrastructure/membership-scheduling.repository';
 import { UpcomingAssignmentsError } from '../domain/errors/upcoming-assignments';
+import type {
+  MembershipAuditFacts,
+  TransferredEndPreviewAssignment,
+} from '../domain/membership-change-facts';
 
 /**
  * Scheduling's answer to a Ministry Membership change: its Schedule locks,

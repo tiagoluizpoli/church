@@ -7,6 +7,11 @@ import type {
   UserId,
   VolunteerId,
 } from '../../branded-ids';
+import type {
+  MembershipAuditFacts,
+  TransferredEndPreviewAssignment,
+  WithdrawnMinistryAssignments,
+} from '../../membership-change-facts';
 import type { NotificationEnqueueDataOf } from '../../notification-kinds';
 import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
 
@@ -62,20 +67,11 @@ export interface ApplyMembershipChangeInput {
   tx: TransactionContext;
 }
 
-/** Facts Core writes into the change's identity audit details as given, never reading them. */
-export type MembershipAuditFacts = Readonly<Record<string, unknown>>;
-
 /** Facts Core attaches to the change's notice (`ministry_added` for a start) as given. */
 export type MembershipNoticeFacts = Pick<
   NotificationEnqueueDataOf<'ministry_added'>,
   'openChecks' | 'publishedSchedules'
 >;
-
-/** A transferred end's withdrawn Assignments in one Ministry, as their actual Shifts. */
-export interface WithdrawnMinistryAssignments {
-  ministryId: MinistryId;
-  assignments: NotificationEnqueueDataOf<'transfer_ministry_digest'>['withdrawnAssignments'];
-}
 
 export interface MembershipChangeFacts {
   /** For a start, the undo facts too: `undo` gets them back from the audit. */
@@ -98,13 +94,6 @@ export interface PreviewTransferredEndInput {
   volunteerId: VolunteerId;
   /** Assignments whose event time block starts at or before this are left alone. */
   at: Instant;
-}
-
-/** One Assignment a transferred end would withdraw, for the transfer preview. */
-export interface TransferredEndPreviewAssignment {
-  eventName: string;
-  eventTimeBlockStart: Date;
-  roleName: string;
 }
 
 /**

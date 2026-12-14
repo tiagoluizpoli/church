@@ -6,8 +6,8 @@ import type {
   VolunteerId,
   VolunteerTransferId,
 } from '../../branded-ids';
+import type { WithdrawnMinistryAssignments } from '../../membership-change-facts';
 import type { TransactionContext } from './transaction-context';
-import type { WithdrawnMinistryAssignments } from '@/domain/contracts/application/ministry-membership-change';
 
 export interface GetTransferImpactInput {
   userId: UserId;

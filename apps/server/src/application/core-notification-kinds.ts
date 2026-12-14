@@ -1,0 +1,664 @@
+import type { AppConfig } from '@church/app-config';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { fromDate } from '@lunalabs/time';
+import { MinistryId, UserId } from '../domain/branded-ids';
+import type { ChurchRecipient } from '../domain/contracts/application/church-notifications';
+import type {
+  CoreKindFactsInput,
+  CoreNotificationKindsDependencies,
+  ICoreNotificationKinds,
+  LoadPendingInvitationFactsInput,
+  LoadTransferDigestFactsInput,
+  LocaleForInput,
+  PreparedInput,
+  TransferDigestEmailInput,
+} from '../domain/contracts/application/core-notification-kinds';
+import type {
+  EmailMessageHandler,
+  NotificationKindHandler,
+  PreparedMessageEmail,
+} from '../domain/contracts/application/notification-kind-registry';
+import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
+import type {
+  ChainedInvitationEmail,
+  ChurchBootstrapInvitationEmail,
+  EmailLocale,
+  EmailPayload,
+  EmailPreparer,
+} from '../domain/contracts/infrastructure/email-sender';
+import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
+import type { MinistryInvitationRepository } from '../domain/contracts/infrastructure/ministry-invitation.repository';
+import type { MinistryMembershipRepository } from '../domain/contracts/infrastructure/ministry-membership.repository';
+import type {
+  ChainedInvitationOutboxMessage,
+  ChurchBootstrapOutboxMessage,
+  OutboxMessage,
+} from '../domain/contracts/infrastructure/outbox.repository';
+import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
+import type { VolunteerTransferRepository } from '../domain/contracts/infrastructure/volunteer-transfer.repository';
+import {
+  type MinistryAddedDeliveryFacts,
+  type MinistryInvitationDeliveryFacts,
+  type MinistryLeaderLevelChangedDeliveryFacts,
+  type MinistryRemovedDeliveryFacts,
+  ministryAddedNotificationDataSchema,
+  ministryInvitationNotificationDataSchema,
+  ministryLeaderLevelChangedNotificationDataSchema,
+  ministryRemovedNotificationDataSchema,
+  type NotificationRequestDataOf,
+  notificationDeliveryFactsSchemas,
+  notificationRequestDataSchemas,
+  type ResolvedDeliveryFacts,
+  type TransferDigestDeliveryFacts,
+} from '../domain/notification-kinds';
+import { redemptionPathFor } from '../domain/services/invitations/ministry-invitation-redemption-path';
+import { recipientLocale } from '../domain/services/notifications/recipient-locale';
+import { webLink } from '../domain/services/notifications/web-link';
+import {
+  loadedWithQueuedIdentity,
+  withQueuedIdentity,
+} from './queued-church-identity';
+
+/**
+ * Core's notification kinds and invitation emails (spec #1537): what each
+ * reads at delivery, and its email and inbox wording. The drainer only looks
+ * them up.
+ */
+export class CoreNotificationKinds implements ICoreNotificationKinds {
+  private readonly invitationRepository: MinistryInvitationRepository;
+  private readonly churchRepository: ChurchRepository;
+  private readonly ministryRepository: MinistryRepository;
+  private readonly roleRepository: RoleRepository;
+  private readonly membershipRepository: MinistryMembershipRepository;
+  private readonly volunteerTransferRepository: VolunteerTransferRepository;
+  private readonly emailPreparer: EmailPreparer;
+  private readonly webBaseUrl: string;
+  private readonly defaultLocale: AppConfig['defaultLocale'];
+
+  constructor({
+    config,
+    invitationRepository,
+    churchRepository,
+    ministryRepository,
+    roleRepository,
+    membershipRepository,
+    volunteerTransferRepository,
+    emailPreparer,
+    webBaseUrl,
+  }: CoreNotificationKindsDependencies) {
+    this.invitationRepository = invitationRepository;
+    this.churchRepository = churchRepository;
+    this.ministryRepository = ministryRepository;
+    this.roleRepository = roleRepository;
+    this.membershipRepository = membershipRepository;
+    this.volunteerTransferRepository = volunteerTransferRepository;
+    this.emailPreparer = emailPreparer;
+    this.webBaseUrl = webBaseUrl;
+    this.defaultLocale = config.defaultLocale;
+  }
+
+  notificationKinds(): NotificationKindHandler<ChurchRecipient>[] {
+    const ministryInvitation: NotificationKindHandler<
+      ChurchRecipient,
+      NotificationRequestDataOf<'ministry_invitation'>,
+      MinistryInvitationDeliveryFacts
+    > = {
+      kind: 'ministry_invitation',
+      dataSchema: notificationRequestDataSchemas.ministry_invitation,
+      factsSchema: notificationDeliveryFactsSchemas.ministry_invitation,
+      loadFacts: async ({ to, data }) => {
+        const resolved = await this.loadPendingInvitationFacts({
+          churchId: to.churchId,
+          ministryInvitationId: data.ministryInvitationId,
+          churchLocality: data.churchLocality,
+        });
+        if (resolved) return withQueuedIdentity({ resolved, data });
+        const stillPending = await this.invitationRepository.findById({
+          churchId: to.churchId,
+          ministryInvitationId: data.ministryInvitationId,
+        });
+        return {
+          status: 'refused',
+          reason:
+            stillPending?.status === 'pending'
+              ? 'Invitation inviter could not be resolved'
+              : 'Invitation is no longer pending',
+        };
+      },
+      email: ({ data, address }) => ({
+        kind: 'invitation.ministry',
+        to: address.email,
+        churchName: data.churchName,
+        churchLogoUrl: data.churchLogoUrl,
+        churchAccent: data.churchAccent,
+        churchLocality: data.churchLocality,
+        recipientFirstName: address.firstName,
+        inviterName: data.inviterName,
+        ministryName: data.ministryName,
+        ministryAccessLevel: data.ministryAccessLevel,
+        roleNames: data.roleNames,
+        expiresAt: data.expiresAt,
+        churchTimezone: data.churchTimezone,
+        redemptionUrl: data.redemptionUrl,
+      }),
+      inbox: ({ data }) => ({
+        kind: 'ministry_invitation',
+        data: ministryInvitationNotificationDataSchema.parse(data),
+      }),
+    };
+
+    const ministryAdded: NotificationKindHandler<
+      ChurchRecipient,
+      NotificationRequestDataOf<'ministry_added'>,
+      MinistryAddedDeliveryFacts
+    > = {
+      kind: 'ministry_added',
+      dataSchema: notificationRequestDataSchemas.ministry_added,
+      factsSchema: notificationDeliveryFactsSchemas.ministry_added,
+      loadFacts: async ({ to, data }) =>
+        loadedWithQueuedIdentity({
+          resolved: await this.loadMinistryAddedFacts({
+            churchId: to.churchId,
+            data,
+          }),
+          data,
+        }),
+      email: ({ data, address }) => ({
+        kind: 'ministry.added',
+        to: address.email,
+        churchName: data.churchName,
+        churchLogoUrl: data.churchLogoUrl,
+        churchAccent: data.churchAccent,
+        recipientFirstName: address.firstName,
+        ministryName: data.ministryName,
+        actorName: data.actorName,
+        ministryAccessLevel: data.ministryAccessLevel,
+        roleNames: data.roleNames,
+        openChecks: data.openChecks ?? [],
+        publishedSchedules: data.publishedSchedules ?? [],
+        actionUrl: data.actionUrl,
+      }),
+      inbox: ({ data }) => ({
+        kind: 'ministry_added',
+        data: ministryAddedNotificationDataSchema.parse(data),
+      }),
+    };
+
+    const ministryRemoved: NotificationKindHandler<
+      ChurchRecipient,
+      NotificationRequestDataOf<'ministry_removed'>,
+      MinistryRemovedDeliveryFacts
+    > = {
+      kind: 'ministry_removed',
+      dataSchema: notificationRequestDataSchemas.ministry_removed,
+      factsSchema: notificationDeliveryFactsSchemas.ministry_removed,
+      loadFacts: async ({ to, data }) =>
+        loadedWithQueuedIdentity({
+          resolved: await this.loadMinistryRemovedFacts({
+            churchId: to.churchId,
+            data,
+          }),
+          data,
+        }),
+      email: ({ data, address }) => ({
+        kind: 'ministry.removed',
+        to: address.email,
+        churchName: data.churchName,
+        churchLogoUrl: data.churchLogoUrl,
+        churchAccent: data.churchAccent,
+        recipientFirstName: address.firstName,
+        ministryName: data.ministryName,
+        actorName: data.actorName,
+        message: data.message,
+        actionUrl: data.actionUrl,
+      }),
+      inbox: ({ data }) => ({
+        kind: 'ministry_removed',
+        data: ministryRemovedNotificationDataSchema.parse(data),
+      }),
+    };
+
+    const ministryLeaderLevelChanged: NotificationKindHandler<
+      ChurchRecipient,
+      NotificationRequestDataOf<'ministry_leader_level_changed'>,
+      MinistryLeaderLevelChangedDeliveryFacts
+    > = {
+      kind: 'ministry_leader_level_changed',
+      dataSchema: notificationRequestDataSchemas.ministry_leader_level_changed,
+      factsSchema:
+        notificationDeliveryFactsSchemas.ministry_leader_level_changed,
+      loadFacts: async ({ to, data }) =>
+        loadedWithQueuedIdentity({
+          resolved: await this.loadMinistryLeaderLevelChangedFacts({
+            churchId: to.churchId,
+            data,
+          }),
+          data,
+        }),
+      email: ({ data, address }) => ({
+        kind: 'ministry.leader-level-changed',
+        to: address.email,
+        churchName: data.churchName,
+        churchLogoUrl: data.churchLogoUrl,
+        churchAccent: data.churchAccent,
+        recipientFirstName: address.firstName,
+        ministryName: data.ministryName,
+        ministryAccessLevel: data.ministryAccessLevel,
+        actionUrl: data.actionUrl,
+      }),
+      inbox: ({ data }) => ({
+        kind: 'ministry_leader_level_changed',
+        data: ministryLeaderLevelChangedNotificationDataSchema.parse(data),
+      }),
+    };
+
+    // Transfer kinds are email-only: no inbox template, so the inbox skips them.
+    const transferMinistryDigest: NotificationKindHandler<
+      ChurchRecipient,
+      NotificationRequestDataOf<'transfer_ministry_digest'>,
+      TransferDigestDeliveryFacts
+    > = {
+      kind: 'transfer_ministry_digest',
+      dataSchema: notificationRequestDataSchemas.transfer_ministry_digest,
+      factsSchema: notificationDeliveryFactsSchemas.transfer_ministry_digest,
+      loadFacts: async ({ to, data }) =>
+        loadedWithQueuedIdentity({
+          resolved: await this.loadTransferDigestFacts({ to, data }),
+          data,
+        }),
+      email: ({ data, address }) =>
+        transferDigestEmail({
+          kind: 'transfer.ministry-digest',
+          data,
+          address,
+        }),
+    };
+
+    const transferLeaderlessMinistry: NotificationKindHandler<
+      ChurchRecipient,
+      NotificationRequestDataOf<'transfer_leaderless_ministry'>,
+      TransferDigestDeliveryFacts
+    > = {
+      ...transferMinistryDigest,
+      kind: 'transfer_leaderless_ministry',
+      dataSchema: notificationRequestDataSchemas.transfer_leaderless_ministry,
+      factsSchema:
+        notificationDeliveryFactsSchemas.transfer_leaderless_ministry,
+      email: ({ data, address }) =>
+        transferDigestEmail({
+          kind: 'transfer.leaderless-ministry',
+          data,
+          address,
+        }),
+    };
+
+    return [
+      ministryInvitation,
+      ministryAdded,
+      ministryRemoved,
+      ministryLeaderLevelChanged,
+      transferMinistryDigest,
+      transferLeaderlessMinistry,
+    ] as NotificationKindHandler<ChurchRecipient>[];
+  }
+
+  emailMessageKinds(): EmailMessageHandler<OutboxMessage>[] {
+    const chained: EmailMessageHandler<ChainedInvitationOutboxMessage> = {
+      kind: 'invitation.chained',
+      load: async ({ message }) => {
+        const invitation = await this.invitationRepository.findById({
+          churchId: message.scopeId,
+          ministryInvitationId: message.payload.ministryInvitationId,
+        });
+        if (!invitation || invitation.status !== 'pending') {
+          return {
+            status: 'refused',
+            reason: 'Invitation is no longer pending',
+          };
+        }
+        return {
+          status: 'ready',
+          prepare: async () => {
+            const [church, ministry, email, inviterName] = await Promise.all([
+              this.churchRepository.getById({ id: message.scopeId }),
+              this.ministryRepository.getById({
+                churchId: message.scopeId,
+                id: invitation.ministryId,
+              }),
+              this.invitationRepository.resolveRecipientEmail({
+                ministryInvitation: invitation,
+              }),
+              this.churchRepository.findUserName({
+                userId: invitation.inviterId,
+              }),
+            ]);
+            const roles = await Promise.all(
+              invitation.roleIds.map((roleId) =>
+                this.roleRepository.getById({
+                  churchId: message.scopeId,
+                  id: roleId,
+                }),
+              ),
+            );
+
+            if (inviterName === null) {
+              // T1 names who invited; without it there is nothing correct to send.
+              return {
+                status: 'refused',
+                reason: 'Invitation inviter could not be resolved',
+              };
+            }
+
+            const payload: ChainedInvitationEmail = {
+              kind: message.kind,
+              to: email,
+              churchName: church.name,
+              churchLogoUrl: message.payload.churchLogoUrl,
+              churchAccent: message.payload.churchAccent,
+              churchLocality: message.payload.churchLocality,
+              ministryName: ministry.name,
+              ministryAccessLevel: invitation.ministryAccessLevel,
+              roleNames: roles.map((role) => role.name),
+              inviterName,
+              expiresAt: invitation.expiresAt,
+              churchTimezone: church.timezone,
+              redemptionUrl: webLink({
+                baseUrl: this.webBaseUrl,
+                path: redemptionPathFor(invitation),
+              }),
+            };
+            return this.prepared({ payload, email });
+          },
+        };
+      },
+    };
+
+    /**
+     * T1 for an admin Church offer. Only the admin invite enqueues this kind;
+     * first-admin provisioning never does, so it stays print-only. An upgraded
+     * pair names its pending Ministry halves in the same email.
+     */
+    const churchBootstrap: EmailMessageHandler<ChurchBootstrapOutboxMessage> = {
+      kind: 'invitation.church-bootstrap',
+      load: async ({ message }) => {
+        const { scopeId: churchId } = message;
+        const { churchInvitationId } = message.payload;
+        const offer = await this.invitationRepository.findPendingChurchOffer({
+          churchId,
+          churchInvitationId,
+        });
+        if (!offer) {
+          return {
+            status: 'refused',
+            reason: 'Invitation is no longer pending',
+          };
+        }
+        return {
+          status: 'ready',
+          prepare: async () => {
+            const [church, ...halves] = await Promise.all([
+              this.churchRepository.getById({ id: churchId }),
+              ...offer.pendingMinistryInvitationIds.map(
+                (ministryInvitationId) =>
+                  this.loadPendingInvitationFacts({
+                    churchId,
+                    ministryInvitationId,
+                  }),
+              ),
+            ]);
+            // A half that closed meanwhile, or lacks its frozen inviter name, is left
+            // out; the offer itself being pending is what makes this T1 worth sending.
+            const ministryOffers = halves.filter((half) => half !== null);
+            if (ministryOffers.length !== halves.length) {
+              console.warn(
+                `[Outbox] church offer ${churchInvitationId} T1 omits ${halves.length - ministryOffers.length} unavailable Ministry half(s)`,
+              );
+            }
+
+            const payload: ChurchBootstrapInvitationEmail = {
+              kind: message.kind,
+              to: offer.email,
+              churchName: church.name,
+              churchLogoUrl: message.payload.churchLogoUrl,
+              churchAccent: message.payload.churchAccent,
+              churchLocality: message.payload.churchLocality,
+              expiresAt: fromDate({ date: offer.expiresAt }),
+              churchTimezone: church.timezone,
+              redemptionUrl: webLink({
+                baseUrl: this.webBaseUrl,
+                path: `/invitations/church/${churchInvitationId}`,
+              }),
+              ministryOffers: ministryOffers.map(
+                ({
+                  ministryName,
+                  ministryAccessLevel,
+                  roleNames,
+                  inviterName,
+                }) => ({
+                  ministryName,
+                  ministryAccessLevel,
+                  roleNames,
+                  inviterName,
+                }),
+              ),
+            };
+            return this.prepared({ payload, email: offer.email });
+          },
+        };
+      },
+    };
+
+    return [chained, churchBootstrap] as EmailMessageHandler<OutboxMessage>[];
+  }
+
+  /** Renders a direct invitation email in its recipient's language. */
+  private prepared({ payload, email }: PreparedInput): PreparedMessageEmail {
+    return {
+      status: 'prepared',
+      email: this.emailPreparer.prepare({
+        payload,
+        locale: this.localeFor({ email }),
+      }),
+    };
+  }
+
+  private localeFor({ email }: LocaleForInput): EmailLocale {
+    return recipientLocale({
+      recipient: { email },
+      defaultLocale: this.defaultLocale,
+    });
+  }
+
+  /** The invitation's display facts, read now; `null` once it is no longer
+   * pending or its inviter has no name. */
+  private async loadPendingInvitationFacts({
+    churchId,
+    ministryInvitationId,
+    churchLocality,
+  }: LoadPendingInvitationFactsInput): Promise<ResolvedDeliveryFacts<MinistryInvitationDeliveryFacts> | null> {
+    const invitation = await this.invitationRepository.findById({
+      churchId,
+      ministryInvitationId,
+    });
+    if (!invitation || invitation.status !== 'pending') return null;
+    const [church, ministry, roles, inviterName] = await Promise.all([
+      this.churchRepository.getById({ id: churchId }),
+      this.ministryRepository.getById({ churchId, id: invitation.ministryId }),
+      Promise.all(
+        invitation.roleIds.map((roleId) =>
+          this.roleRepository.getById({ churchId, id: roleId }),
+        ),
+      ),
+      this.churchRepository.findUserName({ userId: invitation.inviterId }),
+    ]);
+    // N1 names who invited, as T1 does; without a name there is nothing correct to send.
+    if (inviterName === null) return null;
+    return {
+      ministryInvitationId: invitation.id,
+      ministryId: invitation.ministryId,
+      ministryName: ministry.name,
+      churchName: church.name,
+      churchLocality,
+      churchTimezone: church.timezone,
+      inviterName,
+      ministryAccessLevel: invitation.ministryAccessLevel,
+      roleNames: roles.map((role) => role.name),
+      expiresAt: invitation.expiresAt,
+      redemptionUrl: webLink({
+        baseUrl: this.webBaseUrl,
+        path: redemptionPathFor(invitation),
+      }),
+    };
+  }
+
+  /** The Ministry named now; `null` when it is gone. */
+  private async loadMinistryLeaderLevelChangedFacts({
+    churchId,
+    data,
+  }: CoreKindFactsInput<'ministry_leader_level_changed'>): Promise<ResolvedDeliveryFacts<MinistryLeaderLevelChangedDeliveryFacts> | null> {
+    try {
+      const [church, ministry] = await Promise.all([
+        this.churchRepository.getById({ id: churchId }),
+        this.ministryRepository.getById({
+          churchId,
+          id: MinistryId.from(data.ministryId),
+        }),
+      ]);
+      return {
+        membershipId: data.membershipId,
+        ministryId: ministry.id,
+        ministryName: ministry.name,
+        ministryAccessLevel: data.ministryAccessLevel,
+        churchName: church.name,
+        actionUrl: webLink({ baseUrl: this.webBaseUrl, path: '/app' }),
+      };
+    } catch (error) {
+      if (error instanceof NotFoundError) return null;
+      throw error;
+    }
+  }
+
+  /**
+   * The Ministry, the adder and the membership's level and Roles, read now;
+   * `null` when any is gone, so nothing is ever invented. The Scheduling
+   * lists were worked out when the add committed and are only read back.
+   */
+  private async loadMinistryAddedFacts({
+    churchId,
+    data,
+  }: CoreKindFactsInput<'ministry_added'>): Promise<ResolvedDeliveryFacts<MinistryAddedDeliveryFacts> | null> {
+    try {
+      const [church, ministry, actorName, standing] = await Promise.all([
+        this.churchRepository.getById({ id: churchId }),
+        this.ministryRepository.getById({
+          churchId,
+          id: MinistryId.from(data.ministryId),
+        }),
+        this.churchRepository.findUserName({
+          userId: UserId.from(data.actorId),
+        }),
+        this.membershipRepository.findStanding({
+          churchId,
+          membershipId: data.membershipId,
+        }),
+      ]);
+      if (actorName === null || !standing) return null;
+      return {
+        membershipId: data.membershipId,
+        ministryId: ministry.id,
+        ministryName: ministry.name,
+        actorName,
+        ministryAccessLevel: standing.ministryAccessLevel,
+        roleNames: standing.roleNames,
+        // Resolved when the add committed; each is left out when empty.
+        ...(data.openChecks && { openChecks: data.openChecks }),
+        ...(data.publishedSchedules && {
+          publishedSchedules: data.publishedSchedules,
+        }),
+        churchName: church.name,
+        actionUrl: webLink({ baseUrl: this.webBaseUrl, path: '/app' }),
+      };
+    } catch (error) {
+      if (error instanceof NotFoundError) return null;
+      throw error;
+    }
+  }
+
+  /** The Ministry and remover named now; `null` when either is gone. */
+  private async loadMinistryRemovedFacts({
+    churchId,
+    data,
+  }: CoreKindFactsInput<'ministry_removed'>): Promise<ResolvedDeliveryFacts<MinistryRemovedDeliveryFacts> | null> {
+    try {
+      const [church, ministry, actorName] = await Promise.all([
+        this.churchRepository.getById({ id: churchId }),
+        this.ministryRepository.getById({
+          churchId,
+          id: MinistryId.from(data.ministryId),
+        }),
+        this.churchRepository.findUserName({
+          userId: UserId.from(data.actorId),
+        }),
+      ]);
+      if (actorName === null) return null;
+      return {
+        membershipId: data.membershipId,
+        ministryId: ministry.id,
+        ministryName: ministry.name,
+        actorName,
+        ...(data.message ? { message: data.message } : {}),
+        churchName: church.name,
+        actionUrl: webLink({ baseUrl: this.webBaseUrl, path: '/app' }),
+      };
+    } catch (error) {
+      if (error instanceof NotFoundError) return null;
+      throw error;
+    }
+  }
+
+  /** Transfer facts are historical: the retired profile and the audit rows
+   * never change, so they always resolve. */
+  private async loadTransferDigestFacts({
+    to,
+    data,
+  }: LoadTransferDigestFactsInput): Promise<
+    ResolvedDeliveryFacts<TransferDigestDeliveryFacts>
+  > {
+    const details = await this.volunteerTransferRepository.getDigestDetails({
+      churchId: to.churchId,
+      ministryId: data.ministryId,
+      volunteerId: data.volunteerId,
+      correlationId: data.transferCorrelationId,
+      recipientUserId: to.userId,
+    });
+    return {
+      churchName: details.churchName,
+      churchTimezone: details.churchTimezone,
+      recipientFirstName: firstNameOf(details.recipientName),
+      ministryName: details.ministryName,
+      volunteerName: details.volunteerName,
+      withdrawnAssignments: details.withdrawnAssignments.map(
+        ({ startsAt, endsAt, ...names }) => ({
+          ...names,
+          startsAt: fromDate({ date: startsAt }),
+          endsAt: fromDate({ date: endsAt }),
+        }),
+      ),
+      actionUrl: webLink({ baseUrl: this.webBaseUrl, path: '/app/schedules' }),
+    };
+  }
+}
+
+/** One private email per recipient: never a shared recipient list. */
+function transferDigestEmail({
+  kind,
+  data,
+  address,
+}: TransferDigestEmailInput): EmailPayload {
+  return { kind, to: [address.email], ...data };
+}
+
+/** The greeting's name: the first word of the User's display name. */
+function firstNameOf(name: string): string {
+  return name.trim().split(/\s+/)[0] ?? name;
+}

@@ -1,4 +1,4 @@
-import { isInstant, parseInstant } from '@church/time';
+import { isInstant, parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import {
   assignmentAuditResponseSchema,

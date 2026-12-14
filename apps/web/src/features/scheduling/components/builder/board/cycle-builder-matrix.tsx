@@ -1,6 +1,5 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { now } from '@church/time';
 import {
   DndContext,
   DragOverlay,
@@ -8,6 +7,7 @@ import {
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
+import { now } from '@lunalabs/time';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {

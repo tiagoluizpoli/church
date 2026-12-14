@@ -1,4 +1,4 @@
-import { DomainError } from '@church/building-blocks';
+import { DomainError } from '@lunalabs/building-blocks';
 
 export class ScheduleHasNoAssignmentsError extends DomainError {
   readonly code = 'SCHEDULE_HAS_NO_ASSIGNMENTS' as const;

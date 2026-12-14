@@ -13,7 +13,7 @@ import {
   parseInstant,
   resetClock,
   setTestClock,
-} from '@church/time';
+} from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
@@ -69,7 +69,6 @@ const manager = new DbMinistryInvitationManager({
   ministryRepository,
   authorityManager,
   unitOfWork,
-  outboxRepository,
   notifications: new ChurchNotifications({
     outboxRepository,
     churchIdentity: nullChurchIdentity,
@@ -100,7 +99,6 @@ function createOneConnectionManager() {
       ministryRepository: ministries,
     }),
     unitOfWork: new DrizzleUnitOfWork({ db }),
-    outboxRepository: outbox,
     notifications: new ChurchNotifications({
       outboxRepository: outbox,
       churchIdentity: nullChurchIdentity,
@@ -418,7 +416,6 @@ function createManagerWithChurchTtl({
     ministryRepository,
     authorityManager,
     unitOfWork,
-    outboxRepository,
     notifications: new ChurchNotifications({
       outboxRepository,
       churchIdentity: nullChurchIdentity,

@@ -1,4 +1,4 @@
-import { compareInstants, type Instant } from '@church/time';
+import { compareInstants, type Instant } from '@lunalabs/time';
 import type { ScheduleAssignmentSnapshot } from './schedule-last-told';
 
 export type ScheduleChange =

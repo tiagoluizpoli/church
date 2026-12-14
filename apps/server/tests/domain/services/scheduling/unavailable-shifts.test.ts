@@ -1,4 +1,4 @@
-import { parseCalendarDay, parseInstant } from '@church/time';
+import { parseCalendarDay, parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import type { ShiftId } from '@/domain/branded-ids';
 import { CrossMinistryScopeError } from '@/domain/errors/cross-ministry-scope';

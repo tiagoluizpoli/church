@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import { addCalendarDays, parseCalendarDay } from '@church/time';
+import { addCalendarDays, parseCalendarDay } from '@lunalabs/time';
 import { expect, test } from '@playwright/test';
 import {
   assignPreparePath,

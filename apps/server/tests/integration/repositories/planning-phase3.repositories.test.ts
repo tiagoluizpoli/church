@@ -1,4 +1,4 @@
-import { parseCalendarDay } from '@church/time';
+import { parseCalendarDay } from '@lunalabs/time';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ChurchId, CycleId } from '@/domain/branded-ids';
 import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';

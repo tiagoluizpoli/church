@@ -17,7 +17,7 @@ import {
   type Instant,
   parseInstant,
   toDate,
-} from '@church/time';
+} from '@lunalabs/time';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { SeedWriter } from '../recipe';
 import { deriveSeedId } from './derived-id';

@@ -1,4 +1,4 @@
-import type { CalendarDay } from '@church/time';
+import type { CalendarDay } from '@lunalabs/time';
 import type { Cycle, CycleState } from '../../entities/cycle';
 import type { ParticipationState } from '../../entities/ministry-participation';
 

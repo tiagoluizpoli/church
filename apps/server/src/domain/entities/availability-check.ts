@@ -1,5 +1,5 @@
-import { Entity, type LooseProps } from '@church/building-blocks';
-import { type Instant, now, toDate } from '@church/time';
+import { Entity, type LooseProps } from '@lunalabs/building-blocks';
+import { type Instant, now, toDate } from '@lunalabs/time';
 import type { AvailabilityCheckId, ChurchId, CycleId } from '../branded-ids';
 import { IllegalStateTransitionError } from '../errors/illegal-state-transition';
 

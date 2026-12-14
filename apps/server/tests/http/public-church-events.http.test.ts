@@ -5,7 +5,7 @@ import {
   event,
   eventTimeBlock,
 } from '@church/db';
-import { parseInstant } from '@church/time';
+import { parseInstant } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PublicChurchProfileController } from '@/api/controllers/public-church-profile-controller';

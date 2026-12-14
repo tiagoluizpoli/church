@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { formatRecency, parseInstant } from '@church/time';
+import { formatRecency, parseInstant } from '@lunalabs/time';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import {

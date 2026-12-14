@@ -1,4 +1,4 @@
-import { DomainError } from '@church/building-blocks';
+import { DomainError } from '@lunalabs/building-blocks';
 
 export class InvalidDateRangeError extends DomainError {
   readonly code = 'INVALID_DATE_RANGE' as const;

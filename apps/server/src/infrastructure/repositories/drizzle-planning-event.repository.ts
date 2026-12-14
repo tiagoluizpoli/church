@@ -1,4 +1,3 @@
-import { NotFoundError } from '@church/building-blocks';
 import {
   assignment,
   availabilityCheck,
@@ -19,7 +18,8 @@ import {
   user,
   volunteer,
 } from '@church/db';
-import { compareInstants, fromDate, nowAsDate, toDate } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { compareInstants, fromDate, nowAsDate, toDate } from '@lunalabs/time';
 import {
   and,
   asc,
@@ -53,10 +53,12 @@ import type {
   DeleteScopeUnavailableShiftsInput,
   EventShiftBounds,
   GetPlanningEventInput,
+  HiddenEventScopes,
   ListCancellationScopeAssignmentsInput,
   ListCycleCancellationsInput,
   ListCycleEventsInput,
   ListEventShiftsInput,
+  ListHiddenEventScopesInput,
   ListMoveClashCandidatesInput,
   ListMoveScopeAssignmentsInput,
   ListScopeParticipatingMinistriesInput,
@@ -158,6 +160,41 @@ export class DrizzlePlanningEventRepository implements PlanningEventRepository {
     }
 
     return mapEvent(row);
+  }
+
+  async listHiddenScopes({
+    churchId,
+    eventIds,
+    eventTimeBlockIds,
+  }: ListHiddenEventScopesInput): Promise<HiddenEventScopes> {
+    const [events, blocks] = await Promise.all([
+      // list-order: hidden event ids, checked by membership; order unused
+      this.db
+        .select({ id: event.id })
+        .from(event)
+        .where(
+          and(
+            eq(event.churchId, churchId),
+            eq(event.isHidden, true),
+            inArray(event.id, eventIds),
+          ),
+        ),
+      // list-order: hidden block ids, checked by membership; order unused
+      this.db
+        .select({ id: eventTimeBlock.id })
+        .from(eventTimeBlock)
+        .where(
+          and(
+            eq(eventTimeBlock.churchId, churchId),
+            eq(eventTimeBlock.isHidden, true),
+            inArray(eventTimeBlock.id, eventTimeBlockIds),
+          ),
+        ),
+    ]);
+    return {
+      eventIds: events.map(({ id }) => id),
+      eventTimeBlockIds: blocks.map(({ id }) => id),
+    };
   }
 
   async deleteEvent(input: DeletePlanningEventInput): Promise<void> {

@@ -1,4 +1,4 @@
-import { instantSchema } from '@church/time';
+import { instantSchema } from '@lunalabs/time';
 import { z } from 'zod';
 import type { MinistryInvitationDeliveryStatus } from '../../domain/contracts/application/ministry-invitation-manager';
 import { MINISTRY_INVITATION_DELIVERY_STATUS_OPTIONS } from '../../domain/contracts/application/ministry-invitation-manager';

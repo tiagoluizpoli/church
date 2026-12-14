@@ -28,12 +28,7 @@ export function resolveNotificationDestination(
     case 'availability_reminder': {
       const { checkId } = item.data;
       return {
-        target: checkId
-          ? {
-              to: '/app/availability/$checkId',
-              params: { checkId },
-            }
-          : { to: '/app/availability' },
+        target: { to: '/app/availability/$checkId', params: { checkId } },
         isFallback: false,
       };
     }

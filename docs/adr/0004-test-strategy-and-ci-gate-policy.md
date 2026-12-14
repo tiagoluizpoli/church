@@ -30,7 +30,7 @@ through it. It:
 
 - Maps a changed workspace to the lowest test layer that can prove it
   (`test:unit`, `test:integration`), using Turbo's dependency graph so a
-  change to a shared package (`@church/time`, `@church/db`, …) also re-runs
+  change to a shared package (`@lunalabs/time`, `@church/db`, …) also re-runs
   its dependents.
 - Derives affected critical browser journeys from touched production web/server
   source via a typed, version-controlled map

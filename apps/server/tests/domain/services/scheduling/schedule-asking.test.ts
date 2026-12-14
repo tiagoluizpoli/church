@@ -1,4 +1,4 @@
-import { parseCalendarDay } from '@church/time';
+import { parseCalendarDay } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import { Cycle, type CycleState } from '@/domain/entities/cycle';
 import type { ParticipationState } from '@/domain/entities/ministry-participation';

@@ -1,4 +1,4 @@
-import type { Instant } from '@church/time';
+import type { Instant } from '@lunalabs/time';
 import type { RoleId, ShiftId } from '../../branded-ids';
 import type { Shift } from '../../entities/shift';
 import type { ShiftRequirement } from '../../entities/shift-requirement';

@@ -1,4 +1,4 @@
-import { DomainError } from '@church/building-blocks';
+import { DomainError } from '@lunalabs/building-blocks';
 
 export class PendingMinistryInvitationNotFoundError extends DomainError {
   readonly code = 'PENDING_MINISTRY_INVITATION_NOT_FOUND' as const;

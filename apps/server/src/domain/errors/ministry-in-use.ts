@@ -1,4 +1,4 @@
-import { DomainError } from '@church/building-blocks';
+import { DomainError } from '@lunalabs/building-blocks';
 import type { CycleArchiveBlocker } from '../archive-blockers';
 
 interface MinistryInUseErrorInput {

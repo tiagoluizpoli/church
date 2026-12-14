@@ -5,7 +5,7 @@ import {
   parseInstant,
   timeOfDaySchema,
   today,
-} from '@church/time';
+} from '@lunalabs/time';
 import { z } from 'zod';
 import { decodeAnswersListCursor } from '../../domain/answers-list-cursor';
 import { RoleId, SectorId } from '../../domain/branded-ids';

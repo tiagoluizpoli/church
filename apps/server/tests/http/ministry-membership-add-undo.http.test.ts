@@ -15,7 +15,7 @@ import {
   resetClock,
   setTestClock,
   toDate,
-} from '@church/time';
+} from '@lunalabs/time';
 import { asc, eq } from 'drizzle-orm';
 import {
   afterAll,

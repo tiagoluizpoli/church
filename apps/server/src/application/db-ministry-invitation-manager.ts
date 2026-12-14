@@ -1,5 +1,5 @@
 import type { AppConfig } from '@church/app-config';
-import { NotFoundError } from '@church/building-blocks';
+import { NotFoundError } from '@lunalabs/building-blocks';
 import {
   addMilliseconds,
   compareInstants,
@@ -8,7 +8,7 @@ import {
   nowAsDate,
   now as nowInstant,
   toDate,
-} from '@church/time';
+} from '@lunalabs/time';
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
 import type { ChurchIdentitySnapshotter } from '../domain/contracts/application/church-identity-snapshotter';
 import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
@@ -42,7 +42,6 @@ import type {
   LockedChurchInvitation,
   MinistryInvitationRepository,
 } from '../domain/contracts/infrastructure/ministry-invitation.repository';
-import type { OutboxRepository } from '../domain/contracts/infrastructure/outbox.repository';
 import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import type { MinistryInvitation } from '../domain/entities/ministry-invitation';
@@ -74,7 +73,6 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
   private readonly ministryRepository: MinistryRepository;
   private readonly authorityManager: IAuthorityManager;
   private readonly unitOfWork: UnitOfWork;
-  private readonly outboxRepository: OutboxRepository;
   private readonly notifications: IChurchNotifications;
   private readonly churchIdentity: ChurchIdentitySnapshotter;
 
@@ -89,7 +87,6 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
     ministryRepository,
     authorityManager,
     unitOfWork,
-    outboxRepository,
     notifications,
     churchIdentity,
     config,
@@ -99,7 +96,6 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
     this.ministryRepository = ministryRepository;
     this.authorityManager = authorityManager;
     this.unitOfWork = unitOfWork;
-    this.outboxRepository = outboxRepository;
     this.notifications = notifications;
     this.churchIdentity = churchIdentity;
     const { ministryInvitation, churchInvitation, invitationResend } = config;
@@ -609,11 +605,10 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
     input: GetMinistryInvitationDeliveryStatusInput,
   ): Promise<MinistryInvitationDeliveryStatus> {
     const { churchId, ministryInvitationId } = input;
-    const status =
-      await this.outboxRepository.findLatestStatusForMinistryInvitation({
-        churchId,
-        ministryInvitationId,
-      });
+    const status = await this.repo.findLatestStatusForMinistryInvitation({
+      churchId,
+      ministryInvitationId,
+    });
     if (status == null) {
       throw new MissingOutboxDeliveryRecordError({ ministryInvitationId });
     }

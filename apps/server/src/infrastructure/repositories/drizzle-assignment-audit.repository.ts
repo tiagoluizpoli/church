@@ -9,7 +9,7 @@ import {
   user,
   volunteer,
 } from '@church/db';
-import { fromDate, nowAsDate, toDate } from '@church/time';
+import { fromDate, nowAsDate, toDate } from '@lunalabs/time';
 import { aliasedTable, and, desc, eq, gt } from 'drizzle-orm';
 import type {
   AssignmentAuditLogEntry,

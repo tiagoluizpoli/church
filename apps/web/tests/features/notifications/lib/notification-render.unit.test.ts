@@ -300,24 +300,6 @@ describe('retained scheduling Notifications', () => {
   it.each([
     'availability_opened',
     'availability_reminder',
-  ] as const)('%s keeps its availability deep link for old and new facts', (kind) => {
-    for (const facts of [{}, { shiftCount: 12, answerBy: '2026-11-20' }]) {
-      const item: GetNotifications200ItemsItem = {
-        ...base,
-        kind,
-        category: 'availability',
-        data: { ...availability, ...facts },
-      };
-      expect(resolveNotificationDestination(item)).toEqual({
-        target: { to: '/app/availability' },
-        isFallback: false,
-      });
-    }
-  });
-
-  it.each([
-    'availability_opened',
-    'availability_reminder',
   ] as const)('%s opens the recipient check when its id was frozen in the data', (kind) => {
     const item: GetNotifications200ItemsItem = {
       ...base,
@@ -637,15 +619,13 @@ describe('Event cancelled Notifications (N9 and N10 cancel)', () => {
 
 describe('Ministry invitation Notification (N1)', () => {
   const pt = { locale: 'pt-BR' } as const;
-  const legacy = {
+  const offer = {
     ...base,
     kind: 'ministry_invitation',
-    data: { ministryInvitationId: ID, ministryId: ID, ministryName: 'Louvor' },
-  } as GetNotifications200ItemsItem;
-  const offer = {
-    ...legacy,
     data: {
-      ...legacy.data,
+      ministryInvitationId: ID,
+      ministryId: ID,
+      ministryName: 'Louvor',
       churchName: 'Igreja Graça',
       churchTimezone: 'America/Sao_Paulo',
       inviterName: 'Ana <b>Souza</b>',
@@ -698,37 +678,6 @@ describe('Ministry invitation Notification (N1)', () => {
         text: m.email_invitation_expires({ expiresAt: '08/11/2026 23:00' }, pt),
       },
     ]);
-  });
-
-  it('keeps an inbox row stored before the offer facts readable and openable, inventing nothing', () => {
-    overwriteGetLocale(() => 'pt-BR');
-
-    expect(renderNotification(legacy)).toEqual({
-      title: m.notification_ministry_invitation_title(
-        { ministryName: 'Louvor' },
-        pt,
-      ),
-      summary: m.notification_ministry_invitation_body(
-        { ministryName: 'Louvor' },
-        pt,
-      ),
-      details: [],
-      action: 'Aceitar',
-    });
-    expect(resolveNotificationDestination(legacy)).toEqual({
-      target: {
-        to: '/app/invitations/ministry/$invitationId',
-        params: { invitationId: ID },
-      },
-      isFallback: false,
-    });
-  });
-
-  it('follows the viewing locale for the same frozen facts', () => {
-    overwriteGetLocale(() => 'en');
-    expect(renderNotification(offer).title).toBe(
-      m.email_invitation_serve_title(names, { locale: 'en' }),
-    );
   });
 });
 
@@ -1259,7 +1208,19 @@ describe('verb tags and a kind this build does not know', () => {
       eventCount: 1,
       ministries: [],
     };
-    const invitation = { ministryInvitationId: ID, ministryName: 'Louvor' };
+    const invitation = {
+      ministryInvitationId: ID,
+      ministryId: ID,
+      ministryName: 'Louvor',
+      churchName: 'Igreja Graça',
+      churchLogoUrl: null,
+      churchAccent: null,
+      churchTimezone: 'America/Sao_Paulo',
+      inviterName: 'Ana Souza',
+      ministryAccessLevel: 'volunteer',
+      roleNames: ['Voz'],
+      expiresAt: '2026-12-20T13:00:00.000Z',
+    };
 
     expect(tagOf('cycle_ready_to_prepare', ready)).toBe(
       m.notification_action_prepare({}, pt),

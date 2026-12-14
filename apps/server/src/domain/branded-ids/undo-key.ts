@@ -1,4 +1,4 @@
-import type { BrandedId } from '@church/building-blocks';
+import type { BrandedId } from '@lunalabs/building-blocks';
 
 /** Groups the held outbox rows of one undoable action (UI: Desfazer). */
 export type UndoKey = BrandedId<'UndoKey'>;

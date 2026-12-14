@@ -1,6 +1,6 @@
-import { NotFoundError } from '@church/building-blocks';
 import { eventTemplate, templateTimeBlock, usualSetup } from '@church/db';
-import { nowAsDate } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { nowAsDate } from '@lunalabs/time';
 import { and, asc, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import {
   type EventTemplateId,

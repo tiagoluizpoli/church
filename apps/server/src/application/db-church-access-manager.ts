@@ -1,4 +1,4 @@
-import { nowAsDate } from '@church/time';
+import { nowAsDate } from '@lunalabs/time';
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
 import type {
   ChangeChurchAccessOutcome,

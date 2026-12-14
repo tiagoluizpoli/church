@@ -6,7 +6,7 @@ import {
   resetClock,
   setTestClock,
   toInstant,
-} from '@church/time';
+} from '@lunalabs/time';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SchedulingNotificationFacts } from '@/application/scheduling-notification-facts';
 import {

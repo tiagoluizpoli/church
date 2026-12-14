@@ -1,5 +1,10 @@
-import { NotFoundError } from '@church/building-blocks';
-import { compareCalendarDays, compareInstants, now, today } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import {
+  compareCalendarDays,
+  compareInstants,
+  now,
+  today,
+} from '@lunalabs/time';
 import type { IParticipationReader } from '../domain/contracts/application/participation-reader';
 import type {
   ApplyPreparationGraphInput,

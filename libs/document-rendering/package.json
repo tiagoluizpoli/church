@@ -1,0 +1,26 @@
+{
+  "name": "@lunalabs/document-rendering",
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test:integration": "bun vitest run",
+    "test": "bun run test:integration"
+  },
+  "dependencies": {
+    "@lunalabs/building-blocks": "workspace:*",
+    "@lunalabs/file-storage": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/bun": "catalog:",
+    "sharp": "^0.35.5",
+    "typescript": "^5",
+    "vitest": "catalog:"
+  }
+}

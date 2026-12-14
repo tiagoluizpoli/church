@@ -7,7 +7,7 @@ import {
   ministryInvitationRole,
   outboxMessage,
 } from '@church/db';
-import { parseInstant, resetClock, setTestClock } from '@church/time';
+import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,

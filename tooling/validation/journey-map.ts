@@ -361,7 +361,7 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     'apps/server/src/application/church-logo-pipeline.ts',
     'apps/server/src/domain/church-settings.ts',
     'apps/server/src/domain/church-logo.ts',
-    'apps/server/src/infrastructure/storage/',
+    'libs/file-storage/src/',
   ].map((sourcePathPrefix) => ({
     sourcePathPrefix,
     specPaths: CHURCH_IDENTITY_JOURNEY_SPEC_PATHS,
@@ -901,7 +901,9 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     'apps/server/src/domain/schedule-changes.ts',
     'apps/server/src/domain/notification-kinds.ts',
     'apps/server/src/application/church-notifier.ts',
-    'apps/server/src/application/db-outbox-drainer.ts',
+    // The drainer moved to @lunalabs/notifications (#1663); its Scheduling kinds stay here.
+    'apps/server/src/application/scheduling-notification-kinds.ts',
+    'libs/notifications/src/outbox-drainer.ts',
     'apps/web/src/features/notifications/lib/notification-render.ts',
     'apps/web/src/features/notifications/lib/notification-navigation.ts',
     'apps/web/src/features/scheduling/components/builder/schedule-publish.tsx',
@@ -1074,7 +1076,13 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     specPaths: CYCLE_HANDOFF_SPEC_PATHS,
   },
   {
-    sourcePathPrefix: 'apps/server/src/application/db-outbox-drainer.ts',
+    // N2's delivery; the drainer itself moved to @lunalabs/notifications (#1663).
+    sourcePathPrefix:
+      'apps/server/src/application/scheduling-notification-kinds.ts',
+    specPaths: CYCLE_HANDOFF_SPEC_PATHS,
+  },
+  {
+    sourcePathPrefix: 'libs/notifications/src/outbox-drainer.ts',
     specPaths: CYCLE_HANDOFF_SPEC_PATHS,
   },
   // #217 — the assign controllers own shift assignment, unassignment, and
@@ -1265,9 +1273,9 @@ export const JOURNEY_MAP: JourneyMapping[] = [
       'apps/server/src/domain/contracts/application/schedule-export-reader.ts',
       'apps/server/src/domain/contracts/infrastructure/event-group.repository.ts',
       'apps/server/src/domain/contracts/infrastructure/schedule-export.repository.ts',
-      'apps/server/src/domain/contracts/infrastructure/typst-renderer.ts',
       'apps/server/src/domain/errors/schedule-export.ts',
-      'apps/server/src/domain/errors/typst-render.ts',
+      'libs/document-rendering/src/typst-renderer.ts',
+      'libs/document-rendering/src/typst-render-error.ts',
       'apps/server/src/domain/services/scheduling/schedule-export/',
       'apps/server/src/infrastructure/repositories/drizzle-event-group.repository',
       'apps/server/src/infrastructure/repositories/drizzle-schedule-export.repository',

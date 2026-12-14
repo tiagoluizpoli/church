@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { appConfig } from '@church/app-config';
 import { event } from '@church/db';
-import { parseInstant, resetClock, setTestClock } from '@church/time';
+import { TypstCliRenderer } from '@lunalabs/document-rendering';
+import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,
@@ -37,11 +38,11 @@ import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/dr
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleScheduleExportRepository } from '@/infrastructure/repositories/drizzle-schedule-export.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
-import { TypstCliRenderer } from '@/infrastructure/typst/typst-cli-renderer';
 import {
   TYPST_BINARY,
   TYPST_FONTS_DIR,
   TYPST_TEMPLATES_DIR,
+  TYPST_VERSION,
 } from '@/infrastructure/typst/typst-paths';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
@@ -122,6 +123,7 @@ beforeAll(async () => {
         objectStorage: new InMemoryObjectStorage(),
         config: {
           binary: TYPST_BINARY,
+          version: TYPST_VERSION,
           fontsDir: TYPST_FONTS_DIR,
           templatesDir: TYPST_TEMPLATES_DIR,
           timeoutMs: 10_000,

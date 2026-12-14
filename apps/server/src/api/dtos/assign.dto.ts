@@ -1,4 +1,4 @@
-import { instantSchema } from '@church/time';
+import { instantSchema } from '@lunalabs/time';
 import { z } from 'zod';
 import { ShiftRequirementId, VolunteerId } from '../../domain/branded-ids';
 import type {

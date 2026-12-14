@@ -2,7 +2,7 @@ import * as schema from '@church/db';
 import { clearPublicTables } from '@church/db/clear-public-tables';
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { INTEGRATION_POOL_LIMITS } from '@church/db/integration-pool-limits';
-import { parseCalendarDay, parseInstant } from '@church/time';
+import { parseCalendarDay, parseInstant } from '@lunalabs/time';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';

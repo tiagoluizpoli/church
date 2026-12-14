@@ -1,6 +1,6 @@
-import type { DomainError } from '@church/building-blocks';
 import { m } from '@church/i18n/messages';
-import { formatCalendarDay, type Instant } from '@church/time';
+import type { DomainError } from '@lunalabs/building-blocks';
+import { formatCalendarDay, type Instant } from '@lunalabs/time';
 import type { DomainErrorMessageInput } from './error-messages.types';
 import { errorMessage } from './error-table';
 import type { ErrorMessage } from './error-table.types';

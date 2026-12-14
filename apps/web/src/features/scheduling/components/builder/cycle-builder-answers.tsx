@@ -5,7 +5,7 @@ import {
   formatDayAndMonth,
   now,
   today,
-} from '@church/time';
+} from '@lunalabs/time';
 import { useQuery } from '@tanstack/react-query';
 import { InfoIcon, RotateCwIcon, UsersIcon } from 'lucide-react';
 import { useId, useState } from 'react';

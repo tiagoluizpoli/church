@@ -1,6 +1,6 @@
 # @church/i18n
 
-The UI and server message catalog (Paraglide JS). Locales `en` (base) and `pt-BR`. Import `m` from `@church/i18n/messages` and `getLocale`, `setLocale`, `locales`, `isLocale`, `overwriteGetLocale` from `@church/i18n/runtime`. Never import it in `packages/building-blocks` or `apps/server/src/domain`: localize in the HTTP layer only.
+The UI and server message catalog (Paraglide JS). Locales `en` (base) and `pt-BR`. Import `m` from `@church/i18n/messages` and `getLocale`, `setLocale`, `locales`, `isLocale`, `overwriteGetLocale` from `@church/i18n/runtime`. Never import it in `libs/building-blocks` or `apps/server/src/domain`: localize in the HTTP layer only.
 
 `messages/*.json` compile into the git-ignored `src/paraglide/` on `bun install` (`postinstall`) and before `dev`, `typecheck`, `test:unit` and `build`. Dev startup compiles the current catalog before launching the servers, including after a pull that adds message keys. Run `bun run compile` here after editing a catalog. A wrong key or param name fails `tsc`.
 

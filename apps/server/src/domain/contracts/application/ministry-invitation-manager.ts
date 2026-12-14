@@ -1,5 +1,5 @@
 import type { AppConfig } from '@church/app-config';
-import type { Instant } from '@church/time';
+import type { Instant } from '@lunalabs/time';
 import type { AuthorityActor } from '../../authority/types';
 import type {
   ChurchId,
@@ -16,7 +16,6 @@ import type { ChurchIdentitySnapshotter } from './church-identity-snapshotter';
 import type { IChurchNotifications } from './church-notifications';
 import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
 import type { MinistryInvitationRepository } from '@/domain/contracts/infrastructure/ministry-invitation.repository';
-import type { OutboxRepository } from '@/domain/contracts/infrastructure/outbox.repository';
 import type { RoleRepository } from '@/domain/contracts/infrastructure/role.repository';
 import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
 import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
@@ -191,7 +190,6 @@ export interface DbMinistryInvitationManagerDependencies {
   ministryRepository: MinistryRepository;
   authorityManager: IAuthorityManager;
   unitOfWork: UnitOfWork;
-  outboxRepository: OutboxRepository;
   notifications: IChurchNotifications;
   churchIdentity: ChurchIdentitySnapshotter;
   config: AppConfig;

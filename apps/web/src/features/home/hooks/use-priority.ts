@@ -1,4 +1,4 @@
-import { now, today } from '@church/time';
+import { now, today } from '@lunalabs/time';
 import { useSetupProgress } from '@/features/home/components/church-section';
 import { useScheduleInsights } from '@/features/home/components/home-insights';
 import type { HomeSectionProps } from '@/features/home/components/home-section-props';

@@ -3,7 +3,7 @@ import {
   type CalendarDay,
   parseCalendarDay,
   weekdayIndex,
-} from '@church/time';
+} from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import { cycleWindow } from '@/seeds/e2e/recipes/scheduling-cycle-window';
 

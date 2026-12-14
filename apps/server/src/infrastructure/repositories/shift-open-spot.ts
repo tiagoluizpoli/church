@@ -1,5 +1,5 @@
 import { assignment, shift, shiftRequirement } from '@church/db';
-import { toDate } from '@church/time';
+import { toDate } from '@lunalabs/time';
 import { and, count, eq, gt, inArray, type SQL, sql } from 'drizzle-orm';
 import type { ShiftOpenSpotInput } from '../../domain/contracts/infrastructure/shift-open-spot';
 import { ACTIVE_ASSIGNMENT_STATUSES } from '../../domain/entities/assignment';

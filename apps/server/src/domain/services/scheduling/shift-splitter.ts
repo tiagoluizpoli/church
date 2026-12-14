@@ -2,7 +2,7 @@ import {
   addMilliseconds,
   compareInstants,
   millisecondsBetween,
-} from '@church/time';
+} from '@lunalabs/time';
 import { Shift } from '../../entities/shift';
 import { InvalidShiftSplitError } from '../../errors/invalid-shift-split';
 import type {

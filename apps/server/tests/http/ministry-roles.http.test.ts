@@ -12,7 +12,7 @@ import {
   parseInstant,
   parseTimeOfDay,
   setTestClock,
-} from '@church/time';
+} from '@lunalabs/time';
 import { eq, sql } from 'drizzle-orm';
 import {
   afterAll,

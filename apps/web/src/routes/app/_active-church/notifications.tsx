@@ -2,7 +2,7 @@ import {
   compareCalendarDays,
   isCalendarDay,
   parseCalendarDay,
-} from '@church/time';
+} from '@lunalabs/time';
 import { createFileRoute } from '@tanstack/react-router';
 import { NotificationsPage } from '@/features/notifications/components/notifications-page';
 import type { NotificationFilters } from '@/features/notifications/lib/notification-filters.types';

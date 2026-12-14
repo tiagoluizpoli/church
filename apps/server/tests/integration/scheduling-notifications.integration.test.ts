@@ -17,19 +17,19 @@ import {
   swapRequest,
 } from '@church/db';
 import { m } from '@church/i18n/messages';
+import { OutboxDrainer } from '@lunalabs/notifications';
 import {
   type Instant,
   parseCalendarDay,
   parseInstant,
   resetClock,
   setTestClock,
-} from '@church/time';
+} from '@lunalabs/time';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChurchNotifications } from '@/application/church-notifications';
 import { ChurchRecipients } from '@/application/church-recipients';
 import { DbAvailabilityCheckManager } from '@/application/db-availability-check-manager';
-import { DbOutboxDrainer } from '@/application/db-outbox-drainer';
 import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
 import {
   AssignmentId,
@@ -124,21 +124,14 @@ class FlakyInboxRepository extends DrizzleNotificationRepository {
 function buildDrainer(
   emailSender: CaptureEmailSender,
   inboxRepository?: DrizzleNotificationRepository,
-): DbOutboxDrainer {
-  return new DbOutboxDrainer({
+): OutboxDrainer {
+  return new OutboxDrainer({
     outboxRepository,
-    invitationRepository: harness.ministryInvitationRepository,
-    churchRepository: harness.churchRepository,
-    ministryRepository: harness.ministryRepository,
-    roleRepository: harness.roleRepository,
-    membershipRepository: harness.membershipRepository,
-    volunteerTransferRepository: harness.volunteerTransferRepository,
-    emailSender,
+    kinds: harness.buildKinds({ emailSender }),
+    emailTransport: emailSender,
     notifier: harness.buildNotifier({ emailSender, inboxRepository }),
-    schedulingFacts: harness.schedulingFacts,
     unitOfWork,
-    config: appConfig,
-    webBaseUrl: 'https://app.test',
+    policy: appConfig.outbox,
     errorReporter: { report: () => undefined },
     tracing: new OtelTracing(),
   });
@@ -1932,37 +1925,6 @@ describe('scheduling Notifications through enqueue and the drainer', () => {
     ).rejects.toMatchObject({ code: 'NO_UNSENT_CHANGES' });
   });
 
-  it.each([
-    'schedule_published',
-    'schedule_updated',
-  ])('skips legacy %s outbox rows rather than reconstructing mutable facts', async (kind) => {
-    const member = await seedMember({
-      name: 'Legacy',
-      email: 'legacy@test.com',
-    });
-    await schedulingTestDb.insert(outboxMessage).values({
-      churchId: ids.churchId,
-      kind: 'notification',
-      correlationId: 'legacy-n5',
-      scheduledFor: new Date('2026-01-01T00:00:00Z'),
-      payload: {
-        kind,
-        to: { churchId: ids.churchId, userId: member.volunteer.userId },
-        data: { participationId },
-      },
-    });
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const sender = new CaptureEmailSender({ appName: 'Church' });
-    const result = await buildDrainer(sender).drainOnce({ limit: 10 });
-    expect(result).toMatchObject({ sent: 1, failed: 0 });
-    expect(sender.sent).toHaveLength(0);
-    expect(await schedulingTestDb.select().from(notification)).toHaveLength(0);
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('frozen facts predate a required field'),
-    );
-    warn.mockRestore();
-  });
-
   it('Send updates after an Event cancellation tells nothing about it, neither a removal nor a covered tag, and keeps genuine changes', async () => {
     const ana = await seedMember({ name: 'Ana', email: 'ana@test.com' });
     const carla = await seedMember({ name: 'Carla', email: 'carla@test.com' });
@@ -3135,11 +3097,15 @@ describe('N9 event_cancelled and the N10 cancel variant through the outbox', () 
           shifts: [
             {
               ...shift,
+              ministryId: ids.ministryId,
+              ministryName: 'Scheduling Ministry A',
               startsAt: parseInstant({ value: '2026-12-13T13:30:00.000Z' }),
               endsAt: parseInstant({ value: '2026-12-13T15:00:00.000Z' }),
             },
             {
               ...shift,
+              ministryId: ids.ministryId,
+              ministryName: 'Scheduling Ministry A',
               startsAt: parseInstant({ value: '2026-12-13T16:00:00.000Z' }),
               endsAt: parseInstant({ value: '2026-12-13T17:00:00.000Z' }),
             },
@@ -3272,6 +3238,8 @@ describe('N9 event_cancelled and the N10 cancel variant through the outbox', () 
               eventTitle: 'Vigília',
               roleName: 'Usher',
               sectorName: 'Main Door',
+              ministryId: ids.ministryId,
+              ministryName: 'Scheduling Ministry A',
               startsAt: parseInstant({ value: '2026-12-13T22:00:00.000Z' }),
               endsAt: parseInstant({ value: '2026-12-14T00:00:00.000Z' }),
             },
@@ -3540,7 +3508,7 @@ describe('availability delivery facts resolved per recipient', () => {
         tx,
         kind,
         to: [recipient(userId)],
-        data: scope(),
+        data: { ...scope(), checkId: '5d000000-0000-4000-8000-000000000001' },
       }),
     );
   }
@@ -3718,59 +3686,6 @@ describe('availability delivery facts resolved per recipient', () => {
       expect(email).not.toHaveProperty('answerBy', expect.anything());
       expect(email).not.toHaveProperty('deadlinePassed', expect.anything());
     }
-  });
-
-  it.each([
-    'availability_opened',
-    'availability_reminder',
-  ] as const)('%s delivers frozen legacy facts with the checks-list email link', async (kind) => {
-    const userId = await seedRoleHolder(
-      'ana',
-      (
-        await seedRole({
-          churchId: ids.churchId,
-          ministryId: ids.ministryId,
-          name: 'Guitar',
-        })
-      ).id,
-    );
-    await enqueue(kind, userId);
-    const oldFacts = {
-      ...scope(),
-      ministryName: 'Scheduling Ministry A',
-      cycleName: 'December 2026',
-      cycleStartDate: '2026-12-01',
-      cycleEndDate: '2027-01-01',
-      churchName: 'Scheduling Church A',
-      actionUrl: 'https://app.test/dashboard?section=availability',
-    };
-    for (const row of await outboxRows()) {
-      await schedulingTestDb
-        .update(outboxMessage)
-        .set({ payload: { ...(row.payload as object), facts: oldFacts } })
-        .where(eq(outboxMessage.id, row.id));
-    }
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
-
-    const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
-
-    expect(result.failed).toBe(0);
-    expect(emailSender.sent[0]).toMatchObject({
-      actionUrl: 'https://app.test/app/availability',
-    });
-    expect(emailSender.delivered[0]?.request.html).toContain(
-      'https://app.test/app/availability',
-    );
-    expect(emailSender.delivered[0]?.request.text).toContain(
-      m.notification_availability_span({
-        startDate: '01/12/2026',
-        endDate: '01/01/2027',
-      }),
-    );
-    const inbox = await schedulingTestDb.select().from(notification);
-    expect(inbox[0]?.data).toEqual(
-      expect.not.objectContaining({ shiftCount: expect.anything() }),
-    );
   });
 });
 

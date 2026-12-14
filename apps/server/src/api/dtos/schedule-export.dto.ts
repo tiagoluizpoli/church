@@ -3,7 +3,7 @@ import {
   exportPerInOrder,
   exportPerLevels,
 } from '@church/domain-rules/schedule-export-per';
-import { calendarDaySchema } from '@church/time';
+import { calendarDaySchema } from '@lunalabs/time';
 import { z } from 'zod';
 import { cycleIdSchema, ministryParamsSchema } from './id.dto';
 

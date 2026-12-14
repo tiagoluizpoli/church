@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import type { Instant } from '@church/time';
+import type { Instant } from '@lunalabs/time';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';

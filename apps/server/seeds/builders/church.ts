@@ -16,6 +16,7 @@ import {
   user,
 } from '@church/db';
 import { detectSocialNetwork } from '@church/domain-rules/social-networks';
+import type { ObjectStorage } from '@lunalabs/file-storage';
 import { and, eq, inArray } from 'drizzle-orm';
 import sharp from 'sharp';
 import { z } from 'zod';
@@ -23,7 +24,6 @@ import { storeChurchLogo } from '../../src/application/church-logo-pipeline';
 import { CHURCH_ACCESS_LEVEL_OPTIONS } from '../../src/domain/authority/types';
 import { ChurchId } from '../../src/domain/branded-ids';
 import type { ChurchContact } from '../../src/domain/church-contact';
-import type { ObjectStorage } from '../../src/domain/contracts/infrastructure/object-storage';
 import { ensurePlatformOperator } from '../../src/scripts/ensure-platform-operator';
 import { provisionChurch } from '../../src/scripts/provision-church';
 import { SEED_PLATFORM_OPERATOR_ID } from '../blueprints/credentials';

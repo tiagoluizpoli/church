@@ -1,4 +1,3 @@
-import { NotFoundError } from '@church/building-blocks';
 import {
   assignment,
   availabilityAsk,
@@ -18,12 +17,13 @@ import {
   user,
   volunteer,
 } from '@church/db';
+import { NotFoundError } from '@lunalabs/building-blocks';
 import {
   type CalendarDay,
   fromDate,
   now,
   parseCalendarDay,
-} from '@church/time';
+} from '@lunalabs/time';
 import {
   and,
   asc,

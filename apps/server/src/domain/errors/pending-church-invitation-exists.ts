@@ -1,4 +1,4 @@
-import { DomainError } from '@church/building-blocks';
+import { DomainError } from '@lunalabs/building-blocks';
 
 /** A stored-pending admin Church offer, expired or not, already addresses this person. */
 export class PendingChurchInvitationExistsError extends DomainError {

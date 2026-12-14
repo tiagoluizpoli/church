@@ -218,6 +218,18 @@ export interface RemoveLastToldAssignmentsInput {
   tx: TransactionContext;
 }
 
+export interface ListHiddenEventScopesInput {
+  churchId: ChurchId;
+  eventIds: string[];
+  eventTimeBlockIds: string[];
+}
+
+/** The ids among those asked about that are hidden right now. */
+export interface HiddenEventScopes {
+  eventIds: string[];
+  eventTimeBlockIds: string[];
+}
+
 export interface PlanningEventRepository {
   createEvent(input: CreatePlanningEventInput): Promise<Event>;
   updateEvent(input: UpdatePlanningEventInput): Promise<Event>;
@@ -230,6 +242,9 @@ export interface PlanningEventRepository {
    * seen them (see BL-020 / issue #12).
    */
   deleteEvent(input: DeletePlanningEventInput): Promise<void>;
+  listHiddenScopes(
+    input: ListHiddenEventScopesInput,
+  ): Promise<HiddenEventScopes>;
   listCycleEvents(
     input: ListCycleEventsInput,
   ): Promise<EventWithEventTimeBlocks[]>;

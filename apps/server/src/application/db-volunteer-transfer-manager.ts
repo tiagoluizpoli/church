@@ -1,5 +1,5 @@
-import { NotFoundError } from '@church/building-blocks';
-import { compareInstants, fromDate, nowAsDate } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { compareInstants, fromDate, nowAsDate } from '@lunalabs/time';
 import type { IAvailabilityOpener } from '../domain/contracts/application/availability-opener';
 import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
 import type {

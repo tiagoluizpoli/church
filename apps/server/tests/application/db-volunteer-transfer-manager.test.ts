@@ -1,4 +1,4 @@
-import { parseInstant } from '@church/time';
+import { parseInstant } from '@lunalabs/time';
 import { describe, expect, it, vi } from 'vitest';
 import { DbVolunteerTransferManager } from '@/application/db-volunteer-transfer-manager';
 import {

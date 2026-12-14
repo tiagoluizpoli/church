@@ -1,5 +1,5 @@
-import { NotFoundError } from '@church/building-blocks';
-import { now, toDate } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { now, toDate } from '@lunalabs/time';
 import type { ShiftId } from '../domain/branded-ids';
 import { HardConstraintError } from '../domain/conflict/errors/hard-constraint-error';
 import type {

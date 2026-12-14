@@ -5,9 +5,6 @@
   "apps/server/tests/api/controllers/redemption-controller.test.ts",
   "apps/server/tests/application/planning-phase3.managers.test.ts",
   "apps/server/tests/application/scheduling-phase4.managers.test.ts",
-  "apps/server/tests/application/scheduling-phase5.volunteer-availability.test.ts",
-  "apps/server/tests/application/scheduling-phase6.assign.test.ts",
-  "apps/server/tests/application/scheduling-phase7.live-changes.test.ts",
   "apps/server/tests/domain/authority-service.test.ts",
   "apps/server/tests/domain/branded-ids.test.ts",
   "apps/server/tests/domain/repositories/branded-ids.test.ts",
@@ -25,7 +22,6 @@
   "apps/server/tests/dtos/ministry.dto.test.ts",
   "apps/server/tests/dtos/participation.dto.test.ts",
   "apps/server/tests/dtos/undo-window.dto.test.ts",
-  "apps/server/tests/dtos/volunteer.dto.test.ts",
   "apps/server/tests/main/fastify/error-handler.test.ts",
   "apps/server/tests/main/fastify/route-refusals.test.ts",
   "apps/server/tests/main/fastify/trust-proxy.test.ts",
@@ -89,5 +85,5 @@
   "packages/db/tests/schema/session-persistence.test.ts",
   "packages/db/tests/schema/simple.test.ts",
   "packages/db/tests/schema/validation.test.ts",
-  "packages/time/tests/http-date.test.ts"
+  "libs/time/tests/http-date.test.ts"
 ]

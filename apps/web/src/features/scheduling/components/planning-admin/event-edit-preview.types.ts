@@ -1,4 +1,4 @@
-import type { Instant } from '@church/time';
+import type { Instant } from '@lunalabs/time';
 import type { ReactNode } from 'react';
 import type { bodyOf } from './event-edit-preview';
 import type { EventSaveRefusal } from './event-editor.utils';

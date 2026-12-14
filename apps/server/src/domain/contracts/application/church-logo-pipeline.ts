@@ -1,5 +1,5 @@
+import type { ObjectStorage } from '@lunalabs/file-storage';
 import type { ChurchId } from '../../branded-ids';
-import type { ObjectStorage } from '@/domain/contracts/infrastructure/object-storage';
 
 export interface NormaliseLogoInput {
   bytes: Uint8Array;

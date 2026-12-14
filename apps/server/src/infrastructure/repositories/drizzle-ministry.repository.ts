@@ -1,14 +1,15 @@
-import { NotFoundError } from '@church/building-blocks';
 import {
   cycle,
   event,
   eventTimeBlock,
   ministry,
   ministryParticipation,
+  notification,
   participationEventTimeBlockInclusion,
   sector,
 } from '@church/db';
-import { nowAsDate, toDate } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { nowAsDate, toDate } from '@lunalabs/time';
 import {
   and,
   asc,
@@ -30,6 +31,7 @@ import type {
   GetMinistryByIdInput,
   GetMinistrySettingsInput,
   ListMinistriesByChurchInput,
+  ListMinistriesNamedInNotificationsInput,
   ListMinistriesNeedingReviewInput,
   ListMinistryPageInput,
   ListUnendedParticipationCyclesInput,
@@ -108,6 +110,35 @@ export class DrizzleMinistryRepository implements MinistryRepository {
     if (!row || row.churchId !== churchId)
       throw new NotFoundError(`Ministry not found: ${id}`);
     return mapMinistry(row);
+  }
+
+  async listNamedInNotifications({
+    userId,
+    churchId,
+    tx,
+  }: ListMinistriesNamedInNotificationsInput) {
+    const client = getClient({ db: this.db, tx });
+    return client
+      .select({ id: ministry.id, name: ministry.name })
+      .from(ministry)
+      .where(
+        and(
+          eq(ministry.churchId, churchId),
+          exists(
+            client
+              .select({ id: notification.id })
+              .from(notification)
+              .where(
+                and(
+                  eq(notification.userId, userId),
+                  eq(notification.churchId, churchId),
+                  sql`${notification.ministryIds} @> array[${ministry.id}]`,
+                ),
+              ),
+          ),
+        ),
+      )
+      .orderBy(asc(ministry.name), asc(ministry.id));
   }
 
   async listByChurch({

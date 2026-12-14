@@ -1,4 +1,4 @@
-import { parseInstant } from '@church/time';
+import { parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import { EventTimeBlock } from '@/domain/entities/event-time-block';
 import { IllegalStateTransitionError } from '@/domain/errors/illegal-state-transition';

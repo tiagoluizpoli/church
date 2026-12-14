@@ -1,6 +1,11 @@
 {
   "$comment": "The file-to-Module map of the boundary guard (#1536, docs/agents/tooling.md#boundary-guard). Every checked file matches exactly one entry.",
-  "sources": ["apps/server/src/**", "apps/web/src/**", "packages/*/src/**"],
+  "sources": [
+    "apps/server/src/**",
+    "apps/web/src/**",
+    "packages/*/src/**",
+    "libs/*/src/**"
+  ],
   "kinds": {
     "composition-root": {
       "description": "Wiring that puts Modules together (server dependency wiring, entry scripts, barrels that re-export several Modules, web routes and the app shell); may import anything.",
@@ -17,6 +22,7 @@
         "supporting",
         "server-shared",
         "library",
+        "reusable",
         "building-blocks",
         "database"
       ]
@@ -27,6 +33,7 @@
         "supporting",
         "server-shared",
         "library",
+        "reusable",
         "building-blocks",
         "database"
       ]
@@ -37,29 +44,41 @@
         "supporting",
         "server-shared",
         "library",
+        "reusable",
         "building-blocks",
         "database"
       ]
     },
     "server-shared": {
       "description": "Generic server plumbing (unit of work and transaction context, tracing, error reporting, Drizzle helpers, list cursors, HTTP refusals and request helpers): importable by every Module, imports no Module.",
-      "mayImport": ["server-shared", "library", "building-blocks", "database"]
+      "mayImport": [
+        "server-shared",
+        "library",
+        "reusable",
+        "building-blocks",
+        "database"
+      ]
     },
     "library": {
       "description": "A plain library (time, i18n, config, env, app-config, domain-rules): importable by all, imports no Module.",
-      "mayImport": ["library", "building-blocks"]
+      "mayImport": ["library", "reusable", "building-blocks"]
+    },
+    "reusable": {
+      "description": "A reusable package (libs/, ADR-0028): code another project could copy unchanged, so it imports only other reusable packages, building blocks and npm, never @church/*; importable by all. The Supporting Modules take this kind once their code moves to libs/: email, file storage, document rendering and notifications.",
+      "mayImport": ["reusable", "building-blocks"],
+      "neverImports": ["@church/"]
     },
     "building-blocks": {
-      "description": "@church/building-blocks: Entity, BrandedId and errors only; imports nothing.",
+      "description": "@lunalabs/building-blocks: a reusable package that imports nothing, not even npm: Entity, BrandedId and errors only.",
       "mayImport": []
     },
     "web-feature": {
       "description": "A web feature (apps/web/src/features/<feature>): never another feature, not even paid → Core; features are put together only in routes.",
-      "mayImport": ["web-shared", "library", "building-blocks"]
+      "mayImport": ["web-shared", "library", "reusable", "building-blocks"]
     },
     "web-shared": {
       "description": "Shared web code (components, hooks, lib, shared, utils, the API client): imports no feature.",
-      "mayImport": ["web-shared", "library", "building-blocks"]
+      "mayImport": ["web-shared", "library", "reusable", "building-blocks"]
     }
   },
   "owners": {
@@ -67,16 +86,16 @@
     "database": "database",
     "core": "core",
     "scheduling": "paid",
-    "notifications": "supporting",
-    "email": "supporting",
-    "file-storage": "supporting",
-    "document-rendering": "supporting",
+    "notifications": "reusable",
+    "email": "reusable",
+    "file-storage": "reusable",
+    "document-rendering": "reusable",
     "server-shared": "server-shared",
     "app-config": "library",
     "domain-rules": "library",
     "env": "library",
     "i18n": "library",
-    "time": "library",
+    "time": "reusable",
     "building-blocks": "building-blocks",
     "web-root": "composition-root",
     "web-shared": "web-shared",
@@ -210,6 +229,8 @@
     "apps/server/src/application/church-logo-url.ts": "core",
     "apps/server/src/application/church-notifications.ts": "core",
     "apps/server/src/application/church-notifier.ts": "core",
+    "apps/server/src/application/core-notification-kinds.ts": "core",
+    "apps/server/src/application/queued-church-identity.ts": "core",
     "apps/server/src/application/church-recipients.ts": "core",
     "apps/server/src/application/db-active-church-resolver.ts": "core",
     "apps/server/src/application/db-active-church-selection-manager.ts": "core",
@@ -279,6 +300,7 @@
     "apps/server/src/domain/contracts/application/church-logo-url.ts": "core",
     "apps/server/src/domain/contracts/application/church-notifications.ts": "core",
     "apps/server/src/domain/contracts/application/church-notifier.ts": "core",
+    "apps/server/src/domain/contracts/application/core-notification-kinds.ts": "core",
     "apps/server/src/domain/contracts/application/church-programme-manager.ts": "core",
     "apps/server/src/domain/contracts/application/church-recipients.ts": "core",
     "apps/server/src/domain/contracts/application/church-settings-manager.ts": "core",
@@ -528,6 +550,8 @@
     "apps/server/src/application/participation-view-filter.ts": "scheduling",
     "apps/server/src/application/schedule-baseline.ts": "scheduling",
     "apps/server/src/application/schedule-published-notices.ts": "scheduling",
+    "apps/server/src/application/scheduling-notification-facts.ts": "scheduling",
+    "apps/server/src/application/scheduling-notification-kinds.ts": "scheduling",
     "apps/server/src/application/swap-request-cover-notices.ts": "scheduling",
     "apps/server/src/application/usual-setup-staffing-seeder.ts": "scheduling",
     "apps/server/src/domain/answers-list-cursor.ts": "scheduling",
@@ -554,6 +578,9 @@
     "apps/server/src/domain/contracts/application/schedule-published-notices.ts": "scheduling",
     "apps/server/src/domain/contracts/application/schedule-publisher.ts": "scheduling",
     "apps/server/src/domain/contracts/application/schedule-read-model.ts": "scheduling",
+    "apps/server/src/domain/contracts/application/scheduling-notification-facts.ts": "scheduling",
+    "apps/server/src/domain/contracts/application/scheduling-notification-kinds.ts": "scheduling",
+    "apps/server/src/domain/services/notifications/hidden-notice{,.types}.ts": "scheduling",
     "apps/server/src/domain/contracts/application/swap-request-cover-notices.ts": "scheduling",
     "apps/server/src/domain/contracts/application/swap-request-list-manager.ts": "scheduling",
     "apps/server/src/domain/contracts/application/swap-request-manager.ts": "scheduling",
@@ -625,6 +652,7 @@
     "apps/server/src/infrastructure/repositories/drizzle-availability-check.repository{,.types}.ts": "scheduling",
     "apps/server/src/infrastructure/repositories/drizzle-event-group.repository{,.types}.ts": "scheduling",
     "apps/server/src/infrastructure/repositories/drizzle-schedule-export.repository{,.types}.ts": "scheduling",
+    "apps/server/src/infrastructure/typst/typst-paths.ts": "scheduling",
     "apps/server/src/infrastructure/repositories/drizzle-shift.repository{,.types}.ts": "scheduling",
     "apps/server/src/infrastructure/repositories/drizzle-swap-request.repository{,.types}.ts": "scheduling",
     "apps/server/src/infrastructure/repositories/drizzle-unavailable-shift.repository{,.types}.ts": "scheduling",
@@ -634,57 +662,41 @@
     "apps/server/src/infrastructure/repositories/shift-open-spot.ts": "scheduling",
     "apps/server/src/infrastructure/services/email-shift-line.ts": "scheduling",
     "packages/db/src/schema/scheduling/**": "scheduling",
-    "apps/server/src/api/controllers/notification-controller{,.types}.ts": "notifications",
-    "apps/server/src/api/dtos/member-notification.dto.ts": "notifications",
-    "apps/server/src/application/db-notification-manager.ts": "notifications",
-    "apps/server/src/application/db-outbox-drainer.ts": "notifications",
-    "apps/server/src/application/email-notification-sink.ts": "notifications",
-    "apps/server/src/application/email-routing.ts": "notifications",
-    "apps/server/src/application/inbox-notification-sink.ts": "notifications",
-    "apps/server/src/application/notifier.ts": "notifications",
-    "apps/server/src/application/scheduling-notification-facts.ts": "notifications",
-    "apps/server/src/domain/branded-ids/notification-id.ts": "notifications",
-    "apps/server/src/domain/contracts/application/email-notification-sink.ts": "notifications",
-    "apps/server/src/domain/contracts/application/email-routing.ts": "notifications",
-    "apps/server/src/domain/contracts/application/inbox-notification-sink.ts": "notifications",
-    "apps/server/src/domain/contracts/application/notification-manager.ts": "notifications",
-    "apps/server/src/domain/contracts/application/notifier.ts": "notifications",
-    "apps/server/src/domain/contracts/application/outbox-drainer.ts": "notifications",
-    "apps/server/src/domain/contracts/application/outbox-poller.ts": "notifications",
-    "apps/server/src/domain/contracts/application/scheduling-notification-facts.ts": "notifications",
-    "apps/server/src/domain/contracts/infrastructure/notification.repository.ts": "notifications",
-    "apps/server/src/domain/contracts/infrastructure/outbox.repository.ts": "notifications",
-    "apps/server/src/domain/entities/notification.ts": "notifications",
-    "apps/server/src/domain/errors/missing-outbox-delivery-record.ts": "notifications",
-    "apps/server/src/domain/notification-cursor.ts": "notifications",
-    "apps/server/src/domain/notification-kinds.ts": "notifications",
-    "apps/server/src/domain/services/notifications/**": "notifications",
-    "apps/server/src/infrastructure/mappers/notification.mapper{,.types}.ts": "notifications",
-    "apps/server/src/infrastructure/repositories/drizzle-notification.repository{,.types}.ts": "notifications",
-    "apps/server/src/infrastructure/repositories/drizzle-outbox.repository{,.types}.ts": "notifications",
-    "packages/db/src/schema/notifications/**": "notifications",
-    "apps/server/src/domain/contracts/infrastructure/email-layout.ts": "email",
-    "apps/server/src/domain/contracts/infrastructure/email-sender.ts": "email",
-    "apps/server/src/domain/contracts/infrastructure/runtime-configuration.repository.ts": "email",
-    "apps/server/src/domain/errors/email-send-error.ts": "email",
-    "apps/server/src/infrastructure/repositories/drizzle-runtime-configuration.repository{,.types}.ts": "email",
-    "apps/server/src/infrastructure/services/capture-email-sender.ts": "email",
-    "apps/server/src/infrastructure/services/delivery-mode-email-sender.ts": "email",
-    "apps/server/src/infrastructure/services/email-layout.ts": "email",
-    "apps/server/src/infrastructure/services/resend-email-sender{,.types}.ts": "email",
-    "apps/server/src/infrastructure/services/smtp-email-sender{,.types}.ts": "email",
-    "packages/db/src/schema/email/**": "email",
-    "apps/server/src/domain/contracts/infrastructure/object-storage.ts": "file-storage",
-    "apps/server/src/infrastructure/storage/**": "file-storage",
-    "apps/server/src/domain/contracts/infrastructure/typst-renderer.ts": "document-rendering",
-    "apps/server/src/domain/errors/typst-render.ts": "document-rendering",
-    "apps/server/src/infrastructure/typst/**": "document-rendering",
+    "apps/server/src/api/controllers/notification-controller{,.types}.ts": "core",
+    "apps/server/src/api/dtos/member-notification.dto.ts": "core",
+    "apps/server/src/application/db-notification-manager.ts": "core",
+    "apps/server/src/application/notification-kind-registry.ts": "core",
+    "apps/server/src/domain/contracts/application/notification-manager.ts": "core",
+    "apps/server/src/domain/contracts/application/notification-kind-registry.ts": "core",
+    "apps/server/src/domain/contracts/infrastructure/notification.repository.ts": "core",
+    "apps/server/src/domain/contracts/infrastructure/outbox.repository.ts": "core",
+    "apps/server/src/domain/entities/notification.ts": "core",
+    "apps/server/src/domain/errors/missing-outbox-delivery-record.ts": "core",
+    "apps/server/src/domain/notification-kinds.ts": "core",
+    "apps/server/src/domain/services/notifications/recipient-locale{,.types}.ts": "core",
+    "apps/server/src/domain/services/notifications/web-link{,.types}.ts": "core",
+    "apps/server/src/infrastructure/mappers/notification.mapper{,.types}.ts": "core",
+    "apps/server/src/infrastructure/repositories/drizzle-notification.repository{,.types}.ts": "core",
+    "apps/server/src/infrastructure/repositories/drizzle-outbox.repository{,.types}.ts": "core",
+    "packages/db/src/schema/notifications/**": "core",
+    "apps/server/src/domain/contracts/infrastructure/email-layout.ts": "core",
+    "apps/server/src/domain/contracts/infrastructure/email-sender.ts": "core",
+    "apps/server/src/infrastructure/repositories/drizzle-runtime-configuration.repository{,.types}.ts": "core",
+    "apps/server/src/infrastructure/services/capture-email-sender.ts": "core",
+    "apps/server/src/infrastructure/services/email-layout.ts": "core",
+    "apps/server/src/infrastructure/services/preparing-email-sender.ts": "core",
+    "apps/server/src/infrastructure/services/template-email-preparer.ts": "core",
+    "packages/db/src/schema/email/**": "core",
+    "libs/file-storage/src/**": "file-storage",
+    "libs/document-rendering/src/**": "document-rendering",
     "packages/app-config/src/**": "app-config",
     "packages/domain-rules/src/**": "domain-rules",
     "packages/env/src/**": "env",
     "packages/i18n/src/**": "i18n",
-    "packages/time/src/**": "time",
-    "packages/building-blocks/src/**": "building-blocks",
+    "libs/time/src/**": "time",
+    "libs/building-blocks/src/**": "building-blocks",
+    "libs/email/src/**": "email",
+    "libs/notifications/src/**": "notifications",
     "apps/web/src/main.tsx": "web-root",
     "apps/web/src/routeTree.gen.ts": "web-root",
     "apps/web/src/routes/**": "web-root",
@@ -734,5 +746,14 @@
     "apps/web/src/features/scheduling/**": "web-scheduling",
     "apps/web/src/features/volunteer-transfer/**": "web-volunteer-transfer",
     "apps/web/src/features/volunteers/**": "web-volunteers"
-  }
+  },
+  "manifests": {
+    "libs/*/package.json": "reusable"
+  },
+  "notCrossings": [
+    {
+      "between": "packages/db/src/schema/**",
+      "reason": "Foreign keys: a table may reference another Module's table so the database keeps its data consistent (#1537). An import between two schema files is that reference, not a dependency of one Module on another. A repository or any other file importing another Module's table still counts."
+    }
+  ]
 }

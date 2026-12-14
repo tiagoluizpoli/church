@@ -1,4 +1,4 @@
-import { parseCalendarDay } from '@church/time';
+import { parseCalendarDay } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import { suggestNextCycle } from '@/application/db-cycle-manager';
 

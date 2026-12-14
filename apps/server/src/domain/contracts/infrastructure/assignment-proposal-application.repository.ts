@@ -1,4 +1,4 @@
-import type { Instant } from '@church/time';
+import type { Instant } from '@lunalabs/time';
 import type { ChurchId, CycleId, MinistryId, UserId } from '../../branded-ids';
 import type { AppliedProposalAddition } from '../../services/scheduling/assignment-proposal.types';
 import type { TransactionContext } from './transaction-context';

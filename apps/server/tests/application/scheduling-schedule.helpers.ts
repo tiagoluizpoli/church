@@ -1,6 +1,6 @@
 import { appConfig } from '@church/app-config';
 import { ministryParticipation, sector } from '@church/db';
-import { fromDate } from '@church/time';
+import { fromDate } from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
 import { DbAssignmentManager } from '@/application/db-assignment-manager';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
@@ -45,6 +45,7 @@ import {
 import { schedulingTestDb } from '@/tests/scheduling-reshape/setup';
 import { buildDrizzleAssignmentLifecycle } from '@/tests/test-support/assignment-lifecycle';
 import { createChurchNotificationsSpy } from '@/tests/test-support/church-notifications-spy';
+import { schedulingInboxPage } from '@/tests/test-support/inbox-page-rewording';
 import {
   buildParticipationModules,
   type ParticipationModules,
@@ -180,6 +181,7 @@ export function createSchedulingManagers({
       notificationRepo: new DrizzleNotificationRepository({
         db: schedulingTestDb,
       }),
+      notificationKinds: schedulingInboxPage({ db: schedulingTestDb }),
       eventRepo: plainEventRepo,
       shiftRepo,
       ministryRepo,

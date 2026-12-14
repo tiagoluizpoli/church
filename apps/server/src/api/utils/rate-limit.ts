@@ -1,4 +1,4 @@
-import { nowAsDate } from '@church/time';
+import { nowAsDate } from '@lunalabs/time';
 import type {
   InvitationRateLimitInput,
   RateLimitHitInput,

@@ -1,4 +1,4 @@
-import { instantSchema } from '@church/time';
+import { instantSchema } from '@lunalabs/time';
 import { z } from 'zod';
 import type { EventTimeBlock } from '../../domain/entities/event-time-block';
 import type { ShiftRequirement } from '../../domain/entities/shift-requirement';

@@ -1,4 +1,4 @@
-import { today } from '@church/time';
+import { today } from '@lunalabs/time';
 import type { ShiftId } from '../../branded-ids';
 import { CrossMinistryScopeError } from '../../errors/cross-ministry-scope';
 import type {

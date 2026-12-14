@@ -1,16 +1,18 @@
 import {
   addCalendarDays,
+  addMinutes,
   type CalendarDay,
   type Instant,
   parseTimeOfDay,
   type TimeOfDay,
-} from '@church/time';
+} from '@lunalabs/time';
 import { buildNotification } from '../../builders/notification';
 import { buildAssignment, buildCycle } from '../../builders/scheduling';
 import type { SeedRecipeLoadInput } from '../../recipe';
 import {
   type CreateJourneyRecipeInput,
   E2E_JOURNEY_RECIPE_NAMES,
+  E2E_JOURNEY_TIMEZONE,
   journeyIdentity,
 } from '../journey-keys';
 import type { E2eJourneyRecipe } from '../journey-recipe';
@@ -236,6 +238,18 @@ export function createVolunteerDashboardRecipe({
           ministryInvitationId: idOf({ kind: 'notification-invitation' }),
           ministryId: worship.id,
           ministryName: worship.name,
+          churchName: base.church.name,
+          churchLogoUrl: null,
+          churchAccent: null,
+          churchTimezone: E2E_JOURNEY_TIMEZONE,
+          inviterName: base.personas.leader.name,
+          ministryAccessLevel: 'volunteer',
+          roleNames: [worship.roles.usher.name],
+          // A week to answer, as an invitation gives.
+          expiresAt: addMinutes({
+            instant: notificationCreatedAt,
+            minutes: 7 * 24 * 60,
+          }),
         },
       },
       createdAt: notificationCreatedAt,

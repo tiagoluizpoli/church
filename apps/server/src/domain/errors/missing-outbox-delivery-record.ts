@@ -1,4 +1,4 @@
-import { DomainError } from '@church/building-blocks';
+import { DomainError } from '@lunalabs/building-blocks';
 
 export interface MissingOutboxDeliveryRecordErrorInput {
   ministryInvitationId: string;

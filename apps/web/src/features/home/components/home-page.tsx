@@ -7,7 +7,7 @@ import {
   formatLongCalendarDay,
   now,
   today,
-} from '@church/time';
+} from '@lunalabs/time';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarRange, Church, HandHeart } from 'lucide-react';
 import { useEffect } from 'react';

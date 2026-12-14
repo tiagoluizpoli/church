@@ -1,4 +1,4 @@
-import { now, today } from '@church/time';
+import { now, today } from '@lunalabs/time';
 import type {
   DbElapsedCycleResolverDependencies,
   IElapsedCycleResolver,

@@ -5,7 +5,7 @@ import {
   toInstant,
   toInstantAfter,
   toTimeOfDay,
-} from '@church/time';
+} from '@lunalabs/time';
 import type { UsualSetupHeadcount } from '../../entities/usual-setup';
 import { computeEqualSpans } from './shift-splitter';
 import type {

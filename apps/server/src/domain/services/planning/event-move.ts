@@ -2,7 +2,7 @@ import {
   addMilliseconds,
   compareInstants,
   millisecondsBetween,
-} from '@church/time';
+} from '@lunalabs/time';
 import { EventOutsideCycleError } from '../../errors/event-outside-cycle';
 import { MoveWindowClosedError } from '../../errors/move-window-closed';
 import type {

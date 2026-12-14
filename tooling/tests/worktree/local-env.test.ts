@@ -497,6 +497,8 @@ describe('env:local', () => {
       'DATABASE_URL="postgresql://postgres:hunter2@127.0.0.1:5444/church"\n',
     ],
     ['packages/db/.env.local', 'RESEND_API_KEY=re_hunter2\n'],
+    ['libs/file-storage/.env', 'S3_SECRET_ACCESS_KEY=hunter2\n'],
+    ['libs/email/.env.integration.local', 'RESEND_API_KEY=re_hunter2\n'],
   ])('refuses to run while the package value file %s exists', (file, content) => {
     mkdirSync(join(primary, dirname(file)), { recursive: true });
     writeFileSync(join(primary, file), content);
@@ -509,6 +511,16 @@ describe('env:local', () => {
     expect(result.output).not.toContain('hunter2');
     expect(result.output).not.toContain('Error:');
     expect(existsSync(join(primary, '.env.local'))).toBe(false);
+  });
+
+  it('runs beside a libs/ package schema, which holds no values', () => {
+    mkdirSync(join(primary, 'libs/file-storage'), { recursive: true });
+    writeFileSync(
+      join(primary, 'libs/file-storage/.env.schema'),
+      'S3_BUCKET=\n',
+    );
+
+    expect(run({ cwd: primary }).status).toBe(0);
   });
 
   it('names a checkout without commits after its unborn branch', () => {

@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import { parseTimeOfDay, timeOfDayOffset, timeOfDaySpan } from '@church/time';
+import { parseTimeOfDay, timeOfDayOffset, timeOfDaySpan } from '@lunalabs/time';
 import type {
   ChangeModeInput,
   DraftInput,

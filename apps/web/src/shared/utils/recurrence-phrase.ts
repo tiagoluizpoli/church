@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import { formatWeekdayOfIndex, type Locale } from '@church/time';
+import { formatWeekdayOfIndex, type Locale } from '@lunalabs/time';
 import type { UpdateEventTemplateBodyRecurrence as Recurrence } from '@/infrastructure/api/churchAPI.schemas';
 
 type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;

@@ -1,5 +1,5 @@
 import { event, eventTimeBlock } from '@church/db';
-import { parseCalendarDay, parseInstant } from '@church/time';
+import { parseCalendarDay, parseInstant } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { shownEventTimeBlock } from '@/infrastructure/repositories/live-event-time-block';

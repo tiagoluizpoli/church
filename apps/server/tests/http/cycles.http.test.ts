@@ -17,7 +17,7 @@ import {
   parseTimeOfDay,
   resetClock,
   setTestClock,
-} from '@church/time';
+} from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import pg from 'pg';
 import {

@@ -1,7 +1,9 @@
+import type { Notification } from '../../entities/notification';
 import type {
   AvailabilityDeliveryFacts,
   CycleReadyToPrepareDeliveryFacts,
   NotificationRequestDataOf,
+  ResolvedDeliveryFacts,
 } from '../../notification-kinds';
 import type { ChurchRecipient } from './church-notifications';
 import type { AvailabilityCheckRepository } from '@/domain/contracts/infrastructure/availability-check.repository';
@@ -31,11 +33,21 @@ export interface ResolveCycleReadyToPrepareInput {
   data: NotificationRequestDataOf<'cycle_ready_to_prepare'>;
 }
 
+export interface WordedForHiddenChoiceInput {
+  churchId: ChurchRecipient['churchId'];
+  /** A loaded inbox page's notices. */
+  notices: Notification[];
+}
+
 export interface ISchedulingNotificationFacts {
+  /** The notices as they read now: without the titles of a now-hidden Event or block. */
+  wordedForHiddenChoice(
+    input: WordedForHiddenChoiceInput,
+  ): Promise<Notification[]>;
   availability(
     input: ResolveAvailabilityInput,
-  ): Promise<AvailabilityDeliveryFacts | null>;
+  ): Promise<ResolvedDeliveryFacts<AvailabilityDeliveryFacts> | null>;
   cycleReadyToPrepare(
     input: ResolveCycleReadyToPrepareInput,
-  ): Promise<CycleReadyToPrepareDeliveryFacts | null>;
+  ): Promise<ResolvedDeliveryFacts<CycleReadyToPrepareDeliveryFacts> | null>;
 }

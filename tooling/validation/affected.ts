@@ -148,7 +148,7 @@ const UNIT_CONCURRENCY = '2';
 const INTEGRATION_CONCURRENCY = '3';
 
 /** Where the import graph can trace a changed file to the tests that use it. */
-const TRACEABLE_PATH = /^(?:apps|packages)\/[^/]+\/(?:src|tests|seeds)\//;
+const TRACEABLE_PATH = /^(?:apps|packages|libs)\/[^/]+\/(?:src|tests|seeds)\//;
 const UNTRACEABLE_PATH = /\/tests\/setup\/|\/fixtures\//;
 
 /** Workspace paths whose package.json has a `test:unit:related` script. */
@@ -669,13 +669,18 @@ export function buildTestLayerSteps({
   const targetedWorkspaceNames = new Set(
     targetsForLayer.map((testTarget) => testTarget.workspaceName),
   );
-  const remainingWorkspaceNames = workspaceNames.filter(
-    (workspaceName) => !targetedWorkspaceNames.has(workspaceName),
+  const integration = testLayer === 'test:integration';
+  const libNames = new Set(
+    integration
+      ? workspaceNames.filter((workspaceName) => isLibWorkspace(workspaceName))
+      : [],
   );
-  const concurrency =
-    testLayer === 'test:integration'
-      ? INTEGRATION_CONCURRENCY
-      : UNIT_CONCURRENCY;
+  const remainingWorkspaceNames = workspaceNames.filter(
+    (workspaceName) =>
+      !targetedWorkspaceNames.has(workspaceName) &&
+      !libNames.has(workspaceName),
+  );
+  const concurrency = integration ? INTEGRATION_CONCURRENCY : UNIT_CONCURRENCY;
   const steps: LaneStep[] = [];
 
   if (remainingWorkspaceNames.length > 0) {
@@ -689,21 +694,71 @@ export function buildTestLayerSteps({
     );
   }
 
-  for (const workspaceName of targetedWorkspaceNames) {
+  for (const workspaceName of new Set([
+    ...targetedWorkspaceNames,
+    ...libNames,
+  ])) {
     const testPaths = targetsForLayer
       .filter((testTarget) => testTarget.workspaceName === workspaceName)
       .map((testTarget) => testTarget.testPath);
+    const step = buildTurboStep({
+      args: testPaths,
+      concurrency,
+      task: testLayer,
+      workspaceNames: [workspaceName],
+    });
     steps.push(
-      buildTurboStep({
-        args: testPaths,
-        concurrency,
-        task: testLayer,
-        workspaceNames: [workspaceName],
-      }),
+      libNames.has(workspaceName)
+        ? wrapLibIntegrationStep({ step, workspaceName })
+        : step,
     );
   }
 
   return steps;
+}
+
+interface WrapLibIntegrationStepInput {
+  step: LaneStep;
+  workspaceName: string;
+}
+
+function isLibWorkspace(workspaceName: string): boolean {
+  return WORKSPACES.some(
+    ({ name, path }) => name === workspaceName && path.startsWith('libs/'),
+  );
+}
+
+/**
+ * A libs/ package's `test:integration` is plain Vitest (ADR-0028), so the root
+ * adds what the apps' scripts add themselves: the integration purpose, the
+ * managed runner's outage check and failure bundle, and the root env values.
+ * The root `test:integration` script wraps the libs/ run the same way.
+ */
+function wrapLibIntegrationStep({
+  step,
+  workspaceName,
+}: WrapLibIntegrationStepInput): LaneStep {
+  return {
+    args: [
+      'CHURCH_EXEC_PURPOSE=integration',
+      'bun',
+      'tooling/diagnostics/run-managed.ts',
+      'test:integration',
+      '--step',
+      workspaceName,
+      '--',
+      'bunx',
+      'varlock',
+      'run',
+      '--path',
+      '.',
+      '--',
+      step.command,
+      ...step.args,
+    ],
+    command: 'env',
+    label: step.label,
+  };
 }
 
 interface UnitSelection {
@@ -768,15 +823,17 @@ function buildRelatedUnitSteps({ plan }: { plan: ValidationPlan }): LaneStep[] {
       wholeSuiteWorkspaceNames.push(workspaceName);
       continue;
     }
+    // The related-tests fallback wraps the workspace's plain script from the
+    // root, so a libs/ package keeps no repo-specific script (ADR-0028).
     relatedSteps.push({
-      ...buildTurboStep({
-        args: changedPaths.map((changedPath) =>
+      args: [
+        'tooling/validation/vitest-related.ts',
+        workspaceName,
+        ...changedPaths.map((changedPath) =>
           relative(workspacePath, changedPath),
         ),
-        concurrency: UNIT_CONCURRENCY,
-        task: 'test:unit:related',
-        workspaceNames: [workspaceName],
-      }),
+      ],
+      command: 'bun',
       label: 'test:unit',
     });
   }
@@ -804,7 +861,7 @@ function buildTurboStep({
     workspaceName,
   ]);
   // --only: turbo.json's `dependsOn: ["^task"]` would otherwise fan this task
-  // out into every upstream dependency (@church/building-blocks, @church/db, ...) even
+  // out into every upstream dependency (@lunalabs/building-blocks, @church/db, ...) even
   // when workspaceNames + testTargets already account for the full affected
   // closure (classifyChanges walks DEPENDENTS itself). Without --only, that
   // fan-out runs the task in packages that don't have `args`' file paths and

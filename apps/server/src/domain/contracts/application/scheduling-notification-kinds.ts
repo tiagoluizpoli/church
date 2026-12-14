@@ -1,0 +1,39 @@
+import type {
+  AvailabilityDeliveryFacts,
+  NotificationRequestDataOf,
+} from '../../notification-kinds';
+import type { ChurchRecipient } from './church-notifications';
+import type { NotificationKindHandler } from './notification-kind-registry';
+import type { ISchedulingNotificationFacts } from './scheduling-notification-facts';
+
+/** Scheduling's 11 kinds: availability, Cycles, Schedules, Events and Swap requests. */
+export interface ISchedulingNotificationKinds {
+  notificationKinds(): NotificationKindHandler<ChurchRecipient>[];
+}
+
+export interface SchedulingNotificationKindsDependencies {
+  schedulingFacts: ISchedulingNotificationFacts;
+  /** Base URL of the web app, for deep links in emails. */
+  webBaseUrl: string;
+}
+
+export interface SchedulingActionUrlInput {
+  /** Starts with `/`; may carry a query. */
+  path: string;
+}
+
+export interface EventChangedPathInput {
+  data: NotificationRequestDataOf<'event_changed'>;
+}
+
+/** The availability kinds share their facts, emails and inbox data. */
+export type AvailabilityKind = 'availability_opened' | 'availability_reminder';
+
+export interface AvailabilityKindInput {
+  kind: AvailabilityKind;
+  emailKind: 'availability.opened' | 'availability.reminder';
+}
+
+export interface AvailabilityEmailFactsInput {
+  data: AvailabilityDeliveryFacts;
+}

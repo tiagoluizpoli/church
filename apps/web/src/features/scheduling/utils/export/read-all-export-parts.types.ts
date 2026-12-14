@@ -1,4 +1,4 @@
-import type { Locale } from '@church/time';
+import type { Locale } from '@lunalabs/time';
 import type { QueryClient } from '@tanstack/react-query';
 import type { ScheduleExportSettings } from '@/features/scheduling/components/prepare/schedule-export-preview.types';
 import type { DownloadFormat } from '@/features/scheduling/hooks/use-schedule-export-files.types';

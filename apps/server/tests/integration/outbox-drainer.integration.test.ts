@@ -17,6 +17,8 @@ import {
   volunteer as volunteerTable,
 } from '@church/db';
 import { m } from '@church/i18n/messages';
+import { DeliveryModeEmailTransport, EmailSendError } from '@lunalabs/email';
+import { OutboxDrainer } from '@lunalabs/notifications';
 import {
   addMilliseconds,
   fromDate,
@@ -26,11 +28,10 @@ import {
   resetClock,
   setTestClock,
   toDate,
-} from '@church/time';
+} from '@lunalabs/time';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testDb, truncateAll } from './repositories/setup';
-import { DbOutboxDrainer } from '@/application/db-outbox-drainer';
 import { DbVolunteerTransferManager } from '@/application/db-volunteer-transfer-manager';
 import { UndoWindows } from '@/application/undo-windows';
 import {
@@ -43,15 +44,14 @@ import {
 import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
 import type { UndoWindow } from '@/domain/contracts/application/undo-window';
 import type {
-  DeliverEmailInput,
   EmailSender,
+  PreparedEmailDelivery,
 } from '@/domain/contracts/infrastructure/email-sender';
 import type {
   CreateNotificationInput,
   NotificationRepository,
 } from '@/domain/contracts/infrastructure/notification.repository';
 import type { RedemptionIdentityGateway } from '@/domain/contracts/infrastructure/redemption-identity-gateway';
-import { EmailSendError } from '@/domain/errors/email-send-error';
 import { UndoWindowClosedError } from '@/domain/errors/undo-window-closed';
 import {
   DrizzleNotificationRepository,
@@ -59,8 +59,9 @@ import {
   DrizzleSecurityLogRepository,
 } from '@/infrastructure/repositories';
 import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
-import { DeliveryModeEmailSender } from '@/infrastructure/services/delivery-mode-email-sender';
 import { OtelTracing } from '@/infrastructure/services/otel-tracing';
+import { PreparingEmailSender } from '@/infrastructure/services/preparing-email-sender';
+import { TemplateEmailPreparer } from '@/infrastructure/services/template-email-preparer';
 import { provisionChurch } from '@/scripts/provision-church';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
@@ -87,14 +88,11 @@ const {
   outboxRepository,
   ministryInvitationRepository,
   churchRepository,
-  ministryRepository,
-  roleRepository,
-  membershipRepository,
   volunteerRepository,
   volunteerTransferRepository,
   unitOfWork,
   notifications,
-  schedulingFacts,
+  buildKinds,
   buildNotifier,
   churchIdentity,
   manager,
@@ -111,21 +109,14 @@ interface BuildDrainerInput {
   emailSender: EmailSender;
 }
 
-function buildDrainer({ emailSender }: BuildDrainerInput): DbOutboxDrainer {
-  return new DbOutboxDrainer({
+function buildDrainer({ emailSender }: BuildDrainerInput): OutboxDrainer {
+  return new OutboxDrainer({
     outboxRepository,
-    invitationRepository: ministryInvitationRepository,
-    churchRepository,
-    ministryRepository,
-    roleRepository,
-    membershipRepository,
-    volunteerTransferRepository,
-    emailSender,
+    kinds: buildKinds({ emailSender }),
+    emailTransport: emailSender,
     notifier: buildNotifier({ emailSender }),
-    schedulingFacts,
     unitOfWork,
-    config: appConfig,
-    webBaseUrl: 'https://app.test',
+    policy: appConfig.outbox,
     errorReporter: { report: () => undefined },
     tracing: new OtelTracing(),
   });
@@ -164,7 +155,7 @@ async function mintOrStore({ email }: MintOrStoreInput): Promise<void> {
   }
 }
 
-describe('DbOutboxDrainer (integration)', () => {
+describe('OutboxDrainer (integration)', () => {
   it('sends a real minted invitation end to end and marks it sent', async () => {
     await storeMemberInvitation({
       db: testDb,
@@ -275,7 +266,7 @@ class FlakyEmailSender extends CaptureEmailSender {
     this.failures.push(failure);
   }
 
-  override async deliver(input: DeliverEmailInput) {
+  override async deliver(input: PreparedEmailDelivery) {
     this.attemptedKeys.push(input.idempotencyKey);
     const failure = this.failures.shift();
     if (failure?.mode === 'after-provider') await super.deliver(input);
@@ -289,7 +280,7 @@ class FlakyEmailSender extends CaptureEmailSender {
   }
 }
 
-describe('DbOutboxDrainer — sent row retention (#1487 P21, integration)', () => {
+describe('OutboxDrainer — sent row retention (#1487 P21, integration)', () => {
   const at = '2026-11-02T12:00:00.000Z' as Instant;
   const { sentRetentionMs } = appConfig.outbox;
   const ago = (ms: number) =>
@@ -396,7 +387,7 @@ describe('DbOutboxDrainer — sent row retention (#1487 P21, integration)', () =
   });
 });
 
-describe('DbOutboxDrainer — invitation email retry safety (issue #619, integration)', () => {
+describe('OutboxDrainer — invitation email retry safety (issue #619, integration)', () => {
   const firstAttempt = '2026-11-02T12:00:00.000Z' as Instant;
   const { emailIdempotencyRetentionMs, maxAttempts, backoffCapMinutes } =
     appConfig.outbox;
@@ -484,43 +475,6 @@ describe('DbOutboxDrainer — invitation email retry safety (issue #619, integra
     );
     const [firstKey, secondKey] = emailSender.attemptedKeys;
     expect(secondKey).toBe(firstKey);
-  });
-
-  it('replays a saved html-only request exactly as stored, without adding text', async () => {
-    await mintFor({ email: memberEmail() });
-    const emailSender = new FlakyEmailSender({ appName: 'Church' });
-    emailSender.queueFailure({ mode: 'before-provider', retryable: true });
-    const drainer = buildDrainer({ emailSender });
-    await drainer.drainOnce({ limit: 10 });
-    const prepared = await onlyRow();
-    const historical = {
-      payload: { kind: 'invitation.ministry', to: memberEmail() },
-      locale: 'en',
-      request: {
-        from: 'Church <old@church.test>',
-        to: memberEmail(),
-        subject: 'Saved before plain text existed',
-        html: '<p>Saved body</p>',
-      },
-    };
-    await testDb
-      .update(outboxMessage)
-      .set({ emailRequest: historical })
-      .where(eq(outboxMessage.id, prepared.id));
-    advanceClockFromFirstAttempt({ ms: backoffCapMinutes * 60_000 });
-
-    const result = await drainer.drainOnce({ limit: 10 });
-
-    expect(result).toEqual({ claimed: 1, sent: 1, failed: 0 });
-    expect(emailSender.delivered).toEqual([historical]);
-    expect(emailSender.attemptedKeys).toEqual([
-      `outbox-message/${prepared.id}`,
-      `outbox-message/${prepared.id}`,
-    ]);
-    expect(await onlyRow()).toMatchObject({
-      emailFirstAttemptAt: new Date(firstAttempt),
-      emailRequest: historical,
-    });
   });
 
   it('captures one email when an ambiguous attempt is replayed', async () => {
@@ -666,7 +620,7 @@ describe('DbOutboxDrainer — invitation email retry safety (issue #619, integra
   });
 });
 
-describe('DbOutboxDrainer — development/staging email delivery mode (ticket #884, integration)', () => {
+describe('OutboxDrainer — development/staging email delivery mode (ticket #884, integration)', () => {
   const firstAttempt = '2026-11-02T12:00:00.000Z' as Instant;
   const { backoffCapMinutes, maxAttempts } = appConfig.outbox;
   // The chained path (no User) is drained directly; a Church Member's N1 goes
@@ -701,18 +655,24 @@ describe('DbOutboxDrainer — development/staging email delivery mode (ticket #8
   interface Destinations {
     mailpit: FlakyEmailSender;
     resend: FlakyEmailSender;
-    emailSender: DeliveryModeEmailSender;
+    emailSender: PreparingEmailSender;
   }
 
   /** A freshly built sender, as after a restart. */
   function destinations(): Destinations {
     const mailpit = new FlakyEmailSender({ appName: 'Church' });
     const resend = new FlakyEmailSender({ appName: 'Church' });
-    const emailSender = new DeliveryModeEmailSender({
-      mailpit,
-      resend,
-      runtimeConfiguration: new DrizzleRuntimeConfigurationRepository({
-        db: testDb,
+    const emailSender = new PreparingEmailSender({
+      preparer: new TemplateEmailPreparer({
+        from: 'Church <hi@church.test>',
+        appName: 'Church',
+      }),
+      transport: new DeliveryModeEmailTransport({
+        mailpit,
+        resend,
+        runtimeConfiguration: new DrizzleRuntimeConfigurationRepository({
+          db: testDb,
+        }),
       }),
     });
     return { mailpit, resend, emailSender };
@@ -1400,21 +1360,14 @@ describe('Ministry Invitation Notification through email and inbox (ticket #621,
     emailSender,
     config = appConfig,
     inboxRepository,
-  }: DrainerForInput): DbOutboxDrainer {
-    return new DbOutboxDrainer({
+  }: DrainerForInput): OutboxDrainer {
+    return new OutboxDrainer({
       outboxRepository,
-      invitationRepository: ministryInvitationRepository,
-      churchRepository,
-      ministryRepository,
-      roleRepository,
-      membershipRepository,
-      volunteerTransferRepository,
-      emailSender,
+      kinds: buildKinds({ emailSender, config }),
+      emailTransport: emailSender,
       notifier: buildNotifier({ emailSender, config, inboxRepository }),
-      schedulingFacts,
       unitOfWork,
-      config,
-      webBaseUrl: 'https://app.test',
+      policy: config.outbox,
       errorReporter: { report: () => undefined },
       tracing: new OtelTracing(),
     });
@@ -2317,6 +2270,8 @@ describe('Church identity snapshot at queue time (ticket #1030, integration)', (
       eventTitle: 'Vigil',
       roleName: 'Guitar',
       sectorName: 'Band',
+      ministryId: fixture.ministryOneA,
+      ministryName: 'Ministry One',
       startsAt: parseInstant({ value: '2026-12-24T22:00:00.000Z' }),
       endsAt: parseInstant({ value: '2026-12-24T23:00:00.000Z' }),
     };
@@ -2355,86 +2310,6 @@ describe('Church identity snapshot at queue time (ticket #1030, integration)', (
       churchLogoUrl: LOGO_URL,
       churchAccent: ACCENT,
     });
-  });
-
-  it('still sends a Notification stored before the identity fields existed, name-only', async () => {
-    const shift = {
-      eventTitle: 'Vigil',
-      roleName: 'Guitar',
-      sectorName: 'Band',
-      startsAt: parseInstant({ value: '2026-12-24T22:00:00.000Z' }),
-      endsAt: parseInstant({ value: '2026-12-24T23:00:00.000Z' }),
-    };
-    await unitOfWork.run((tx) =>
-      notifications.enqueue({
-        tx,
-        kind: 'event_cancelled',
-        to: [
-          {
-            userId: UserId.from(fixture.adminA),
-            churchId: ChurchId.from(fixture.churchA.id),
-          },
-        ],
-        data: {
-          churchName: 'Church A',
-          cycleId: crypto.randomUUID(),
-          eventId: crypto.randomUUID(),
-          eventTitle: 'Vigil',
-          start: shift.startsAt,
-          churchTimezone: 'UTC',
-          shifts: [shift],
-        },
-      }),
-    );
-    // Rewrite the row into the shape stored before the identity fields.
-    const [queued] = await testDb.select().from(outboxMessage);
-    const { churchLogoUrl, churchAccent, ...oldData } = (
-      queued?.payload as { data: Record<string, unknown> }
-    ).data;
-    await testDb
-      .update(outboxMessage)
-      .set({ payload: { ...(queued?.payload as object), data: oldData } })
-      .where(eq(outboxMessage.id, queued?.id ?? ''));
-
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
-    const result = await buildDrainer({ emailSender }).drainOnce({ limit: 10 });
-
-    expect(result).toEqual({ claimed: 1, sent: 1, failed: 0 });
-    expect(emailSender.sent[0]).toMatchObject({ kind: 'event.cancelled' });
-    const sentIdentity = emailSender.sent[0] as {
-      churchLogoUrl?: string | null;
-      churchAccent?: string | null;
-    };
-    expect(sentIdentity.churchLogoUrl ?? null).toBeNull();
-    expect(sentIdentity.churchAccent ?? null).toBeNull();
-  });
-
-  it('still sends a chained invitation stored before the identity fields existed, name-only', async () => {
-    await mintInvitation();
-    // Rewrite the row into the shape stored before the identity fields.
-    const [queued] = await testDb.select().from(outboxMessage);
-    const {
-      churchLogoUrl: _logo,
-      churchAccent: _accent,
-      churchLocality: _locality,
-      ...oldPayload
-    } = queued?.payload as Record<string, unknown>;
-    await testDb
-      .update(outboxMessage)
-      .set({ payload: oldPayload })
-      .where(eq(outboxMessage.id, queued?.id ?? ''));
-
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
-    const result = await buildDrainer({ emailSender }).drainOnce({ limit: 10 });
-
-    expect(result).toEqual({ claimed: 1, sent: 1, failed: 0 });
-    expect(emailSender.sent[0]).toMatchObject({ kind: 'invitation.chained' });
-    const sentIdentity = emailSender.sent[0] as {
-      churchLogoUrl?: string | null;
-      churchAccent?: string | null;
-    };
-    expect(sentIdentity.churchLogoUrl ?? null).toBeNull();
-    expect(sentIdentity.churchAccent ?? null).toBeNull();
   });
 
   it('reads the current logo and accent when it snapshots', async () => {

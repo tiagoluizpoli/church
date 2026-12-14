@@ -1,10 +1,10 @@
-import { NotFoundError } from '@church/building-blocks';
 import {
   assignment as assignmentTable,
   ministryMembership as ministryMembershipTable,
   ministryParticipation,
 } from '@church/db';
-import { fromDate, parseInstant, setTestClock } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { fromDate, parseInstant, setTestClock } from '@lunalabs/time';
 import { and, eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DbAssignmentManager } from '@/application/db-assignment-manager';

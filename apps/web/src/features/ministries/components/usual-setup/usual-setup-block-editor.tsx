@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import { parseTimeOfDay } from '@church/time';
+import { parseTimeOfDay } from '@lunalabs/time';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';

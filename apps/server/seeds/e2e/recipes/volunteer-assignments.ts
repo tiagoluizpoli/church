@@ -5,7 +5,7 @@ import {
   type Instant,
   parseTimeOfDay,
   toInstant,
-} from '@church/time';
+} from '@lunalabs/time';
 import { hashPassword } from 'better-auth/crypto';
 import { SEED_PERSONA_PASSWORD } from '../../blueprints/credentials';
 import { buildProvisionedChurch } from '../../builders/church';

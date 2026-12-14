@@ -1,21 +1,28 @@
-import { NotFoundError } from '@church/building-blocks';
-import { compareCalendarDays, now, today } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { compareCalendarDays, now, today } from '@lunalabs/time';
 import { CycleId, MinistryId } from '../domain/branded-ids';
 import type {
   ISchedulingNotificationFacts,
   ResolveAvailabilityInput,
   ResolveCycleReadyToPrepareInput,
   SchedulingNotificationFactsDependencies,
+  WordedForHiddenChoiceInput,
 } from '../domain/contracts/application/scheduling-notification-facts';
 import type { AvailabilityCheckRepository } from '../domain/contracts/infrastructure/availability-check.repository';
 import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
 import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.repository';
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { PlanningEventRepository } from '../domain/contracts/infrastructure/planning-event.repository';
+import type { Notification } from '../domain/entities/notification';
 import type {
   AvailabilityDeliveryFacts,
   CycleReadyToPrepareDeliveryFacts,
+  ResolvedDeliveryFacts,
 } from '../domain/notification-kinds';
+import {
+  noticeScope,
+  wordedForHiddenChoice,
+} from '../domain/services/notifications/hidden-notice';
 import { webLink } from '../domain/services/notifications/web-link';
 
 /**
@@ -59,7 +66,7 @@ export class SchedulingNotificationFacts
     churchId,
     userId,
     data,
-  }: ResolveAvailabilityInput): Promise<AvailabilityDeliveryFacts | null> {
+  }: ResolveAvailabilityInput): Promise<ResolvedDeliveryFacts<AvailabilityDeliveryFacts> | null> {
     try {
       const schedule = {
         churchId,
@@ -102,9 +109,7 @@ export class SchedulingNotificationFacts
         cycleEndDate: cycle.endDate,
         actionUrl: webLink({
           baseUrl: this.webBaseUrl,
-          path: data.checkId
-            ? `/app/availability/${data.checkId}`
-            : '/app/availability',
+          path: `/app/availability/${data.checkId}`,
         }),
         shiftCount: shiftTotal?.shiftCount,
         ...deadline,
@@ -116,6 +121,31 @@ export class SchedulingNotificationFacts
   }
 
   /**
+   * Every reader of stored notices comes through the inbox page, so a hidden
+   * Event's title is dropped there, from the choice as it stands now.
+   */
+  async wordedForHiddenChoice({
+    churchId,
+    notices,
+  }: WordedForHiddenChoiceInput): Promise<Notification[]> {
+    const scopes = notices.flatMap((notification) => {
+      const scope = noticeScope({ notification });
+      return scope ? [scope] : [];
+    });
+    if (scopes.length === 0) return notices;
+    const hidden = await this.eventRepository.listHiddenScopes({
+      churchId,
+      eventIds: scopes.map(({ eventId }) => eventId),
+      eventTimeBlockIds: scopes.flatMap(({ eventTimeBlockId }) =>
+        eventTimeBlockId ? [eventTimeBlockId] : [],
+      ),
+    });
+    return notices.map((notification) =>
+      wordedForHiddenChoice({ notification, hidden }),
+    );
+  }
+
+  /**
    * N2's facts: the Cycle, its live Event count and the captured Ministries
    * that still exist. One Ministry links to its Schedule; several link to the
    * Cycle-preserving picker restricted to them.
@@ -123,7 +153,7 @@ export class SchedulingNotificationFacts
   async cycleReadyToPrepare({
     churchId,
     data,
-  }: ResolveCycleReadyToPrepareInput): Promise<CycleReadyToPrepareDeliveryFacts | null> {
+  }: ResolveCycleReadyToPrepareInput): Promise<ResolvedDeliveryFacts<CycleReadyToPrepareDeliveryFacts> | null> {
     try {
       const cycleId = CycleId.from(data.cycleId);
       const [church, cycle, ministries, events] = await Promise.all([

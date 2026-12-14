@@ -1,4 +1,4 @@
-import { addCalendarMonths, fromDate, today } from '@church/time';
+import { addCalendarMonths, fromDate, today } from '@lunalabs/time';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {

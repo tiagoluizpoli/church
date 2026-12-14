@@ -1,5 +1,5 @@
 import type { AppConfig } from '@church/app-config';
-import type { CalendarDay, Instant } from '@church/time';
+import type { CalendarDay, Instant } from '@lunalabs/time';
 import type {
   AssignmentId,
   AvailabilityCheckId,
@@ -14,10 +14,14 @@ import type {
 import type { Assignment } from '../../entities/assignment';
 import type { AvailabilityCheckState } from '../../entities/availability-check';
 import type { EventWithEventTimeBlocks } from '../../entities/event';
-import type { Notification } from '../../entities/notification';
+import type {
+  Notification,
+  NotificationOwner,
+} from '../../entities/notification';
 import type { ShiftRequirement } from '../../entities/shift-requirement';
 import type { CheckDayState } from '../../services/scheduling/availability-check-days.types';
 import type { IAuthorityManager } from './authority-manager';
+import type { IInboxPageRewording } from './notification-kind-registry';
 import type { AssignmentRepository } from '@/domain/contracts/infrastructure/assignment.repository';
 import type {
   AvailabilityCheckRepository,
@@ -495,6 +499,8 @@ export interface DbVolunteerManagerDependencies {
   swapRequestRepo: SwapRequestRepository;
   unavailableShiftRepo: UnavailableShiftRepository;
   notificationRepo: NotificationRepository;
+  /** Each Module's rewording of its stored notices, applied to the preview. */
+  notificationKinds: IInboxPageRewording<NotificationOwner>;
   cycleRepo: CycleRepository;
   eventRepo: EventRepository;
   shiftRepo: ShiftRepository;

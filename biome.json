@@ -178,8 +178,8 @@
               }
             ],
             "paths": {
-              "date-fns": "Only @church/time may import date-fns (ADR-0003).",
-              "date-fns-tz": "Only @church/time may import date-fns-tz (ADR-0003).",
+              "date-fns": "Only @lunalabs/time may import date-fns (ADR-0003).",
+              "date-fns-tz": "Only @lunalabs/time may import date-fns-tz (ADR-0003).",
               "@church/server": "Only apps/server imports the server; clients use the orval-generated functions in apps/web/src/infrastructure/api/ (constitution, Monorepo Boundaries).",
               "server": "Only apps/server imports the server; clients use the orval-generated functions in apps/web/src/infrastructure/api/ (constitution, Monorepo Boundaries)."
             }
@@ -238,8 +238,8 @@
                   }
                 ],
                 "paths": {
-                  "date-fns": "Only @church/time may import date-fns (ADR-0003).",
-                  "date-fns-tz": "Only @church/time may import date-fns-tz (ADR-0003).",
+                  "date-fns": "Only @lunalabs/time may import date-fns (ADR-0003).",
+                  "date-fns-tz": "Only @lunalabs/time may import date-fns-tz (ADR-0003).",
                   "@church/server": "Only apps/server imports the server; clients use the orval-generated functions in apps/web/src/infrastructure/api/ (constitution, Monorepo Boundaries).",
                   "server": "Only apps/server imports the server; clients use the orval-generated functions in apps/web/src/infrastructure/api/ (constitution, Monorepo Boundaries)."
                 }
@@ -258,8 +258,8 @@
               "level": "error",
               "options": {
                 "paths": {
-                  "date-fns": "Only @church/time may import date-fns (ADR-0003).",
-                  "date-fns-tz": "Only @church/time may import date-fns-tz (ADR-0003)."
+                  "date-fns": "Only @lunalabs/time may import date-fns (ADR-0003).",
+                  "date-fns-tz": "Only @lunalabs/time may import date-fns-tz (ADR-0003)."
                 }
               }
             }
@@ -290,8 +290,8 @@
                   }
                 ],
                 "paths": {
-                  "date-fns": "Only @church/time may import date-fns (ADR-0003).",
-                  "date-fns-tz": "Only @church/time may import date-fns-tz (ADR-0003)."
+                  "date-fns": "Only @lunalabs/time may import date-fns (ADR-0003).",
+                  "date-fns-tz": "Only @lunalabs/time may import date-fns-tz (ADR-0003)."
                 }
               }
             }
@@ -322,8 +322,8 @@
                   }
                 ],
                 "paths": {
-                  "date-fns": "Only @church/time may import date-fns (ADR-0003).",
-                  "date-fns-tz": "Only @church/time may import date-fns-tz (ADR-0003)."
+                  "date-fns": "Only @lunalabs/time may import date-fns (ADR-0003).",
+                  "date-fns-tz": "Only @lunalabs/time may import date-fns-tz (ADR-0003)."
                 }
               }
             }
@@ -350,8 +350,8 @@
                   }
                 ],
                 "paths": {
-                  "date-fns": "Only @church/time may import date-fns (ADR-0003).",
-                  "date-fns-tz": "Only @church/time may import date-fns-tz (ADR-0003)."
+                  "date-fns": "Only @lunalabs/time may import date-fns (ADR-0003).",
+                  "date-fns-tz": "Only @lunalabs/time may import date-fns-tz (ADR-0003)."
                 }
               }
             }
@@ -360,7 +360,7 @@
       }
     },
     {
-      "includes": ["packages/time/**"],
+      "includes": ["libs/time/**"],
       "linter": {
         "rules": {
           "style": {
@@ -411,8 +411,8 @@
                   }
                 ],
                 "paths": {
-                  "date-fns": "Only @church/time may import date-fns (ADR-0003).",
-                  "date-fns-tz": "Only @church/time may import date-fns-tz (ADR-0003)."
+                  "date-fns": "Only @lunalabs/time may import date-fns (ADR-0003).",
+                  "date-fns-tz": "Only @lunalabs/time may import date-fns-tz (ADR-0003)."
                 }
               }
             }
@@ -456,8 +456,8 @@
                   }
                 ],
                 "paths": {
-                  "date-fns": "Only @church/time may import date-fns (ADR-0003).",
-                  "date-fns-tz": "Only @church/time may import date-fns-tz (ADR-0003).",
+                  "date-fns": "Only @lunalabs/time may import date-fns (ADR-0003).",
+                  "date-fns-tz": "Only @lunalabs/time may import date-fns-tz (ADR-0003).",
                   "@church/server": "Only apps/server imports the server; clients use the orval-generated functions in apps/web/src/infrastructure/api/ (constitution, Monorepo Boundaries).",
                   "server": "Only apps/server imports the server; clients use the orval-generated functions in apps/web/src/infrastructure/api/ (constitution, Monorepo Boundaries)."
                 }
@@ -493,8 +493,8 @@
                   }
                 ],
                 "paths": {
-                  "date-fns": "Only @church/time may import date-fns (ADR-0003).",
-                  "date-fns-tz": "Only @church/time may import date-fns-tz (ADR-0003).",
+                  "date-fns": "Only @lunalabs/time may import date-fns (ADR-0003).",
+                  "date-fns-tz": "Only @lunalabs/time may import date-fns-tz (ADR-0003).",
                   "@church/server": "Only apps/server imports the server; clients use the orval-generated functions in apps/web/src/infrastructure/api/ (constitution, Monorepo Boundaries).",
                   "server": "Only apps/server imports the server; clients use the orval-generated functions in apps/web/src/infrastructure/api/ (constitution, Monorepo Boundaries)."
                 }

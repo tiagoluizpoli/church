@@ -4,7 +4,7 @@ import {
   parseInstant,
   parseTimeOfDay,
   toInstant,
-} from '@church/time';
+} from '@lunalabs/time';
 import {
   ChurchId,
   CycleId,

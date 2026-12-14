@@ -1,5 +1,5 @@
-import { DomainError } from '@church/building-blocks';
-import type { CalendarDay } from '@church/time';
+import { DomainError } from '@lunalabs/building-blocks';
+import type { CalendarDay } from '@lunalabs/time';
 import type { CycleId } from '../branded-ids';
 import type { Cycle } from '../entities/cycle';
 

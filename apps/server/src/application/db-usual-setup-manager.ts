@@ -1,4 +1,4 @@
-import { NotFoundError } from '@church/building-blocks';
+import { NotFoundError } from '@lunalabs/building-blocks';
 import type { IParticipationReader } from '../domain/contracts/application/participation-reader';
 import type {
   DbUsualSetupManagerDependencies,

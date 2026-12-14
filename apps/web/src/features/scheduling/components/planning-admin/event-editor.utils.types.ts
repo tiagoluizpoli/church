@@ -1,4 +1,4 @@
-import type { Instant } from '@church/time';
+import type { Instant } from '@lunalabs/time';
 import type { GetCycle200EventsItem } from '@/infrastructure/api/churchAPI.schemas';
 
 /** One labelled Time block row; `id` is set only for a persisted block. */

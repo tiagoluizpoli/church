@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { appConfig } from '@church/app-config';
-import { parseInstant } from '@church/time';
+import { parseInstant } from '@lunalabs/time';
 import {
   afterAll,
   beforeAll,

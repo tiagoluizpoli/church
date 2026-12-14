@@ -14,7 +14,7 @@ import {
   unavailableShift,
 } from '@church/db';
 import { m } from '@church/i18n/messages';
-import { parseCalendarDay, parseInstant, parseTimeOfDay } from '@church/time';
+import { parseCalendarDay, parseInstant, parseTimeOfDay } from '@lunalabs/time';
 import { and, asc, eq } from 'drizzle-orm';
 import {
   afterAll,

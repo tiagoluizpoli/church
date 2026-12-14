@@ -1,13 +1,13 @@
 import { addChurchMember } from '@church/db';
+import type { ObjectStorage } from '@lunalabs/file-storage';
 import {
   addCalendarDays,
   type CalendarDay,
   type Instant,
   parseTimeOfDay,
   toInstant,
-} from '@church/time';
+} from '@lunalabs/time';
 import { hashPassword } from 'better-auth/crypto';
-import type { ObjectStorage } from '../../src/domain/contracts/infrastructure/object-storage';
 import type { NotificationKind } from '../../src/domain/notification-kinds';
 import { SEED_PERSONA_PASSWORD } from '../blueprints/credentials';
 import { DEVELOPMENT_BLUEPRINT } from '../blueprints/development';

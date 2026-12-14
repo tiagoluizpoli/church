@@ -1,5 +1,5 @@
-import { NotFoundError } from '@church/building-blocks';
-import { now } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { now } from '@lunalabs/time';
 import type {
   ArchiveMinistryRoleInput,
   CreateMinistryRoleInput,

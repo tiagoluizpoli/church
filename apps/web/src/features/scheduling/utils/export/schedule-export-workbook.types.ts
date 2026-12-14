@@ -1,4 +1,4 @@
-import type { Locale } from '@church/time';
+import type { Locale } from '@lunalabs/time';
 import type {
   GetScheduleExportData200,
   GetScheduleExportData200PartsItem,

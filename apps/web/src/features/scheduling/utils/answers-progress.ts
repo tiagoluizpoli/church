@@ -1,4 +1,4 @@
-import { compareCalendarDays, parseCalendarDay } from '@church/time';
+import { compareCalendarDays, parseCalendarDay } from '@lunalabs/time';
 import type { AnswersProgressInput } from '@/features/scheduling/utils/answers-progress.types';
 
 /**

@@ -1,4 +1,4 @@
-import { DomainError } from '@church/building-blocks';
+import { DomainError } from '@lunalabs/building-blocks';
 
 /** A Ministry leader may mint at `volunteer` only — granting `leader` is an administrative act. */
 export class InsufficientInvitationAuthorityError extends DomainError {

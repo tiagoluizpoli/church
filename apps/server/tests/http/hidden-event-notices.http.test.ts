@@ -1,6 +1,10 @@
 import { type AppConfig, appConfig } from '@church/app-config';
 import { event, outboxMessage } from '@church/db';
-import { parseInstant, resetClock, setTestClock } from '@church/time';
+import {
+  InboxNotificationManager,
+  OutboxDrainer,
+} from '@lunalabs/notifications';
+import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import {
   afterAll,
   afterEach,
@@ -16,7 +20,6 @@ import { NotificationController } from '@/api/controllers/notification-controlle
 import { ChurchRecipients } from '@/application/church-recipients';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbNotificationManager } from '@/application/db-notification-manager';
-import { DbOutboxDrainer } from '@/application/db-outbox-drainer';
 import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
 import {
   ChurchId,
@@ -50,6 +53,7 @@ import {
 } from '@/tests/test-support/cancellation-fixture';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { schedulingInboxPage } from '@/tests/test-support/inbox-page-rewording';
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
@@ -96,8 +100,13 @@ beforeAll(async () => {
   const controller = new NotificationController({
     sessionGateway: testSessionGateway(),
     notificationManager: new DbNotificationManager({
-      notificationRepository,
-      defaultPageSize: appConfig.notifications.pageSize,
+      inbox: new InboxNotificationManager({
+        notificationRepository,
+        defaultPageSize: appConfig.notifications.pageSize,
+      }),
+      notificationKinds: schedulingInboxPage({ db }),
+      churchRepository,
+      ministryRepository: harness.ministryRepository,
     }),
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: new AuthorityGuard({
@@ -187,20 +196,13 @@ async function drain(locale: EmailLocale = 'en') {
     defaultLocale: locale,
   };
   const emailSender = new CaptureEmailSender({ appName: 'Church' });
-  const result = await new DbOutboxDrainer({
+  const result = await new OutboxDrainer({
     outboxRepository: harness.outboxRepository,
-    invitationRepository: harness.ministryInvitationRepository,
-    churchRepository,
-    ministryRepository: harness.ministryRepository,
-    roleRepository: harness.roleRepository,
-    membershipRepository: harness.membershipRepository,
-    volunteerTransferRepository: harness.volunteerTransferRepository,
-    emailSender,
+    kinds: harness.buildKinds({ emailSender, config }),
+    emailTransport: emailSender,
     notifier: harness.buildNotifier({ emailSender, config }),
-    schedulingFacts: harness.schedulingFacts,
     unitOfWork,
-    config,
-    webBaseUrl: 'https://app.test',
+    policy: config.outbox,
     errorReporter: { report: () => undefined },
     tracing: new OtelTracing(),
   }).drainOnce({ limit: 10 });

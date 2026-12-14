@@ -1,6 +1,6 @@
 import { appConfig } from '@church/app-config';
 import { ministryInvitationRole, ministryMembership, role } from '@church/db';
-import { parseInstant } from '@church/time';
+import { parseInstant } from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {

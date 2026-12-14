@@ -1,5 +1,5 @@
-import { NotFoundError } from '@church/building-blocks';
-import { parseInstant } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { parseInstant } from '@lunalabs/time';
 import { describe, expect, it, vi } from 'vitest';
 import { DbEventManager } from '@/application/db-event-manager';
 import type {

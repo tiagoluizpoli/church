@@ -341,7 +341,7 @@ sits (Playwright `*.spec.ts` and `*.contract-spec.ts` files are not checked):
 ## Named parameters
 
 `bun run validate:named-parameters` (`tooling/validation/named-parameters-guard.ts`)
-enforces constitution VII on `apps/*/src` and `packages/*/src`, skipping
+enforces constitution VII on `apps/*/src`, `packages/*/src` and `libs/*/src`, skipping
 generated files and `tests/`. It fails on a function, method, constructor,
 interface method signature or function type with more than one parameter, and
 on an inline object type in a parameter, variable, return or `as` position.
@@ -375,7 +375,9 @@ skipping `.types.ts`, `.d.ts`, `routeTree.gen.ts` and
 branch leaves it untouched; once the branch changes it, move its types to a
 sibling `.types.ts` and delete its entry. Never add or raise an entry: the
 guard compares the baseline with the merge base
-([ADR-0017](../adr/0017-web-type-placement-is-a-shrinking-baseline.md)).
+([ADR-0017](../adr/0017-web-type-placement-is-a-shrinking-baseline.md)). An edit that only
+renames module specifiers is not a touch, for this guard and the test-mirror
+baseline (ADR-0017's Modules exception).
 
 ## English identifiers
 
@@ -383,8 +385,8 @@ Only translation values (`packages/i18n/messages/pt-BR.json`) may be
 Portuguese. `bun run validate:english-identifiers`
 (`tooling/validation/english-identifiers-guard.ts`) splits file names, declared
 names (types, interfaces, functions, classes, enums, variables), literal JSX
-`id`s and CSS class selectors under `apps/web/src`, `apps/server/src` and
-`packages/*/src`, plus the `en.json` message keys, into words and fails any word
+`id`s and CSS class selectors under `apps/web/src`, `apps/server/src`,
+`packages/*/src` and `libs/*/src`, plus the `en.json` message keys, into words and fails any word
 from the Portuguese vocabulary: words of the pt-BR values that no en value uses,
 minus `tooling/validation/english-identifiers-allowlist.json` (English words
 such as `base` or `media`, each with its reason). Strings and comments are data
@@ -492,26 +494,50 @@ zone owns each file:
   (Cycles, Events, EventTemplates) are Core. Each web feature,
   `apps/web/src/features/<feature>`, is its own owner `web-<feature>`.
 - `kinds`: each kind's `mayImport` list, the rules themselves. An owner may
-  always import itself; `*` is anything.
+  always import itself; `*` is anything. A kind's `neverImports` lists package
+  scopes it never imports, even a package no entry covers.
+- `manifests`: `package.json` glob → kind. No dependency list of a matching
+  manifest, devDependencies included, may name a scope that kind never imports.
+- `notCrossings`: imports that are not crossings, each with its reason: one
+  whose importing and imported files both match `between`.
 
 | Kind | May import | Owners |
 | --- | --- | --- |
 | `composition-root` | anything | server wiring (`main/`), entry scripts, barrels that re-export several Modules; web routes, `main.tsx` and the app shell (`web-root`) |
 | `database` | anything | the `@church/db` client and plumbing, which assemble every Module's tables |
-| `paid` | Core, Supporting, server shared, libraries, building blocks, database | `scheduling` |
-| `core` | Supporting, server shared, libraries, building blocks, database | `core` |
-| `supporting` | Supporting, server shared, libraries, building blocks, database | `notifications`, `email`, `file-storage`, `document-rendering` |
-| `server-shared` | server shared, libraries, building blocks, database | `server-shared`: generic server plumbing, below |
-| `library` | libraries, building blocks | `time`, `i18n`, `env`, `app-config`, `domain-rules` |
-| `building-blocks` | nothing: only relative files and `node:` built-ins, no npm or workspace package | `@church/building-blocks` |
-| `web-feature` | shared web code, libraries, building blocks | `web-<feature>`, one per web feature |
-| `web-shared` | shared web code, libraries, building blocks | `web-shared`: components, hooks, lib, shared, utils, the API client |
+| `paid` | Core, Supporting, server shared, libraries, reusable, building blocks, database | `scheduling` |
+| `core` | Supporting, server shared, libraries, reusable, building blocks, database | `core` |
+| `supporting` | Supporting, server shared, libraries, reusable, building blocks, database | none: `email` and `notifications` moved to `libs/` (#1658, #1663) |
+| `server-shared` | server shared, libraries, reusable, building blocks, database | `server-shared`: generic server plumbing, below |
+| `library` | libraries, reusable, building blocks | `i18n`, `env`, `app-config`, `domain-rules` |
+| `reusable` | reusable, building blocks and npm packages; never `@church/*` | `time`, `email`, `file-storage`, `document-rendering`, `notifications`: the `libs/` packages (ADR-0028) |
+| `building-blocks` | nothing: only relative files and `node:` built-ins, no npm or workspace package | `@lunalabs/building-blocks` |
+| `web-feature` | shared web code, libraries, reusable, building blocks | `web-<feature>`, one per web feature |
+| `web-shared` | shared web code, libraries, reusable, building blocks | `web-shared`: components, hooks, lib, shared, utils, the API client |
 
 So a paid Module never imports another, Core never imports a paid Module, a
 Supporting Module imports no Core, paid or wiring code, and no Module or
 library imports the wiring. On the web, no feature imports another, not even
 paid → Core, and shared web code imports no feature: features are put
 together only in routes and the app shell.
+
+**Reusable packages** (`reusable`, ADR-0028) are the `libs/` packages,
+scoped `@lunalabs/*`: code another project could copy unchanged. Anything may
+import one; one imports only other reusable packages, building blocks, npm
+packages and `node:` built-ins. Any `@church/*` import fails, even one of a
+package no entry covers (`@church/config`), and so does a `@church/*` name in
+any dependency list of a `libs/*/package.json`. A Supporting Module takes this
+kind once its code imports only what the kind allows: file storage and
+document rendering did; email (#1658) and notifications (#1663) switched
+when their code moved to `libs/`, so the switch added no baseline entry.
+
+A `libs/` package's scripts, configs and `.env.schema` never reach `../../`
+(`validate:workspace-scope` fails them): its scripts are plain Vitest. The
+root adds the repository wrapping: `tooling/validation/vitest-related.ts`
+runs a workspace's `test:unit:related` with the whole-suite fallback, and
+the affected gate and the root `test:integration:libs` run a libs/
+integration suite with `CHURCH_EXEC_PURPOSE=integration`, the managed runner
+and the root env values (`varlock run --path .`).
 
 **The server shared zone** (`server-shared`) holds generic server plumbing
 that every Module uses, so using it is not a tangle: the unit of work and
@@ -534,7 +560,10 @@ anything else is external and ignored, except from a kind that imports nothing. 
 the file that declares the name, so a barrel never hides a crossing and never
 causes one. A name imported from `@church/db` (or `@church/db/schema`) counts
 against the Module of the schema file that declares it, by its folder under
-`packages/db/src/schema/`.
+`packages/db/src/schema/`. An import between two schema files under that
+folder is not a crossing (`notCrossings`): it is a foreign key, which keeps the
+data consistent. A repository or any other file importing another Module's
+table still counts.
 
 **The baseline**, `tooling/validation/boundary-baseline.json`, lists today's
 crossings, one entry per crossing: `crossings` maps the importing file to the
@@ -688,11 +717,11 @@ turbo.json narrowed to @church/web: only its own task entries differ (@church/we
 
 The package must be one the plan can select (`WORKSPACES`, so not
 `@church/i18n`) and have a test layer. For one without (`@church/config`,
-`@church/env`, `@church/time`) every workspace stays selected, and the plan
+`@church/env`, `@lunalabs/time`) every workspace stays selected, and the plan
 prints:
 
 ```text
-turbo.json not narrowed: @church/time has no test layer in the plan, so every workspace is selected (@church/time#build)
+turbo.json not narrowed: @lunalabs/time has no test layer in the plan, so every workspace is selected (@lunalabs/time#build)
 ```
 
 The tooling tests run either way.
@@ -760,7 +789,7 @@ completion gate is still what catches timezone-dependent failures:
 bunx turbo -F @church/server test:unit --only -- tests/api/auth/active-church-pre-validation.test.ts
 ```
 
-`-F` takes the package name (`@church/server`, `@church/web`, `@church/building-blocks`, …); the task is
+`-F` takes the package name (`@church/server`, `@church/web`, `@lunalabs/building-blocks`, …); the task is
 `test:unit` for unit and component tests or `test:integration` for
 integration tests; the path is relative to that workspace. Integration tasks
 need this worktree's databases (`bun run worktree:bootstrap`). Story E2E keeps
@@ -890,8 +919,9 @@ Object storage is the Compose `storage` service (RustFS, S3 API on port
 and at the worktree's own `church-<worktree>` bucket, which `db:bootstrap`
 creates with anonymous read on `public/*` only; worktree removal and
 `db:prune -- --apply` delete it. The adapter contract suite
-(`apps/server/tests/integration/storage/`) runs against it; HTTP tests inject
-the in-memory fake (`tests/test-support/in-memory-object-storage.ts`).
+(`libs/file-storage/tests/s3-object-storage.integration.test.ts`, the
+package's `test:integration`) runs against it; server HTTP tests inject the
+in-memory fake (`apps/server/tests/test-support/in-memory-object-storage.ts`).
 
 - **Approval**: Worktrunk asks once to approve the project hook and again
   whenever its command changes; `--yes` approves non-interactively. Declining
@@ -919,8 +949,9 @@ the in-memory fake (`tests/test-support/in-memory-object-storage.ts`).
   (`tooling/i18n/compile.ts`); if the retry fails too, rerun the bootstrap.
 - **Primary checkout**: run `bun run worktree:bootstrap` once, explicitly.
   `env:local` refuses to run while a package value file exists
-  (`apps/{server,web}/.env[.local]`, `packages/{db,auth}/.env[.local]`):
-  Varlock would prefer it over the root `.env.local`. Move any
+  (`apps/{server,web}/.env[.local]`, `packages/{db,auth}/.env[.local]`,
+  any `libs/*/.env*` but `.env.schema`): Varlock would prefer it over the
+  values the root gives. Move any
   machine-shared value it holds into `church-shared.env` (above), then
   delete it. The generated URL set and secret then override the legacy root
   `.env` (`church-develop.<CHURCH_DEV_DOMAIN>` URLs, or
@@ -1622,14 +1653,14 @@ a rule is added; a new mechanical rule lands with its check or an issue.
 | The schema generates no migration beyond the committed ones | Backend, spec [#1536](https://github.com/tiagoluizpoli/church/issues/1536) | Mechanical | Validation guard | Enforced: `bun run validate:no-migration`, part of `lint` and `validate:affected` ([#1643](https://github.com/tiagoluizpoli/church/issues/1643)) |
 | Modules depend one way: paid ↛ paid, paid → Core → Supporting; only the composition root sees every Module | ADR-0022, ADR-0024 | Mechanical | Validation guard | Enforced: `bun run validate:boundaries`, part of `lint` and `validate:affected` ([#1644](https://github.com/tiagoluizpoli/church/issues/1644)), against the file-to-Module map; today's crossings sit in its shrink-only baseline until the reorganisation steps remove them |
 | Supporting Modules import no app or church code | ADR-0022 | Mechanical | Validation guard | Enforced: `bun run validate:boundaries` (the `supporting` kind), with the shrink-only baseline |
-| `@church/building-blocks` imports nothing; libraries import no Module | Constitution, spec [#1536](https://github.com/tiagoluizpoli/church/issues/1536) | Mechanical | Validation guard | Enforced: `bun run validate:boundaries` (the `building-blocks` and `library` kinds) |
+| `@lunalabs/building-blocks` imports nothing; libraries import no Module | Constitution, spec [#1536](https://github.com/tiagoluizpoli/church/issues/1536) | Mechanical | Validation guard | Enforced: `bun run validate:boundaries` (the `building-blocks` and `library` kinds) |
 | List filters, search and counts are applied in SQL, not in memory | Backend | Judgement | — | Review: an in-memory filter has many shapes |
 | Server classes are built in `main/di/` and injected, never `new`-ed inside another class | Backend | Mechanical | Validation guard | Follow-up [#1129](https://github.com/tiagoluizpoli/church/issues/1129) |
 | Web interfaces get their own file when large or several | Frontend | Judgement | — | Review: "large" and whether a split makes sense are judgements |
 | Shared packages hold only generic code; application code lives in `apps/server` | Constitution, backend | Judgement | — | Review: "application-specific" is a judgement about meaning |
 | Only `apps/server` imports `@church/server`; clients use the orval functions | Constitution | Mechanical | Biome rule | Enforced: root `noRestrictedImports` options in `biome.json` (also still bans the pre-scope bare `server` specifier), locked by `tooling/tests/biome/server-import-ban.test.ts`; `apps/fumadocs` is not covered because Biome does not lint it. Relative imports: `packages/*` must name `apps/server`; the `apps/web`/`apps/desktop` override bans `../../server` and deeper. shortcut: a glob cannot see file depth, so a client root file (e.g. `vite.config.ts`) importing `../server` slips through and a future `server` folder two or more levels up inside a client would be flagged; move to a resolver-aware check if either happens |
 | `@church/app-config` is plain data with a Zod schema, no logic beyond `withAllParkedOn` | Constitution | Judgement | — | Review: the package is one file; "no logic" is easier to read than to pattern-match |
-| Every workspace name is scoped `@church/` | Constitution | Mechanical | Validation guard | Enforced: `bun run validate:workspace-scope` (every `apps/*` and `packages/*` `package.json`), part of `lint` |
+| Every workspace name is scoped `@church/`, a reusable `libs/*` package `@lunalabs/` | Constitution, spec [#1537](https://github.com/tiagoluizpoli/church/issues/1537) | Mechanical | Validation guard | Enforced: `bun run validate:workspace-scope` (every `apps/*`, `packages/*` and `libs/*` `package.json`), part of `lint` |
 | Documentation first: significant changes are planned in `planning/` | Constitution | Judgement | — | Review: "significant" is a judgement |
 | A constitution amendment bumps its version | Constitution | Mechanical | Validation guard | Enforced: `bun run validate:constitution-version`, part of `lint` and `validate:affected` |
 | A constitution amendment updates its dependent templates | Constitution | Judgement | — | Review: which templates depend on a change is a judgement |
@@ -1663,11 +1694,11 @@ a rule is added; a new mechanical rule lands with its check or an issue.
 | Guidance routes compose by scenario | Routing conformance | Judgement | — | Review: session behaviour, not repository content |
 | Events are church-owned; per-ministry state lives on `MinistryParticipation` | ADR-0001 | Judgement | — | Review: domain model; the schema and types carry it |
 | A `Shift` lies within its `TimeSlot`; requirements, assignments and availability attach to a `Shift` | ADR-0002 | Judgement | — | Review: domain invariant, held by domain code and its tests |
-| Only `@church/time` imports `date-fns`/`date-fns-tz` | ADR-0003 | Mechanical | Biome rule | Enforced: `noRestrictedImports` in `biome.json` |
+| Only `@lunalabs/time` imports `date-fns`/`date-fns-tz` | ADR-0003 | Mechanical | Biome rule | Enforced: `noRestrictedImports` in `biome.json` |
 | No bare `new Date`, wall-clock accessors, `.toISOString()`, `toLocale*` or `Intl.DateTimeFormat` outside the seam | ADR-0003 | Mechanical | Grit plugin | Enforced: `tooling/biome/date-time-seam.grit`, with its fixture test |
 | No `biome-ignore` of the seam rules; no `p`/`P` format tokens outside the seam | ADR-0003 | Mechanical | Validation guard | Enforced: `bun run validate:date-time-seam`, part of `lint` and `validate:affected` |
 | CI runs under a non-UTC, non-Brazil `TZ` | ADR-0003 | Mechanical | Validation guard | Enforced: `TZ: Asia/Kolkata` in `.github/workflows/ci.yml` |
-| The seam's format functions take no format string or options bag; `locale` only on word outputs | ADR-0003 | Mechanical | tsc setting | Enforced: the `@church/time` signatures, `bun run typecheck` |
+| The seam's format functions take no format string or options bag; `locale` only on word outputs | ADR-0003 | Mechanical | tsc setting | Enforced: the `@lunalabs/time` signatures, `bun run typecheck` |
 | `useTimezone()` is the only source of the church timezone on the web | ADR-0003 | Judgement | — | Review: a timezone value can arrive in many shapes |
 | `components/ui/calendar.tsx` is never hand-edited | ADR-0003 | Judgement | — | Review: a re-run of `shadcn add` changes it legitimately, and a tool cannot tell that from a hand edit |
 | Playwright discovers only `*.spec.ts`; Vitest owns `*.test.ts(x)` | ADR-0004 | Mechanical | Validation guard | Enforced: `apps/web/tests/e2e-discovery-boundary.unit.test.ts` |

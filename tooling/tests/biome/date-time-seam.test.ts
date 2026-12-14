@@ -86,10 +86,10 @@ const FIXTURES: Record<string, string> = {
     "import { format } from 'date-fns';\nexport const f = format;\n",
   'apps/web/src/features/x/imports-tz.ts':
     "import { formatInTimeZone } from 'date-fns-tz';\nexport const f = formatInTimeZone;\n",
-  'packages/time/src/seam.ts':
+  'libs/time/src/seam.ts':
     "import { format } from 'date-fns';\nexport const f = [format, new Date()];\n",
   'packages/db/src/schema/core.ts': RAW_DATE,
-  'packages/building-blocks/src/entity.ts': RAW_DATE,
+  'libs/building-blocks/src/entity.ts': RAW_DATE,
   'apps/server/tests/domain/entity.test.ts': RAW_DATE,
 };
 
@@ -99,7 +99,7 @@ let flagged: string[] = [];
 beforeAll(() => {
   workDir = mkdtempSync(join(tmpdir(), 'date-time-seam-'));
   const timeOverride = config.overrides.find((override) =>
-    override.includes.includes('packages/time/**'),
+    override.includes.includes('libs/time/**'),
   );
   writeFileSync(
     join(workDir, 'biome.json'),
@@ -175,7 +175,7 @@ describe('date-time seam lint rule', () => {
       ).options?.paths ?? {},
     );
   const isSeam = (override: BiomeOverride): boolean =>
-    override.includes.includes('packages/time/**');
+    override.includes.includes('libs/time/**');
 
   it('keeps the date-fns ban in every override that replaces restricted-import options', () => {
     const outsideSeam = replacing.filter((override) => !isSeam(override));
@@ -187,7 +187,7 @@ describe('date-time seam lint rule', () => {
     }
   });
 
-  it('lifts the date-fns ban in the packages/time seam', () => {
+  it('lifts the date-fns ban in the libs/time seam', () => {
     const seam = replacing.find(isSeam);
     expect(seam).toBeDefined();
     const paths = restrictedPaths(seam as BiomeOverride);

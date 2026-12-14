@@ -4,7 +4,7 @@ import {
   isCalendarDay,
   parseCalendarDay,
   today,
-} from '@church/time';
+} from '@lunalabs/time';
 
 const ANCHOR_FLAG = '--anchor=';
 

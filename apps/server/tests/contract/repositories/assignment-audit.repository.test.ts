@@ -1,6 +1,6 @@
 // biome-ignore-all lint/suspicious/noExplicitAny: needed for test mocks
 
-import { compareInstants, parseInstant } from '@church/time';
+import { compareInstants, parseInstant } from '@lunalabs/time';
 import type { AssignmentId, ChurchId, UserId } from '@/domain/branded-ids';
 import type {
   AssignmentAuditLogEntry,

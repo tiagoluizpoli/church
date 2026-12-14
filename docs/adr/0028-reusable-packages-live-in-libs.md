@@ -19,5 +19,5 @@ The boundary guard enforces the import rules with the `reusable` kind: it may im
 
 - Each Supporting Module is split: its mechanism moves to `libs/`, and what it means for Church (payload kinds, templates, wording, repositories) stays in the server, owned by Core or the Module that uses it.
 - Generic names replace Church ones inside a package (`scopeId` for a Church, `tags` for Ministries), while the table columns keep theirs, so no migration is needed.
-- A Supporting Module takes the `reusable` kind in the boundary map once its code imports only what that kind allows, so the switch adds no baseline entry. File storage and document rendering already do; email ([#1658](https://github.com/tiagoluizpoli/church/issues/1658)) and notifications ([#1663](https://github.com/tiagoluizpoli/church/issues/1663)) keep the `supporting` kind until their code moves.
+- A Supporting Module takes the `reusable` kind in the boundary map once its code imports only what that kind allows, so the switch adds no baseline entry. File storage, document rendering, email ([#1658](https://github.com/tiagoluizpoli/church/issues/1658)) and notifications ([#1663](https://github.com/tiagoluizpoli/church/issues/1663)) all have it now.
 - Later specs (payments, NFS-e, the permission engine, Broadcast) put their reusable parts in `libs/` under these rules.

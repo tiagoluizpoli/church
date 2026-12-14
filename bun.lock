@@ -44,6 +44,7 @@
         "@fastify/swagger": "^9.7.0",
         "@fastify/swagger-ui": "^6.0.0",
         "@lunalabs/building-blocks": "workspace:*",
+        "@lunalabs/document-rendering": "workspace:*",
         "@lunalabs/file-storage": "workspace:*",
         "@lunalabs/time": "workspace:*",
         "@opentelemetry/api": "^1.10.0",
@@ -155,6 +156,20 @@
       "version": "1.0.0",
       "devDependencies": {
         "@types/bun": "catalog:",
+        "typescript": "^5",
+        "vitest": "catalog:",
+      },
+    },
+    "libs/document-rendering": {
+      "name": "@lunalabs/document-rendering",
+      "version": "1.0.0",
+      "dependencies": {
+        "@lunalabs/building-blocks": "workspace:*",
+        "@lunalabs/file-storage": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "catalog:",
+        "sharp": "^0.35.5",
         "typescript": "^5",
         "vitest": "catalog:",
       },
@@ -900,6 +915,8 @@
     "@lukeed/ms": ["@lukeed/ms@2.0.2", "", {}, "sha512-9I2Zn6+NJLfaGoz9jN3lpwDgAYvfGeNYdbAIjJOqzs4Tpc+VU3Jqq4IofSUBKajiDS8k9fZIg18/z13mpk1bsA=="],
 
     "@lunalabs/building-blocks": ["@lunalabs/building-blocks@workspace:libs/building-blocks"],
+
+    "@lunalabs/document-rendering": ["@lunalabs/document-rendering@workspace:libs/document-rendering"],
 
     "@lunalabs/file-storage": ["@lunalabs/file-storage@workspace:libs/file-storage"],
 

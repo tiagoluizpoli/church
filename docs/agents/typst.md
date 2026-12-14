@@ -34,7 +34,9 @@ runs in `bun run worktree:bootstrap`, in the CI setup action
 `pdftotext`/`pdffonts`) and in `deployment/server.Dockerfile`. To upgrade,
 change `VERSION` and the hashes in `tooling/typst/install.ts` together with
 `TYPST_VERSION` in `apps/server/src/infrastructure/typst/typst-paths.ts`;
-the render integration test fails when they disagree.
+the server's pinned-version test
+(`apps/server/tests/integration/typst/typst-paths.integration.test.ts`)
+fails when they disagree.
 
 ## Reference
 
@@ -69,10 +71,12 @@ Official docs, fetched on demand. These cover everything the export uses:
 - **No Typst packages** (`#import "@preview/…"`). They download from the
   network at compile time. Write the code, or vendor it inside the repo.
 - **Images are files inside `--root`.** Typst cannot fetch URLs (which also
-  means a template cannot leak anything). Given a `logoKey`, the renderer
-  reads the logo with `ObjectStorage.get` and writes it into the render root
-  as `logo.<ext>`, passed as `/logo.<ext>`; the header shows `image(sys.inputs.logo)` when
-  `"logo" in sys.inputs` (absent when there is no logo).
+  means a template cannot leak anything). Given named `assetKeys`, the
+  renderer reads each object with `ObjectStorage.get` and writes it into the
+  render root as `<name>.<ext>`, passed as `--input <name>=/<name>.<ext>`.
+  The schedule export passes the Church logo as `{ logo: <key> }`; the header
+  shows `image(sys.inputs.logo)` when `"logo" in sys.inputs` (absent when
+  there is no logo).
 - **Colours are the app's DESIGN.md tokens**, written as `oklch()`, so exports
   stay in the app's identity. Sector colour only repeats the written Sector
   name.
@@ -211,9 +215,11 @@ Official docs, fetched on demand. These cover everything the export uses:
 
 ## Rendering on the server
 
-`TypstRenderer` (`domain/contracts/infrastructure/typst-renderer.ts`,
-implemented by `infrastructure/typst/typst-cli-renderer.ts`, built in
-`main/di/build-services.ts`) runs the CLI as one child process per render.
+`TypstRenderer`, implemented by `TypstCliRenderer`, lives in the reusable
+package `@lunalabs/document-rendering` (`libs/document-rendering/`, no
+`@church/*` imports). `main/di/build-services.ts` builds it with the
+server's binary, version pin, templates and fonts from
+`apps/server/src/infrastructure/typst/typst-paths.ts`. It runs the CLI as one child process per render.
 It uses `node:child_process`, not `Bun.spawn`: the dev server and Vitest run
 on Node. The in-process napi addon is not used: if it crashes, the API goes
 down. Its Typst version is also behind.
@@ -223,8 +229,8 @@ A template is a directory `apps/server/typst/templates/<name>/` with a
 side by side into a fresh temporary root, compiles `<name>/main.typ` there and
 deletes the root afterwards. The shared folder is part of the cache key. A failure or timeout throws
 `TypstRenderError` (`reason: 'failed' | 'timeout'`) and logs only the first
-`error:` line of the short diagnostic. Its test fixture is
-`apps/server/tests/integration/typst/`.
+`error:` line of the short diagnostic. Its suite and fixtures are in
+`libs/document-rendering/tests/` (the package's `test:integration`).
 
 ```sh
 typst compile --root <dir> --font-path <fonts> --ignore-system-fonts \

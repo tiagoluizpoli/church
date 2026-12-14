@@ -185,6 +185,7 @@ export const WORKSPACES: Workspace[] = [
   { name: '@church/config', path: 'packages/config/' },
   { name: '@lunalabs/time', path: 'libs/time/' },
   { name: '@lunalabs/file-storage', path: 'libs/file-storage/' },
+  { name: '@lunalabs/document-rendering', path: 'libs/document-rendering/' },
 ];
 
 const DEPENDENTS: Record<string, string[]> = {
@@ -198,8 +199,12 @@ const DEPENDENTS: Record<string, string[]> = {
     '@church/server',
     '@church/web',
   ],
-  '@lunalabs/building-blocks': ['@church/server'],
-  '@lunalabs/file-storage': ['@church/server'],
+  '@lunalabs/building-blocks': [
+    '@church/server',
+    '@lunalabs/document-rendering',
+  ],
+  '@lunalabs/document-rendering': ['@church/server'],
+  '@lunalabs/file-storage': ['@church/server', '@lunalabs/document-rendering'],
   '@lunalabs/time': [
     '@church/auth',
     '@church/db',
@@ -672,7 +677,11 @@ function getTestLayersForWorkspace({
     return ['test:unit'];
   }
 
-  if (workspaceName === '@church/auth' || workspaceName === '@church/db') {
+  if (
+    workspaceName === '@church/auth' ||
+    workspaceName === '@church/db' ||
+    workspaceName === '@lunalabs/document-rendering'
+  ) {
     return ['test:integration'];
   }
 
@@ -750,7 +759,11 @@ function getTestLayer({
       ? 'test:integration'
       : 'test:unit';
   }
-  if (workspaceName === '@church/auth' || workspaceName === '@church/db') {
+  if (
+    workspaceName === '@church/auth' ||
+    workspaceName === '@church/db' ||
+    workspaceName === '@lunalabs/document-rendering'
+  ) {
     return 'test:integration';
   }
 

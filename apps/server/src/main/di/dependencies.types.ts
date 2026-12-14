@@ -1,5 +1,6 @@
 import type { AppConfig } from '@church/app-config';
 import type { db } from '@church/db';
+import type { TypstRenderer } from '@lunalabs/document-rendering';
 import type { ObjectStorage } from '@lunalabs/file-storage';
 import type {
   IActiveChurchResolver,
@@ -86,7 +87,6 @@ import type {
   SwapRequestRepository,
   TemplatePrecedenceRepository,
   Tracing,
-  TypstRenderer,
   UnavailableShiftRepository,
   UnitOfWork,
   UsualSetupRepository,

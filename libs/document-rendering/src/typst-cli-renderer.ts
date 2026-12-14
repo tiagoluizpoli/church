@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { promisify } from 'node:util';
 import type { ObjectStorage } from '@lunalabs/file-storage';
-import { TYPST_VERSION } from './typst-paths';
+import { TypstRenderError } from './typst-render-error';
 import type {
   TypstCliRendererDependencies,
   TypstDirectoryInput,
@@ -21,8 +21,7 @@ import type {
   TypstRenderInput,
   TypstRenderRoot,
   TypstSpawnInput,
-} from '@/domain/contracts/infrastructure/typst-renderer';
-import { TypstRenderError } from '@/domain/errors/typst-render';
+} from './typst-renderer';
 
 /** Linux caps one argument at 128 KiB (MAX_ARG_STRLEN, with its NUL). */
 const MAX_ARGUMENT_BYTES = 128 * 1024 - 1;
@@ -43,6 +42,7 @@ const SHARED_DIR = '_shared';
 export class TypstCliRenderer implements TypstRenderer {
   private readonly objectStorage: ObjectStorage;
   private readonly binary: string;
+  private readonly version: string;
   private readonly fontsDir: string;
   private readonly templatesDir: string;
   private readonly timeoutMs: number;
@@ -60,6 +60,7 @@ export class TypstCliRenderer implements TypstRenderer {
   constructor({ objectStorage, config }: TypstCliRendererDependencies) {
     this.objectStorage = objectStorage;
     this.binary = config.binary;
+    this.version = config.version;
     this.fontsDir = config.fontsDir;
     this.templatesDir = config.templatesDir;
     this.timeoutMs = config.timeoutMs;
@@ -126,7 +127,7 @@ export class TypstCliRenderer implements TypstRenderer {
     return createHash('sha256')
       .update(
         JSON.stringify([
-          TYPST_VERSION,
+          this.version,
           template,
           shared,
           fonts,
@@ -135,7 +136,7 @@ export class TypstCliRenderer implements TypstRenderer {
           input.page ?? 1,
           input.ppi ?? DEFAULT_PPI,
           input.creationTimestamp.getTime(),
-          input.logoKey ?? null,
+          input.assetKeys ?? {},
           input.inputs ?? {},
           input.payload,
         ]),
@@ -192,7 +193,7 @@ export class TypstCliRenderer implements TypstRenderer {
         '--format',
         input.format,
         ...(await this.payloadInput({ root, input })),
-        ...(await this.logoInput({ root, input })),
+        ...(await this.assetInputs({ root, input })),
         ...Object.entries(input.inputs ?? {}).flatMap(([name, value]) => [
           '--input',
           `${name}=${value}`,
@@ -226,14 +227,20 @@ export class TypstCliRenderer implements TypstRenderer {
     return ['--input', 'payload_file=/payload.json'];
   }
 
-  private async logoInput({ root, input }: TypstRenderRoot): Promise<string[]> {
-    const { logoKey } = input;
-    if (!logoKey) return [];
-    const logo = await this.objectStorage.get({ key: logoKey });
-    if (!logo) return [];
-    const file = `logo${extname(logoKey)}`;
-    await writeFile(join(root, file), logo);
-    return ['--input', `logo=/${file}`];
+  /** Each named asset that exists, written to the root as `/<name><ext>`. */
+  private async assetInputs({
+    root,
+    input,
+  }: TypstRenderRoot): Promise<string[]> {
+    const args: string[] = [];
+    for (const [name, key] of Object.entries(input.assetKeys ?? {})) {
+      const asset = await this.objectStorage.get({ key });
+      if (!asset) continue;
+      const file = `${name}${extname(key)}`;
+      await writeFile(join(root, file), asset);
+      args.push('--input', `${name}=/${file}`);
+    }
+    return args;
   }
 
   private async spawn({

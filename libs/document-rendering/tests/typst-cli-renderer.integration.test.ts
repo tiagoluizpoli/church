@@ -4,15 +4,13 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import sharp from 'sharp';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { TypstRenderError } from '@/domain/errors/typst-render';
-import { TypstCliRenderer } from '@/infrastructure/typst/typst-cli-renderer';
-import {
-  TYPST_BINARY,
-  TYPST_FONTS_DIR,
-  TYPST_VERSION,
-} from '@/infrastructure/typst/typst-paths';
 import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
+import { TypstCliRenderer } from '@/typst-cli-renderer';
+import { TypstRenderError } from '@/typst-render-error';
 
+/** The binary the repository's `typst:install` puts in `.tools/bin`. */
+const TYPST_BINARY = resolve(import.meta.dirname, '../../../.tools/bin/typst');
+const TYPST_FONTS_DIR = resolve(import.meta.dirname, 'fonts');
 const TEMPLATES_DIR = resolve(import.meta.dirname, 'templates');
 const ACCENTS = 'á ã ç é ê ó õ';
 const creationTimestamp = new Date('2026-03-01T12:00:00Z');
@@ -32,6 +30,7 @@ function renderer(input: RendererInput = {}) {
       objectStorage,
       config: {
         binary: input.binary ?? TYPST_BINARY,
+        version: 'test',
         fontsDir: TYPST_FONTS_DIR,
         templatesDir: TEMPLATES_DIR,
         timeoutMs: input.timeoutMs ?? 10_000,
@@ -106,12 +105,6 @@ afterEach(() => {
 });
 
 describe('Typst CLI renderer', () => {
-  it('runs the pinned Typst version', () => {
-    expect(
-      execFileSync(TYPST_BINARY, ['--version'], { encoding: 'utf8' }),
-    ).toMatch(new RegExp(`^typst ${TYPST_VERSION.replaceAll('.', '\\.')} `));
-  });
-
   it('renders a PDF with the payload text and the embedded repo font', async () => {
     const pdf = await renderer().renderer.render({
       template: 'fixture',
@@ -199,7 +192,7 @@ describe('Typst CLI renderer', () => {
       format: 'pdf',
       payload,
       creationTimestamp,
-      logoKey: 'public/churches/c1/logo/abc.png',
+      assetKeys: { logo: 'public/churches/c1/logo/abc.png' },
     });
     const without = await typst.render({
       template: 'fixture',
@@ -234,7 +227,7 @@ describe('Typst CLI renderer', () => {
       format: 'pdf',
       payload,
       creationTimestamp,
-      logoKey: 'public/churches/c1/logo/abc.png',
+      assetKeys: { logo: 'public/churches/c1/logo/abc.png' },
     });
     const large = await typst.render({
       template: 'with-shared',

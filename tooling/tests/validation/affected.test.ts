@@ -69,6 +69,7 @@ describe('classifyChanges', () => {
     expect(plan.workspaceNames).toEqual([
       '@church/server',
       '@lunalabs/building-blocks',
+      '@lunalabs/document-rendering',
     ]);
     expect(plan.testLayers).toEqual(['test:unit', 'test:integration']);
   });
@@ -80,6 +81,7 @@ describe('classifyChanges', () => {
 
     expect(plan.workspaceNames).toEqual([
       '@church/server',
+      '@lunalabs/document-rendering',
       '@lunalabs/file-storage',
     ]);
     expect(plan.testLayers).toEqual(['test:unit', 'test:integration']);
@@ -97,6 +99,34 @@ describe('classifyChanges', () => {
         testLayer: 'test:integration',
         testPath: 'tests/s3-object-storage.integration.test.ts',
         workspaceName: '@lunalabs/file-storage',
+      },
+    ]);
+  });
+
+  it('runs the document-rendering integration suite and its server dependent', () => {
+    const plan = classifyChanges({
+      changedPaths: ['libs/document-rendering/src/typst-cli-renderer.ts'],
+    });
+
+    expect(plan.workspaceNames).toEqual([
+      '@church/server',
+      '@lunalabs/document-rendering',
+    ]);
+    expect(plan.testLayers).toEqual(['test:unit', 'test:integration']);
+  });
+
+  it('targets a changed document-rendering suite at its integration layer', () => {
+    const plan = classifyChanges({
+      changedPaths: [
+        'libs/document-rendering/tests/typst-cli-renderer.integration.test.ts',
+      ],
+    });
+
+    expect(plan.testTargets).toEqual([
+      {
+        testLayer: 'test:integration',
+        testPath: 'tests/typst-cli-renderer.integration.test.ts',
+        workspaceName: '@lunalabs/document-rendering',
       },
     ]);
   });

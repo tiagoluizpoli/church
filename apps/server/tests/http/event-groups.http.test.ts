@@ -54,6 +54,7 @@ import {
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
+import { TEST_RENDER_TIMEOUT_MS } from '@/tests/test-support/schedule-export-app';
 import {
   EXPORT_CHURCH_A,
   EXPORT_CHURCH_B,
@@ -126,7 +127,7 @@ beforeAll(async () => {
           version: TYPST_VERSION,
           fontsDir: TYPST_FONTS_DIR,
           templatesDir: TYPST_TEMPLATES_DIR,
-          timeoutMs: 10_000,
+          timeoutMs: TEST_RENDER_TIMEOUT_MS,
           cacheBytes: 10 * 1024 * 1024,
           concurrency: 2,
         },

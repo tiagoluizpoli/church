@@ -168,16 +168,7 @@
     ],
     "apps/server/src/application/db-outbox-drainer.ts": [
       "apps/server/src/application/church-notifier.ts",
-      "apps/server/src/domain/branded-ids/ministry-id.ts",
-      "apps/server/src/domain/branded-ids/user-id.ts",
-      "apps/server/src/domain/contracts/application/church-notifier.ts",
-      "apps/server/src/domain/contracts/infrastructure/church.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/ministry-invitation.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/ministry-membership.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/ministry.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/role.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/volunteer-transfer.repository.ts",
-      "apps/server/src/domain/services/invitations/ministry-invitation-redemption-path.ts"
+      "apps/server/src/domain/contracts/application/church-notifier.ts"
     ],
     "apps/server/src/application/db-planning-event-manager.ts": [
       "apps/server/src/domain/contracts/application/assignment-lifecycle.ts"
@@ -243,15 +234,8 @@
       "apps/server/src/domain/contracts/application/availability-opener.ts"
     ],
     "apps/server/src/domain/contracts/application/outbox-drainer.ts": [
-      "apps/server/src/domain/branded-ids/church-id.ts",
       "apps/server/src/domain/contracts/application/church-notifications.ts",
-      "apps/server/src/domain/contracts/application/church-notifier.ts",
-      "apps/server/src/domain/contracts/infrastructure/church.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/ministry-invitation.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/ministry-membership.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/ministry.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/role.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/volunteer-transfer.repository.ts"
+      "apps/server/src/domain/contracts/application/church-notifier.ts"
     ],
     "apps/server/src/domain/contracts/application/planning-event-manager.ts": [
       "apps/server/src/domain/contracts/application/assignment-lifecycle.ts"

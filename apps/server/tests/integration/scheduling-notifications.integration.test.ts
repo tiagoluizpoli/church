@@ -127,18 +127,11 @@ function buildDrainer(
 ): DbOutboxDrainer {
   return new DbOutboxDrainer({
     outboxRepository,
-    invitationRepository: harness.ministryInvitationRepository,
-    churchRepository: harness.churchRepository,
-    ministryRepository: harness.ministryRepository,
-    roleRepository: harness.roleRepository,
-    membershipRepository: harness.membershipRepository,
-    volunteerTransferRepository: harness.volunteerTransferRepository,
-    emailSender,
+    kinds: harness.buildKinds({ emailSender }),
+    emailTransport: emailSender,
     notifier: harness.buildNotifier({ emailSender, inboxRepository }),
-    schedulingFacts: harness.schedulingFacts,
     unitOfWork,
     config: appConfig,
-    webBaseUrl: 'https://app.test',
     errorReporter: { report: () => undefined },
     tracing: new OtelTracing(),
   });

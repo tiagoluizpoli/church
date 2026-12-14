@@ -15,6 +15,7 @@ export function buildChurchNotifier({
   outboxRepository,
   emailSender,
   unitOfWork,
+  kinds,
 }: BuildChurchNotifierInput): ChurchNotifier {
   const { emailIdempotencyRetentionMs } = config.outbox;
   const emailSink = new EmailNotificationSink({
@@ -29,6 +30,7 @@ export function buildChurchNotifier({
     churchRepository,
     emailSink,
     inboxSink,
+    kinds,
   });
   return new Notifier({ sinks });
 }

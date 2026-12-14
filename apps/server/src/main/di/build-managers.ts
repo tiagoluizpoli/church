@@ -61,6 +61,7 @@ import { ShiftSplitter } from '../../domain/services/scheduling/shift-splitter';
 import { ConsoleRedemptionFailureLog } from '../../infrastructure/services/console-redemption-failure-log';
 import { buildChurchNotifier } from './build-church-notifier';
 import type { BuildManagersInput, Managers } from './build-managers.types';
+import { buildNotificationKinds } from './build-notification-kinds';
 
 export function buildManagers({
   config,
@@ -296,25 +297,31 @@ export function buildManagers({
     churchRepository,
     cycleRepository,
   });
+  const notificationKinds = buildNotificationKinds({
+    config,
+    invitationRepository: ministryInvitationRepository,
+    churchRepository,
+    ministryRepository,
+    roleRepository,
+    membershipRepository: ministryMembershipRepository,
+    volunteerTransferRepository,
+    schedulingFacts: new SchedulingNotificationFacts({
+      churchRepository,
+      ministryRepository,
+      cycleRepository,
+      eventRepository: planningEventRepository,
+      availabilityCheckRepository,
+      webBaseUrl: env.CORS_ORIGIN,
+    }),
+    emailPreparer: emailSender,
+    webBaseUrl: env.CORS_ORIGIN,
+  });
   const outboxDrainer =
     overrides.outboxDrainer ??
     new DbOutboxDrainer({
       outboxRepository,
-      invitationRepository: ministryInvitationRepository,
-      churchRepository,
-      ministryRepository,
-      roleRepository,
-      membershipRepository: ministryMembershipRepository,
-      volunteerTransferRepository,
-      emailSender,
-      schedulingFacts: new SchedulingNotificationFacts({
-        churchRepository,
-        ministryRepository,
-        cycleRepository,
-        eventRepository: planningEventRepository,
-        availabilityCheckRepository,
-        webBaseUrl: env.CORS_ORIGIN,
-      }),
+      kinds: notificationKinds,
+      emailTransport: emailSender,
       notifier: buildChurchNotifier({
         config,
         churchRepository,
@@ -322,10 +329,10 @@ export function buildManagers({
         outboxRepository,
         emailSender,
         unitOfWork,
+        kinds: notificationKinds,
       }),
       unitOfWork,
       config,
-      webBaseUrl: env.CORS_ORIGIN,
       errorReporter,
       tracing,
     });

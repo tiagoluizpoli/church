@@ -57,12 +57,8 @@ const {
   manager: invitationManager,
   churchRepository,
   ministryInvitationRepository,
-  ministryRepository,
   outboxRepository,
-  roleRepository,
-  membershipRepository,
-  volunteerTransferRepository,
-  schedulingFacts,
+  buildKinds,
   buildNotifier,
 } = createMinistryInvitationTestHarness({ db: testDb });
 
@@ -130,18 +126,11 @@ function createOutboxDrainer({
 }: CreateOutboxDrainerInput): DbOutboxDrainer {
   return new DbOutboxDrainer({
     outboxRepository,
-    invitationRepository: ministryInvitationRepository,
-    churchRepository,
-    ministryRepository,
-    roleRepository,
-    membershipRepository,
-    volunteerTransferRepository,
-    emailSender,
+    kinds: buildKinds({ emailSender }),
+    emailTransport: emailSender,
     notifier: buildNotifier({ emailSender }),
-    schedulingFacts,
     unitOfWork,
     config: appConfig,
-    webBaseUrl: 'https://app.test',
     errorReporter: { report: () => undefined },
     tracing: new OtelTracing(),
   });

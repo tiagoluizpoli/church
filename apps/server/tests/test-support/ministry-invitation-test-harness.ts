@@ -5,6 +5,7 @@ import { DbChurchIdentitySnapshotter } from '@/application/db-church-identity-sn
 import { DbMinistryInvitationManager } from '@/application/db-ministry-invitation-manager';
 import { SchedulingNotificationFacts } from '@/application/scheduling-notification-facts';
 import type { ChurchNotifier } from '@/domain/contracts/application/church-notifier';
+import type { OutboxKindRegistry } from '@/domain/contracts/application/outbox-drainer';
 import type { EmailSender } from '@/domain/contracts/infrastructure/email-sender';
 import type { NotificationRepository } from '@/domain/contracts/infrastructure/notification.repository';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
@@ -28,11 +29,17 @@ import {
 } from '@/infrastructure/repositories';
 import type { AnyDrizzleDb } from '@/infrastructure/repositories/drizzle-db.types';
 import { buildChurchNotifier } from '@/main/di/build-church-notifier';
+import { buildNotificationKinds } from '@/main/di/build-notification-kinds';
 import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
 
 export interface MinistryInvitationTestHarnessOptions {
   db: AnyDrizzleDb;
   /** Overrides central policy (lifetimes, resend limits) for the managers. */
+  config?: AppConfig;
+}
+
+interface BuildKindsInput {
+  emailSender: EmailSender;
   config?: AppConfig;
 }
 
@@ -102,6 +109,25 @@ export function createMinistryInvitationTestHarness({
     config: harnessConfig,
   });
 
+  /** Every Module's notification kinds over these repositories. */
+  function buildKinds({
+    emailSender,
+    config = harnessConfig,
+  }: BuildKindsInput): OutboxKindRegistry {
+    return buildNotificationKinds({
+      config,
+      invitationRepository: ministryInvitationRepository,
+      churchRepository,
+      ministryRepository,
+      roleRepository,
+      membershipRepository,
+      volunteerTransferRepository,
+      schedulingFacts,
+      emailPreparer: emailSender,
+      webBaseUrl: 'https://app.test',
+    });
+  }
+
   /** The registered email + inbox sinks over these repositories. */
   function buildNotifier({
     emailSender,
@@ -115,6 +141,7 @@ export function createMinistryInvitationTestHarness({
       outboxRepository,
       emailSender,
       unitOfWork,
+      kinds: buildKinds({ emailSender, config }),
     });
   }
 
@@ -132,6 +159,7 @@ export function createMinistryInvitationTestHarness({
     notificationRepository,
     notifications,
     schedulingFacts,
+    buildKinds,
     buildNotifier,
     churchIdentity,
     manager,

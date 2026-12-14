@@ -11,6 +11,7 @@ import type {
 } from '@/domain/branded-ids';
 import type { Tracing } from '@/domain/contracts/infrastructure/tracing';
 import { SentryErrorReporter } from '@/infrastructure/services/sentry-error-reporter';
+import { buildNotificationKinds } from '@/main/di/build-notification-kinds';
 import {
   type CapturedReports,
   captureErrorReports,
@@ -61,18 +62,22 @@ const unitOfWork = { run: vi.fn((fn: (tx: unknown) => unknown) => fn(fakeTx)) };
 function createDrainer(): DbOutboxDrainer {
   return new DbOutboxDrainer({
     outboxRepository: outboxRepository as never,
-    invitationRepository: invitationRepository as never,
-    churchRepository: churchRepository as never,
-    ministryRepository: ministryRepository as never,
-    roleRepository: roleRepository as never,
-    membershipRepository: {} as never,
-    volunteerTransferRepository: volunteerTransferRepository as never,
-    emailSender: emailSender as never,
+    kinds: buildNotificationKinds({
+      config: appConfig,
+      invitationRepository: invitationRepository as never,
+      churchRepository: churchRepository as never,
+      ministryRepository: ministryRepository as never,
+      roleRepository: roleRepository as never,
+      membershipRepository: {} as never,
+      volunteerTransferRepository: volunteerTransferRepository as never,
+      schedulingFacts: {} as never,
+      emailPreparer: emailSender as never,
+      webBaseUrl: 'https://app.test',
+    }),
+    emailTransport: emailSender as never,
     notifier: { send: vi.fn() },
-    schedulingFacts: {} as never,
     unitOfWork: unitOfWork as never,
     config: appConfig,
-    webBaseUrl: 'https://app.test',
     errorReporter: new SentryErrorReporter(),
     tracing,
   });
@@ -460,6 +465,50 @@ describe('DbOutboxDrainer.drainOnce', () => {
         attempts: maxAttempts,
         status: 'failed',
         lastError: 'Error',
+      }),
+    );
+  });
+
+  it('refuses a notification whose kind no handler registered, sending nothing', async () => {
+    outboxRepository.claimPending.mockResolvedValue([
+      buildMessage({
+        kind: 'notification',
+        payload: {
+          to: { churchId, userId: inviterId },
+          kind: 'unknown_kind',
+          data: {},
+        },
+        channelOutcomes: {},
+      }),
+    ]);
+
+    const result = await createDrainer().drainOnce({ limit: 10 });
+
+    expect(result).toEqual({ claimed: 1, sent: 0, failed: 1 });
+    expect(emailSender.deliver).not.toHaveBeenCalled();
+    expect(outboxRepository.markFailed).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'outbox_1',
+        status: 'failed',
+        lastError: 'Unregistered notification kind "unknown_kind"',
+      }),
+    );
+  });
+
+  it('refuses an outbox message whose kind no handler registered, sending nothing', async () => {
+    outboxRepository.claimPending.mockResolvedValue([
+      buildMessage({ kind: 'invitation.unknown' }),
+    ]);
+
+    const result = await createDrainer().drainOnce({ limit: 10 });
+
+    expect(result).toEqual({ claimed: 1, sent: 0, failed: 1 });
+    expect(emailSender.deliver).not.toHaveBeenCalled();
+    expect(outboxRepository.markFailed).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'outbox_1',
+        status: 'failed',
+        lastError: 'Unregistered outbox message kind "invitation.unknown"',
       }),
     );
   });

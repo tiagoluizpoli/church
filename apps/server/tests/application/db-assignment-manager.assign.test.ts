@@ -2,7 +2,6 @@ import { appConfig } from '@church/app-config';
 import { parseCalendarDay, parseInstant, setTestClock } from '@lunalabs/time';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DbAssignmentManager } from '@/application/db-assignment-manager';
-import { DbVolunteerManager } from '@/application/db-volunteer-manager';
 import {
   AssignmentId,
   AvailabilityCheckId,
@@ -68,6 +67,7 @@ import {
   createSchedulePublishedNoticesFake,
   createSwapRequestCoverNoticesFake,
 } from '@/tests/test-support/swap-request-cover-notices';
+import { buildVolunteerManagers } from '@/tests/test-support/volunteer-managers';
 
 const churchId = ChurchId.from('church');
 const ministryId = MinistryId.from('ministry');
@@ -272,7 +272,7 @@ function createHarness() {
     schedulePublishedNotices: createSchedulePublishedNoticesFake(),
     unitOfWork,
   });
-  const volunteerManager = new DbVolunteerManager({
+  const { volunteerManager } = buildVolunteerManagers({
     swapRequestRepo: createSwapRequestRepositoryFake(),
     volunteerRepo: volunteerRepository,
     assignmentRepo: assignmentRepository,

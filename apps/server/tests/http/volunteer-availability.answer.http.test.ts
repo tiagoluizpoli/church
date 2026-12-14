@@ -20,7 +20,7 @@ import {
   it,
   vi,
 } from 'vitest';
-import { VolunteerController } from '@/api/controllers/volunteer-controller';
+import { VolunteerSchedulingController } from '@/api/controllers/volunteer-schedule-controller';
 import type { CycleBuilderResponse } from '@/api/dtos/cycle-builder.dto';
 import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
 import { DbAvailabilityCheckManager } from '@/application/db-availability-check-manager';
@@ -83,7 +83,7 @@ beforeAll(async () => {
     actorRepository: new DrizzleAuthorityActorResolver({ db }),
     membershipRepository: new DrizzleChurchMembershipRepository({ db }),
   });
-  const controller = new VolunteerController({
+  const controller = new VolunteerSchedulingController({
     sessionGateway: testSessionGateway(),
     volunteerManager: managers.volunteerManager,
     activeChurchResolver,

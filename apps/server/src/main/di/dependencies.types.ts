@@ -41,6 +41,7 @@ import type {
   ISwapRequestManager,
   IUndoWindows,
   IUsualSetupManager,
+  IVolunteerHomeManager,
   IVolunteerManager,
   IVolunteerTransferManager,
 } from '../../domain/contracts/application';
@@ -170,6 +171,7 @@ export interface CompositionRootDependencies {
   eventTemplateManager: IEventTemplateManager;
   cycleManager: ICycleManager;
   planningEventManager: IPlanningEventManager;
+  volunteerHomeManager: IVolunteerHomeManager;
   volunteerManager: IVolunteerManager;
   swapRequestManager: ISwapRequestManager;
   swapRequestListManager: ISwapRequestListManager;

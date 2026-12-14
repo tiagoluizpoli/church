@@ -1,7 +1,6 @@
 import { appConfig } from '@church/app-config';
 import { parseCalendarDay, parseInstant, setTestClock } from '@lunalabs/time';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DbVolunteerManager } from '@/application/db-volunteer-manager';
 import {
   AssignmentId,
   AvailabilityCheckId,
@@ -56,6 +55,7 @@ import {
   createUnitOfWorkFake,
   createVolunteerRepositoryFake,
 } from '@/tests/test-support/repository-contract-fakes';
+import { buildVolunteerManagers } from '@/tests/test-support/volunteer-managers';
 
 const churchId = ChurchId.from('church');
 const volunteerId = VolunteerId.from('volunteer');
@@ -150,27 +150,29 @@ function createHarness() {
       },
     }),
   );
-  const manager = new DbVolunteerManager({
-    swapRequestRepo: createSwapRequestRepositoryFake(),
-    volunteerRepo,
-    assignmentRepo,
-    unavailableShiftRepo,
-    notificationRepo,
-    notificationKinds: passThroughInboxPage,
-    cycleRepo,
-    eventRepo,
-    shiftRepo,
-    ministryRepo,
-    participationRepo,
-    roleRepo,
-    availabilityCheckRepo,
-    churchRepo,
-    authorityManager: createAuthorityManagerFake(),
-    unitOfWork,
-    config: appConfig,
-  });
+  const { volunteerHomeManager: homeManager, volunteerManager: manager } =
+    buildVolunteerManagers({
+      swapRequestRepo: createSwapRequestRepositoryFake(),
+      volunteerRepo,
+      assignmentRepo,
+      unavailableShiftRepo,
+      notificationRepo,
+      notificationKinds: passThroughInboxPage,
+      cycleRepo,
+      eventRepo,
+      shiftRepo,
+      ministryRepo,
+      participationRepo,
+      roleRepo,
+      availabilityCheckRepo,
+      churchRepo,
+      authorityManager: createAuthorityManagerFake(),
+      unitOfWork,
+      config: appConfig,
+    });
   return {
     manager,
+    homeManager,
     tx,
     context,
     volunteerRepo,
@@ -465,7 +467,7 @@ describe('volunteer dashboard', () => {
       ]);
       f.notificationRepo.countUnread.mockResolvedValue(2);
       f.notificationRepo.list.mockResolvedValue({ items: [notification] });
-      const dashboard = await f.manager.getDashboard({
+      const dashboard = await f.homeManager.getDashboard({
         churchId,
         volunteerId,
         userId,

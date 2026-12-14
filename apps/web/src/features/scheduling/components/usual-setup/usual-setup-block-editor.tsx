@@ -25,12 +25,6 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
-import { useSectorList } from '@/features/ministries/ministry-queries';
-import { useMinistryRoles } from '@/features/ministries/role-queries';
-import {
-  useUsualSetup,
-  usualSetupQueryKey,
-} from '@/features/ministries/usual-setup-queries';
 import {
   HeadcountGrid,
   type HeadcountGridValues,
@@ -45,9 +39,15 @@ import {
   toShiftSplitDraft,
 } from '@/features/scheduling/components/shift-split-editor/shift-split.utils';
 import { ShiftSplitEditor } from '@/features/scheduling/components/shift-split-editor/shift-split-editor';
+import {
+  useUsualSetup,
+  usualSetupQueryKey,
+} from '@/features/scheduling/components/usual-setup/usual-setup-queries';
 import type { SaveUsualSetupBlockBody } from '@/infrastructure/api/churchAPI.schemas';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { LeaveGuard } from '@/shared/components/leave-guard';
+import { useSectorList } from '@/shared/queries/ministry-queries';
+import { useMinistryRoles } from '@/shared/queries/role-queries';
 import { adminApi } from '@/utils/api-instances';
 
 const WHOLE_BLOCK: UsualSetupEntry['shiftSplit'] = { kind: 'equal', count: 1 };

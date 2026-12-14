@@ -25,7 +25,7 @@ import {
 } from '@/components/ui/data-table-groups';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useUsualSetup } from '@/features/ministries/usual-setup-queries';
+import { useUsualSetup } from '@/features/scheduling/components/usual-setup/usual-setup-queries';
 import { cn } from '@/lib/utils';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 

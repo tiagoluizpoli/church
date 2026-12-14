@@ -1,12 +1,12 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { INVITATIONS_QUERY_KEY } from '@/features/invitations/invitation-queries';
-import { MINISTRIES_QUERY_KEY } from '@/features/ministries/ministry-queries';
 import {
   peopleDetailQueryKey,
   peopleQueryKey,
 } from '@/features/people/people-queries';
 import { CYCLE_BUILDER_QUERY_KEY } from '@/features/scheduling/hooks/use-cycle-builder';
 import { CALLER_CAPABILITIES_QUERY_KEY } from '@/shared/hooks/use-caller-capabilities';
+import { MINISTRIES_QUERY_KEY } from '@/shared/queries/ministry-queries';
 
 /** Scheduling and availability reads that list a member as qualified, serving or answering. */
 export const MEMBERSHIP_READERS = [

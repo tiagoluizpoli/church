@@ -5,12 +5,12 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { MinistryArchive } from '@/features/ministries/components/ministry-archive';
 import { MinistryNameForm } from '@/features/ministries/components/ministry-name-form';
+import { CapabilityGate } from '@/shared/components/capability-gate';
+import type { CallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import {
   invalidateMinistryReads,
   useMinistry,
-} from '@/features/ministries/ministry-queries';
-import { CapabilityGate } from '@/shared/components/capability-gate';
-import type { CallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
+} from '@/shared/queries/ministry-queries';
 import { adminApi } from '@/utils/api-instances';
 
 interface MinistrySettingsProps {

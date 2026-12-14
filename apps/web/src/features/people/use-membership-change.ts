@@ -3,7 +3,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { toast } from 'sonner';
-import { ministryMembersRootQueryKey } from '@/features/ministries/ministry-members-queries';
 import {
   MEMBERSHIP_READERS,
   resetAfterSelfDemotion,
@@ -17,6 +16,7 @@ import type {
 } from '@/features/people/use-membership-change.types';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { CALLER_CAPABILITIES_QUERY_KEY } from '@/shared/hooks/use-caller-capabilities';
+import { ministryMembersRootQueryKey } from '@/shared/queries/ministry-members-queries';
 
 /** The refusal code and any blockers of a failed Ministry Membership change. */
 export function readMembershipRefusal(error: unknown): MembershipRefusal {

@@ -414,8 +414,8 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   // #900: the server-side list filtering, counts and paging of #899.
   ...[
     'apps/web/src/features/ministries/components/ministry-list-page.tsx',
-    'apps/web/src/features/ministries/components/usual-setup/usual-setup-list.tsx',
-    'apps/web/src/features/ministries/ministry-queries.ts',
+    'apps/web/src/features/scheduling/components/usual-setup/usual-setup-list.tsx',
+    'apps/web/src/shared/queries/ministry-queries.ts',
     'apps/web/src/routes/app/_active-church/ministries/index.tsx',
     'apps/server/src/api/dtos/ministry.dto.ts',
     'apps/server/src/domain/ministry-list-cursor.ts',
@@ -1279,7 +1279,7 @@ export const JOURNEY_MAP: JourneyMapping[] = [
       'apps/server/src/infrastructure/repositories/drizzle-event-group.repository',
       'apps/server/src/infrastructure/repositories/drizzle-schedule-export.repository',
       'apps/server/src/infrastructure/typst/',
-      'apps/web/src/features/ministries/components/event-groups-editor',
+      'apps/web/src/features/scheduling/components/event-groups-editor',
       'apps/web/src/features/scheduling/components/prepare/schedule-export',
       'apps/web/src/features/scheduling/hooks/use-schedule-export-files.ts',
       'apps/web/src/features/scheduling/hooks/use-schedule-export-workbook.ts',

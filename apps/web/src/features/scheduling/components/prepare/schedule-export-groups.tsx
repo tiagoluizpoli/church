@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { Link } from '@tanstack/react-router';
-import { useEventGroups } from '@/features/ministries/ministry-queries';
+import { useEventGroups } from '@/shared/queries/ministry-queries';
 
 interface ScheduleExportGroupsProps {
   ministryId: string;

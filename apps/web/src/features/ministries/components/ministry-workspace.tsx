@@ -14,48 +14,21 @@ import {
   WorkspaceIntroPanel,
   WorkspacePage,
 } from '@/components/workspace-page';
-import type {
-  MinistryTab,
-  MinistryWorkspaceProps,
-} from '@/features/ministries/components/ministry-workspace.types';
-import { useMinistrySummary } from '@/features/ministries/ministry-members-queries';
 import { classifyMinistryReadError } from '@/features/ministries/ministry-name';
-import {
-  useMinistry,
-  useSectorList,
-} from '@/features/ministries/ministry-queries';
-import { useMinistryRoles } from '@/features/ministries/role-queries';
 import { cn } from '@/lib/utils';
+import type { MinistryWorkspaceProps } from '@/shared/components/ministry-sections.types';
 import { useActiveTabInView } from '@/shared/hooks/use-active-tab-in-view';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
+import { useMinistrySummary } from '@/shared/queries/ministry-members-queries';
+import { useMinistry, useSectorList } from '@/shared/queries/ministry-queries';
+import { useMinistryRoles } from '@/shared/queries/role-queries';
 
-/** Routed tabs, in the order #385 fixes; Settings is ChurchAdmin-only. */
-const MINISTRY_TABS: MinistryTab[] = [
-  {
-    to: '/app/ministries/$ministryId/operational',
-    label: m.ministry_tab_structure,
-  },
-  {
-    to: '/app/ministries/$ministryId/members',
-    label: m.ministry_tab_members,
-  },
-  {
-    to: '/app/ministries/$ministryId/usual-setup',
-    label: m.ministry_tab_usual_setup,
-  },
-  {
-    to: '/app/ministries/$ministryId/event-groups',
-    label: m.ministry_tab_event_groups,
-  },
-  {
-    to: '/app/ministries/$ministryId/settings',
-    label: m.ministry_tab_settings,
-    adminOnly: true,
-  },
-];
-
-/** Resolves the Ministry once for every tab; refusals replace the whole workspace. */
-export function MinistryWorkspace({ ministryId }: MinistryWorkspaceProps) {
+/** Resolves the Ministry once for every tab; refusals replace the whole workspace. Each Module's tabs and guide steps come from the route. */
+export function MinistryWorkspace({
+  ministryId,
+  tabs: moduleTabs,
+  guideSteps,
+}: MinistryWorkspaceProps) {
   const { isChurchAdmin } = useCallerCapabilities();
   const ministryQuery = useMinistry({ ministryId });
   const [dismissedOpen, setGuideOpen, dismissGuide] = useMinistrySetupGuide();
@@ -127,7 +100,7 @@ export function MinistryWorkspace({ ministryId }: MinistryWorkspaceProps) {
     );
   }
 
-  const tabs = MINISTRY_TABS.filter((tab) => isChurchAdmin || !tab.adminOnly);
+  const tabs = moduleTabs.filter((tab) => isChurchAdmin || !tab.adminOnly);
 
   return (
     <WorkspacePage>
@@ -212,7 +185,11 @@ export function MinistryWorkspace({ ministryId }: MinistryWorkspaceProps) {
           </AlertDescription>
         </Alert>
       ) : null}
-      <MinistrySetupGuide open={guideOpen} onDismiss={dismissGuide} />
+      <MinistrySetupGuide
+        open={guideOpen}
+        steps={guideSteps}
+        onDismiss={dismissGuide}
+      />
       <nav aria-label={m.ministry_tabs_label()}>
         <ul
           ref={tabList}

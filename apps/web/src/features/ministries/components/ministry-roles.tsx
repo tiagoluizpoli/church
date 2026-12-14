@@ -32,11 +32,11 @@ import {
   archiveBlockersOf,
 } from '@/features/ministries/components/archive-blockers';
 import { MinistryNameForm } from '@/features/ministries/components/ministry-name-form';
+import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import {
   invalidateRoleReads,
   useMinistryRoles,
-} from '@/features/ministries/role-queries';
-import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
+} from '@/shared/queries/role-queries';
 import { adminApi } from '@/utils/api-instances';
 
 /** The Ministry's active Role registry, for ChurchAdmins and its leaders. */

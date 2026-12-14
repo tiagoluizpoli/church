@@ -23,9 +23,9 @@ import type {
   CycleBlocker,
   MinistryArchiveProps,
 } from '@/features/ministries/components/ministry-archive.types';
-import { invalidateMinistryReads } from '@/features/ministries/ministry-queries';
 import type { ArchiveMinistry409 } from '@/infrastructure/api/churchAPI.schemas';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
+import { invalidateMinistryReads } from '@/shared/queries/ministry-queries';
 import { adminApi } from '@/utils/api-instances';
 
 const isCycleBlocker = (blocker: ArchiveBlocker): blocker is CycleBlocker =>

@@ -365,7 +365,6 @@
       "apps/web/src/features/people/use-drop-unknown-ministry.ts"
     ],
     "apps/web/src/features/invitations/components/invite-dialog.tsx": [
-      "apps/web/src/features/ministries/ministry-queries.ts",
       "apps/web/src/features/people/components/ministry-place-fields.tsx",
       "apps/web/src/features/people/people-queries.ts"
     ],
@@ -376,9 +375,6 @@
       "apps/web/src/features/people/components/ministry-place-fields.tsx",
       "apps/web/src/features/people/components/ministry-place-fields.types.ts",
       "apps/web/src/features/people/use-membership-change.ts"
-    ],
-    "apps/web/src/features/ministries/components/event-groups-editor.tsx": [
-      "apps/web/src/features/scheduling/components/planning-admin/retry-alert.tsx"
     ],
     "apps/web/src/features/ministries/components/ministry-archive.tsx": [
       "apps/web/src/features/invitations/invitation-queries.ts"
@@ -399,37 +395,13 @@
     "apps/web/src/features/ministries/components/ministry-members-tab.tsx": [
       "apps/web/src/features/people/components/role-badges.tsx"
     ],
-    "apps/web/src/features/ministries/components/usual-setup/usual-setup-block-editor.tsx": [
-      "apps/web/src/features/scheduling/components/headcount-grid/headcount-grid.tsx",
-      "apps/web/src/features/scheduling/components/shift-split-editor/shift-split-editor.tsx",
-      "apps/web/src/features/scheduling/components/shift-split-editor/shift-split.utils.ts"
-    ],
-    "apps/web/src/features/ministries/components/usual-setup/usual-setup-block-editor.types.ts": [
-      "apps/web/src/features/scheduling/components/headcount-grid/headcount-grid.tsx"
-    ],
-    "apps/web/src/features/ministries/components/usual-setup/usual-setup-list.tsx": [
-      "apps/web/src/features/scheduling/components/shift-split-editor/shift-split.utils.ts"
-    ],
-    "apps/web/src/features/ministries/components/usual-setup/usual-setup.utils.ts": [
-      "apps/web/src/features/scheduling/components/headcount-grid/headcount-grid.tsx",
-      "apps/web/src/features/scheduling/components/shift-split-editor/shift-split.utils.ts"
-    ],
-    "apps/web/src/features/ministries/usual-setup-queries.ts": [
-      "apps/web/src/features/scheduling/components/planning-admin/template-query-keys.ts",
-      "apps/web/src/features/scheduling/hooks/use-cycle-breadcrumb.ts"
-    ],
     "apps/web/src/features/people/authority-refresh.ts": [
       "apps/web/src/features/invitations/invitation-queries.ts",
-      "apps/web/src/features/ministries/ministry-queries.ts",
       "apps/web/src/features/scheduling/hooks/use-cycle-builder.ts"
     ],
     "apps/web/src/features/people/components/add-to-ministry-dialog.tsx": [
       "apps/web/src/features/ministries/components/add-ministry-member-dialog.tsx",
-      "apps/web/src/features/ministries/ministry-members-queries.ts",
       "apps/web/src/features/ministries/show-added-toast.tsx"
-    ],
-    "apps/web/src/features/people/components/ministry-place-fields.tsx": [
-      "apps/web/src/features/ministries/role-queries.ts"
     ],
     "apps/web/src/features/people/components/people-directory-page.tsx": [
       "apps/web/src/features/invitations/components/invite-dialog.tsx",
@@ -438,35 +410,12 @@
     "apps/web/src/features/people/people-queries.ts": [
       "apps/web/src/components/app-shell.types.ts"
     ],
-    "apps/web/src/features/people/use-membership-change.ts": [
-      "apps/web/src/features/ministries/ministry-members-queries.ts"
-    ],
     "apps/web/src/features/public-church/components/public-legal-section.tsx": [
       "apps/web/src/features/church-settings/church-settings-form.ts"
-    ],
-    "apps/web/src/features/scheduling/components/planning-admin/template-delete-dialog.tsx": [
-      "apps/web/src/features/ministries/ministry-queries.ts"
     ],
     "apps/web/src/features/scheduling/components/planning-admin/time-block-place-picker.tsx": [
       "apps/web/src/features/church-settings/church-settings-form.ts",
       "apps/web/src/features/church-settings/church-settings-queries.ts"
-    ],
-    "apps/web/src/features/scheduling/components/prepare/cycle-prepare-picker.tsx": [
-      "apps/web/src/features/ministries/ministry-queries.ts"
-    ],
-    "apps/web/src/features/scheduling/components/prepare/preparation-block-editor.tsx": [
-      "apps/web/src/features/ministries/ministry-queries.ts",
-      "apps/web/src/features/ministries/role-queries.ts"
-    ],
-    "apps/web/src/features/scheduling/components/prepare/schedule-export-groups.tsx": [
-      "apps/web/src/features/ministries/ministry-queries.ts"
-    ],
-    "apps/web/src/features/scheduling/components/prepare/schedule-export.tsx": [
-      "apps/web/src/features/ministries/ministry-queries.ts",
-      "apps/web/src/features/ministries/role-queries.ts"
-    ],
-    "apps/web/src/features/scheduling/hooks/use-ministry-breadcrumb.ts": [
-      "apps/web/src/features/ministries/ministry-queries.ts"
     ]
   }
 }

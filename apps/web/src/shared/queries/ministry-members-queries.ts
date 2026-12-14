@@ -3,6 +3,7 @@ import {
   useInfiniteQuery,
   useQuery,
 } from '@tanstack/react-query';
+import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import type {
   MinistryCandidatesKeyInput,
   MinistryMembersKeyInput,
@@ -11,9 +12,8 @@ import type {
   UseMinistryCandidatesInput,
   UseMinistryMembersInput,
   UseMinistrySummaryInput,
-} from '@/features/ministries/ministry-members-queries.types';
-import { MINISTRIES_QUERY_KEY } from '@/features/ministries/ministry-queries';
-import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
+} from '@/shared/queries/ministry-members-queries.types';
+import { MINISTRIES_QUERY_KEY } from '@/shared/queries/ministry-queries';
 import { adminApi } from '@/utils/api-instances';
 
 /** The server's longest accepted name or e-mail search. */

@@ -32,6 +32,7 @@
     "@church/auth": "workspace:*",
     "@lunalabs/building-blocks": "workspace:*",
     "@lunalabs/document-rendering": "workspace:*",
+    "@lunalabs/email": "workspace:*",
     "@lunalabs/file-storage": "workspace:*",
     "@church/db": "workspace:*",
     "@church/env": "workspace:*",
@@ -68,10 +69,7 @@
   "devDependencies": {
     "@church/config": "workspace:*",
     "@types/bun": "catalog:",
-    "@types/nodemailer": "^8.0.2",
-    "@types/smtp-server": "^3.5.13",
     "@vitest/coverage-v8": "^5.0.4",
-    "smtp-server": "^3.21.4",
     "tsdown": "^0.23.0",
     "typescript": "^5",
     "vitest": "catalog:"

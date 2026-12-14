@@ -1,15 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CaptureEmailTransport } from '@/capture-email-transport';
+import { DeliveryModeEmailTransport } from '@/delivery-mode-email-transport';
+import { EmailSendError } from '@/email-send-error';
 import type {
+  DeliverableEmail,
   DeliverEmailInput,
   EmailDestination,
   EmailRouting,
-} from '@/domain/contracts/infrastructure/email-sender';
-import { EmailSendError } from '@/domain/errors/email-send-error';
-import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
-import { DeliveryModeEmailSender } from '@/infrastructure/services/delivery-mode-email-sender';
+} from '@/email-transport';
 
 /** A provider fake: records what it accepted and fails on demand. */
-class FakeProvider extends CaptureEmailSender {
+class FakeProvider extends CaptureEmailTransport {
   failNext: EmailSendError | undefined;
 
   override async deliver(input: DeliverEmailInput) {
@@ -24,7 +25,7 @@ class FakeProvider extends CaptureEmailSender {
 interface Harness {
   mailpit: FakeProvider;
   resend: FakeProvider;
-  sender: DeliveryModeEmailSender;
+  sender: DeliveryModeEmailTransport;
   readMode: ReturnType<typeof vi.fn>;
 }
 
@@ -33,10 +34,10 @@ interface HarnessInput {
 }
 
 function harness({ mode }: HarnessInput): Harness {
-  const mailpit = new FakeProvider({ appName: 'Church' });
-  const resend = new FakeProvider({ appName: 'Church' });
+  const mailpit = new FakeProvider();
+  const resend = new FakeProvider();
   const readMode = vi.fn().mockResolvedValue(mode);
-  const sender = new DeliveryModeEmailSender({
+  const sender = new DeliveryModeEmailTransport({
     mailpit,
     resend,
     runtimeConfiguration: { findEmailDeliveryMode: readMode },
@@ -44,12 +45,15 @@ function harness({ mode }: HarnessInput): Harness {
   return { mailpit, resend, sender, readMode };
 }
 
-const payload = {
-  kind: 'auth.password-reset',
-  to: 'tester@example.test',
-  resetUrl: 'https://app.test/reset-password?token=t',
-  linkLifetime: { hours: 1 },
-} as const;
+const email: DeliverableEmail = {
+  request: {
+    from: '"Church" <hi@church.test>',
+    to: 'tester@example.test',
+    subject: 'Reset your password',
+    html: '<p>https://app.test/reset-password?token=t</p>',
+    text: 'https://app.test/reset-password?token=t',
+  },
+};
 
 interface RoutingInput {
   frozenMode: unknown;
@@ -79,7 +83,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('DeliveryModeEmailSender', () => {
+describe('DeliveryModeEmailTransport', () => {
   it.each([
     ['mailpit', 1, 0],
     ['resend', 0, 1],
@@ -87,7 +91,7 @@ describe('DeliveryModeEmailSender', () => {
   ] as const)('a direct email in %s mode reaches the chosen destinations', async (mode, mailpitCount, resendCount) => {
     const { sender, mailpit, resend } = harness({ mode: mode });
 
-    await sender.send({ payload, locale: 'en' });
+    await sender.deliver({ email });
 
     expect(mailpit.delivered).toHaveLength(mailpitCount);
     expect(resend.delivered).toHaveLength(resendCount);
@@ -95,9 +99,9 @@ describe('DeliveryModeEmailSender', () => {
 
   it('reads the mode when each direct email is created, without a restart', async () => {
     const { sender, mailpit, resend, readMode } = harness({ mode: 'mailpit' });
-    await sender.send({ payload, locale: 'en' });
+    await sender.deliver({ email });
     readMode.mockResolvedValue('resend');
-    await sender.send({ payload, locale: 'en' });
+    await sender.deliver({ email });
 
     expect(mailpit.delivered).toHaveLength(1);
     expect(resend.delivered).toHaveLength(1);
@@ -112,7 +116,7 @@ describe('DeliveryModeEmailSender', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { sender, mailpit, resend } = harness({ mode: mode });
 
-    await sender.send({ payload, locale: 'en' });
+    await sender.deliver({ email });
 
     expect(mailpit.delivered).toHaveLength(1);
     expect(resend.delivered).toHaveLength(0);
@@ -125,23 +129,15 @@ describe('DeliveryModeEmailSender', () => {
     const { sender, mailpit, resend, readMode } = harness({ mode: 'mailpit' });
     readMode.mockRejectedValue(new Error('connection refused'));
 
-    await expect(sender.send({ payload, locale: 'en' })).rejects.toThrow(
+    await expect(sender.deliver({ email })).rejects.toThrow(
       'connection refused',
     );
     expect(mailpit.delivered).toHaveLength(0);
     expect(resend.delivered).toHaveLength(0);
   });
 
-  it('prepares with the Resend sender address, so both destinations get one request', () => {
-    const { sender, resend } = harness({ mode: 'both' });
-    expect(sender.prepare({ payload, locale: 'en' })).toEqual(
-      resend.prepare({ payload, locale: 'en' }),
-    );
-  });
-
   it('follows the frozen mode of a queued email, not the current setting', async () => {
     const { sender, mailpit, resend, readMode } = harness({ mode: 'resend' });
-    const email = sender.prepare({ payload, locale: 'en' });
 
     await sender.deliver({
       email,
@@ -156,7 +152,6 @@ describe('DeliveryModeEmailSender', () => {
   it('in both mode confirms the destination that succeeded and fails retryably for the other', async () => {
     const { sender, mailpit, resend } = harness({ mode: 'both' });
     resend.failNext = new EmailSendError({ message: 'down', retryable: true });
-    const email = sender.prepare({ payload, locale: 'en' });
     const first = routing({ frozenMode: 'both' });
 
     await expect(
@@ -183,7 +178,6 @@ describe('DeliveryModeEmailSender', () => {
     const { sender, resend } = harness({ mode: 'both' });
     const spy = vi.spyOn(resend, 'deliver');
     resend.failNext = new EmailSendError({ message: 'down', retryable: true });
-    const email = sender.prepare({ payload, locale: 'en' });
     const idempotencyKey = 'outbox-message/1';
     await sender
       .deliver({
@@ -207,7 +201,6 @@ describe('DeliveryModeEmailSender', () => {
   it('is terminal when any failed destination is terminal', async () => {
     const { sender, mailpit } = harness({ mode: 'both' });
     mailpit.failNext = new EmailSendError({ message: 'bad', retryable: false });
-    const email = sender.prepare({ payload, locale: 'en' });
 
     await expect(
       sender.deliver({ email, routing: routing({ frozenMode: 'both' }) }),

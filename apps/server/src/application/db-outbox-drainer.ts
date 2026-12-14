@@ -1,5 +1,6 @@
 import type { AppConfig } from '@church/app-config';
 import { NotFoundError } from '@lunalabs/building-blocks';
+import { EmailSendError } from '@lunalabs/email';
 import {
   addMilliseconds,
   fromDate,
@@ -58,7 +59,6 @@ import type { RoleRepository } from '../domain/contracts/infrastructure/role.rep
 import type { Tracing } from '../domain/contracts/infrastructure/tracing';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import type { VolunteerTransferRepository } from '../domain/contracts/infrastructure/volunteer-transfer.repository';
-import { EmailSendError } from '../domain/errors/email-send-error';
 import {
   type MinistryAddedDeliveryFacts,
   type MinistryInvitationDeliveryFacts,

@@ -82,6 +82,8 @@ describe('the no-docker tier', () => {
           '@lunalabs/building-blocks',
           '--filter',
           '@lunalabs/document-rendering',
+          '--filter',
+          '@lunalabs/email',
           '--only',
           '--',
         ],
@@ -163,6 +165,7 @@ describe('no-docker unit tests picked by import graph', () => {
         '../../libs/building-blocks/src/entity.ts',
       ]),
       relatedStep('@lunalabs/building-blocks', ['src/entity.ts']),
+      relatedStep('@lunalabs/email', ['../building-blocks/src/entity.ts']),
     ]);
   });
 
@@ -230,6 +233,7 @@ describe('no-docker unit tests picked by import graph', () => {
         '@church/web',
         '@lunalabs/building-blocks',
         '@lunalabs/document-rendering',
+        '@lunalabs/email',
         '@lunalabs/file-storage',
         '@lunalabs/time',
       ]),
@@ -247,6 +251,7 @@ describe('no-docker unit tests picked by import graph', () => {
         '@church/server',
         '@lunalabs/building-blocks',
         '@lunalabs/document-rendering',
+        '@lunalabs/email',
       ]),
     ]);
   });

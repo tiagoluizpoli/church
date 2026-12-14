@@ -1,10 +1,11 @@
+import type { EmailDestination } from '@lunalabs/email';
 import type { Instant } from '@lunalabs/time';
 import type { ChurchId, UndoKey } from '../../branded-ids';
 import type {
   NotificationDeliveryData,
   NotificationRequest,
 } from '../../notification-kinds';
-import type { EmailDestination, PreparedEmail } from './email-sender';
+import type { PreparedEmail } from './email-sender';
 import type { TransactionContext } from './transaction-context';
 import type { ChurchRecipient } from '@/domain/contracts/application/church-notifications';
 

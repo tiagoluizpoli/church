@@ -70,6 +70,7 @@ describe('classifyChanges', () => {
       '@church/server',
       '@lunalabs/building-blocks',
       '@lunalabs/document-rendering',
+      '@lunalabs/email',
     ]);
     expect(plan.testLayers).toEqual(['test:unit', 'test:integration']);
   });

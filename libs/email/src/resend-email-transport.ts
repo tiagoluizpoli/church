@@ -1,18 +1,15 @@
 import { Resend } from 'resend';
+import { EmailSendError } from './email-send-error';
 import type {
   DeliverEmailInput,
-  EmailSender,
-  IsRetryableInput,
-  PreparedEmail,
-  PrepareEmailInput,
-  ResendEmailSenderOptions,
-  SendEmailInput,
+  EmailTransport,
   SendEmailResult,
-} from '../../domain/contracts/infrastructure/email-sender';
-import type { PlatformBranding } from '../../domain/contracts/infrastructure/email-templates';
-import { EmailSendError } from '../../domain/errors/email-send-error';
-import { prepareEmail } from './email-templates';
-import type { SendViaResendInput } from './resend-email-sender.types';
+} from './email-transport';
+import type {
+  IsRetryableInput,
+  ResendEmailTransportOptions,
+  SendViaResendInput,
+} from './resend-email-transport.types';
 
 /**
  * Status codes Resend documents as non-retryable (bad request, auth, invalid
@@ -33,37 +30,16 @@ const NON_RETRYABLE_STATUS_CODES = new Set([400, 401, 403, 422]);
 const NON_RETRYABLE_ERROR_NAMES = new Set(['invalid_idempotent_request']);
 const RETRYABLE_ERROR_NAMES = new Set(['concurrent_idempotent_requests']);
 
-export class ResendEmailSender implements EmailSender {
+export class ResendEmailTransport implements EmailTransport {
   private readonly client: Resend;
-  private readonly from: string;
-  private readonly appName: string;
-  private readonly platform: PlatformBranding | undefined;
 
-  constructor({ apiKey, from, appName, platform }: ResendEmailSenderOptions) {
+  constructor({ apiKey }: ResendEmailTransportOptions) {
     if (!apiKey) {
       throw new Error(
-        'ResendEmailSender requires a non-empty apiKey (RESEND_API_KEY).',
+        'ResendEmailTransport requires a non-empty apiKey (RESEND_API_KEY).',
       );
     }
     this.client = new Resend(apiKey);
-    this.from = from;
-    this.appName = appName;
-    this.platform = platform;
-  }
-
-  prepare({ payload, locale }: PrepareEmailInput): PreparedEmail {
-    return prepareEmail({
-      payload,
-      locale,
-      from: this.from,
-      appName: this.appName,
-      platform: this.platform,
-    });
-  }
-
-  async send({ payload, locale }: SendEmailInput): Promise<SendEmailResult> {
-    const email = this.prepare({ payload, locale });
-    return this.deliver({ email });
   }
 
   async deliver({

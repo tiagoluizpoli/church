@@ -1,7 +1,8 @@
 import type { AddressInfo } from 'node:net';
 import { SMTPServer } from 'smtp-server';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { SmtpEmailSender } from '@/infrastructure/services/smtp-email-sender';
+import type { DeliverableEmail } from '@/email-transport';
+import { SmtpEmailTransport } from '@/smtp-email-transport';
 
 interface Received {
   from: string;
@@ -66,27 +67,30 @@ function sender(
   extra: { user?: string; password?: string; requireTls?: boolean } = {},
 ) {
   const { port } = server.server.address() as AddressInfo;
-  return new SmtpEmailSender({
+  return new SmtpEmailTransport({
     host: '127.0.0.1',
     port,
     secure: false,
     ...extra,
-    from: 'Church <noreply@church.test>',
-    appName: 'Church',
   });
 }
 
-const payload = {
-  kind: 'auth.password-reset',
-  to: 'real.person@example.com',
-  resetUrl: 'https://app.test/reset?token=abc',
-  linkLifetime: { minutes: 5 },
-} as const;
+function preparedEmail(): DeliverableEmail {
+  return {
+    request: {
+      from: '"Church" <noreply@church.test>',
+      to: 'real.person@example.com',
+      subject: 'Reset your password',
+      html: '<p>https://app.test/reset?token=abc</p>',
+      text: 'https://app.test/reset?token=abc',
+    },
+  };
+}
 
-describe('SmtpEmailSender', () => {
+describe('SmtpEmailTransport', () => {
   it('delivers the prepared email to its original recipient with html and text', async () => {
     const smtp = sender();
-    const email = smtp.prepare({ payload, locale: 'en' });
+    const email = preparedEmail();
     await smtp.deliver({ email });
 
     expect(received).toHaveLength(1);
@@ -98,7 +102,7 @@ describe('SmtpEmailSender', () => {
 
   it('sends to every recipient of a multi-recipient request', async () => {
     const smtp = sender();
-    const prepared = smtp.prepare({ payload, locale: 'en' });
+    const prepared = preparedEmail();
     await smtp.deliver({
       email: {
         ...prepared,
@@ -113,7 +117,7 @@ describe('SmtpEmailSender', () => {
 
   it('marks a permanent rejection non-retryable and a temporary one retryable', async () => {
     const smtp = sender();
-    const email = smtp.prepare({ payload, locale: 'en' });
+    const email = preparedEmail();
 
     rejectWith = 550;
     await expect(smtp.deliver({ email })).rejects.toMatchObject({
@@ -131,7 +135,7 @@ describe('SmtpEmailSender', () => {
     [451, true],
   ])('fails a send where only some recipients were accepted (%i, retryable %s)', async (code, retryable) => {
     const smtp = sender();
-    const prepared = smtp.prepare({ payload, locale: 'en' });
+    const prepared = preparedEmail();
     rejectWith = code;
     rejectAddress = 'bad@example.com';
     const error = await smtp
@@ -152,14 +156,12 @@ describe('SmtpEmailSender', () => {
   });
 
   it('marks an unreachable server retryable', async () => {
-    const down = new SmtpEmailSender({
+    const down = new SmtpEmailTransport({
       host: '127.0.0.1',
       port: 9,
       secure: false,
-      from: 'Church <noreply@church.test>',
-      appName: 'Church',
     });
-    const email = down.prepare({ payload, locale: 'en' });
+    const email = preparedEmail();
     await expect(down.deliver({ email })).rejects.toMatchObject({
       retryable: true,
     });
@@ -168,7 +170,7 @@ describe('SmtpEmailSender', () => {
   it('authenticates with the configured credentials', async () => {
     authRequired = true;
     const smtp = sender({ user: 'mailer', password: 'secret' });
-    await smtp.deliver({ email: smtp.prepare({ payload, locale: 'en' }) });
+    await smtp.deliver({ email: preparedEmail() });
     expect(received).toHaveLength(1);
   });
 
@@ -176,7 +178,7 @@ describe('SmtpEmailSender', () => {
     authRequired = true;
     const smtp = sender({ user: 'mailer', password: 'wrong' });
     await expect(
-      smtp.deliver({ email: smtp.prepare({ payload, locale: 'en' }) }),
+      smtp.deliver({ email: preparedEmail() }),
     ).rejects.toMatchObject({ code: 'EMAIL_SEND_FAILED', retryable: false });
     expect(received).toHaveLength(0);
   });
@@ -184,7 +186,7 @@ describe('SmtpEmailSender', () => {
   it('refuses to send in plaintext when TLS is required', async () => {
     const smtp = sender({ requireTls: true });
     await expect(
-      smtp.deliver({ email: smtp.prepare({ payload, locale: 'en' }) }),
+      smtp.deliver({ email: preparedEmail() }),
     ).rejects.toMatchObject({ code: 'EMAIL_SEND_FAILED' });
     expect(received).toHaveLength(0);
   });

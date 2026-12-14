@@ -508,21 +508,8 @@
       "@church/db#event",
       "@church/db#eventTimeBlock"
     ],
-    "apps/server/src/infrastructure/services/capture-email-sender.ts": [
-      "apps/server/src/domain/contracts/infrastructure/email-templates.ts",
-      "apps/server/src/domain/contracts/infrastructure/verification-code-inspector.ts",
-      "apps/server/src/infrastructure/services/email-templates.ts"
-    ],
     "apps/server/src/infrastructure/services/email-templates.ts": [
       "apps/server/src/infrastructure/services/email-shift-line.ts"
-    ],
-    "apps/server/src/infrastructure/services/resend-email-sender.ts": [
-      "apps/server/src/domain/contracts/infrastructure/email-templates.ts",
-      "apps/server/src/infrastructure/services/email-templates.ts"
-    ],
-    "apps/server/src/infrastructure/services/smtp-email-sender.ts": [
-      "apps/server/src/domain/contracts/infrastructure/email-templates.ts",
-      "apps/server/src/infrastructure/services/email-templates.ts"
     ],
     "apps/web/src/features/home/components/leadership-section.tsx": [
       "apps/web/src/features/scheduling/components/prepare/schedule-rows.tsx"

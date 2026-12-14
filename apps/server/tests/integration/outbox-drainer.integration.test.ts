@@ -17,6 +17,7 @@ import {
   volunteer as volunteerTable,
 } from '@church/db';
 import { m } from '@church/i18n/messages';
+import { DeliveryModeEmailTransport, EmailSendError } from '@lunalabs/email';
 import {
   addMilliseconds,
   fromDate,
@@ -43,15 +44,14 @@ import {
 import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
 import type { UndoWindow } from '@/domain/contracts/application/undo-window';
 import type {
-  DeliverEmailInput,
   EmailSender,
+  PreparedEmailDelivery,
 } from '@/domain/contracts/infrastructure/email-sender';
 import type {
   CreateNotificationInput,
   NotificationRepository,
 } from '@/domain/contracts/infrastructure/notification.repository';
 import type { RedemptionIdentityGateway } from '@/domain/contracts/infrastructure/redemption-identity-gateway';
-import { EmailSendError } from '@/domain/errors/email-send-error';
 import { UndoWindowClosedError } from '@/domain/errors/undo-window-closed';
 import {
   DrizzleNotificationRepository,
@@ -59,8 +59,9 @@ import {
   DrizzleSecurityLogRepository,
 } from '@/infrastructure/repositories';
 import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
-import { DeliveryModeEmailSender } from '@/infrastructure/services/delivery-mode-email-sender';
 import { OtelTracing } from '@/infrastructure/services/otel-tracing';
+import { PreparingEmailSender } from '@/infrastructure/services/preparing-email-sender';
+import { TemplateEmailPreparer } from '@/infrastructure/services/template-email-preparer';
 import { provisionChurch } from '@/scripts/provision-church';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
@@ -275,7 +276,7 @@ class FlakyEmailSender extends CaptureEmailSender {
     this.failures.push(failure);
   }
 
-  override async deliver(input: DeliverEmailInput) {
+  override async deliver(input: PreparedEmailDelivery) {
     this.attemptedKeys.push(input.idempotencyKey);
     const failure = this.failures.shift();
     if (failure?.mode === 'after-provider') await super.deliver(input);
@@ -664,18 +665,24 @@ describe('DbOutboxDrainer — development/staging email delivery mode (ticket #8
   interface Destinations {
     mailpit: FlakyEmailSender;
     resend: FlakyEmailSender;
-    emailSender: DeliveryModeEmailSender;
+    emailSender: PreparingEmailSender;
   }
 
   /** A freshly built sender, as after a restart. */
   function destinations(): Destinations {
     const mailpit = new FlakyEmailSender({ appName: 'Church' });
     const resend = new FlakyEmailSender({ appName: 'Church' });
-    const emailSender = new DeliveryModeEmailSender({
-      mailpit,
-      resend,
-      runtimeConfiguration: new DrizzleRuntimeConfigurationRepository({
-        db: testDb,
+    const emailSender = new PreparingEmailSender({
+      preparer: new TemplateEmailPreparer({
+        from: 'Church <hi@church.test>',
+        appName: 'Church',
+      }),
+      transport: new DeliveryModeEmailTransport({
+        mailpit,
+        resend,
+        runtimeConfiguration: new DrizzleRuntimeConfigurationRepository({
+          db: testDb,
+        }),
       }),
     });
     return { mailpit, resend, emailSender };

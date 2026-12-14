@@ -1,20 +1,17 @@
+import { CaptureEmailTransport, type SendEmailResult } from '@lunalabs/email';
 import type {
   CaptureEmailSenderOptions,
-  DeliverEmailInput,
   EmailPayload,
-  EmailSender,
   PreparedEmail,
-  PrepareEmailInput,
-  SendEmailInput,
-  SendEmailResult,
+  PreparedEmailDelivery,
 } from '../../domain/contracts/infrastructure/email-sender';
-import type { PlatformBranding } from '../../domain/contracts/infrastructure/email-templates';
 import type {
   LastInvitationLinkForInput,
   LastVerificationCodeForInput,
   VerificationCodeInspector,
 } from '../../domain/contracts/infrastructure/verification-code-inspector';
-import { prepareEmail } from './email-templates';
+import { PreparingEmailSender } from './preparing-email-sender';
+import { TemplateEmailPreparer } from './template-email-preparer';
 
 const CAPTURE_FROM = 'Church <capture@church.test>';
 
@@ -25,46 +22,38 @@ const CAPTURE_FROM = 'Church <capture@church.test>';
  * nothing new, so a replay is observable as one captured email.
  */
 export class CaptureEmailSender
-  implements EmailSender, VerificationCodeInspector
+  extends PreparingEmailSender
+  implements VerificationCodeInspector
 {
   readonly sent: EmailPayload[] = [];
-  readonly delivered: PreparedEmail[] = [];
-  private readonly seenKeys = new Set<string>();
-
-  private readonly appName: string;
-  private readonly platform: PlatformBranding | undefined;
+  private readonly capture: CaptureEmailTransport<PreparedEmail>;
 
   constructor({ appName, platform }: CaptureEmailSenderOptions) {
-    this.appName = appName;
-    this.platform = platform;
-  }
-
-  prepare({ payload, locale }: PrepareEmailInput): PreparedEmail {
-    return prepareEmail({
-      payload,
-      locale,
-      from: CAPTURE_FROM,
-      appName: this.appName,
-      platform: this.platform,
+    const capture = new CaptureEmailTransport<PreparedEmail>();
+    super({
+      preparer: new TemplateEmailPreparer({
+        from: CAPTURE_FROM,
+        appName,
+        platform,
+      }),
+      transport: capture,
     });
+    this.capture = capture;
   }
 
-  async send({ payload, locale }: SendEmailInput): Promise<SendEmailResult> {
-    const email = this.prepare({ payload, locale });
-    return this.deliver({ email });
+  get delivered(): PreparedEmail[] {
+    return this.capture.delivered;
   }
 
-  async deliver({
-    email,
-    idempotencyKey,
-  }: DeliverEmailInput): Promise<SendEmailResult> {
-    if (idempotencyKey !== undefined) {
-      if (this.seenKeys.has(idempotencyKey)) return {};
-      this.seenKeys.add(idempotencyKey);
+  override async deliver(
+    input: PreparedEmailDelivery,
+  ): Promise<SendEmailResult> {
+    const recorded = this.capture.delivered.length;
+    const result = await super.deliver(input);
+    if (this.capture.delivered.length > recorded) {
+      this.sent.push(input.email.payload);
     }
-    this.sent.push(email.payload);
-    this.delivered.push(email);
-    return {};
+    return result;
   }
 
   /** Most recent verification code sent to `to`, if any — the one non-prod

@@ -1,12 +1,17 @@
+import type {
+  DeliverableEmail,
+  DeliverEmailInput,
+  EmailRequest,
+  EmailTransport,
+  SendEmailResult,
+} from '@lunalabs/email';
 import type { CalendarDay, Instant } from '@lunalabs/time';
 import type { MinistryAccessLevel } from '../../entities/ministry-membership';
-import type { EmailSendError } from '../../errors/email-send-error';
 import type {
   NotificationDataOf,
   TransferDigestDeliveryFacts,
 } from '../../notification-kinds';
 import type { PlatformBranding } from '@/domain/contracts/infrastructure/email-templates';
-import type { RuntimeConfigurationRepository } from '@/domain/contracts/infrastructure/runtime-configuration.repository';
 
 /**
  * Typed per-kind email payloads for invitation delivery (issue #56) and
@@ -429,69 +434,22 @@ export type EmailPayload =
 
 export type EmailLocale = 'en' | 'pt-BR';
 
-/** The exact provider request: what a retry must resend byte for byte.
- * Every request carries its plain-text alternative. */
-export interface EmailRequest {
-  from: string;
-  to: string | string[];
-  subject: string;
-  html: string;
-  text: string;
-}
-
 /**
  * A rendered email, fixed once before its first external attempt. Every field
  * is JSON-safe so the outbox can persist it and replay it unchanged — retries
  * never re-render from mutable facts (names, locale, sender, recipient).
  * `payload` is the facts it was rendered from, kept for capture assertions.
  */
-export interface PreparedEmail {
+export interface PreparedEmail extends DeliverableEmail {
   payload: EmailPayload;
   locale: EmailLocale;
   request: EmailRequest;
-}
-
-export interface SendEmailResult {
-  /** Absent for the capture adapter — nothing was actually dispatched. */
-  providerMessageId?: string;
 }
 
 export interface PrepareEmailInput {
   payload: EmailPayload;
   /** The recipient's language. */
   locale?: EmailLocale;
-}
-
-/** Where a development/staging email can go: the private Mailpit capture
- * or the real Resend provider. */
-export type EmailDestination = 'mailpit' | 'resend';
-
-export interface ConfirmEmailDestinationInput {
-  destination: EmailDestination;
-}
-
-/**
- * An outbox email's routing state. Only the development/staging mode-routing
- * sender reads it; every other sender ignores it.
- */
-export interface EmailRouting {
-  /** The operator's raw `email_delivery_mode`, frozen when the email was
-   * created: untrusted, and absent on older rows. */
-  frozenMode: unknown;
-  /** Destinations that already confirmed this email: never sent again. */
-  confirmed: EmailDestination[];
-  /** Persists one destination's confirmation before the next is attempted. */
-  confirm(input: ConfirmEmailDestinationInput): Promise<void>;
-}
-
-export interface DeliverEmailInput {
-  email: PreparedEmail;
-  /**
-   * Stable per delivery (derived from the outbox row), so a replay inside the
-   * provider's retention window is deduplicated rather than sent twice.
-   */
-  idempotencyKey?: string;
-  routing?: EmailRouting;
 }
 
 export interface SendEmailInput {
@@ -505,66 +463,37 @@ export interface EmailPreparer {
   prepare(input: PrepareEmailInput): PreparedEmail;
 }
 
-/** Delivers an already-prepared email; never renders. */
-export interface EmailTransport {
-  deliver(input: DeliverEmailInput): Promise<SendEmailResult>;
-}
-
 /**
  * Both halves behind one adapter. `send` prepares and delivers in one step for
  * direct Transactional callers that have no outbox row to key on.
  */
-export interface EmailSender extends EmailPreparer, EmailTransport {
+export interface EmailSender
+  extends EmailPreparer,
+    EmailTransport<PreparedEmail> {
   send(input: SendEmailInput): Promise<SendEmailResult>;
 }
+
+/** Renders with the given sender address and the app's branding. */
+export interface TemplateEmailPreparerOptions {
+  from: string;
+  appName: string;
+  platform?: PlatformBranding;
+}
+
+export interface PreparingEmailSenderInput {
+  preparer: EmailPreparer;
+  transport: EmailTransport<PreparedEmail>;
+}
+
+/** What the outbox and the capture transport deliver. */
+export type PreparedEmailDelivery = DeliverEmailInput<PreparedEmail>;
 
 export interface CaptureEmailSenderOptions {
   appName: string;
   platform?: PlatformBranding;
 }
 
-export interface DeliveryModeEmailSenderInput {
-  mailpit: EmailSender;
-  resend: EmailSender;
-  runtimeConfiguration: RuntimeConfigurationRepository;
-}
-
-export interface DestinationsForInput {
-  frozenMode: unknown;
-}
-
-export interface DestinationFailure {
-  destination: EmailDestination;
-  error: EmailSendError;
-}
-
 export interface PasswordResetMailInput {
   user: { email: string };
   token: string;
-}
-
-export interface ResendEmailSenderOptions {
-  apiKey: string;
-  from: string;
-  appName: string;
-  platform?: PlatformBranding;
-}
-
-export interface IsRetryableInput {
-  name: string;
-  statusCode: number;
-}
-
-export interface SmtpEmailSenderOptions {
-  host: string;
-  port: number;
-  /** Implicit TLS (port 465); otherwise STARTTLS is used when offered. */
-  secure: boolean;
-  /** Fail instead of sending in plaintext when STARTTLS is not offered. */
-  requireTls?: boolean;
-  user?: string;
-  password?: string;
-  from: string;
-  appName: string;
-  platform?: PlatformBranding;
 }

@@ -1,5 +1,5 @@
+import type { EmailRouting } from '@lunalabs/email';
 import type { EmailRoutingForInput } from '../domain/contracts/application/email-routing';
-import type { EmailRouting } from '../domain/contracts/infrastructure/email-sender';
 
 /** An outbox row's frozen mode and confirmations; each new confirmation
  * commits on its own, so a later failure cannot lose it. */

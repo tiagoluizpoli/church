@@ -1,3 +1,4 @@
+import { EmailSendError } from '@lunalabs/email';
 import { millisecondsBetween, now } from '@lunalabs/time';
 import type { ChurchRecipient } from '../domain/contracts/application/church-notifications';
 import type {
@@ -19,7 +20,6 @@ import type {
   OutboxRepository,
 } from '../domain/contracts/infrastructure/outbox.repository';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
-import { EmailSendError } from '../domain/errors/email-send-error';
 import { emailRoutingFor } from './email-routing';
 
 /**

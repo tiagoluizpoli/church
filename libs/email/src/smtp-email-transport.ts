@@ -3,19 +3,16 @@ import {
   type SentMessageInfo,
   type Transporter,
 } from 'nodemailer';
+import { EmailSendError } from './email-send-error';
 import type {
   DeliverEmailInput,
-  EmailSender,
-  PreparedEmail,
-  PrepareEmailInput,
-  SendEmailInput,
+  EmailTransport,
   SendEmailResult,
-  SmtpEmailSenderOptions,
-} from '../../domain/contracts/infrastructure/email-sender';
-import type { PlatformBranding } from '../../domain/contracts/infrastructure/email-templates';
-import { EmailSendError } from '../../domain/errors/email-send-error';
-import { prepareEmail } from './email-templates';
-import type { SmtpDelivery } from './smtp-email-sender.types';
+} from './email-transport';
+import type {
+  SmtpDelivery,
+  SmtpEmailTransportOptions,
+} from './smtp-email-transport.types';
 
 const CONNECTION_TIMEOUT_MS = 5000;
 const GREETING_TIMEOUT_MS = 5000;
@@ -45,11 +42,8 @@ function responseCodeOf(failure: unknown): number | undefined {
  * idempotency, so `idempotencyKey` is ignored and an uncertain send that is
  * retried can arrive twice.
  */
-export class SmtpEmailSender implements EmailSender {
+export class SmtpEmailTransport implements EmailTransport {
   private readonly transport: Transporter;
-  private readonly from: string;
-  private readonly appName: string;
-  private readonly platform: PlatformBranding | undefined;
 
   constructor({
     host,
@@ -58,10 +52,7 @@ export class SmtpEmailSender implements EmailSender {
     requireTls,
     user,
     password,
-    from,
-    appName,
-    platform,
-  }: SmtpEmailSenderOptions) {
+  }: SmtpEmailTransportOptions) {
     this.transport = createTransport({
       host,
       port,
@@ -72,24 +63,6 @@ export class SmtpEmailSender implements EmailSender {
       greetingTimeout: GREETING_TIMEOUT_MS,
       socketTimeout: SOCKET_TIMEOUT_MS,
     });
-    this.from = from;
-    this.appName = appName;
-    this.platform = platform;
-  }
-
-  prepare({ payload, locale }: PrepareEmailInput): PreparedEmail {
-    return prepareEmail({
-      payload,
-      locale,
-      from: this.from,
-      appName: this.appName,
-      platform: this.platform,
-    });
-  }
-
-  async send({ payload, locale }: SendEmailInput): Promise<SendEmailResult> {
-    const email = this.prepare({ payload, locale });
-    return this.deliver({ email });
   }
 
   async deliver({ email }: DeliverEmailInput): Promise<SendEmailResult> {

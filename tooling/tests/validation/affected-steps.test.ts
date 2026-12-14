@@ -337,6 +337,68 @@ describe('buildValidationSteps', () => {
     ]);
   });
 
+  it('wraps a libs/ integration suite from the root: purpose, managed runner, root env', () => {
+    const { integrationLane } = buildValidationSteps({
+      onlyE2e: false,
+      plan: makePlan({
+        testLayers: ['test:integration'],
+        testTargets: [
+          {
+            testLayer: 'test:integration',
+            testPath: 'tests/s3.integration.test.ts',
+            workspaceName: '@lunalabs/file-storage',
+          },
+        ],
+        workspaceNames: ['@church/server', '@lunalabs/file-storage'],
+      }),
+      skipE2e: false,
+    });
+
+    expect(integrationLane).toEqual([
+      {
+        args: [
+          'turbo',
+          'test:integration',
+          '--concurrency=3',
+          '--filter',
+          '@church/server',
+          '--only',
+          '--',
+        ],
+        command: 'bunx',
+        label: 'test:integration',
+      },
+      {
+        args: [
+          'CHURCH_EXEC_PURPOSE=integration',
+          'bun',
+          'tooling/diagnostics/run-managed.ts',
+          'test:integration',
+          '--step',
+          '@lunalabs/file-storage',
+          '--',
+          'bunx',
+          'varlock',
+          'run',
+          '--path',
+          '.',
+          '--',
+          'bunx',
+          'turbo',
+          'test:integration',
+          '--concurrency=3',
+          '--filter',
+          '@lunalabs/file-storage',
+          '--only',
+          '--',
+          'tests/s3.integration.test.ts',
+        ],
+        command: 'env',
+        label: 'test:integration',
+      },
+    ]);
+  });
+
   it('plans the full E2E suite', () => {
     const steps = buildValidationSteps({
       onlyE2e: false,

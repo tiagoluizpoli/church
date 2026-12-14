@@ -108,17 +108,8 @@ function unitStepsOf(steps: { unitLane: LaneStep[] }): LaneStep[] {
 
 function relatedStep(workspaceName: string, paths: string[]): LaneStep {
   return {
-    args: [
-      'turbo',
-      'test:unit:related',
-      '--concurrency=2',
-      '--filter',
-      workspaceName,
-      '--only',
-      '--',
-      ...paths,
-    ],
-    command: 'bunx',
+    args: ['tooling/validation/vitest-related.ts', workspaceName, ...paths],
+    command: 'bun',
     label: 'test:unit',
   };
 }

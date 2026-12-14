@@ -21,6 +21,41 @@ export function getWorkspaceScopeFailures({
   });
 }
 
+export interface LibFile {
+  path: string;
+  content: string;
+}
+
+/** ADR-0028: a libs/ package is copyable unchanged, so its scripts, configs
+ * and env schema never reach into the repository around it. */
+export function getLibOutsideReferenceFailures({
+  files,
+}: {
+  files: LibFile[];
+}): string[] {
+  return files
+    .filter(({ content }) => content.includes('../../'))
+    .map(
+      ({ path }) =>
+        `${path}: references '../../'; a libs/ package must stand alone (ADR-0028)`,
+    );
+}
+
+/** The files at the root of each libs/ package (package.json, configs, .env.schema). */
+function readLibFiles(): LibFile[] {
+  if (!existsSync('libs')) return [];
+  return readdirSync('libs', { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .flatMap((entry) =>
+      readdirSync(join('libs', entry.name), { withFileTypes: true })
+        .filter((file) => file.isFile())
+        .map((file) => {
+          const path = join('libs', entry.name, file.name);
+          return { path, content: readFileSync(path, 'utf-8') };
+        }),
+    );
+}
+
 function readWorkspaces(): Workspace[] {
   const workspaces: Workspace[] = [];
   for (const dir of ['apps', 'packages', 'libs']) {
@@ -40,7 +75,7 @@ function readWorkspaces(): Workspace[] {
 if (import.meta.main) {
   const failures = getWorkspaceScopeFailures({
     workspaces: readWorkspaces(),
-  });
+  }).concat(getLibOutsideReferenceFailures({ files: readLibFiles() }));
 
   if (failures.length > 0) {
     console.error(failures.join('\n'));

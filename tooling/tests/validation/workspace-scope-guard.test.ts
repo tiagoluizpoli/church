@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'bun:test';
-import { getWorkspaceScopeFailures } from '../../validation/workspace-scope-guard';
+import {
+  getLibOutsideReferenceFailures,
+  getWorkspaceScopeFailures,
+} from '../../validation/workspace-scope-guard';
 
 describe('workspace scope guard', () => {
   it('passes when all workspaces are @church/ scoped', () => {
@@ -94,6 +97,43 @@ describe('workspace scope guard', () => {
       }),
     ).toEqual([
       "packages/db/package.json: workspace name '@lunalabs/db' must start with '@church/'",
+    ]);
+  });
+});
+
+describe('libs self-contained guard', () => {
+  it('passes lib files that stay inside their package', () => {
+    expect(
+      getLibOutsideReferenceFailures({
+        files: [
+          {
+            path: 'libs/time/package.json',
+            content: '{"scripts":{"test:unit":"vitest run"}}',
+          },
+          { path: 'libs/time/tsconfig.json', content: '{"include":["./src"]}' },
+        ],
+      }),
+    ).toEqual([]);
+  });
+
+  it('fails a lib script, config or env schema that reaches ../../', () => {
+    expect(
+      getLibOutsideReferenceFailures({
+        files: [
+          {
+            path: 'libs/email/package.json',
+            content:
+              '{"scripts":{"test:unit:related":"bun ../../tooling/validation/vitest-related.ts"}}',
+          },
+          {
+            path: 'libs/file-storage/.env.schema',
+            content: '# @import(../../)',
+          },
+        ],
+      }),
+    ).toEqual([
+      "libs/email/package.json: references '../../'; a libs/ package must stand alone (ADR-0028)",
+      "libs/file-storage/.env.schema: references '../../'; a libs/ package must stand alone (ADR-0028)",
     ]);
   });
 });

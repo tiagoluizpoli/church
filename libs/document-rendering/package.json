@@ -10,7 +10,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test:integration": "CHURCH_EXEC_PURPOSE=integration bun ../../tooling/diagnostics/run-managed.ts test:integration --step @lunalabs/document-rendering -- bun vitest run",
+    "test:integration": "bun vitest run",
     "test": "bun run test:integration"
   },
   "dependencies": {

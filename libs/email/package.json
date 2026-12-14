@@ -11,7 +11,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test:unit": "vitest run",
-    "test:unit:related": "bun ../../tooling/validation/vitest-related.ts",
+    "test:unit:related": "vitest related --run",
     "test": "bun run test:unit"
   },
   "dependencies": {

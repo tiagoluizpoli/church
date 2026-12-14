@@ -40,16 +40,15 @@ describe('validate:affected unit narrowing', () => {
       tier: 'affected',
     });
 
-    expect(unitSteps(steps)[0]?.args).toEqual([
-      'turbo',
-      'test:unit:related',
-      '--concurrency=2',
-      '--filter',
-      '@church/server',
-      '--only',
-      '--',
-      'src/domain/services/shift-splitter.ts',
-    ]);
+    expect(unitSteps(steps)[0]).toEqual({
+      args: [
+        'tooling/validation/vitest-related.ts',
+        '@church/server',
+        'src/domain/services/shift-splitter.ts',
+      ],
+      command: 'bun',
+      label: 'test:unit',
+    });
   });
 
   it.each([

@@ -11,8 +11,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test:unit": "vitest run --project unit",
-    "test:unit:related": "bun ../../tooling/validation/vitest-related.ts --project unit",
-    "test:integration": "CHURCH_EXEC_PURPOSE=integration bun ../../tooling/diagnostics/run-managed.ts test:integration --step @lunalabs/file-storage -- varlock run --path . -- bun vitest run --project integration",
+    "test:unit:related": "vitest related --run --project unit",
+    "test:integration": "varlock run --path . -- bun vitest run --project integration",
     "test": "bun run test:unit && bun run test:integration"
   },
   "dependencies": {

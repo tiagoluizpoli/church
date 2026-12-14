@@ -340,15 +340,6 @@
     "apps/server/src/infrastructure/services/email-templates.ts": [
       "apps/server/src/infrastructure/services/email-shift-line.ts"
     ],
-    "apps/web/src/features/home/components/leadership-section.tsx": [
-      "apps/web/src/features/scheduling/components/prepare/schedule-rows.tsx"
-    ],
-    "apps/web/src/features/home/components/my-serving-section.tsx": [
-      "apps/web/src/features/volunteers/lib/my-schedule-cache.ts"
-    ],
-    "apps/web/src/features/home/components/next-shift-team.tsx": [
-      "apps/web/src/features/volunteers/lib/assignment-detail-read.ts"
-    ],
     "apps/web/src/features/home/components/priority-line.tsx": [
       "apps/web/src/features/people/people-queries.ts"
     ],
@@ -363,9 +354,6 @@
       "apps/web/src/features/notifications/lib/notification-cache.ts",
       "apps/web/src/features/notifications/lib/notification-unread-label.ts",
       "apps/web/src/features/people/people-queries.ts"
-    ],
-    "apps/web/src/features/home/hooks/use-shift-link.ts": [
-      "apps/web/src/features/volunteers/lib/assignment-detail-read.ts"
     ],
     "apps/web/src/features/invitations/components/invitation-frame.tsx": [
       "apps/web/src/components/app-shell.tsx",

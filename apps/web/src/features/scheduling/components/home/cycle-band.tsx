@@ -15,7 +15,7 @@ import type {
   CycleTimelineProps,
   SpanInput,
 } from './cycle-band.types';
-import { useHomeSchedules } from '@/features/home/components/leadership-section';
+import { useHomeSchedules } from '@/features/scheduling/components/home/leadership-section';
 import { cn } from '@/lib/utils';
 import { AnimatedNumber } from '@/shared/components/animated-number';
 import { HomeWidget } from '@/shared/components/home-widget';

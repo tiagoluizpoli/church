@@ -13,7 +13,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { CalendarClock } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
-import type { PriorityCheckCardProps } from '@/features/home/components/priority-line.types';
+import type { PriorityCheckCardProps } from '@/features/scheduling/utils/home-priority.types';
 import { cn } from '@/lib/utils';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { pluralMessage } from '@/shared/utils/plural';

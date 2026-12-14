@@ -464,7 +464,7 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   {
     // Home renders Leadership for a leader or admin; both specs load `/` so.
     sourcePathPrefix:
-      'apps/web/src/features/home/components/leadership-section.tsx',
+      'apps/web/src/features/scheduling/components/home/leadership-section.tsx',
     specPaths: [
       'tests/scheduling/event-templates.spec.ts',
       ...CYCLE_HANDOFF_SPEC_PATHS,

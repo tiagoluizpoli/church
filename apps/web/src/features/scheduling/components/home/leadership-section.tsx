@@ -10,25 +10,18 @@ import {
   Send,
   UsersRound,
 } from 'lucide-react';
-import type { KindLook } from '@/features/home/components/my-serving-section.types';
-import {
-  PrioritySpotlight,
-  spotlightOf,
-} from '@/features/home/components/priority-line';
-import { usePriority } from '@/features/home/hooks/use-priority';
-import { priorityRole } from '@/features/home/lib/priority';
+import type {
+  LeadershipSectionProps,
+  SchedulingFocusProps,
+} from './leadership-section.types';
+import type { KindLook } from '@/features/scheduling/components/home/my-serving-section.types';
 import { ScheduleStatus } from '@/features/scheduling/components/prepare/schedule-rows';
 import type { ListSchedules200SchedulesItem } from '@/infrastructure/api/churchAPI.schemas';
 import { cn } from '@/lib/utils';
-import type { HomeSectionProps } from '@/shared/components/home-section-props.types';
 import { HomeWidget } from '@/shared/components/home-widget';
-import type { WidgetProps } from '@/shared/components/home-widget-registry.types';
 import { homeSectionQueryKey } from '@/shared/utils/home-query-keys';
 import { adminApi } from '@/utils/api-instances';
 
-interface LeadershipSectionProps extends HomeSectionProps {
-  scope: string;
-}
 const LEADERSHIP_PAGE_SIZE = 5;
 
 /** Each stage's icon and chip colour, so the list reads by colour before words. */
@@ -142,21 +135,16 @@ export function LeadershipSection(props: LeadershipSectionProps) {
  * biggest gap or its unanswered requests) beside the schedules that need
  * them; the list takes the row alone when the Priority is about something else.
  */
-export function SchedulingFocus({ capacities, ...props }: WidgetProps) {
-  const priority = usePriority({ ...props, capacities });
-  const lead =
-    priority && priorityRole(priority) === 'scheduling'
-      ? spotlightOf({ priority })
-      : null;
+export function SchedulingFocus({ priority, ...props }: SchedulingFocusProps) {
   // The list keeps one place in the tree, so it is not remounted when the Priority arrives.
   return (
     <div className="grid gap-4 lg:grid-cols-12">
-      {lead ? (
-        <div className="min-w-0 lg:col-span-5">
-          <PrioritySpotlight priority={lead} />
-        </div>
+      {priority ? (
+        <div className="min-w-0 lg:col-span-5">{priority}</div>
       ) : null}
-      <div className={cn('min-w-0', lead ? 'lg:col-span-7' : 'lg:col-span-12')}>
+      <div
+        className={cn('min-w-0', priority ? 'lg:col-span-7' : 'lg:col-span-12')}
+      >
         <LeadershipSection {...props} />
       </div>
     </div>

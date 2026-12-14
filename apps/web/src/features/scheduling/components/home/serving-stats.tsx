@@ -25,7 +25,7 @@ import type {
   MonthDaysInput,
   ServingMonth,
   ServingStatsProps,
-} from '@/features/home/components/my-serving-section.types';
+} from '@/features/scheduling/components/home/my-serving-section.types';
 import { cn } from '@/lib/utils';
 import { HomeWidget } from '@/shared/components/home-widget';
 import { dayOf, formatTimeOf } from '@/shared/utils/church-time';

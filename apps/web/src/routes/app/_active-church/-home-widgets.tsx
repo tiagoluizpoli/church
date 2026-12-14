@@ -1,35 +1,63 @@
 import { ChurchSection } from '@/features/home/components/church-section';
-import { CycleBand } from '@/features/home/components/cycle-band';
-import {
-  CoverageWidget,
-  TrendWidget,
-} from '@/features/home/components/home-insights';
-import { SchedulingFocus } from '@/features/home/components/leadership-section';
-import { ServingActionsWidget } from '@/features/home/components/my-serving-section';
 import { PriorityLine } from '@/features/home/components/priority-line';
+import { RecentUpdatesWidget } from '@/features/home/components/recent-updates';
 import {
   AdminSummary,
   NotificationSummary,
 } from '@/features/home/components/summary-widgets';
+import { useChurchPriority } from '@/features/home/hooks/use-church-priority';
+import { useSectionPriority } from '@/features/home/hooks/use-priority';
+import { CycleBand } from '@/features/scheduling/components/home/cycle-band';
+import {
+  CoverageWidget,
+  TrendWidget,
+} from '@/features/scheduling/components/home/home-insights';
+import { SchedulingFocus } from '@/features/scheduling/components/home/leadership-section';
+import { ServingActionsWidget } from '@/features/scheduling/components/home/my-serving-section';
+import {
+  useLeadershipPriority,
+  useServingPriority,
+} from '@/features/scheduling/hooks/use-home-priority';
+import type { PrioritySource } from '@/shared/components/home-priority.types';
 import type {
   WidgetDefinition,
-  WidgetSpan,
+  WidgetProps,
 } from '@/shared/components/home-widget-registry.types';
 
-export const widgetSpanClass: Record<WidgetSpan, string> = {
-  1: 'md:col-span-1',
-  2: 'md:col-span-2',
-  3: 'md:col-span-3',
-  4: 'md:col-span-4',
-  5: 'md:col-span-5',
-  6: 'md:col-span-6',
-  7: 'md:col-span-7',
-  8: 'md:col-span-8',
-  9: 'md:col-span-9',
-  10: 'md:col-span-10',
-  11: 'md:col-span-11',
-  12: 'md:col-span-12',
-};
+/** Every Module's priority candidate sources; Core's priority line shows the lowest rank. */
+export const homePrioritySources: PrioritySource[] = [
+  useServingPriority,
+  useChurchPriority,
+  useLeadershipPriority,
+];
+
+/** Scheduling's serving block, with Core's "O que mudou" and the caller's own request when it is Home's priority. */
+function ServingActions({ capacities, scope, ...props }: WidgetProps) {
+  const priority = useSectionPriority({
+    ...props,
+    capacities,
+    sources: homePrioritySources,
+    section: 'serving',
+  });
+  return (
+    <ServingActionsWidget
+      {...props}
+      priority={priority}
+      updates={<RecentUpdatesWidget {...props} />}
+    />
+  );
+}
+
+/** Scheduling's leadership block, with Core's priority line when the priority is the leader's. */
+function Leadership({ capacities, ...props }: WidgetProps) {
+  const priority = useSectionPriority({
+    ...props,
+    capacities,
+    sources: homePrioritySources,
+    section: 'scheduling',
+  });
+  return <SchedulingFocus {...props} priority={priority?.display} />;
+}
 
 /** To add a widget: write a component on `HomeWidget` that queries via `homeSectionQueryKey`, then add one entry here (rendered in order, grouped by `role`). */
 export const homeWidgets: WidgetDefinition[] = [
@@ -48,7 +76,7 @@ export const homeWidgets: WidgetDefinition[] = [
     capacity: (caps) => caps.serving,
     span: 12,
     role: 'serving',
-    Component: ServingActionsWidget,
+    Component: ServingActions,
     cacheSection: 'serving',
   },
   // What needs the leader comes before the statistics, on every screen size.
@@ -57,7 +85,7 @@ export const homeWidgets: WidgetDefinition[] = [
     capacity: (caps) => caps.leadership,
     span: 12,
     role: 'scheduling',
-    Component: SchedulingFocus,
+    Component: Leadership,
     cacheSection: 'leadership',
   },
   {
@@ -91,7 +119,9 @@ export const homeWidgets: WidgetDefinition[] = [
     capacity: (caps) => caps.church,
     span: 12,
     role: 'church',
-    Component: (props) => <PriorityLine {...props} section="church" />,
+    Component: (props) => (
+      <PriorityLine {...props} sources={homePrioritySources} section="church" />
+    ),
     cacheSection: 'church',
   },
   {

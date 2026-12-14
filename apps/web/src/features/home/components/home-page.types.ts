@@ -1,13 +1,24 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import type { PrioritySource } from '@/shared/components/home-priority.types';
 import type {
   HomeRole,
   WidgetDefinition,
 } from '@/shared/components/home-widget-registry.types';
+import type { HomeCapacities } from '@/shared/hooks/use-home-capacities.types';
 import type { HomeNotice } from '@/shared/utils/home-notice';
 
 export interface HomePageProps {
   notice: HomeNotice;
+  /** Every Module's widgets, in Home's order, as the route assembles them. */
+  widgets: WidgetDefinition[];
+  /** Every Module's priority candidate sources, for the page-top line. */
+  prioritySources: PrioritySource[];
+}
+
+export interface ClearUnheldSectionsInput {
+  capacities: HomeCapacities | null;
+  widgets: WidgetDefinition[];
 }
 
 export interface HomeBannersProps {

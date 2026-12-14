@@ -13,6 +13,7 @@ import { CalendarRange, Church, HandHeart } from 'lucide-react';
 import { useEffect } from 'react';
 import { toast } from 'sonner';
 import type {
+  ClearUnheldSectionsInput,
   HomeBannersProps,
   HomePageProps,
   HomeRoleSectionProps,
@@ -24,17 +25,16 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { WorkspacePage } from '@/components/workspace-page';
-import {
-  homeWidgets,
-  widgetSpanClass,
-} from '@/features/home/components/home-widget-registry';
 import { PriorityLine } from '@/features/home/components/priority-line';
 import { greeting } from '@/features/home/lib/greeting';
 import { authClient } from '@/lib/auth-client';
 import { cn } from '@/lib/utils';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { HomeError } from '@/shared/components/home-error';
-import type { HomeRole } from '@/shared/components/home-widget-registry.types';
+import type {
+  HomeRole,
+  WidgetSpan,
+} from '@/shared/components/home-widget-registry.types';
 import { useHomeCapacities } from '@/shared/hooks/use-home-capacities';
 import type { HomeCapacities } from '@/shared/hooks/use-home-capacities.types';
 import { useTimezone } from '@/shared/hooks/use-timezone';
@@ -97,6 +97,21 @@ function PlainWelcome({ churchId }: PlainWelcomeProps) {
   );
 }
 
+const widgetSpanClass: Record<WidgetSpan, string> = {
+  1: 'md:col-span-1',
+  2: 'md:col-span-2',
+  3: 'md:col-span-3',
+  4: 'md:col-span-4',
+  5: 'md:col-span-5',
+  6: 'md:col-span-6',
+  7: 'md:col-span-7',
+  8: 'md:col-span-8',
+  9: 'md:col-span-9',
+  10: 'md:col-span-10',
+  11: 'md:col-span-11',
+  12: 'md:col-span-12',
+};
+
 /** Home's own sections, order and names, so each block says whose work it is. */
 const ROLE_LOOK: Record<HomeRole, RoleLook> = {
   serving: {
@@ -145,18 +160,21 @@ function HomeRoleSection({
 }
 
 /** Drop cached privileged reads of every section whose capacity is not held. */
-function useClearUnheldSections(capacities: HomeCapacities | null) {
+function useClearUnheldSections({
+  capacities,
+  widgets,
+}: ClearUnheldSectionsInput) {
   const queryClient = useQueryClient();
   useEffect(() => {
     if (!capacities) return;
     const sections = new Set(
-      homeWidgets
+      widgets
         .map((widget) => widget.cacheSection)
         .filter((section): section is HomeSection => Boolean(section)),
     );
     for (const section of sections) {
       if (
-        !homeWidgets.some(
+        !widgets.some(
           (widget) =>
             widget.cacheSection === section && widget.capacity(capacities),
         )
@@ -166,7 +184,7 @@ function useClearUnheldSections(capacities: HomeCapacities | null) {
         });
       }
     }
-  }, [capacities, queryClient]);
+  }, [capacities, widgets, queryClient]);
 }
 
 /** Drop leadership reads cached under a broader (or any other) authority scope. */
@@ -183,21 +201,22 @@ function useClearStaleLeadershipScope(capacities: HomeCapacities | null) {
 }
 
 /**
- * Home (`/app`): the common entry. Widgets mount by additive capacity and are
+ * Home (`/app`): the common entry. The route hands every Module's widgets
+ * and priority sources (`widgets`, `prioritySources`). Widgets mount by additive capacity and are
  * grouped into the caller's roles (Servindo, Liderança, Igreja, Home's own
  * order and names), each section titled when the caller holds more than one,
  * so an admin who serves can tell their own shifts from the Church's work. The
  * Priority shows in the section it belongs to. A plain Church Member sees a
  * neutral welcome only after the capability read succeeded.
  */
-export function HomePage({ notice }: HomePageProps) {
+export function HomePage({ notice, widgets, prioritySources }: HomePageProps) {
   const scope = useCallerCapabilitiesScope();
   const { churchTimezone } = useTimezone();
   const { data: session } = authClient.useSession();
   const churchDay = today({ instant: now(), timeZone: churchTimezone });
   const state = useHomeCapacities();
   const capacities = state.status === 'ready' ? state.capacities : null;
-  useClearUnheldSections(capacities);
+  useClearUnheldSections({ capacities, widgets });
   useClearStaleLeadershipScope(capacities);
 
   useEffect(() => {
@@ -223,15 +242,11 @@ export function HomePage({ notice }: HomePageProps) {
     : null;
 
   const holdsSection = capacities
-    ? homeWidgets.some(
-        (widget) => !widget.universal && widget.capacity(capacities),
-      )
+    ? widgets.some((widget) => !widget.universal && widget.capacity(capacities))
     : false;
 
   const held = Object.groupBy(
-    capacities
-      ? homeWidgets.filter((widget) => widget.capacity(capacities))
-      : [],
+    capacities ? widgets.filter((widget) => widget.capacity(capacities)) : [],
     (widget) => widget.role,
   );
   const sections = ROLES.filter((role) => held[role]);
@@ -273,7 +288,11 @@ export function HomePage({ notice }: HomePageProps) {
           <div className="hidden grid-cols-1 gap-4 has-[>:not(:empty)]:grid md:grid-cols-12">
             <div className="empty:hidden md:col-span-12">
               {holdsSection ? (
-                <PriorityLine {...sectionProps} capacities={capacities} />
+                <PriorityLine
+                  {...sectionProps}
+                  capacities={capacities}
+                  sources={prioritySources}
+                />
               ) : (
                 <PlainWelcome churchId={sectionProps.churchId} />
               )}

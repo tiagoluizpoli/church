@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { useQuery } from '@tanstack/react-query';
-import type { NextShiftTeamProps } from '@/features/home/components/my-serving-section.types';
+import type { NextShiftTeamProps } from '@/features/scheduling/components/home/my-serving-section.types';
 import { fetchAssignmentDetail } from '@/features/volunteers/lib/assignment-detail-read';
 import { formatVolunteerInitials } from '@/utils/format-volunteer-initials';
 

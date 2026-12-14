@@ -2,7 +2,7 @@ import { m } from '@church/i18n/messages';
 import { parseInstant, setTestClock } from '@lunalabs/time';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { ShiftLiveStatus } from '@/features/home/components/shift-live-status';
+import { ShiftLiveStatus } from '@/features/scheduling/components/home/shift-live-status';
 
 // Sunday 11 October 2026, 10:30–12:00 in São Paulo.
 const SHIFT = {

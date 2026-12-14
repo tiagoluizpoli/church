@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { homeWidgets } from '@/features/home/components/home-widget-registry';
+import { homeWidgets } from '@/routes/app/_active-church/-home-widgets';
 import type { HomeCapacities } from '@/shared/hooks/use-home-capacities.types';
 
 function widgets(capacities: Partial<HomeCapacities>) {

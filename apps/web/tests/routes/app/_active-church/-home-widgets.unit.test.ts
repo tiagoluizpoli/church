@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { derivePriority, priorityRole } from '@/features/home/lib/priority';
+import { churchPriorities, lowestRank } from '@/features/home/lib/priority';
+import type { ChurchPrioritiesInput } from '@/features/home/lib/priority.types';
+import {
+  checkPriorities,
+  focusPriorities,
+} from '@/features/scheduling/utils/home-priority';
+import type {
+  CheckPrioritiesInput,
+  FocusPrioritiesInput,
+} from '@/features/scheduling/utils/home-priority.types';
 
 const churchDay = '2026-11-24';
 
@@ -26,7 +35,25 @@ const all = {
   withoutMinistry: 3,
 };
 
-describe('derivePriority', () => {
+type PriorityInput = CheckPrioritiesInput &
+  FocusPrioritiesInput &
+  ChurchPrioritiesInput;
+
+/** Home's one priority from every Module's candidates, as the route's sources hand them to Core. */
+function ranked(input: PriorityInput) {
+  return lowestRank({
+    candidates: [
+      ...checkPriorities(input),
+      ...churchPriorities(input),
+      ...focusPriorities(input),
+    ],
+  });
+}
+
+const derivePriority = (input: PriorityInput) =>
+  ranked(input)?.priority ?? { kind: 'calm' };
+
+describe('Home priority across Modules', () => {
   it('is calm when no held source needs anything', () => {
     expect(derivePriority({ churchDay })).toEqual({ kind: 'calm' });
   });
@@ -135,20 +162,18 @@ describe('derivePriority', () => {
   });
 });
 
-describe('priorityRole', () => {
-  it('files each Priority under the part of Home it belongs to', () => {
+describe('Home priority section', () => {
+  it('files each priority under the part of Home it belongs to', () => {
     const check = { id: 'c', ministryName: 'Kids', cycleName: 'Dezembro' };
-    expect(priorityRole({ kind: 'check-pending', check })).toBe('serving');
+    expect(ranked({ churchDay, checks: [check] })?.role).toBe('serving');
     expect(
-      priorityRole({
-        kind: 'unanswered',
-        cycleName: 'Dezembro',
-        count: 1,
-        asked: 2,
-        answered: 1,
-      }),
+      ranked({
+        churchDay,
+        focus: { cycleId: 'c', name: 'Dezembro', ministries: [] },
+        focusAvailability: { asked: 2, answered: 1 },
+      })?.role,
     ).toBe('scheduling');
-    expect(priorityRole({ kind: 'setup' })).toBe('church');
-    expect(priorityRole({ kind: 'calm' })).toBeNull();
+    expect(ranked({ churchDay, setupDone: false })?.role).toBe('church');
+    expect(ranked({ churchDay })).toBeNull();
   });
 });

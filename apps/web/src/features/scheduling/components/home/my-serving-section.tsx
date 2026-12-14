@@ -40,19 +40,16 @@ import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
-import { NextShiftTeam } from '@/features/home/components/next-shift-team';
-import { PriorityCheckCard } from '@/features/home/components/priority-check';
-import { RecentUpdatesWidget } from '@/features/home/components/recent-updates';
-import { ServingStatsWidget } from '@/features/home/components/serving-stats';
-import { ShiftLiveStatus } from '@/features/home/components/shift-live-status';
-import { usePriority } from '@/features/home/hooks/use-priority';
-import { useShiftLink } from '@/features/home/hooks/use-shift-link';
+import { NextShiftTeam } from '@/features/scheduling/components/home/next-shift-team';
+import { ServingStatsWidget } from '@/features/scheduling/components/home/serving-stats';
+import { ShiftLiveStatus } from '@/features/scheduling/components/home/shift-live-status';
+import { useShiftLink } from '@/features/scheduling/hooks/use-shift-link';
 import {
   cachedHomeDashboardSchema,
   HOME_DASHBOARD_CACHE_KEY,
   type HomeDashboard,
   pickHomeDashboard,
-} from '@/features/home/lib/home-dashboard-cache';
+} from '@/features/scheduling/utils/home-dashboard-cache';
 import {
   cachedReadOptions,
   fetchAndCache,
@@ -478,23 +475,17 @@ function upcomingRows({ data, timeZone }: UpcomingRowsInput) {
  * so the page keeps its shape and says what will arrive where.
  */
 export function ServingActionsWidget({
-  capacities,
+  priority,
+  updates,
   ...props
 }: ServingActionsProps) {
   const { churchTimezone: timeZone } = useTimezone();
   const dashboard = useVolunteerDashboard(props);
   const { query: checks, pending } = usePendingChecks(props);
-  const priority = usePriority({ ...props, capacities });
   // The caller's most urgent request gets its own card; the list holds the rest.
-  const priorityCheck =
-    priority?.kind === 'check-pending' || priority?.kind === 'check-overdue'
-      ? priority
-      : undefined;
-  const otherChecks = pending.filter(
-    ({ id }) => id !== priorityCheck?.check.id,
-  );
+  const otherChecks = pending.filter(({ id }) => id !== priority?.id);
   // An empty list only says "nothing open" when there is no request card above it.
-  const showChecks = !priorityCheck || otherChecks.length > 0 || checks.isError;
+  const showChecks = !priority || otherChecks.length > 0 || checks.isError;
   return (
     // Columns become flat on a phone (display: contents), so `order` sets the reading order there.
     <div className="grid gap-4 lg:grid-cols-8 lg:items-start">
@@ -515,25 +506,15 @@ export function ServingActionsWidget({
         ) : null}
       </div>
       <div className="contents lg:col-span-3 lg:flex lg:flex-col lg:gap-4">
-        {priorityCheck ? (
-          <div className="order-2 min-w-0">
-            <PriorityCheckCard
-              check={priorityCheck.check}
-              overdue={priorityCheck.kind === 'check-overdue'}
-            />
-          </div>
+        {priority ? (
+          <div className="order-2 min-w-0">{priority.display}</div>
         ) : null}
         {showChecks ? (
           <div className="order-3 min-w-0">
-            <PendingChecksWidget
-              {...props}
-              excludeCheckId={priorityCheck?.check.id}
-            />
+            <PendingChecksWidget {...props} excludeCheckId={priority?.id} />
           </div>
         ) : null}
-        <div className="order-4 min-w-0">
-          <RecentUpdatesWidget {...props} />
-        </div>
+        <div className="order-4 min-w-0">{updates}</div>
       </div>
     </div>
   );

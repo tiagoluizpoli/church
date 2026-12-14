@@ -1,9 +1,9 @@
 import type { CalendarDay } from '@lunalabs/time';
-import type { RefObject } from 'react';
-import type { HomeDashboard } from '@/features/home/lib/home-dashboard-cache';
+import type { ReactNode, RefObject } from 'react';
+import type { HomeDashboard } from '@/features/scheduling/utils/home-dashboard-cache';
 import type { ListAvailabilityChecks200ChecksItem } from '@/infrastructure/api/churchAPI.schemas';
+import type { PriorityCandidate } from '@/shared/components/home-priority.types';
 import type { HomeSectionProps } from '@/shared/components/home-section-props.types';
-import type { HomeCapacities } from '@/shared/hooks/use-home-capacities.types';
 
 export interface ShiftLinkInput {
   assignmentId: string;
@@ -82,7 +82,10 @@ export interface PendingChecksWidgetProps extends HomeSectionProps {
 }
 
 export interface ServingActionsProps extends HomeSectionProps {
-  capacities: HomeCapacities;
+  /** Home's priority when it is the caller's own availability request: its card comes first and the list leaves it out. */
+  priority?: PriorityCandidate;
+  /** Core's "O que mudou", under the requests. */
+  updates: ReactNode;
 }
 
 export interface DurationProps {

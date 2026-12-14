@@ -81,6 +81,8 @@ describe('the no-docker tier', () => {
           '--filter',
           '@lunalabs/building-blocks',
           '--filter',
+          '@lunalabs/document-rendering',
+          '--filter',
           '@lunalabs/email',
           '--filter',
           '@lunalabs/notifications',
@@ -159,6 +161,8 @@ describe('no-docker unit tests picked by import graph', () => {
     });
 
     expect(unitStepsOf(steps)).toEqual([
+      // No unit tests and no related-test support: the whole (empty) suite.
+      wholeSuiteStep(['@lunalabs/document-rendering']),
       relatedStep('@church/server', [
         '../../libs/building-blocks/src/entity.ts',
       ]),
@@ -233,6 +237,7 @@ describe('no-docker unit tests picked by import graph', () => {
         '@church/server',
         '@church/web',
         '@lunalabs/building-blocks',
+        '@lunalabs/document-rendering',
         '@lunalabs/email',
         '@lunalabs/file-storage',
         '@lunalabs/notifications',
@@ -251,6 +256,7 @@ describe('no-docker unit tests picked by import graph', () => {
       wholeSuiteStep([
         '@church/server',
         '@lunalabs/building-blocks',
+        '@lunalabs/document-rendering',
         '@lunalabs/email',
         '@lunalabs/notifications',
       ]),

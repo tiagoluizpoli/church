@@ -1,13 +1,13 @@
+import type {
+  TypstFormat,
+  TypstRenderer,
+  TypstRenderInput,
+} from '@lunalabs/document-rendering';
 import type { CalendarDay } from '@lunalabs/time';
 import type { ChurchId, CycleId, MinistryId } from '../../branded-ids';
 import type { IScheduleChangeReader } from './schedule-change-reader';
 import type { EventGroupRepository } from '@/domain/contracts/infrastructure/event-group.repository';
 import type { ScheduleExportRepository } from '@/domain/contracts/infrastructure/schedule-export.repository';
-import type {
-  TypstFormat,
-  TypstRenderer,
-  TypstRenderInput,
-} from '@/domain/contracts/infrastructure/typst-renderer';
 import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
 
 /**
@@ -199,7 +199,7 @@ export interface ScheduleExportRenderContextInput {
 
 export type ScheduleExportRenderContext = Pick<
   TypstRenderInput,
-  'creationTimestamp' | 'logoKey' | 'inputs'
+  'creationTimestamp' | 'assetKeys' | 'inputs'
 >;
 
 export interface DbScheduleExportReaderDependencies {

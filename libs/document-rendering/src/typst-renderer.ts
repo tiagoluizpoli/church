@@ -18,8 +18,11 @@ export interface TypstRenderInput {
   payload: unknown;
   /** Embedded in the PDF; a fixed value keeps output byte-identical. */
   creationTimestamp: Date;
-  /** Church logo object key; the template reads the file `sys.inputs.logo` names. */
-  logoKey?: string;
+  /**
+   * Object keys by name, read through `ObjectStorage`: the template reads the
+   * file `sys.inputs.<name>` names. A missing object is left out.
+   */
+  assetKeys?: Record<string, string>;
   /** Short `--input` strings the template reads from `sys.inputs`, such as a colour. */
   inputs?: Record<string, string>;
 }
@@ -39,6 +42,8 @@ export interface TypstRenderer {
 
 export interface TypstCliRendererConfig {
   binary: string;
+  /** The binary's pinned version; part of the cache key. */
+  version: string;
   fontsDir: string;
   templatesDir: string;
   /** A render still running after this is killed. */

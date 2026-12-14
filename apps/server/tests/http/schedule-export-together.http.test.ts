@@ -6,6 +6,7 @@ import { appConfig } from '@church/app-config';
 import { event } from '@church/db';
 import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
+import type { LightMyRequestResponse } from 'fastify';
 import {
   afterAll,
   afterEach,
@@ -25,7 +26,10 @@ import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
 } from '@/tests/scheduling-reshape/setup';
-import { buildScheduleExportApp } from '@/tests/test-support/schedule-export-app';
+import {
+  buildScheduleExportApp,
+  pdfPayload,
+} from '@/tests/test-support/schedule-export-app';
 import {
   EXPORT_CHURCH_A,
   type ScheduleExportFixture,
@@ -128,7 +132,7 @@ async function decemberRows(query: string): Promise<string[]> {
     cookies: { [appConfig.localeCookieName]: 'pt-BR' },
   });
   expect(response.statusCode).toBe(200);
-  return pdfPages(response.rawPayload);
+  return pdfPages(response);
 }
 
 type Route = 'data' | 'file' | 'preview';
@@ -142,10 +146,10 @@ function get(kind: Route, query: string) {
 }
 
 /** The PDF's text, page by page, whitespace collapsed. */
-function pdfPages(pdf: Buffer): string[] {
+function pdfPages(response: LightMyRequestResponse): string[] {
   const dir = mkdtempSync(join(tmpdir(), 'export-together-test-'));
   const path = join(dir, 'out.pdf');
-  writeFileSync(path, pdf);
+  writeFileSync(path, pdfPayload(response));
   return execFileSync('pdftotext', ['-layout', path, '-'], {
     encoding: 'utf8',
   })
@@ -155,20 +159,20 @@ function pdfPages(pdf: Buffer): string[] {
 }
 
 /** The PDF's text lines as laid out on the page, all pages. */
-function layoutLines(pdf: Buffer): string[] {
+function layoutLines(response: LightMyRequestResponse): string[] {
   const dir = mkdtempSync(join(tmpdir(), 'export-together-test-'));
   const path = join(dir, 'out.pdf');
-  writeFileSync(path, pdf);
+  writeFileSync(path, pdfPayload(response));
   return execFileSync('pdftotext', ['-layout', path, '-'], {
     encoding: 'utf8',
   }).split('\n');
 }
 
 /** The PDF's text page by page in content order, whitespace collapsed. */
-function rawPages(pdf: Buffer): string[] {
+function rawPages(response: LightMyRequestResponse): string[] {
   const dir = mkdtempSync(join(tmpdir(), 'export-together-test-'));
   const path = join(dir, 'out.pdf');
-  writeFileSync(path, pdf);
+  writeFileSync(path, pdfPayload(response));
   return execFileSync('pdftotext', ['-raw', path, '-'], { encoding: 'utf8' })
     .split('\f')
     .map((page) => page.replace(/\s+/g, ' ').trim())
@@ -191,7 +195,7 @@ describe('Juntas in the files', () => {
     const response = await get('file', 'format=pdf&split=group');
 
     expect(response.statusCode).toBe(200);
-    const pages = rawPages(response.rawPayload);
+    const pages = rawPages(response);
     expect(pages).toHaveLength(1);
     // Domingos' table under its band, then Outros' table under its own.
     expect(pages[0]).toMatch(
@@ -204,7 +208,7 @@ describe('Juntas in the files', () => {
   it('sets a part that fits beside the one before it as a table of its own on the same row', async () => {
     await saveDomingos();
     const response = await get('file', 'format=pdf&split=group');
-    const lines = layoutLines(response.rawPayload);
+    const lines = layoutLines(response);
 
     // Laid out as printed, both bands and both first dates share a line.
     expect(lines.some((line) => /Domingos\s+Outros/.test(line))).toBe(true);
@@ -225,13 +229,11 @@ describe('Juntas in the files', () => {
     });
     const pdf = async (query: string) =>
       pdfPages(
-        (
-          await app.inject({
-            method: 'GET',
-            url: `/api/v1/export/ministries/${fixture.kidsId}/cycles/${fixture.decemberId}/file?format=pdf&${query}`,
-            cookies: { [appConfig.localeCookieName]: 'pt-BR' },
-          })
-        ).rawPayload,
+        await app.inject({
+          method: 'GET',
+          url: `/api/v1/export/ministries/${fixture.kidsId}/cycles/${fixture.decemberId}/file?format=pdf&${query}`,
+          cookies: { [appConfig.localeCookieName]: 'pt-BR' },
+        }),
       );
 
     const pages = await pdf('split=group');
@@ -242,9 +244,7 @@ describe('Juntas in the files', () => {
 
   it('names no part when the parts each start an image or are not cut', async () => {
     await saveDomingos();
-    const [page = ''] = pdfPages(
-      (await get('file', 'format=pdf&split=none')).rawPayload,
-    );
+    const [page = ''] = pdfPages(await get('file', 'format=pdf&split=none'));
 
     expect(page).not.toContain('Domingos');
     expect(page).not.toContain('Outros');
@@ -264,9 +264,7 @@ describe('Juntas in the files', () => {
   it('names each part in Datas em linhas on a row before its first service', async () => {
     await saveDomingos();
     const rows = async (query: string) =>
-      pdfPages(
-        (await get('file', `format=pdf&layout=rows&${query}`)).rawPayload,
-      );
+      pdfPages(await get('file', `format=pdf&layout=rows&${query}`));
 
     const pages = await rows('split=group');
     expect(pages).toHaveLength(1);
@@ -361,7 +359,7 @@ describe.each([
     const response = await read(fixture.octoberId, 'format=pdf&split=group');
 
     expect(response.statusCode).toBe(200);
-    const pages = rawPages(response.rawPayload);
+    const pages = rawPages(response);
     expect(pages).toHaveLength(1);
     const [page = ''] = pages;
     expect(page).toContain('Domingos DOM 4 out');
@@ -373,7 +371,7 @@ describe.each([
   it('names no part when the export is not cut', async () => {
     await saveDomingos();
     const [page = ''] = rawPages(
-      (await read(fixture.octoberId, 'format=pdf&split=none')).rawPayload,
+      await read(fixture.octoberId, 'format=pdf&split=none'),
     );
 
     expect(page).not.toContain('Domingos');
@@ -392,7 +390,7 @@ describe.each([
       roles: [{ name: 'Recepção', people: layout === 'wall' ? 300 : 90 }],
     });
     const pages = rawPages(
-      (await read(fixture.decemberId, 'format=pdf&split=group')).rawPayload,
+      await read(fixture.decemberId, 'format=pdf&split=group'),
     );
 
     // Each image's number, then the card or piece it starts with: the

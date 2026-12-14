@@ -35,6 +35,7 @@ import {
   type VolunteerTransferJourney,
 } from '@/seeds/e2e/recipes/volunteer-transfer';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+import { endTransferredThrough } from '@/tests/test-support/membership-changes';
 
 const ANCHOR: CalendarDay = parseCalendarDay({ value: '2026-03-15' });
 /** Past the legacy seed's last fixed date (2026-12-28). */
@@ -291,6 +292,14 @@ describe('volunteer-transfer E2E journey recipe', () => {
         destinationChurchId: ChurchId.from(journey.churchA.church.id),
         confirmedAt: new Date('2026-03-16T12:00:00Z'),
         correlationId: 'e2e-transfer-retry',
+        endMemberships: endTransferredThrough({
+          db: testDb,
+          churchId: ChurchId.from(journey.churchB.church.id),
+          userId: UserId.from(transferee.userId),
+          correlationId: 'e2e-transfer-retry',
+          at: new Date('2026-03-16T12:00:00Z'),
+          tx,
+        }),
         tx,
       }),
     );

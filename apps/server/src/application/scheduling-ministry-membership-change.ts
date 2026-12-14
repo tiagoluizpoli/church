@@ -8,9 +8,14 @@ import type {
   LockMembershipChangeInput,
   MembershipAuditFacts,
   MembershipChangeFacts,
+  PreviewTransferredEndInput,
+  TransferredEndPreviewAssignment,
   UndoMembershipStartInput,
 } from '../domain/contracts/application/ministry-membership-change';
-import type { SchedulingMinistryMembershipChangeDependencies } from '../domain/contracts/application/scheduling-ministry-membership-change';
+import type {
+  SchedulingMinistryMembershipChangeDependencies,
+  TransferredEndInput,
+} from '../domain/contracts/application/scheduling-ministry-membership-change';
 import type {
   MembershipSchedulingRepository,
   ReopenedCheck,
@@ -58,7 +63,17 @@ export class SchedulingMinistryMembershipChange
     if (change.kind === 'started') return this.start(input);
     if (change.kind === 'rolesChanged') return this.settle(input);
     if (change.reason === 'left') return this.end(input);
-    throw new Error('A transferred membership is cleaned up by #1669');
+    return this.transfer({ ...input, change });
+  }
+
+  previewTransferredEnd({
+    volunteerId,
+    at,
+  }: PreviewTransferredEndInput): Promise<TransferredEndPreviewAssignment[]> {
+    return this.repository.listTransferredEndPreview({
+      volunteerId,
+      at: toDate({ instant: at }),
+    });
   }
 
   async undo({
@@ -195,5 +210,28 @@ export class SchedulingMinistryMembershipChange
       audit: { withdrawnAvailabilityCheckIds: withdrawn },
       notice: {},
     };
+  }
+
+  /**
+   * A transfer withdraws the Volunteer's Assignments whose event time block
+   * starts after the commit, in every Ministry at once: the first ended
+   * membership does it, so a later one finds nothing left to withdraw.
+   */
+  private async transfer({
+    churchId,
+    membership,
+    change,
+    at,
+    tx,
+  }: TransferredEndInput): Promise<MembershipChangeFacts> {
+    const withdrawn = await this.repository.withdrawTransferredAssignments({
+      churchId,
+      volunteerId: change.volunteerId,
+      actorId: membership.subjectUserId,
+      correlationId: change.correlationId,
+      withdrawnAt: toDate({ instant: at }),
+      tx,
+    });
+    return { audit: {}, notice: {}, withdrawn };
   }
 }

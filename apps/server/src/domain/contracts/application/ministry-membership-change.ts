@@ -37,7 +37,15 @@ export type MembershipEndReason = 'left' | 'transferred';
 /** A membership started, ended or had its Roles changed (already written). */
 export type MembershipChange =
   | { kind: 'started' }
-  | { kind: 'ended'; reason: MembershipEndReason }
+  | { kind: 'ended'; reason: 'left' }
+  | {
+      kind: 'ended';
+      reason: 'transferred';
+      /** The transferring Volunteer, whose source profile is retiring. */
+      volunteerId: VolunteerId;
+      /** The transfer's correlation id, carried by every row it writes. */
+      correlationId: string;
+    }
   | { kind: 'rolesChanged' };
 
 export interface ChangedMembership {
@@ -63,10 +71,18 @@ export type MembershipNoticeFacts = Pick<
   'openChecks' | 'publishedSchedules'
 >;
 
+/** A transferred end's withdrawn Assignments in one Ministry, as their actual Shifts. */
+export interface WithdrawnMinistryAssignments {
+  ministryId: MinistryId;
+  assignments: NotificationEnqueueDataOf<'transfer_ministry_digest'>['withdrawnAssignments'];
+}
+
 export interface MembershipChangeFacts {
   /** For a start, the undo facts too: `undo` gets them back from the audit. */
   audit: MembershipAuditFacts;
   notice: MembershipNoticeFacts;
+  /** A transferred end only: what it withdrew, per Ministry, for the transfer digests. */
+  withdrawn?: WithdrawnMinistryAssignments[];
 }
 
 export interface UndoMembershipStartInput {
@@ -76,6 +92,19 @@ export interface UndoMembershipStartInput {
   facts: MembershipAuditFacts;
   at: Instant;
   tx: TransactionContext;
+}
+
+export interface PreviewTransferredEndInput {
+  volunteerId: VolunteerId;
+  /** Assignments whose event time block starts at or before this are left alone. */
+  at: Instant;
+}
+
+/** One Assignment a transferred end would withdraw, for the transfer preview. */
+export interface TransferredEndPreviewAssignment {
+  eventName: string;
+  eventTimeBlockStart: Date;
+  roleName: string;
 }
 
 /**
@@ -93,4 +122,8 @@ export interface IMinistryMembershipChange {
   apply(input: ApplyMembershipChangeInput): Promise<MembershipChangeFacts>;
   /** An add was undone: returns the audit facts of the undo. */
   undo(input: UndoMembershipStartInput): Promise<MembershipAuditFacts>;
+  /** What ending the Volunteer's memberships as transferred would withdraw now (read only). */
+  previewTransferredEnd(
+    input: PreviewTransferredEndInput,
+  ): Promise<TransferredEndPreviewAssignment[]>;
 }

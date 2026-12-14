@@ -303,7 +303,7 @@ export function buildManagers({
       unitOfWork,
       volunteerRepository,
       volunteerTransferRepository,
-      availabilityOpener,
+      membershipChanges,
     });
   const elapsedCycleResolver = new DbElapsedCycleResolver({
     churchRepository,

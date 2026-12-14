@@ -27,7 +27,6 @@
   "apps/server/tests/main/fastify/trust-proxy.test.ts",
   "apps/server/tests/setup/integration-database-worker.test.ts",
   "apps/server/tests/setup/locale.test.ts",
-  "apps/server/tests/transfer/volunteer-transfer.repository.test.ts",
   "apps/web/tests/components/ui/button.density.unit.test.ts",
   "apps/web/tests/e2e-discovery-boundary.unit.test.ts",
   "apps/web/tests/e2e-run-lifecycle.unit.test.ts",

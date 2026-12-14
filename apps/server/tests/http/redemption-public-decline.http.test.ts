@@ -30,7 +30,6 @@ import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { provisionChurch } from '@/scripts/provision-church';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
-import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
@@ -122,7 +121,7 @@ beforeEach(async () => {
       volunteerTransferRepository: new DrizzleVolunteerTransferRepository({
         db: testDb,
       }),
-      availabilityOpener: buildDrizzleAvailabilityOpener({ db: testDb }),
+      membershipChanges: buildDrizzleMembershipChanges({ db: testDb }),
     }),
     config: appConfig,
   });

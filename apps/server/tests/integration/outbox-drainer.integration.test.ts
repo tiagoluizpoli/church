@@ -76,11 +76,11 @@ import {
   buildMinistryMembership,
   buildVolunteer,
 } from '@/seeds/builders/volunteer';
-import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
 import {
   seedTwoChurchIdentityFixture,
   type TwoChurchIdentityFixture,
 } from '@/tests/test-support/identity-fixtures';
+import { buildDrizzleMembershipChanges } from '@/tests/test-support/membership-changes';
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
 import { storeMemberInvitation } from '@/tests/test-support/stored-member-invitation';
 
@@ -873,7 +873,7 @@ describe('Volunteer Transfer digests through the Notifier (ticket #623, integrat
       unitOfWork,
       volunteerRepository,
       volunteerTransferRepository,
-      availabilityOpener: buildDrizzleAvailabilityOpener({ db: testDb }),
+      membershipChanges: buildDrizzleMembershipChanges({ db: testDb }),
     });
   }
 
@@ -1048,6 +1048,15 @@ describe('Volunteer Transfer digests through the Notifier (ticket #623, integrat
             ministryId: fixture.ministryInB,
             volunteerId: fixture.dualMemberABVolunteerInB,
             transferCorrelationId: CORRELATION_ID,
+            withdrawnAssignments: [
+              {
+                startsAt: '2024-01-15T13:15:00.000Z',
+                endsAt: '2024-01-15T13:45:00.000Z',
+                eventTitle: 'Transfer Sunday',
+                roleName: await roleInBName(),
+                sectorName: 'Lobby & <door>',
+              },
+            ],
             churchLogoUrl: null,
             churchAccent: null,
           },

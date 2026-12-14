@@ -616,8 +616,8 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
     }
   }
 
-  /** Transfer facts are historical: the retired profile and the audit rows
-   * never change, so they always resolve. */
+  /** Transfer facts are historical: the retired profile never changes, so
+   * they always resolve; the withdrawn Assignments came with the notice. */
   private async loadTransferDigestFacts({
     to,
     data,
@@ -628,7 +628,6 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
       churchId: to.churchId,
       ministryId: data.ministryId,
       volunteerId: data.volunteerId,
-      correlationId: data.transferCorrelationId,
       recipientUserId: to.userId,
     });
     return {
@@ -637,13 +636,8 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
       recipientFirstName: firstNameOf(details.recipientName),
       ministryName: details.ministryName,
       volunteerName: details.volunteerName,
-      withdrawnAssignments: details.withdrawnAssignments.map(
-        ({ startsAt, endsAt, ...names }) => ({
-          ...names,
-          startsAt: fromDate({ date: startsAt }),
-          endsAt: fromDate({ date: endsAt }),
-        }),
-      ),
+      // Saved by the transfer; only read back here.
+      withdrawnAssignments: data.withdrawnAssignments,
       actionUrl: webLink({ baseUrl: this.webBaseUrl, path: '/app/schedules' }),
     };
   }

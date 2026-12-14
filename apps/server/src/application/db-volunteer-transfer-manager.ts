@@ -1,7 +1,10 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { compareInstants, fromDate, nowAsDate } from '@lunalabs/time';
-import type { IAvailabilityOpener } from '../domain/contracts/application/availability-opener';
 import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
+import type {
+  IMinistryMembershipChange,
+  WithdrawnMinistryAssignments,
+} from '../domain/contracts/application/ministry-membership-change';
 import type {
   ConfirmTransferInput,
   ConfirmTransferOutcome,
@@ -28,9 +31,11 @@ import type { VolunteerTransferRepository } from '../domain/contracts/infrastruc
  * session, then the one transaction that retires one profile and births
  * another. A former-Church actor has no input here by construction.
  *
- * The new Ministry Membership runs the availability opener, so a transfer
- * into a Ministry still asking opens the check at once, telling nobody: the
- * joiner is the actor (#1423). The destination Ministry's Schedule locks come
+ * Both sides go through the membership change answers: the source
+ * memberships end as `transferred` (Scheduling withdraws their future
+ * Assignments), and the new Ministry Membership starts, so a transfer into a
+ * Ministry still asking opens the check at once, telling nobody: the joiner
+ * is the actor (#1423). The answers' locks on the destination Ministry come
  * first, before any profile or membership row (#1454's order).
  */
 export class DbVolunteerTransferManager implements IVolunteerTransferManager {
@@ -42,7 +47,7 @@ export class DbVolunteerTransferManager implements IVolunteerTransferManager {
   private readonly unitOfWork: UnitOfWork;
   private readonly volunteerRepository: VolunteerRepository;
   private readonly volunteerTransferRepository: VolunteerTransferRepository;
-  private readonly availabilityOpener: IAvailabilityOpener;
+  private readonly membershipChanges: IMinistryMembershipChange[];
 
   constructor({
     churchRepository,
@@ -53,7 +58,7 @@ export class DbVolunteerTransferManager implements IVolunteerTransferManager {
     unitOfWork,
     volunteerRepository,
     volunteerTransferRepository,
-    availabilityOpener,
+    membershipChanges,
   }: DbVolunteerTransferManagerDependencies) {
     this.churchRepository = churchRepository;
     this.identityGateway = identityGateway;
@@ -63,7 +68,7 @@ export class DbVolunteerTransferManager implements IVolunteerTransferManager {
     this.unitOfWork = unitOfWork;
     this.volunteerRepository = volunteerRepository;
     this.volunteerTransferRepository = volunteerTransferRepository;
-    this.availabilityOpener = availabilityOpener;
+    this.membershipChanges = membershipChanges;
   }
 
   async getTransferPreview({
@@ -87,8 +92,18 @@ export class DbVolunteerTransferManager implements IVolunteerTransferManager {
     const impact = await this.volunteerTransferRepository.getTransferImpact({
       userId,
       sourceChurchId: resolved.sourceChurchId,
-      now,
     });
+    const withdrawnAssignments = [];
+    if (impact.sourceVolunteerId) {
+      for (const answer of this.membershipChanges) {
+        withdrawnAssignments.push(
+          ...(await answer.previewTransferredEnd({
+            volunteerId: impact.sourceVolunteerId,
+            at: fromDate({ date: now }),
+          })),
+        );
+      }
+    }
     const sourceChurch = await this.churchRepository.getById({
       id: resolved.sourceChurchId,
     });
@@ -100,7 +115,7 @@ export class DbVolunteerTransferManager implements IVolunteerTransferManager {
       endedMemberships: impact.endedMemberships.map(({ ministryName }) => ({
         ministryName,
       })),
-      withdrawnAssignments: impact.withdrawnAssignments.map((assignment) => ({
+      withdrawnAssignments: withdrawnAssignments.map((assignment) => ({
         eventName: assignment.eventName,
         eventTimeBlockStart: assignment.eventTimeBlockStart,
         roleName: assignment.roleName,
@@ -173,17 +188,17 @@ export class DbVolunteerTransferManager implements IVolunteerTransferManager {
     const sourceChurchId = resolved.sourceChurchId;
     const { churchId: destinationChurchId, ministryId } =
       resolved.ministryInvitation;
+    const confirmedAt = fromDate({ date: now });
     const outcome = await this.unitOfWork.run(async (tx) => {
       try {
-        await this.availabilityOpener.lockMinistrySchedules({
-          churchId: destinationChurchId,
-          ministryId,
-          tx,
-        });
+        for (const answer of this.membershipChanges) {
+          await answer.lock({ churchId: destinationChurchId, ministryId, tx });
+        }
       } catch (error) {
         // An archived Ministry has no Schedule to open; the transfer refuses it.
         if (!(error instanceof NotFoundError)) throw error;
       }
+      const withdrawn: WithdrawnMinistryAssignments[] = [];
       const executed = await this.volunteerTransferRepository.executeTransfer({
         userId,
         ministryInvitationId,
@@ -191,18 +206,49 @@ export class DbVolunteerTransferManager implements IVolunteerTransferManager {
         destinationChurchId: resolved.ministryInvitation.churchId,
         confirmedAt: now,
         correlationId: idempotencyKey,
+        endMemberships: async ({ volunteerId, memberships }) => {
+          for (const {
+            membershipId,
+            ministryId: endedMinistryId,
+          } of memberships) {
+            for (const answer of this.membershipChanges) {
+              const facts = await answer.apply({
+                churchId: sourceChurchId,
+                membership: {
+                  membershipId,
+                  ministryId: endedMinistryId,
+                  subjectUserId: userId,
+                },
+                change: {
+                  kind: 'ended',
+                  reason: 'transferred',
+                  volunteerId,
+                  correlationId: idempotencyKey,
+                },
+                at: confirmedAt,
+                tx,
+              });
+              withdrawn.push(...(facts.withdrawn ?? []));
+            }
+          }
+          return withdrawn;
+        },
         tx,
       });
       if (executed.kind !== 'transferred') return executed;
-      await this.availabilityOpener.open({
-        churchId: destinationChurchId,
-        ministryId: executed.grantedMembership.ministryId,
-        ministryMembershipIds: [
-          executed.grantedMembership.ministryMembershipId,
-        ],
-        path: 'settle',
-        tx,
-      });
+      for (const answer of this.membershipChanges) {
+        await answer.apply({
+          churchId: destinationChurchId,
+          membership: {
+            membershipId: executed.grantedMembership.ministryMembershipId,
+            ministryId: executed.grantedMembership.ministryId,
+            subjectUserId: userId,
+          },
+          change: { kind: 'started' },
+          at: confirmedAt,
+          tx,
+        });
+      }
       // Recipients are fixed now: a leader added before delivery is not
       // notified, and the rows roll back with the transfer.
       for (const digest of executed.digests) {
@@ -217,6 +263,10 @@ export class DbVolunteerTransferManager implements IVolunteerTransferManager {
             ministryId: digest.ministryId,
             volunteerId: executed.result.sourceVolunteerId,
             transferCorrelationId: idempotencyKey,
+            // Saved now: the digest's details never read Scheduling.
+            withdrawnAssignments: withdrawn
+              .filter(({ ministryId }) => ministryId === digest.ministryId)
+              .flatMap(({ assignments }) => assignments),
           },
         });
       }

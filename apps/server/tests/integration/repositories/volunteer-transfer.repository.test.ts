@@ -48,6 +48,10 @@ import {
   seedTwoChurchIdentityFixture,
   type TwoChurchIdentityFixture,
 } from '@/tests/test-support/identity-fixtures';
+import {
+  buildDrizzleMembershipChanges,
+  endTransferredThrough,
+} from '@/tests/test-support/membership-changes';
 
 const COMMIT = new Date('2026-09-15T12:00:00.000Z');
 const CORRELATION_ID = 'transfer-corr-0001';
@@ -171,6 +175,14 @@ function runTransfer() {
       destinationChurchId: ChurchId.from(fixture.churchA.id),
       confirmedAt: COMMIT,
       correlationId: CORRELATION_ID,
+      endMemberships: endTransferredThrough({
+        db: testDb,
+        churchId: ChurchId.from(fixture.churchB.id),
+        userId: UserId.from(fixture.dualMemberAB),
+        correlationId: CORRELATION_ID,
+        at: COMMIT,
+        tx,
+      }),
       tx,
     }),
   );
@@ -697,20 +709,76 @@ describe('DrizzleVolunteerTransferRepository.getDigestDetails', () => {
       churchId: ChurchId.from(fixture.churchB.id),
       ministryId: MinistryId.from(fixture.ministryInB),
       volunteerId: VolunteerId.from(fixture.dualMemberABVolunteerInB),
-      correlationId: CORRELATION_ID,
       recipientUserId: UserId.from(fixture.adminB),
     });
 
     expect(details.ministryName).toContain('Hospitality');
     expect(details.volunteerName).toBe('Fixture Dual Member AB');
-    expect(details.withdrawnAssignments).toHaveLength(1);
-    expect(details.withdrawnAssignments[0]).toMatchObject({
+  });
+
+  it('reads the former Church and the recipient', async () => {
+    await testDb
+      .update(church)
+      .set({ timezone: 'America/Sao_Paulo' })
+      .where(eq(church.id, fixture.churchB.id));
+    await runTransfer();
+
+    const details = await repository.getDigestDetails({
+      churchId: ChurchId.from(fixture.churchB.id),
+      ministryId: MinistryId.from(fixture.ministryInB),
+      volunteerId: VolunteerId.from(fixture.dualMemberABVolunteerInB),
+      recipientUserId: UserId.from(fixture.adminB),
+    });
+
+    expect(details).toMatchObject({
+      churchName: fixture.churchB.name,
+      churchTimezone: 'America/Sao_Paulo',
+      recipientName: 'Fixture Admin B',
+    });
+  });
+});
+
+describe('SchedulingMinistryMembershipChange.apply — a transferred end', () => {
+  const [answer] = buildDrizzleMembershipChanges({ db: testDb });
+
+  async function endTransferred() {
+    if (!answer) throw new Error('unreachable');
+    const facts = await unitOfWork.run((tx) =>
+      answer.apply({
+        churchId: ChurchId.from(fixture.churchB.id),
+        membership: {
+          membershipId: fixture.dualMemberABMembershipInB,
+          ministryId: MinistryId.from(fixture.ministryInB),
+          subjectUserId: UserId.from(fixture.dualMemberAB),
+        },
+        change: {
+          kind: 'ended',
+          reason: 'transferred',
+          volunteerId: VolunteerId.from(fixture.dualMemberABVolunteerInB),
+          correlationId: CORRELATION_ID,
+        },
+        at: fromDate({ date: COMMIT }),
+        tx,
+      }),
+    );
+    return facts.withdrawn ?? [];
+  }
+
+  it('reports the withdrawn assignment for this Ministry only', async () => {
+    const withdrawn = await endTransferred();
+
+    expect(withdrawn.map(({ ministryId }) => ministryId)).toEqual([
+      fixture.ministryInB,
+    ]);
+    const assignments = withdrawn[0]?.assignments ?? [];
+    expect(assignments).toHaveLength(1);
+    expect(assignments[0]).toMatchObject({
       eventTitle: 'Transfer Sunday',
       roleName: expect.stringContaining('Greeter'),
     });
   });
 
-  it('reads the actual Shift bounds and Sector, never the EventTimeBlock bounds, with the former Church and recipient', async () => {
+  it('reads the actual Shift bounds and Sector, never the EventTimeBlock bounds', async () => {
     // The Shift sits inside its EventTimeBlock: 12:15–12:45 within 12:00:01–13:00:01.
     const [booked] = await testDb
       .select({
@@ -736,29 +804,13 @@ describe('DrizzleVolunteerTransferRepository.getDigestDetails', () => {
       .update(shiftRequirement)
       .set({ sectorId: door.id })
       .where(eq(shiftRequirement.id, booked?.requirementId ?? ''));
-    await testDb
-      .update(church)
-      .set({ timezone: 'America/Sao_Paulo' })
-      .where(eq(church.id, fixture.churchB.id));
-    await runTransfer();
 
-    const details = await repository.getDigestDetails({
-      churchId: ChurchId.from(fixture.churchB.id),
-      ministryId: MinistryId.from(fixture.ministryInB),
-      volunteerId: VolunteerId.from(fixture.dualMemberABVolunteerInB),
-      correlationId: CORRELATION_ID,
-      recipientUserId: UserId.from(fixture.adminB),
-    });
+    const withdrawn = await endTransferred();
 
-    expect(details).toMatchObject({
-      churchName: fixture.churchB.name,
-      churchTimezone: 'America/Sao_Paulo',
-      recipientName: 'Fixture Admin B',
-    });
-    expect(details.withdrawnAssignments).toEqual([
+    expect(withdrawn[0]?.assignments).toEqual([
       {
-        startsAt: new Date('2026-09-15T12:15:00Z'),
-        endsAt: new Date('2026-09-15T12:45:00Z'),
+        startsAt: fromDate({ date: new Date('2026-09-15T12:15:00Z') }),
+        endsAt: fromDate({ date: new Date('2026-09-15T12:45:00Z') }),
         eventTitle: 'Transfer Sunday',
         roleName: expect.stringContaining('Greeter'),
         sectorName: 'Main <door>',

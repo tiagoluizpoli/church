@@ -166,7 +166,6 @@ export default defineConfig({
             'tests/tenancy/init-system.test.ts',
             'tests/tenancy/ensure-platform-operator.test.ts',
             'tests/tenancy/operator.test.ts',
-            'tests/transfer/volunteer-transfer.repository.test.ts',
           ],
         },
       },

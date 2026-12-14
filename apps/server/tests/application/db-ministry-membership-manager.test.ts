@@ -43,6 +43,7 @@ function harness() {
     guard: vi.fn().mockResolvedValue(undefined),
     apply: vi.fn().mockResolvedValue({ audit: {}, notice: {} }),
     undo: vi.fn().mockResolvedValue({}),
+    previewTransferredEnd: vi.fn().mockResolvedValue([]),
   } satisfies IMinistryMembershipChange;
   const membershipRepository = {
     lockTarget: vi.fn().mockResolvedValue(target),

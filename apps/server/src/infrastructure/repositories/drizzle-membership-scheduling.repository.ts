@@ -1,22 +1,30 @@
 import {
   assignment,
+  assignmentAudit,
   availabilityCheck,
   cycle,
   event,
+  eventTimeBlock,
   ministryParticipation,
   role,
+  scheduleLastTold,
   sector,
   shift,
   shiftRequirement,
+  swapRequest,
 } from '@church/db';
 import { fromDate, toDate } from '@lunalabs/time';
-import { and, asc, eq, gt, inArray, isNull, ne } from 'drizzle-orm';
-import { AvailabilityCheckId } from '../../domain/branded-ids';
+import { and, asc, eq, gt, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { AvailabilityCheckId, MinistryId } from '../../domain/branded-ids';
 import type {
+  ListTransferredEndPreviewInput,
   ListUpcomingMembershipAssignmentsInput,
   MembershipSchedulingRepository,
   RestoreReopenedChecksInput,
+  TransferredEndPreviewAssignment,
   WithdrawMembershipChecksInput,
+  WithdrawnMinistryAssignments,
+  WithdrawTransferredAssignmentsInput,
 } from '../../domain/contracts/infrastructure/membership-scheduling.repository';
 import { ACTIVE_ASSIGNMENT_STATUSES } from '../../domain/entities/assignment';
 import type { UpcomingMembershipAssignment } from '../../domain/upcoming-membership-assignments';
@@ -156,5 +164,159 @@ export class DrizzleMembershipSchedulingRepository
       if (row) restored.push(row.id);
     }
     return restored.sort();
+  }
+
+  async withdrawTransferredAssignments({
+    churchId,
+    volunteerId,
+    actorId,
+    correlationId,
+    withdrawnAt,
+    tx,
+  }: WithdrawTransferredAssignmentsInput): Promise<
+    WithdrawnMinistryAssignments[]
+  > {
+    const db = getClient({ db: this.db, tx });
+    // The cut is the event time block start, not the shift or the event date (§8.4).
+    const reason = `Volunteer Transfer ${correlationId}`;
+    // list-order: ids feed the cancellation and the per-Ministry order of first appearance
+    const futureAssignments = await db
+      .select({
+        id: assignment.id,
+        ministryId: ministryParticipation.ministryId,
+      })
+      .from(assignment)
+      .innerJoin(shift, eq(shift.id, assignment.shiftId))
+      .innerJoin(eventTimeBlock, eq(eventTimeBlock.id, shift.eventTimeBlockId))
+      .innerJoin(
+        ministryParticipation,
+        eq(ministryParticipation.id, shift.participationId),
+      )
+      .where(
+        and(
+          eq(assignment.volunteerId, volunteerId),
+          inArray(assignment.status, ACTIVE_ASSIGNMENT_STATUSES),
+          gt(eventTimeBlock.startTime, withdrawnAt),
+        ),
+      );
+    const withdrawnAssignmentIds = futureAssignments.map(({ id }) => id);
+    if (withdrawnAssignmentIds.length === 0) return [];
+    await db
+      .update(assignment)
+      .set({ status: 'cancelled', reason })
+      .where(inArray(assignment.id, withdrawnAssignmentIds));
+    await db.insert(assignmentAudit).values(
+      withdrawnAssignmentIds.map((assignmentId) => ({
+        churchId,
+        assignmentId,
+        actorId,
+        action: 'status_change' as const,
+        reason,
+        correlationId,
+        timestamp: withdrawnAt,
+      })),
+    );
+    // Their open Swap requests end as covered (no N8) and the last-told
+    // snapshots forget the withdrawn Assignments, so the leader's swap queue
+    // and the next schedule send hold nothing for them.
+    await db
+      .update(swapRequest)
+      .set({ status: 'covered', closedBy: actorId, closedAt: withdrawnAt })
+      .where(
+        and(
+          eq(swapRequest.churchId, churchId),
+          eq(swapRequest.status, 'open'),
+          inArray(swapRequest.assignmentId, withdrawnAssignmentIds),
+        ),
+      );
+    const withdrawn = sql`entry.value ->> 'assignmentId' in (${sql.join(
+      withdrawnAssignmentIds.map((id) => sql`${id}`),
+      sql`, `,
+    )})`;
+    await db
+      .update(scheduleLastTold)
+      .set({
+        assignments: sql`coalesce((
+          select jsonb_agg(entry.value order by entry.position)
+          from jsonb_array_elements(${scheduleLastTold.assignments})
+            with ordinality as entry(value, position)
+          where not (${withdrawn})
+        ), '[]'::jsonb)`,
+      })
+      .where(
+        and(
+          eq(scheduleLastTold.churchId, churchId),
+          eq(scheduleLastTold.volunteerId, volunteerId),
+        ),
+      );
+
+    // The cancelled Assignment keeps its Shift and requirement, so the actual
+    // Shift bounds and Sector stay readable for the transfer digests.
+    const lines = await db
+      .select({
+        ministryId: ministryParticipation.ministryId,
+        startsAt: shift.startTime,
+        endsAt: shift.endTime,
+        eventTitle: event.title,
+        roleName: role.name,
+        sectorName: sector.name,
+      })
+      .from(assignment)
+      .innerJoin(shift, eq(shift.id, assignment.shiftId))
+      .innerJoin(
+        ministryParticipation,
+        eq(ministryParticipation.id, shift.participationId),
+      )
+      .innerJoin(eventTimeBlock, eq(eventTimeBlock.id, shift.eventTimeBlockId))
+      .innerJoin(event, eq(event.id, eventTimeBlock.eventId))
+      .innerJoin(role, eq(role.id, assignment.roleId))
+      .innerJoin(
+        shiftRequirement,
+        eq(shiftRequirement.id, assignment.shiftRequirementId),
+      )
+      .innerJoin(sector, eq(sector.id, shiftRequirement.sectorId))
+      .where(inArray(assignment.id, withdrawnAssignmentIds))
+      .orderBy(asc(shift.startTime), asc(shift.id));
+    const byMinistry = new Map<string, WithdrawnMinistryAssignments>(
+      futureAssignments.map(({ ministryId }) => [
+        ministryId,
+        { ministryId: MinistryId.from(ministryId), assignments: [] },
+      ]),
+    );
+    for (const { ministryId, startsAt, endsAt, ...names } of lines) {
+      byMinistry.get(ministryId)?.assignments.push({
+        ...names,
+        startsAt: fromDate({ date: startsAt }),
+        endsAt: fromDate({ date: endsAt }),
+      });
+    }
+    return [...byMinistry.values()];
+  }
+
+  listTransferredEndPreview({
+    volunteerId,
+    at,
+  }: ListTransferredEndPreviewInput): Promise<
+    TransferredEndPreviewAssignment[]
+  > {
+    return getClient({ db: this.db })
+      .select({
+        eventName: event.title,
+        eventTimeBlockStart: eventTimeBlock.startTime,
+        roleName: role.name,
+      })
+      .from(assignment)
+      .innerJoin(shift, eq(shift.id, assignment.shiftId))
+      .innerJoin(eventTimeBlock, eq(eventTimeBlock.id, shift.eventTimeBlockId))
+      .innerJoin(event, eq(event.id, eventTimeBlock.eventId))
+      .innerJoin(role, eq(role.id, assignment.roleId))
+      .where(
+        and(
+          eq(assignment.volunteerId, volunteerId),
+          inArray(assignment.status, ACTIVE_ASSIGNMENT_STATUSES),
+          gt(eventTimeBlock.startTime, at),
+        ),
+      )
+      .orderBy(asc(eventTimeBlock.startTime), asc(eventTimeBlock.id));
   }
 }

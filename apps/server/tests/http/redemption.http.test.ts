@@ -70,7 +70,6 @@ import {
   buildAvailabilityCheckManager,
   seedAskableSchedule,
 } from '@/tests/test-support/asking-schedule';
-import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
@@ -293,7 +292,7 @@ async function createHarness({
     unitOfWork,
     volunteerRepository,
     volunteerTransferRepository,
-    availabilityOpener: buildDrizzleAvailabilityOpener({ db: testDb }),
+    membershipChanges: buildDrizzleMembershipChanges({ db: testDb }),
   });
   app = await createFastify({
     locale: testLocale,

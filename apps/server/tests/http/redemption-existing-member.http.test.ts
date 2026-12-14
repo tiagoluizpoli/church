@@ -64,6 +64,7 @@ import {
   seedTwoChurchIdentityFixture,
   type TwoChurchIdentityFixture,
 } from '@/tests/test-support/identity-fixtures';
+import { buildDrizzleMembershipChanges } from '@/tests/test-support/membership-changes';
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
 import { RedemptionControllers } from '@/tests/test-support/redemption-controllers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
@@ -131,7 +132,7 @@ beforeEach(async () => {
     unitOfWork,
     verificationCodeRepository,
     failureLog: { record: () => {} },
-    availabilityOpener: buildDrizzleAvailabilityOpener({ db: testDb }),
+    membershipChanges: buildDrizzleMembershipChanges({ db: testDb }),
   });
   const volunteerTransferManager = new DbVolunteerTransferManager({
     churchRepository,

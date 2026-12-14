@@ -1,7 +1,7 @@
 import { compareInstants, fromDate, nowAsDate, toDate } from '@lunalabs/time';
 import { ChurchInvitationId, type VolunteerId } from '../domain/branded-ids';
-import type { IAvailabilityOpener } from '../domain/contracts/application/availability-opener';
 import type { IInvitationVerificationCodeManager } from '../domain/contracts/application/invitation-verification-code-manager';
+import type { IMinistryMembershipChange } from '../domain/contracts/application/ministry-membership-change';
 import type {
   AcceptChurchInvitationInput,
   AcceptChurchInvitationOutcome,
@@ -144,7 +144,7 @@ export class DbRedemptionManager implements IRedemptionManager {
   private readonly unitOfWork: UnitOfWork;
   private readonly verificationCodeRepository: InvitationVerificationCodeRepository;
   private readonly failureLog: RedemptionFailureLog;
-  private readonly availabilityOpener: IAvailabilityOpener;
+  private readonly membershipChanges: IMinistryMembershipChange[];
   private readonly verificationCodeInspector:
     | VerificationCodeInspector
     | undefined;
@@ -159,7 +159,7 @@ export class DbRedemptionManager implements IRedemptionManager {
     unitOfWork,
     verificationCodeRepository,
     failureLog,
-    availabilityOpener,
+    membershipChanges,
     verificationCodeInspector,
   }: DbRedemptionManagerDependencies) {
     this.churchRepository = churchRepository;
@@ -171,7 +171,7 @@ export class DbRedemptionManager implements IRedemptionManager {
     this.unitOfWork = unitOfWork;
     this.verificationCodeRepository = verificationCodeRepository;
     this.failureLog = failureLog;
-    this.availabilityOpener = availabilityOpener;
+    this.membershipChanges = membershipChanges;
     this.verificationCodeInspector = verificationCodeInspector;
   }
 
@@ -422,7 +422,13 @@ export class DbRedemptionManager implements IRedemptionManager {
           }),
         );
       }
-      await this.openGrantedChecks({ churchId: preview.churchId, grants, tx });
+      await this.openGrantedChecks({
+        churchId: preview.churchId,
+        userId,
+        grants,
+        acceptedAt: now,
+        tx,
+      });
       const volunteerId = grants.at(-1)?.volunteerId ?? null;
       return { kind: 'full-success', volunteerId, sessionCookie };
     } catch (error) {
@@ -537,7 +543,13 @@ export class DbRedemptionManager implements IRedemptionManager {
           auditAction,
           tx,
         });
-      await this.openGrantedChecks({ churchId, grants: [grant], tx });
+      await this.openGrantedChecks({
+        churchId,
+        userId,
+        grants: [grant],
+        acceptedAt,
+        tx,
+      });
       return grant.volunteerId;
     });
   }
@@ -809,7 +821,7 @@ export class DbRedemptionManager implements IRedemptionManager {
       });
       return { kind: 'church-only', sourceChurchId: error.sourceChurchId };
     }
-    await this.openGrantedChecks({ churchId, grants, tx });
+    await this.openGrantedChecks({ churchId, userId, grants, acceptedAt, tx });
     return {
       kind: 'full-success',
       volunteerId: grants.at(-1)?.volunteerId as VolunteerId,
@@ -861,11 +873,9 @@ export class DbRedemptionManager implements IRedemptionManager {
       tx,
     });
     for (const ministryId of ministryIds) {
-      await this.availabilityOpener.lockMinistrySchedules({
-        churchId,
-        ministryId,
-        tx,
-      });
+      for (const answer of this.membershipChanges) {
+        await answer.lock({ churchId, ministryId, tx });
+      }
     }
   }
 
@@ -875,19 +885,28 @@ export class DbRedemptionManager implements IRedemptionManager {
    */
   private async openGrantedChecks({
     churchId,
+    userId,
     grants,
+    acceptedAt,
     tx,
   }: OpenGrantedChecksInput): Promise<void> {
     for (const { ministryId, ministryMembershipId } of grants) {
       // A replayed acceptance granted nothing new.
       if (!ministryMembershipId) continue;
-      await this.availabilityOpener.open({
-        churchId,
-        ministryId,
-        ministryMembershipIds: [ministryMembershipId],
-        path: 'settle',
-        tx,
-      });
+      // Joining needs no guard: it takes nothing from a membership.
+      for (const answer of this.membershipChanges) {
+        await answer.apply({
+          churchId,
+          membership: {
+            membershipId: ministryMembershipId,
+            ministryId,
+            subjectUserId: userId,
+          },
+          change: { kind: 'started' },
+          at: fromDate({ date: acceptedAt }),
+          tx,
+        });
+      }
     }
   }
 

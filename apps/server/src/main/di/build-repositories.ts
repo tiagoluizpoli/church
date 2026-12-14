@@ -13,6 +13,7 @@ import {
   DrizzleEventTimeBlockRepository,
   DrizzleInvitationListRepository,
   DrizzleInvitationVerificationCodeRepository,
+  DrizzleMembershipSchedulingRepository,
   DrizzleMinistryInvitationRepository,
   DrizzleMinistryMembershipRepository,
   DrizzleMinistryMembersRepository,
@@ -148,6 +149,9 @@ export function buildRepositories({
   const ministryMembershipRepository =
     overrides.ministryMembershipRepository ??
     new DrizzleMinistryMembershipRepository({ db: database });
+  const membershipSchedulingRepository =
+    overrides.membershipSchedulingRepository ??
+    new DrizzleMembershipSchedulingRepository({ db: database });
 
   const peopleListRepository =
     overrides.peopleListRepository ??
@@ -200,6 +204,7 @@ export function buildRepositories({
     setupProgressRepository,
     churchAccessRepository,
     ministryMembershipRepository,
+    membershipSchedulingRepository,
     unitOfWork,
   };
 }

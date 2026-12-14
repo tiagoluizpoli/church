@@ -12,6 +12,7 @@ export { DrizzleEventTemplateRepository } from './drizzle-event-template.reposit
 export { DrizzleEventTimeBlockRepository } from './drizzle-event-time-block.repository';
 export { DrizzleInvitationListRepository } from './drizzle-invitation-list.repository';
 export { DrizzleInvitationVerificationCodeRepository } from './drizzle-invitation-verification-code.repository';
+export { DrizzleMembershipSchedulingRepository } from './drizzle-membership-scheduling.repository';
 export { DrizzleMinistryRepository } from './drizzle-ministry.repository';
 export { DrizzleMinistryInvitationRepository } from './drizzle-ministry-invitation.repository';
 export { DrizzleMinistryMembersRepository } from './drizzle-ministry-members.repository';

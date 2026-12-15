@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { appConfig } from '@church/app-config';
 import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
+import type { LightMyRequestResponse } from 'fastify';
 import {
   afterAll,
   afterEach,
@@ -20,6 +21,7 @@ import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
 } from '@/tests/scheduling-reshape/setup';
+import { pdfPayload } from '@/tests/test-support/export-render';
 import { buildScheduleExportApp } from '@/tests/test-support/schedule-export-app';
 import {
   EXPORT_CHURCH_A,
@@ -110,10 +112,13 @@ function pngSize(png: Buffer) {
   return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
 }
 
-function poppler(tool: 'pdftotext' | 'pdfinfo', pdf: Buffer) {
+function poppler(
+  tool: 'pdftotext' | 'pdfinfo',
+  response: LightMyRequestResponse,
+) {
   const dir = mkdtempSync(join(tmpdir(), 'export-wall-'));
   const path = join(dir, 'out.pdf');
-  writeFileSync(path, pdf);
+  writeFileSync(path, pdfPayload(response));
   const args = tool === 'pdftotext' ? ['-raw', path, '-'] : [path];
   return execFileSync(tool, args, { encoding: 'utf8' });
 }
@@ -122,7 +127,7 @@ function poppler(tool: 'pdftotext' | 'pdfinfo', pdf: Buffer) {
 async function wallPages(cycleId?: string) {
   const response = await readWall({ cycleId, format: 'pdf' });
   expect(response.statusCode).toBe(200);
-  return poppler('pdftotext', response.rawPayload)
+  return poppler('pdftotext', response)
     .split('\f')
     .slice(0, -1)
     .map((page) => page.replace(/\s+/g, ' ').trim());
@@ -140,7 +145,7 @@ describe('Mural de cartões (layout=wall)', () => {
       },
     ]);
     expect(pdf.headers['content-type']).toBe('application/pdf');
-    const info = poppler('pdfinfo', pdf.rawPayload);
+    const info = poppler('pdfinfo', pdf);
     expect(info).toMatch(/Pages:\s+1\n/);
     expect(info).toMatch(/Page size:\s+841\.89 x 595\.276 pts \(A4\)/);
     const preview = await app.inject({

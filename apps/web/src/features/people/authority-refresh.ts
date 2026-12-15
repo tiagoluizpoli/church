@@ -7,38 +7,27 @@ import {
   peopleDetailQueryKey,
   peopleQueryKey,
 } from '@/features/people/people-queries';
-import { CYCLE_BUILDER_QUERY_KEY } from '@/features/scheduling/hooks/use-cycle-builder';
 import { CALLER_CAPABILITIES_QUERY_KEY } from '@/shared/hooks/use-caller-capabilities';
 import { MINISTRIES_QUERY_KEY } from '@/shared/queries/ministry-queries';
 
-/** Scheduling and availability reads that list a member as qualified, serving or answering. */
-export const MEMBERSHIP_READERS = [
-  ['availability-checks'],
-  ['availability-status'],
-  ['my-availability'],
-  CYCLE_BUILDER_QUERY_KEY,
-  ['assign-cycle'],
-  ['ministry-schedule'],
-  ['volunteer-dashboard'],
-] as const;
-
 /**
  * The caller's own reach shrank: drop every authority-dependent projection,
- * scheduling and availability included, before refetching, and report
- * whether the member detail is still readable. Capabilities go first so
- * nothing privileged renders on stale authority.
+ * the Modules' included, before refetching, and report whether the member
+ * detail is still readable. Capabilities go first so nothing privileged
+ * renders on stale authority.
  */
 export async function resetAfterSelfDemotion({
   queryClient,
   churchId,
   memberId,
+  accessReads,
 }: ResetAfterSelfDemotionInput): Promise<SelfDemotionReset> {
   await queryClient.resetQueries({ queryKey: CALLER_CAPABILITIES_QUERY_KEY });
   const privileged = [
     MINISTRIES_QUERY_KEY,
     INVITATIONS_QUERY_KEY,
     peopleQueryKey({ churchId }),
-    ...MEMBERSHIP_READERS,
+    ...accessReads,
   ];
   await Promise.all(
     privileged.map((queryKey) => queryClient.resetQueries({ queryKey })),

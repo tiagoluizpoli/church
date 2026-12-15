@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { resetAfterSelfDemotion } from '@/features/people/authority-refresh';
 import { peopleQueryKey } from '@/features/people/people-queries';
+import { useAccessReads } from '@/shared/components/access-reads';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { CALLER_CAPABILITIES_QUERY_KEY } from '@/shared/hooks/use-caller-capabilities';
 import { peopleApi } from '@/utils/api-instances';
@@ -44,6 +45,7 @@ export function ChurchAccessControl({
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const churchId = useCallerCapabilitiesScope()?.churchId;
+  const accessReads = useAccessReads();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const { id: memberId, name } = person;
@@ -67,6 +69,7 @@ export function ChurchAccessControl({
       queryClient,
       churchId,
       memberId,
+      accessReads,
     });
     if (!detailReadable) await navigate({ to: '/app' });
   };

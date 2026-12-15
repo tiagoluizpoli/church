@@ -357,8 +357,7 @@
       "apps/web/src/features/people/components/role-badges.tsx"
     ],
     "apps/web/src/features/people/authority-refresh.ts": [
-      "apps/web/src/features/invitations/invitation-queries.ts",
-      "apps/web/src/features/scheduling/hooks/use-cycle-builder.ts"
+      "apps/web/src/features/invitations/invitation-queries.ts"
     ],
     "apps/web/src/features/people/components/add-to-ministry-dialog.tsx": [
       "apps/web/src/features/ministries/components/add-ministry-member-dialog.tsx",

@@ -71,3 +71,17 @@ export const securityLogEventEnum = pgEnum('security_log_event', [
   'identity_mismatch',
   'throttled',
 ]);
+
+export const eventStatusEnum = pgEnum('event_status', [
+  'draft',
+  'scheduled',
+  'cancelled',
+  'past',
+]);
+
+export const eventTimeBlockStatusEnum = pgEnum('event_time_block_status', [
+  'active',
+  'cancelled',
+]);
+
+export const cycleStateEnum = pgEnum('cycle_state', ['draft', 'sent', 'past']);

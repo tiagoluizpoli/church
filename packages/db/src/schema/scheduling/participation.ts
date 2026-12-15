@@ -5,11 +5,10 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { cycle, event, eventTimeBlock } from '../core/calendar';
 import { church } from '../core/church';
 import { ministry, volunteer } from '../core/core';
 import { participationStateEnum } from './enums';
-import { cycle } from './planning';
-import { event, eventTimeBlock } from './scheduling';
 
 export const ministryParticipation = pgTable(
   'ministry_participation',

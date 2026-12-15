@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { z } from 'zod';
-import { EventGroupsEditor } from '@/features/ministries/components/event-groups-editor';
+import { EventGroupsEditor } from '@/features/scheduling/components/event-groups-editor';
 
 /** `cycleId`: the Schedule whose export dialog led here, to link back to. */
 const eventGroupsSearchSchema = z.object({

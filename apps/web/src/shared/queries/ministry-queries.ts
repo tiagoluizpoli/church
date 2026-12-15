@@ -3,6 +3,8 @@ import {
   useInfiniteQuery,
   useQuery,
 } from '@tanstack/react-query';
+import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
+import { CALLER_CAPABILITIES_QUERY_KEY } from '@/shared/hooks/use-caller-capabilities';
 import type {
   ChurchScopeInput,
   InvalidateMinistryReadsInput,
@@ -11,13 +13,11 @@ import type {
   UseMinistryDirectoryInput,
   UseMinistryInput,
   UseMinistryListInput,
-} from '@/features/ministries/ministry-queries.types';
-import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
-import { CALLER_CAPABILITIES_QUERY_KEY } from '@/shared/hooks/use-caller-capabilities';
+} from '@/shared/queries/ministry-queries.types';
 import { adminApi } from '@/utils/api-instances';
 
 // Importers keep their path; the types live beside this file.
-export type { MinistryDirectoryFilters } from '@/features/ministries/ministry-queries.types';
+export type { MinistryDirectoryFilters } from '@/shared/queries/ministry-queries.types';
 
 /** Root of every Ministry management read, scoped to the Active Church below it. */
 export const MINISTRIES_QUERY_KEY = ['ministries'] as const;

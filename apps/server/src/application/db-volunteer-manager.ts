@@ -1,33 +1,24 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import {
-  addCalendarMonths,
-  type CalendarDay,
-  calendarDayBounds,
   compareCalendarDays,
   compareInstants,
-  firstOfMonth,
   now as nowInstant,
   parseCalendarDay,
   toDate,
   today,
 } from '@lunalabs/time';
-import { CycleId, type MinistryId, type ShiftId } from '../domain/branded-ids';
+import { CycleId, type ShiftId } from '../domain/branded-ids';
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
-import type { IInboxPageRewording } from '../domain/contracts/application/notification-kind-registry';
 import type {
   AnswerAvailabilityCheckInput,
   AssignmentDetail,
   CheckStateInput,
   CountAvailabilityChecksInput,
-  DashboardAssignmentItem,
-  DashboardMonthShift,
-  DashboardUpcomingAssignment,
   DbVolunteerManagerDependencies,
   FilterMinistryScheduleInput,
   FindCoveredSpotInput,
   GetAssignmentDetailInput,
   GetAvailabilityCheckInput,
-  GetDashboardInput,
   GetMinistryScheduleInput,
   GetOwnedCheckContextInput,
   GetPublishedScheduleInput,
@@ -39,12 +30,10 @@ import type {
   MinistryScheduleEvent,
   RequirementCoverageInput,
   ResolveCheckDetailInput,
-  ServingMonthsInput,
   UngroupedCheckShift,
   VolunteerAvailabilityCheckDetail,
   VolunteerAvailabilityCheckStateCounts,
   VolunteerAvailabilityCheckSummary,
-  VolunteerDashboard,
   VolunteerPublishedSchedule,
   VolunteerPublishedScheduleSummary,
   VolunteerScheduleAssignment,
@@ -60,7 +49,6 @@ import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.r
 import type { EventRepository } from '../domain/contracts/infrastructure/event.repository';
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
-import type { NotificationRepository } from '../domain/contracts/infrastructure/notification.repository';
 import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
 import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.repository';
 import type {
@@ -70,11 +58,7 @@ import type {
 import type { UnavailableShiftRepository } from '../domain/contracts/infrastructure/unavailable-shift.repository';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import type { VolunteerRepository } from '../domain/contracts/infrastructure/volunteer.repository';
-import type {
-  Assignment,
-  AssignmentStatus,
-} from '../domain/entities/assignment';
-import type { NotificationOwner } from '../domain/entities/notification';
+import type { AssignmentStatus } from '../domain/entities/assignment';
 import { isSwapRequestExpired } from '../domain/entities/swap-request';
 import { AssignmentAccessDeniedError } from '../domain/errors/assignment-access-denied';
 import { CheckAccessDeniedError } from '../domain/errors/check-access-denied';
@@ -93,8 +77,6 @@ import {
   resolveShiftAvailability,
 } from '../domain/services/scheduling/unavailable-shifts';
 
-const NOTIFICATION_PREVIEW_LIMIT = 3;
-
 /** Cancelled work: its Event or its own EventTimeBlock is cancelled. */
 function inCancelledScope({
   group,
@@ -107,19 +89,6 @@ function inCancelledScope({
   );
   if (!eventTimeBlock) return event.status === 'cancelled';
   return isEventTimeBlockCancelled({ event, eventTimeBlock });
-}
-
-/** How many Church months the dashboard's serving history covers, the current one included. */
-const SERVING_HISTORY_MONTHS = 6;
-
-/** First days of the `count` months ending at `churchDay`'s month, oldest first. */
-function servingMonths({
-  churchDay,
-  count,
-}: ServingMonthsInput): CalendarDay[] {
-  return Array.from({ length: count }, (_, index) =>
-    addCalendarMonths({ day: churchDay, months: index - (count - 1) }),
-  );
 }
 
 function isPublishedStatus(status: AssignmentStatus): status is 'pending' {
@@ -199,8 +168,6 @@ export class DbVolunteerManager implements IVolunteerManager {
   private readonly assignmentRepo: AssignmentRepository;
   private readonly swapRequestRepo: SwapRequestRepository;
   private readonly unavailableShiftRepo: UnavailableShiftRepository;
-  private readonly notificationRepo: NotificationRepository;
-  private readonly notificationKinds: IInboxPageRewording<NotificationOwner>;
   private readonly cycleRepo: CycleRepository;
   private readonly eventRepo: EventRepository;
   private readonly shiftRepo: ShiftRepository;
@@ -212,15 +179,11 @@ export class DbVolunteerManager implements IVolunteerManager {
   private readonly authorityManager: Pick<IAuthorityManager, 'decideAuthority'>;
   private readonly unitOfWork: UnitOfWork;
 
-  private readonly upcomingLimit: number;
-
   constructor({
     volunteerRepo,
     assignmentRepo,
     swapRequestRepo,
     unavailableShiftRepo,
-    notificationRepo,
-    notificationKinds,
     cycleRepo,
     eventRepo,
     shiftRepo,
@@ -231,14 +194,11 @@ export class DbVolunteerManager implements IVolunteerManager {
     churchRepo,
     authorityManager,
     unitOfWork,
-    config,
   }: DbVolunteerManagerDependencies) {
     this.volunteerRepo = volunteerRepo;
     this.assignmentRepo = assignmentRepo;
     this.swapRequestRepo = swapRequestRepo;
     this.unavailableShiftRepo = unavailableShiftRepo;
-    this.notificationRepo = notificationRepo;
-    this.notificationKinds = notificationKinds;
     this.cycleRepo = cycleRepo;
     this.eventRepo = eventRepo;
     this.shiftRepo = shiftRepo;
@@ -249,253 +209,6 @@ export class DbVolunteerManager implements IVolunteerManager {
     this.authorityManager = authorityManager;
     this.availabilityCheckRepo = availabilityCheckRepo;
     this.unitOfWork = unitOfWork;
-    this.upcomingLimit = config.volunteerDashboard.upcomingLimit;
-  }
-
-  async getDashboard(input: GetDashboardInput): Promise<VolunteerDashboard> {
-    const { userId, volunteerId, churchId } = input;
-    const now = nowInstant();
-
-    const memberMinistryIds = await this.volunteerRepo.listMemberMinistryIds({
-      churchId,
-      volunteerId,
-    });
-    const allMinistries = await this.ministryRepo.listByChurch({ churchId });
-    const ministries = allMinistries
-      .filter((m) => memberMinistryIds.includes(m.id as MinistryId))
-      .map((m) => ({ id: m.id as string, name: m.name }));
-
-    const ministryById = new Map(ministries.map((m) => [m.id, m]));
-
-    const { timezone: timeZone } = await this.churchRepo.getById({
-      id: churchId,
-    });
-    const months = servingMonths({
-      churchDay: today({ instant: now, timeZone }),
-      count: SERVING_HISTORY_MONTHS,
-    });
-    const servedByMonth = new Map(
-      months.map((month) => [
-        month,
-        { month, served: 0, shifts: [] as DashboardMonthShift[] },
-      ]),
-    );
-    const [oldestMonth] = months as [CalendarDay];
-    const { start: historyStart } = calendarDayBounds({
-      day: oldestMonth,
-      timeZone,
-    });
-
-    // Everything the history window and the upcoming list can show.
-    const published = await this.assignmentRepo.listPublishedByVolunteer({
-      churchId,
-      volunteerId,
-      cancelledWork: 'left-out',
-      endingAfter: historyStart,
-    });
-    const allAssignments = published.map(({ assignment }) => assignment);
-    const participationIds = [
-      ...new Set(
-        allAssignments
-          .map((assignment) => assignment.participationId)
-          .filter(
-            (
-              participationId,
-            ): participationId is NonNullable<Assignment['participationId']> =>
-              participationId != null,
-          ),
-      ),
-    ];
-    const participations = await this.participationRepo.listByIds({
-      churchId,
-      participationIds,
-    });
-    const participationsById = new Map(
-      participations.map((participation) => [
-        participation.id as string,
-        participation,
-      ]),
-    );
-    const eventIds = [...new Set(participations.map((item) => item.eventId))];
-    const events = await this.eventRepo.listByIds({ churchId, eventIds });
-    const eventsById = new Map(
-      events.map((event) => [event.id as string, event]),
-    );
-
-    const assignmentIds = allAssignments.map((assignment) => assignment.id);
-    const [openSwapIds, replacingIds] = await Promise.all([
-      this.swapRequestRepo
-        .listOpenAssignmentIds({ churchId, assignmentIds })
-        .then((ids) => new Set<string>(ids)),
-      this.swapRequestRepo
-        .listReplacementAssignmentIds({ churchId, assignmentIds })
-        .then((ids) => new Set<string>(ids)),
-    ]);
-    // The read is ordered by Shift start, so both lists come out earliest first.
-    const upcoming: DashboardUpcomingAssignment[] = [];
-    const scheduledByMonth = new Map<CalendarDay, DashboardMonthShift[]>();
-    const assignmentShiftIds = [
-      ...new Set(
-        allAssignments
-          .map((assignment) => assignment.shiftId)
-          .filter(
-            (shiftId): shiftId is NonNullable<Assignment['shiftId']> =>
-              shiftId != null,
-          ),
-      ),
-    ];
-    const assignmentShifts = await this.shiftRepo.listByIds({
-      churchId,
-      shiftIds: assignmentShiftIds,
-    });
-    const assignmentShiftsById = new Map(
-      assignmentShifts.map((shift) => [shift.id as string, shift]),
-    );
-
-    const requirements = await this.shiftRepo.listRequirementsByIds({
-      churchId,
-      shiftRequirementIds: [
-        ...new Set(allAssignments.map((item) => item.shiftRequirementId)),
-      ],
-    });
-    const requirementsById = new Map(
-      requirements.map((item) => [item.id, item]),
-    );
-    const roleIds = [...new Set(allAssignments.map((item) => item.roleId))];
-    const roles = await this.roleRepo.listByIds({ churchId, roleIds });
-    const rolesById = new Map(roles.map((role) => [role.id as string, role]));
-
-    for (const assignment of allAssignments) {
-      const { status } = assignment;
-      // Narrows the type; the read returns published Assignments only.
-      if (!isPublishedStatus(status)) continue;
-
-      const shift = assignmentShiftsById.get(assignment.shiftId as string);
-      const participation = participationsById.get(
-        assignment.participationId as string,
-      );
-      const servedEvent =
-        participation && eventsById.get(participation.eventId as string);
-      if (
-        shift &&
-        servedEvent &&
-        compareInstants({ left: shift.startTime, right: now }) <= 0
-      ) {
-        const bucket = servedByMonth.get(
-          firstOfMonth({ day: today({ instant: shift.startTime, timeZone }) }),
-        );
-        const servedRequirement = requirementsById.get(
-          assignment.shiftRequirementId,
-        );
-        const servedRole = rolesById.get(assignment.roleId as string);
-        // Counted only when listed, so the month's count and detail agree.
-        if (bucket && servedRequirement && servedRole) {
-          bucket.served += 1;
-          bucket.shifts.push({
-            assignmentId: assignment.id as string,
-            eventTitle: servedEvent.title,
-            startTime: shift.startTime,
-            endTime: shift.endTime,
-            roleName: servedRole.name,
-            sectorName: servedRequirement.sectorName,
-          });
-        }
-      }
-      if (
-        !participation ||
-        !shift ||
-        compareInstants({ left: shift.endTime, right: now }) <= 0
-      )
-        continue;
-
-      const event = eventsById.get(participation.eventId as string);
-      const ministry = ministryById.get(participation.ministryId as string);
-      if (!event || !ministry) continue;
-
-      // The inner join to sector guarantees a name for every found requirement.
-      const requirement = requirementsById.get(assignment.shiftRequirementId);
-      const role = rolesById.get(assignment.roleId as string);
-      if (!requirement || !role) continue;
-      const timingState: 'in_progress' | 'upcoming' =
-        compareInstants({ left: shift.startTime, right: now }) <= 0
-          ? 'in_progress'
-          : 'upcoming';
-
-      const item: DashboardAssignmentItem = {
-        assignmentId: assignment.id as string,
-        eventTimeBlockId: assignment.eventTimeBlockId as string,
-        shiftId: shift.id as string,
-        participationId: participation.id as string,
-        roleId: assignment.roleId as string,
-        roleName: role.name,
-        sectorName: requirement.sectorName,
-        startTime: shift.startTime,
-        endTime: shift.endTime,
-        status,
-        timingState,
-        swapRequested: openSwapIds.has(assignment.id as string),
-        replacing: replacingIds.has(assignment.id as string),
-      };
-
-      upcoming.push({
-        ...item,
-        eventId: event.id as string,
-        eventTitle: event.title,
-        ministryId: participation.ministryId as string,
-        ministryName: ministry.name,
-      });
-      if (timingState === 'upcoming') {
-        const month = firstOfMonth({
-          day: today({ instant: shift.startTime, timeZone }),
-        });
-        const shifts = scheduledByMonth.get(month) ?? [];
-        shifts.push({
-          assignmentId: item.assignmentId,
-          eventTitle: event.title,
-          startTime: shift.startTime,
-          endTime: shift.endTime,
-          roleName: role.name,
-          sectorName: requirement.sectorName,
-        });
-        scheduledByMonth.set(month, shifts);
-      }
-    }
-
-    const upcomingAssignments = upcoming.slice(0, this.upcomingLimit);
-
-    const [unreadNotificationCount, notificationPreviewResult] =
-      await Promise.all([
-        this.notificationRepo.countUnread({
-          scopeId: churchId,
-          recipientId: userId,
-        }),
-        this.notificationRepo.list({
-          scopeId: churchId,
-          recipientId: userId,
-          limit: NOTIFICATION_PREVIEW_LIMIT,
-        }),
-      ]);
-    const notificationPreview = await this.notificationKinds.rewordInboxPage({
-      owner: { userId, churchId },
-      notices: notificationPreviewResult.items,
-    });
-
-    const defaultMinistryId =
-      upcomingAssignments[0]?.ministryId ?? ministries[0]?.id;
-
-    return {
-      upcomingAssignments,
-      nextAssignment: upcoming[0] ?? null,
-      unreadNotificationCount,
-      notificationPreview,
-      defaultMinistryId,
-      ministryOptions: ministries,
-      servingHistory: [...servedByMonth.values()],
-      scheduledByMonth: [...scheduledByMonth].map(([month, shifts]) => ({
-        month,
-        shifts,
-      })),
-    };
   }
 
   async getPublishedSchedule(

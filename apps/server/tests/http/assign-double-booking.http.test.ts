@@ -22,7 +22,7 @@ import {
   it,
   vi,
 } from 'vitest';
-import { VolunteerController } from '@/api/controllers/volunteer-controller';
+import { VolunteerSchedulingController } from '@/api/controllers/volunteer-schedule-controller';
 import type { CycleBuilderResponse } from '@/api/dtos/cycle-builder.dto';
 import { proposalReviewTokenFor } from '@/domain/services/scheduling/assignment-proposal';
 import type { ReviewedAddition } from '@/domain/services/scheduling/assignment-proposal.types';
@@ -99,7 +99,7 @@ beforeAll(async () => {
       instance.register(controller.registerRoutes.bind(controller), {
         prefix: controller.prefix,
       });
-      const volunteerController = new VolunteerController({
+      const volunteerController = new VolunteerSchedulingController({
         sessionGateway: testSessionGateway(),
         volunteerManager: managers.volunteerManager,
         activeChurchResolver: activeChurchResolver as never,

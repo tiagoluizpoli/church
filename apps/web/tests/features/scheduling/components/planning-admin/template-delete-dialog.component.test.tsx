@@ -3,10 +3,6 @@ import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  eventGroupsQueryKey,
-  MINISTRIES_QUERY_KEY,
-} from '@/features/ministries/ministry-queries';
 import { TemplateDeleteDialog } from '@/features/scheduling/components/planning-admin/template-delete-dialog';
 import {
   TEMPLATE_LIST_QUERY_KEY,
@@ -14,6 +10,10 @@ import {
   templateUsageQueryKey,
   USUAL_SETUP_QUERY_KEY,
 } from '@/features/scheduling/components/planning-admin/template-query-keys';
+import {
+  eventGroupsQueryKey,
+  MINISTRIES_QUERY_KEY,
+} from '@/shared/queries/ministry-queries';
 import { startHangingRefetch } from '@/tests/setup/refetch';
 import { renderWithProviders } from '@/tests/setup/render';
 

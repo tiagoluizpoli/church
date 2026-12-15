@@ -17,7 +17,7 @@ import {
   it,
   vi,
 } from 'vitest';
-import { VolunteerController } from '@/api/controllers/volunteer-controller';
+import { VolunteerSchedulingController } from '@/api/controllers/volunteer-schedule-controller';
 import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
@@ -68,7 +68,7 @@ beforeAll(async () => {
     locale: testLocale,
     errorReporter: testErrorReporter,
   });
-  const controller = new VolunteerController({
+  const controller = new VolunteerSchedulingController({
     sessionGateway: testSessionGateway(),
     volunteerManager: createSchedulingManagers().volunteerManager,
     activeChurchResolver: new DbActiveChurchResolver({

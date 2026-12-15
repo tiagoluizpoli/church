@@ -22,12 +22,12 @@ import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Spinner } from '@/components/ui/spinner';
 import { INVITATIONS_QUERY_KEY } from '@/features/invitations/invitation-queries';
-import { useMinistryList } from '@/features/ministries/ministry-queries';
 import { MinistryPlaceFields } from '@/features/people/components/ministry-place-fields';
 import { PEOPLE_QUERY_KEY } from '@/features/people/people-queries';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { useTimezone } from '@/shared/hooks/use-timezone';
+import { useMinistryList } from '@/shared/queries/ministry-queries';
 import { formatInstantOf } from '@/shared/utils/church-time';
 import { adminApi, invitationsApi } from '@/utils/api-instances';
 

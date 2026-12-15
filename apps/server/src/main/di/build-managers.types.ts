@@ -20,6 +20,7 @@ export type Managers = Pick<
   | 'undoWindows'
   | 'cycleManager'
   | 'planningEventManager'
+  | 'volunteerHomeManager'
   | 'volunteerManager'
   | 'swapRequestManager'
   | 'swapRequestListManager'

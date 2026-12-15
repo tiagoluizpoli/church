@@ -44,8 +44,6 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { FormControlSizeProvider } from '@/components/ui/form-control-size';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useSectorList } from '@/features/ministries/ministry-queries';
-import { useMinistryRoles } from '@/features/ministries/role-queries';
 import { availabilityStatusQueryKey } from '@/features/scheduling/components/availability-status-query';
 import {
   HeadcountGrid,
@@ -77,6 +75,8 @@ import type {
 import { STRUCK } from '@/lib/struck';
 import { cn } from '@/lib/utils';
 import { useTimezone } from '@/shared/hooks/use-timezone';
+import { useSectorList } from '@/shared/queries/ministry-queries';
+import { useMinistryRoles } from '@/shared/queries/role-queries';
 import { dayOf, formatTimeOf } from '@/shared/utils/church-time';
 import { pluralMessage } from '@/shared/utils/plural';
 import { adminApi } from '@/utils/api-instances';

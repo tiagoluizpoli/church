@@ -2,7 +2,6 @@ import { appConfig } from '@church/app-config';
 import { parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import { DbAssignmentManager } from '@/application/db-assignment-manager';
-import { DbVolunteerManager } from '@/application/db-volunteer-manager';
 import {
   AssignmentId,
   AvailabilityCheckId,
@@ -58,6 +57,7 @@ import {
   createSchedulePublishedNoticesFake,
   createSwapRequestCoverNoticesFake,
 } from '@/tests/test-support/swap-request-cover-notices';
+import { buildVolunteerManagers } from '@/tests/test-support/volunteer-managers';
 
 const churchId = ChurchId.from('church');
 const shiftId = ShiftId.from('shift');
@@ -237,7 +237,7 @@ function createHarness() {
     staffingSeeder: {} as never,
     unitOfWork,
   });
-  const volunteerManager = new DbVolunteerManager({
+  const { volunteerHomeManager } = buildVolunteerManagers({
     swapRequestRepo: createSwapRequestRepositoryFake(),
     volunteerRepo: volunteerRepository,
     assignmentRepo,
@@ -258,7 +258,7 @@ function createHarness() {
   });
   return {
     manager,
-    volunteerManager,
+    volunteerHomeManager,
     participationModules,
     requirement,
     notifications,

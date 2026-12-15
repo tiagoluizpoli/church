@@ -21,7 +21,7 @@ import {
   vi,
 } from 'vitest';
 import { SwapRequestController } from '@/api/controllers/swap-request-controller';
-import { VolunteerController } from '@/api/controllers/volunteer-controller';
+import { VolunteerSchedulingController } from '@/api/controllers/volunteer-schedule-controller';
 import { ChurchNotifications } from '@/application/church-notifications';
 import { ChurchRecipients } from '@/application/church-recipients';
 import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
@@ -166,7 +166,7 @@ beforeAll(async () => {
       activeChurchResolver,
       swapRequestManager: makeManager(),
     }),
-    new VolunteerController({
+    new VolunteerSchedulingController({
       sessionGateway: testSessionGateway(),
       volunteerManager: createSchedulingManagers().volunteerManager,
       activeChurchResolver,

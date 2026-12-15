@@ -8,7 +8,6 @@ import { Label } from '@/components/ui/label';
 import { Pending } from '@/components/ui/pending';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useMinistryRoles } from '@/features/ministries/role-queries';
 import type {
   LevelChoiceProps,
   MinistryFieldProps,
@@ -18,6 +17,7 @@ import type {
 } from '@/features/people/components/ministry-place-fields.types';
 import { cn } from '@/lib/utils';
 import { MinistrySelect } from '@/shared/components/ministry-select';
+import { useMinistryRoles } from '@/shared/queries/role-queries';
 
 const LEVELS = ['volunteer', 'leader'] as const;
 

@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { UsualSetupList } from '@/features/ministries/components/usual-setup/usual-setup-list';
+import { UsualSetupList } from '@/features/scheduling/components/usual-setup/usual-setup-list';
 
 export const Route = createFileRoute(
   '/app/_active-church/ministries/$ministryId/usual-setup/',

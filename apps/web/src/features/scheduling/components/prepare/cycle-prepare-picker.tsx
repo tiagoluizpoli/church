@@ -9,7 +9,7 @@ import {
   WorkspaceIntroPanel,
   WorkspacePage,
 } from '@/components/workspace-page';
-import { useMinistryList } from '@/features/ministries/ministry-queries';
+import { useMinistryList } from '@/shared/queries/ministry-queries';
 
 export interface CyclePreparePickerProps {
   cycleId: string;

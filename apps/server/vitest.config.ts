@@ -126,6 +126,7 @@ export default defineConfig({
             // The five phase-manager suites #701 moved from integration.
             'tests/application/planning-phase3.managers.test.ts',
             'tests/application/scheduling-phase4.managers.test.ts',
+            'tests/application/db-volunteer-home-manager.test.ts',
             'tests/application/db-volunteer-manager.volunteer-availability.test.ts',
             'tests/application/db-assignment-manager.assign.test.ts',
             'tests/application/db-assignment-manager.live-changes.test.ts',

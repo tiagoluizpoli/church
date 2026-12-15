@@ -4,7 +4,8 @@ import { fromDate } from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
 import { DbAssignmentManager } from '@/application/db-assignment-manager';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbVolunteerManager } from '@/application/db-volunteer-manager';
+import type { DbVolunteerHomeManager } from '@/application/db-volunteer-home-manager';
+import type { DbVolunteerManager } from '@/application/db-volunteer-manager';
 import { UsualSetupStaffingSeeder } from '@/application/usual-setup-staffing-seeder';
 import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
 import type { RoleRepository } from '@/domain/contracts/infrastructure/role.repository';
@@ -51,6 +52,7 @@ import {
   type ParticipationModules,
 } from '@/tests/test-support/participation-modules';
 import { buildDrizzleSwapRequestCoverNotices } from '@/tests/test-support/swap-request-cover-notices';
+import { buildVolunteerManagers } from '@/tests/test-support/volunteer-managers';
 
 /**
  * The managers and seed steps the assign (phase 6) and live-change
@@ -60,6 +62,7 @@ import { buildDrizzleSwapRequestCoverNotices } from '@/tests/test-support/swap-r
 export interface SchedulingManagers {
   assignmentManager: DbAssignmentManager;
   participationModules: ParticipationModules;
+  volunteerHomeManager: DbVolunteerHomeManager;
   volunteerManager: DbVolunteerManager;
   assignmentRepo: DrizzleAssignmentRepository;
   participationRepo: DrizzleMinistryParticipationRepository;
@@ -171,7 +174,7 @@ export function createSchedulingManagers({
       unitOfWork,
     }),
     participationModules,
-    volunteerManager: new DbVolunteerManager({
+    ...buildVolunteerManagers({
       swapRequestRepo: new DrizzleSwapRequestRepository({
         db: schedulingTestDb,
       }),

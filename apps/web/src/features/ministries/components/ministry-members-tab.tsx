@@ -28,14 +28,14 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { MinistryMembersInvite } from '@/features/ministries/components/ministry-members-invite';
+import { RoleBadges } from '@/features/people/components/role-badges';
+import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
 import {
   MINISTRY_MEMBERS_SEARCH_MAX_LENGTH,
   useMinistryMembers,
-} from '@/features/ministries/ministry-members-queries';
-import { useMinistry } from '@/features/ministries/ministry-queries';
-import { useMinistryRoles } from '@/features/ministries/role-queries';
-import { RoleBadges } from '@/features/people/components/role-badges';
-import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
+} from '@/shared/queries/ministry-members-queries';
+import { useMinistry } from '@/shared/queries/ministry-queries';
+import { useMinistryRoles } from '@/shared/queries/role-queries';
 
 const ANY = 'any';
 const SKELETON_ROWS = [0, 1, 2];

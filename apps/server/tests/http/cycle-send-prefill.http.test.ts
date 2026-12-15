@@ -34,8 +34,6 @@ import { DbCycleManager } from '@/application/db-cycle-manager';
 import { DbEventTemplateManager } from '@/application/db-event-template-manager';
 import { DbMinistryManager } from '@/application/db-ministry-manager';
 import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
-import { UsualSetupStaffingSeeder } from '@/application/usual-setup-staffing-seeder';
-import { ProfileSeeder } from '@/domain/services/church-identity/profile-seeder';
 import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleActuallyServesRepository } from '@/infrastructure/repositories/drizzle-actually-serves.repository';
@@ -44,14 +42,10 @@ import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cy
 import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';
 import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
-import { DrizzleMinistrySchedulingSettingsRepository } from '@/infrastructure/repositories/drizzle-ministry-scheduling-settings.repository';
 import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
-import { DrizzleShiftRepository } from '@/infrastructure/repositories/drizzle-shift.repository';
 import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositories/drizzle-template-precedence.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
-import { DrizzleUsualSetupRepository } from '@/infrastructure/repositories/drizzle-usual-setup.repository';
 import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
@@ -78,6 +72,7 @@ import {
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
 import { buildDrizzleAssignmentLifecycle } from '@/tests/test-support/assignment-lifecycle';
+import { buildDrizzleCalendarChanges } from '@/tests/test-support/calendar-changes';
 import { ChurchAdminControllers } from '@/tests/test-support/church-admin-controllers';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
@@ -102,28 +97,11 @@ function createManagers() {
   const eventRepository = new DrizzlePlanningEventRepository({ db });
   const churchRepository = new DrizzleChurchRepository({ db });
   const unitOfWork = new DrizzleUnitOfWork({ db });
-  const participationRepository = new DrizzleMinistryParticipationRepository({
-    db,
-  });
-  const shiftRepository = new DrizzleShiftRepository({ db });
-  const usualSetupRepository = new DrizzleUsualSetupRepository({ db });
   const ministryRepository = new DrizzleMinistryRepository({
     db,
     reviewAnswers: [],
   });
   const templateRepository = new DrizzleEventTemplateRepository({ db });
-  const staffingSeeder = new UsualSetupStaffingSeeder({
-    profileSeeder: new ProfileSeeder(),
-    participationRepository,
-    actuallyServesRepository: new DrizzleActuallyServesRepository({ db }),
-    shiftRepository,
-    usualSetupRepository,
-    ministryRepository,
-    ministrySchedulingSettingsRepository:
-      new DrizzleMinistrySchedulingSettingsRepository({
-        db: db,
-      }),
-  });
   return {
     ministryRepository,
     cycleManager: new DbCycleManager({
@@ -131,13 +109,8 @@ function createManagers() {
       eventRepository,
       churchRepository,
       unitOfWork,
-      participationRepository,
-      staffingSeeder,
-      volunteerRepository: new DrizzleVolunteerRepository({ db }),
-      notifications: new ChurchNotifications({
-        churchIdentity: nullChurchIdentity,
-        outboxRepository: new DrizzleOutboxRepository({ db }),
-      }),
+      actuallyServesRepository: new DrizzleActuallyServesRepository({ db }),
+      calendarChanges: buildDrizzleCalendarChanges({ db }),
     }),
     planningEventManager: new DbPlanningEventManager({
       cycleEventGenerator: new CycleEventGenerator(),
@@ -678,6 +651,64 @@ describe('POST /admin/cycles/:cycleId/send pre-fills staffing from the latest Us
       state: 'sent',
       events: ['scheduled'],
     });
+  });
+
+  it('pre-fills a Ministry created after the Draft Events from its Usual setup and counts it in the summary', async () => {
+    const fixture = await seed();
+    const db = schedulingTestDb;
+    const churchId = fixture.churchId;
+    expect((await applyTemplates(fixture)).statusCode).toBe(201);
+    // Created after the Events, so nothing of it exists on them yet.
+    const late = await buildMinistry({ db, churchId, name: 'Late' });
+    const usher = await buildSector({
+      db,
+      churchId,
+      ministryId: late.id,
+      name: 'Usher',
+    });
+    const greeter = await buildRole({
+      db,
+      churchId,
+      ministryId: late.id,
+      name: 'Greeter',
+    });
+    expect(
+      (
+        await saveSetup(late.id, fixture.service.id, {
+          serves: true,
+          shiftSplit: { kind: 'equal', count: 1 },
+          headcounts: [
+            {
+              shiftIndex: 0,
+              sectorId: usher.id,
+              roleId: greeter.id,
+              peopleNeeded: 2,
+            },
+          ],
+        })
+      ).statusCode,
+    ).toBe(200);
+    // All in and Late.
+    expect(await summary(fixture)).toEqual({
+      eventCount: 2,
+      prefilledMinistryCount: 2,
+    });
+
+    expect((await send(fixture)).statusCode).toBe(204);
+
+    const { inclusions, shifts } = await staffing(fixture.cycleId);
+    expect(inclusions.filter(({ ministry }) => ministry === 'Late')).toEqual([
+      { ministry: 'Late', block: 'Service' },
+    ]);
+    expect(shifts.filter(({ ministry }) => ministry === 'Late')).toEqual([
+      {
+        ministry: 'Late',
+        block: 'Service',
+        start: '2027-01-03T13:00:00.000Z',
+        end: '2027-01-03T15:00:00.000Z',
+        requirements: ['Usher:2'],
+      },
+    ]);
   });
 
   it('leaves one-off and deleted-source blocks unseeded and falls back to one whole-block Shift on template drift without retiming the copy', async () => {

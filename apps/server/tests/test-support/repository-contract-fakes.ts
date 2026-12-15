@@ -481,6 +481,7 @@ export function createUsuallyServesRepositoryFake() {
 
 export function createActuallyServesRepositoryFake() {
   return {
+    copyUsual: vi.fn<ActuallyServesRepository['copyUsual']>(),
     add: vi.fn<ActuallyServesRepository['add']>(),
     remove: vi.fn<ActuallyServesRepository['remove']>(),
   } satisfies ActuallyServesRepository;

@@ -9,6 +9,7 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 import { DbCycleManager } from '@/application/db-cycle-manager';
 import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
+import { SchedulingCalendarChange } from '@/application/scheduling-calendar-change';
 import { UsualSetupStaffingSeeder } from '@/application/usual-setup-staffing-seeder';
 import {
   ChurchId,
@@ -91,6 +92,7 @@ function createPlanningDependencies() {
   });
   const volunteerRepository = createVolunteerRepositoryFake();
   volunteerRepository.listActiveMinistryLeaderships.mockResolvedValue([]);
+  const notifications = { enqueue: vi.fn(async () => undefined) };
   return {
     cycleRepository,
     eventRepository,
@@ -102,7 +104,16 @@ function createPlanningDependencies() {
     unitOfWork,
     staffingSeeder,
     volunteerRepository,
-    notifications: { enqueue: vi.fn(async () => undefined) },
+    notifications,
+    actuallyServesRepository: createActuallyServesRepositoryFake(),
+    calendarChanges: [
+      new SchedulingCalendarChange({
+        participationRepository,
+        staffingSeeder,
+        volunteerRepository,
+        notifications,
+      }),
+    ],
   };
 }
 

@@ -8,15 +8,13 @@ import type {
   CycleState,
 } from '../../entities/cycle';
 import type { EventWithEventTimeBlocks } from '../../entities/event';
-import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
-import type { IUsualSetupStaffingSeeder } from '@/domain/contracts/application/usual-setup-staffing-seeder';
+import type { ICalendarChange } from '@/domain/contracts/application/calendar-change';
+import type { ActuallyServesRepository } from '@/domain/contracts/infrastructure/actually-serves.repository';
 import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
 import type { CycleRepository } from '@/domain/contracts/infrastructure/cycle.repository';
-import type { MinistryParticipationRepository } from '@/domain/contracts/infrastructure/ministry-participation.repository';
 import type { PlanningEventRepository } from '@/domain/contracts/infrastructure/planning-event.repository';
 import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
 import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
-import type { VolunteerRepository } from '@/domain/contracts/infrastructure/volunteer.repository';
 
 export interface CreateCycleManagerInput {
   churchId: ChurchId;
@@ -56,7 +54,7 @@ export interface GetSendSummaryManagerInput {
 /** Advisory Send confirmation facts; Send rechecks everything itself. */
 export interface CycleSendSummary {
   eventCount: number;
-  /** Distinct active Ministries the Usual setup would pre-fill. */
+  /** Distinct Ministries the calendar change answers would pre-fill. */
   prefilledMinistryCount: number;
 }
 
@@ -121,19 +119,12 @@ export interface SendableCycle {
   draftEvents: EventWithEventTimeBlocks[];
 }
 
-export interface EnqueueCycleReadyInput {
-  churchId: ChurchId;
-  cycleId: CycleId;
-  tx: TransactionContext;
-}
-
 export interface DbCycleManagerDependencies {
   cycleRepository: CycleRepository;
   eventRepository: PlanningEventRepository;
   churchRepository: ChurchRepository;
   unitOfWork: UnitOfWork;
-  participationRepository: MinistryParticipationRepository;
-  staffingSeeder: IUsualSetupStaffingSeeder;
-  volunteerRepository: VolunteerRepository;
-  notifications: IChurchNotifications;
+  actuallyServesRepository: ActuallyServesRepository;
+  /** Each Module's answer to a calendar change, asked in this order. */
+  calendarChanges: ICalendarChange[];
 }

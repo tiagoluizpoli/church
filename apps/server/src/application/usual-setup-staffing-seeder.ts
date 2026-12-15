@@ -106,16 +106,37 @@ export class UsualSetupStaffingSeeder implements IUsualSetupStaffingSeeder {
    * The distinct active Ministries `seed` would include in at least one block,
    * planned from the same policy without writing anything.
    */
-  async plannedMinistryIds(input: SeedStaffingInput): Promise<Set<MinistryId>> {
+  async plannedMinistryIds({
+    eventTimeBlocks,
+    setup,
+  }: SeedStaffingInput): Promise<Set<MinistryId>> {
     const ministryIds = new Set<MinistryId>();
-    for await (const { participation } of this.includedPlans(input)) {
-      ministryIds.add(participation.ministryId);
+    for (const ministryId of setup.directionByMinistry.keys()) {
+      if (
+        eventTimeBlocks.some(
+          (block) => this.planFor({ ministryId, block, setup })?.include,
+        )
+      ) {
+        ministryIds.add(ministryId);
+      }
     }
     return ministryIds;
   }
 
   async seed(input: SeedStaffingInput): Promise<void> {
-    const { churchId, tx } = input;
+    const { churchId, eventTimeBlocks, setup, tx } = input;
+    // An active Ministry created after the Events has no participation yet.
+    const eventIds = [
+      ...new Set(eventTimeBlocks.map(({ eventId }) => eventId)),
+    ];
+    for (const ministryId of setup.directionByMinistry.keys()) {
+      await this.participationRepository.createMany({
+        churchId,
+        ministryId,
+        eventIds,
+        tx,
+      });
+    }
     for await (const included of this.includedPlans(input)) {
       await this.writePlan({ ...included, churchId, tx });
     }
@@ -129,7 +150,11 @@ export class UsualSetupStaffingSeeder implements IUsualSetupStaffingSeeder {
     setup,
     tx,
   }: SeedParticipationBlockInput): Promise<boolean> {
-    const plan = this.planFor({ participation, block, setup });
+    const plan = this.planFor({
+      ministryId: participation.ministryId,
+      block,
+      setup,
+    });
     if (!plan?.include) return false;
     await this.writePlan({ churchId, participation, block, plan, tx });
     return true;
@@ -183,17 +208,16 @@ export class UsualSetupStaffingSeeder implements IUsualSetupStaffingSeeder {
   }
 
   private planFor({
-    participation,
+    ministryId,
     block,
     setup,
   }: PlanForInput): ParticipationSeedPlan | undefined {
-    const direction = setup.directionByMinistry.get(participation.ministryId);
+    const direction = setup.directionByMinistry.get(ministryId);
     if (!direction) return undefined;
 
     return this.profileSeeder.plan({
       eventTimeBlock: block,
-      profileEntries:
-        setup.entriesByMinistry.get(participation.ministryId) ?? [],
+      profileEntries: setup.entriesByMinistry.get(ministryId) ?? [],
       ministryDefaultDirection: direction,
       globalDefaultAllIn: setup.globalDefaultAllIn,
       timeZone: setup.timeZone,
@@ -225,7 +249,11 @@ export class UsualSetupStaffingSeeder implements IUsualSetupStaffingSeeder {
 
       for (const block of blocks) {
         for (const participation of participations) {
-          const plan = this.planFor({ participation, block, setup });
+          const plan = this.planFor({
+            ministryId: participation.ministryId,
+            block,
+            setup,
+          });
           if (plan?.include) yield { block, participation, plan };
         }
       }

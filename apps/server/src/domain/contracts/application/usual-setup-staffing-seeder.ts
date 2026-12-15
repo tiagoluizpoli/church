@@ -61,7 +61,7 @@ export interface SeedParticipationBlockInput {
 }
 
 export interface PlanForInput {
-  participation: MinistryParticipation;
+  ministryId: MinistryId;
   block: StaffingSeedEventTimeBlock;
   setup: UsualSetupSeedContext;
 }

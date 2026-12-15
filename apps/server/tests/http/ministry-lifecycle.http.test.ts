@@ -1,13 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import { appConfig } from '@church/app-config';
 import {
+  actuallyServes,
   cycle,
   ministry,
   ministryMembership,
   ministryParticipation,
 } from '@church/db';
 import { m } from '@church/i18n/messages';
-import { addMinutes, fromDate, resetClock, setTestClock } from '@lunalabs/time';
+import {
+  addMinutes,
+  fromDate,
+  parseTimeOfDay,
+  resetClock,
+  setTestClock,
+} from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,
@@ -24,6 +31,7 @@ import { MinistryController } from '@/api/controllers/ministry-controller';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbMinistryManager } from '@/application/db-ministry-manager';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleActuallyServesRepository } from '@/infrastructure/repositories/drizzle-actually-serves.repository';
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleMinistryInvitationRepository } from '@/infrastructure/repositories/drizzle-ministry-invitation.repository';
 import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
@@ -37,6 +45,7 @@ import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildMinistry } from '@/seeds/builders/ministry';
+import { buildEventTemplate, buildUsualSetup } from '@/seeds/builders/planning';
 import {
   buildCycle,
   buildEvent,
@@ -898,6 +907,104 @@ describe('POST /ministries/:ministryId/archive', () => {
       .from(ministryParticipation)
       .where(eq(ministryParticipation.eventId, eventRow.id));
     expect(seededMinistries).toEqual([{ ministryId: fixture.kidsId }]);
+  });
+
+  it("makes Send's copy of the usual serves that waited on an in-flight archive leave the Ministry out", async () => {
+    const db = schedulingTestDb;
+    const template = await buildEventTemplate({
+      db,
+      churchId: CHURCH_A,
+      name: 'Racing template',
+      recurrence: { kind: 'weekly', weekdays: [0] },
+      blocks: [
+        {
+          label: 'Service',
+          startTime: parseTimeOfDay({ value: '10:00' }),
+          endTime: parseTimeOfDay({ value: '11:00' }),
+        },
+      ],
+    });
+    const [templateBlock] = template.blocks;
+    if (!templateBlock) throw new Error('template block');
+    for (const ministryId of [fixture.worshipId, fixture.kidsId]) {
+      await buildUsualSetup({
+        db,
+        churchId: CHURCH_A,
+        ministryId,
+        sourceTemplateTimeBlockId: templateBlock.id,
+        id: randomUUID(),
+        serves: true,
+        shiftSplit: { kind: 'equal', count: 1 },
+        headcounts: [],
+      });
+    }
+    const cycleRow = await buildCycle({
+      db,
+      churchId: CHURCH_A,
+      name: 'Racing',
+      startDate: '2026-01-01' as never,
+      endDate: '2026-12-31' as never,
+      state: 'draft',
+    });
+    const eventRow = await buildEvent({
+      db,
+      churchId: CHURCH_A,
+      cycleId: cycleRow.id,
+      title: 'Racing event',
+      start: at(60),
+      end: at(120),
+      status: 'draft',
+    });
+    const block = await buildEventTimeBlock({
+      db,
+      churchId: CHURCH_A,
+      eventId: eventRow.id,
+      sourceTemplateTimeBlockId: templateBlock.id,
+      start: at(60),
+      end: at(120),
+    });
+    const unitOfWork = new DrizzleUnitOfWork({ db });
+    const ministryRepo = new DrizzleMinistryRepository({
+      db,
+      reviewAnswers: [],
+    });
+    let release!: () => void;
+    let archived!: () => void;
+    const archivedSignal = new Promise<void>((resolve) => {
+      archived = resolve;
+    });
+    const scope = {
+      churchId: CHURCH_A as never,
+      ministryId: fixture.worshipId as never,
+    };
+
+    // The archive transaction's own steps, paused before commit.
+    const archiving = unitOfWork.run(async (tx) => {
+      await ministryRepo.lockActive({ ...scope, strength: 'update', tx });
+      await ministryRepo.archive({ ...scope, archivedAt: NOW, tx });
+      archived();
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+    });
+    await archivedSignal;
+    const copying = unitOfWork.run((tx) =>
+      new DrizzleActuallyServesRepository({ db }).copyUsual({
+        churchId: CHURCH_A as never,
+        eventTimeBlockIds: [block.id as never],
+        tx,
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    release();
+    await archiving;
+    await copying;
+
+    const serving = await db
+      .select({ ministryId: actuallyServes.ministryId })
+      .from(actuallyServes)
+      .where(eq(actuallyServes.eventTimeBlockId, block.id));
+    expect(serving).toEqual([{ ministryId: fixture.kidsId }]);
   });
 
   it('keeps an archived Ministry out of fresh Cycle seeding', async () => {

@@ -55,6 +55,7 @@ import { ChurchNotifications } from '../../application/church-notifications';
 import { ChurchRecipients } from '../../application/church-recipients';
 import { DbChurchIdentitySnapshotter } from '../../application/db-church-identity-snapshotter';
 import { ScheduleBaseline } from '../../application/schedule-baseline';
+import { SchedulingCalendarChange } from '../../application/scheduling-calendar-change';
 import { SchedulingMinistryMembershipChange } from '../../application/scheduling-ministry-membership-change';
 import { SchedulingNotificationFacts } from '../../application/scheduling-notification-facts';
 import { SchedulingVolunteerHomeAnswer } from '../../application/scheduling-volunteer-home-answer';
@@ -352,6 +353,15 @@ export function buildManagers({
     ministryRepository,
     ministrySchedulingSettingsRepository,
   });
+  // Every Module that answers a calendar change; Scheduling only, today.
+  const calendarChanges = [
+    new SchedulingCalendarChange({
+      participationRepository: ministryParticipationRepository,
+      staffingSeeder,
+      volunteerRepository,
+      notifications,
+    }),
+  ];
   const cycleManager =
     overrides.cycleManager ??
     new DbCycleManager({
@@ -359,10 +369,8 @@ export function buildManagers({
       eventRepository: planningEventRepository,
       churchRepository,
       unitOfWork,
-      participationRepository: ministryParticipationRepository,
-      staffingSeeder,
-      volunteerRepository,
-      notifications,
+      actuallyServesRepository,
+      calendarChanges,
     });
   const planningEventManager =
     overrides.planningEventManager ??

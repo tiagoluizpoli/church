@@ -158,6 +158,7 @@ export default defineConfig({
           ],
           include: [
             'tests/application/db-church-programme-manager.integration.test.ts',
+            'tests/application/db-cycle-manager.integration.test.ts',
             'tests/application/db-elapsed-cycle-resolver.integration.test.ts',
             'tests/application/db-public-event-manager.integration.test.ts',
             'tests/application/scheduling-ministry-membership-change.integration.test.ts',

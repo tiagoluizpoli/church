@@ -103,7 +103,6 @@ function ministry(name: string) {
     id: MINISTRY_ID,
     churchId: 'church-1',
     name,
-    defaultDirection: 'all_out',
     createdAt: '2026-11-01T00:00:00Z',
     updatedAt: '2026-11-01T00:00:00Z',
   };

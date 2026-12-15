@@ -127,9 +127,7 @@ beforeEach(() => {
     callerCapabilitiesFixture({ isChurchAdmin: true }),
   );
   listMinistries.mockResolvedValue({
-    ministries: [
-      { id: 'm-worship', name: 'Worship', defaultDirection: 'forward' },
-    ],
+    ministries: [{ id: 'm-worship', name: 'Worship' }],
   });
   listMinistryRoles.mockResolvedValue({
     roles: [{ id: 'r-singer', name: 'Singer' }],

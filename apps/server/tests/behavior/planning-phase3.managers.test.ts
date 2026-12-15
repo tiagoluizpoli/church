@@ -35,6 +35,7 @@ import {
 import { ProfileSeeder } from '@/domain/services/church-identity/profile-seeder';
 import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
 import {
+  createActuallyServesRepositoryFake,
   createChurchRepositoryFake,
   createCycleRepositoryFake,
   createEventTemplateRepositoryFake,
@@ -81,6 +82,7 @@ function createPlanningDependencies() {
   const staffingSeeder = new UsualSetupStaffingSeeder({
     profileSeeder: new ProfileSeeder(),
     participationRepository,
+    actuallyServesRepository: createActuallyServesRepositoryFake(),
     shiftRepository,
     usualSetupRepository,
     ministryRepository,

@@ -1,5 +1,6 @@
 import {
   account,
+  actuallyServes,
   addChurchMember,
   assignment,
   assignmentAudit,
@@ -33,7 +34,6 @@ import {
   ministrySchedulingSettings,
   notification,
   outboxMessage,
-  participationEventTimeBlockInclusion,
   role,
   runtimeConfiguration,
   scheduleLastTold,
@@ -427,9 +427,9 @@ async function seedEveryTenantedTable(): Promise<void> {
     eventId: IDS.event,
   });
 
-  await testDb.insert(participationEventTimeBlockInclusion).values({
+  await testDb.insert(actuallyServes).values({
     churchId: IDS.church,
-    participationId: IDS.participation,
+    ministryId: IDS.ministry,
     eventTimeBlockId: IDS.eventTimeBlock,
   });
 

@@ -23,6 +23,7 @@ import type {
 } from '../../services/scheduling/shift-splitter.types';
 import type { IParticipationReader } from './participation-reader';
 import type { IUsualSetupStaffingSeeder } from './usual-setup-staffing-seeder';
+import type { ActuallyServesRepository } from '@/domain/contracts/infrastructure/actually-serves.repository';
 import type { AssignmentRepository } from '@/domain/contracts/infrastructure/assignment.repository';
 import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
 import type { CycleRepository } from '@/domain/contracts/infrastructure/cycle.repository';
@@ -276,6 +277,7 @@ export interface DbPrepareManagerDependencies {
   eventTimeBlockRepository: EventTimeBlockRepository;
   ministryRepository: MinistryRepository;
   participationRepository: MinistryParticipationRepository;
+  actuallyServesRepository: ActuallyServesRepository;
   shiftRepository: ShiftRepository;
   staffingSeeder: IUsualSetupStaffingSeeder;
   unavailableShiftRepository: UnavailableShiftRepository;

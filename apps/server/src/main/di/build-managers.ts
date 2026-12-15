@@ -88,6 +88,7 @@ export function buildManagers({
     ministryParticipationRepository,
     usualSetupRepository,
     usuallyServesRepository,
+    actuallyServesRepository,
     shiftRepository,
     churchRepository,
     publicEventRepository,
@@ -345,6 +346,7 @@ export function buildManagers({
   const staffingSeeder = new UsualSetupStaffingSeeder({
     profileSeeder: new ProfileSeeder(),
     participationRepository: ministryParticipationRepository,
+    actuallyServesRepository,
     shiftRepository,
     usualSetupRepository,
     ministryRepository,
@@ -473,6 +475,7 @@ export function buildManagers({
       eventTimeBlockRepository,
       ministryRepository,
       participationRepository: ministryParticipationRepository,
+      actuallyServesRepository,
       shiftRepository,
       staffingSeeder,
       unavailableShiftRepository,

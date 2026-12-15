@@ -1,11 +1,12 @@
 import {
+  actuallyServes,
   assignment,
   assignmentAudit,
   church,
   member,
   ministryMembershipRole,
+  ministryParticipation,
   organization,
-  participationEventTimeBlockInclusion,
   shiftRequirement,
   unavailableShift,
   volunteer,
@@ -557,11 +558,12 @@ describe('integration composition of the shared seed builders', () => {
     expect(audits).toHaveLength(1);
     const inclusions = await testDb
       .select()
-      .from(participationEventTimeBlockInclusion)
-      .where(
-        eq(
-          participationEventTimeBlockInclusion.participationId,
-          participation.id,
+      .from(actuallyServes)
+      .innerJoin(
+        ministryParticipation,
+        and(
+          eq(ministryParticipation.ministryId, actuallyServes.ministryId),
+          eq(ministryParticipation.id, participation.id),
         ),
       );
     expect(inclusions).toHaveLength(1);

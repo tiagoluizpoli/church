@@ -1,4 +1,5 @@
 import {
+  actuallyServes,
   assignment,
   church,
   cycle,
@@ -6,7 +7,6 @@ import {
   eventTimeBlock,
   ministry,
   ministryParticipation,
-  participationEventTimeBlockInclusion,
   role,
   sector,
   shift,
@@ -117,17 +117,14 @@ export class DrizzleScheduleExportRepository
       .from(ministryParticipation)
       .innerJoin(event, eq(event.id, ministryParticipation.eventId))
       .innerJoin(
-        participationEventTimeBlockInclusion,
-        eq(
-          participationEventTimeBlockInclusion.participationId,
-          ministryParticipation.id,
-        ),
+        actuallyServes,
+        eq(actuallyServes.ministryId, ministryParticipation.ministryId),
       )
       .innerJoin(
         eventTimeBlock,
-        eq(
-          eventTimeBlock.id,
-          participationEventTimeBlockInclusion.eventTimeBlockId,
+        and(
+          eq(eventTimeBlock.id, actuallyServes.eventTimeBlockId),
+          eq(eventTimeBlock.eventId, ministryParticipation.eventId),
         ),
       )
       .leftJoin(

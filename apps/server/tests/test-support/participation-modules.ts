@@ -18,6 +18,7 @@ import type { ISchedulePublisher } from '@/domain/contracts/application/schedule
 import type { IScheduleReadModel } from '@/domain/contracts/application/schedule-read-model';
 import type { IUsualSetupManager } from '@/domain/contracts/application/usual-setup-manager';
 import type { IUsualSetupStaffingSeeder } from '@/domain/contracts/application/usual-setup-staffing-seeder';
+import type { ActuallyServesRepository } from '@/domain/contracts/infrastructure/actually-serves.repository';
 import type { AssignmentRepository } from '@/domain/contracts/infrastructure/assignment.repository';
 import type { AssignmentProposalApplicationRepository } from '@/domain/contracts/infrastructure/assignment-proposal-application.repository';
 import type { AvailabilityCheckRepository } from '@/domain/contracts/infrastructure/availability-check.repository';
@@ -60,6 +61,7 @@ export interface ParticipationModuleRepositories {
   ministrySchedulingSettingsRepository?: MinistrySchedulingSettingsRepository;
   usualSetupRepository: UsualSetupRepository;
   usuallyServesRepository: UsuallyServesRepository;
+  actuallyServesRepository: ActuallyServesRepository;
   eventTemplateRepository: EventTemplateRepository;
   cycleRepository: CycleRepository;
   roleRepository: RoleRepository;
@@ -113,6 +115,7 @@ export function buildParticipationModules(
     eventTimeBlockRepository: repositories.eventTimeBlockRepository,
     ministryRepository: repositories.ministryRepository,
     participationRepository: repositories.participationRepository,
+    actuallyServesRepository: repositories.actuallyServesRepository,
     shiftRepository: repositories.shiftRepository,
     staffingSeeder: repositories.staffingSeeder,
     unavailableShiftRepository: repositories.unavailableShiftRepository,

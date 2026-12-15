@@ -38,6 +38,7 @@ import type {
   ShiftResponses,
 } from '../domain/contracts/application/prepare-manager';
 import type { IUsualSetupStaffingSeeder } from '../domain/contracts/application/usual-setup-staffing-seeder';
+import type { ActuallyServesRepository } from '../domain/contracts/infrastructure/actually-serves.repository';
 import type { AssignmentRepository } from '../domain/contracts/infrastructure/assignment.repository';
 import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
 import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.repository';
@@ -316,6 +317,7 @@ export class DbPrepareManager implements IPrepareManager {
   private readonly eventTimeBlockRepository: EventTimeBlockRepository;
   private readonly ministryRepository: MinistryRepository;
   private readonly participationRepository: MinistryParticipationRepository;
+  private readonly actuallyServesRepository: ActuallyServesRepository;
   private readonly shiftRepository: ShiftRepository;
   private readonly staffingSeeder: IUsualSetupStaffingSeeder;
   private readonly unavailableShiftRepository: UnavailableShiftRepository;
@@ -331,6 +333,7 @@ export class DbPrepareManager implements IPrepareManager {
     eventTimeBlockRepository,
     ministryRepository,
     participationRepository,
+    actuallyServesRepository,
     shiftRepository,
     staffingSeeder,
     unavailableShiftRepository,
@@ -346,6 +349,7 @@ export class DbPrepareManager implements IPrepareManager {
     this.eventTimeBlockRepository = eventTimeBlockRepository;
     this.ministryRepository = ministryRepository;
     this.participationRepository = participationRepository;
+    this.actuallyServesRepository = actuallyServesRepository;
     this.shiftRepository = shiftRepository;
     this.staffingSeeder = staffingSeeder;
     this.unavailableShiftRepository = unavailableShiftRepository;
@@ -582,7 +586,12 @@ export class DbPrepareManager implements IPrepareManager {
       responses: await this.loadShiftResponses(block),
     });
     await this.shiftRepository.deleteByEventTimeBlock(block);
-    await this.participationRepository.removeInclusion(block);
+    await this.actuallyServesRepository.remove({
+      churchId,
+      ministryId: participation.ministryId,
+      eventTimeBlockId: eventTimeBlock.id,
+      tx,
+    });
   }
 
   /** Re-seeds from a serving Usual setup entry, else one whole-block Shift that reads flagged. */
@@ -608,9 +617,9 @@ export class DbPrepareManager implements IPrepareManager {
     });
     if (seeded) return;
 
-    await this.participationRepository.addInclusion({
+    await this.actuallyServesRepository.add({
       churchId,
-      participationId: participation.id,
+      ministryId: participation.ministryId,
       eventTimeBlockId: eventTimeBlock.id,
       tx,
     });
@@ -702,9 +711,9 @@ export class DbPrepareManager implements IPrepareManager {
       change,
       updateLabels: shiftSplit.kind === 'manual',
     });
-    await this.participationRepository.addInclusion({
+    await this.actuallyServesRepository.add({
       churchId,
-      participationId: participation.id,
+      ministryId: participation.ministryId,
       eventTimeBlockId: eventTimeBlock.id,
       tx,
     });

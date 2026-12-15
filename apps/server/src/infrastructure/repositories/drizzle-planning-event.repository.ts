@@ -1,4 +1,5 @@
 import {
+  actuallyServes,
   assignment,
   availabilityCheck,
   event,
@@ -7,7 +8,6 @@ import {
   ministry,
   ministryMembership,
   ministryParticipation,
-  participationEventTimeBlockInclusion,
   role,
   scheduleLastTold,
   sector,
@@ -415,10 +415,14 @@ export class DrizzlePlanningEventRepository implements PlanningEventRepository {
       .from(ministryParticipation)
       .innerJoin(event, eq(event.id, ministryParticipation.eventId))
       .innerJoin(
-        participationEventTimeBlockInclusion,
-        eq(
-          participationEventTimeBlockInclusion.participationId,
-          ministryParticipation.id,
+        actuallyServes,
+        eq(actuallyServes.ministryId, ministryParticipation.ministryId),
+      )
+      .innerJoin(
+        eventTimeBlock,
+        and(
+          eq(eventTimeBlock.id, actuallyServes.eventTimeBlockId),
+          eq(eventTimeBlock.eventId, ministryParticipation.eventId),
         ),
       )
       .where(
@@ -576,18 +580,17 @@ export class DrizzlePlanningEventRepository implements PlanningEventRepository {
     if (eventTimeBlockIds.length === 0) return [];
     const client = getClient({ db: this.db, tx });
     const optedIn = client
-      .select({ id: participationEventTimeBlockInclusion.id })
-      .from(participationEventTimeBlockInclusion)
+      .select({ id: eventTimeBlock.id })
+      .from(actuallyServes)
+      .innerJoin(
+        eventTimeBlock,
+        eq(eventTimeBlock.id, actuallyServes.eventTimeBlockId),
+      )
       .where(
         and(
-          eq(
-            participationEventTimeBlockInclusion.participationId,
-            ministryParticipation.id,
-          ),
-          inArray(
-            participationEventTimeBlockInclusion.eventTimeBlockId,
-            eventTimeBlockIds,
-          ),
+          eq(actuallyServes.ministryId, ministryParticipation.ministryId),
+          eq(eventTimeBlock.eventId, ministryParticipation.eventId),
+          inArray(actuallyServes.eventTimeBlockId, eventTimeBlockIds),
         ),
       );
     const staffing = client

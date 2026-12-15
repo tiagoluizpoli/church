@@ -30,6 +30,7 @@ import { createChurchNotificationsSpy } from '@/tests/test-support/church-notifi
 import { passThroughInboxPage } from '@/tests/test-support/inbox-page-rewording';
 import { buildParticipationModules } from '@/tests/test-support/participation-modules';
 import {
+  createActuallyServesRepositoryFake,
   createAssignmentAuditRepositoryFake,
   createAssignmentRepositoryFake,
   createAuthorityManagerFake,
@@ -229,6 +230,7 @@ function createHarness() {
     eventTimeBlockRepository,
     usualSetupRepository,
     usuallyServesRepository: createUsuallyServesRepositoryFake(),
+    actuallyServesRepository: createActuallyServesRepositoryFake(),
     eventTemplateRepository,
     sectorRepository,
     ministryRepository: ministryRepo,

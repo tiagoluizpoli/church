@@ -1,3 +1,4 @@
+export * from './actually-serves.repository';
 export * from './assignment.repository';
 export * from './assignment-audit.repository';
 export * from './assignment-proposal-application.repository';

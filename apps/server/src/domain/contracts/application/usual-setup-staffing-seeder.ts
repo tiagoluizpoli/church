@@ -13,6 +13,7 @@ import type {
   ParticipationSeedPlan,
   ProfileSeederEntry,
 } from '../../services/church-identity/profile-seeder.types';
+import type { ActuallyServesRepository } from '@/domain/contracts/infrastructure/actually-serves.repository';
 import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
 import type { MinistryParticipationRepository } from '@/domain/contracts/infrastructure/ministry-participation.repository';
 import type { MinistrySchedulingSettingsRepository } from '@/domain/contracts/infrastructure/ministry-scheduling-settings.repository';
@@ -78,6 +79,7 @@ export interface IncludedPlan {
 
 export interface UsualSetupStaffingSeederDependencies {
   participationRepository: MinistryParticipationRepository;
+  actuallyServesRepository: ActuallyServesRepository;
   shiftRepository: ShiftRepository;
   usualSetupRepository: UsualSetupRepository;
   ministryRepository: MinistryRepository;

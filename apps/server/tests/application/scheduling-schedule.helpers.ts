@@ -12,6 +12,7 @@ import type { RoleRepository } from '@/domain/contracts/infrastructure/role.repo
 import { ProfileSeeder } from '@/domain/services/church-identity/profile-seeder';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';
+import { DrizzleActuallyServesRepository } from '@/infrastructure/repositories/drizzle-actually-serves.repository';
 import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizzle-assignment.repository';
 import { DrizzleAssignmentAuditRepository } from '@/infrastructure/repositories/drizzle-assignment-audit.repository';
 import { DrizzleAssignmentProposalApplicationRepository } from '@/infrastructure/repositories/drizzle-assignment-proposal-application.repository';
@@ -120,6 +121,9 @@ export function createSchedulingManagers({
   const usualSetupRepository = new DrizzleUsualSetupRepository({
     db: schedulingTestDb,
   });
+  const actuallyServesRepository = new DrizzleActuallyServesRepository({
+    db: schedulingTestDb,
+  });
 
   const { assignmentLifecycle, assignmentFactsReader } =
     buildDrizzleAssignmentLifecycle({ db: schedulingTestDb });
@@ -143,6 +147,7 @@ export function createSchedulingManagers({
     usuallyServesRepository: new DrizzleUsuallyServesRepository({
       db: schedulingTestDb,
     }),
+    actuallyServesRepository,
     churchRepository: new DrizzleChurchRepository({ db: schedulingTestDb }),
     swapRequestRepo: new DrizzleSwapRequestRepository({
       db: schedulingTestDb,
@@ -150,6 +155,7 @@ export function createSchedulingManagers({
     staffingSeeder: new UsualSetupStaffingSeeder({
       profileSeeder: new ProfileSeeder(),
       participationRepository: participationRepo,
+      actuallyServesRepository,
       shiftRepository: shiftRepo,
       usualSetupRepository,
       ministryRepository: ministryRepo,

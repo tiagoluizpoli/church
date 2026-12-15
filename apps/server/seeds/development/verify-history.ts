@@ -1,4 +1,5 @@
 import {
+  actuallyServes,
   assignment,
   assignmentAudit,
   availabilityCheck,
@@ -10,7 +11,6 @@ import {
   ministryMembershipRole,
   ministryParticipation,
   notification,
-  participationEventTimeBlockInclusion,
   role,
   scheduleLastTold,
   sector,
@@ -320,8 +320,8 @@ async function cycleProblems({
         query: sql`select e.title || '|' || to_char(e.start at time zone ${timeZone}, 'YYYY-MM-DD')
             || '|' || m.name || '|' || p.state || '|'
             || (select string_agg(to_char(s.start_time at time zone ${timeZone}, 'HH24:MI'), ',' order by s.start_time)
-              from ${participationEventTimeBlockInclusion} i join event_time_block s on s.id = i.event_time_block_id
-              where i.participation_id = p.id) as key
+              from ${actuallyServes} i join event_time_block s on s.id = i.event_time_block_id
+              where i.ministry_id = p.ministry_id and s.event_id = p.event_id) as key
           from ${ministryParticipation} p
           join ${event} e on e.id = p.event_id
           join ${ministry} m on m.id = p.ministry_id

@@ -42,6 +42,7 @@ import {
 import { createChurchNotificationsSpy } from '@/tests/test-support/church-notifications-spy';
 import { buildParticipationModules } from '@/tests/test-support/participation-modules';
 import {
+  createActuallyServesRepositoryFake,
   createAssignmentRepositoryFake,
   createCycleRepositoryFake,
   createEventTemplateRepositoryFake,
@@ -84,6 +85,7 @@ function createRepositories() {
     ministryRepository: createMinistryRepositoryFake(),
     usualSetupRepository: createUsualSetupRepositoryFake(),
     usuallyServesRepository: createUsuallyServesRepositoryFake(),
+    actuallyServesRepository: createActuallyServesRepositoryFake(),
     eventTemplateRepository: createEventTemplateRepositoryFake(),
     cycleRepository: createCycleRepositoryFake(),
     roleRepository: createRoleRepositoryFake(),

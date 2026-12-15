@@ -1,6 +1,7 @@
 import { appConfig } from '@church/app-config';
 import {
   account,
+  actuallyServes,
   assignment,
   availabilityCheck,
   church,
@@ -25,7 +26,6 @@ import {
   ministryParticipation,
   organization,
   outboxMessage,
-  participationEventTimeBlockInclusion,
   role,
   sector,
   shift,
@@ -1190,15 +1190,19 @@ describe('development seed recipe', () => {
         ministry: ministry.name,
         state: ministryParticipation.state,
         participations: countDistinct(ministryParticipation.id),
-        inclusions: count(participationEventTimeBlockInclusion.id),
+        inclusions: count(actuallyServes.eventTimeBlockId),
       })
       .from(ministryParticipation)
       .innerJoin(ministry, eq(ministry.id, ministryParticipation.ministryId))
       .leftJoin(
-        participationEventTimeBlockInclusion,
-        eq(
-          participationEventTimeBlockInclusion.participationId,
-          ministryParticipation.id,
+        eventTimeBlock,
+        eq(eventTimeBlock.eventId, ministryParticipation.eventId),
+      )
+      .leftJoin(
+        actuallyServes,
+        and(
+          eq(actuallyServes.eventTimeBlockId, eventTimeBlock.id),
+          eq(actuallyServes.ministryId, ministryParticipation.ministryId),
         ),
       )
       .innerJoin(event, eq(event.id, ministryParticipation.eventId))
@@ -1233,9 +1237,8 @@ describe('development seed recipe', () => {
     ]);
 
     const kidsAtEight = await queryCount({
-      query: sql`select count(*) as value from ${participationEventTimeBlockInclusion} i
-        join ${ministryParticipation} p on p.id = i.participation_id
-        join ${ministry} m on m.id = p.ministry_id
+      query: sql`select count(*) as value from ${actuallyServes} i
+        join ${ministry} m on m.id = i.ministry_id
         join ${eventTimeBlock} s on s.id = i.event_time_block_id
         where m.name = 'Kids'
           and to_char(s.start_time at time zone 'America/Sao_Paulo', 'HH24:MI') = '08:00'`,

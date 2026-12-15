@@ -1,7 +1,4 @@
-import {
-  ministryParticipation,
-  participationEventTimeBlockInclusion,
-} from '@church/db';
+import { ministryParticipation } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -12,6 +9,7 @@ import {
 } from '@/domain/branded-ids';
 import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
 import { DrizzleSchedulingMinistryRepository } from '@/infrastructure/repositories/drizzle-scheduling-ministry.repository';
+import { buildParticipationInclusions } from '@/seeds/builders/scheduling';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -318,10 +316,11 @@ describe('DrizzleMinistryParticipationRepository.listScheduleSummaries (Iteratio
     // Event A's participation includes its one event time block; Event B's participation
     // is untouched (no inclusion row) — eventTimeBlockCount must sum only included
     // event time blocks across both events (1), not the events' combined event time block count (2).
-    await schedulingTestDb.insert(participationEventTimeBlockInclusion).values({
+    await buildParticipationInclusions({
+      db: schedulingTestDb,
       churchId: seed.churchAId,
       participationId: graphA.participation.id,
-      eventTimeBlockId: graphA.eventTimeBlock.id,
+      eventTimeBlockIds: [graphA.eventTimeBlock.id],
     });
     const repo = new DrizzleMinistryParticipationRepository({
       db: schedulingTestDb,
@@ -336,10 +335,11 @@ describe('DrizzleMinistryParticipationRepository.listScheduleSummaries (Iteratio
     expect(row).toMatchObject({ eventCount: 2, eventTimeBlockCount: 1 });
 
     // Now include Event B's event time block too — eventTimeBlockCount must sum to 2.
-    await schedulingTestDb.insert(participationEventTimeBlockInclusion).values({
+    await buildParticipationInclusions({
+      db: schedulingTestDb,
       churchId: seed.churchAId,
       participationId: graphB.participation.id,
-      eventTimeBlockId: graphB.eventTimeBlock.id,
+      eventTimeBlockIds: [graphB.eventTimeBlock.id],
     });
 
     const rowsAfter = await repo.listScheduleSummaries({

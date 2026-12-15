@@ -11,6 +11,7 @@ import type {
   UsualSetupStaffingSeederDependencies,
   WritePlanInput,
 } from '../domain/contracts/application/usual-setup-staffing-seeder';
+import type { ActuallyServesRepository } from '../domain/contracts/infrastructure/actually-serves.repository';
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
 import type { MinistrySchedulingSettingsRepository } from '../domain/contracts/infrastructure/ministry-scheduling-settings.repository';
@@ -31,6 +32,7 @@ import type {
 export class UsualSetupStaffingSeeder implements IUsualSetupStaffingSeeder {
   private readonly profileSeeder: IProfileSeeder;
   private readonly participationRepository: MinistryParticipationRepository;
+  private readonly actuallyServesRepository: ActuallyServesRepository;
   private readonly shiftRepository: ShiftRepository;
   private readonly usualSetupRepository: UsualSetupRepository;
   private readonly ministryRepository: MinistryRepository;
@@ -38,6 +40,7 @@ export class UsualSetupStaffingSeeder implements IUsualSetupStaffingSeeder {
 
   constructor({
     participationRepository,
+    actuallyServesRepository,
     shiftRepository,
     usualSetupRepository,
     ministryRepository,
@@ -46,6 +49,7 @@ export class UsualSetupStaffingSeeder implements IUsualSetupStaffingSeeder {
   }: UsualSetupStaffingSeederDependencies) {
     this.profileSeeder = profileSeeder;
     this.participationRepository = participationRepository;
+    this.actuallyServesRepository = actuallyServesRepository;
     this.shiftRepository = shiftRepository;
     this.usualSetupRepository = usualSetupRepository;
     this.ministryRepository = ministryRepository;
@@ -138,9 +142,9 @@ export class UsualSetupStaffingSeeder implements IUsualSetupStaffingSeeder {
     plan,
     tx,
   }: WritePlanInput): Promise<void> {
-    await this.participationRepository.addInclusion({
+    await this.actuallyServesRepository.add({
       churchId,
-      participationId: participation.id,
+      ministryId: participation.ministryId,
       eventTimeBlockId: block.eventTimeBlockId,
       tx,
     });

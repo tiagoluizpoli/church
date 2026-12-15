@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import type { IAuthorityManager } from '@/domain/contracts/application/authority-manager';
+import type { ActuallyServesRepository } from '@/domain/contracts/infrastructure/actually-serves.repository';
 import type { AssignmentRepository } from '@/domain/contracts/infrastructure/assignment.repository';
 import type { AssignmentAuditRepository } from '@/domain/contracts/infrastructure/assignment-audit.repository';
 import type { AvailabilityCheckRepository } from '@/domain/contracts/infrastructure/availability-check.repository';
@@ -275,9 +276,6 @@ export function createMinistryParticipationRepositoryFake() {
       vi.fn<
         MinistryParticipationRepository['listInclusionsByParticipations']
       >(),
-    addInclusion: vi.fn<MinistryParticipationRepository['addInclusion']>(),
-    removeInclusion:
-      vi.fn<MinistryParticipationRepository['removeInclusion']>(),
     touch: vi.fn<MinistryParticipationRepository['touch']>(),
     findAvailabilityRequestedAt:
       vi.fn<MinistryParticipationRepository['findAvailabilityRequestedAt']>(),
@@ -476,6 +474,13 @@ export function createUsuallyServesRepositoryFake() {
   return {
     set: vi.fn<UsuallyServesRepository['set']>(),
   } satisfies UsuallyServesRepository;
+}
+
+export function createActuallyServesRepositoryFake() {
+  return {
+    add: vi.fn<ActuallyServesRepository['add']>(),
+    remove: vi.fn<ActuallyServesRepository['remove']>(),
+  } satisfies ActuallyServesRepository;
 }
 
 export function createVolunteerRepositoryFake() {

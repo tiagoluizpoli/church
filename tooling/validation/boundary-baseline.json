@@ -174,8 +174,7 @@
       "apps/server/src/domain/entities/shift-requirement.ts"
     ],
     "apps/server/src/infrastructure/mappers/ministry-participation.mapper.types.ts": [
-      "@church/db#ministryParticipation",
-      "@church/db#participationEventTimeBlockInclusion"
+      "@church/db#ministryParticipation"
     ],
     "apps/server/src/infrastructure/repositories/drizzle-event-time-block.repository.ts": [
       "@church/db#assignment",
@@ -190,7 +189,6 @@
       "@church/db#assignment",
       "@church/db#availabilityCheck",
       "@church/db#ministryParticipation",
-      "@church/db#participationEventTimeBlockInclusion",
       "@church/db#scheduleLastTold",
       "@church/db#shift",
       "@church/db#shiftRequirement",
@@ -199,15 +197,10 @@
       "apps/server/src/domain/entities/assignment.ts",
       "apps/server/src/domain/schedule-list-cursor.ts"
     ],
-    "apps/server/src/infrastructure/repositories/drizzle-ministry.repository.ts": [
-      "@church/db#ministryParticipation",
-      "@church/db#participationEventTimeBlockInclusion"
-    ],
     "apps/server/src/infrastructure/repositories/drizzle-planning-event.repository.ts": [
       "@church/db#assignment",
       "@church/db#availabilityCheck",
       "@church/db#ministryParticipation",
-      "@church/db#participationEventTimeBlockInclusion",
       "@church/db#scheduleLastTold",
       "@church/db#shift",
       "@church/db#shiftRequirement",

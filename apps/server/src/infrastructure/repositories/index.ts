@@ -1,3 +1,4 @@
+export { DrizzleActuallyServesRepository } from './drizzle-actually-serves.repository';
 export { DrizzleAssignmentRepository } from './drizzle-assignment.repository';
 export { DrizzleAssignmentAuditRepository } from './drizzle-assignment-audit.repository';
 export { DrizzleAssignmentProposalApplicationRepository } from './drizzle-assignment-proposal-application.repository';

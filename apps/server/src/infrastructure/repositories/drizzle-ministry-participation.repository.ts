@@ -1,4 +1,5 @@
 import {
+  actuallyServes,
   assignment,
   availabilityCheck,
   cycle,
@@ -7,7 +8,6 @@ import {
   ministry,
   ministryMembership,
   ministryParticipation,
-  participationEventTimeBlockInclusion,
   role,
   scheduleLastTold,
   sector,
@@ -40,7 +40,6 @@ import {
 } from 'drizzle-orm';
 import type { CycleId } from '../../domain/branded-ids';
 import type {
-  AddInclusionInput,
   AssignmentCountInput,
   CountSchedulesByStageInput,
   CreateParticipationInput,
@@ -72,7 +71,6 @@ import type {
   OpenSwapRequestCountsInput,
   PublishedScheduleCycleRow,
   PublishedScheduleParticipation,
-  RemoveInclusionInput,
   RequirementStaffingScopeInput,
   SaveScheduleLastToldInput,
   ScheduleCheckCountRow,
@@ -631,14 +629,20 @@ export class DrizzleMinistryParticipationRepository
           .limit(1),
       () =>
         db
-          .select({ id: participationEventTimeBlockInclusion.id })
-          .from(participationEventTimeBlockInclusion)
-          .where(
-            inArray(
-              participationEventTimeBlockInclusion.participationId,
-              participationIds,
+          .select({ id: ministryParticipation.id })
+          .from(ministryParticipation)
+          .innerJoin(
+            actuallyServes,
+            eq(actuallyServes.ministryId, ministryParticipation.ministryId),
+          )
+          .innerJoin(
+            eventTimeBlock,
+            and(
+              eq(eventTimeBlock.id, actuallyServes.eventTimeBlockId),
+              eq(eventTimeBlock.eventId, ministryParticipation.eventId),
             ),
           )
+          .where(inArray(ministryParticipation.id, participationIds))
           .limit(1),
       () =>
         db
@@ -707,66 +711,40 @@ export class DrizzleMinistryParticipationRepository
   ): Promise<ParticipationEventTimeBlockInclusion[]> {
     if (input.participationIds.length === 0) return [];
     const db = getClient({ db: this.db, tx: input.tx });
+    // list-order: one row per participation and block, ordered by both ids
     const rows = await db
-      .select()
-      .from(participationEventTimeBlockInclusion)
+      .select({
+        churchId: actuallyServes.churchId,
+        participationId: ministryParticipation.id,
+        eventTimeBlockId: actuallyServes.eventTimeBlockId,
+      })
+      .from(ministryParticipation)
+      .innerJoin(
+        actuallyServes,
+        eq(actuallyServes.ministryId, ministryParticipation.ministryId),
+      )
+      .innerJoin(
+        eventTimeBlock,
+        and(
+          eq(eventTimeBlock.id, actuallyServes.eventTimeBlockId),
+          eq(eventTimeBlock.eventId, ministryParticipation.eventId),
+        ),
+      )
       .where(
         and(
-          inArray(
-            participationEventTimeBlockInclusion.participationId,
-            input.participationIds,
-          ),
+          inArray(ministryParticipation.id, input.participationIds),
           withChurchIsolation({
-            table: participationEventTimeBlockInclusion,
+            table: actuallyServes,
             churchId: input.churchId,
           }),
         ),
       )
       .orderBy(
-        asc(participationEventTimeBlockInclusion.participationId),
-        asc(participationEventTimeBlockInclusion.eventTimeBlockId),
-        asc(participationEventTimeBlockInclusion.id),
+        asc(ministryParticipation.id),
+        asc(actuallyServes.eventTimeBlockId),
       );
 
     return rows.map(mapParticipationEventTimeBlockInclusion);
-  }
-
-  async removeInclusion({
-    churchId,
-    participationId,
-    eventTimeBlockId,
-    tx,
-  }: RemoveInclusionInput): Promise<void> {
-    await getClient({ db: this.db, tx })
-      .delete(participationEventTimeBlockInclusion)
-      .where(
-        and(
-          eq(
-            participationEventTimeBlockInclusion.participationId,
-            participationId,
-          ),
-          eq(
-            participationEventTimeBlockInclusion.eventTimeBlockId,
-            eventTimeBlockId,
-          ),
-          withChurchIsolation({
-            table: participationEventTimeBlockInclusion,
-            churchId,
-          }),
-        ),
-      );
-  }
-
-  async addInclusion(input: AddInclusionInput): Promise<void> {
-    const db = getClient({ db: this.db, tx: input.tx });
-    await db
-      .insert(participationEventTimeBlockInclusion)
-      .values({
-        churchId: input.churchId,
-        participationId: input.participationId,
-        eventTimeBlockId: input.eventTimeBlockId,
-      })
-      .onConflictDoNothing();
   }
 
   async touch(input: TouchParticipationInput): Promise<void> {
@@ -854,25 +832,32 @@ export class DrizzleMinistryParticipationRepository
         : // list-order: one row per participation: grouped and ordered by participation_id
           await db
             .select({
-              participationId:
-                participationEventTimeBlockInclusion.participationId,
+              participationId: ministryParticipation.id,
               eventTimeBlockCount: count(),
             })
-            .from(participationEventTimeBlockInclusion)
+            .from(ministryParticipation)
+            .innerJoin(
+              actuallyServes,
+              eq(actuallyServes.ministryId, ministryParticipation.ministryId),
+            )
+            .innerJoin(
+              eventTimeBlock,
+              and(
+                eq(eventTimeBlock.id, actuallyServes.eventTimeBlockId),
+                eq(eventTimeBlock.eventId, ministryParticipation.eventId),
+              ),
+            )
             .where(
               and(
                 withChurchIsolation({
-                  table: participationEventTimeBlockInclusion,
+                  table: actuallyServes,
                   churchId: input.churchId,
                 }),
-                inArray(
-                  participationEventTimeBlockInclusion.participationId,
-                  participationIds,
-                ),
+                inArray(ministryParticipation.id, participationIds),
               ),
             )
-            .groupBy(participationEventTimeBlockInclusion.participationId)
-            .orderBy(asc(participationEventTimeBlockInclusion.participationId));
+            .groupBy(ministryParticipation.id)
+            .orderBy(asc(ministryParticipation.id));
 
     const eventTimeBlockCountByParticipationId = new Map(
       eventTimeBlockCounts.map((row) => [
@@ -1080,24 +1065,19 @@ export class DrizzleMinistryParticipationRepository
           exists(
             client
               .select({ one: sql`1` })
-              .from(participationEventTimeBlockInclusion)
+              .from(actuallyServes)
               .innerJoin(
                 eventTimeBlock,
-                eq(
-                  eventTimeBlock.id,
-                  participationEventTimeBlockInclusion.eventTimeBlockId,
-                ),
+                eq(eventTimeBlock.id, actuallyServes.eventTimeBlockId),
               )
               .where(
                 and(
-                  withChurchIsolation({
-                    table: participationEventTimeBlockInclusion,
-                    churchId,
-                  }),
+                  withChurchIsolation({ table: actuallyServes, churchId }),
                   eq(
-                    participationEventTimeBlockInclusion.participationId,
-                    ministryParticipation.id,
+                    actuallyServes.ministryId,
+                    ministryParticipation.ministryId,
                   ),
+                  eq(eventTimeBlock.eventId, ministryParticipation.eventId),
                   // A cancelled Event or block asks for nobody: it serves nothing.
                   liveEventTimeBlock(),
                 ),
@@ -1173,20 +1153,21 @@ export class DrizzleMinistryParticipationRepository
       .from(ministryParticipation)
       .innerJoin(event, eq(event.id, ministryParticipation.eventId))
       .innerJoin(
-        participationEventTimeBlockInclusion,
-        eq(
-          participationEventTimeBlockInclusion.participationId,
-          ministryParticipation.id,
+        actuallyServes,
+        eq(actuallyServes.ministryId, ministryParticipation.ministryId),
+      )
+      .innerJoin(
+        eventTimeBlock,
+        and(
+          eq(eventTimeBlock.id, actuallyServes.eventTimeBlockId),
+          eq(eventTimeBlock.eventId, ministryParticipation.eventId),
         ),
       )
       .where(
         and(
           withChurchIsolation({ table: ministryParticipation, churchId }),
           withChurchIsolation({ table: event, churchId }),
-          withChurchIsolation({
-            table: participationEventTimeBlockInclusion,
-            churchId,
-          }),
+          withChurchIsolation({ table: actuallyServes, churchId }),
           inArray(ministryParticipation.ministryId, ministryIds),
           inArray(event.cycleId, cycleIds),
           ne(event.status, 'cancelled'),
@@ -1216,10 +1197,14 @@ export class DrizzleMinistryParticipationRepository
         eq(ministryParticipation.eventId, event.id),
       )
       .innerJoin(
-        participationEventTimeBlockInclusion,
-        eq(
-          participationEventTimeBlockInclusion.participationId,
-          ministryParticipation.id,
+        actuallyServes,
+        eq(actuallyServes.ministryId, ministryParticipation.ministryId),
+      )
+      .innerJoin(
+        eventTimeBlock,
+        and(
+          eq(eventTimeBlock.id, actuallyServes.eventTimeBlockId),
+          eq(eventTimeBlock.eventId, ministryParticipation.eventId),
         ),
       )
       .where(
@@ -1227,10 +1212,7 @@ export class DrizzleMinistryParticipationRepository
           withChurchIsolation({ table: cycle, churchId }),
           withChurchIsolation({ table: event, churchId }),
           withChurchIsolation({ table: ministryParticipation, churchId }),
-          withChurchIsolation({
-            table: participationEventTimeBlockInclusion,
-            churchId,
-          }),
+          withChurchIsolation({ table: actuallyServes, churchId }),
           eq(ministryParticipation.ministryId, ministryId),
           ne(event.status, 'cancelled'),
           gte(cycle.endDate, from),

@@ -47,6 +47,7 @@ import type {
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { ISchedulingAuthority } from '../../domain/contracts/application/scheduling-authority';
 import type {
+  ActuallyServesRepository,
   AssignmentAuditRepository,
   AssignmentProposalApplicationRepository,
   AssignmentRepository,
@@ -131,6 +132,7 @@ export interface CompositionRootDependencies {
   ministryParticipationRepository: MinistryParticipationRepository;
   usualSetupRepository: UsualSetupRepository;
   usuallyServesRepository: UsuallyServesRepository;
+  actuallyServesRepository: ActuallyServesRepository;
   shiftRepository: ShiftRepository;
   roleRepository: RoleRepository;
   sectorRepository: SectorRepository;

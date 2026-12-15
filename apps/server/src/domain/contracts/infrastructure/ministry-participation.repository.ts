@@ -3,7 +3,6 @@ import type {
   ChurchId,
   CycleId,
   EventId,
-  EventTimeBlockId,
   MinistryId,
   MinistryParticipationId,
   VolunteerId,
@@ -118,20 +117,6 @@ export interface ListInclusionsInput {
 export interface ListInclusionsByParticipationsInput {
   churchId: ChurchId;
   participationIds: MinistryParticipationId[];
-  tx?: TransactionContext;
-}
-
-export interface AddInclusionInput {
-  churchId: ChurchId;
-  participationId: MinistryParticipationId;
-  eventTimeBlockId: EventTimeBlockId;
-  tx?: TransactionContext;
-}
-
-export interface RemoveInclusionInput {
-  churchId: ChurchId;
-  participationId: MinistryParticipationId;
-  eventTimeBlockId: EventTimeBlockId;
   tx?: TransactionContext;
 }
 
@@ -413,8 +398,6 @@ export interface MinistryParticipationRepository {
   listInclusionsByParticipations(
     input: ListInclusionsByParticipationsInput,
   ): Promise<ParticipationEventTimeBlockInclusion[]>;
-  addInclusion(input: AddInclusionInput): Promise<void>;
-  removeInclusion(input: RemoveInclusionInput): Promise<void>;
   touch(input: TouchParticipationInput): Promise<void>;
   /** When the Ministry first asked for availability in the Cycle: its earliest Availability Check. Null before any ask. */
   findAvailabilityRequestedAt(

@@ -1,12 +1,12 @@
 import { appConfig } from '@church/app-config';
 import {
+  actuallyServes,
   cycle,
   event,
   eventTimeBlock,
   ministry,
   ministryParticipation,
   outboxMessage,
-  participationEventTimeBlockInclusion,
   sector,
   shift,
   shiftRequirement,
@@ -38,6 +38,7 @@ import { UsualSetupStaffingSeeder } from '@/application/usual-setup-staffing-see
 import { ProfileSeeder } from '@/domain/services/church-identity/profile-seeder';
 import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleActuallyServesRepository } from '@/infrastructure/repositories/drizzle-actually-serves.repository';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
 import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';
@@ -114,6 +115,7 @@ function createManagers() {
   const staffingSeeder = new UsualSetupStaffingSeeder({
     profileSeeder: new ProfileSeeder(),
     participationRepository,
+    actuallyServesRepository: new DrizzleActuallyServesRepository({ db }),
     shiftRepository,
     usualSetupRepository,
     ministryRepository,
@@ -410,21 +412,11 @@ async function staffing(cycleId: string) {
       ministry: ministry.name,
       block: eventTimeBlock.label,
     })
-    .from(participationEventTimeBlockInclusion)
-    .innerJoin(
-      ministryParticipation,
-      eq(
-        ministryParticipation.id,
-        participationEventTimeBlockInclusion.participationId,
-      ),
-    )
-    .innerJoin(ministry, eq(ministry.id, ministryParticipation.ministryId))
+    .from(actuallyServes)
+    .innerJoin(ministry, eq(ministry.id, actuallyServes.ministryId))
     .innerJoin(
       eventTimeBlock,
-      eq(
-        eventTimeBlock.id,
-        participationEventTimeBlockInclusion.eventTimeBlockId,
-      ),
+      eq(eventTimeBlock.id, actuallyServes.eventTimeBlockId),
     )
     .innerJoin(event, eq(event.id, eventTimeBlock.eventId))
     .where(eq(event.cycleId, cycleId))
@@ -990,9 +982,9 @@ describe('POST /admin/cycles/:cycleId/send pre-fills staffing from the latest Us
         ),
       );
     if (!participation) throw new Error('Worship participation');
-    await db.insert(participationEventTimeBlockInclusion).values({
+    await db.insert(actuallyServes).values({
       churchId: fixture.churchId,
-      participationId: participation.id,
+      ministryId: fixture.worship.id,
       eventTimeBlockId: welcomeCopy.id,
     });
     const preparedShift = await buildShift({

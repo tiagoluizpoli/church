@@ -5,7 +5,6 @@ import type {
   EventTimeBlockId,
   MinistryId,
   MinistryParticipationId,
-  ParticipationEventTimeBlockInclusionId,
 } from '../../domain/branded-ids';
 import type { MinistryParticipationProps } from '../../domain/entities/ministry-participation';
 import { MinistryParticipation } from '../../domain/entities/ministry-participation';
@@ -44,8 +43,6 @@ export function mapParticipationEventTimeBlockInclusion(
     eventTimeBlockId: row.eventTimeBlockId as EventTimeBlockId,
   };
 
-  return new ParticipationEventTimeBlockInclusion({
-    props,
-    id: row.id as ParticipationEventTimeBlockInclusionId,
-  });
+  // The served block has no row id of its own: the pair is its identity.
+  return new ParticipationEventTimeBlockInclusion({ props });
 }

@@ -48,5 +48,7 @@ export * from './swap-request-manager';
 export * from './undo-window';
 export * from './usual-setup-manager';
 export * from './usual-setup-staffing-seeder';
+export * from './volunteer-home-answer';
+export * from './volunteer-home-manager';
 export * from './volunteer-manager';
 export * from './volunteer-transfer-manager';

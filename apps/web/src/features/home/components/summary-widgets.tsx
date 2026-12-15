@@ -21,17 +21,17 @@ import type {
 import { Badge } from '@/components/ui/badge';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
-import { HomeEmpty } from '@/features/home/components/home-empty';
-import { HomeError } from '@/features/home/components/home-error';
-import type {
-  HomeReadProps,
-  HomeSectionProps,
-} from '@/features/home/components/home-section-props';
-import { HomeWidget } from '@/features/home/components/home-widget';
-import { homeSectionQueryKey } from '@/features/home/lib/home-query-keys';
 import { notificationQueryKey } from '@/features/notifications/lib/notification-cache';
 import { notificationUnreadLabel } from '@/features/notifications/lib/notification-unread-label';
 import { NO_MINISTRY } from '@/features/people/people-queries';
+import { HomeEmpty } from '@/shared/components/home-empty';
+import { HomeError } from '@/shared/components/home-error';
+import type {
+  HomeReadProps,
+  HomeSectionProps,
+} from '@/shared/components/home-section-props.types';
+import { HomeWidget } from '@/shared/components/home-widget';
+import { homeSectionQueryKey } from '@/shared/utils/home-query-keys';
 import {
   adminApi,
   invitationsApi,

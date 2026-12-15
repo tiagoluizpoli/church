@@ -68,7 +68,10 @@ let app: FastifyTypedInstance;
 
 function makeManager(database: typeof db = db) {
   const eventRepo = new DrizzleEventRepository({ db: database });
-  const ministryRepo = new DrizzleMinistryRepository({ db: database });
+  const ministryRepo = new DrizzleMinistryRepository({
+    db: database,
+    reviewAnswers: [],
+  });
   return new DbSwapRequestManager({
     swapRequestRepo: new DrizzleSwapRequestRepository({ db: database }),
     assignmentRepo: new DrizzleAssignmentRepository({ db: database }),
@@ -141,7 +144,10 @@ beforeAll(async () => {
         scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
         eventRepository: {} as never,
         eventTimeBlockRepository: {} as never,
-        ministryRepository: new DrizzleMinistryRepository({ db }),
+        ministryRepository: new DrizzleMinistryRepository({
+          db,
+          reviewAnswers: [],
+        }),
       }),
     }),
   });

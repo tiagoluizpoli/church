@@ -29,7 +29,7 @@ import {
 } from 'vitest';
 import { AuthorityGuard } from '@/api/auth/authority-guard';
 import { PeopleController } from '@/api/controllers/people-controller';
-import { VolunteerController } from '@/api/controllers/volunteer-controller';
+import { VolunteerSchedulingController } from '@/api/controllers/volunteer-schedule-controller';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbAvailabilityCheckManager } from '@/application/db-availability-check-manager';
 import { DbChurchAccessManager } from '@/application/db-church-access-manager';
@@ -124,7 +124,10 @@ beforeAll(async () => {
     scopeRepository: {} as never,
     eventRepository: {} as never,
     eventTimeBlockRepository: {} as never,
-    ministryRepository: new DrizzleMinistryRepository({ db }),
+    ministryRepository: new DrizzleMinistryRepository({
+      db,
+      reviewAnswers: [],
+    }),
   });
   const unitOfWork = new DrizzleUnitOfWork({ db });
   const churchAccessRepository = new DrizzleChurchAccessRepository({ db });
@@ -159,7 +162,10 @@ beforeAll(async () => {
     config: appConfig,
   });
   roleManager = new DbMinistryRoleManager({
-    ministryRepository: new DrizzleMinistryRepository({ db }),
+    ministryRepository: new DrizzleMinistryRepository({
+      db,
+      reviewAnswers: [],
+    }),
     roleRepository: new DrizzleRoleRepository({ db }),
     unitOfWork,
     archiveBlockerAnswers: [new DrizzleSchedulingArchiveBlockers({ db })],
@@ -180,7 +186,7 @@ beforeAll(async () => {
     config: appConfig,
   });
   // The Volunteer's own check links and the leader's Ask/Remind, behind the same stubbed area gate.
-  const volunteer = new VolunteerController({
+  const volunteer = new VolunteerSchedulingController({
     sessionGateway: testSessionGateway(),
     volunteerManager: scheduling.volunteerManager,
     activeChurchResolver: activeChurchResolver as never,
@@ -197,7 +203,10 @@ beforeAll(async () => {
         db,
       }),
       cycleRepository: new DrizzleCycleRepository({ db }),
-      ministryRepository: new DrizzleMinistryRepository({ db }),
+      ministryRepository: new DrizzleMinistryRepository({
+        db,
+        reviewAnswers: [],
+      }),
       churchRepository: new DrizzleChurchRepository({ db }),
       availabilityOpener: buildDrizzleAvailabilityOpener({ db }),
       notifications,

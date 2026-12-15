@@ -3,7 +3,11 @@ import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
-import { homeSectionQueryKey } from '@/features/home/lib/home-query-keys';
+import { PriorityLine } from '@/features/home/components/priority-line';
+import { useChurchPriority } from '@/features/home/hooks/use-church-priority';
+import type { PrioritySource } from '@/shared/components/home-priority.types';
+import type { WidgetDefinition } from '@/shared/components/home-widget-registry.types';
+import { homeSectionQueryKey } from '@/shared/utils/home-query-keys';
 import {
   HOME_USER_ID,
   renderHomePage,
@@ -689,5 +693,67 @@ describe('HomePage', () => {
     expect(toastSuccess).toHaveBeenCalledWith(
       m.ministry_invitation_declined_toast(),
     );
+  });
+});
+
+describe('HomePage assembled from a Module’s parts', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    activeChurchApiMock.listActiveChurchOptions.mockResolvedValue({
+      churches: [{ churchId: DEFAULT_CHURCH_ID, name: 'St. Peter', areas: [] }],
+    });
+  });
+
+  it('shows the Module’s widgets in order and the lowest-ranked priority candidate', async () => {
+    givenCapabilities({ isChurchAdmin: true });
+    // Core's own source answers too: three people without a Ministry.
+    const prioritySources: PrioritySource[] = [
+      () => ({
+        pending: false,
+        candidates: [
+          { id: 'later', rank: 99, role: 'church', display: <p>Later</p> },
+          { id: 'first', rank: 1, role: 'church', display: <p>First</p> },
+        ],
+      }),
+      useChurchPriority,
+    ];
+    const moduleWidget = (id: string): WidgetDefinition => ({
+      id,
+      capacity: (caps) => caps.leadership,
+      span: 6,
+      role: 'scheduling',
+      Component: () => <p>Module widget {id}</p>,
+      cacheSection: 'leadership',
+    });
+    renderHomePage({
+      prioritySources,
+      widgets: [
+        moduleWidget('one'),
+        moduleWidget('two'),
+        {
+          id: 'church-priority',
+          capacity: (caps) => caps.church,
+          span: 12,
+          role: 'church',
+          Component: (props) => (
+            <PriorityLine
+              {...props}
+              sources={prioritySources}
+              section="church"
+            />
+          ),
+          cacheSection: 'church',
+        },
+      ],
+    });
+
+    expect(await screen.findByText('First')).toBeVisible();
+    expect(screen.queryByText('Later')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(m.home_priority_people_other({ count: 3 })),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getAllByText(/Module widget/).map((cell) => cell.textContent),
+    ).toEqual(['Module widget one', 'Module widget two']);
   });
 });

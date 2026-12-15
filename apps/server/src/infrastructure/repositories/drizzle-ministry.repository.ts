@@ -21,15 +21,15 @@ import {
   inArray,
   isNull,
   notExists,
+  or,
   type SQL,
   sql,
 } from 'drizzle-orm';
-import type { CycleId, MinistryId } from '../../domain/branded-ids';
+import type { ChurchId, CycleId, MinistryId } from '../../domain/branded-ids';
 import type {
   ArchiveMinistryRecordInput,
   CreateMinistryRecordInput,
   GetMinistryByIdInput,
-  GetMinistrySettingsInput,
   ListMinistriesByChurchInput,
   ListMinistriesNamedInNotificationsInput,
   ListMinistriesNeedingReviewInput,
@@ -40,12 +40,11 @@ import type {
   MinistryRepository,
   ParticipationCycle,
   RenameMinistryRecordInput,
-  UpdateMinistryDefaultDirectionInput,
 } from '../../domain/contracts/infrastructure/ministry.repository';
+import type { MinistryReviewAnswer } from '../../domain/contracts/infrastructure/ministry-review-answer';
 import type {
   Ministry,
   MinistryListCounts,
-  MinistrySettings,
 } from '../../domain/entities/ministry';
 import { MinistryNameInUseError } from '../../domain/errors/ministry-name-in-use';
 import {
@@ -65,7 +64,6 @@ import {
   withChurchIsolation,
 } from './helpers';
 import { liveEventTimeBlock } from './live-event-time-block';
-import { ministryNeedsReview } from './ministry-needs-review.sql';
 import { isUniqueViolation } from './unique-violation';
 
 const ACTIVE_NAME_CONSTRAINT = 'ministry_church_active_name_idx';
@@ -91,11 +89,22 @@ async function refuseNameInUse<T>({
 }
 
 export class DrizzleMinistryRepository implements MinistryRepository {
-  constructor({ db }: DrizzleMinistryRepositoryInput) {
+  constructor({ db, reviewAnswers }: DrizzleMinistryRepositoryInput) {
     this.db = db;
+    this.reviewAnswers = reviewAnswers;
   }
 
   private readonly db: AnyDrizzleDb;
+  private readonly reviewAnswers: MinistryReviewAnswer[];
+
+  /** Whether any Module's answer flags the outer query's `ministry` row. */
+  private needsReview(churchId: ChurchId): SQL {
+    const conditions = this.reviewAnswers.map(
+      // The domain brands the condition opaque; infrastructure built it as SQL.
+      (answer) => answer.needsReview({ churchId }) as unknown as SQL,
+    );
+    return or(...conditions) ?? sql`false`;
+  }
 
   async getById({ churchId, id, tx }: GetMinistryByIdInput): Promise<Ministry> {
     if (!isValidUuid(id)) {
@@ -176,7 +185,7 @@ export class DrizzleMinistryRepository implements MinistryRepository {
       isNull(ministry.deletedAt),
       ids ? inArray(ministry.id, ids) : undefined,
     );
-    const needsReview = ministryNeedsReview({ client, churchId });
+    const needsReview = this.needsReview(churchId);
     const withoutSectors = notExists(
       client
         .select({ id: sector.id })
@@ -240,7 +249,7 @@ export class DrizzleMinistryRepository implements MinistryRepository {
         and(
           withChurchIsolation({ table: ministry, churchId }),
           inArray(ministry.id, ministryIds),
-          ministryNeedsReview({ client, churchId }),
+          this.needsReview(churchId),
         ),
       )
       .orderBy(asc(ministry.id));
@@ -379,39 +388,5 @@ export class DrizzleMinistryRepository implements MinistryRepository {
           withChurchIsolation({ table: ministry, churchId }),
         ),
       );
-  }
-
-  async getSettings({
-    churchId,
-    ministryId,
-    tx,
-  }: GetMinistrySettingsInput): Promise<MinistrySettings> {
-    const m = await this.getById({ churchId, id: ministryId, tx });
-    return { defaultDirection: m.defaultDirection };
-  }
-
-  async updateDefaultDirection(
-    input: UpdateMinistryDefaultDirectionInput,
-  ): Promise<Ministry> {
-    const db = getClient({ db: this.db, tx: input.tx });
-    const [row] = await db
-      .update(ministry)
-      .set({
-        defaultDirection: input.defaultDirection,
-        updatedAt: nowAsDate(),
-      })
-      .where(
-        and(
-          eq(ministry.id, input.ministryId),
-          withChurchIsolation({ table: ministry, churchId: input.churchId }),
-        ),
-      )
-      .returning();
-
-    if (!row) {
-      throw new NotFoundError(`Ministry not found: ${input.ministryId}`);
-    }
-
-    return mapMinistry(row);
   }
 }

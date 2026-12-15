@@ -2,6 +2,7 @@ import { Entity, type LooseProps } from '@lunalabs/building-blocks';
 import { type Instant, now, toDate } from '@lunalabs/time';
 import type { ChurchId, MinistryId } from '../branded-ids';
 
+/** Scheduling's Send fallback, kept here for the profile seeder until #1541. */
 export const DEFAULT_DIRECTION_OPTIONS = ['all_in', 'all_out'] as const;
 export type DefaultDirection = (typeof DEFAULT_DIRECTION_OPTIONS)[number];
 
@@ -20,21 +21,15 @@ export interface MinistryListCounts {
   noSectors: number;
 }
 
-export interface MinistrySettings {
-  defaultDirection: DefaultDirection;
-}
-
 export interface MinistryProps {
   churchId: ChurchId;
   name: string;
   description?: string;
-  defaultDirection: DefaultDirection;
   deletedAt?: Instant;
 }
 
 export interface MinistryInput {
-  props: Omit<LooseProps<MinistryProps>, 'defaultDirection'> &
-    Partial<Pick<LooseProps<MinistryProps>, 'defaultDirection'>>;
+  props: LooseProps<MinistryProps>;
   id?: string;
   createdAt?: Date;
   updatedAt?: Date;
@@ -43,10 +38,7 @@ export interface MinistryInput {
 export class Ministry extends Entity<MinistryProps, MinistryId> {
   constructor({ props, id, createdAt, updatedAt }: MinistryInput) {
     super({
-      props: {
-        ...props,
-        defaultDirection: props.defaultDirection ?? 'all_out',
-      } as MinistryProps,
+      props: props as MinistryProps,
       id: id as MinistryId,
       createdAt,
       updatedAt,
@@ -63,10 +55,6 @@ export class Ministry extends Entity<MinistryProps, MinistryId> {
 
   get description(): string | undefined {
     return this._props.description;
-  }
-
-  get defaultDirection(): DefaultDirection {
-    return this._props.defaultDirection;
   }
 
   get deletedAt(): Instant | undefined {

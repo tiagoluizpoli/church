@@ -13073,11 +13073,6 @@ paths:
                           type: string
                         description:
                           type: string
-                        defaultDirection:
-                          type: string
-                          enum:
-                            - all_in
-                            - all_out
                         createdAt:
                           type: string
                           format: date-time
@@ -13100,7 +13095,6 @@ paths:
                         - id
                         - churchId
                         - name
-                        - defaultDirection
                         - createdAt
                         - updatedAt
                         - sectorCount
@@ -13221,11 +13215,6 @@ paths:
                     type: string
                   description:
                     type: string
-                  defaultDirection:
-                    type: string
-                    enum:
-                      - all_in
-                      - all_out
                   createdAt:
                     type: string
                     format: date-time
@@ -13238,7 +13227,6 @@ paths:
                   - id
                   - churchId
                   - name
-                  - defaultDirection
                   - createdAt
                   - updatedAt
                 additionalProperties: false
@@ -13414,11 +13402,6 @@ paths:
                           type: string
                         description:
                           type: string
-                        defaultDirection:
-                          type: string
-                          enum:
-                            - all_in
-                            - all_out
                         createdAt:
                           type: string
                           format: date-time
@@ -13441,7 +13424,6 @@ paths:
                         - id
                         - churchId
                         - name
-                        - defaultDirection
                         - createdAt
                         - updatedAt
                         - sectorCount
@@ -13613,11 +13595,6 @@ paths:
                     type: string
                   description:
                     type: string
-                  defaultDirection:
-                    type: string
-                    enum:
-                      - all_in
-                      - all_out
                   createdAt:
                     type: string
                     format: date-time
@@ -13630,7 +13607,6 @@ paths:
                   - id
                   - churchId
                   - name
-                  - defaultDirection
                   - createdAt
                   - updatedAt
                 additionalProperties: false
@@ -13800,11 +13776,6 @@ paths:
                     type: string
                   description:
                     type: string
-                  defaultDirection:
-                    type: string
-                    enum:
-                      - all_in
-                      - all_out
                   createdAt:
                     type: string
                     format: date-time
@@ -13817,7 +13788,6 @@ paths:
                   - id
                   - churchId
                   - name
-                  - defaultDirection
                   - createdAt
                   - updatedAt
                 additionalProperties: false

@@ -39,7 +39,10 @@ export function buildDrizzleSwapRequestCoverNotices({
 }: DrizzleSwapRequestCoverNoticesInput): ISwapRequestCoverNotices {
   return new SwapRequestCoverNotices({
     churchRepository: new DrizzleChurchRepository({ db }),
-    ministryRepository: new DrizzleMinistryRepository({ db }),
+    ministryRepository: new DrizzleMinistryRepository({
+      db,
+      reviewAnswers: [],
+    }),
     swapRequestRepository: new DrizzleSwapRequestRepository({ db }),
     volunteerRepository: new DrizzleVolunteerRepository({ db }),
     notifications,

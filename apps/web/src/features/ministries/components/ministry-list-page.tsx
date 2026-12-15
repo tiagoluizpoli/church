@@ -40,11 +40,11 @@ import type {
   MinistryRow,
   StatusFilter,
 } from '@/features/ministries/components/ministry-list-page.types';
-import { useMinistryDirectory } from '@/features/ministries/ministry-queries';
-import type { MinistryDirectoryFilters } from '@/features/ministries/ministry-queries.types';
 import { cn } from '@/lib/utils';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
+import { useMinistryDirectory } from '@/shared/queries/ministry-queries';
+import type { MinistryDirectoryFilters } from '@/shared/queries/ministry-queries.types';
 import { pluralMessage } from '@/shared/utils/plural';
 
 function ministryColumns(): DataTableColumn[] {

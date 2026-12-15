@@ -16,6 +16,7 @@ import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-c
 import { DrizzleEventGroupRepository } from '@/infrastructure/repositories/drizzle-event-group.repository';
 import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';
 import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { DrizzleMinistrySchedulingSettingsRepository } from '@/infrastructure/repositories/drizzle-ministry-scheduling-settings.repository';
 import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
 import { DrizzleSchedulingArchiveBlockers } from '@/infrastructure/repositories/drizzle-scheduling-archive-blockers';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
@@ -183,7 +184,11 @@ describe('reads the total-order rule touches', () => {
         blocks: [],
       });
     }
-    const repo = new DrizzleEventGroupRepository({ db });
+    const repo = new DrizzleEventGroupRepository({
+      db,
+      ministrySchedulingSettingsRepository:
+        new DrizzleMinistrySchedulingSettingsRepository({ db }),
+    });
     await new DrizzleUnitOfWork({ db }).run((tx) =>
       repo.replaceSetup({
         churchId,
@@ -225,7 +230,11 @@ describe('reads the total-order rule touches', () => {
         blocks: [],
       });
     }
-    const repo = new DrizzleEventGroupRepository({ db });
+    const repo = new DrizzleEventGroupRepository({
+      db,
+      ministrySchedulingSettingsRepository:
+        new DrizzleMinistrySchedulingSettingsRepository({ db }),
+    });
     await new DrizzleUnitOfWork({ db }).run((tx) =>
       repo.replaceSetup({
         churchId,

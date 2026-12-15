@@ -1,5 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { MinistryWorkspace } from '@/features/ministries/components/ministry-workspace';
+import {
+  ministryGuideSteps,
+  ministryTabs,
+} from '@/routes/app/_active-church/ministries/-ministry-sections';
 import { CapabilityGate } from '@/shared/components/capability-gate';
 import { isAdminOrLeader } from '@/shared/hooks/use-caller-capabilities';
 
@@ -13,7 +17,11 @@ function MinistryWorkspaceRoute() {
   const { ministryId } = Route.useParams();
   return (
     <CapabilityGate allow={isAdminOrLeader} refusal="no-access">
-      <MinistryWorkspace ministryId={ministryId} />
+      <MinistryWorkspace
+        ministryId={ministryId}
+        tabs={ministryTabs}
+        guideSteps={ministryGuideSteps}
+      />
     </CapabilityGate>
   );
 }

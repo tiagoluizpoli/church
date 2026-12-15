@@ -41,6 +41,7 @@ import type {
   ISwapRequestManager,
   IUndoWindows,
   IUsualSetupManager,
+  IVolunteerHomeManager,
   IVolunteerManager,
   IVolunteerTransferManager,
 } from '../../domain/contracts/application';
@@ -69,6 +70,7 @@ import type {
   MinistryMembersRepository,
   MinistryParticipationRepository,
   MinistryRepository,
+  MinistrySchedulingSettingsRepository,
   NotificationRepository,
   OutboxRepository,
   PeopleListRepository,
@@ -133,6 +135,7 @@ export interface CompositionRootDependencies {
   archiveBlockerAnswers: ArchiveBlockerAnswer[];
   scheduleExportRepository: ScheduleExportRepository;
   eventGroupRepository: EventGroupRepository;
+  ministrySchedulingSettingsRepository: MinistrySchedulingSettingsRepository;
   eventTimeBlockRepository: EventTimeBlockRepository;
   notificationRepository: NotificationRepository;
   invitationListRepository: InvitationListRepository;
@@ -170,6 +173,7 @@ export interface CompositionRootDependencies {
   eventTemplateManager: IEventTemplateManager;
   cycleManager: ICycleManager;
   planningEventManager: IPlanningEventManager;
+  volunteerHomeManager: IVolunteerHomeManager;
   volunteerManager: IVolunteerManager;
   swapRequestManager: ISwapRequestManager;
   swapRequestListManager: ISwapRequestListManager;

@@ -114,7 +114,10 @@ beforeAll(async () => {
   });
   const actorRepository = new DrizzleAuthorityActorResolver({ db });
   const unitOfWork = new DrizzleUnitOfWork({ db });
-  const ministryRepository = new DrizzleMinistryRepository({ db });
+  const ministryRepository = new DrizzleMinistryRepository({
+    db,
+    reviewAnswers: [],
+  });
   const notifications = new ChurchNotifications({
     churchIdentity: nullChurchIdentity,
     outboxRepository: new DrizzleOutboxRepository({ db }),
@@ -175,7 +178,7 @@ beforeAll(async () => {
       notifications,
     }),
     eventTemplateManager: {} as never,
-    ministryManager: {} as never,
+    usualSetupManager: {} as never,
     planningEventManager: new DbPlanningEventManager({
       cycleEventGenerator: new CycleEventGenerator(),
       cycleRepository: new DrizzleCycleRepository({ db }),

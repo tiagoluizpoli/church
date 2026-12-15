@@ -73,7 +73,10 @@ beforeAll(async () => {
     scopeRepository: {} as never,
     eventRepository: {} as never,
     eventTimeBlockRepository: {} as never,
-    ministryRepository: new DrizzleMinistryRepository({ db }),
+    ministryRepository: new DrizzleMinistryRepository({
+      db,
+      reviewAnswers: [],
+    }),
   });
   const authorityGuard = new AuthorityGuard({ manager: authorityManager });
   const activeChurchResolver = new DbActiveChurchResolver({

@@ -126,9 +126,10 @@ export default defineConfig({
             'tests/application/db-ministry-role-manager.test.ts',
             'tests/application/db-sector-manager.test.ts',
             'tests/application/db-ministry-membership-manager.test.ts',
-            // The five phase-manager suites #701 moved from integration.
-            'tests/application/planning-phase3.managers.test.ts',
+            // Four of the five phase-manager suites #701 moved from integration
+            // (planning-phase3 now runs in tests/behavior).
             'tests/application/scheduling-phase4.managers.test.ts',
+            'tests/application/db-volunteer-home-manager.test.ts',
             'tests/application/db-volunteer-manager.volunteer-availability.test.ts',
             'tests/application/db-assignment-manager.assign.test.ts',
             'tests/application/db-assignment-manager.live-changes.test.ts',

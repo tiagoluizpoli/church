@@ -4,7 +4,8 @@ import { fromDate } from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
 import { DbAssignmentManager } from '@/application/db-assignment-manager';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbVolunteerManager } from '@/application/db-volunteer-manager';
+import type { DbVolunteerHomeManager } from '@/application/db-volunteer-home-manager';
+import type { DbVolunteerManager } from '@/application/db-volunteer-manager';
 import { UsualSetupStaffingSeeder } from '@/application/usual-setup-staffing-seeder';
 import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
 import type { RoleRepository } from '@/domain/contracts/infrastructure/role.repository';
@@ -22,6 +23,7 @@ import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/dr
 import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { DrizzleMinistrySchedulingSettingsRepository } from '@/infrastructure/repositories/drizzle-ministry-scheduling-settings.repository';
 import { DrizzleNotificationRepository } from '@/infrastructure/repositories/drizzle-notification.repository';
 import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
 import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
@@ -51,6 +53,7 @@ import {
   type ParticipationModules,
 } from '@/tests/test-support/participation-modules';
 import { buildDrizzleSwapRequestCoverNotices } from '@/tests/test-support/swap-request-cover-notices';
+import { buildVolunteerManagers } from '@/tests/test-support/volunteer-managers';
 
 /**
  * The managers and seed steps the assign (phase 6) and live-change
@@ -60,6 +63,7 @@ import { buildDrizzleSwapRequestCoverNotices } from '@/tests/test-support/swap-r
 export interface SchedulingManagers {
   assignmentManager: DbAssignmentManager;
   participationModules: ParticipationModules;
+  volunteerHomeManager: DbVolunteerHomeManager;
   volunteerManager: DbVolunteerManager;
   assignmentRepo: DrizzleAssignmentRepository;
   participationRepo: DrizzleMinistryParticipationRepository;
@@ -93,7 +97,10 @@ export function createSchedulingManagers({
   const volunteerRepo = new DrizzleVolunteerRepository({
     db: schedulingTestDb,
   });
-  const ministryRepo = new DrizzleMinistryRepository({ db: schedulingTestDb });
+  const ministryRepo = new DrizzleMinistryRepository({
+    db: schedulingTestDb,
+    reviewAnswers: [],
+  });
   const unavailableShiftRepo = new DrizzleUnavailableShiftRepository({
     db: schedulingTestDb,
   });
@@ -142,6 +149,10 @@ export function createSchedulingManagers({
       shiftRepository: shiftRepo,
       usualSetupRepository,
       ministryRepository: ministryRepo,
+      ministrySchedulingSettingsRepository:
+        new DrizzleMinistrySchedulingSettingsRepository({
+          db: schedulingTestDb,
+        }),
     }),
     cycleRepository: new DrizzleCycleRepository({ db: schedulingTestDb }),
     eventTemplateRepository: new DrizzleEventTemplateRepository({
@@ -171,7 +182,7 @@ export function createSchedulingManagers({
       unitOfWork,
     }),
     participationModules,
-    volunteerManager: new DbVolunteerManager({
+    ...buildVolunteerManagers({
       swapRequestRepo: new DrizzleSwapRequestRepository({
         db: schedulingTestDb,
       }),

@@ -414,8 +414,8 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   // #900: the server-side list filtering, counts and paging of #899.
   ...[
     'apps/web/src/features/ministries/components/ministry-list-page.tsx',
-    'apps/web/src/features/ministries/components/usual-setup/usual-setup-list.tsx',
-    'apps/web/src/features/ministries/ministry-queries.ts',
+    'apps/web/src/features/scheduling/components/usual-setup/usual-setup-list.tsx',
+    'apps/web/src/shared/queries/ministry-queries.ts',
     'apps/web/src/routes/app/_active-church/ministries/index.tsx',
     'apps/server/src/api/dtos/ministry.dto.ts',
     'apps/server/src/domain/ministry-list-cursor.ts',
@@ -464,7 +464,7 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   {
     // Home renders Leadership for a leader or admin; both specs load `/` so.
     sourcePathPrefix:
-      'apps/web/src/features/home/components/leadership-section.tsx',
+      'apps/web/src/features/scheduling/components/home/leadership-section.tsx',
     specPaths: [
       'tests/scheduling/event-templates.spec.ts',
       ...CYCLE_HANDOFF_SPEC_PATHS,
@@ -882,8 +882,7 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     // #218 — shared by every dashboard hook (use-volunteer-dashboard,
     // use-my-schedule-refresh) and by use-notification-inbox, so a change here
     // is verified by both the offline and notification-bell journeys.
-    sourcePathPrefix:
-      'apps/web/src/features/volunteers/hooks/use-online-state.ts',
+    sourcePathPrefix: 'apps/web/src/shared/hooks/use-online-state.ts',
     specPaths: [
       ...VOLUNTEER_DASHBOARD_SPEC_PATHS,
       ...NOTIFICATION_BELL_SPEC_PATHS,
@@ -1022,6 +1021,8 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     'apps/server/src/api/utils/error-messages.ts',
     'apps/server/src/api/utils/error-table.ts',
     'apps/server/src/application/db-volunteer-manager.ts',
+    'apps/server/src/application/db-volunteer-home-manager.ts',
+    'apps/server/src/application/scheduling-volunteer-home-answer.ts',
     'apps/server/src/domain/errors/index.ts',
     'apps/server/src/domain/errors/validation-rule-error.ts',
     'apps/web/src/infrastructure/api/churchAPI.schemas.ts',
@@ -1250,6 +1251,8 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   ...mapEach({
     paths: [
       'apps/server/src/domain/contracts/application/volunteer-manager.ts',
+      'apps/server/src/domain/contracts/application/volunteer-home-manager.ts',
+      'apps/server/src/domain/contracts/application/volunteer-home-answer.ts',
     ],
     specPaths: [
       ...VOLUNTEER_AVAILABILITY_SPEC_PATHS,
@@ -1280,7 +1283,7 @@ export const JOURNEY_MAP: JourneyMapping[] = [
       'apps/server/src/infrastructure/repositories/drizzle-event-group.repository',
       'apps/server/src/infrastructure/repositories/drizzle-schedule-export.repository',
       'apps/server/src/infrastructure/typst/',
-      'apps/web/src/features/ministries/components/event-groups-editor',
+      'apps/web/src/features/scheduling/components/event-groups-editor',
       'apps/web/src/features/scheduling/components/prepare/schedule-export',
       'apps/web/src/features/scheduling/hooks/use-schedule-export-files.ts',
       'apps/web/src/features/scheduling/hooks/use-schedule-export-workbook.ts',

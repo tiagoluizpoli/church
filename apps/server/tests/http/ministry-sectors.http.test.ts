@@ -80,7 +80,7 @@ let app: FastifyTypedInstance;
 
 beforeAll(async () => {
   const db = schedulingTestDb;
-  const ministryRepo = new DrizzleMinistryRepository({ db });
+  const ministryRepo = new DrizzleMinistryRepository({ db, reviewAnswers: [] });
   app = await createFastify({
     locale: testLocale,
     errorReporter: testErrorReporter,
@@ -893,7 +893,10 @@ describe('DbSectorManager on an archived Ministry', () => {
     const db = schedulingTestDb;
     const manager = new DbSectorManager({
       sectorRepository: new DrizzleSectorRepository({ db }),
-      ministryRepository: new DrizzleMinistryRepository({ db }),
+      ministryRepository: new DrizzleMinistryRepository({
+        db,
+        reviewAnswers: [],
+      }),
       unitOfWork: new DrizzleUnitOfWork({ db }),
       archiveBlockerAnswers: [new DrizzleSchedulingArchiveBlockers({ db })],
     });

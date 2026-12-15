@@ -83,7 +83,7 @@ const roleRepository = new DrizzleRoleRepository({ db });
 let app: FastifyTypedInstance;
 
 beforeAll(async () => {
-  const ministryRepo = new DrizzleMinistryRepository({ db });
+  const ministryRepo = new DrizzleMinistryRepository({ db, reviewAnswers: [] });
   app = await createFastify({
     locale: testLocale,
     errorReporter: testErrorReporter,
@@ -966,7 +966,10 @@ describe('archive racing fresh use', () => {
       return schedulingAnswer.listRoleArchiveBlockers(input);
     };
     const archiving = new DbMinistryRoleManager({
-      ministryRepository: new DrizzleMinistryRepository({ db }),
+      ministryRepository: new DrizzleMinistryRepository({
+        db,
+        reviewAnswers: [],
+      }),
       roleRepository,
       unitOfWork: new DrizzleUnitOfWork({ db }),
       archiveBlockerAnswers: [pausingAnswer],

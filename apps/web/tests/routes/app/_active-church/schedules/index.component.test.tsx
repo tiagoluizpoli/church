@@ -316,9 +316,7 @@ describe('Schedules list', () => {
   it('opens the selected Schedule directly on row activation', async () => {
     listSchedules.mockResolvedValue(page([schedule()]));
     listMinistries.mockResolvedValue({
-      ministries: [
-        { id: 'ministry-1', name: 'Kids', defaultDirection: 'all_out' },
-      ],
+      ministries: [{ id: 'ministry-1', name: 'Kids' }],
     });
     getCycleParticipation.mockResolvedValue({ events: [] });
     const user = userEvent.setup();
@@ -665,8 +663,8 @@ describe('Cycle-ready picker entry (N2)', () => {
   it('lists only the named Ministries the caller still leads and keeps the Cycle on selection', async () => {
     listMinistries.mockResolvedValue({
       ministries: [
-        { id: 'ministry-1', name: 'Greeters', defaultDirection: 'all_out' },
-        { id: 'ministry-2', name: 'Kids', defaultDirection: 'all_out' },
+        { id: 'ministry-1', name: 'Greeters' },
+        { id: 'ministry-2', name: 'Kids' },
       ],
     });
     renderRoute({
@@ -690,9 +688,7 @@ describe('Cycle-ready picker entry (N2)', () => {
 
   it('says so when the caller no longer leads any named Ministry', async () => {
     listMinistries.mockResolvedValue({
-      ministries: [
-        { id: 'ministry-2', name: 'Kids', defaultDirection: 'all_out' },
-      ],
+      ministries: [{ id: 'ministry-2', name: 'Kids' }],
     });
 
     renderRoute({ initialPath: pickerPath, churchTimezone: 'UTC' });
@@ -705,9 +701,7 @@ describe('Cycle-ready picker entry (N2)', () => {
   it('offers a retry after a failed load', async () => {
     listMinistries.mockRejectedValueOnce(new Error('network'));
     listMinistries.mockResolvedValue({
-      ministries: [
-        { id: 'ministry-1', name: 'Greeters', defaultDirection: 'all_out' },
-      ],
+      ministries: [{ id: 'ministry-1', name: 'Greeters' }],
     });
     const user = userEvent.setup();
     renderRoute({ initialPath: pickerPath, churchTimezone: 'UTC' });

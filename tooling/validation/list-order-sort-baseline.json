@@ -9,8 +9,6 @@
     "apps/server/src/application/participation-view-filter.ts": 3,
     "apps/web/src/components/auth-scenes/gathering-scene.tsx": 3,
     "apps/web/src/features/church-settings/components/church-preview.tsx": 1,
-    "apps/web/src/features/home/hooks/use-home-capacities.ts": 1,
-    "apps/web/src/features/home/lib/priority.ts": 1,
     "apps/web/src/features/notifications/hooks/use-notification-inbox.ts": 1,
     "apps/web/src/features/notifications/hooks/use-unread-notifications.ts": 1,
     "apps/web/src/features/scheduling/components/builder/assignment-proposal-preview.tsx": 5,

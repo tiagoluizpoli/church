@@ -56,7 +56,10 @@ const PT_BR = { locale: 'pt-BR' as const };
 let app: FastifyTypedInstance;
 
 beforeAll(async () => {
-  const ministryRepository = new DrizzleMinistryRepository({ db });
+  const ministryRepository = new DrizzleMinistryRepository({
+    db,
+    reviewAnswers: [],
+  });
   app = await createFastify({
     locale: testLocale,
     errorReporter: testErrorReporter,

@@ -19,6 +19,7 @@ import {
   DrizzleMinistryMembersRepository,
   DrizzleMinistryParticipationRepository,
   DrizzleMinistryRepository,
+  DrizzleMinistrySchedulingSettingsRepository,
   DrizzleNotificationRepository,
   DrizzleOutboxRepository,
   DrizzlePeopleListRepository,
@@ -39,6 +40,7 @@ import {
   DrizzleUsualSetupRepository,
   DrizzleVolunteerRepository,
   DrizzleVolunteerTransferRepository,
+  SchedulingMinistryReview,
 } from '../../infrastructure/repositories';
 import type {
   BuildRepositoriesInput,
@@ -103,7 +105,10 @@ export function buildRepositories({
     new DrizzlePublicEventRepository({ db: database });
   const ministryRepository =
     overrides.ministryRepository ??
-    new DrizzleMinistryRepository({ db: database });
+    new DrizzleMinistryRepository({
+      db: database,
+      reviewAnswers: [new SchedulingMinistryReview({ db: database })],
+    });
   const invitationVerificationCodeRepository =
     overrides.invitationVerificationCodeRepository ??
     new DrizzleInvitationVerificationCodeRepository({ db: database, config });
@@ -131,9 +136,15 @@ export function buildRepositories({
   const scheduleExportRepository =
     overrides.scheduleExportRepository ??
     new DrizzleScheduleExportRepository({ db: database });
+  const ministrySchedulingSettingsRepository =
+    overrides.ministrySchedulingSettingsRepository ??
+    new DrizzleMinistrySchedulingSettingsRepository({ db: database });
   const eventGroupRepository =
     overrides.eventGroupRepository ??
-    new DrizzleEventGroupRepository({ db: database });
+    new DrizzleEventGroupRepository({
+      db: database,
+      ministrySchedulingSettingsRepository,
+    });
   const eventTimeBlockRepository =
     overrides.eventTimeBlockRepository ??
     new DrizzleEventTimeBlockRepository({ db: database });
@@ -196,6 +207,7 @@ export function buildRepositories({
     archiveBlockerAnswers,
     scheduleExportRepository,
     eventGroupRepository,
+    ministrySchedulingSettingsRepository,
     eventTimeBlockRepository,
     notificationRepository,
     invitationListRepository,

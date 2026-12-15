@@ -18,7 +18,6 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { useMyScheduleRefresh } from '../hooks/use-my-schedule-refresh';
-import { useOnlineState } from '../hooks/use-online-state';
 import {
   assignmentDayLabel,
   relativeDayName,
@@ -99,6 +98,7 @@ import { STRUCK } from '@/lib/struck';
 import { cn } from '@/lib/utils';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
+import { useOnlineState } from '@/shared/hooks/use-online-state';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { dayOf, formatCalendarDateOnly } from '@/shared/utils/church-time';
 import { volunteerApi } from '@/utils/api-instances';

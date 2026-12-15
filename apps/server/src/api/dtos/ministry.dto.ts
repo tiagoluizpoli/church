@@ -26,7 +26,6 @@ export const ministryResponseSchema = z.object({
   churchId: z.string(),
   name: z.string(),
   description: z.string().optional(),
-  defaultDirection: z.enum(['all_in', 'all_out']),
   createdAt: instantSchema,
   updatedAt: instantSchema,
 });
@@ -92,7 +91,6 @@ export const ministryMapper = {
       churchId: ministry.churchId,
       name: ministry.name,
       description: ministry.description,
-      defaultDirection: ministry.defaultDirection,
       createdAt: fromDate({ date: ministry.createdAt }),
       updatedAt: fromDate({ date: ministry.updatedAt }),
     };

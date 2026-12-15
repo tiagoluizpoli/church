@@ -4,7 +4,6 @@ import { now } from '@lunalabs/time';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { useOnlineState } from '../../volunteers/hooks/use-online-state';
 import {
   notificationQueryKey,
   readCachedNotificationInbox,
@@ -34,6 +33,7 @@ import type {
   GetNotifications200ItemsItem,
 } from '@/infrastructure/api/churchAPI.schemas';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
+import { useOnlineState } from '@/shared/hooks/use-online-state';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { dayOf } from '@/shared/utils/church-time';
 import { toastRequestError } from '@/shared/utils/toast-request-error';

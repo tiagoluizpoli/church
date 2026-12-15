@@ -1,7 +1,7 @@
 import { m } from '@church/i18n/messages';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { useOnlineState } from './use-online-state';
+import { useOnlineState } from '@/shared/hooks/use-online-state';
 import { toastRequestError } from '@/shared/utils/toast-request-error';
 
 const BACKGROUND_UPDATE_NOTICE_MS = 6000;

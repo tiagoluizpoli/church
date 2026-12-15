@@ -22,6 +22,7 @@ import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-rol
 import { DrizzleSectorRepository } from '@/infrastructure/repositories/drizzle-sector.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
+import { SchedulingMinistryReview } from '@/infrastructure/repositories/ministry-needs-review.sql';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
@@ -58,7 +59,10 @@ let app: FastifyTypedInstance;
 
 beforeAll(async () => {
   const db = schedulingTestDb;
-  const ministryRepo = new DrizzleMinistryRepository({ db });
+  const ministryRepo = new DrizzleMinistryRepository({
+    db,
+    reviewAnswers: [new SchedulingMinistryReview({ db })],
+  });
   app = await createFastify({
     locale: testLocale,
     errorReporter: testErrorReporter,

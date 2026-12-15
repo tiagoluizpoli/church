@@ -70,7 +70,7 @@ let app: FastifyTypedInstance;
 
 beforeAll(async () => {
   const db = schedulingTestDb;
-  const ministryRepo = new DrizzleMinistryRepository({ db });
+  const ministryRepo = new DrizzleMinistryRepository({ db, reviewAnswers: [] });
   app = await createFastify({
     locale: testLocale,
     errorReporter: testErrorReporter,
@@ -634,6 +634,7 @@ describe('POST /ministries/:ministryId/archive', () => {
 
     const historical = await new DrizzleMinistryRepository({
       db: schedulingTestDb,
+      reviewAnswers: [],
     }).getById({ churchId: CHURCH_A as never, id: fixture.worshipId as never });
     expect(historical.name).toBe('Worship');
     expect(historical.deletedAt).toEqual(NOW);
@@ -859,7 +860,10 @@ describe('POST /ministries/:ministryId/archive', () => {
       status: 'draft',
     });
     const unitOfWork = new DrizzleUnitOfWork({ db });
-    const ministryRepo = new DrizzleMinistryRepository({ db });
+    const ministryRepo = new DrizzleMinistryRepository({
+      db,
+      reviewAnswers: [],
+    });
     const planning = new DrizzlePlanningEventRepository({ db });
     let release!: () => void;
     let archived!: () => void;

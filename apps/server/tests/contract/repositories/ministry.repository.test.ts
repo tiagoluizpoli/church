@@ -5,16 +5,14 @@ import type {
   ArchiveMinistryRecordInput,
   CreateMinistryRecordInput,
   GetMinistryByIdInput,
-  GetMinistrySettingsInput,
   ListMinistriesByChurchInput,
   LockActiveMinistryInput,
   MinistryPageRecord,
   MinistryRepository,
   ParticipationCycle,
   RenameMinistryRecordInput,
-  UpdateMinistryDefaultDirectionInput,
 } from '@/domain/contracts/infrastructure/ministry.repository';
-import { Ministry, type MinistrySettings } from '@/domain/entities/ministry';
+import { Ministry } from '@/domain/entities/ministry';
 import { runMinistryRepositoryContractTests } from '@/tests/domain/contracts/contract-tests/ministry.contract-spec';
 
 class MockMinistryRepository implements MinistryRepository {
@@ -118,36 +116,6 @@ class MockMinistryRepository implements MinistryRepository {
     ministryId,
   }: ArchiveMinistryRecordInput): Promise<void> {
     (await this.getById({ churchId, id: ministryId })).softDelete();
-  }
-
-  async getSettings({
-    churchId,
-    ministryId,
-  }: GetMinistrySettingsInput): Promise<MinistrySettings> {
-    const min = await this.getById({ churchId, id: ministryId });
-    return {
-      defaultDirection: min.defaultDirection,
-    };
-  }
-
-  async updateDefaultDirection(
-    input: UpdateMinistryDefaultDirectionInput,
-  ): Promise<Ministry> {
-    const current = await this.getById({
-      churchId: input.churchId,
-      id: input.ministryId,
-    });
-    const updated = new Ministry({
-      props: {
-        churchId: current.churchId,
-        name: current.name,
-        description: current.description,
-        defaultDirection: input.defaultDirection,
-      },
-      id: current.id,
-    });
-    this.ministries.set(updated.id, updated);
-    return updated;
   }
 }
 

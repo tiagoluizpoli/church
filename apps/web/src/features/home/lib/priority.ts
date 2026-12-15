@@ -1,83 +1,47 @@
 import type {
-  HomeRole,
-  Priority,
-  PriorityCheck,
-  PriorityFocus,
-  PriorityInput,
+  ChurchPrioritiesInput,
+  ChurchPriority,
+  LowestRankInput,
 } from './priority.types';
+import type {
+  PriorityRank,
+  RankedPriority,
+} from '@/shared/components/home-priority.types';
 
-const answerDay = (check: PriorityCheck) => check.answerBy?.slice(0, 10);
-
-/**
- * The one thing Home asks for first, by a fixed priority: an overdue answer
- * of the caller's own, unfinished setup, the focus Cycle's biggest staffing
- * gap, its unanswered availability, the caller's next answer, then people
- * without a Ministry. `calm` when nothing waits.
- */
-export function derivePriority({
-  churchDay,
-  checks = [],
-  setupDone,
-  focus,
-  focusAvailability,
-  withoutMinistry,
-}: PriorityInput): Priority {
-  // Undated checks sort last; equal days keep server order.
-  const byDeadline = checks
-    .map((check, index) => ({ check, day: answerDay(check) ?? '9999', index }))
-    .toSorted((a, b) => a.day.localeCompare(b.day) || a.index - b.index);
-  const overdue = byDeadline.find(({ day }) => day < churchDay);
-  if (overdue) return { kind: 'check-overdue', check: overdue.check };
-  if (setupDone === false) return { kind: 'setup' };
-  const gap = focus?.ministries.reduce<
-    PriorityFocus['ministries'][number] | null
-  >(
-    (worst, ministry) =>
-      ministry.needed - ministry.filled >
-      (worst ? worst.needed - worst.filled : 0)
-        ? ministry
-        : worst,
-    null,
-  );
-  if (focus && gap)
-    return {
-      kind: 'coverage-gap',
-      ministryId: gap.ministryId,
-      ministryName: gap.name,
-      cycleId: focus.cycleId,
-      cycleName: focus.name,
-      open: gap.needed - gap.filled,
-      filled: gap.filled,
-      needed: gap.needed,
-    };
-  const unanswered = focusAvailability
-    ? focusAvailability.asked - focusAvailability.answered
-    : 0;
-  if (focus && focusAvailability && unanswered > 0)
-    return {
-      kind: 'unanswered',
-      cycleName: focus.name,
-      count: unanswered,
-      asked: focusAvailability.asked,
-      answered: focusAvailability.answered,
-    };
-  if (byDeadline[0])
-    return { kind: 'check-pending', check: byDeadline[0].check };
-  if (withoutMinistry)
-    return { kind: 'people-without-ministry', count: withoutMinistry };
-  return { kind: 'calm' };
-}
-
-const ROLE_OF: Record<Priority['kind'], HomeRole | null> = {
-  'check-overdue': 'serving',
-  'check-pending': 'serving',
-  'coverage-gap': 'scheduling',
-  unanswered: 'scheduling',
-  setup: 'church',
-  'people-without-ministry': 'church',
-  calm: null,
+/** Core's places in Home's priority order: setup right after an overdue answer, people without a Ministry last. */
+export const CHURCH_PRIORITY_RANK: Record<
+  ChurchPriority['kind'],
+  PriorityRank
+> = {
+  setup: { rank: 20, role: 'church' },
+  'people-without-ministry': { rank: 60, role: 'church' },
 };
 
-/** Which Home section shows the Priority, so an admin who serves can tell their own answer from the Church's work. `null` when calm. */
-export const priorityRole = (priority: Priority): HomeRole | null =>
-  ROLE_OF[priority.kind];
+/** Unfinished Church setup, and people without a Ministry. */
+export function churchPriorities({
+  setupDone,
+  withoutMinistry,
+}: ChurchPrioritiesInput): RankedPriority<ChurchPriority>[] {
+  const priorities: ChurchPriority[] = [];
+  if (setupDone === false) priorities.push({ kind: 'setup' });
+  if (withoutMinistry)
+    priorities.push({
+      kind: 'people-without-ministry',
+      count: withoutMinistry,
+    });
+  return priorities.map((priority) => ({
+    ...CHURCH_PRIORITY_RANK[priority.kind],
+    priority,
+  }));
+}
+
+/** The one thing Home asks for first: the lowest rank (the earlier source on a tie), or `null` when nothing waits. */
+export function lowestRank<C extends PriorityRank>({
+  candidates,
+}: LowestRankInput<C>): C | null {
+  return candidates.reduce<C | null>(
+    (lowest, candidate) =>
+      !lowest || candidate.rank < lowest.rank ? candidate : lowest,
+    null,
+  );
+}

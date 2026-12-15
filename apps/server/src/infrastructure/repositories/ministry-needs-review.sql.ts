@@ -1,6 +1,12 @@
 import { ministry, templateTimeBlock, usualSetup } from '@church/db';
 import { and, eq, exists, type SQL, sql } from 'drizzle-orm';
-import type { NeedsReviewConditionInput } from './ministry-needs-review.sql.types';
+import type {
+  MinistryNeedsReviewInput,
+  MinistryReviewAnswer,
+  MinistryRowCondition,
+} from '../../domain/contracts/infrastructure/ministry-review-answer';
+import type { AnyDrizzleDb } from './drizzle-db.types';
+import type { SchedulingMinistryReviewInput } from './ministry-needs-review.sql.types';
 
 const MINUTES_PER_HOUR = 60;
 const MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR;
@@ -39,33 +45,39 @@ function splitOverflowsBlock(): SQL {
 }
 
 /**
- * Whether the outer query's `ministry` row has a Usual setup block needing
- * review: `usualSetupNeedsReview` of the domain, answered in SQL. The two must
- * change together.
+ * Scheduling's answer: whether the outer query's `ministry` row has a Usual
+ * setup block needing review, `usualSetupNeedsReview` of the domain answered
+ * in SQL. The two must change together.
  */
-export function ministryNeedsReview({
-  client,
-  churchId,
-}: NeedsReviewConditionInput): SQL {
-  return exists(
-    client
-      .select({ one: sql`1` })
-      .from(usualSetup)
-      .innerJoin(
-        templateTimeBlock,
-        and(
-          eq(templateTimeBlock.id, usualSetup.sourceTemplateTimeBlockId),
-          eq(templateTimeBlock.churchId, churchId),
+export class SchedulingMinistryReview implements MinistryReviewAnswer {
+  constructor({ db }: SchedulingMinistryReviewInput) {
+    this.db = db;
+  }
+
+  private readonly db: AnyDrizzleDb;
+
+  needsReview({ churchId }: MinistryNeedsReviewInput): MinistryRowCondition {
+    const condition = exists(
+      this.db
+        .select({ one: sql`1` })
+        .from(usualSetup)
+        .innerJoin(
+          templateTimeBlock,
+          and(
+            eq(templateTimeBlock.id, usualSetup.sourceTemplateTimeBlockId),
+            eq(templateTimeBlock.churchId, churchId),
+          ),
+        )
+        .where(
+          and(
+            eq(usualSetup.ministryId, ministry.id),
+            eq(usualSetup.churchId, churchId),
+            eq(usualSetup.serves, true),
+            sql`${usualSetup.shiftSplit} ->> 'kind' = 'manual'`,
+            splitOverflowsBlock(),
+          ),
         ),
-      )
-      .where(
-        and(
-          eq(usualSetup.ministryId, ministry.id),
-          eq(usualSetup.churchId, churchId),
-          eq(usualSetup.serves, true),
-          sql`${usualSetup.shiftSplit} ->> 'kind' = 'manual'`,
-          splitOverflowsBlock(),
-        ),
-      ),
-  );
+    );
+    return condition as unknown as MinistryRowCondition;
+  }
 }

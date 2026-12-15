@@ -6000,20 +6000,11 @@ export type ListEvents503 = {
   message: string;
 };
 
-export type ListMinistries200MinistriesItemDefaultDirection = typeof ListMinistries200MinistriesItemDefaultDirection[keyof typeof ListMinistries200MinistriesItemDefaultDirection];
-
-
-export const ListMinistries200MinistriesItemDefaultDirection = {
-  all_in: 'all_in',
-  all_out: 'all_out',
-} as const;
-
 export type ListMinistries200MinistriesItem = {
   id: string;
   churchId: string;
   name: string;
   description?: string;
-  defaultDirection: ListMinistries200MinistriesItemDefaultDirection;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   createdAt: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
@@ -6074,20 +6065,11 @@ export type CreateMinistryBody = {
   name: string;
 };
 
-export type CreateMinistry201DefaultDirection = typeof CreateMinistry201DefaultDirection[keyof typeof CreateMinistry201DefaultDirection];
-
-
-export const CreateMinistry201DefaultDirection = {
-  all_in: 'all_in',
-  all_out: 'all_out',
-} as const;
-
 export type CreateMinistry201 = {
   id: string;
   churchId: string;
   name: string;
   description?: string;
-  defaultDirection: CreateMinistry201DefaultDirection;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   createdAt: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
@@ -6158,20 +6140,11 @@ export const ListMinistryDirectoryStatus = {
   'no-sectors': 'no-sectors',
 } as const;
 
-export type ListMinistryDirectory200MinistriesItemDefaultDirection = typeof ListMinistryDirectory200MinistriesItemDefaultDirection[keyof typeof ListMinistryDirectory200MinistriesItemDefaultDirection];
-
-
-export const ListMinistryDirectory200MinistriesItemDefaultDirection = {
-  all_in: 'all_in',
-  all_out: 'all_out',
-} as const;
-
 export type ListMinistryDirectory200MinistriesItem = {
   id: string;
   churchId: string;
   name: string;
   description?: string;
-  defaultDirection: ListMinistryDirectory200MinistriesItemDefaultDirection;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   createdAt: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
@@ -6254,20 +6227,11 @@ export type ListMinistryDirectory503 = {
   message: string;
 };
 
-export type GetMinistry200DefaultDirection = typeof GetMinistry200DefaultDirection[keyof typeof GetMinistry200DefaultDirection];
-
-
-export const GetMinistry200DefaultDirection = {
-  all_in: 'all_in',
-  all_out: 'all_out',
-} as const;
-
 export type GetMinistry200 = {
   id: string;
   churchId: string;
   name: string;
   description?: string;
-  defaultDirection: GetMinistry200DefaultDirection;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   createdAt: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
@@ -6328,20 +6292,11 @@ export type RenameMinistryBody = {
   name: string;
 };
 
-export type RenameMinistry200DefaultDirection = typeof RenameMinistry200DefaultDirection[keyof typeof RenameMinistry200DefaultDirection];
-
-
-export const RenameMinistry200DefaultDirection = {
-  all_in: 'all_in',
-  all_out: 'all_out',
-} as const;
-
 export type RenameMinistry200 = {
   id: string;
   churchId: string;
   name: string;
   description?: string;
-  defaultDirection: RenameMinistry200DefaultDirection;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   createdAt: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */

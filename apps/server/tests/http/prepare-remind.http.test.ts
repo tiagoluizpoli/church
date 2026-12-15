@@ -111,7 +111,10 @@ beforeAll(async () => {
         db,
       }),
       cycleRepository: new DrizzleCycleRepository({ db }),
-      ministryRepository: new DrizzleMinistryRepository({ db }),
+      ministryRepository: new DrizzleMinistryRepository({
+        db,
+        reviewAnswers: [],
+      }),
       churchRepository: new DrizzleChurchRepository({ db }),
       availabilityOpener: buildDrizzleAvailabilityOpener({ db }),
       notifications: new ChurchNotifications({
@@ -133,7 +136,10 @@ beforeAll(async () => {
         scopeRepository: {} as never,
         eventRepository: {} as never,
         eventTimeBlockRepository: {} as never,
-        ministryRepository: new DrizzleMinistryRepository({ db }),
+        ministryRepository: new DrizzleMinistryRepository({
+          db,
+          reviewAnswers: [],
+        }),
       }),
     }),
   });

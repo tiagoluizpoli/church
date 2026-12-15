@@ -464,7 +464,7 @@ async function waitForLockWait() {
 /** Bia's own SwapRequest raise, with every real repository. */
 function swapRequestManager(swapRequestRepo: DrizzleSwapRequestRepository) {
   const plainEventRepo = new DrizzleEventRepository({ db });
-  const ministryRepo = new DrizzleMinistryRepository({ db });
+  const ministryRepo = new DrizzleMinistryRepository({ db, reviewAnswers: [] });
   return new DbSwapRequestManager({
     swapRequestRepo,
     assignmentRepo: new DrizzleAssignmentRepository({ db }),

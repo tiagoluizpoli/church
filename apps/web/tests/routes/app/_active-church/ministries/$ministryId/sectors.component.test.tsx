@@ -78,7 +78,6 @@ beforeEach(() => {
     id: MINISTRY_ID,
     churchId: 'church-1',
     name: 'Worship',
-    defaultDirection: 'all_out',
     createdAt: '2026-11-01T00:00:00Z',
     updatedAt: '2026-11-01T00:00:00Z',
   };

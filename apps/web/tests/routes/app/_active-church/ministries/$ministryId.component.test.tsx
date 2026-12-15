@@ -103,7 +103,6 @@ function ministry(name: string) {
     id: MINISTRY_ID,
     churchId: 'church-1',
     name,
-    defaultDirection: 'all_out',
     createdAt: '2026-11-01T00:00:00Z',
     updatedAt: '2026-11-01T00:00:00Z',
   };
@@ -478,6 +477,29 @@ describe('Ministry setup guide and tab bar', () => {
       screen.getByRole('button', { name: m.ministry_setup_guide_dismiss() }),
     );
     expect(screen.queryByText(m.ministry_setup_guide_title())).toBeNull();
+  });
+
+  it("shows Scheduling's tabs and guide step from the route, in today's place", async () => {
+    asLeader();
+    renderWorkspace('/operational');
+
+    const guide = (await screen.findByText(m.ministry_setup_guide_title()))
+      .parentElement as HTMLElement;
+    expect(
+      within(guide)
+        .getAllByRole('listitem')
+        .map((step) => step.textContent),
+    ).toEqual([
+      m.ministry_setup_guide_step_sectors(),
+      m.ministry_setup_guide_step_roles(),
+      m.ministry_setup_guide_step_usual_setup(),
+    ]);
+    expect(await tabNames()).toEqual([
+      m.ministry_tab_structure(),
+      m.ministry_tab_members(),
+      m.ministry_tab_usual_setup(),
+      m.ministry_tab_event_groups(),
+    ]);
   });
 
   it('hides the guide once the Ministry has a Sector and a Role', async () => {

@@ -7,7 +7,6 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { refusalMessage } from '@/features/ministries/components/add-ministry-member-dialog';
-import { ministryMembersQueryKey } from '@/features/ministries/ministry-members-queries';
 import { showAddedToast } from '@/features/ministries/show-added-toast';
 import type { AddToMinistryDialogProps } from '@/features/people/components/add-to-ministry-dialog.types';
 import { MinistryPlaceFields } from '@/features/people/components/ministry-place-fields';
@@ -15,6 +14,7 @@ import type { MinistryPlaceLevel } from '@/features/people/components/ministry-p
 import { useMembershipChange } from '@/features/people/use-membership-change';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
+import { ministryMembersQueryKey } from '@/shared/queries/ministry-members-queries';
 import { adminApi } from '@/utils/api-instances';
 
 /**

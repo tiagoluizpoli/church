@@ -1,21 +1,12 @@
 import type { Instant } from '@lunalabs/time';
 import type { ChurchId, CycleId, MinistryId, UserId } from '../../branded-ids';
 import type {
-  DefaultDirection,
   Ministry,
   MinistryListCounts,
   MinistryListStatus,
-  MinistrySettings,
 } from '../../entities/ministry';
 import type { TransactionContext } from './transaction-context';
 import type { NotificationMinistryOption } from '@/domain/contracts/application/notification-manager';
-
-export interface UpdateMinistryDefaultDirectionInput {
-  churchId: ChurchId;
-  ministryId: MinistryId;
-  defaultDirection: DefaultDirection;
-  tx?: TransactionContext;
-}
 
 export interface ListMinistriesNamedInNotificationsInput {
   userId: UserId;
@@ -67,12 +58,6 @@ export interface MinistryRepository {
 
   /** Sets the archive marker; identity, name and children are kept. */
   archive(input: ArchiveMinistryRecordInput): Promise<void>;
-
-  getSettings(input: GetMinistrySettingsInput): Promise<MinistrySettings>;
-
-  updateDefaultDirection(
-    input: UpdateMinistryDefaultDirectionInput,
-  ): Promise<Ministry>;
 }
 
 export interface GetMinistryByIdInput {
@@ -120,12 +105,6 @@ export interface RenameMinistryRecordInput {
   churchId: ChurchId;
   ministryId: MinistryId;
   name: string;
-  tx?: TransactionContext;
-}
-
-export interface GetMinistrySettingsInput {
-  churchId: ChurchId;
-  ministryId: MinistryId;
   tx?: TransactionContext;
 }
 

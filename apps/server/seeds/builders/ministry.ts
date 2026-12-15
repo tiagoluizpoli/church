@@ -2,6 +2,7 @@ import {
   ministry,
   ministryInvitation,
   ministryInvitationRole,
+  ministrySchedulingSettings,
   role,
   sector,
   team,
@@ -21,8 +22,8 @@ export interface BuildMinistryInput {
   churchId: string;
   id?: string;
   name: string;
-  /** Left to the column default when a fixture does not care. */
-  defaultDirection?: SeededMinistry['defaultDirection'];
+  /** Writes Scheduling's settings row when not the default `all_out`. */
+  defaultDirection?: (typeof ministrySchedulingSettings.$inferInsert)['defaultDirection'];
 }
 
 export async function buildMinistry({
@@ -32,13 +33,16 @@ export async function buildMinistry({
   name,
   defaultDirection,
 }: BuildMinistryInput): Promise<SeededMinistry> {
-  return requireInsertedRow({
-    rows: await db
-      .insert(ministry)
-      .values({ id, churchId, name, defaultDirection })
-      .returning(),
+  const built = requireInsertedRow({
+    rows: await db.insert(ministry).values({ id, churchId, name }).returning(),
     description: `Ministry ${name}`,
   });
+  if (defaultDirection && defaultDirection !== 'all_out') {
+    await db
+      .insert(ministrySchedulingSettings)
+      .values({ ministryId: built.id, churchId, defaultDirection });
+  }
+  return built;
 }
 
 export interface BuildMinistryChildInput {

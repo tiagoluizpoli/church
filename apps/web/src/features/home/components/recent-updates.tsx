@@ -2,8 +2,6 @@ import { m } from '@church/i18n/messages';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Bell } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import type { HomeSectionProps } from '@/features/home/components/home-section-props';
-import { HomeWidget } from '@/features/home/components/home-widget';
 import { AllReadLine } from '@/features/notifications/components/all-read-line';
 import { NotificationRow } from '@/features/notifications/components/notification-row';
 import {
@@ -12,6 +10,8 @@ import {
 } from '@/features/notifications/hooks/use-unread-notifications';
 import { openNotification } from '@/features/notifications/lib/notification-navigation';
 import { notificationUnreadLabel } from '@/features/notifications/lib/notification-unread-label';
+import type { HomeSectionProps } from '@/shared/components/home-section-props.types';
+import { HomeWidget } from '@/shared/components/home-widget';
 import { pluralMessage } from '@/shared/utils/plural';
 
 /** The newest few; the Notifications page has the rest. */

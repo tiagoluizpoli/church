@@ -2,7 +2,7 @@ import {
   eventGroup,
   eventGroupTemplate,
   eventTemplate,
-  ministry,
+  ministrySchedulingSettings,
 } from '@church/db';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import type {
@@ -14,6 +14,7 @@ import type {
   ListChurchEventTemplatesInput,
   ReplaceEventGroupSetupInput,
 } from '../../domain/contracts/infrastructure/event-group.repository';
+import type { MinistrySchedulingSettingsRepository } from '../../domain/contracts/infrastructure/ministry-scheduling-settings.repository';
 import type { AnyDrizzleDb } from './drizzle-db.types';
 import type { DrizzleEventGroupRepositoryInput } from './drizzle-event-group.repository.types';
 import { getClient, isValidUuid, withChurchIsolation } from './helpers';
@@ -21,9 +22,15 @@ import { getClient, isValidUuid, withChurchIsolation } from './helpers';
 /** A Ministry's Event groups: group rows, template links and the catch-all name. */
 export class DrizzleEventGroupRepository implements EventGroupRepository {
   private readonly db: AnyDrizzleDb;
+  private readonly ministrySchedulingSettingsRepository: MinistrySchedulingSettingsRepository;
 
-  constructor({ db }: DrizzleEventGroupRepositoryInput) {
+  constructor({
+    db,
+    ministrySchedulingSettingsRepository,
+  }: DrizzleEventGroupRepositoryInput) {
     this.db = db;
+    this.ministrySchedulingSettingsRepository =
+      ministrySchedulingSettingsRepository;
   }
 
   async findSetup(input: EventGroupScopeInput): Promise<EventGroupSetup> {
@@ -31,14 +38,19 @@ export class DrizzleEventGroupRepository implements EventGroupRepository {
       return { groups: [], catchAllName: null };
     }
     const db = getClient({ db: this.db, tx: input.tx });
-    // list-order: one row, the Ministry looked up by its id
+    // list-order: one row, the Ministry's settings looked up by its id
     const [owner] = await db
-      .select({ catchAllName: ministry.eventGroupCatchAllName })
-      .from(ministry)
+      .select({
+        catchAllName: ministrySchedulingSettings.eventGroupCatchAllName,
+      })
+      .from(ministrySchedulingSettings)
       .where(
         and(
-          eq(ministry.id, input.ministryId),
-          withChurchIsolation({ table: ministry, churchId: input.churchId }),
+          eq(ministrySchedulingSettings.ministryId, input.ministryId),
+          withChurchIsolation({
+            table: ministrySchedulingSettings,
+            churchId: input.churchId,
+          }),
         ),
       );
     const rows = await db
@@ -102,15 +114,12 @@ export class DrizzleEventGroupRepository implements EventGroupRepository {
     const db = getClient({ db: this.db, tx: input.tx });
     const { churchId, ministryId } = input;
     // The Ministry row serializes concurrent saves: the last one wins whole.
-    await db
-      .update(ministry)
-      .set({ eventGroupCatchAllName: input.catchAllName })
-      .where(
-        and(
-          eq(ministry.id, ministryId),
-          withChurchIsolation({ table: ministry, churchId }),
-        ),
-      );
+    await this.ministrySchedulingSettingsRepository.saveSettings({
+      churchId,
+      ministryId,
+      changes: { eventGroupCatchAllName: input.catchAllName },
+      tx: input.tx,
+    });
     await db
       .delete(eventGroup)
       .where(

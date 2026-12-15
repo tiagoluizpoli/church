@@ -17,8 +17,10 @@ import {
   it,
   vi,
 } from 'vitest';
-import { VolunteerController } from '@/api/controllers/volunteer-controller';
-import { VolunteerScheduleController } from '@/api/controllers/volunteer-schedule-controller';
+import {
+  VolunteerScheduleController,
+  VolunteerSchedulingController,
+} from '@/api/controllers/volunteer-schedule-controller';
 import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
@@ -78,7 +80,7 @@ beforeAll(async () => {
       volunteerManager,
       activeChurchResolver,
     }),
-    new VolunteerController({
+    new VolunteerSchedulingController({
       sessionGateway: testSessionGateway(),
       volunteerManager,
       activeChurchResolver,

@@ -46,7 +46,6 @@
       "apps/server/src/main/fastify/setup.types.ts"
     ],
     "apps/server/src/api/controllers/ministry-admin-controller.ts": [
-      "apps/server/src/api/dtos/usual-setup.dto.ts",
       "apps/server/src/main/fastify/setup.types.ts"
     ],
     "apps/server/src/api/controllers/ministry-controller.ts": [
@@ -101,9 +100,6 @@
       "apps/server/src/main/fastify/setup.types.ts"
     ],
     "apps/server/src/api/controllers/volunteer-controller.ts": [
-      "apps/server/src/domain/branded-ids/shift-id.ts",
-      "apps/server/src/domain/errors/assignment-access-denied.ts",
-      "apps/server/src/domain/errors/check-access-denied.ts",
       "apps/server/src/main/fastify/setup.types.ts"
     ],
     "apps/server/src/api/controllers/volunteer-schedule-controller.ts": [
@@ -123,10 +119,6 @@
       "apps/server/src/domain/branded-ids/availability-check-id.ts",
       "apps/server/src/domain/branded-ids/shift-id.ts",
       "apps/server/src/domain/branded-ids/swap-request-id.ts"
-    ],
-    "apps/server/src/api/dtos/volunteer.dto.ts": [
-      "apps/server/src/api/dtos/assignment.dto.ts",
-      "apps/server/src/domain/entities/availability-check.ts"
     ],
     "apps/server/src/api/utils/error-messages.ts": [
       "apps/server/src/domain/errors/ask-blocked-flagged-shifts.ts",
@@ -151,22 +143,6 @@
     "apps/server/src/application/db-planning-event-manager.ts": [
       "apps/server/src/domain/contracts/application/assignment-lifecycle.ts"
     ],
-    "apps/server/src/application/db-volunteer-manager.ts": [
-      "apps/server/src/domain/branded-ids/shift-id.ts",
-      "apps/server/src/domain/contracts/infrastructure/assignment.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/availability-check.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/shift.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/swap-request.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/unavailable-shift.repository.ts",
-      "apps/server/src/domain/entities/assignment.ts",
-      "apps/server/src/domain/entities/swap-request.ts",
-      "apps/server/src/domain/errors/assignment-access-denied.ts",
-      "apps/server/src/domain/errors/check-access-denied.ts",
-      "apps/server/src/domain/errors/shift-published.ts",
-      "apps/server/src/domain/services/scheduling/availability-check-days.ts",
-      "apps/server/src/domain/services/scheduling/listed-assignment.ts",
-      "apps/server/src/domain/services/scheduling/unavailable-shifts.ts"
-    ],
     "apps/server/src/domain/contracts/application/authority-manager.ts": [
       "apps/server/src/domain/branded-ids/shift-id.ts"
     ],
@@ -183,20 +159,6 @@
     ],
     "apps/server/src/domain/contracts/application/planning-event-manager.ts": [
       "apps/server/src/domain/contracts/application/assignment-lifecycle.ts"
-    ],
-    "apps/server/src/domain/contracts/application/volunteer-manager.ts": [
-      "apps/server/src/domain/branded-ids/assignment-id.ts",
-      "apps/server/src/domain/branded-ids/availability-check-id.ts",
-      "apps/server/src/domain/branded-ids/shift-id.ts",
-      "apps/server/src/domain/contracts/infrastructure/assignment.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/availability-check.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/shift.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/swap-request.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/unavailable-shift.repository.ts",
-      "apps/server/src/domain/entities/assignment.ts",
-      "apps/server/src/domain/entities/availability-check.ts",
-      "apps/server/src/domain/entities/shift-requirement.ts",
-      "apps/server/src/domain/services/scheduling/availability-check-days.types.ts"
     ],
     "apps/server/src/domain/contracts/infrastructure/ministry-participation.repository.ts": [
       "apps/server/src/domain/entities/assignment.ts",
@@ -303,8 +265,7 @@
       "@church/db#event",
       "@church/db#eventTimeBlock",
       "@church/db#ministryParticipation",
-      "@church/db#participationEventTimeBlockInclusion",
-      "apps/server/src/infrastructure/repositories/ministry-needs-review.sql.ts"
+      "@church/db#participationEventTimeBlockInclusion"
     ],
     "apps/server/src/infrastructure/repositories/drizzle-planning-event.repository.ts": [
       "@church/db#assignment",
@@ -340,16 +301,6 @@
     "apps/server/src/infrastructure/services/email-templates.ts": [
       "apps/server/src/infrastructure/services/email-shift-line.ts"
     ],
-    "apps/web/src/features/home/components/leadership-section.tsx": [
-      "apps/web/src/features/scheduling/components/prepare/schedule-rows.tsx"
-    ],
-    "apps/web/src/features/home/components/my-serving-section.tsx": [
-      "apps/web/src/features/volunteers/hooks/use-online-state.ts",
-      "apps/web/src/features/volunteers/lib/my-schedule-cache.ts"
-    ],
-    "apps/web/src/features/home/components/next-shift-team.tsx": [
-      "apps/web/src/features/volunteers/lib/assignment-detail-read.ts"
-    ],
     "apps/web/src/features/home/components/priority-line.tsx": [
       "apps/web/src/features/people/people-queries.ts"
     ],
@@ -365,9 +316,6 @@
       "apps/web/src/features/notifications/lib/notification-unread-label.ts",
       "apps/web/src/features/people/people-queries.ts"
     ],
-    "apps/web/src/features/home/hooks/use-shift-link.ts": [
-      "apps/web/src/features/volunteers/lib/assignment-detail-read.ts"
-    ],
     "apps/web/src/features/invitations/components/invitation-frame.tsx": [
       "apps/web/src/components/app-shell.tsx",
       "apps/web/src/components/app-shell.types.ts",
@@ -378,7 +326,6 @@
       "apps/web/src/features/people/use-drop-unknown-ministry.ts"
     ],
     "apps/web/src/features/invitations/components/invite-dialog.tsx": [
-      "apps/web/src/features/ministries/ministry-queries.ts",
       "apps/web/src/features/people/components/ministry-place-fields.tsx",
       "apps/web/src/features/people/people-queries.ts"
     ],
@@ -389,9 +336,6 @@
       "apps/web/src/features/people/components/ministry-place-fields.tsx",
       "apps/web/src/features/people/components/ministry-place-fields.types.ts",
       "apps/web/src/features/people/use-membership-change.ts"
-    ],
-    "apps/web/src/features/ministries/components/event-groups-editor.tsx": [
-      "apps/web/src/features/scheduling/components/planning-admin/retry-alert.tsx"
     ],
     "apps/web/src/features/ministries/components/ministry-archive.tsx": [
       "apps/web/src/features/invitations/invitation-queries.ts"
@@ -412,43 +356,13 @@
     "apps/web/src/features/ministries/components/ministry-members-tab.tsx": [
       "apps/web/src/features/people/components/role-badges.tsx"
     ],
-    "apps/web/src/features/ministries/components/usual-setup/usual-setup-block-editor.tsx": [
-      "apps/web/src/features/scheduling/components/headcount-grid/headcount-grid.tsx",
-      "apps/web/src/features/scheduling/components/shift-split-editor/shift-split-editor.tsx",
-      "apps/web/src/features/scheduling/components/shift-split-editor/shift-split.utils.ts"
-    ],
-    "apps/web/src/features/ministries/components/usual-setup/usual-setup-block-editor.types.ts": [
-      "apps/web/src/features/scheduling/components/headcount-grid/headcount-grid.tsx"
-    ],
-    "apps/web/src/features/ministries/components/usual-setup/usual-setup-list.tsx": [
-      "apps/web/src/features/scheduling/components/shift-split-editor/shift-split.utils.ts"
-    ],
-    "apps/web/src/features/ministries/components/usual-setup/usual-setup.utils.ts": [
-      "apps/web/src/features/scheduling/components/headcount-grid/headcount-grid.tsx",
-      "apps/web/src/features/scheduling/components/shift-split-editor/shift-split.utils.ts"
-    ],
-    "apps/web/src/features/ministries/usual-setup-queries.ts": [
-      "apps/web/src/features/scheduling/components/planning-admin/template-query-keys.ts",
-      "apps/web/src/features/scheduling/hooks/use-cycle-breadcrumb.ts"
-    ],
-    "apps/web/src/features/notifications/hooks/use-notification-inbox.ts": [
-      "apps/web/src/features/volunteers/hooks/use-online-state.ts"
-    ],
-    "apps/web/src/features/notifications/hooks/use-unread-notifications.ts": [
-      "apps/web/src/features/volunteers/hooks/use-online-state.ts"
-    ],
     "apps/web/src/features/people/authority-refresh.ts": [
       "apps/web/src/features/invitations/invitation-queries.ts",
-      "apps/web/src/features/ministries/ministry-queries.ts",
       "apps/web/src/features/scheduling/hooks/use-cycle-builder.ts"
     ],
     "apps/web/src/features/people/components/add-to-ministry-dialog.tsx": [
       "apps/web/src/features/ministries/components/add-ministry-member-dialog.tsx",
-      "apps/web/src/features/ministries/ministry-members-queries.ts",
       "apps/web/src/features/ministries/show-added-toast.tsx"
-    ],
-    "apps/web/src/features/people/components/ministry-place-fields.tsx": [
-      "apps/web/src/features/ministries/role-queries.ts"
     ],
     "apps/web/src/features/people/components/people-directory-page.tsx": [
       "apps/web/src/features/invitations/components/invite-dialog.tsx",
@@ -457,42 +371,12 @@
     "apps/web/src/features/people/people-queries.ts": [
       "apps/web/src/components/app-shell.types.ts"
     ],
-    "apps/web/src/features/people/use-membership-change.ts": [
-      "apps/web/src/features/ministries/ministry-members-queries.ts"
-    ],
     "apps/web/src/features/public-church/components/public-legal-section.tsx": [
       "apps/web/src/features/church-settings/church-settings-form.ts"
-    ],
-    "apps/web/src/features/scheduling/components/builder/swap-request/swap-request-flow.tsx": [
-      "apps/web/src/features/volunteers/lib/assignment-day-label.ts"
-    ],
-    "apps/web/src/features/scheduling/components/planning-admin/template-delete-dialog.tsx": [
-      "apps/web/src/features/ministries/ministry-queries.ts"
     ],
     "apps/web/src/features/scheduling/components/planning-admin/time-block-place-picker.tsx": [
       "apps/web/src/features/church-settings/church-settings-form.ts",
       "apps/web/src/features/church-settings/church-settings-queries.ts"
-    ],
-    "apps/web/src/features/scheduling/components/prepare/cycle-prepare-picker.tsx": [
-      "apps/web/src/features/ministries/ministry-queries.ts"
-    ],
-    "apps/web/src/features/scheduling/components/prepare/preparation-block-editor.tsx": [
-      "apps/web/src/features/ministries/ministry-queries.ts",
-      "apps/web/src/features/ministries/role-queries.ts"
-    ],
-    "apps/web/src/features/scheduling/components/prepare/schedule-export-groups.tsx": [
-      "apps/web/src/features/ministries/ministry-queries.ts"
-    ],
-    "apps/web/src/features/scheduling/components/prepare/schedule-export.tsx": [
-      "apps/web/src/features/ministries/ministry-queries.ts",
-      "apps/web/src/features/ministries/role-queries.ts",
-      "apps/web/src/features/volunteers/hooks/use-online-state.ts"
-    ],
-    "apps/web/src/features/scheduling/hooks/use-ministry-breadcrumb.ts": [
-      "apps/web/src/features/ministries/ministry-queries.ts"
-    ],
-    "apps/web/src/features/volunteers/components/my-ministry-schedule-page.tsx": [
-      "apps/web/src/features/home/components/animated-number.tsx"
     ]
   }
 }

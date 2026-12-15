@@ -1,6 +1,6 @@
 import { useLocation, useParams } from '@tanstack/react-router';
-import { useMinistryList } from '@/features/ministries/ministry-queries';
 import { useSchedule } from '@/features/scheduling/hooks/use-schedule';
+import { useMinistryList } from '@/shared/queries/ministry-queries';
 
 export interface BreadcrumbSegmentOverride {
   segment: string;

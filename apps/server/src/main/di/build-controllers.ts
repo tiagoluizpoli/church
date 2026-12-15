@@ -32,6 +32,7 @@ import {
   UsualSetupController,
   VolunteerController,
   VolunteerScheduleController,
+  VolunteerSchedulingController,
   VolunteerTransferController,
 } from '../../api/controllers';
 import type { BuildControllersInput } from './build-controllers.types';
@@ -50,6 +51,7 @@ export function buildControllers({
     volunteerTransferManager,
     cycleManager,
     planningEventManager,
+    volunteerHomeManager,
     volunteerManager,
     swapRequestManager,
     swapRequestListManager,
@@ -109,7 +111,7 @@ export function buildControllers({
       authorityGuard,
     }),
     new MinistryAdminController({
-      ministryManager,
+      usualSetupManager,
       activeChurchResolver,
       sessionGateway,
       authorityGuard,
@@ -266,6 +268,11 @@ export function buildControllers({
       config,
     }),
     new VolunteerController({
+      volunteerHomeManager,
+      activeChurchResolver,
+      sessionGateway,
+    }),
+    new VolunteerSchedulingController({
       volunteerManager,
       activeChurchResolver,
       sessionGateway,

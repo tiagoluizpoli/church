@@ -25,6 +25,7 @@ export * from './ministry-invitation.repository';
 export * from './ministry-members.repository';
 export * from './ministry-membership.repository';
 export * from './ministry-participation.repository';
+export * from './ministry-scheduling-settings.repository';
 export * from './notification.repository';
 export * from './outbox.repository';
 export * from './people-list.repository';

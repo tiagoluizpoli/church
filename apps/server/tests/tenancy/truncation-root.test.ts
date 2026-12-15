@@ -30,6 +30,7 @@ import {
   ministryMembershipRole,
   ministryMembershipTeam,
   ministryParticipation,
+  ministrySchedulingSettings,
   notification,
   outboxMessage,
   participationEventTimeBlockInclusion,
@@ -363,6 +364,12 @@ async function seedEveryTenantedTable(): Promise<void> {
     ministryId: IDS.ministry,
     name: 'Truncation group',
     position: 0,
+  });
+
+  await testDb.insert(ministrySchedulingSettings).values({
+    ministryId: IDS.ministry,
+    churchId: IDS.church,
+    defaultDirection: 'all_in',
   });
 
   await testDb.insert(eventGroupTemplate).values({

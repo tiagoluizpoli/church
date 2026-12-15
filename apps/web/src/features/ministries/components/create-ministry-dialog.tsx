@@ -8,8 +8,8 @@ import { Button } from '@/components/ui/button';
 import { DialogFooter } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
 import { MinistryNameForm } from '@/features/ministries/components/ministry-name-form';
-import { invalidateMinistryReads } from '@/features/ministries/ministry-queries';
 import { useMediaQuery } from '@/hooks/use-media-query';
+import { invalidateMinistryReads } from '@/shared/queries/ministry-queries';
 import { adminApi } from '@/utils/api-instances';
 
 interface SaveInput {

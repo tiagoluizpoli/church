@@ -12,12 +12,12 @@ import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChurchSection } from '@/features/home/components/church-section';
-import { CycleBand } from '@/features/home/components/cycle-band';
-import { homeSectionQueryPrefix } from '@/features/home/lib/home-query-keys';
+import { CycleBand } from '@/features/scheduling/components/home/cycle-band';
 import type {
   GetSetupProgress200,
   ListCycles200CyclesItem,
 } from '@/infrastructure/api/churchAPI.schemas';
+import { homeSectionQueryPrefix } from '@/shared/utils/home-query-keys';
 import { renderWithProviders } from '@/tests/setup/render';
 
 const api = vi.hoisted(() => ({

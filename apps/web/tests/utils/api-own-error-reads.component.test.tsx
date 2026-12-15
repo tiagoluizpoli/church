@@ -5,15 +5,10 @@ import type { ReactNode } from 'react';
 import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useChurchSettings } from '@/features/church-settings/church-settings-queries';
-import { usePendingChecks } from '@/features/home/components/my-serving-section';
 import { usePeopleCounts } from '@/features/home/components/summary-widgets';
-import {
-  useEventGroups,
-  useMinistryList,
-} from '@/features/ministries/ministry-queries';
-import { useMinistryRoles } from '@/features/ministries/role-queries';
 import { useUnreadNotifications } from '@/features/notifications/hooks/use-unread-notifications';
 import { usePeopleList, usePerson } from '@/features/people/people-queries';
+import { usePendingChecks } from '@/features/scheduling/components/home/my-serving-section';
 import { prepareParticipationQuery } from '@/features/scheduling/components/prepare/prepare-participation-query';
 import { useCycleBuilder } from '@/features/scheduling/hooks/use-cycle-builder';
 import {
@@ -22,6 +17,11 @@ import {
 } from '@/features/scheduling/hooks/use-schedule';
 import { CallerCapabilitiesScopeProvider } from '@/shared/components/caller-capabilities-scope';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
+import {
+  useEventGroups,
+  useMinistryList,
+} from '@/shared/queries/ministry-queries';
+import { useMinistryRoles } from '@/shared/queries/role-queries';
 import { mswServer } from '@/tests/setup/msw';
 import { createQueryClient } from '@/utils/api';
 import { apiClient } from '@/utils/api-client';

@@ -2,6 +2,7 @@ import { m } from '@church/i18n/messages';
 import { XIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import type { MinistryGuideStep } from '@/shared/components/ministry-sections.types';
 
 const DISMISSED_KEY = 'ministry-setup-guide-dismissed';
 
@@ -24,11 +25,13 @@ function writeDismissed(): void {
 interface MinistrySetupGuideProps {
   /** Renders nothing when true; parent controls visibility via this prop + onDismiss */
   open: boolean;
+  steps: MinistryGuideStep[];
   onDismiss: () => void;
 }
 
 export function MinistrySetupGuide({
   open,
+  steps,
   onDismiss,
 }: MinistrySetupGuideProps) {
   if (!open) return null;
@@ -38,9 +41,9 @@ export function MinistrySetupGuide({
       <div className="min-w-0 flex-1 space-y-2">
         <p className="font-medium">{m.ministry_setup_guide_title()}</p>
         <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
-          <li>{m.ministry_setup_guide_step_sectors()}</li>
-          <li>{m.ministry_setup_guide_step_roles()}</li>
-          <li>{m.ministry_setup_guide_step_usual_setup()}</li>
+          {steps.map((step) => (
+            <li key={step.id}>{step.label()}</li>
+          ))}
         </ol>
       </div>
       <Button

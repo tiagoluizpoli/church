@@ -44,6 +44,7 @@ import {
 } from '@/infrastructure/repositories';
 import { DrizzleEventGroupRepository } from '@/infrastructure/repositories/drizzle-event-group.repository';
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleMinistrySchedulingSettingsRepository } from '@/infrastructure/repositories/drizzle-ministry-scheduling-settings.repository';
 import { DrizzleScheduleExportRepository } from '@/infrastructure/repositories/drizzle-schedule-export.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import {
@@ -106,14 +107,21 @@ beforeAll(async () => {
     locale: testLocale,
     errorReporter: testErrorReporter,
   });
-  const ministryRepository = new DrizzleMinistryRepository({ db });
+  const ministryRepository = new DrizzleMinistryRepository({
+    db,
+    reviewAnswers: [],
+  });
   const participationRepository = new DrizzleMinistryParticipationRepository({
     db,
   });
   const controller = new ScheduleExportController({
     scheduleExportReader: new DbScheduleExportReader({
       scheduleExportRepository: new DrizzleScheduleExportRepository({ db }),
-      eventGroupRepository: new DrizzleEventGroupRepository({ db }),
+      eventGroupRepository: new DrizzleEventGroupRepository({
+        db,
+        ministrySchedulingSettingsRepository:
+          new DrizzleMinistrySchedulingSettingsRepository({ db }),
+      }),
       scheduleChangeReader: new DbScheduleChangeReader({
         assignmentRepository: new DrizzleAssignmentRepository({ db }),
         eventRepository: new DrizzlePlanningEventRepository({ db }),

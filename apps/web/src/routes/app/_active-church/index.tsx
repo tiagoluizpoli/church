@@ -1,6 +1,10 @@
 import { createFileRoute, useLocation } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { HomePage } from '@/features/home/components/home-page';
+import {
+  homePrioritySources,
+  homeWidgets,
+} from '@/routes/app/_active-church/-home-widgets';
 import { type HomeNotice, takeHomeNotice } from '@/shared/utils/home-notice';
 
 export const Route = createFileRoute('/app/_active-church/')({
@@ -20,5 +24,11 @@ function RouteComponent() {
     const left = takeHomeNotice();
     if (left) setNotice(left);
   }, [arrival]);
-  return <HomePage notice={notice} />;
+  return (
+    <HomePage
+      notice={notice}
+      widgets={homeWidgets}
+      prioritySources={homePrioritySources}
+    />
+  );
 }

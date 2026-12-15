@@ -814,7 +814,8 @@ describe('availability checks', () => {
 describe('Volunteer views', () => {
   it('marks cancelled work on My schedule and the Ministry Schedule, and keeps it off the dashboard', async () => {
     const { churchId, ministryId, cycleId } = seeded;
-    const { volunteerManager } = createSchedulingManagers();
+    const { volunteerHomeManager, volunteerManager } =
+      createSchedulingManagers();
     const volunteerId = VolunteerId.from(seeded.ana.volunteer.id);
     const liveStart = on({ day: '2026-10-18', time: '18:00' });
 
@@ -822,7 +823,7 @@ describe('Volunteer views', () => {
       churchId,
       volunteerId,
     });
-    const dashboard = await volunteerManager.getDashboard({
+    const dashboard = await volunteerHomeManager.getDashboard({
       churchId,
       volunteerId,
       userId: UserId.from(seeded.ana.user.id),
@@ -912,7 +913,10 @@ describe('notification facts and Cycle counts', () => {
     const { churchId, ministryId, cycleId } = seeded;
     const facts = new SchedulingNotificationFacts({
       churchRepository: new DrizzleChurchRepository({ db }),
-      ministryRepository: new DrizzleMinistryRepository({ db }),
+      ministryRepository: new DrizzleMinistryRepository({
+        db,
+        reviewAnswers: [],
+      }),
       cycleRepository: cycleRepo,
       eventRepository: planningEventRepo,
       availabilityCheckRepository: availabilityCheckRepo,

@@ -36,7 +36,7 @@ export function buildDrizzleSwapRequestManager({
   notifications: given,
 }: DrizzleSwapRequestManagerInput): DbSwapRequestManager {
   const eventRepo = new DrizzleEventRepository({ db });
-  const ministryRepo = new DrizzleMinistryRepository({ db });
+  const ministryRepo = new DrizzleMinistryRepository({ db, reviewAnswers: [] });
   const churchRepo = new DrizzleChurchRepository({ db });
   const volunteerRepo = new DrizzleVolunteerRepository({ db });
   const outboxRepository = new DrizzleOutboxRepository({ db });

@@ -1,6 +1,8 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { PlanningAdmin } from '@/features/scheduling/components/planning-admin';
 import { isForbiddenError } from '@/features/scheduling/components/planning-admin/planning-admin.utils';
+import { schedulingCalendarChangeReads } from '@/features/scheduling/utils/calendar-change-reads';
+import { CalendarChangeReadsProvider } from '@/shared/components/calendar-change-reads';
 import { ENTRY_GATE_STALE_TIME_MS } from '@/shared/utils/entry-gate-cache';
 import { adminApi } from '@/utils/api-instances';
 
@@ -27,5 +29,9 @@ export const Route = createFileRoute('/app/_active-church/_planning-admin')({
 });
 
 function CyclesRoute() {
-  return <PlanningAdmin />;
+  return (
+    <CalendarChangeReadsProvider reads={schedulingCalendarChangeReads}>
+      <PlanningAdmin />
+    </CalendarChangeReadsProvider>
+  );
 }

@@ -1,12 +1,10 @@
 import { m } from '@church/i18n/messages';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { RetryAlert } from './retry-alert';
 import {
   TEMPLATE_LIST_QUERY_KEY,
   templateDetailQueryKey,
   templateUsageQueryKey,
-  USUAL_SETUP_QUERY_KEY,
 } from './template-query-keys';
 import {
   AlertDialog,
@@ -21,6 +19,8 @@ import {
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import { useCalendarChangeReads } from '@/shared/components/calendar-change-reads';
+import { RetryAlert } from '@/shared/components/retry-alert';
 import { invalidateEventGroupsReads } from '@/shared/queries/ministry-queries';
 import { pluralMessage } from '@/shared/utils/plural';
 import { adminApi } from '@/utils/api-instances';
@@ -42,6 +42,7 @@ export function TemplateDeleteDialog({
   onDeleted,
 }: TemplateDeleteDialogProps) {
   const queryClient = useQueryClient();
+  const { templateChanged } = useCalendarChangeReads();
   const usage = useQuery({
     queryKey: templateUsageQueryKey({ templateId }),
     queryFn: () => adminApi.getEventTemplateUsage(templateId),
@@ -60,8 +61,9 @@ export function TemplateDeleteDialog({
         queryClient.removeQueries({ queryKey });
       }
       await Promise.all([
-        ...[TEMPLATE_LIST_QUERY_KEY, USUAL_SETUP_QUERY_KEY].map((queryKey) =>
-          queryClient.invalidateQueries({ queryKey }),
+        queryClient.invalidateQueries({ queryKey: TEMPLATE_LIST_QUERY_KEY }),
+        ...templateChanged.map((filters) =>
+          queryClient.invalidateQueries(filters),
         ),
         // The deletion cascades out of every Ministry's Event groups.
         invalidateEventGroupsReads({ queryClient }),

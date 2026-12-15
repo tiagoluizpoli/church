@@ -241,7 +241,6 @@
     ],
     "apps/web/src/features/invitations/components/invitation-frame.tsx": [
       "apps/web/src/components/app-shell.tsx",
-      "apps/web/src/components/app-shell.types.ts",
       "apps/web/src/features/notifications/components/notification-bell.tsx"
     ],
     "apps/web/src/features/invitations/components/invitation-list-page.tsx": [
@@ -251,9 +250,6 @@
     "apps/web/src/features/invitations/components/invite-dialog.tsx": [
       "apps/web/src/features/people/components/ministry-place-fields.tsx",
       "apps/web/src/features/people/people-queries.ts"
-    ],
-    "apps/web/src/features/invitations/invitation-queries.ts": [
-      "apps/web/src/components/app-shell.types.ts"
     ],
     "apps/web/src/features/ministries/components/add-ministry-member-dialog.tsx": [
       "apps/web/src/features/people/components/ministry-place-fields.tsx",
@@ -289,9 +285,6 @@
     "apps/web/src/features/people/components/people-directory-page.tsx": [
       "apps/web/src/features/invitations/components/invite-dialog.tsx",
       "apps/web/src/features/invitations/invitation-queries.ts"
-    ],
-    "apps/web/src/features/people/people-queries.ts": [
-      "apps/web/src/components/app-shell.types.ts"
     ],
     "apps/web/src/features/public-church/components/public-legal-section.tsx": [
       "apps/web/src/features/church-settings/church-settings-form.ts"

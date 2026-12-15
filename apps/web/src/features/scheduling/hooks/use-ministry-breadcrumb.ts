@@ -1,11 +1,7 @@
 import { useLocation, useParams } from '@tanstack/react-router';
 import { useSchedule } from '@/features/scheduling/hooks/use-schedule';
+import type { BreadcrumbSegmentOverride } from '@/shared/components/breadcrumb-segment-override.types';
 import { useMinistryList } from '@/shared/queries/ministry-queries';
-
-export interface BreadcrumbSegmentOverride {
-  segment: string;
-  label: string;
-}
 
 /**
  * Resolves the breadcrumb label for the ministry-id route segment (e.g.

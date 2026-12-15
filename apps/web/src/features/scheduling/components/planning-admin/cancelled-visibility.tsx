@@ -2,7 +2,7 @@ import { m } from '@church/i18n/messages';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
-import { CANCELLATION_READERS } from './event-cancel-dialog';
+import { CANCELLATION_NOTICE_READS } from './event-cancel-dialog';
 import { refreshPlanning } from './refresh-planning';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -16,6 +16,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
+import { useCalendarChangeReads } from '@/shared/components/calendar-change-reads';
 import { requestErrorMessage } from '@/shared/utils/request-error-message';
 import { adminApi } from '@/utils/api-instances';
 
@@ -60,6 +61,7 @@ export function CancelledVisibilityAction({
     onOpenChange?.(next);
   };
   const queryClient = useQueryClient();
+  const { sentEventCancelled } = useCalendarChangeReads();
   const change = useMutation({
     mutationFn: (hidden: boolean) =>
       eventTimeBlockId
@@ -75,7 +77,7 @@ export function CancelledVisibilityAction({
       return refreshPlanning({
         queryClient,
         cycleId,
-        readers: CANCELLATION_READERS,
+        reads: [CANCELLATION_NOTICE_READS, ...sentEventCancelled],
       });
     },
   });

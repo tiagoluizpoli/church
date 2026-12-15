@@ -1,6 +1,7 @@
 import { m } from '@church/i18n/messages';
 import type { Instant } from '@lunalabs/time';
-import { screen, within } from '@testing-library/react';
+import { QueryClient } from '@tanstack/react-query';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -74,7 +75,11 @@ function preview(clashes: unknown[]) {
   };
 }
 
-function renderEditor() {
+interface EditorInput {
+  queryClient?: QueryClient;
+}
+
+function renderEditor({ queryClient }: EditorInput = {}) {
   renderWithProviders(
     <TimezoneProvider churchTimezone="America/Sao_Paulo">
       <EventEditPreview
@@ -86,12 +91,13 @@ function renderEditor() {
         eventTimeBlocks={BLOCKS}
       />
     </TimezoneProvider>,
+    { queryClient },
   );
 }
 
-async function openEditor() {
+async function openEditor({ queryClient }: EditorInput = {}) {
   const user = userEvent.setup();
-  renderEditor();
+  renderEditor({ queryClient });
   await user.click(
     screen.getByRole('button', {
       name: m.event_edit_preview_action_label({ title: 'Sunday' }),
@@ -124,8 +130,8 @@ async function typeTime({ user, testId, time }: TypeTimeInput) {
 }
 
 /** Opens, makes one change (so the edit is confirmable) and previews. */
-async function openAndPreview() {
-  const user = await openEditor();
+async function openAndPreview({ queryClient }: EditorInput = {}) {
+  const user = await openEditor({ queryClient });
   await renameFirstBlock(user, 'Praise');
   await user.click(
     screen.getByRole('button', { name: m.event_edit_preview_run() }),
@@ -345,6 +351,38 @@ describe('EventEditPreview', () => {
     expect(
       screen.queryByRole('button', { name: m.event_edit_confirm() }),
     ).not.toBeInTheDocument();
+  });
+
+  it('refreshes the Cycle, the builder and the Schedules once the edit is saved', async () => {
+    previewPlanningEventEdit.mockResolvedValue(preview([ANA_CLASH]));
+    editPlanningEvent.mockResolvedValue({
+      event: { start: START, end: END },
+      eventTimeBlocks: [],
+      withdrawn: [],
+    });
+    const queryClient = new QueryClient();
+    const refreshed = [
+      ['cycle-details', 'cycle-1'],
+      ['cycles'],
+      ['cycle-builder', 'cycle-1', 'm-1'],
+      ['prepare-schedules'],
+    ];
+    const untouched = [['my-schedule', 'u-1', 'c-1'], ['notifications']];
+    for (const queryKey of [...refreshed, ...untouched]) {
+      queryClient.setQueryData(queryKey, {});
+    }
+
+    const user = await openAndPreview({ queryClient });
+    await user.click(
+      await screen.findByRole('button', { name: m.event_edit_confirm() }),
+    );
+
+    const isStale = (queryKey: string[]) =>
+      queryClient.getQueryState(queryKey)?.isInvalidated;
+    await waitFor(() =>
+      expect(refreshed.map(isStale)).toEqual(refreshed.map(() => true)),
+    );
+    expect(untouched.map(isStale)).toEqual(untouched.map(() => false));
   });
 
   it('asks for a new preview once a field changes after previewing', async () => {

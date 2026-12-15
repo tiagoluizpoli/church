@@ -38,21 +38,23 @@ function conflict(data: ConflictInput) {
 
 interface RenderInput {
   eventCount?: number;
+  queryClient?: QueryClient;
 }
 
-function render({ eventCount = 3 }: RenderInput = {}) {
+function render({ eventCount = 3, queryClient }: RenderInput = {}) {
   return renderWithProviders(
     <CycleSendAction
       cycleId="cycle-1"
       cycleName="Outubro"
       eventCount={eventCount}
     />,
+    { queryClient },
   );
 }
 
-async function openConfirmation() {
+async function openConfirmation({ queryClient }: RenderInput = {}) {
   const user = userEvent.setup();
-  render();
+  render({ queryClient });
   await user.click(screen.getByRole('button', { name: m.cycle_review_send() }));
   return user;
 }
@@ -223,6 +225,34 @@ describe('Send to Ministries confirmation', () => {
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
     );
     expect(toast.success).toHaveBeenCalledWith(m.cycle_send_success());
+  });
+
+  it('refreshes the Cycle and every Prepare read after Send, and leaves the builder alone', async () => {
+    const queryClient = new QueryClient();
+    const refreshed = [
+      ['cycle-details', 'cycle-1'],
+      ['cycles'],
+      ['prepare-schedules', 'one', 'm-1', 'cycle-1'],
+      ['prepare-cycle-participation', 'm-1', 'cycle-1'],
+      ['prepare-ask-preview', 'm-1', 'cycle-1'],
+      ['prepare-role-catalog', 'm-1'],
+    ];
+    const untouched = [['cycle-builder', 'cycle-1', 'm-1'], ['usual-setup']];
+    for (const queryKey of [...refreshed, ...untouched]) {
+      queryClient.setQueryData(queryKey, {});
+    }
+    sendCycle.mockResolvedValue(undefined);
+    const user = await openConfirmation({ queryClient });
+
+    await user.click(await screen.findByTestId('confirm-cycle-send-button'));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    );
+    const isStale = (queryKey: string[]) =>
+      queryClient.getQueryState(queryKey)?.isInvalidated;
+    expect(refreshed.map(isStale)).toEqual(refreshed.map(() => true));
+    expect(untouched.map(isStale)).toEqual(untouched.map(() => false));
   });
 
   it('keeps the confirmation after a failure so the admin can retry', async () => {

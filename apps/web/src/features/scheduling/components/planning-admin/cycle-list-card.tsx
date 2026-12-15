@@ -18,7 +18,6 @@ import { NewCycleDialog } from './new-cycle-dialog';
 import type { CyclesTableRow } from './planning-admin.types';
 import { suggestCycleName, toCyclesTableRow } from './planning-admin.utils';
 import { useCycleListNext } from './planning-admin-context';
-import { RetryAlert } from './retry-alert';
 import { DatePickerField } from '@/components/date-picker-field';
 import { RowActions, RowViewAction } from '@/components/row-actions';
 import { Badge } from '@/components/ui/badge';
@@ -41,6 +40,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import type { ListCyclesParams } from '@/infrastructure/api/churchAPI.schemas';
 import { cn } from '@/lib/utils';
+import { RetryAlert } from '@/shared/components/retry-alert';
 import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
 import { adminApi } from '@/utils/api-instances';
 

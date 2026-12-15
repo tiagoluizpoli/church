@@ -7,7 +7,6 @@ import type {
   EventEditorPageProps,
 } from './event-editor-page.types';
 import { isNotFoundError } from './planning-admin.utils';
-import { RetryAlert } from './retry-alert';
 import { buttonVariants } from '@/components/ui/button';
 import {
   Card,
@@ -19,6 +18,7 @@ import {
 } from '@/components/ui/card';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
+import { RetryAlert } from '@/shared/components/retry-alert';
 import { adminApi } from '@/utils/api-instances';
 
 export type { EventEditorPageProps } from './event-editor-page.types';

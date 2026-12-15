@@ -15,6 +15,17 @@ export { ministryId } from './_lib/invitations';
 export { openBell } from './_lib/notifications';
 export { toastCame, toastGone } from './_shared/toasts';
 
+/**
+ * Gives every chip row on the board one height. A masked row still wraps by
+ * its chips' order, which #1636 makes random, and would move the cards below.
+ */
+export async function steadyChipRows(page: Page) {
+  await page.addStyleTag({
+    content:
+      '[data-testid^="cycle-requirement-"] > .flex-wrap { min-height: 20rem; align-content: flex-start; }',
+  });
+}
+
 /** The Ministry these helpers mean when a caller names none. */
 const KIDS = 'Kids';
 

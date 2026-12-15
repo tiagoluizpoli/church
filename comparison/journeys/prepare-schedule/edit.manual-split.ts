@@ -1,4 +1,5 @@
 import {
+  blockTimes,
   fillHeadcounts,
   openDecember,
   openServed,
@@ -19,16 +20,21 @@ export default defineJourney({
         .click();
       await page.getByRole('button', { name: 'Adicionar Turno' }).waitFor();
     }),
-    act('end the first Shift at 11:30 and label it', async ({ page }) => {
-      await setTime(page, 'Fim do Turno 1', '11', '30');
-      await page
-        .getByRole('textbox', { name: 'Rótulo do Turno 1' })
-        .fill('Recepção das crianças');
-    }),
+    act(
+      'end the first Shift after 30 minutes and label it',
+      async ({ page }) => {
+        const { middle } = await blockTimes(page);
+        await setTime(page, 'Fim do Turno 1', ...middle);
+        await page
+          .getByRole('textbox', { name: 'Rótulo do Turno 1' })
+          .fill('Recepção das crianças');
+      },
+    ),
     act('add a second Shift to the end, labelled', async ({ page }) => {
       await page.getByRole('button', { name: 'Adicionar Turno' }).click();
-      await setTime(page, 'Início do Turno 2', '11', '30');
-      await setTime(page, 'Fim do Turno 2', '12', '30');
+      const { middle, end } = await blockTimes(page);
+      await setTime(page, 'Início do Turno 2', ...middle);
+      await setTime(page, 'Fim do Turno 2', ...end);
       await page
         .getByRole('textbox', { name: 'Rótulo do Turno 2' })
         .fill('Culto');

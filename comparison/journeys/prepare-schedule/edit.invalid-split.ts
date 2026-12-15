@@ -1,4 +1,4 @@
-import { openDecember, openServed, setTime } from './_editor';
+import { blockTimes, openDecember, openServed, setTime } from './_editor';
 import { act, defineJourney } from '@/journey';
 
 /** Leaf `prepare-schedule.edit.invalid-split`: 99 equal Shifts, then overlapping own times. */
@@ -19,8 +19,9 @@ export default defineJourney({
         .getByRole('radio', { name: 'Turnos com horários definidos' })
         .click();
       await page.getByRole('button', { name: 'Adicionar Turno' }).click();
-      await setTime(page, 'Início do Turno 2', '11', '00');
-      await setTime(page, 'Fim do Turno 2', '12', '00');
+      const { middle, end } = await blockTimes(page);
+      await setTime(page, 'Início do Turno 2', ...middle);
+      await setTime(page, 'Fim do Turno 2', ...end);
       await page
         .getByText('Este Turno deve começar depois que o anterior terminar.')
         .filter({ visible: true })

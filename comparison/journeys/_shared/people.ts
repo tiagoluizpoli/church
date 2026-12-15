@@ -1,5 +1,6 @@
 import { now } from '@church/time';
 import type { Page } from '@playwright/test';
+import { toastGone } from './toasts';
 import { act, navigate, type Step } from '@/journey';
 
 /** Shared steps for Pessoas, Convites and the invite dialog. */
@@ -107,6 +108,7 @@ export async function invite(page: Page, invitation: Invite) {
     .first();
   await toast.waitFor();
   await inviteDialog(page).waitFor({ state: 'detached' });
+  await toastGone(page, /^(Convite enviado para|O convite para)/);
 }
 
 /** Sílvia Tavares's member id (ChurchAdmin, serves in no Ministry); the seed derives it. */

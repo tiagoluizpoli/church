@@ -3,6 +3,7 @@ import {
   openBell,
   openBoard,
   signInAsPerson,
+  steadyChipRows,
   toastCame,
   toastGone,
 } from '../_schedules';
@@ -21,9 +22,10 @@ export default defineJourney({
   // the card's chip row is masked; remove the mask once #1636 is fixed.
   masks: [`${CARD} > div.flex-wrap`],
   steps: [
-    act('open the published board', (ctx) =>
-      openBoard(ctx, { cycle: 'published' }),
-    ),
+    act('open the published board', async (ctx) => {
+      await openBoard(ctx, { cycle: 'published' });
+      await steadyChipRows(ctx.page);
+    }),
     act("open Vinícius Xavier's chip", async ({ page }) => {
       await page
         .getByRole('button', { name: 'Vinícius Xavier', exact: true })

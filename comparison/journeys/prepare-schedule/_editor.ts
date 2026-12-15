@@ -90,6 +90,21 @@ export async function setTime(
   await page.keyboard.type(minute);
 }
 
+/** The open time block's start, 30 minutes in, and end: which block is first depends on the day. */
+export async function blockTimes(page: Page) {
+  const text = await page.getByText(/dentro do Horário \(/).innerText();
+  const [start, end] = [...text.matchAll(/(\d\d):(\d\d)/g)].map(
+    ([, hour, minute]) => Number(hour) * 60 + Number(minute),
+  );
+  if (start === undefined || end === undefined)
+    throw new Error(`no block times in: ${text}`);
+  const clock = (minutes: number): [hour: string, minute: string] => [
+    String(Math.floor(minutes / 60)).padStart(2, '0'),
+    String(minutes % 60).padStart(2, '0'),
+  ];
+  return { middle: clock(start + 30), end: clock(end) };
+}
+
 /** Ticks "Serve neste horário". */
 export async function tickServes(page: Page) {
   await page.getByRole('checkbox', { name: 'Serve neste horário' }).click();

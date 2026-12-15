@@ -44,7 +44,6 @@ describe('composition root', () => {
     const prefixes = [
       'active-church',
       'admin',
-      'events',
       'ministries',
       'redemption',
       'assign',
@@ -84,10 +83,10 @@ describe('composition root', () => {
     ]);
   });
 
-  it('builds thirty-four controllers', () => {
+  it('builds thirty-three controllers', () => {
     const { controllers } = createCompositionRoot();
-    expect(controllers).toHaveLength(34);
-    expect(new Set(controllers.map((c) => c.constructor)).size).toBe(34);
+    expect(controllers).toHaveLength(33);
+    expect(new Set(controllers.map((c) => c.constructor)).size).toBe(33);
   });
 
   it('reads the debug code back from an overridden capture email sender', async () => {

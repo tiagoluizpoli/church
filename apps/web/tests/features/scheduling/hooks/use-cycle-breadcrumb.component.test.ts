@@ -8,12 +8,10 @@ import { adminApi } from '@/utils/api-instances';
 vi.mock('@/utils/api-instances', () => ({
   adminApi: {
     getCycle: vi.fn(),
-    getSchedule: vi.fn(),
   },
 }));
 
 const mockedUseParams = vi.fn();
-const mockedPathname = vi.fn(() => '/app/planning');
 
 vi.mock('@tanstack/react-router', async () => {
   const actual = await vi.importActual<typeof import('@tanstack/react-router')>(
@@ -22,7 +20,6 @@ vi.mock('@tanstack/react-router', async () => {
   return {
     ...actual,
     useParams: () => mockedUseParams(),
-    useLocation: () => ({ pathname: mockedPathname() }),
   };
 });
 
@@ -80,8 +77,7 @@ describe('useCycleBreadcrumb', () => {
     expect(mockedGetCycle).not.toHaveBeenCalled();
   });
 
-  it('never reads the leader Schedule on the volunteer full schedule', () => {
-    mockedPathname.mockReturnValue('/app/my-schedule/ministry-1/cycle-1');
+  it('leaves a Ministry page to Scheduling', () => {
     mockedUseParams.mockReturnValue({
       ministryId: 'ministry-1',
       cycleId: 'cycle-1',
@@ -90,24 +86,6 @@ describe('useCycleBreadcrumb', () => {
     const { result } = renderCycleBreadcrumb();
 
     expect(result.current).toBeNull();
-    expect(adminApi.getSchedule).not.toHaveBeenCalled();
-  });
-
-  it('reads the leader Schedule on a Schedule page', async () => {
-    mockedPathname.mockReturnValue('/app/schedules/ministry-1/cycle-1/assign');
-    mockedUseParams.mockReturnValue({
-      ministryId: 'ministry-1',
-      cycleId: 'cycle-1',
-    });
-    vi.mocked(adminApi.getSchedule).mockReturnValue(new Promise(() => {}));
-
-    renderCycleBreadcrumb();
-
-    await waitFor(() =>
-      expect(adminApi.getSchedule).toHaveBeenCalledWith(
-        'ministry-1',
-        'cycle-1',
-      ),
-    );
+    expect(mockedGetCycle).not.toHaveBeenCalled();
   });
 });

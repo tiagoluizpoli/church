@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { useCalendarChangeReads } from '@/shared/components/calendar-change-reads';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatInstantRangeOf } from '@/shared/utils/church-time';
 import { pluralMessage } from '@/shared/utils/plural';
@@ -62,6 +63,7 @@ export function EventMovePreview({
   };
   const [target, setTarget] = useState<Instant>(start);
   const queryClient = useQueryClient();
+  const { sentEventChanged } = useCalendarChangeReads();
   const preview = useMutation({
     mutationFn: (value: Instant) =>
       eventTimeBlockId
@@ -83,7 +85,8 @@ export function EventMovePreview({
             { start: value },
           )
         : adminApi.movePlanningEvent(cycleId, eventId, { start: value }),
-    onSuccess: () => refreshPlanning({ queryClient, cycleId }),
+    onSuccess: () =>
+      refreshPlanning({ queryClient, cycleId, reads: sentEventChanged }),
   });
   const result = preview.data;
   const moved = move.data;

@@ -9,6 +9,7 @@ import { useCycleBreadcrumb } from '@/features/scheduling/hooks/use-cycle-breadc
 import { useCycleEventBreadcrumbs } from '@/features/scheduling/hooks/use-cycle-event-breadcrumbs';
 import { useMinistryBreadcrumb } from '@/features/scheduling/hooks/use-ministry-breadcrumb';
 import { usePreparationBlockBreadcrumbs } from '@/features/scheduling/hooks/use-preparation-block-breadcrumbs';
+import { useScheduleCycleBreadcrumb } from '@/features/scheduling/hooks/use-schedule-cycle-breadcrumb';
 import { useTemplateBreadcrumb } from '@/features/scheduling/hooks/use-template-breadcrumb';
 import { schedulingAccessReads } from '@/features/scheduling/utils/access-reads';
 import { useAssignmentBreadcrumb } from '@/features/volunteers/hooks/use-assignment-breadcrumb';
@@ -134,6 +135,7 @@ export const Route = createFileRoute('/app/_active-church')({
 function ActiveChurchLayout() {
   const { churchId, churchTimezone, session } = Route.useRouteContext();
   const cycleBreadcrumb = useCycleBreadcrumb();
+  const scheduleCycleBreadcrumb = useScheduleCycleBreadcrumb();
   const ministryBreadcrumb = useMinistryBreadcrumb();
   const templateBreadcrumb = useTemplateBreadcrumb();
   const usualSetupBlockBreadcrumb = useUsualSetupBlockBreadcrumb({ churchId });
@@ -142,6 +144,7 @@ function ActiveChurchLayout() {
   const invitationBreadcrumbs = useInvitationBreadcrumbs({ churchId });
   const overrides = [
     cycleBreadcrumb,
+    scheduleCycleBreadcrumb,
     ministryBreadcrumb,
     templateBreadcrumb,
     usualSetupBlockBreadcrumb,

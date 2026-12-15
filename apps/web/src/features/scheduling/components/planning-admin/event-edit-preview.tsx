@@ -43,6 +43,7 @@ import { useFormControlSize } from '@/components/ui/form-control-size';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { useCalendarChangeReads } from '@/shared/components/calendar-change-reads';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import {
   dayOf,
@@ -158,6 +159,7 @@ export function EventEditPreview({
   );
   const resultRef = useRef<HTMLElement>(null);
   const queryClient = useQueryClient();
+  const { sentEventChanged } = useCalendarChangeReads();
   const preview = useMutation({
     mutationFn: (body: EditBody) =>
       adminApi.previewPlanningEventEdit(cycleId, eventId, body),
@@ -165,7 +167,8 @@ export function EventEditPreview({
   const apply = useMutation({
     mutationFn: (body: EditBody) =>
       adminApi.editPlanningEvent(cycleId, eventId, body),
-    onSuccess: () => refreshPlanning({ queryClient, cycleId }),
+    onSuccess: () =>
+      refreshPlanning({ queryClient, cycleId, reads: sentEventChanged }),
   });
   const body = bodyOf(draft);
   const storedBody = bodyOf(draftOf({ start, end, eventTimeBlocks }));

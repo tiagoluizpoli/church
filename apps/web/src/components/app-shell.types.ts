@@ -1,11 +1,8 @@
 import type * as React from 'react';
+import type { BreadcrumbSegmentOverride } from '@/shared/components/breadcrumb-segment-override.types';
 import type { CallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 
-export interface BreadcrumbSegmentOverride {
-  segment: string;
-  /** Null hides the segment's crumb. */
-  label: string | null;
-}
+export type { BreadcrumbSegmentOverride } from '@/shared/components/breadcrumb-segment-override.types';
 
 export interface AppShellProps {
   children: React.ReactNode;

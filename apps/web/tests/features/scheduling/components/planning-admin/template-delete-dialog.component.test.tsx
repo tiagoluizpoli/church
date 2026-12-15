@@ -8,8 +8,8 @@ import {
   TEMPLATE_LIST_QUERY_KEY,
   templateDetailQueryKey,
   templateUsageQueryKey,
-  USUAL_SETUP_QUERY_KEY,
 } from '@/features/scheduling/components/planning-admin/template-query-keys';
+import { USUAL_SETUP_QUERY_KEY } from '@/features/scheduling/components/usual-setup/usual-setup-queries';
 import {
   eventGroupsQueryKey,
   MINISTRIES_QUERY_KEY,

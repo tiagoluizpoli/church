@@ -656,6 +656,16 @@ export const JOURNEY_MAP: JourneyMapping[] = [
       'apps/web/src/features/scheduling/components/planning-admin/',
     specPaths: PLANNING_ADMIN_SPEC_PATHS,
   },
+  // #1694 — what the calendar screens take from outside: the shared Retry alert
+  // and the reads Scheduling hands them to refresh.
+  ...[
+    'apps/web/src/shared/components/retry-alert.tsx',
+    'apps/web/src/shared/components/calendar-change-reads',
+    'apps/web/src/features/scheduling/utils/calendar-change-reads.ts',
+  ].map((sourcePathPrefix) => ({
+    sourcePathPrefix,
+    specPaths: PLANNING_ADMIN_SPEC_PATHS,
+  })),
   {
     // BL-023 (#25): the shared DataTable convention wrapper is consumed by
     // both the planning-admin cycle list/review/template tables (#270,
@@ -708,6 +718,15 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     sourcePathPrefix:
       'apps/web/src/features/scheduling/hooks/use-cycle-breadcrumb.ts',
     specPaths: CYCLE_HANDOFF_SPEC_PATHS,
+  },
+  {
+    // #1694 — the Schedule pages' half of the Cycle crumb.
+    sourcePathPrefix:
+      'apps/web/src/features/scheduling/hooks/use-schedule-cycle-breadcrumb.ts',
+    specPaths: [
+      'tests/scheduling/a11y-planning-nav.spec.ts',
+      ...CYCLE_HANDOFF_SPEC_PATHS,
+    ],
   },
   {
     // #289 — added smoke.spec.ts and us4-schedule-publish.spec.ts, verified

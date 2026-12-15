@@ -1,17 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { useSchedule } from '@/features/scheduling/hooks/use-schedule';
+import type { BreadcrumbSegmentOverride } from '@/shared/components/breadcrumb-segment-override.types';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatInstantRangeOf } from '@/shared/utils/church-time';
 import { adminApi } from '@/utils/api-instances';
 
-export interface PreparationBreadcrumbOverride {
-  segment: string;
-  label: string | null;
-}
-
 /** Direct-id preparation uses only the caller-scoped Schedule and prepare reads. */
-export function usePreparationBlockBreadcrumbs(): PreparationBreadcrumbOverride[] {
+export function usePreparationBlockBreadcrumbs(): BreadcrumbSegmentOverride[] {
   const { ministryId, cycleId, timeSlotId } = useParams({ strict: false });
   const { churchTimezone } = useTimezone();
   const enabled =

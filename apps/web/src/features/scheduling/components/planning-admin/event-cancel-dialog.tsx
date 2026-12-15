@@ -21,6 +21,7 @@ import { Label } from '@/components/ui/label';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import { useCalendarChangeReads } from '@/shared/components/calendar-change-reads';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatInstantRangeOf } from '@/shared/utils/church-time';
 import { pluralMessage } from '@/shared/utils/plural';
@@ -32,16 +33,8 @@ import { adminApi } from '@/utils/api-instances';
 
 export type { EventCancelDialogProps } from './event-cancel-dialog.types';
 
-/** The reads a cancellation changes beyond planning and Schedules: notices and Volunteer reads. */
-export const CANCELLATION_READERS = [
-  ['notifications'],
-  ['my-schedule'],
-  ['my-ministry-schedule'],
-  ['volunteer-dashboard'],
-  ['assignment-detail'],
-  ['availability-checks'],
-  ['availability-check'],
-] as const;
+/** A cancellation also sends notices. */
+export const CANCELLATION_NOTICE_READS = { queryKey: ['notifications'] };
 
 const REFRESHING_REFUSALS = new Set([
   'ADMIN_CANCELLATION_WINDOW_CLOSED',
@@ -73,8 +66,13 @@ export function EventCancelDialog({
   const [typed, setTyped] = useState('');
   const [hide, setHide] = useState(false);
   const queryClient = useQueryClient();
+  const { sentEventCancelled } = useCalendarChangeReads();
   const refreshCancelled = () =>
-    refreshPlanning({ queryClient, cycleId, readers: CANCELLATION_READERS });
+    refreshPlanning({
+      queryClient,
+      cycleId,
+      reads: [CANCELLATION_NOTICE_READS, ...sentEventCancelled],
+    });
   // Started or changed elsewhere: refresh so the review drops "Cancelar",
   // which unmounts this dialog, so its reason goes in a toast too.
   const refreshWhenRefused = (error: Error) => {

@@ -5,7 +5,6 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { TemplateLibraryTableRow } from './planning-admin.types';
 import { toTemplateLibraryTableRow } from './planning-admin.utils';
-import { RetryAlert } from './retry-alert';
 import { TemplateDeleteDialog } from './template-delete-dialog';
 import { TemplatePrecedencesDialog } from './template-precedences-dialog';
 import { TEMPLATE_LIST_QUERY_KEY } from './template-query-keys';
@@ -25,6 +24,7 @@ import {
 } from '@/components/ui/card';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { RetryAlert } from '@/shared/components/retry-alert';
 import { adminApi } from '@/utils/api-instances';
 
 function templateTableColumns(): DataTableColumn[] {

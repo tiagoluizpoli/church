@@ -1,16 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
-import { USUAL_SETUP_QUERY_KEY } from '@/features/scheduling/components/planning-admin/template-query-keys';
-import type { BreadcrumbSegmentOverride } from '@/features/scheduling/hooks/use-cycle-breadcrumb';
+import type { BreadcrumbSegmentOverride } from '@/shared/components/breadcrumb-segment-override.types';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { adminApi } from '@/utils/api-instances';
+
+/** Root of every Usual setup read, refreshed when an EventTemplate's blocks change. */
+export const USUAL_SETUP_QUERY_KEY = ['usual-setup'] as const;
 
 interface UsualSetupScopeInput {
   churchId: string | undefined;
   ministryId: string;
 }
 
-/** Below the `['usual-setup']` root that template edits and deletes invalidate. */
 export function usualSetupQueryKey({
   churchId,
   ministryId,

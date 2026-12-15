@@ -3,7 +3,6 @@ import { m } from '@church/i18n/messages';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { PrecedenceAnswerRadios } from './precedence-answer-radios';
-import { RetryAlert } from './retry-alert';
 import type {
   ChangeInput,
   TemplatePrecedenceListProps,
@@ -11,6 +10,7 @@ import type {
 import { templatePrecedencesQueryKey } from './template-query-keys';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
+import { RetryAlert } from '@/shared/components/retry-alert';
 import { adminApi } from '@/utils/api-instances';
 
 export type { TemplatePrecedenceListProps } from './template-precedence-list.types';

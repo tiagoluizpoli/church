@@ -4,5 +4,5 @@ INSERT INTO "usually_serves" ("ministry_id", "template_time_block_id", "church_i
 SELECT "ministry_id", "source_template_time_block_id", "church_id", "serves"
 FROM "usual_setup";
 --> statement-breakpoint
--- A not-served row holds no staffing: a save stores it with an empty split and no headcounts.
+-- Removes rows of blocks not served. Any headcounts left on ones saved before 2026-11-02 go with them, on purpose (#1541).
 DELETE FROM "usual_setup" WHERE "serves" = false;

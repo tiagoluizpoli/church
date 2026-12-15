@@ -115,8 +115,6 @@ beforeAll(async () => {
   const authorityManager = new DbAuthorityManager({
     actorRepository: new DrizzleAuthorityActorResolver({ db }),
     scopeRepository: {} as never,
-    eventRepository: {} as never,
-    eventTimeBlockRepository: {} as never,
     ministryRepository,
   });
   // Real managers, repositories, AuthorityService and PostgreSQL; only session and Active Church are seams.

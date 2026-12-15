@@ -17,10 +17,6 @@ const manager = {
   resolveCallerCapabilities: vi.fn(),
   canManageChurch: vi.fn(),
   canManageMinistry: vi.fn(),
-  canManageParticipation: vi.fn(),
-  canManageShift: vi.fn(),
-  canManageEvent: vi.fn(),
-  canManageEventTimeBlock: vi.fn(),
 };
 
 function createGuard(): AuthorityGuard {
@@ -40,10 +36,6 @@ describe('AuthorityGuard', () => {
     guard.resolveCallerCapabilities(input);
     guard.canManageChurch(input);
     guard.canManageMinistry(input);
-    guard.canManageParticipation(input);
-    guard.canManageShift(input);
-    guard.canManageEvent(input);
-    guard.canManageEventTimeBlock(input);
 
     expect(manager.decideAuthority).toHaveBeenCalledWith(input);
     expect(manager.decideManageAnyMinistry).toHaveBeenCalledWith(input);
@@ -53,10 +45,6 @@ describe('AuthorityGuard', () => {
     expect(manager.resolveCallerCapabilities).toHaveBeenCalledWith(input);
     expect(manager.canManageChurch).toHaveBeenCalledWith(input);
     expect(manager.canManageMinistry).toHaveBeenCalledWith(input);
-    expect(manager.canManageParticipation).toHaveBeenCalledWith(input);
-    expect(manager.canManageShift).toHaveBeenCalledWith(input);
-    expect(manager.canManageEvent).toHaveBeenCalledWith(input);
-    expect(manager.canManageEventTimeBlock).toHaveBeenCalledWith(input);
   });
 });
 
@@ -78,8 +66,6 @@ it('exposes the gatekeeper object decision through the controller guard', async 
       }),
     },
     scopeRepository: {} as never,
-    eventRepository: {} as never,
-    eventTimeBlockRepository: {} as never,
     ministryRepository: {} as never,
   });
   const guard = new AuthorityGuard({ manager: realManager });

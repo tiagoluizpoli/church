@@ -116,7 +116,6 @@ interface Repos {
 
 function createRepos(): Repos {
   const eventRepo: EventRepository = {
-    getMinistryId: vi.fn(async () => ministryId),
     getById: vi.fn(async () => buildEvent()),
     listByIds: vi.fn(),
     getWithEventTimeBlocks: vi.fn(),
@@ -357,7 +356,6 @@ describe('DbEventManager', () => {
         churchId,
         eventId,
       });
-      expect(repos.eventRepo.getMinistryId).not.toHaveBeenCalled();
       expect(repos.authorityManager.decideManageMinistry).toHaveBeenCalledWith({
         churchId,
         ministryId,
@@ -385,7 +383,6 @@ describe('DbEventManager', () => {
       expect(
         repos.ministryParticipationRepo.listByEvent,
       ).not.toHaveBeenCalled();
-      expect(repos.eventRepo.getMinistryId).not.toHaveBeenCalled();
     });
 
     it('conceals a missing or hidden Ministry as NotFound after the caller passed the function gate', async () => {

@@ -8,8 +8,6 @@ import type { ChurchId, MinistryId } from '../domain/branded-ids';
 import type {
   CallerCapabilitiesProjection,
   CanManageChurchInput,
-  CanManageEventInput,
-  CanManageEventTimeBlockInput,
   CanManageInvitationsInput,
   CanManageMinistryInput,
   CanManageMinistryMembershipsInput,
@@ -27,29 +25,21 @@ import type {
   ResolveCallerCapabilitiesInput,
 } from '../domain/contracts/application/authority-manager';
 import type { AuthorityActorRepository } from '../domain/contracts/infrastructure/authority-actor.repository';
-import type { EventRepository } from '../domain/contracts/infrastructure/event.repository';
-import type { EventTimeBlockRepository } from '../domain/contracts/infrastructure/event-time-block.repository';
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { SchedulingScopeRepository } from '../domain/contracts/infrastructure/scheduling-scope.repository';
 
 export class DbAuthorityManager implements IAuthorityManager {
   private readonly actorRepository: AuthorityActorRepository;
   private readonly scopeRepository: SchedulingScopeRepository;
-  private readonly eventRepository: EventRepository;
-  private readonly eventTimeBlockRepository: EventTimeBlockRepository;
   private readonly ministryRepository: MinistryRepository;
 
   constructor({
     actorRepository,
     scopeRepository,
-    eventRepository,
-    eventTimeBlockRepository,
     ministryRepository,
   }: DbAuthorityManagerDependencies) {
     this.actorRepository = actorRepository;
     this.scopeRepository = scopeRepository;
-    this.eventRepository = eventRepository;
-    this.eventTimeBlockRepository = eventTimeBlockRepository;
     this.ministryRepository = ministryRepository;
   }
 
@@ -228,44 +218,6 @@ export class DbAuthorityManager implements IAuthorityManager {
       resource: { type: 'ministry', churchId, ministryId },
       scope: 'object',
     });
-  }
-
-  async canManageParticipation(
-    input: CanManageParticipationInput,
-  ): Promise<boolean> {
-    const ministryId = await this.scopeRepository.resolveParticipationMinistry({
-      churchId: input.churchId,
-      participationId: input.participationId,
-    });
-    if (!ministryId) return false;
-    return this.canManageMinistry({ ...input, ministryId });
-  }
-
-  async canManageShift(input: CanManageShiftInput): Promise<boolean> {
-    const ministryId = await this.scopeRepository.resolveShiftMinistry({
-      churchId: input.churchId,
-      shiftId: input.shiftId,
-    });
-    if (!ministryId) return false;
-    return this.canManageMinistry({ ...input, ministryId });
-  }
-
-  async canManageEvent(input: CanManageEventInput): Promise<boolean> {
-    const ministryId = await this.eventRepository.getMinistryId({
-      churchId: input.churchId,
-      eventId: input.eventId,
-    });
-    return this.canManageMinistry({ ...input, ministryId });
-  }
-
-  async canManageEventTimeBlock(
-    input: CanManageEventTimeBlockInput,
-  ): Promise<boolean> {
-    const eventTimeBlock = await this.eventTimeBlockRepository.getById({
-      churchId: input.churchId,
-      eventTimeBlockId: input.eventTimeBlockId,
-    });
-    return this.canManageEvent({ ...input, eventId: eventTimeBlock.eventId });
   }
 
   async resolveCallerCapabilities(

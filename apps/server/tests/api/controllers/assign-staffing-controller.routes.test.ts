@@ -54,8 +54,6 @@ const activeChurchResolver = {
 };
 
 const authorityGuard = {
-  canManageParticipation: vi.fn(),
-  canManageShift: vi.fn(),
   canManageMinistry: vi.fn(),
   decideManageAnyMinistry: vi.fn(),
   decideManageMinistry: vi.fn(),
@@ -117,8 +115,6 @@ beforeEach(() => {
     volunteerId: '44444444-4444-4444-8444-444444444444',
     autoSelected: false,
   });
-  authorityGuard.canManageParticipation.mockResolvedValue(true);
-  authorityGuard.canManageShift.mockResolvedValue(true);
   authorityGuard.canManageMinistry.mockResolvedValue(true);
   authorityGuard.decideManageAnyMinistry.mockResolvedValue({ allowed: true });
   authorityGuard.decideManageMinistry.mockResolvedValue({ allowed: true });

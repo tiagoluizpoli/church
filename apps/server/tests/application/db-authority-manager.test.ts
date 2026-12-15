@@ -7,8 +7,6 @@ import type {
 } from '@/domain/authority/types';
 import type {
   ChurchId,
-  EventId,
-  EventTimeBlockId,
   MinistryId,
   MinistryParticipationId,
   ShiftId,
@@ -64,16 +62,12 @@ const scopeRepository = {
   resolveShiftMinistry: vi.fn(),
   listSchedulingScopes: vi.fn(),
 };
-const eventRepository = { getMinistryId: vi.fn() };
-const eventTimeBlockRepository = { getById: vi.fn() };
 const ministryRepository = { getById: vi.fn() };
 
 function createManager(): DbAuthorityManager {
   return new DbAuthorityManager({
     actorRepository: actorRepository as never,
     scopeRepository: scopeRepository as never,
-    eventRepository: eventRepository as never,
-    eventTimeBlockRepository: eventTimeBlockRepository as never,
     ministryRepository: ministryRepository as never,
   });
 }
@@ -233,106 +227,6 @@ describe('DbAuthorityManager', () => {
     await expect(
       manager.canManageMinistry({ churchId, ministryId, userId }),
     ).resolves.toBe(false);
-  });
-
-  it('canManageParticipation resolves the owning Ministry then delegates', async () => {
-    const manager = createManager();
-    const participationId = 'part_1' as MinistryParticipationId;
-
-    scopeRepository.resolveParticipationMinistry.mockResolvedValueOnce(
-      ministryId,
-    );
-    actorRepository.resolveActor.mockResolvedValueOnce(ministryLeaderActor());
-    await expect(
-      manager.canManageParticipation({ churchId, participationId, userId }),
-    ).resolves.toBe(true);
-    expect(scopeRepository.resolveParticipationMinistry).toHaveBeenCalledWith({
-      churchId,
-      participationId,
-    });
-  });
-
-  it('canManageParticipation denies when the Participation cannot be resolved', async () => {
-    const manager = createManager();
-    const participationId = 'part_missing' as MinistryParticipationId;
-
-    scopeRepository.resolveParticipationMinistry.mockResolvedValueOnce(null);
-    await expect(
-      manager.canManageParticipation({ churchId, participationId, userId }),
-    ).resolves.toBe(false);
-    expect(actorRepository.resolveActor).not.toHaveBeenCalled();
-  });
-
-  it('canManageShift resolves the owning Ministry then delegates', async () => {
-    const manager = createManager();
-    const shiftId = 'shift_1' as ShiftId;
-
-    scopeRepository.resolveShiftMinistry.mockResolvedValueOnce(ministryId);
-    actorRepository.resolveActor.mockResolvedValueOnce(memberActor());
-    await expect(
-      manager.canManageShift({ churchId, shiftId, userId }),
-    ).resolves.toBe(false);
-    expect(scopeRepository.resolveShiftMinistry).toHaveBeenCalledWith({
-      churchId,
-      shiftId,
-    });
-  });
-
-  it('canManageShift denies when the Shift cannot be resolved', async () => {
-    const manager = createManager();
-    const shiftId = 'shift_missing' as ShiftId;
-
-    scopeRepository.resolveShiftMinistry.mockResolvedValueOnce(null);
-    await expect(
-      manager.canManageShift({ churchId, shiftId, userId }),
-    ).resolves.toBe(false);
-  });
-
-  it('canManageEvent resolves the owning Ministry via EventRepository then delegates', async () => {
-    const manager = createManager();
-    const eventId = 'evt_1' as EventId;
-
-    eventRepository.getMinistryId.mockResolvedValueOnce(ministryId);
-    actorRepository.resolveActor.mockResolvedValueOnce(ministryLeaderActor());
-    await expect(
-      manager.canManageEvent({ churchId, eventId, userId }),
-    ).resolves.toBe(true);
-    expect(eventRepository.getMinistryId).toHaveBeenCalledWith({
-      churchId,
-      eventId,
-    });
-  });
-
-  it('canManageEvent denies for a Ministry owned by a different actor', async () => {
-    const manager = createManager();
-    const eventId = 'evt_1' as EventId;
-
-    eventRepository.getMinistryId.mockResolvedValueOnce(ministryId);
-    actorRepository.resolveActor.mockResolvedValueOnce(memberActor());
-    await expect(
-      manager.canManageEvent({ churchId, eventId, userId }),
-    ).resolves.toBe(false);
-  });
-
-  it('canManageEventTimeBlock resolves the owning Event via EventTimeBlockRepository then delegates', async () => {
-    const manager = createManager();
-    const eventTimeBlockId = 'event_time_block_1' as EventTimeBlockId;
-    const eventId = 'evt_1' as EventId;
-
-    eventTimeBlockRepository.getById.mockResolvedValueOnce({ eventId });
-    eventRepository.getMinistryId.mockResolvedValueOnce(ministryId);
-    actorRepository.resolveActor.mockResolvedValueOnce(ministryLeaderActor());
-    await expect(
-      manager.canManageEventTimeBlock({ churchId, eventTimeBlockId, userId }),
-    ).resolves.toBe(true);
-    expect(eventTimeBlockRepository.getById).toHaveBeenCalledWith({
-      churchId,
-      eventTimeBlockId,
-    });
-    expect(eventRepository.getMinistryId).toHaveBeenCalledWith({
-      churchId,
-      eventId,
-    });
   });
 
   it('preserves simultaneous admin, actual leadership and serving capacities without Roles', async () => {

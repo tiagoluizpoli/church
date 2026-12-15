@@ -57,7 +57,6 @@ import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-sc
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleChurchAccessRepository } from '@/infrastructure/repositories/drizzle-church-access.repository';
 import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
-import { DrizzleEventRepository } from '@/infrastructure/repositories/drizzle-event.repository';
 import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';
 import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
@@ -126,8 +125,6 @@ beforeAll(async () => {
   const authorityManager = new DbAuthorityManager({
     actorRepository,
     scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
-    eventRepository: new DrizzleEventRepository({ db }),
-    eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({ db }),
     ministryRepository,
   });
   const authorityGuard = new AuthorityGuard({ manager: authorityManager });

@@ -16,8 +16,6 @@ import {
   DrizzleAvailabilityCheckRepository,
   DrizzleChurchRepository,
   DrizzleCycleRepository,
-  DrizzleEventRepository,
-  DrizzleEventTimeBlockRepository,
   DrizzleMinistryInvitationRepository,
   DrizzleMinistryMembershipRepository,
   DrizzleMinistryRepository,
@@ -80,8 +78,6 @@ export function createMinistryInvitationTestHarness({
   const authorityManager = new DbAuthorityManager({
     actorRepository: new DrizzleAuthorityActorResolver({ db }),
     scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
-    eventRepository: new DrizzleEventRepository({ db }),
-    eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({ db }),
     ministryRepository: ministryRepository,
   });
   const unitOfWork = new DrizzleUnitOfWork({ db });

@@ -14,9 +14,5 @@ export type IAuthorityGuard = Pick<
   | 'decideManageShift'
   | 'canManageChurch'
   | 'canManageMinistry'
-  | 'canManageParticipation'
-  | 'canManageShift'
-  | 'canManageEvent'
-  | 'canManageEventTimeBlock'
   | 'resolveCallerCapabilities'
 >;

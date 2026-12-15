@@ -75,8 +75,6 @@ beforeAll(async () => {
   const authorityManager = new DbAuthorityManager({
     actorRepository,
     scopeRepository: {} as never,
-    eventRepository: {} as never,
-    eventTimeBlockRepository: {} as never,
     ministryRepository: ministryRepo,
   });
   const authorityGuard = new AuthorityGuard({ manager: authorityManager });

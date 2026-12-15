@@ -37,7 +37,6 @@ import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizz
 import { DrizzleAssignmentAuditRepository } from '@/infrastructure/repositories/drizzle-assignment-audit.repository';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleEventRepository } from '@/infrastructure/repositories/drizzle-event.repository';
-import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
 import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
@@ -117,10 +116,6 @@ function makeManager(database: typeof db = db) {
     authorityManager: new DbAuthorityManager({
       actorRepository: new DrizzleAuthorityActorResolver({ db: database }),
       scopeRepository: new DrizzleSchedulingScopeResolver({ db: database }),
-      eventRepository: eventRepo,
-      eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({
-        db: database,
-      }),
       ministryRepository: ministryRepo,
     }),
     unitOfWork: new DrizzleUnitOfWork({ db: database }),
@@ -152,8 +147,6 @@ beforeAll(async () => {
       manager: new DbAuthorityManager({
         actorRepository,
         scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
-        eventRepository: {} as never,
-        eventTimeBlockRepository: {} as never,
         ministryRepository: new DrizzleMinistryRepository({
           db,
           reviewAnswers: [],

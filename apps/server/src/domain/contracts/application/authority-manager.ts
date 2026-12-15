@@ -10,16 +10,12 @@ import type {
 } from '../../authority/types';
 import type {
   ChurchId,
-  EventId,
-  EventTimeBlockId,
   MinistryId,
   MinistryParticipationId,
   ShiftId,
   UserId,
 } from '../../branded-ids';
 import type { AuthorityActorRepository } from '@/domain/contracts/infrastructure/authority-actor.repository';
-import type { EventRepository } from '@/domain/contracts/infrastructure/event.repository';
-import type { EventTimeBlockRepository } from '@/domain/contracts/infrastructure/event-time-block.repository';
 import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
 import type { SchedulingScopeRepository } from '@/domain/contracts/infrastructure/scheduling-scope.repository';
 import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
@@ -103,14 +99,6 @@ export interface CanManageShiftInput extends AuthorityCaller {
   shiftId: ShiftId;
 }
 
-export interface CanManageEventInput extends AuthorityCaller {
-  eventId: EventId;
-}
-
-export interface CanManageEventTimeBlockInput extends AuthorityCaller {
-  eventTimeBlockId: EventTimeBlockId;
-}
-
 export interface ListSchedulingChurchIdsInput {
   userId: UserId;
   churchIds: ChurchId[];
@@ -133,7 +121,7 @@ export interface CallerCapabilitiesProjection {
 
 /**
  * Resolves the calling `AuthorityActor` and the Ministry owning a bare
- * resource id (Participation, Shift, Event, EventTimeBlock), then asks
+ * resource id (Participation, Shift), then asks
  * `AuthorityService` for a `manage` decision. Supersedes `SchedulingRbacManager`
  * for callers migrated onto AuthorityService.
  */
@@ -161,12 +149,6 @@ export interface IAuthorityManager {
   canManageMinistryMemberships(
     input: CanManageMinistryMembershipsInput,
   ): Promise<MinistryMembershipHints[]>;
-  canManageParticipation(input: CanManageParticipationInput): Promise<boolean>;
-  canManageShift(input: CanManageShiftInput): Promise<boolean>;
-  canManageEvent(input: CanManageEventInput): Promise<boolean>;
-  canManageEventTimeBlock(
-    input: CanManageEventTimeBlockInput,
-  ): Promise<boolean>;
   resolveCallerCapabilities(
     input: ResolveCallerCapabilitiesInput,
   ): Promise<CallerCapabilitiesProjection>;
@@ -191,7 +173,5 @@ export interface ResolveActorInput extends AuthorityCaller {
 export interface DbAuthorityManagerDependencies {
   actorRepository: AuthorityActorRepository;
   scopeRepository: SchedulingScopeRepository;
-  eventRepository: EventRepository;
-  eventTimeBlockRepository: EventTimeBlockRepository;
   ministryRepository: MinistryRepository;
 }

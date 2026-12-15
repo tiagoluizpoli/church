@@ -6,8 +6,6 @@ import type {
 import type {
   CallerCapabilitiesProjection,
   CanManageChurchInput,
-  CanManageEventInput,
-  CanManageEventTimeBlockInput,
   CanManageMinistryInput,
   CanManageParticipationInput,
   CanManageShiftInput,
@@ -61,24 +59,6 @@ export class AuthorityGuard implements IAuthorityGuard {
 
   canManageMinistry(input: CanManageMinistryInput): Promise<boolean> {
     return this.manager.canManageMinistry(input);
-  }
-
-  canManageParticipation(input: CanManageParticipationInput): Promise<boolean> {
-    return this.manager.canManageParticipation(input);
-  }
-
-  canManageShift(input: CanManageShiftInput): Promise<boolean> {
-    return this.manager.canManageShift(input);
-  }
-
-  canManageEvent(input: CanManageEventInput): Promise<boolean> {
-    return this.manager.canManageEvent(input);
-  }
-
-  canManageEventTimeBlock(
-    input: CanManageEventTimeBlockInput,
-  ): Promise<boolean> {
-    return this.manager.canManageEventTimeBlock(input);
   }
 
   resolveCallerCapabilities(

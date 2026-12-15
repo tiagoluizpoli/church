@@ -1,5 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
+import type {
+  UseUsualSetupBlockBreadcrumbInput,
+  UseUsualSetupInput,
+  UsualSetupScopeInput,
+} from '@/features/scheduling/components/usual-setup/usual-setup-queries.types';
 import type { BreadcrumbSegmentOverride } from '@/shared/components/breadcrumb-segment-override.types';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { adminApi } from '@/utils/api-instances';
@@ -7,20 +12,11 @@ import { adminApi } from '@/utils/api-instances';
 /** Root of every Usual setup read, refreshed when an EventTemplate's blocks change. */
 export const USUAL_SETUP_QUERY_KEY = ['usual-setup'] as const;
 
-interface UsualSetupScopeInput {
-  churchId: string | undefined;
-  ministryId: string;
-}
-
 export function usualSetupQueryKey({
   churchId,
   ministryId,
 }: UsualSetupScopeInput) {
   return [...USUAL_SETUP_QUERY_KEY, churchId, ministryId] as const;
-}
-
-interface UseUsualSetupInput {
-  ministryId: string;
 }
 
 /** Every current Time block with the Ministry's saved entry; refetched on focus. */
@@ -30,10 +26,6 @@ export function useUsualSetup({ ministryId }: UseUsualSetupInput) {
     queryKey: usualSetupQueryKey({ churchId, ministryId }),
     queryFn: () => adminApi.listUsualSetup(ministryId),
   });
-}
-
-interface UseUsualSetupBlockBreadcrumbInput {
-  churchId: string;
 }
 
 /** Labels `/app/ministries/$ministryId/usual-setup/$blockId` with its template and block. */

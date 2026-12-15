@@ -175,7 +175,7 @@ beforeAll(async () => {
       notifications,
     }),
     eventTemplateManager: {} as never,
-    ministryManager: {} as never,
+    usualSetupManager: {} as never,
     planningEventManager: new DbPlanningEventManager({
       cycleEventGenerator: new CycleEventGenerator(),
       cycleRepository: new DrizzleCycleRepository({ db }),

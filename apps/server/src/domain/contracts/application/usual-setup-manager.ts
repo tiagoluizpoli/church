@@ -6,6 +6,7 @@ import type {
   TemplateTimeBlockId,
 } from '../../branded-ids';
 import type { EventTemplate } from '../../entities/event-template';
+import type { DefaultDirection, Ministry } from '../../entities/ministry';
 import type { TemplateTimeBlock } from '../../entities/template-time-block';
 import type {
   UsualSetup,
@@ -14,6 +15,7 @@ import type {
 import type { IParticipationReader } from './participation-reader';
 import type { EventTemplateRepository } from '@/domain/contracts/infrastructure/event-template.repository';
 import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
+import type { MinistrySchedulingSettingsRepository } from '@/domain/contracts/infrastructure/ministry-scheduling-settings.repository';
 import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
 import type { UsualSetupRepository } from '@/domain/contracts/infrastructure/usual-setup.repository';
 
@@ -50,9 +52,22 @@ export interface ToUsualSetupBlockViewInput {
   entry: UsualSetup | undefined;
 }
 
+export interface SetDefaultDirectionInput {
+  churchId: ChurchId;
+  ministryId: MinistryId;
+  defaultDirection: DefaultDirection;
+}
+
+/** A Ministry with the direction just set. */
+export interface MinistryDirection {
+  ministry: Ministry;
+  defaultDirection: DefaultDirection;
+}
+
 export interface DbUsualSetupManagerDependencies {
   eventTemplateRepository: EventTemplateRepository;
   ministryRepository: MinistryRepository;
+  ministrySchedulingSettingsRepository: MinistrySchedulingSettingsRepository;
   unitOfWork: UnitOfWork;
   usualSetupRepository: UsualSetupRepository;
   participationReader: IParticipationReader;
@@ -67,4 +82,8 @@ export interface IUsualSetupManager {
   saveUsualSetupBlock(
     input: SaveUsualSetupBlockInput,
   ): Promise<UsualSetupBlockView>;
+  /** `NotFoundError` when the Ministry is not the Church's. */
+  setDefaultDirection(
+    input: SetDefaultDirectionInput,
+  ): Promise<MinistryDirection>;
 }

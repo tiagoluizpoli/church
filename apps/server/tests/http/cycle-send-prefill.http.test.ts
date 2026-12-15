@@ -44,6 +44,7 @@ import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/dr
 import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { DrizzleMinistrySchedulingSettingsRepository } from '@/infrastructure/repositories/drizzle-ministry-scheduling-settings.repository';
 import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
 import { DrizzleShiftRepository } from '@/infrastructure/repositories/drizzle-shift.repository';
@@ -113,6 +114,10 @@ function createManagers() {
     shiftRepository,
     usualSetupRepository,
     ministryRepository,
+    ministrySchedulingSettingsRepository:
+      new DrizzleMinistrySchedulingSettingsRepository({
+        db: db,
+      }),
   });
   return {
     ministryRepository,
@@ -189,7 +194,7 @@ beforeAll(async () => {
     eventTemplateManager: managers.eventTemplateManager,
     planningEventManager: managers.planningEventManager,
     activeChurchResolver: activeChurchResolver as never,
-    ministryManager,
+    usualSetupManager: {} as never,
     setupProgressManager: {} as never,
     authorityGuard,
   });

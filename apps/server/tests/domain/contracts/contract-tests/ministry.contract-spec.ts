@@ -55,13 +55,5 @@ export function runMinistryRepositoryContractTests(
       expect(list[0]?.name).toBe('Adult Ministry');
       expect(list[1]?.name).toBe('Youth Ministry');
     });
-
-    it('should retrieve ministry settings', async () => {
-      const settings = await repo.getSettings({
-        churchId: '11111111-1111-1111-1111-111111111111' as ChurchId,
-        ministryId: '33333333-3333-3333-3333-333333333331' as MinistryId,
-      });
-      expect(settings).toBeDefined();
-    });
   });
 }

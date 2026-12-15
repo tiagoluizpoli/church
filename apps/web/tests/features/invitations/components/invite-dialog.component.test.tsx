@@ -89,12 +89,7 @@ function signInAs(capabilities: GetCallerCapabilities200) {
 }
 
 function offerMinistries(ministries: { id: string; name: string }[]) {
-  listMinistries.mockResolvedValue({
-    ministries: ministries.map((ministry) => ({
-      ...ministry,
-      defaultDirection: 'forward',
-    })),
-  });
+  listMinistries.mockResolvedValue({ ministries });
 }
 
 function refusal(status: number, data: Record<string, unknown>) {
@@ -122,7 +117,7 @@ async function openInvite() {
 /** The Ministry's Membros tab opens the dialog with that Ministry filled in. */
 async function openInviteFromMinistry(ministry: { id: string; name: string }) {
   offerMinistries([WORSHIP, ministry]);
-  getMinistry.mockResolvedValue({ ...ministry, defaultDirection: 'forward' });
+  getMinistry.mockResolvedValue(ministry);
   const user = userEvent.setup();
   const { queryClient } = renderRoute({
     initialPath: `/app/ministries/${ministry.id}/members`,

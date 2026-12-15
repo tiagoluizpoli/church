@@ -9,8 +9,10 @@ import {
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DbMinistryManager } from '@/application/db-ministry-manager';
+import { DbUsualSetupManager } from '@/application/db-usual-setup-manager';
 import { ChurchId, MinistryId, VolunteerId } from '@/domain/branded-ids';
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleMinistrySchedulingSettingsRepository } from '@/infrastructure/repositories/drizzle-ministry-scheduling-settings.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
 import { buildChurch } from '@/seeds/builders/church';
@@ -156,16 +158,15 @@ describe('DbMinistryManager.listByLeader (T032)', () => {
   });
 });
 
-describe('DbMinistryManager.setDefaultDirection', () => {
-  const ministryRepo = new DrizzleMinistryRepository({ db: db });
-  const volunteerRepo = new DrizzleVolunteerRepository({ db: db });
-  const manager = new DbMinistryManager({
-    ministryRepo,
-    volunteerRepo,
-    invitationRepo: {} as never,
+describe('DbUsualSetupManager.setDefaultDirection', () => {
+  const manager = new DbUsualSetupManager({
+    eventTemplateRepository: {} as never,
+    ministryRepository: new DrizzleMinistryRepository({ db }),
+    ministrySchedulingSettingsRepository:
+      new DrizzleMinistrySchedulingSettingsRepository({ db }),
     unitOfWork: new DrizzleUnitOfWork({ db }),
-    sectorRepo: {} as never,
-    roleRepo: {} as never,
+    usualSetupRepository: {} as never,
+    participationReader: {} as never,
   });
 
   it('updates the ministry default direction', async () => {

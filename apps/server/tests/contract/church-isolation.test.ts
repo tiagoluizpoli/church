@@ -8,6 +8,7 @@ import type { AssignmentAuditRepository } from '@/domain/contracts/infrastructur
 import type { EventRepository } from '@/domain/contracts/infrastructure/event.repository';
 import type { EventTimeBlockRepository } from '@/domain/contracts/infrastructure/event-time-block.repository';
 import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
+import type { MinistrySchedulingSettingsRepository } from '@/domain/contracts/infrastructure/ministry-scheduling-settings.repository';
 import type { RoleRepository } from '@/domain/contracts/infrastructure/role.repository';
 import type { UnavailableShiftRepository } from '@/domain/contracts/infrastructure/unavailable-shift.repository';
 import type { VolunteerRepository } from '@/domain/contracts/infrastructure/volunteer.repository';
@@ -31,8 +32,9 @@ describe('User Story 3: Church Isolation Type Safety', () => {
       ministryRepo.getById({ churchId: 'plain-string', id: 'ministry-1' as MinistryId });
       // @ts-expect-error - First parameter must be branded ChurchId, not a plain string
       ministryRepo.listByChurch({ churchId: 'plain-string' });
+      const settingsRepo = {} as MinistrySchedulingSettingsRepository;
       // @ts-expect-error - First parameter must be branded ChurchId, not a plain string
-      ministryRepo.getSettings({ churchId: 'plain-string', ministryId: 'ministry-1' as MinistryId });
+      settingsRepo.listDirections({ churchId: 'plain-string' });
 
       // 2. RoleRepository
       const roleRepo = {} as RoleRepository;

@@ -27,11 +27,6 @@ export const templatePrecedenceOutcomeEnum = pgEnum(
   ['both', 'a_wins', 'b_wins'],
 );
 
-export const defaultDirectionEnum = pgEnum('default_direction', [
-  'all_in',
-  'all_out',
-]);
-
 export const ministryInvitationStatusEnum = pgEnum(
   'ministry_invitation_status',
   ['pending', 'accepted', 'rejected', 'canceled'],

@@ -103,6 +103,7 @@ export function buildManagers({
     archiveBlockerAnswers,
     scheduleExportRepository,
     eventGroupRepository,
+    ministrySchedulingSettingsRepository,
     eventTimeBlockRepository,
     notificationRepository,
     invitationListRepository,
@@ -359,6 +360,7 @@ export function buildManagers({
     shiftRepository,
     usualSetupRepository,
     ministryRepository,
+    ministrySchedulingSettingsRepository,
   });
   const cycleManager =
     overrides.cycleManager ??
@@ -494,6 +496,7 @@ export function buildManagers({
     new DbUsualSetupManager({
       eventTemplateRepository,
       ministryRepository,
+      ministrySchedulingSettingsRepository,
       unitOfWork,
       usualSetupRepository,
       participationReader,

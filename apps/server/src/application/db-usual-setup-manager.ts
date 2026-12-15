@@ -4,12 +4,15 @@ import type {
   DbUsualSetupManagerDependencies,
   IUsualSetupManager,
   ListUsualSetupBlocksInput,
+  MinistryDirection,
   SaveUsualSetupBlockInput,
+  SetDefaultDirectionInput,
   ToUsualSetupBlockViewInput,
   UsualSetupBlockView,
 } from '../domain/contracts/application/usual-setup-manager';
 import type { EventTemplateRepository } from '../domain/contracts/infrastructure/event-template.repository';
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
+import type { MinistrySchedulingSettingsRepository } from '../domain/contracts/infrastructure/ministry-scheduling-settings.repository';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import type { UsualSetupRepository } from '../domain/contracts/infrastructure/usual-setup.repository';
 import {
@@ -46,6 +49,7 @@ function toUsualSetupBlockView({
 export class DbUsualSetupManager implements IUsualSetupManager {
   private readonly eventTemplateRepository: EventTemplateRepository;
   private readonly ministryRepository: MinistryRepository;
+  private readonly ministrySchedulingSettingsRepository: MinistrySchedulingSettingsRepository;
   private readonly unitOfWork: UnitOfWork;
   private readonly usualSetupRepository: UsualSetupRepository;
   private readonly participationReader: IParticipationReader;
@@ -53,12 +57,15 @@ export class DbUsualSetupManager implements IUsualSetupManager {
   constructor({
     eventTemplateRepository,
     ministryRepository,
+    ministrySchedulingSettingsRepository,
     unitOfWork,
     usualSetupRepository,
     participationReader,
   }: DbUsualSetupManagerDependencies) {
     this.eventTemplateRepository = eventTemplateRepository;
     this.ministryRepository = ministryRepository;
+    this.ministrySchedulingSettingsRepository =
+      ministrySchedulingSettingsRepository;
     this.unitOfWork = unitOfWork;
     this.usualSetupRepository = usualSetupRepository;
     this.participationReader = participationReader;
@@ -141,5 +148,17 @@ export class DbUsualSetupManager implements IUsualSetupManager {
       });
       return toUsualSetupBlockView({ ...target, entry: saved });
     });
+  }
+
+  async setDefaultDirection(
+    input: SetDefaultDirectionInput,
+  ): Promise<MinistryDirection> {
+    const ministry = await this.unitOfWork.run((tx) =>
+      this.ministrySchedulingSettingsRepository.setDefaultDirection({
+        ...input,
+        tx,
+      }),
+    );
+    return { ministry, defaultDirection: input.defaultDirection };
   }
 }

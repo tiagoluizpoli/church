@@ -10,6 +10,7 @@ import type { EventTemplateRepository } from '@/domain/contracts/infrastructure/
 import type { EventTimeBlockRepository } from '@/domain/contracts/infrastructure/event-time-block.repository';
 import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
 import type { MinistryParticipationRepository } from '@/domain/contracts/infrastructure/ministry-participation.repository';
+import type { MinistrySchedulingSettingsRepository } from '@/domain/contracts/infrastructure/ministry-scheduling-settings.repository';
 import type { NotificationRepository } from '@/domain/contracts/infrastructure/notification.repository';
 import type { PlanningEventRepository } from '@/domain/contracts/infrastructure/planning-event.repository';
 import type { RoleRepository } from '@/domain/contracts/infrastructure/role.repository';
@@ -223,10 +224,18 @@ export function createMinistryRepositoryFake() {
     archive: vi.fn<MinistryRepository['archive']>(),
     listNamedInNotifications:
       vi.fn<MinistryRepository['listNamedInNotifications']>(),
-    getSettings: vi.fn<MinistryRepository['getSettings']>(),
-    updateDefaultDirection:
-      vi.fn<MinistryRepository['updateDefaultDirection']>(),
   } satisfies MinistryRepository;
+}
+
+/** Every Ministry reads as `all_out` until a suite says otherwise. */
+export function createMinistrySchedulingSettingsRepositoryFake() {
+  return {
+    listDirections: vi
+      .fn<MinistrySchedulingSettingsRepository['listDirections']>()
+      .mockResolvedValue(new Map()),
+    setDefaultDirection:
+      vi.fn<MinistrySchedulingSettingsRepository['setDefaultDirection']>(),
+  } satisfies MinistrySchedulingSettingsRepository;
 }
 
 export function createMinistryParticipationRepositoryFake() {

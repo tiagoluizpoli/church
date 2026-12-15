@@ -30,7 +30,6 @@ import type {
   ArchiveMinistryRecordInput,
   CreateMinistryRecordInput,
   GetMinistryByIdInput,
-  GetMinistrySettingsInput,
   ListMinistriesByChurchInput,
   ListMinistriesNamedInNotificationsInput,
   ListMinistriesNeedingReviewInput,
@@ -41,13 +40,11 @@ import type {
   MinistryRepository,
   ParticipationCycle,
   RenameMinistryRecordInput,
-  UpdateMinistryDefaultDirectionInput,
 } from '../../domain/contracts/infrastructure/ministry.repository';
 import type { MinistryReviewAnswer } from '../../domain/contracts/infrastructure/ministry-review-answer';
 import type {
   Ministry,
   MinistryListCounts,
-  MinistrySettings,
 } from '../../domain/entities/ministry';
 import { MinistryNameInUseError } from '../../domain/errors/ministry-name-in-use';
 import {
@@ -390,39 +387,5 @@ export class DrizzleMinistryRepository implements MinistryRepository {
           withChurchIsolation({ table: ministry, churchId }),
         ),
       );
-  }
-
-  async getSettings({
-    churchId,
-    ministryId,
-    tx,
-  }: GetMinistrySettingsInput): Promise<MinistrySettings> {
-    const m = await this.getById({ churchId, id: ministryId, tx });
-    return { defaultDirection: m.defaultDirection };
-  }
-
-  async updateDefaultDirection(
-    input: UpdateMinistryDefaultDirectionInput,
-  ): Promise<Ministry> {
-    const db = getClient({ db: this.db, tx: input.tx });
-    const [row] = await db
-      .update(ministry)
-      .set({
-        defaultDirection: input.defaultDirection,
-        updatedAt: nowAsDate(),
-      })
-      .where(
-        and(
-          eq(ministry.id, input.ministryId),
-          withChurchIsolation({ table: ministry, churchId: input.churchId }),
-        ),
-      )
-      .returning();
-
-    if (!row) {
-      throw new NotFoundError(`Ministry not found: ${input.ministryId}`);
-    }
-
-    return mapMinistry(row);
   }
 }

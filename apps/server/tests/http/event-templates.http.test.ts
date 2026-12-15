@@ -95,7 +95,7 @@ beforeAll(async () => {
     }),
     planningEventManager: {} as never,
     activeChurchResolver: activeChurchResolver as never,
-    ministryManager: {} as never,
+    usualSetupManager: {} as never,
     setupProgressManager: {} as never,
     authorityGuard: new AuthorityGuard({
       manager: new DbAuthorityManager({

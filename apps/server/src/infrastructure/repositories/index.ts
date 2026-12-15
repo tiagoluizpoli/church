@@ -18,6 +18,7 @@ export { DrizzleMinistryInvitationRepository } from './drizzle-ministry-invitati
 export { DrizzleMinistryMembersRepository } from './drizzle-ministry-members.repository';
 export { DrizzleMinistryMembershipRepository } from './drizzle-ministry-membership.repository';
 export { DrizzleMinistryParticipationRepository } from './drizzle-ministry-participation.repository';
+export { DrizzleMinistrySchedulingSettingsRepository } from './drizzle-ministry-scheduling-settings.repository';
 export { DrizzleNotificationRepository } from './drizzle-notification.repository';
 export { DrizzleOutboxRepository } from './drizzle-outbox.repository';
 export { DrizzlePeopleListRepository } from './drizzle-people-list.repository';

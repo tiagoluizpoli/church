@@ -27,7 +27,7 @@ const mockGetSession = vi.mocked(
   (await import('@/main/di/server-auth')).auth.api.getSession,
 );
 
-const ministryManager = {
+const usualSetupManager = {
   setDefaultDirection: vi.fn(),
 };
 
@@ -50,17 +50,17 @@ function createActiveChurchResolution() {
   };
 }
 
-function createMinistry(defaultDirection: 'all_in' | 'all_out'): Ministry {
-  return new Ministry({
+function createMinistry(defaultDirection: 'all_in' | 'all_out') {
+  const ministry = new Ministry({
     props: {
       churchId: '11111111-1111-4111-8111-111111111111',
       name: 'Projection',
-      defaultDirection,
     },
     id: '33333333-3333-4333-8333-333333333333',
     createdAt: new Date('2026-07-01T00:00:00.000Z'),
     updatedAt: new Date('2026-07-01T00:00:00.000Z'),
   });
+  return { ministry, defaultDirection };
 }
 beforeAll(async () => {
   app = await createFastify({
@@ -69,7 +69,7 @@ beforeAll(async () => {
   });
   const controller = new MinistryAdminController({
     sessionGateway: testSessionGateway(),
-    ministryManager: ministryManager as never,
+    usualSetupManager: usualSetupManager as never,
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: authorityGuard as never,
   });
@@ -102,7 +102,7 @@ beforeEach(() => {
 
 describe('Church admin planning routes', () => {
   it('returns the updated default direction', async () => {
-    ministryManager.setDefaultDirection.mockResolvedValue(
+    usualSetupManager.setDefaultDirection.mockResolvedValue(
       createMinistry('all_in'),
     );
 

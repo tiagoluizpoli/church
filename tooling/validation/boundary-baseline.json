@@ -46,7 +46,6 @@
       "apps/server/src/main/fastify/setup.types.ts"
     ],
     "apps/server/src/api/controllers/ministry-admin-controller.ts": [
-      "apps/server/src/api/dtos/usual-setup.dto.ts",
       "apps/server/src/main/fastify/setup.types.ts"
     ],
     "apps/server/src/api/controllers/ministry-controller.ts": [

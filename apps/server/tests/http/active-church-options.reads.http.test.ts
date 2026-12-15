@@ -58,8 +58,6 @@ beforeAll(async () => {
   const authorityManager = new DbAuthorityManager({
     actorRepository: new DrizzleAuthorityActorResolver({ db }),
     scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
-    eventRepository: {} as never,
-    eventTimeBlockRepository: {} as never,
     ministryRepository: {} as never,
   });
   const controller = new ActiveChurchController({

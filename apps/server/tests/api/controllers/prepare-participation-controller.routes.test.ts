@@ -46,12 +46,19 @@ const activeChurchResolver = {
 
 const authorityGuard = {
   canManageMinistry: vi.fn(),
-  canManageParticipation: vi.fn(),
-  canManageShift: vi.fn(),
   decideManageMinistry: vi.fn(),
+  decideManageAnyMinistry: vi.fn(),
+};
+
+const schedulingAuthority = {
   decideManageParticipation: vi.fn(),
   decideManageShift: vi.fn(),
-  decideManageAnyMinistry: vi.fn(),
+};
+
+/** Each object decision's mock: Core's for a Ministry, Scheduling's for its own objects. */
+const decisionMocks = {
+  decideManageMinistry: authorityGuard.decideManageMinistry,
+  ...schedulingAuthority,
 };
 
 let app: FastifyTypedInstance;
@@ -78,6 +85,7 @@ beforeAll(async () => {
     availabilityCheckManager: availabilityCheckManager as never,
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: authorityGuard as never,
+    schedulingAuthority,
   });
   await app.register(
     async (instance) => {
@@ -104,11 +112,11 @@ beforeEach(() => {
     createActiveChurchResolution(),
   );
   authorityGuard.canManageMinistry.mockResolvedValue(true);
-  authorityGuard.canManageParticipation.mockResolvedValue(true);
-  authorityGuard.canManageShift.mockResolvedValue(true);
   authorityGuard.decideManageMinistry.mockResolvedValue({ allowed: true });
-  authorityGuard.decideManageParticipation.mockResolvedValue({ allowed: true });
-  authorityGuard.decideManageShift.mockResolvedValue({ allowed: true });
+  schedulingAuthority.decideManageParticipation.mockResolvedValue({
+    allowed: true,
+  });
+  schedulingAuthority.decideManageShift.mockResolvedValue({ allowed: true });
   authorityGuard.decideManageAnyMinistry.mockResolvedValue({ allowed: true });
 });
 
@@ -250,12 +258,12 @@ describe('Prepare route refusals', () => {
     decision,
     payload,
   }) => {
-    authorityGuard[decision].mockResolvedValueOnce({
+    decisionMocks[decision].mockResolvedValueOnce({
       allowed: false,
       reason: 'RESOURCE_NOT_FOUND',
     });
     const missing = await app.inject({ method, url, payload });
-    authorityGuard[decision].mockResolvedValueOnce({
+    decisionMocks[decision].mockResolvedValueOnce({
       allowed: false,
       reason: 'INSUFFICIENT_ACCESS_LEVEL',
     });
@@ -278,7 +286,7 @@ describe('Prepare route refusals', () => {
     decision,
     payload,
   }) => {
-    authorityGuard[decision].mockResolvedValue({
+    decisionMocks[decision].mockResolvedValue({
       allowed: false,
       reason: 'INSUFFICIENT_ACCESS_LEVEL',
     });
@@ -564,7 +572,10 @@ describe('Prepare Active Church guard', () => {
       error: 'ACTIVE_CHURCH_SELECTION_REQUIRED',
       message: m.error_active_church_selection_required(),
     });
-    for (const decision of Object.values(authorityGuard)) {
+    for (const decision of [
+      ...Object.values(authorityGuard),
+      ...Object.values(schedulingAuthority),
+    ]) {
       expect(decision).not.toHaveBeenCalled();
     }
     expectNoPrepareWork();

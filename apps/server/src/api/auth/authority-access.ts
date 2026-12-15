@@ -11,8 +11,6 @@ import { requestCaller } from '../utils/request-caller';
 import type {
   AssertAllowedDecisionInput,
   AssertManagedMinistryInput,
-  AssertParticipationScopeInput,
-  AssertShiftScopeInput,
   AuthorityAccessInput,
   ChurchAdminHook,
   CreateChurchAdminHookInput,
@@ -83,30 +81,6 @@ export async function assertAllowedDecision({
   if (allowed) return;
   await assertMinistryFunction(access);
   throw new RefusalError({ code: 'NOT_FOUND' });
-}
-
-/** `assertAllowedDecision` for managing the Shift. */
-export async function assertShiftScope({
-  shiftId,
-  ...access
-}: AssertShiftScopeInput): Promise<void> {
-  const decision = await access.authorityGuard.decideManageShift({
-    ...requestCaller(access),
-    shiftId,
-  });
-  await assertAllowedDecision({ ...access, allowed: decision.allowed });
-}
-
-/** `assertAllowedDecision` for managing the Ministry Participation. */
-export async function assertParticipationScope({
-  participationId,
-  ...access
-}: AssertParticipationScopeInput): Promise<void> {
-  const decision = await access.authorityGuard.decideManageParticipation({
-    ...requestCaller(access),
-    participationId,
-  });
-  await assertAllowedDecision({ ...access, allowed: decision.allowed });
 }
 
 /**

@@ -29,6 +29,7 @@ export { DrizzleRoleRepository } from './drizzle-role.repository';
 export { DrizzleRuntimeConfigurationRepository } from './drizzle-runtime-configuration.repository';
 export { DrizzleScheduleExportRepository } from './drizzle-schedule-export.repository';
 export { DrizzleSchedulingArchiveBlockers } from './drizzle-scheduling-archive-blockers';
+export { DrizzleSchedulingMinistryRepository } from './drizzle-scheduling-ministry.repository';
 export { DrizzleSectorRepository } from './drizzle-sector.repository';
 export { DrizzleSecurityLogRepository } from './drizzle-security-log.repository';
 export { DrizzleSetupProgressRepository } from './drizzle-setup-progress.repository';

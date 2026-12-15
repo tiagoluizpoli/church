@@ -31,6 +31,7 @@ import {
 import { AuthorityGuard } from '@/api/auth/authority-guard';
 import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
+import { DbSchedulingAuthority } from '@/application/db-scheduling-authority';
 import {
   AvailabilityCheckId,
   ChurchId,
@@ -49,6 +50,7 @@ import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizz
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { DrizzleSchedulingMinistryRepository } from '@/infrastructure/repositories/drizzle-scheduling-ministry.repository';
 import { DrizzleShiftRepository } from '@/infrastructure/repositories/drizzle-shift.repository';
 import { DrizzleUnavailableShiftRepository } from '@/infrastructure/repositories/drizzle-unavailable-shift.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
@@ -115,6 +117,14 @@ beforeAll(async () => {
   // Real managers, repositories, resolver and AuthorityService: only the
   // Better Auth session is a seam.
   const actorRepository = new DrizzleAuthorityActorResolver({ db });
+  const authorityManager = new DbAuthorityManager({
+    actorRepository,
+    scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
+    ministryRepository: new DrizzleMinistryRepository({
+      db,
+      reviewAnswers: [],
+    }),
+  });
   const controller = new PrepareControllers({
     sessionGateway: testSessionGateway(),
     config: appConfig,
@@ -126,17 +136,10 @@ beforeAll(async () => {
       churchRepository: new DrizzleChurchRepository({ db }),
       unitOfWork: new DrizzleUnitOfWork({ db }),
     }),
-    authorityGuard: new AuthorityGuard({
-      manager: new DbAuthorityManager({
-        actorRepository,
-        scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
-        eventRepository: {} as never,
-        eventTimeBlockRepository: {} as never,
-        ministryRepository: new DrizzleMinistryRepository({
-          db,
-          reviewAnswers: [],
-        }),
-      }),
+    authorityGuard: new AuthorityGuard({ manager: authorityManager }),
+    schedulingAuthority: new DbSchedulingAuthority({
+      ministryRepository: new DrizzleSchedulingMinistryRepository({ db }),
+      authorityManager,
     }),
   });
   await app.register(

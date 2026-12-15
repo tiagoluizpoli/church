@@ -7,13 +7,7 @@ import type { Auth, BuildAuthInput } from './build-auth.types';
 
 export function buildAuth({
   database,
-  repositories: {
-    eventRepository,
-    eventTimeBlockRepository,
-    ministryRepository,
-    churchRepository,
-    unitOfWork,
-  },
+  repositories: { ministryRepository, churchRepository, unitOfWork },
   overrides,
 }: BuildAuthInput): Auth {
   const scopeRepository =
@@ -30,8 +24,6 @@ export function buildAuth({
     new DbAuthorityManager({
       actorRepository: authorityActorRepository,
       scopeRepository,
-      eventRepository,
-      eventTimeBlockRepository,
       ministryRepository,
     });
   const authorityGuard =

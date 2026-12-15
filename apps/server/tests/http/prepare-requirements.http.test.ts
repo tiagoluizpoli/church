@@ -61,6 +61,7 @@ beforeAll(async () => {
     availabilityCheckManager: {} as never,
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: authorityGuard as never,
+    schedulingAuthority: authorityGuard as never,
   });
   await app.register(
     async (instance) => {

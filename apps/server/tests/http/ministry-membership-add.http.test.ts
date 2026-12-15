@@ -115,8 +115,6 @@ beforeAll(async () => {
   const authorityManager = new DbAuthorityManager({
     actorRepository: new DrizzleAuthorityActorResolver({ db }),
     scopeRepository: {} as never,
-    eventRepository: {} as never,
-    eventTimeBlockRepository: {} as never,
     ministryRepository,
   });
   // Real managers, repositories, AuthorityService and PostgreSQL; only session and Active Church are seams.
@@ -157,6 +155,7 @@ beforeAll(async () => {
     assignmentManager: scheduling.assignmentManager,
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: stubbedGate,
+    schedulingAuthority: stubbedGate,
     config: appConfig,
   });
   const prepare = new PrepareControllers({
@@ -180,6 +179,7 @@ beforeAll(async () => {
     }),
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: stubbedGate,
+    schedulingAuthority: stubbedGate,
   });
   await app.register(
     async (instance) => {

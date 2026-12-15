@@ -71,8 +71,6 @@ beforeAll(async () => {
     manager: new DbAuthorityManager({
       actorRepository: new DrizzleAuthorityActorResolver({ db }),
       scopeRepository: {} as never,
-      eventRepository: {} as never,
-      eventTimeBlockRepository: {} as never,
       ministryRepository: ministryRepo,
     }),
   });

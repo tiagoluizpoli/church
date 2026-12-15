@@ -180,8 +180,6 @@ beforeAll(async () => {
       manager: new DbAuthorityManager({
         actorRepository: actorRepository as never,
         scopeRepository: {} as never,
-        eventRepository: {} as never,
-        eventTimeBlockRepository: {} as never,
         ministryRepository: {} as never,
       }),
     }),

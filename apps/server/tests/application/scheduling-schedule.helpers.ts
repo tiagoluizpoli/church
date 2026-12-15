@@ -208,8 +208,6 @@ export function createSchedulingManagers({
         scopeRepository: new DrizzleSchedulingScopeResolver({
           db: schedulingTestDb,
         }),
-        eventRepository: plainEventRepo,
-        eventTimeBlockRepository: eventTimeBlockRepo,
         ministryRepository: ministryRepo,
       }),
       unitOfWork,

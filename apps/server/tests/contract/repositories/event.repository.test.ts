@@ -119,16 +119,6 @@ class MockEventRepository implements EventRepository {
     return { event, eventTimeBlocks };
   }
 
-  async getMinistryId({
-    churchId,
-    eventId: id,
-  }: GetEventInput): Promise<MinistryId> {
-    await this.getById({ churchId, eventId: id });
-    const ministryId = this.ministries.get(id);
-    if (!ministryId) throw new NotFoundError('Participation not found');
-    return ministryId;
-  }
-
   async listByMinistry({
     churchId,
     ministryId,

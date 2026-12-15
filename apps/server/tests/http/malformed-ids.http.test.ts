@@ -54,6 +54,7 @@ const none = {} as never;
 const deps = {
   activeChurchResolver: activeChurchResolver as never,
   authorityGuard: none,
+  schedulingAuthority: none,
 };
 
 /** [family, method, url, the malformed field]. */

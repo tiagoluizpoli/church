@@ -1,21 +1,5 @@
 import type { ChurchAccessLevel } from '../../authority/types';
-import type {
-  ChurchId,
-  MinistryId,
-  MinistryParticipationId,
-  ShiftId,
-  UserId,
-} from '../../branded-ids';
-
-export interface ResolveParticipationMinistryInput {
-  churchId: ChurchId;
-  participationId: MinistryParticipationId;
-}
-
-export interface ResolveShiftMinistryInput {
-  churchId: ChurchId;
-  shiftId: ShiftId;
-}
+import type { ChurchId, UserId } from '../../branded-ids';
 
 export interface ListSchedulingScopesInput {
   userId: UserId;
@@ -31,18 +15,11 @@ export interface SchedulingScope {
 }
 
 /**
- * Reads the scheduling facts a caller hands to `AuthorityService`: the owning
- * Ministry of a resource identified only by its id, and a User's scheduling
- * scope per Church. Does not itself decide anything — decision-making lives in
+ * Reads the scheduling facts a caller hands to `AuthorityService`: a User's
+ * scheduling scope per Church. Does not itself decide anything — decision-making lives in
  * `AuthorityService`.
  */
 export interface SchedulingScopeRepository {
-  resolveParticipationMinistry(
-    input: ResolveParticipationMinistryInput,
-  ): Promise<MinistryId | null>;
-  resolveShiftMinistry(
-    input: ResolveShiftMinistryInput,
-  ): Promise<MinistryId | null>;
   /** One read for every Church; a Church without the User's membership is absent. */
   listSchedulingScopes(
     input: ListSchedulingScopesInput,

@@ -12,7 +12,6 @@ import { DrizzleAssignmentAuditRepository } from '@/infrastructure/repositories/
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
 import type { AnyDrizzleDb } from '@/infrastructure/repositories/drizzle-db.types';
 import { DrizzleEventRepository } from '@/infrastructure/repositories/drizzle-event.repository';
-import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
 import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
@@ -67,8 +66,6 @@ export function buildDrizzleSwapRequestManager({
     authorityManager: new DbAuthorityManager({
       actorRepository: new DrizzleAuthorityActorResolver({ db }),
       scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
-      eventRepository: eventRepo,
-      eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({ db }),
       ministryRepository: ministryRepo,
     }),
     unitOfWork: new DrizzleUnitOfWork({ db }),

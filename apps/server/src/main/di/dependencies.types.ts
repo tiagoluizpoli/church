@@ -46,6 +46,7 @@ import type {
   IVolunteerTransferManager,
 } from '../../domain/contracts/application';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
+import type { ISchedulingAuthority } from '../../domain/contracts/application/scheduling-authority';
 import type {
   AssignmentAuditRepository,
   AssignmentProposalApplicationRepository,
@@ -99,6 +100,7 @@ import type {
 } from '../../domain/contracts/infrastructure';
 import type { ArchiveBlockerAnswer } from '../../domain/contracts/infrastructure/archive-blocker-answer';
 import type { MembershipSchedulingRepository } from '../../domain/contracts/infrastructure/membership-scheduling.repository';
+import type { SchedulingMinistryRepository } from '../../domain/contracts/infrastructure/scheduling-ministry.repository';
 
 export interface CompositionRootDependencies {
   config: AppConfig;
@@ -145,6 +147,7 @@ export interface CompositionRootDependencies {
   churchAccessRepository: ChurchAccessRepository;
   ministryMembershipRepository: MinistryMembershipRepository;
   membershipSchedulingRepository: MembershipSchedulingRepository;
+  schedulingMinistryRepository: SchedulingMinistryRepository;
   unitOfWork: UnitOfWork;
   // Services
   emailSender: EmailSender;
@@ -193,6 +196,7 @@ export interface CompositionRootDependencies {
   undoWindows: IUndoWindows;
   prepareManager: IPrepareManager;
   usualSetupManager: IUsualSetupManager;
+  schedulingAuthority: ISchedulingAuthority;
   scheduleBuilderReader: IScheduleBuilderReader;
   assignmentProposalManager: IAssignmentProposalManager;
   scheduleReadModel: IScheduleReadModel;

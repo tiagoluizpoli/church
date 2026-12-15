@@ -1,9 +1,5 @@
 import type { FastifyRequest } from 'fastify';
-import type {
-  MinistryId,
-  MinistryParticipationId,
-  ShiftId,
-} from '../../domain/branded-ids';
+import type { MinistryId } from '../../domain/branded-ids';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IMinistryManager } from '../../domain/contracts/application/ministry-manager';
 
@@ -25,14 +21,6 @@ export interface ResolveManagedMinistryInput extends AuthorityAccessInput {
 export interface AssertAllowedDecisionInput extends AuthorityAccessInput {
   /** The object decision already taken for this request. */
   allowed: boolean;
-}
-
-export interface AssertShiftScopeInput extends AuthorityAccessInput {
-  shiftId: ShiftId;
-}
-
-export interface AssertParticipationScopeInput extends AuthorityAccessInput {
-  participationId: MinistryParticipationId;
 }
 
 /** Every Ministry of the Church (a ChurchAdmin), or only the led ones. */

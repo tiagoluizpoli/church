@@ -172,7 +172,6 @@ export function createCycleRepositoryFake() {
 export function createEventRepositoryFake() {
   return {
     listByIds: vi.fn<EventRepository['listByIds']>(),
-    getMinistryId: vi.fn<EventRepository['getMinistryId']>(),
     getById: vi.fn<EventRepository['getById']>(),
     getWithEventTimeBlocks: vi.fn<EventRepository['getWithEventTimeBlocks']>(),
     listWithEventTimeBlocks:

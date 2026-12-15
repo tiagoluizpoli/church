@@ -1,6 +1,5 @@
 [
   "apps/server/tests/api/contracts/fastify-request.test.ts",
-  "apps/server/tests/api/controllers/prepare-controller.test.ts",
   "apps/server/tests/api/controllers/redemption-controller-debug-disabled.test.ts",
   "apps/server/tests/api/controllers/redemption-controller.test.ts",
   "apps/server/tests/application/scheduling-phase4.managers.test.ts",

@@ -25,7 +25,6 @@
   "apps/web/src/features/scheduling/components/usual-setup/usual-setup.utils.ts": 8,
   "apps/web/src/features/ministries/ministry-name.ts": 5,
   "apps/web/src/features/scheduling/components/usual-setup/usual-setup-queries.ts": 3,
-  "apps/web/src/features/people/authority-refresh.ts": 2,
   "apps/web/src/features/public-church/components/public-addresses-section.tsx": 3,
   "apps/web/src/features/public-church/components/public-contacts-section.tsx": 4,
   "apps/web/src/features/public-church/components/public-events-section.tsx": 3,

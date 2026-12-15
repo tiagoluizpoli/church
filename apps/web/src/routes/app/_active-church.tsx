@@ -1,3 +1,4 @@
+import type { QueryKey } from '@tanstack/react-query';
 import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
 import { AppShell } from '@/components/app-shell';
 import { useInvitationBreadcrumbs } from '@/features/invitations/invitation-queries';
@@ -9,10 +10,12 @@ import { useCycleEventBreadcrumbs } from '@/features/scheduling/hooks/use-cycle-
 import { useMinistryBreadcrumb } from '@/features/scheduling/hooks/use-ministry-breadcrumb';
 import { usePreparationBlockBreadcrumbs } from '@/features/scheduling/hooks/use-preparation-block-breadcrumbs';
 import { useTemplateBreadcrumb } from '@/features/scheduling/hooks/use-template-breadcrumb';
+import { schedulingAccessReads } from '@/features/scheduling/utils/access-reads';
 import { useAssignmentBreadcrumb } from '@/features/volunteers/hooks/use-assignment-breadcrumb';
 import { useAvailabilityCheckBreadcrumb } from '@/features/volunteers/hooks/use-availability-check-breadcrumb';
 import { useMyMinistryScheduleBreadcrumb } from '@/features/volunteers/hooks/use-my-ministry-schedule-breadcrumb';
 import type { ActiveChurchContentsProps } from '@/routes/app/-active-church.types';
+import { AccessReadsProvider } from '@/shared/components/access-reads';
 import { ActiveChurchProviders } from '@/shared/components/active-church-providers';
 import { ShellErrorFallback } from '@/shared/components/route-fallbacks';
 import { requireChurchTimezone } from '@/shared/utils/active-church-timezone';
@@ -27,6 +30,9 @@ import {
 } from '@/shared/utils/entry-gate-cache';
 import { leaveHomeNotice } from '@/shared/utils/home-notice';
 import { activeChurchApi } from '@/utils/api-instances';
+
+/** Every Module's reads that follow a person's access, refreshed or dropped by Core. */
+const accessReads: readonly QueryKey[] = [...schedulingAccessReads];
 
 export const Route = createFileRoute('/app/_active-church')({
   component: ActiveChurchLayout,
@@ -151,7 +157,9 @@ function ActiveChurchLayout() {
       churchTimezone={churchTimezone}
       userId={session?.data?.user.id ?? null}
     >
-      <ActiveChurchContents breadcrumbOverrides={breadcrumbOverrides} />
+      <AccessReadsProvider reads={accessReads}>
+        <ActiveChurchContents breadcrumbOverrides={breadcrumbOverrides} />
+      </AccessReadsProvider>
     </ActiveChurchProviders>
   );
 }

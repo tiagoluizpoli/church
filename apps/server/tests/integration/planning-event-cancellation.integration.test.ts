@@ -498,8 +498,6 @@ function swapRequestManager(swapRequestRepo: DrizzleSwapRequestRepository) {
     authorityManager: new DbAuthorityManager({
       actorRepository: new DrizzleAuthorityActorResolver({ db }),
       scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
-      eventRepository: plainEventRepo,
-      eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({ db }),
       ministryRepository: ministryRepo,
     }),
     unitOfWork,

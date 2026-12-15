@@ -5,6 +5,7 @@ import type { IAssignmentManager } from '../../domain/contracts/application/assi
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IScheduleBuilderReader } from '../../domain/contracts/application/schedule-builder-reader';
 import type { IScheduleReadModel } from '../../domain/contracts/application/schedule-read-model';
+import type { ISchedulingAuthority } from '../../domain/contracts/application/scheduling-authority';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
 
 export interface AssertAssignmentScopeInput {
@@ -19,4 +20,5 @@ export interface AssignStaffingControllerDependencies {
   activeChurchResolver: IActiveChurchResolver;
   sessionGateway: SessionGateway;
   authorityGuard: IAuthorityGuard;
+  schedulingAuthority: ISchedulingAuthority;
 }

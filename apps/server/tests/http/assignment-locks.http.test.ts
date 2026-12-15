@@ -34,6 +34,7 @@ import { DbCycleManager } from '@/application/db-cycle-manager';
 import { DbMinistryManager } from '@/application/db-ministry-manager';
 import { DbMinistryMembershipManager } from '@/application/db-ministry-membership-manager';
 import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
+import { DbSchedulingAuthority } from '@/application/db-scheduling-authority';
 import { UndoWindows } from '@/application/undo-windows';
 import {
   AvailabilityCheckId,
@@ -57,7 +58,6 @@ import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-sc
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleChurchAccessRepository } from '@/infrastructure/repositories/drizzle-church-access.repository';
 import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
-import { DrizzleEventRepository } from '@/infrastructure/repositories/drizzle-event.repository';
 import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';
 import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
@@ -66,6 +66,7 @@ import { DrizzleMinistryMembershipRepository } from '@/infrastructure/repositori
 import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
 import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
+import { DrizzleSchedulingMinistryRepository } from '@/infrastructure/repositories/drizzle-scheduling-ministry.repository';
 import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositories/drizzle-template-precedence.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
@@ -126,11 +127,13 @@ beforeAll(async () => {
   const authorityManager = new DbAuthorityManager({
     actorRepository,
     scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
-    eventRepository: new DrizzleEventRepository({ db }),
-    eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({ db }),
     ministryRepository,
   });
   const authorityGuard = new AuthorityGuard({ manager: authorityManager });
+  const schedulingAuthority = new DbSchedulingAuthority({
+    ministryRepository: new DrizzleSchedulingMinistryRepository({ db }),
+    authorityManager,
+  });
   // Ends memberships and removes Roles while Apply races them.
   membershipManager = new DbMinistryMembershipManager({
     authorityManager,
@@ -206,6 +209,7 @@ beforeAll(async () => {
     assignmentManager: managers.assignmentManager,
     activeChurchResolver,
     authorityGuard,
+    schedulingAuthority,
     config: appConfig,
   });
   await app.register(

@@ -26,6 +26,7 @@ export type Managers = Pick<
   | 'swapRequestListManager'
   | 'prepareManager'
   | 'usualSetupManager'
+  | 'schedulingAuthority'
   | 'scheduleBuilderReader'
   | 'assignmentProposalManager'
   | 'scheduleReadModel'

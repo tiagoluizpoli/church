@@ -85,6 +85,7 @@ beforeAll(async () => {
     assignmentManager: managers.assignmentManager,
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: authorityGuard as never,
+    schedulingAuthority: authorityGuard as never,
     config: withAllParkedOn(appConfig),
   });
   const prepare = new PrepareControllers({
@@ -94,6 +95,7 @@ beforeAll(async () => {
     availabilityCheckManager,
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: authorityGuard as never,
+    schedulingAuthority: authorityGuard as never,
   });
   await app.register(
     async (instance) => {

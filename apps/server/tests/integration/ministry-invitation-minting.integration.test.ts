@@ -31,8 +31,6 @@ import { MinistryInvitationNotFoundError } from '@/domain/errors/ministry-invita
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';
 import {
-  DrizzleEventRepository,
-  DrizzleEventTimeBlockRepository,
   DrizzleMinistryInvitationRepository,
   DrizzleMinistryRepository,
   DrizzleOutboxRepository,
@@ -58,8 +56,6 @@ const ministryRepository = new DrizzleMinistryRepository({
 const authorityManager = new DbAuthorityManager({
   actorRepository: new DrizzleAuthorityActorResolver({ db: testDb }),
   scopeRepository: new DrizzleSchedulingScopeResolver({ db: testDb }),
-  eventRepository: new DrizzleEventRepository({ db: testDb }),
-  eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({ db: testDb }),
   ministryRepository: ministryRepository,
 });
 const unitOfWork = new DrizzleUnitOfWork({ db: testDb });
@@ -97,8 +93,6 @@ function createOneConnectionManager() {
     authorityManager: new DbAuthorityManager({
       actorRepository: new DrizzleAuthorityActorResolver({ db }),
       scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
-      eventRepository: new DrizzleEventRepository({ db }),
-      eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({ db }),
       ministryRepository: ministries,
     }),
     unitOfWork: new DrizzleUnitOfWork({ db }),

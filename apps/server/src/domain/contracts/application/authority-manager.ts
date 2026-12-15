@@ -8,18 +8,8 @@ import type {
   MinistryMembershipOperation,
   MinistryMembershipResource,
 } from '../../authority/types';
-import type {
-  ChurchId,
-  EventId,
-  EventTimeBlockId,
-  MinistryId,
-  MinistryParticipationId,
-  ShiftId,
-  UserId,
-} from '../../branded-ids';
+import type { ChurchId, MinistryId, UserId } from '../../branded-ids';
 import type { AuthorityActorRepository } from '@/domain/contracts/infrastructure/authority-actor.repository';
-import type { EventRepository } from '@/domain/contracts/infrastructure/event.repository';
-import type { EventTimeBlockRepository } from '@/domain/contracts/infrastructure/event-time-block.repository';
 import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
 import type { SchedulingScopeRepository } from '@/domain/contracts/infrastructure/scheduling-scope.repository';
 import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
@@ -95,22 +85,6 @@ export interface CanManageMinistryMembershipsInput extends AuthorityCaller {
   targets: MinistryMembershipHintTarget[];
 }
 
-export interface CanManageParticipationInput extends AuthorityCaller {
-  participationId: MinistryParticipationId;
-}
-
-export interface CanManageShiftInput extends AuthorityCaller {
-  shiftId: ShiftId;
-}
-
-export interface CanManageEventInput extends AuthorityCaller {
-  eventId: EventId;
-}
-
-export interface CanManageEventTimeBlockInput extends AuthorityCaller {
-  eventTimeBlockId: EventTimeBlockId;
-}
-
 export interface ListSchedulingChurchIdsInput {
   userId: UserId;
   churchIds: ChurchId[];
@@ -132,10 +106,8 @@ export interface CallerCapabilitiesProjection {
 }
 
 /**
- * Resolves the calling `AuthorityActor` and the Ministry owning a bare
- * resource id (Participation, Shift, Event, EventTimeBlock), then asks
- * `AuthorityService` for a `manage` decision. Supersedes `SchedulingRbacManager`
- * for callers migrated onto AuthorityService.
+ * Resolves the calling `AuthorityActor`, then asks `AuthorityService` for a
+ * decision.
  */
 export interface IAuthorityManager {
   decideAuthority(input: DecideAuthorityInput): Promise<AuthorityDecision>;
@@ -145,10 +117,6 @@ export interface IAuthorityManager {
   decideManageMinistry(
     input: CanManageMinistryInput,
   ): Promise<AuthorityDecision>;
-  decideManageParticipation(
-    input: CanManageParticipationInput,
-  ): Promise<AuthorityDecision>;
-  decideManageShift(input: CanManageShiftInput): Promise<AuthorityDecision>;
   canManageChurch(input: CanManageChurchInput): Promise<boolean>;
   canManageMinistry(input: CanManageMinistryInput): Promise<boolean>;
   /** Whether the caller may resend or revoke each offer, in input order; one actor read. */
@@ -161,12 +129,6 @@ export interface IAuthorityManager {
   canManageMinistryMemberships(
     input: CanManageMinistryMembershipsInput,
   ): Promise<MinistryMembershipHints[]>;
-  canManageParticipation(input: CanManageParticipationInput): Promise<boolean>;
-  canManageShift(input: CanManageShiftInput): Promise<boolean>;
-  canManageEvent(input: CanManageEventInput): Promise<boolean>;
-  canManageEventTimeBlock(
-    input: CanManageEventTimeBlockInput,
-  ): Promise<boolean>;
   resolveCallerCapabilities(
     input: ResolveCallerCapabilitiesInput,
   ): Promise<CallerCapabilitiesProjection>;
@@ -191,7 +153,5 @@ export interface ResolveActorInput extends AuthorityCaller {
 export interface DbAuthorityManagerDependencies {
   actorRepository: AuthorityActorRepository;
   scopeRepository: SchedulingScopeRepository;
-  eventRepository: EventRepository;
-  eventTimeBlockRepository: EventTimeBlockRepository;
   ministryRepository: MinistryRepository;
 }

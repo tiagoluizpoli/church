@@ -2,7 +2,6 @@ import { event, eventTimeBlock, ministryParticipation } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { nowAsDate } from '@lunalabs/time';
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import type { MinistryId } from '../../domain/branded-ids';
 import type {
   CreateEventRepositoryInput,
   EventRepository,
@@ -28,26 +27,6 @@ export class DrizzleEventRepository implements EventRepository {
   }
 
   private readonly db: AnyDrizzleDb;
-
-  async getMinistryId({
-    churchId,
-    eventId,
-    tx,
-  }: GetEventInput): Promise<MinistryId> {
-    const [row] = await getClient({ db: this.db, tx })
-      .select({ ministryId: ministryParticipation.ministryId })
-      .from(ministryParticipation)
-      .where(
-        and(
-          eq(ministryParticipation.eventId, eventId),
-          withChurchIsolation({ table: ministryParticipation, churchId }),
-        ),
-      )
-      .limit(1);
-    if (!row)
-      throw new NotFoundError(`Event participation not found: ${eventId}`);
-    return row.ministryId as MinistryId;
-  }
 
   async getById({ churchId, eventId, tx }: GetEventInput): Promise<Event> {
     if (!isValidUuid(eventId)) {

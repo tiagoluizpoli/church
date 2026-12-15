@@ -78,6 +78,7 @@ beforeAll(async () => {
     assignmentManager: {} as never,
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: authorityGuard as never,
+    schedulingAuthority: authorityGuard as never,
     config: { parked: {} } as never,
   });
   await app.register(

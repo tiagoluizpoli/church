@@ -34,6 +34,7 @@ import {
   team,
   templateTimeBlock,
   user,
+  usuallyServes,
   usualSetup,
   volunteer,
 } from '@church/db';
@@ -978,29 +979,40 @@ describe('development seed recipe', () => {
         ministry: ministry.name,
         template: eventTemplate.name,
         startTime: templateTimeBlock.startTime,
-        serves: usualSetup.serves,
+        serves: usuallyServes.serves,
         shiftSplit: usualSetup.shiftSplit,
         headcounts: usualSetup.headcounts,
       })
-      .from(usualSetup)
-      .innerJoin(ministry, eq(ministry.id, usualSetup.ministryId))
+      .from(usuallyServes)
+      .leftJoin(
+        usualSetup,
+        and(
+          eq(usualSetup.ministryId, usuallyServes.ministryId),
+          eq(
+            usualSetup.sourceTemplateTimeBlockId,
+            usuallyServes.templateTimeBlockId,
+          ),
+        ),
+      )
+      .innerJoin(ministry, eq(ministry.id, usuallyServes.ministryId))
       .innerJoin(
         templateTimeBlock,
-        eq(templateTimeBlock.id, usualSetup.sourceTemplateTimeBlockId),
+        eq(templateTimeBlock.id, usuallyServes.templateTimeBlockId),
       )
       .innerJoin(
         eventTemplate,
         eq(eventTemplate.id, templateTimeBlock.templateId),
       )
-      .where(eq(usualSetup.churchId, seeded.church.id))
+      .where(eq(usuallyServes.churchId, seeded.church.id))
       .orderBy(ministry.name, eventTemplate.name, templateTimeBlock.order);
 
     const readable = profiles.map((profile) => ({
       ministry: profile.ministry,
       block: `${profile.template} ${profile.startTime.slice(0, 5)}`,
       serves: profile.serves,
-      shiftSplit: profile.shiftSplit,
-      headcounts: profile.headcounts.map((headcount) =>
+      // A block not served keeps no staffing row: it reads as one empty Shift.
+      shiftSplit: profile.shiftSplit ?? { kind: 'equal', count: 1 },
+      headcounts: (profile.headcounts ?? []).map((headcount) =>
         [
           headcount.peopleNeeded,
           names.get(headcount.roleId),
@@ -2354,7 +2366,7 @@ describe('development seed recipe', () => {
       problem: 'UsualSetup',
       break: async ({ tx }: SeedTransactionInput) => {
         await tx.execute(
-          sql`update ${usualSetup} set serves = true where serves = false`,
+          sql`update ${usuallyServes} set serves = true where serves = false`,
         );
       },
     },

@@ -185,7 +185,11 @@ export function shiftCountOf({ shiftSplit }: ShiftCountInput): number {
     : shiftSplit.spans.length;
 }
 
-const NOT_SERVED_SPLIT: UsualSetupEqualSplit = { kind: 'equal', count: 1 };
+/** The split a "no" reads and saves with; it holds no staffing. */
+export const NOT_SERVED_SPLIT: UsualSetupEqualSplit = {
+  kind: 'equal',
+  count: 1,
+};
 
 export interface ToSaveableUsualSetupEntryInput {
   entry: UsualSetupEntryInput;

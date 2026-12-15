@@ -56,6 +56,7 @@ import {
   createTransactionContextFake,
   createUnavailableShiftRepositoryFake,
   createUnitOfWorkFake,
+  createUsuallyServesRepositoryFake,
   createUsualSetupRepositoryFake,
   createVolunteerRepositoryFake,
 } from '@/tests/test-support/repository-contract-fakes';
@@ -82,6 +83,7 @@ function createRepositories() {
     volunteerRepository: createVolunteerRepositoryFake(),
     ministryRepository: createMinistryRepositoryFake(),
     usualSetupRepository: createUsualSetupRepositoryFake(),
+    usuallyServesRepository: createUsuallyServesRepositoryFake(),
     eventTemplateRepository: createEventTemplateRepositoryFake(),
     cycleRepository: createCycleRepositoryFake(),
     roleRepository: createRoleRepositoryFake(),

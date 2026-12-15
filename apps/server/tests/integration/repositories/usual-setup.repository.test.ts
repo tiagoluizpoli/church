@@ -1,7 +1,9 @@
 import { parseTimeOfDay } from '@lunalabs/time';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ChurchId, MinistryId } from '@/domain/branded-ids';
+import type { UpsertUsualSetupBlockInput } from '@/domain/contracts/infrastructure/usual-setup.repository';
 import { DrizzleUsualSetupRepository } from '@/infrastructure/repositories/drizzle-usual-setup.repository';
+import { DrizzleUsuallyServesRepository } from '@/infrastructure/repositories/drizzle-usually-serves.repository';
 import { buildEventTemplate } from '@/seeds/builders/planning';
 import {
   resetSchedulingPhase3Db,
@@ -31,6 +33,19 @@ async function seedTemplateTimeBlock(input: {
   const [block] = built.blocks;
   if (!block) throw new Error('block seed failed');
   return block;
+}
+
+/** A save as the manager runs it: Core's answer first, then the staffing. */
+async function saveBlock(input: UpsertUsualSetupBlockInput) {
+  await new DrizzleUsuallyServesRepository({ db: schedulingTestDb }).set({
+    churchId: input.churchId,
+    ministryId: input.ministryId,
+    templateTimeBlockId: input.entry.sourceTemplateTimeBlockId,
+    serves: input.entry.serves,
+  });
+  return new DrizzleUsualSetupRepository({ db: schedulingTestDb }).upsertBlock(
+    input,
+  );
 }
 
 describe('DrizzleUsualSetupRepository', () => {
@@ -79,7 +94,7 @@ describe('DrizzleUsualSetupRepository', () => {
       },
     ];
 
-    const created = await repo.upsertBlock({
+    const created = await saveBlock({
       churchId,
       ministryId,
       entry: {
@@ -120,7 +135,7 @@ describe('DrizzleUsualSetupRepository', () => {
       headcounts: [],
     };
 
-    const first = await repo.upsertBlock({
+    const first = await saveBlock({
       churchId,
       ministryId,
       entry: {
@@ -139,7 +154,7 @@ describe('DrizzleUsualSetupRepository', () => {
         headcounts: [],
       },
     });
-    await repo.upsertBlock({
+    await saveBlock({
       churchId,
       ministryId,
       entry: { sourceTemplateTimeBlockId: welcome.id as never, ...notServed },
@@ -149,7 +164,7 @@ describe('DrizzleUsualSetupRepository', () => {
       spans: [{ label: 'First half', startTime: '09:00', endTime: '09:30' }],
     });
 
-    const replaced = await repo.upsertBlock({
+    const replaced = await saveBlock({
       churchId,
       ministryId,
       entry: { sourceTemplateTimeBlockId: message.id as never, ...notServed },
@@ -177,7 +192,7 @@ describe('DrizzleUsualSetupRepository', () => {
       db: schedulingTestDb,
     });
 
-    await repo.upsertBlock({
+    await saveBlock({
       churchId: ChurchId.from(seed.churchAId),
       ministryId: MinistryId.from(seed.ministryAId),
       entry: {
@@ -187,7 +202,7 @@ describe('DrizzleUsualSetupRepository', () => {
         headcounts: [],
       },
     });
-    await repo.upsertBlock({
+    await saveBlock({
       churchId: ChurchId.from(seed.churchBId),
       ministryId: MinistryId.from(seed.ministryBId),
       entry: {

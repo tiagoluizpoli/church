@@ -40,6 +40,7 @@ import { DrizzleTransactionContext } from '@/infrastructure/repositories/drizzle
 import { DrizzleUnavailableShiftRepository } from '@/infrastructure/repositories/drizzle-unavailable-shift.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { DrizzleUsualSetupRepository } from '@/infrastructure/repositories/drizzle-usual-setup.repository';
+import { DrizzleUsuallyServesRepository } from '@/infrastructure/repositories/drizzle-usually-serves.repository';
 import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
 import { buildRole, buildSector } from '@/seeds/builders/ministry';
 import {
@@ -109,6 +110,9 @@ function createParticipationModules(): ParticipationModules {
       reviewAnswers: [],
     }),
     usualSetupRepository: new DrizzleUsualSetupRepository({
+      db: schedulingTestDb,
+    }),
+    usuallyServesRepository: new DrizzleUsuallyServesRepository({
       db: schedulingTestDb,
     }),
     cycleRepository: new DrizzleCycleRepository({ db: schedulingTestDb }),

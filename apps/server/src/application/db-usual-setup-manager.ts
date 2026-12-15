@@ -15,6 +15,7 @@ import type { MinistryRepository } from '../domain/contracts/infrastructure/mini
 import type { MinistrySchedulingSettingsRepository } from '../domain/contracts/infrastructure/ministry-scheduling-settings.repository';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import type { UsualSetupRepository } from '../domain/contracts/infrastructure/usual-setup.repository';
+import type { UsuallyServesRepository } from '../domain/contracts/infrastructure/usually-serves.repository';
 import {
   assertManualSplitFitsBlock,
   assertValidUsualSetupProps,
@@ -52,6 +53,7 @@ export class DbUsualSetupManager implements IUsualSetupManager {
   private readonly ministrySchedulingSettingsRepository: MinistrySchedulingSettingsRepository;
   private readonly unitOfWork: UnitOfWork;
   private readonly usualSetupRepository: UsualSetupRepository;
+  private readonly usuallyServesRepository: UsuallyServesRepository;
   private readonly participationReader: IParticipationReader;
 
   constructor({
@@ -60,6 +62,7 @@ export class DbUsualSetupManager implements IUsualSetupManager {
     ministrySchedulingSettingsRepository,
     unitOfWork,
     usualSetupRepository,
+    usuallyServesRepository,
     participationReader,
   }: DbUsualSetupManagerDependencies) {
     this.eventTemplateRepository = eventTemplateRepository;
@@ -68,6 +71,7 @@ export class DbUsualSetupManager implements IUsualSetupManager {
       ministrySchedulingSettingsRepository;
     this.unitOfWork = unitOfWork;
     this.usualSetupRepository = usualSetupRepository;
+    this.usuallyServesRepository = usuallyServesRepository;
     this.participationReader = participationReader;
   }
 
@@ -138,6 +142,14 @@ export class DbUsualSetupManager implements IUsualSetupManager {
         churchId,
         ministryId,
         headcounts: saveable.headcounts,
+        tx,
+      });
+      // Whether it serves is Core's; the staffing stays Scheduling's.
+      await this.usuallyServesRepository.set({
+        churchId,
+        ministryId,
+        templateTimeBlockId: saveable.sourceTemplateTimeBlockId,
+        serves: saveable.serves,
         tx,
       });
       const saved = await this.usualSetupRepository.upsertBlock({

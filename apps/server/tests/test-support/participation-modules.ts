@@ -36,6 +36,7 @@ import type { SwapRequestRepository } from '@/domain/contracts/infrastructure/sw
 import type { UnavailableShiftRepository } from '@/domain/contracts/infrastructure/unavailable-shift.repository';
 import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
 import type { UsualSetupRepository } from '@/domain/contracts/infrastructure/usual-setup.repository';
+import type { UsuallyServesRepository } from '@/domain/contracts/infrastructure/usually-serves.repository';
 import type { VolunteerRepository } from '@/domain/contracts/infrastructure/volunteer.repository';
 import { ShiftSplitter } from '@/domain/services/scheduling/shift-splitter';
 
@@ -58,6 +59,7 @@ export interface ParticipationModuleRepositories {
   /** Only the default-direction route reads it; suites without it leave it out. */
   ministrySchedulingSettingsRepository?: MinistrySchedulingSettingsRepository;
   usualSetupRepository: UsualSetupRepository;
+  usuallyServesRepository: UsuallyServesRepository;
   eventTemplateRepository: EventTemplateRepository;
   cycleRepository: CycleRepository;
   roleRepository: RoleRepository;
@@ -124,6 +126,7 @@ export function buildParticipationModules(
       repositories.ministrySchedulingSettingsRepository ?? ({} as never),
     unitOfWork: repositories.unitOfWork,
     usualSetupRepository: repositories.usualSetupRepository,
+    usuallyServesRepository: repositories.usuallyServesRepository,
     participationReader,
   });
   const scheduleBuilderReader = new DbScheduleBuilderReader({

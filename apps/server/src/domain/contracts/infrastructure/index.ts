@@ -49,6 +49,7 @@ export * from './transaction-context';
 export * from './unavailable-shift.repository';
 export * from './unit-of-work';
 export * from './usual-setup.repository';
+export * from './usually-serves.repository';
 export * from './verification-code-inspector';
 export * from './volunteer.repository';
 export * from './volunteer-transfer.repository';

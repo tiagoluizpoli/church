@@ -212,9 +212,6 @@
       "@church/db#cycle",
       "@church/db#event"
     ],
-    "apps/server/src/infrastructure/repositories/drizzle-event-template.repository.ts": [
-      "@church/db#usualSetup"
-    ],
     "apps/server/src/infrastructure/repositories/drizzle-event-time-block.repository.ts": [
       "@church/db#assignment",
       "@church/db#eventTimeBlock",

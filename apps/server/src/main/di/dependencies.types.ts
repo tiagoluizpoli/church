@@ -92,6 +92,7 @@ import type {
   Tracing,
   UnavailableShiftRepository,
   UnitOfWork,
+  UsuallyServesRepository,
   UsualSetupRepository,
   VerificationCodeInspector,
   VolunteerRepository,
@@ -130,6 +131,7 @@ export interface CompositionRootDependencies {
   outboxRepository: OutboxRepository;
   ministryParticipationRepository: MinistryParticipationRepository;
   usualSetupRepository: UsualSetupRepository;
+  usuallyServesRepository: UsuallyServesRepository;
   shiftRepository: ShiftRepository;
   roleRepository: RoleRepository;
   sectorRepository: SectorRepository;

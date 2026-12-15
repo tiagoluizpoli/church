@@ -49,6 +49,7 @@ import {
   todo,
   unavailableShift,
   user,
+  usuallyServes,
   usualSetup,
   verification,
   volunteer,
@@ -380,6 +381,12 @@ async function seedEveryTenantedTable(): Promise<void> {
     position: 0,
   });
 
+  await testDb.insert(usuallyServes).values({
+    churchId: IDS.church,
+    ministryId: IDS.ministry,
+    templateTimeBlockId: IDS.templateTimeBlock,
+    serves: true,
+  });
   await testDb.insert(usualSetup).values({
     churchId: IDS.church,
     ministryId: IDS.ministry,

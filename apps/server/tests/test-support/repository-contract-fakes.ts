@@ -21,6 +21,7 @@ import type { TransactionContext } from '@/domain/contracts/infrastructure/trans
 import type { UnavailableShiftRepository } from '@/domain/contracts/infrastructure/unavailable-shift.repository';
 import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
 import type { UsualSetupRepository } from '@/domain/contracts/infrastructure/usual-setup.repository';
+import type { UsuallyServesRepository } from '@/domain/contracts/infrastructure/usually-serves.repository';
 import type { VolunteerRepository } from '@/domain/contracts/infrastructure/volunteer.repository';
 
 // Typed repository-contract stubs for manager unit tests (#701). Every method
@@ -472,6 +473,12 @@ export function createUsualSetupRepositoryFake() {
     listByChurch: vi.fn<UsualSetupRepository['listByChurch']>(),
     upsertBlock: vi.fn<UsualSetupRepository['upsertBlock']>(),
   } satisfies UsualSetupRepository;
+}
+
+export function createUsuallyServesRepositoryFake() {
+  return {
+    set: vi.fn<UsuallyServesRepository['set']>(),
+  } satisfies UsuallyServesRepository;
 }
 
 export function createVolunteerRepositoryFake() {

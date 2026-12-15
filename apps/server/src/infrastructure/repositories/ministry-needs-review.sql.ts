@@ -70,9 +70,9 @@ export class SchedulingMinistryReview implements MinistryReviewAnswer {
         )
         .where(
           and(
+            // A staffing row exists only for a served block.
             eq(usualSetup.ministryId, ministry.id),
             eq(usualSetup.churchId, churchId),
-            eq(usualSetup.serves, true),
             sql`${usualSetup.shiftSplit} ->> 'kind' = 'manual'`,
             splitOverflowsBlock(),
           ),

@@ -4,7 +4,10 @@ import type {
   MinistryParticipationId,
   ShiftId,
 } from '../../branded-ids';
-import type { AuthorityCaller, IAuthorityManager } from './authority-manager';
+import type {
+  AuthorityCaller,
+  IAuthorityManager,
+} from '@/domain/contracts/application/authority-manager';
 import type { SchedulingMinistryRepository } from '@/domain/contracts/infrastructure/scheduling-ministry.repository';
 
 export interface DecideManageParticipationInput extends AuthorityCaller {

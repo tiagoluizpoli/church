@@ -17,8 +17,9 @@ export async function assertShiftScope({
   shiftId,
   ...access
 }: AssertShiftScopeInput): Promise<void> {
+  const caller = requestCaller(access);
   const decision = await schedulingAuthority.decideManageShift({
-    ...requestCaller(access),
+    ...caller,
     shiftId,
   });
   await assertAllowedDecision({ ...access, allowed: decision.allowed });
@@ -30,8 +31,9 @@ export async function assertParticipationScope({
   participationId,
   ...access
 }: AssertParticipationScopeInput): Promise<void> {
+  const caller = requestCaller(access);
   const decision = await schedulingAuthority.decideManageParticipation({
-    ...requestCaller(access),
+    ...caller,
     participationId,
   });
   await assertAllowedDecision({ ...access, allowed: decision.allowed });

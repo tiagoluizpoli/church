@@ -12,10 +12,8 @@ import { withActiveVolunteer } from '../repositories/helpers';
 import type { DrizzleSchedulingScopeResolverInput } from './drizzle-scheduling-scope-resolver.types';
 
 /**
- * Resolves a User's scheduling scope across Churches. Supersedes
- * `DrizzleSchedulingRbacResolver` for callers migrated onto AuthorityService
- * — the admin/leader decision it used to make (`isChurchAdmin`,
- * `isMinistryLeader`) now lives entirely in `AuthorityService`.
+ * Resolves a User's scheduling scope across Churches. The admin/leader
+ * decision (`isChurchAdmin`, `isMinistryLeader`) lives in `AuthorityService`.
  */
 export class DrizzleSchedulingScopeResolver
   implements SchedulingScopeRepository

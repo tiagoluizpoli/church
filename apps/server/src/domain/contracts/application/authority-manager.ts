@@ -107,8 +107,7 @@ export interface CallerCapabilitiesProjection {
 
 /**
  * Resolves the calling `AuthorityActor`, then asks `AuthorityService` for a
- * decision. Supersedes `SchedulingRbacManager` for callers migrated onto
- * AuthorityService.
+ * decision.
  */
 export interface IAuthorityManager {
   decideAuthority(input: DecideAuthorityInput): Promise<AuthorityDecision>;

@@ -30,7 +30,7 @@ export class DbSchedulingAuthority implements ISchedulingAuthority {
         churchId: caller.churchId,
         participationId,
       });
-    return this.decideManageMinistry({ ...caller, ministryId });
+    return this.decideManageOwningMinistry({ ...caller, ministryId });
   }
 
   async decideManageShift({
@@ -41,11 +41,11 @@ export class DbSchedulingAuthority implements ISchedulingAuthority {
       churchId: caller.churchId,
       shiftId,
     });
-    return this.decideManageMinistry({ ...caller, ministryId });
+    return this.decideManageOwningMinistry({ ...caller, ministryId });
   }
 
   /** No Ministry found is a missing target, which Core answers as not found. */
-  private decideManageMinistry({
+  private decideManageOwningMinistry({
     ministryId,
     ...caller
   }: DecideManageOwningMinistryInput): Promise<AuthorityDecision> {

@@ -109,22 +109,23 @@ describe('DrizzleMinistryParticipationRepository (extra coverage)', () => {
     const repo = new DrizzleMinistryParticipationRepository({
       db: schedulingTestDb,
     });
-    const scope = new DrizzleSchedulingMinistryRepository({
-      db: schedulingTestDb,
-    });
+    const schedulingMinistryRepository =
+      new DrizzleSchedulingMinistryRepository({
+        db: schedulingTestDb,
+      });
     const foreignId = MinistryParticipationId.from(foreign.participation.id);
 
     await expect(
       repo.getById({ churchId, participationId: foreignId }),
     ).rejects.toThrow(NotFoundError);
     await expect(
-      scope.resolveParticipationMinistry({
+      schedulingMinistryRepository.resolveParticipationMinistry({
         churchId,
         participationId: foreignId,
       }),
     ).resolves.toBeNull();
     await expect(
-      scope.resolveParticipationMinistry({
+      schedulingMinistryRepository.resolveParticipationMinistry({
         churchId,
         participationId: MinistryParticipationId.from(own.participation.id),
       }),

@@ -2,6 +2,12 @@ import type { ChurchId, MinistryId } from '../../branded-ids';
 import type { DefaultDirection, Ministry } from '../../entities/ministry';
 import type { TransactionContext } from './transaction-context';
 
+/** The Scheduling settings a save changes; a value left out keeps its saved one. */
+export interface MinistrySchedulingSettingsChanges {
+  defaultDirection?: DefaultDirection;
+  eventGroupCatchAllName?: string | null;
+}
+
 export interface ListMinistryDirectionsInput {
   churchId: ChurchId;
   tx?: TransactionContext;

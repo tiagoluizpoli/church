@@ -1,18 +1,14 @@
-import type { DefaultDirection } from '../../domain/entities/ministry';
+import type { ChurchId, MinistryId } from '../../domain/branded-ids';
+import type { MinistrySchedulingSettingsChanges } from '../../domain/contracts/infrastructure/ministry-scheduling-settings.repository';
 import type { AnyDrizzleDb } from './drizzle-db.types';
 
 export interface DrizzleMinistrySchedulingSettingsRepositoryInput {
   db: AnyDrizzleDb;
 }
 
-export interface MinistrySchedulingSettingsChanges {
-  defaultDirection?: DefaultDirection;
-  eventGroupCatchAllName?: string | null;
-}
-
 export interface SaveMinistrySchedulingSettingsInput {
   client: AnyDrizzleDb;
-  churchId: string;
-  ministryId: string;
+  churchId: ChurchId;
+  ministryId: MinistryId;
   changes: MinistrySchedulingSettingsChanges;
 }

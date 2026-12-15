@@ -87,9 +87,9 @@ import type {
   MoveScopeAssignment,
 } from '../../domain/services/planning/event-move.types';
 import { mapEvent } from '../mappers/event.mapper';
+import { mapEventTimeBlock } from '../mappers/event-time-block.mapper';
 import type { AnyDrizzleDb } from './drizzle-db.types';
 import type { DrizzlePlanningEventRepositoryInput } from './drizzle-planning-event.repository.types';
-import { withRequirements } from './event-time-block-requirements';
 import {
   assertPlaceAddresses,
   getClient,
@@ -264,7 +264,7 @@ export class DrizzlePlanningEventRepository implements PlanningEventRepository {
       );
 
     if (eventRows.length === 0) return [];
-    // One query for every block, one for every requirement (#1487 P12).
+    // One query for every block (#1487 P12).
     const eventTimeBlockRows = await db
       .select(getTableColumns(eventTimeBlock))
       .from(eventTimeBlock)
@@ -287,7 +287,7 @@ export class DrizzlePlanningEventRepository implements PlanningEventRepository {
         asc(eventTimeBlock.endTime),
         asc(eventTimeBlock.id),
       );
-    const blocks = await withRequirements({ db, rows: eventTimeBlockRows });
+    const blocks = eventTimeBlockRows.map((row) => mapEventTimeBlock({ row }));
     return eventRows.map((eventRow) => ({
       event: mapEvent(eventRow),
       eventTimeBlocks: blocks.filter((block) => block.eventId === eventRow.id),

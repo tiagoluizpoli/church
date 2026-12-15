@@ -118,6 +118,12 @@ export interface ListRequirementsByParticipationsInput
   participationIds: MinistryParticipationId[];
 }
 
+export interface ListRequirementsByEventTimeBlocksInput {
+  /** Blocks of one Church, as a Church-scoped read returned them. */
+  eventTimeBlockIds: EventTimeBlockId[];
+  tx?: TransactionContext;
+}
+
 export interface ListRequirementsByIdsInput {
   churchId: ChurchId;
   shiftRequirementIds: ShiftRequirementId[];
@@ -166,6 +172,10 @@ export interface ShiftRepository {
   /** One read, in `listRequirementsByParticipation`'s order. */
   listRequirementsByParticipations(
     input: ListRequirementsByParticipationsInput,
+  ): Promise<ShiftRequirement[]>;
+  /** Every Ministry's on the blocks, in one read: Sector name, Role name, then id. */
+  listRequirementsByEventTimeBlocks(
+    input: ListRequirementsByEventTimeBlocksInput,
   ): Promise<ShiftRequirement[]>;
   listRequirementsByIds(
     input: ListRequirementsByIdsInput,

@@ -48,7 +48,6 @@ export function runEventRepositoryContractTests(
       expect(result.eventTimeBlocks[0]?.id).toBe(
         '77777777-7777-7777-7777-777777777771',
       );
-      expect(result.eventTimeBlocks[0]?.requirements.length).toBe(1);
     });
 
     it('should create an event', async () => {

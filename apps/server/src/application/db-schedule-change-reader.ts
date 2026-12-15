@@ -265,6 +265,7 @@ export class DbScheduleChangeReader implements IScheduleChangeReader {
   // SQL twin: `listCycleCancellations` (drizzle-planning-event.repository.ts).
   compareScheduleAssignments({
     events,
+    blockRequirements,
     baseline,
     current,
     at,
@@ -275,14 +276,20 @@ export class DbScheduleChangeReader implements IScheduleChangeReader {
         .map(({ event }) => event.id),
     );
     // A cancelled block's Shifts are named by its requirements.
-    const cancelledShiftIds = new Set(
-      events
-        .flatMap(({ event, eventTimeBlocks }) =>
-          eventTimeBlocks.filter((eventTimeBlock) =>
+    const cancelledBlockIds = new Set(
+      events.flatMap(({ event, eventTimeBlocks }) =>
+        eventTimeBlocks
+          .filter((eventTimeBlock) =>
             isEventTimeBlockCancelled({ event, eventTimeBlock }),
-          ),
+          )
+          .map(({ id }) => id),
+      ),
+    );
+    const cancelledShiftIds = new Set(
+      blockRequirements
+        .filter(({ eventTimeBlockId }) =>
+          cancelledBlockIds.has(eventTimeBlockId),
         )
-        .flatMap(({ requirements }) => requirements)
         .flatMap(({ shiftId }) => (shiftId ? [shiftId] : [])),
     );
     return this.compareLiveScheduleAssignments({

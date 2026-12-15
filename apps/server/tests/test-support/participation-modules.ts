@@ -181,6 +181,7 @@ export function buildParticipationModules(
     ministryRepository: repositories.ministryRepository,
     notifications: repositories.notifications,
     participationRepository: repositories.participationRepository,
+    shiftRepository: repositories.shiftRepository,
     unitOfWork: repositories.unitOfWork,
     volunteerRepository: repositories.volunteerRepository,
     scheduleChangeReader,

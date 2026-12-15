@@ -8,7 +8,6 @@ import type {
 } from '../branded-ids';
 import { IllegalStateTransitionError } from '../errors/illegal-state-transition';
 import { InvalidDateRangeError } from '../errors/invalid-date-range';
-import type { ShiftRequirement } from './shift-requirement';
 
 export const EVENT_TIME_BLOCK_STATUS_OPTIONS = ['active', 'cancelled'] as const;
 export type EventTimeBlockStatus =
@@ -28,19 +27,15 @@ export interface EventTimeBlockProps {
   status: EventTimeBlockStatus;
   /** The block's own choice, only ever true on a cancelled block. */
   isHidden: boolean;
-  requirements: ShiftRequirement[];
 }
 
 export interface EventTimeBlockInput {
   props: Omit<
     LooseProps<EventTimeBlockProps>,
-    'status' | 'requirements' | 'isPublic' | 'isHidden'
+    'status' | 'isPublic' | 'isHidden'
   > &
     Partial<
-      Pick<
-        LooseProps<EventTimeBlockProps>,
-        'status' | 'requirements' | 'isPublic' | 'isHidden'
-      >
+      Pick<LooseProps<EventTimeBlockProps>, 'status' | 'isPublic' | 'isHidden'>
     >;
   id?: string;
   createdAt?: Date;
@@ -71,7 +66,6 @@ export class EventTimeBlock extends Entity<
         isPublic: props.isPublic ?? false,
         status: props.status ?? 'active',
         isHidden: props.isHidden ?? false,
-        requirements: props.requirements ?? [],
       } as unknown as EventTimeBlockProps,
       id: id as EventTimeBlockId,
       createdAt,
@@ -121,10 +115,6 @@ export class EventTimeBlock extends Entity<
 
   get isHidden(): boolean {
     return this._props.isHidden;
-  }
-
-  get requirements(): ShiftRequirement[] {
-    return this._props.requirements;
   }
 
   public cancel(): void {

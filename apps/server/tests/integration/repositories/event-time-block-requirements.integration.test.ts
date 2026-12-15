@@ -4,9 +4,11 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ChurchId, CycleId, EventId } from '@/domain/branded-ids';
 import type { EventTimeBlock } from '@/domain/entities/event-time-block';
+import type { ShiftRequirement } from '@/domain/entities/shift-requirement';
 import { DrizzleEventRepository } from '@/infrastructure/repositories/drizzle-event.repository';
 import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
 import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
+import { DrizzleShiftRepository } from '@/infrastructure/repositories/drizzle-shift.repository';
 import { buildRole, buildSector } from '@/seeds/builders/ministry';
 import {
   buildEventTimeBlock,
@@ -81,19 +83,38 @@ interface BlockView {
 
 interface ViewInput {
   blocks: EventTimeBlock[];
+  requirements: ShiftRequirement[];
 }
 
-function view({ blocks }: ViewInput): BlockView[] {
+function view({ blocks, requirements }: ViewInput): BlockView[] {
   return blocks.map((block) => ({
     label: block.label ?? undefined,
-    requirements: block.requirements.map((requirement) => ({
-      sector: requirement.sectorName,
-      needed: requirement.peopleNeeded,
-    })),
+    requirements: requirements
+      .filter(({ eventTimeBlockId }) => eventTimeBlockId === block.id)
+      .map((requirement) => ({
+        sector: requirement.sectorName,
+        needed: requirement.peopleNeeded,
+      })),
   }));
 }
 
-describe('EventTimeBlock requirements, read in one batch (#1487 P12)', () => {
+interface ReadRequirementsInput {
+  blocks: EventTimeBlock[];
+}
+
+/** Scheduling's read of the blocks' requirements: one statement. */
+async function readRequirements({ blocks }: ReadRequirementsInput) {
+  statements = 0;
+  const requirements = await new DrizzleShiftRepository({
+    db: countedDb,
+  }).listRequirementsByEventTimeBlocks({
+    eventTimeBlockIds: blocks.map(({ id }) => id),
+  });
+  expect(statements).toBe(1);
+  return requirements;
+}
+
+describe('EventTimeBlock requirements, read by Scheduling in one batch (#1487 P12)', () => {
   beforeEach(async () => {
     await resetSchedulingPhase3Db();
   });
@@ -200,11 +221,17 @@ describe('EventTimeBlock requirements, read in one batch (#1487 P12)', () => {
       churchId: ChurchId.from(churchId),
       cycleId: CycleId.from(cycle.id),
     });
-    expect(statements).toBe(3);
+    expect(statements).toBe(2);
+    const cycleRequirements = await readRequirements({
+      blocks: cycleEvents.flatMap(({ eventTimeBlocks }) => eventTimeBlocks),
+    });
     expect(
       cycleEvents.map((item) => ({
         title: item.event.title,
-        blocks: view({ blocks: item.eventTimeBlocks }),
+        blocks: view({
+          blocks: item.eventTimeBlocks,
+          requirements: cycleRequirements,
+        }),
       })),
     ).toEqual([
       { title: 'Morning Service', blocks: morningBlocks },
@@ -218,8 +245,11 @@ describe('EventTimeBlock requirements, read in one batch (#1487 P12)', () => {
       churchId: ChurchId.from(churchId),
       eventId: EventId.from(morning.event.id),
     });
-    expect(statements).toBe(3);
-    expect(view({ blocks: withBlocks.eventTimeBlocks })).toEqual(morningBlocks);
+    expect(statements).toBe(2);
+    const { eventTimeBlocks: blocks } = withBlocks;
+    expect(
+      view({ blocks, requirements: await readRequirements({ blocks }) }),
+    ).toEqual(morningBlocks);
 
     statements = 0;
     const byEvent = await new DrizzleEventTimeBlockRepository({
@@ -228,7 +258,12 @@ describe('EventTimeBlock requirements, read in one batch (#1487 P12)', () => {
       churchId: ChurchId.from(churchId),
       eventId: EventId.from(morning.event.id),
     });
-    expect(statements).toBe(2);
-    expect(view({ blocks: byEvent })).toEqual(morningBlocks);
+    expect(statements).toBe(1);
+    expect(
+      view({
+        blocks: byEvent,
+        requirements: await readRequirements({ blocks: byEvent }),
+      }),
+    ).toEqual(morningBlocks);
   });
 });

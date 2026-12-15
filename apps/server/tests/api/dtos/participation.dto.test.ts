@@ -171,6 +171,61 @@ describe('participationMapper', () => {
     });
   });
 
+  describe('blockRequirementToResponse', () => {
+    it('maps a requirement with sectorId and notes present', () => {
+      const requirement = new ShiftRequirement({
+        props: {
+          churchId: 'church-1',
+          eventTimeBlockId: 'event-time-block-1',
+          roleId: 'role-1',
+          sectorId: 'sector-1',
+          sectorName: 'Palco',
+          peopleNeeded: 3,
+          notes: 'bring a friend',
+        },
+        id: 'req-1',
+      });
+
+      const response =
+        participationMapper.blockRequirementToResponse(requirement);
+
+      expect(response).toEqual({
+        id: 'req-1',
+        eventTimeBlockId: 'event-time-block-1',
+        roleId: 'role-1',
+        sectorId: 'sector-1',
+        peopleNeeded: 3,
+        notes: 'bring a friend',
+      });
+    });
+
+    it('maps a requirement with sectorId and notes absent', () => {
+      const requirement = new ShiftRequirement({
+        props: {
+          churchId: 'church-1',
+          eventTimeBlockId: 'event-time-block-1',
+          roleId: 'role-1',
+          sectorId: 'sector-1',
+          sectorName: 'Palco',
+          peopleNeeded: 1,
+        },
+        id: 'req-2',
+      });
+
+      const response =
+        participationMapper.blockRequirementToResponse(requirement);
+
+      expect(response).toEqual({
+        id: 'req-2',
+        eventTimeBlockId: 'event-time-block-1',
+        roleId: 'role-1',
+        sectorId: 'sector-1',
+        peopleNeeded: 1,
+        notes: undefined,
+      });
+    });
+  });
+
   describe('cycleViewToResponse', () => {
     it('maps a full nested structure with populated event time blocks, shifts, and requirements', () => {
       const participation = buildParticipation();
@@ -193,6 +248,7 @@ describe('participationMapper', () => {
 
       const populatedEventTimeBlockView: ParticipationEventTimeBlockView = {
         eventTimeBlock,
+        blockRequirements: [requirement],
         included: true,
         cancelled: false,
         answerCoverage: { available: 3, needed: 4 },
@@ -218,6 +274,7 @@ describe('participationMapper', () => {
 
       const emptyEventTimeBlockView: ParticipationEventTimeBlockView = {
         eventTimeBlock: buildEventTimeBlock(),
+        blockRequirements: [],
         included: false,
         cancelled: false,
         answerCoverage: { available: 0, needed: null },
@@ -256,6 +313,17 @@ describe('participationMapper', () => {
       if (!populatedEventTimeBlock || !emptyEventTimeBlock) {
         throw new Error('expected mapped event time blocks');
       }
+      expect(populatedEventTimeBlock.eventTimeBlock.requirements).toEqual([
+        {
+          id: 'req-1',
+          eventTimeBlockId: 'event-time-block-1',
+          roleId: 'role-1',
+          sectorId: 'sector-1',
+          peopleNeeded: 1,
+          notes: undefined,
+        },
+      ]);
+      expect(emptyEventTimeBlock.eventTimeBlock.requirements).toEqual([]);
       expect(populatedEventTimeBlock.included).toBe(true);
       expect(mappedEventView.generatedFromTemplate).toBe(true);
       expect(populatedEventTimeBlock.shiftsChangedAfterAsk).toBe(true);

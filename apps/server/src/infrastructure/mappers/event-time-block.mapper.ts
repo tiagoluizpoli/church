@@ -11,7 +11,6 @@ import type { MapEventTimeBlockInput } from './event-time-block.mapper.types';
 
 export function mapEventTimeBlock({
   row,
-  requirements = [],
 }: MapEventTimeBlockInput): EventTimeBlock {
   const props: EventTimeBlockProps = {
     churchId: row.churchId as ChurchId,
@@ -27,7 +26,6 @@ export function mapEventTimeBlock({
     placeAddressId: row.placeAddressId ?? undefined,
     status: row.status,
     isHidden: row.isHidden,
-    requirements,
   };
 
   return new EventTimeBlock({

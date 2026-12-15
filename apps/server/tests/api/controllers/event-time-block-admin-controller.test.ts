@@ -115,7 +115,6 @@ describe('Church admin planning routes', () => {
       isPublic: false,
       label: 'Worship',
       status: 'active',
-      requirements: [],
     });
 
     const success = await app.inject({
@@ -159,7 +158,6 @@ describe('Church admin planning routes', () => {
       isPublic: false,
       label: 'Worship',
       status: 'active',
-      requirements: [],
     });
 
     const updateOk = await app.inject({

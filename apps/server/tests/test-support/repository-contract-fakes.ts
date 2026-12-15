@@ -398,6 +398,9 @@ export function createShiftRepositoryFake() {
       vi.fn<ShiftRepository['listRequirementsByParticipation']>(),
     listRequirementsByParticipations:
       vi.fn<ShiftRepository['listRequirementsByParticipations']>(),
+    listRequirementsByEventTimeBlocks: vi
+      .fn<ShiftRepository['listRequirementsByEventTimeBlocks']>()
+      .mockResolvedValue([]),
     listRequirementsByIds: vi
       .fn<ShiftRepository['listRequirementsByIds']>()
       .mockResolvedValue([]),

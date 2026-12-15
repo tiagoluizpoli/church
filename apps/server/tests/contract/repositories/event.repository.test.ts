@@ -6,8 +6,6 @@ import type {
   EventId,
   EventTimeBlockId,
   MinistryId,
-  RoleId,
-  SectorId,
 } from '@/domain/branded-ids';
 import type {
   CreateEventRepositoryInput,
@@ -18,10 +16,6 @@ import type {
 } from '@/domain/contracts/infrastructure/event.repository';
 import { Event, type EventWithEventTimeBlocks } from '@/domain/entities/event';
 import { EventTimeBlock } from '@/domain/entities/event-time-block';
-import {
-  ShiftRequirement,
-  type ShiftRequirementId,
-} from '@/domain/entities/shift-requirement';
 import { runEventRepositoryContractTests } from '@/tests/domain/contracts/contract-tests/event.contract-spec';
 
 class MockEventRepository implements EventRepository {
@@ -56,19 +50,6 @@ class MockEventRepository implements EventRepository {
     this.events.set(e1.id, e1);
     this.events.set(e2.id, e2);
 
-    const req = new ShiftRequirement({
-      props: {
-        churchId: '11111111-1111-1111-1111-111111111111' as ChurchId,
-        eventTimeBlockId:
-          '77777777-7777-7777-7777-777777777771' as EventTimeBlockId,
-        roleId: '55555555-5555-5555-5555-555555555551' as RoleId,
-        sectorId: '55555555-5555-5555-5555-5555555555a1' as SectorId,
-        sectorName: 'Palco',
-        peopleNeeded: 1,
-      },
-      id: '88888888-8888-8888-8888-888888888881' as ShiftRequirementId,
-    });
-
     const eventTimeBlock = new EventTimeBlock({
       props: {
         churchId: '11111111-1111-1111-1111-111111111111' as ChurchId,
@@ -76,7 +57,6 @@ class MockEventRepository implements EventRepository {
         startTime: e1.start,
         endTime: e1.end,
         status: 'active',
-        requirements: [req],
       },
       id: '77777777-7777-7777-7777-777777777771' as EventTimeBlockId,
     });

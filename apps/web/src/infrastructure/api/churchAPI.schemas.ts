@@ -557,15 +557,6 @@ export const GetCycle200EventsItemEventTimeBlocksItemStatus = {
   cancelled: 'cancelled',
 } as const;
 
-export type GetCycle200EventsItemEventTimeBlocksItemRequirementsItem = {
-  id: string;
-  eventTimeBlockId: string;
-  roleId: string;
-  sectorId: string;
-  peopleNeeded: number;
-  notes?: string;
-};
-
 export type GetCycle200EventsItemEventTimeBlocksItem = {
   id: string;
   churchId: string;
@@ -581,7 +572,6 @@ export type GetCycle200EventsItemEventTimeBlocksItem = {
   /** @nullable */
   placeAddressId: string | null;
   status: GetCycle200EventsItemEventTimeBlocksItemStatus;
-  requirements: GetCycle200EventsItemEventTimeBlocksItemRequirementsItem[];
   isHidden: boolean;
 };
 
@@ -1856,15 +1846,6 @@ export const CreatePlanningEvent201EventTimeBlocksItemStatus = {
   cancelled: 'cancelled',
 } as const;
 
-export type CreatePlanningEvent201EventTimeBlocksItemRequirementsItem = {
-  id: string;
-  eventTimeBlockId: string;
-  roleId: string;
-  sectorId: string;
-  peopleNeeded: number;
-  notes?: string;
-};
-
 export type CreatePlanningEvent201EventTimeBlocksItem = {
   id: string;
   churchId: string;
@@ -1880,7 +1861,6 @@ export type CreatePlanningEvent201EventTimeBlocksItem = {
   /** @nullable */
   placeAddressId: string | null;
   status: CreatePlanningEvent201EventTimeBlocksItemStatus;
-  requirements: CreatePlanningEvent201EventTimeBlocksItemRequirementsItem[];
 };
 
 export type CreatePlanningEvent201 = {
@@ -2024,15 +2004,6 @@ export const UpdatePlanningEvent200EventTimeBlocksItemStatus = {
   cancelled: 'cancelled',
 } as const;
 
-export type UpdatePlanningEvent200EventTimeBlocksItemRequirementsItem = {
-  id: string;
-  eventTimeBlockId: string;
-  roleId: string;
-  sectorId: string;
-  peopleNeeded: number;
-  notes?: string;
-};
-
 export type UpdatePlanningEvent200EventTimeBlocksItem = {
   id: string;
   churchId: string;
@@ -2048,7 +2019,6 @@ export type UpdatePlanningEvent200EventTimeBlocksItem = {
   /** @nullable */
   placeAddressId: string | null;
   status: UpdatePlanningEvent200EventTimeBlocksItemStatus;
-  requirements: UpdatePlanningEvent200EventTimeBlocksItemRequirementsItem[];
 };
 
 export type UpdatePlanningEvent200 = {
@@ -2223,15 +2193,6 @@ export const UpdatePlanningEventDetails200EventTimeBlocksItemStatus = {
   cancelled: 'cancelled',
 } as const;
 
-export type UpdatePlanningEventDetails200EventTimeBlocksItemRequirementsItem = {
-  id: string;
-  eventTimeBlockId: string;
-  roleId: string;
-  sectorId: string;
-  peopleNeeded: number;
-  notes?: string;
-};
-
 export type UpdatePlanningEventDetails200EventTimeBlocksItem = {
   id: string;
   churchId: string;
@@ -2247,7 +2208,6 @@ export type UpdatePlanningEventDetails200EventTimeBlocksItem = {
   /** @nullable */
   placeAddressId: string | null;
   status: UpdatePlanningEventDetails200EventTimeBlocksItemStatus;
-  requirements: UpdatePlanningEventDetails200EventTimeBlocksItemRequirementsItem[];
 };
 
 export type UpdatePlanningEventDetails200 = {
@@ -2894,15 +2854,6 @@ export const MovePlanningEvent200EventTimeBlocksItemStatus = {
   cancelled: 'cancelled',
 } as const;
 
-export type MovePlanningEvent200EventTimeBlocksItemRequirementsItem = {
-  id: string;
-  eventTimeBlockId: string;
-  roleId: string;
-  sectorId: string;
-  peopleNeeded: number;
-  notes?: string;
-};
-
 export type MovePlanningEvent200EventTimeBlocksItem = {
   id: string;
   churchId: string;
@@ -2918,7 +2869,6 @@ export type MovePlanningEvent200EventTimeBlocksItem = {
   /** @nullable */
   placeAddressId: string | null;
   status: MovePlanningEvent200EventTimeBlocksItemStatus;
-  requirements: MovePlanningEvent200EventTimeBlocksItemRequirementsItem[];
 };
 
 export type MovePlanningEvent200WithdrawnItemVolunteer = {
@@ -3254,15 +3204,6 @@ export const EditPlanningEvent200EventTimeBlocksItemStatus = {
   cancelled: 'cancelled',
 } as const;
 
-export type EditPlanningEvent200EventTimeBlocksItemRequirementsItem = {
-  id: string;
-  eventTimeBlockId: string;
-  roleId: string;
-  sectorId: string;
-  peopleNeeded: number;
-  notes?: string;
-};
-
 export type EditPlanningEvent200EventTimeBlocksItem = {
   id: string;
   churchId: string;
@@ -3278,7 +3219,6 @@ export type EditPlanningEvent200EventTimeBlocksItem = {
   /** @nullable */
   placeAddressId: string | null;
   status: EditPlanningEvent200EventTimeBlocksItemStatus;
-  requirements: EditPlanningEvent200EventTimeBlocksItemRequirementsItem[];
 };
 
 export type EditPlanningEvent200WithdrawnItemVolunteer = {
@@ -3399,15 +3339,6 @@ export const CreatePlanningEventTimeBlock201Status = {
   cancelled: 'cancelled',
 } as const;
 
-export type CreatePlanningEventTimeBlock201RequirementsItem = {
-  id: string;
-  eventTimeBlockId: string;
-  roleId: string;
-  sectorId: string;
-  peopleNeeded: number;
-  notes?: string;
-};
-
 export type CreatePlanningEventTimeBlock201 = {
   id: string;
   churchId: string;
@@ -3423,7 +3354,6 @@ export type CreatePlanningEventTimeBlock201 = {
   /** @nullable */
   placeAddressId: string | null;
   status: CreatePlanningEventTimeBlock201Status;
-  requirements: CreatePlanningEventTimeBlock201RequirementsItem[];
 };
 
 export type CreatePlanningEventTimeBlock401 = {
@@ -3690,15 +3620,6 @@ export const MovePlanningEventTimeBlock200EventTimeBlocksItemStatus = {
   cancelled: 'cancelled',
 } as const;
 
-export type MovePlanningEventTimeBlock200EventTimeBlocksItemRequirementsItem = {
-  id: string;
-  eventTimeBlockId: string;
-  roleId: string;
-  sectorId: string;
-  peopleNeeded: number;
-  notes?: string;
-};
-
 export type MovePlanningEventTimeBlock200EventTimeBlocksItem = {
   id: string;
   churchId: string;
@@ -3714,7 +3635,6 @@ export type MovePlanningEventTimeBlock200EventTimeBlocksItem = {
   /** @nullable */
   placeAddressId: string | null;
   status: MovePlanningEventTimeBlock200EventTimeBlocksItemStatus;
-  requirements: MovePlanningEventTimeBlock200EventTimeBlocksItemRequirementsItem[];
 };
 
 export type MovePlanningEventTimeBlock200WithdrawnItemVolunteer = {
@@ -4074,15 +3994,6 @@ export const UpdatePlanningEventTimeBlock200Status = {
   cancelled: 'cancelled',
 } as const;
 
-export type UpdatePlanningEventTimeBlock200RequirementsItem = {
-  id: string;
-  eventTimeBlockId: string;
-  roleId: string;
-  sectorId: string;
-  peopleNeeded: number;
-  notes?: string;
-};
-
 export type UpdatePlanningEventTimeBlock200 = {
   id: string;
   churchId: string;
@@ -4098,7 +4009,6 @@ export type UpdatePlanningEventTimeBlock200 = {
   /** @nullable */
   placeAddressId: string | null;
   status: UpdatePlanningEventTimeBlock200Status;
-  requirements: UpdatePlanningEventTimeBlock200RequirementsItem[];
 };
 
 export type UpdatePlanningEventTimeBlock401 = {

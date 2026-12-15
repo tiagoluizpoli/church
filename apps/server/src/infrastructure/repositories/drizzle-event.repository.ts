@@ -15,9 +15,9 @@ import type {
   EventWithEventTimeBlocks,
 } from '../../domain/entities/event';
 import { mapEvent } from '../mappers/event.mapper';
+import { mapEventTimeBlock } from '../mappers/event-time-block.mapper';
 import type { AnyDrizzleDb } from './drizzle-db.types';
 import type { DrizzleEventRepositoryInput } from './drizzle-event.repository.types';
-import { withRequirements } from './event-time-block-requirements';
 import { getClient, isValidUuid, withChurchIsolation } from './helpers';
 
 export class DrizzleEventRepository implements EventRepository {
@@ -85,10 +85,9 @@ export class DrizzleEventRepository implements EventRepository {
         ),
       )
       .orderBy(asc(eventTimeBlock.startTime), asc(eventTimeBlock.id));
-    const eventTimeBlocks = await withRequirements({
-      db,
-      rows: eventTimeBlockRows,
-    });
+    const eventTimeBlocks = eventTimeBlockRows.map((row) =>
+      mapEventTimeBlock({ row }),
+    );
     return events.map((ev) => ({
       event: ev,
       eventTimeBlocks: eventTimeBlocks.filter(
@@ -116,10 +115,9 @@ export class DrizzleEventRepository implements EventRepository {
       )
       .orderBy(asc(eventTimeBlock.startTime), asc(eventTimeBlock.id));
 
-    const eventTimeBlocks = await withRequirements({
-      db,
-      rows: eventTimeBlockRows,
-    });
+    const eventTimeBlocks = eventTimeBlockRows.map((row) =>
+      mapEventTimeBlock({ row }),
+    );
 
     return { event: ev, eventTimeBlocks };
   }

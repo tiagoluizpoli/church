@@ -72,7 +72,7 @@ export function defineRowGroup<Targets>(
   return group;
 }
 
-function routeUrl(route: string, params: Record<string, string> = {}) {
+export function routeUrl(route: string, params: Record<string, string> = {}) {
   return route.replace(/\{([^}]+)\}/g, (_, name: string) => {
     const value = params[name];
     if (value === undefined) throw new Error(`${route} needs {${name}}.`);

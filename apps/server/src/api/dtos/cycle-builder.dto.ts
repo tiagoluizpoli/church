@@ -5,14 +5,11 @@ import { assignMapper, eligibleVolunteerResponseSchema } from './assign.dto';
 import { assignmentMapper, assignmentResponseSchema } from './assignment.dto';
 import { eventMapper, eventResponseSchema } from './event.dto';
 import {
-  eventTimeBlockMapper,
-  eventTimeBlockResponseSchema,
-} from './event-time-block.dto';
-import {
   participationMapper,
   participationResponseSchema,
   shiftRequirementResponseSchema,
   shiftResponseSchema,
+  staffedEventTimeBlockResponseSchema,
 } from './participation.dto';
 
 // Cycle builder read (R1) — composes existing atomic schemas; no new leaf shapes.
@@ -57,7 +54,7 @@ export type CycleBuilderShiftViewResponse = z.infer<
 >;
 
 export const cycleBuilderEventTimeBlockViewSchema = z.object({
-  eventTimeBlock: eventTimeBlockResponseSchema,
+  eventTimeBlock: staffedEventTimeBlockResponseSchema,
   included: z.boolean(),
   /** The block or its Event was cancelled. */
   cancelled: z.boolean(),
@@ -160,9 +157,10 @@ export const cycleBuilderMapper = {
         event: eventMapper.toResponse(eventView.event),
         eventTimeBlocks: eventView.eventTimeBlocks.map(
           (eventTimeBlockView) => ({
-            eventTimeBlock: eventTimeBlockMapper.toResponse(
-              eventTimeBlockView.eventTimeBlock,
-            ),
+            eventTimeBlock:
+              participationMapper.staffedEventTimeBlockToResponse(
+                eventTimeBlockView,
+              ),
             included: eventTimeBlockView.included,
             cancelled: eventTimeBlockView.cancelled,
             shifts: eventTimeBlockView.shifts.map((shiftView) => ({

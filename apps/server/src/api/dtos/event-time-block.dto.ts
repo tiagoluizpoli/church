@@ -1,7 +1,6 @@
 import { instantSchema } from '@lunalabs/time';
 import { z } from 'zod';
 import type { EventTimeBlock } from '../../domain/entities/event-time-block';
-import type { ShiftRequirement } from '../../domain/entities/shift-requirement';
 import { cycleIdSchema, eventIdSchema, eventTimeBlockIdSchema } from './id.dto';
 
 /** Path params of a route on one EventTimeBlock of a planning Event. */
@@ -23,18 +22,6 @@ export const updateEventTimeBlockBodySchema = z.object({
   label: z.string().optional(),
 });
 
-export const shiftRequirementResponseSchema = z.object({
-  id: z.string(),
-  eventTimeBlockId: z.string(),
-  roleId: z.string(),
-  sectorId: z.string(),
-  peopleNeeded: z.number(),
-  notes: z.string().optional(),
-});
-export type ShiftRequirementResponse = z.infer<
-  typeof shiftRequirementResponseSchema
->;
-
 export const eventTimeBlockResponseSchema = z.object({
   id: z.string(),
   churchId: z.string(),
@@ -47,22 +34,10 @@ export const eventTimeBlockResponseSchema = z.object({
   place: z.string().nullable(),
   placeAddressId: z.string().nullable(),
   status: z.enum(['active', 'cancelled']),
-  requirements: z.array(shiftRequirementResponseSchema),
 });
 export type EventTimeBlockResponse = z.infer<
   typeof eventTimeBlockResponseSchema
 >;
-
-function requirementToResponse(r: ShiftRequirement): ShiftRequirementResponse {
-  return {
-    id: r.id as string,
-    eventTimeBlockId: r.eventTimeBlockId as string,
-    roleId: r.roleId as string,
-    sectorId: r.sectorId as string,
-    peopleNeeded: r.peopleNeeded,
-    notes: r.notes,
-  };
-}
 
 function eventTimeBlockToResponse(s: EventTimeBlock): EventTimeBlockResponse {
   return {
@@ -76,7 +51,6 @@ function eventTimeBlockToResponse(s: EventTimeBlock): EventTimeBlockResponse {
     place: s.place ?? null,
     placeAddressId: s.placeAddressId ?? null,
     status: s.status,
-    requirements: s.requirements.map(requirementToResponse),
   };
 }
 
@@ -85,5 +59,4 @@ export const eventTimeBlockMapper = {
   listToResponse(eventTimeBlocks: EventTimeBlock[]) {
     return { eventTimeBlocks: eventTimeBlocks.map(eventTimeBlockToResponse) };
   },
-  requirementToResponse,
 };

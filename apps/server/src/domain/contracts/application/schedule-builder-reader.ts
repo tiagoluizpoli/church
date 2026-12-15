@@ -11,7 +11,6 @@ import type {
 import type { Assignment } from '../../entities/assignment';
 import type { Cycle } from '../../entities/cycle';
 import type { Event, EventWithEventTimeBlocks } from '../../entities/event';
-import type { EventTimeBlock } from '../../entities/event-time-block';
 import type { MinistryAccessLevel } from '../../entities/ministry-membership';
 import type { MinistryParticipation } from '../../entities/ministry-participation';
 import type { Shift } from '../../entities/shift';
@@ -20,6 +19,7 @@ import type { UnavailableShift } from '../../entities/unavailable-shift';
 import type {
   CandidateFacts,
   IParticipationReader,
+  StaffedEventTimeBlock,
   VolunteerMembershipInfo,
 } from './participation-reader';
 import type { IScheduleChangeReader } from './schedule-change-reader';
@@ -57,8 +57,7 @@ export interface CycleBuilderRequirementView {
   requirement: ShiftRequirement;
 }
 
-export interface CycleBuilderEventTimeBlockView {
-  eventTimeBlock: EventTimeBlock;
+export interface CycleBuilderEventTimeBlockView extends StaffedEventTimeBlock {
   included: boolean;
   /** The block or its Event was cancelled: read-only, asks for nobody. */
   cancelled: boolean;
@@ -165,6 +164,7 @@ export interface ListQualifiedVolunteersForShiftInput {
 
 export interface BuildBuilderEventViewInput {
   eventGroup: EventWithEventTimeBlocks;
+  blockRequirements: ShiftRequirement[];
   participation: MinistryParticipation;
   includedEventTimeBlockIds: Set<string>;
   shifts: Shift[];

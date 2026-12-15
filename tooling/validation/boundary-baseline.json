@@ -102,9 +102,6 @@
     "apps/server/src/api/controllers/volunteer-transfer-controller.ts": [
       "apps/server/src/main/fastify/setup.types.ts"
     ],
-    "apps/server/src/api/dtos/event-time-block.dto.ts": [
-      "apps/server/src/domain/entities/shift-requirement.ts"
-    ],
     "apps/server/src/api/dtos/id.dto.ts": [
       "apps/server/src/domain/branded-ids/assignment-id.ts",
       "apps/server/src/domain/branded-ids/availability-check-id.ts",
@@ -144,9 +141,6 @@
       "apps/server/src/domain/branded-ids/assignment-id.ts",
       "apps/server/src/domain/branded-ids/shift-id.ts"
     ],
-    "apps/server/src/domain/entities/event-time-block.ts": [
-      "apps/server/src/domain/entities/shift-requirement.ts"
-    ],
     "apps/server/src/domain/entities/ministry-participation.ts": [
       "apps/server/src/domain/errors/below-full-publish.ts"
     ],
@@ -170,9 +164,6 @@
       "apps/server/src/domain/branded-ids/assignment-id.ts",
       "apps/server/src/domain/branded-ids/shift-id.ts"
     ],
-    "apps/server/src/infrastructure/mappers/event-time-block.mapper.types.ts": [
-      "apps/server/src/domain/entities/shift-requirement.ts"
-    ],
     "apps/server/src/infrastructure/mappers/ministry-participation.mapper.types.ts": [
       "@church/db#ministryParticipation",
       "@church/db#participationEventTimeBlockInclusion"
@@ -180,11 +171,7 @@
     "apps/server/src/infrastructure/repositories/drizzle-event-time-block.repository.ts": [
       "@church/db#assignment",
       "@church/db#ministryParticipation",
-      "@church/db#shift",
-      "apps/server/src/infrastructure/repositories/event-time-block-requirements.ts"
-    ],
-    "apps/server/src/infrastructure/repositories/drizzle-event.repository.ts": [
-      "apps/server/src/infrastructure/repositories/event-time-block-requirements.ts"
+      "@church/db#shift"
     ],
     "apps/server/src/infrastructure/repositories/drizzle-ministry-participation.repository.ts": [
       "@church/db#assignment",
@@ -215,8 +202,7 @@
       "@church/db#unavailableShift",
       "apps/server/src/domain/branded-ids/assignment-id.ts",
       "apps/server/src/domain/branded-ids/shift-id.ts",
-      "apps/server/src/domain/entities/assignment.ts",
-      "apps/server/src/infrastructure/repositories/event-time-block-requirements.ts"
+      "apps/server/src/domain/entities/assignment.ts"
     ],
     "apps/server/src/infrastructure/services/email-templates.ts": [
       "apps/server/src/infrastructure/services/email-shift-line.ts"

@@ -17,6 +17,7 @@ import type { CycleRepository } from '@/domain/contracts/infrastructure/cycle.re
 import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
 import type { MinistryParticipationRepository } from '@/domain/contracts/infrastructure/ministry-participation.repository';
 import type { PlanningEventRepository } from '@/domain/contracts/infrastructure/planning-event.repository';
+import type { ShiftRepository } from '@/domain/contracts/infrastructure/shift.repository';
 import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
 import type { VolunteerRepository } from '@/domain/contracts/infrastructure/volunteer.repository';
 
@@ -59,6 +60,7 @@ export interface DbSchedulePublisherDependencies {
   ministryRepository: MinistryRepository;
   notifications: IChurchNotifications;
   participationRepository: MinistryParticipationRepository;
+  shiftRepository: ShiftRepository;
   unitOfWork: UnitOfWork;
   volunteerRepository: VolunteerRepository;
   scheduleChangeReader: IScheduleChangeReader;

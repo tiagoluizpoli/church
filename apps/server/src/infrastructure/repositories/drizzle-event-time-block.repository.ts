@@ -18,11 +18,7 @@ import type {
 import type { EventTimeBlock } from '../../domain/entities/event-time-block';
 import { mapEventTimeBlock } from '../mappers/event-time-block.mapper';
 import type { AnyDrizzleDb } from './drizzle-db.types';
-import type {
-  DrizzleEventTimeBlockRepositoryInput,
-  FetchWithRequirementsInput,
-} from './drizzle-event-time-block.repository.types';
-import { withRequirements } from './event-time-block-requirements';
+import type { DrizzleEventTimeBlockRepositoryInput } from './drizzle-event-time-block.repository.types';
 import {
   assertPlaceAddresses,
   getClient,
@@ -38,15 +34,6 @@ export class DrizzleEventTimeBlockRepository
   }
 
   private readonly db: AnyDrizzleDb;
-
-  /** One block with its requirements, through the batched read. */
-  private async fetchWithRequirements({
-    db,
-    eventTimeBlockRow,
-  }: FetchWithRequirementsInput): Promise<EventTimeBlock> {
-    const [block] = await withRequirements({ db, rows: [eventTimeBlockRow] });
-    return block ?? mapEventTimeBlock({ row: eventTimeBlockRow });
-  }
 
   async getById({
     churchId,
@@ -69,7 +56,7 @@ export class DrizzleEventTimeBlockRepository
       );
     if (!row)
       throw new NotFoundError(`EventTimeBlock not found: ${eventTimeBlockId}`);
-    return this.fetchWithRequirements({ db, eventTimeBlockRow: row });
+    return mapEventTimeBlock({ row });
   }
 
   async listByEvent({
@@ -88,7 +75,7 @@ export class DrizzleEventTimeBlockRepository
         ),
       )
       .orderBy(asc(eventTimeBlock.startTime), asc(eventTimeBlock.id));
-    return withRequirements({ db, rows });
+    return rows.map((row) => mapEventTimeBlock({ row }));
   }
 
   async create({
@@ -130,7 +117,7 @@ export class DrizzleEventTimeBlockRepository
         })),
       );
     }
-    return mapEventTimeBlock({ row, requirements: [] });
+    return mapEventTimeBlock({ row });
   }
 
   async update({
@@ -169,7 +156,7 @@ export class DrizzleEventTimeBlockRepository
       .returning();
     if (!row)
       throw new NotFoundError(`EventTimeBlock not found: ${eventTimeBlockId}`);
-    return this.fetchWithRequirements({ db, eventTimeBlockRow: row });
+    return mapEventTimeBlock({ row });
   }
 
   async deleteById({
@@ -210,7 +197,7 @@ export class DrizzleEventTimeBlockRepository
       .from(eventTimeBlock)
       .where(and(...conditions))
       .orderBy(asc(eventTimeBlock.startTime), asc(eventTimeBlock.id));
-    return rows.map((r) => mapEventTimeBlock({ row: r, requirements: [] }));
+    return rows.map((row) => mapEventTimeBlock({ row }));
   }
 
   async deleteByEvent({

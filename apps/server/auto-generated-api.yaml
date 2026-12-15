@@ -1269,30 +1269,6 @@ paths:
                                 enum:
                                   - active
                                   - cancelled
-                              requirements:
-                                type: array
-                                items:
-                                  type: object
-                                  properties:
-                                    id:
-                                      type: string
-                                    eventTimeBlockId:
-                                      type: string
-                                    roleId:
-                                      type: string
-                                    sectorId:
-                                      type: string
-                                    peopleNeeded:
-                                      type: number
-                                    notes:
-                                      type: string
-                                  required:
-                                    - id
-                                    - eventTimeBlockId
-                                    - roleId
-                                    - sectorId
-                                    - peopleNeeded
-                                  additionalProperties: false
                               isHidden:
                                 type: boolean
                             required:
@@ -1305,7 +1281,6 @@ paths:
                               - place
                               - placeAddressId
                               - status
-                              - requirements
                               - isHidden
                             additionalProperties: false
                       required:
@@ -4857,30 +4832,6 @@ paths:
                           enum:
                             - active
                             - cancelled
-                        requirements:
-                          type: array
-                          items:
-                            type: object
-                            properties:
-                              id:
-                                type: string
-                              eventTimeBlockId:
-                                type: string
-                              roleId:
-                                type: string
-                              sectorId:
-                                type: string
-                              peopleNeeded:
-                                type: number
-                              notes:
-                                type: string
-                            required:
-                              - id
-                              - eventTimeBlockId
-                              - roleId
-                              - sectorId
-                              - peopleNeeded
-                            additionalProperties: false
                       required:
                         - id
                         - churchId
@@ -4891,7 +4842,6 @@ paths:
                         - place
                         - placeAddressId
                         - status
-                        - requirements
                       additionalProperties: false
                 required:
                   - event
@@ -5193,30 +5143,6 @@ paths:
                           enum:
                             - active
                             - cancelled
-                        requirements:
-                          type: array
-                          items:
-                            type: object
-                            properties:
-                              id:
-                                type: string
-                              eventTimeBlockId:
-                                type: string
-                              roleId:
-                                type: string
-                              sectorId:
-                                type: string
-                              peopleNeeded:
-                                type: number
-                              notes:
-                                type: string
-                            required:
-                              - id
-                              - eventTimeBlockId
-                              - roleId
-                              - sectorId
-                              - peopleNeeded
-                            additionalProperties: false
                       required:
                         - id
                         - churchId
@@ -5227,7 +5153,6 @@ paths:
                         - place
                         - placeAddressId
                         - status
-                        - requirements
                       additionalProperties: false
                 required:
                   - event
@@ -5643,30 +5568,6 @@ paths:
                           enum:
                             - active
                             - cancelled
-                        requirements:
-                          type: array
-                          items:
-                            type: object
-                            properties:
-                              id:
-                                type: string
-                              eventTimeBlockId:
-                                type: string
-                              roleId:
-                                type: string
-                              sectorId:
-                                type: string
-                              peopleNeeded:
-                                type: number
-                              notes:
-                                type: string
-                            required:
-                              - id
-                              - eventTimeBlockId
-                              - roleId
-                              - sectorId
-                              - peopleNeeded
-                            additionalProperties: false
                       required:
                         - id
                         - churchId
@@ -5677,7 +5578,6 @@ paths:
                         - place
                         - placeAddressId
                         - status
-                        - requirements
                       additionalProperties: false
                 required:
                   - event
@@ -7087,30 +6987,6 @@ paths:
                           enum:
                             - active
                             - cancelled
-                        requirements:
-                          type: array
-                          items:
-                            type: object
-                            properties:
-                              id:
-                                type: string
-                              eventTimeBlockId:
-                                type: string
-                              roleId:
-                                type: string
-                              sectorId:
-                                type: string
-                              peopleNeeded:
-                                type: number
-                              notes:
-                                type: string
-                            required:
-                              - id
-                              - eventTimeBlockId
-                              - roleId
-                              - sectorId
-                              - peopleNeeded
-                            additionalProperties: false
                       required:
                         - id
                         - churchId
@@ -7121,7 +6997,6 @@ paths:
                         - place
                         - placeAddressId
                         - status
-                        - requirements
                       additionalProperties: false
                   withdrawn:
                     type: array
@@ -7833,30 +7708,6 @@ paths:
                           enum:
                             - active
                             - cancelled
-                        requirements:
-                          type: array
-                          items:
-                            type: object
-                            properties:
-                              id:
-                                type: string
-                              eventTimeBlockId:
-                                type: string
-                              roleId:
-                                type: string
-                              sectorId:
-                                type: string
-                              peopleNeeded:
-                                type: number
-                              notes:
-                                type: string
-                            required:
-                              - id
-                              - eventTimeBlockId
-                              - roleId
-                              - sectorId
-                              - peopleNeeded
-                            additionalProperties: false
                       required:
                         - id
                         - churchId
@@ -7867,7 +7718,6 @@ paths:
                         - place
                         - placeAddressId
                         - status
-                        - requirements
                       additionalProperties: false
                   withdrawn:
                     type: array
@@ -8138,30 +7988,6 @@ paths:
                     enum:
                       - active
                       - cancelled
-                  requirements:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        id:
-                          type: string
-                        eventTimeBlockId:
-                          type: string
-                        roleId:
-                          type: string
-                        sectorId:
-                          type: string
-                        peopleNeeded:
-                          type: number
-                        notes:
-                          type: string
-                      required:
-                        - id
-                        - eventTimeBlockId
-                        - roleId
-                        - sectorId
-                        - peopleNeeded
-                      additionalProperties: false
                 required:
                   - id
                   - churchId
@@ -8172,7 +7998,6 @@ paths:
                   - place
                   - placeAddressId
                   - status
-                  - requirements
                 additionalProperties: false
         "401":
           description: Default Response
@@ -8775,30 +8600,6 @@ paths:
                           enum:
                             - active
                             - cancelled
-                        requirements:
-                          type: array
-                          items:
-                            type: object
-                            properties:
-                              id:
-                                type: string
-                              eventTimeBlockId:
-                                type: string
-                              roleId:
-                                type: string
-                              sectorId:
-                                type: string
-                              peopleNeeded:
-                                type: number
-                              notes:
-                                type: string
-                            required:
-                              - id
-                              - eventTimeBlockId
-                              - roleId
-                              - sectorId
-                              - peopleNeeded
-                            additionalProperties: false
                       required:
                         - id
                         - churchId
@@ -8809,7 +8610,6 @@ paths:
                         - place
                         - placeAddressId
                         - status
-                        - requirements
                       additionalProperties: false
                   withdrawn:
                     type: array
@@ -9598,30 +9398,6 @@ paths:
                     enum:
                       - active
                       - cancelled
-                  requirements:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        id:
-                          type: string
-                        eventTimeBlockId:
-                          type: string
-                        roleId:
-                          type: string
-                        sectorId:
-                          type: string
-                        peopleNeeded:
-                          type: number
-                        notes:
-                          type: string
-                      required:
-                        - id
-                        - eventTimeBlockId
-                        - roleId
-                        - sectorId
-                        - peopleNeeded
-                      additionalProperties: false
                 required:
                   - id
                   - churchId
@@ -9632,7 +9408,6 @@ paths:
                   - place
                   - placeAddressId
                   - status
-                  - requirements
                 additionalProperties: false
         "401":
           description: Default Response

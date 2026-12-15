@@ -682,7 +682,6 @@
     "apps/server/src/infrastructure/repositories/drizzle-scheduling-archive-blockers{,.types}.ts": "scheduling",
     "apps/server/src/infrastructure/repositories/drizzle-scheduling-ministry.repository{,.types}.ts": "scheduling",
     "apps/server/src/infrastructure/repositories/drizzle-usual-setup.repository{,.types}.ts": "scheduling",
-    "apps/server/src/infrastructure/repositories/event-time-block-requirements{,.types}.ts": "scheduling",
     "apps/server/src/infrastructure/repositories/ministry-needs-review.sql{,.types}.ts": "scheduling",
     "apps/server/src/infrastructure/repositories/shift-open-spot.ts": "scheduling",
     "apps/server/src/infrastructure/services/email-shift-line.ts": "scheduling",

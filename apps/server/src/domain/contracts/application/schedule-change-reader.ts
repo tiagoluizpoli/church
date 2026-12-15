@@ -10,6 +10,7 @@ import type {
 } from '../../branded-ids';
 import type { Event, EventWithEventTimeBlocks } from '../../entities/event';
 import type { MinistryParticipation } from '../../entities/ministry-participation';
+import type { ShiftRequirement } from '../../entities/shift-requirement';
 import type { ScheduleChange } from '../../schedule-changes';
 import type { ScheduleAssignmentSnapshot } from '../../schedule-last-told';
 import type { GetCycleBuilderDataInput } from './schedule-builder-reader';
@@ -35,6 +36,8 @@ export interface ScheduleVolunteerChanges {
 
 export interface CompareScheduleAssignmentsInput {
   events: EventWithEventTimeBlocks[];
+  /** Every Ministry's on the Events' blocks. */
+  blockRequirements: ShiftRequirement[];
   baseline: ScheduleLastToldRow[];
   current: Map<VolunteerId, ScheduleAssignmentSnapshot[]>;
   at: Instant;

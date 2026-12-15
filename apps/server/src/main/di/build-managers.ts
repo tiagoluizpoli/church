@@ -555,6 +555,7 @@ export function buildManagers({
       ministryRepository,
       notifications,
       participationRepository: ministryParticipationRepository,
+      shiftRepository,
       unitOfWork,
       volunteerRepository,
       scheduleChangeReader,

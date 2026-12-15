@@ -18,6 +18,7 @@ import type {
   DeleteShiftsByEventTimeBlockInput,
   GetRequirementForShiftInput,
   GetShiftInput,
+  ListRequirementsByEventTimeBlocksInput,
   ListRequirementsByIdsInput,
   ListRequirementsByParticipationInput,
   ListRequirementsByParticipationsInput,
@@ -329,6 +330,32 @@ export class DrizzleShiftRepository implements ShiftRepository {
           withChurchIsolation({ table: shiftRequirement, churchId }),
         ),
       );
+  }
+
+  async listRequirementsByEventTimeBlocks({
+    eventTimeBlockIds,
+    tx,
+  }: ListRequirementsByEventTimeBlocksInput): Promise<ShiftRequirement[]> {
+    if (eventTimeBlockIds.length === 0) return [];
+    const rows = await getClient({ db: this.db, tx })
+      .select({
+        requirement: shiftRequirement,
+        sectorName: sector.name,
+        eventTimeBlockId: shift.eventTimeBlockId,
+      })
+      .from(shiftRequirement)
+      .innerJoin(shift, eq(shift.id, shiftRequirement.shiftId))
+      .innerJoin(sector, eq(sector.id, shiftRequirement.sectorId))
+      .innerJoin(role, eq(role.id, shiftRequirement.roleId))
+      .where(inArray(shift.eventTimeBlockId, eventTimeBlockIds))
+      .orderBy(
+        asc(sql`lower(${sector.name})`),
+        asc(sql`lower(${role.name})`),
+        asc(shiftRequirement.id),
+      );
+    return rows.map(({ requirement, sectorName, eventTimeBlockId }) =>
+      mapShiftRequirement({ row: requirement, sectorName, eventTimeBlockId }),
+    );
   }
 
   async listRequirementsByIds(

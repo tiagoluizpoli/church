@@ -183,6 +183,7 @@ function placeOf({ shiftId, sectorId, roleId }: RequirementPlace): string {
 
 function buildEventView({
   eventGroup,
+  blockRequirements,
   participation,
   includedEventTimeBlockIds,
   shifts,
@@ -259,6 +260,9 @@ function buildEventView({
 
       return {
         eventTimeBlock,
+        blockRequirements: blockRequirements.filter(
+          ({ eventTimeBlockId }) => eventTimeBlockId === eventTimeBlock.id,
+        ),
         included: includedEventTimeBlockIds.has(eventTimeBlock.id as string),
         cancelled,
         answerCoverage: {
@@ -378,6 +382,13 @@ export class DbPrepareManager implements IPrepareManager {
         shownOnly: true,
         tx,
       });
+      const blockRequirements =
+        await this.shiftRepository.listRequirementsByEventTimeBlocks({
+          eventTimeBlockIds: eventGroups.flatMap(({ eventTimeBlocks }) =>
+            eventTimeBlocks.map(({ id }) => id),
+          ),
+          tx,
+        });
       const availabilityRequestedAt =
         await this.participationRepository.findAvailabilityRequestedAt({
           churchId: input.churchId,
@@ -408,6 +419,7 @@ export class DbPrepareManager implements IPrepareManager {
           const participation = participationByEvent.get(eventGroup.event.id);
           return participation ? [{ eventGroup, participation }] : [];
         }),
+        blockRequirements,
         availabilityRequestedAt,
         confirmedVolunteerIds,
         tx,
@@ -432,6 +444,7 @@ export class DbPrepareManager implements IPrepareManager {
   private async loadEventViews({
     churchId,
     entries,
+    blockRequirements,
     availabilityRequestedAt,
     confirmedVolunteerIds,
     tx,
@@ -448,6 +461,7 @@ export class DbPrepareManager implements IPrepareManager {
       return [
         buildEventView({
           eventGroup,
+          blockRequirements,
           participation,
           includedEventTimeBlockIds: new Set(
             inclusions.map((inclusion) => inclusion.eventTimeBlockId as string),
@@ -514,6 +528,12 @@ export class DbPrepareManager implements IPrepareManager {
         eventTimeBlockId,
         tx,
       });
+      // Read before the save: the answer's block carries them as they were.
+      const blockRequirements =
+        await this.shiftRepository.listRequirementsByEventTimeBlocks({
+          eventTimeBlockIds: [eventTimeBlock.id],
+          tx,
+        });
       const event = await this.eventRepository.getEvent({
         churchId,
         eventId: participation.eventId,
@@ -560,7 +580,7 @@ export class DbPrepareManager implements IPrepareManager {
         tx,
       });
 
-      return this.loadPreparationView({ ...target, event });
+      return this.loadPreparationView({ ...target, event, blockRequirements });
     });
   }
 
@@ -788,6 +808,7 @@ export class DbPrepareManager implements IPrepareManager {
     participation,
     eventTimeBlock,
     event,
+    blockRequirements,
     tx,
   }: LoadPreparationViewInput): Promise<ParticipationEventTimeBlockView> {
     const availabilityRequestedAt =
@@ -805,6 +826,7 @@ export class DbPrepareManager implements IPrepareManager {
           participation,
         },
       ],
+      blockRequirements,
       availabilityRequestedAt,
       confirmedVolunteerIds: await this.loadConfirmedVolunteerIds({
         churchId,

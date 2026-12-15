@@ -21,7 +21,10 @@ import type {
   IShiftSplitter,
   ShiftSplitStrategy,
 } from '../../services/scheduling/shift-splitter.types';
-import type { IParticipationReader } from './participation-reader';
+import type {
+  IParticipationReader,
+  StaffedEventTimeBlock,
+} from './participation-reader';
 import type { IUsualSetupStaffingSeeder } from './usual-setup-staffing-seeder';
 import type { AssignmentRepository } from '@/domain/contracts/infrastructure/assignment.repository';
 import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
@@ -80,8 +83,7 @@ export interface ParticipationShiftView {
   flagged: boolean;
 }
 
-export interface ParticipationEventTimeBlockView {
-  eventTimeBlock: EventTimeBlock;
+export interface ParticipationEventTimeBlockView extends StaffedEventTimeBlock {
   included: boolean;
   /** The block or its Event was cancelled: it asks for nobody. */
   cancelled: boolean;
@@ -189,6 +191,8 @@ export interface LoadEventViewsInput {
   churchId: ChurchId;
   /** Read together: five statements however many Events. */
   entries: EventParticipation[];
+  /** Every Ministry's on the entries' blocks. */
+  blockRequirements: ShiftRequirement[];
   availabilityRequestedAt: Date | null;
   /** Volunteers who confirmed their answers to this Cycle's Ask. */
   confirmedVolunteerIds: Set<string>;
@@ -204,6 +208,7 @@ export interface LoadConfirmedVolunteerIdsInput {
 
 export interface LoadPreparationViewInput extends PreparationTarget {
   event: Event;
+  blockRequirements: ShiftRequirement[];
 }
 
 export interface ResolveParticipationEventTimeBlockInput {
@@ -215,6 +220,7 @@ export interface ResolveParticipationEventTimeBlockInput {
 
 export interface BuildEventViewInput {
   eventGroup: EventWithEventTimeBlocks;
+  blockRequirements: ShiftRequirement[];
   participation: MinistryParticipation;
   includedEventTimeBlockIds: Set<string>;
   shifts: Shift[];

@@ -41,6 +41,7 @@ import {
   DbSwapRequestListManager,
   DbSwapRequestManager,
   DbUsualSetupManager,
+  DbVolunteerHomeManager,
   DbVolunteerManager,
   DbVolunteerTransferManager,
   InvitationVerificationCodeManager,
@@ -56,6 +57,7 @@ import { DbChurchIdentitySnapshotter } from '../../application/db-church-identit
 import { ScheduleBaseline } from '../../application/schedule-baseline';
 import { SchedulingMinistryMembershipChange } from '../../application/scheduling-ministry-membership-change';
 import { SchedulingNotificationFacts } from '../../application/scheduling-notification-facts';
+import { SchedulingVolunteerHomeAnswer } from '../../application/scheduling-volunteer-home-answer';
 import { SwapRequestCoverNotices } from '../../application/swap-request-cover-notices';
 import { UndoWindows } from '../../application/undo-windows';
 import { UsualSetupStaffingSeeder } from '../../application/usual-setup-staffing-seeder';
@@ -390,6 +392,28 @@ export function buildManagers({
       }),
       notifications,
     });
+  // Every Module that answers the Volunteer's Home; Scheduling only, today.
+  const homeAnswers = [
+    new SchedulingVolunteerHomeAnswer({
+      assignmentRepo: assignmentRepository,
+      swapRequestRepo: swapRequestRepository,
+      eventRepo: eventRepository,
+      shiftRepo: shiftRepository,
+      participationRepo: ministryParticipationRepository,
+      roleRepo: roleRepository,
+      churchRepo: churchRepository,
+      config,
+    }),
+  ];
+  const volunteerHomeManager =
+    overrides.volunteerHomeManager ??
+    new DbVolunteerHomeManager({
+      volunteerRepo: volunteerRepository,
+      ministryRepo: ministryRepository,
+      notificationRepo: notificationRepository,
+      notificationKinds,
+      homeAnswers,
+    });
   const volunteerManager =
     overrides.volunteerManager ??
     new DbVolunteerManager({
@@ -397,8 +421,6 @@ export function buildManagers({
       assignmentRepo: assignmentRepository,
       swapRequestRepo: swapRequestRepository,
       unavailableShiftRepo: unavailableShiftRepository,
-      notificationRepo: notificationRepository,
-      notificationKinds,
       cycleRepo: cycleRepository,
       eventRepo: eventRepository,
       shiftRepo: shiftRepository,
@@ -409,7 +431,6 @@ export function buildManagers({
       churchRepo: churchRepository,
       authorityManager,
       unitOfWork,
-      config,
     });
   const swapRequestListManager =
     overrides.swapRequestListManager ??
@@ -660,6 +681,7 @@ export function buildManagers({
     undoWindows,
     cycleManager,
     planningEventManager,
+    volunteerHomeManager,
     volunteerManager,
     swapRequestManager,
     swapRequestListManager,

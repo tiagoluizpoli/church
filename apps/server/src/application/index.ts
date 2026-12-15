@@ -36,6 +36,7 @@ export { DbSetupProgressManager } from './db-setup-progress-manager';
 export { DbSwapRequestListManager } from './db-swap-request-list-manager';
 export { DbSwapRequestManager } from './db-swap-request-manager';
 export { DbUsualSetupManager } from './db-usual-setup-manager';
+export { DbVolunteerHomeManager } from './db-volunteer-home-manager';
 export { DbVolunteerManager } from './db-volunteer-manager';
 export { DbVolunteerTransferManager } from './db-volunteer-transfer-manager';
 export { InvitationVerificationCodeManager } from './invitation-verification-code-manager';

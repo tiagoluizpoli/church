@@ -67,7 +67,7 @@ beforeAll(async () => {
     locale: testLocale,
     errorReporter: testErrorReporter,
   });
-  const { volunteerManager } = createSchedulingManagers();
+  const { volunteerHomeManager, volunteerManager } = createSchedulingManagers();
   const activeChurchResolver = new DbActiveChurchResolver({
     churchRepository: new DrizzleChurchRepository({ db }),
     unitOfWork: new DrizzleUnitOfWork({ db }),
@@ -82,7 +82,7 @@ beforeAll(async () => {
     }),
     new VolunteerController({
       sessionGateway: testSessionGateway(),
-      volunteerManager,
+      volunteerHomeManager,
       activeChurchResolver,
     }),
   ];

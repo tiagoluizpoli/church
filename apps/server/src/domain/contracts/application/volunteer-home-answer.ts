@@ -1,0 +1,32 @@
+import type { ChurchId, UserId, VolunteerId } from '../../branded-ids';
+import type {
+  DashboardMinistryOption,
+  VolunteerDashboard,
+} from './volunteer-home-manager';
+
+export interface VolunteerHomeAnswerInput {
+  userId: UserId;
+  volunteerId: VolunteerId;
+  churchId: ChurchId;
+  /** The Volunteer's Ministries, as Core lists them in `ministryOptions`. */
+  ministries: DashboardMinistryOption[];
+}
+
+/** The Home fields a Module answers; one it leaves out reads as empty. */
+export type VolunteerHomeAnswerPart = Partial<
+  Pick<
+    VolunteerDashboard,
+    | 'nextAssignment'
+    | 'upcomingAssignments'
+    | 'servingHistory'
+    | 'scheduledByMonth'
+  >
+>;
+
+/**
+ * The Home extension point (ADR-0022): Core's Home manager asks each Module
+ * for its part of the Volunteer dashboard. No on/off check yet (B1 adds it).
+ */
+export interface IVolunteerHomeAnswer {
+  answer(input: VolunteerHomeAnswerInput): Promise<VolunteerHomeAnswerPart>;
+}

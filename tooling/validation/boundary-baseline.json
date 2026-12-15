@@ -119,23 +119,11 @@
       "apps/server/src/domain/errors/upcoming-assignments.ts",
       "apps/server/src/domain/upcoming-membership-assignments.ts"
     ],
-    "apps/server/src/application/db-cycle-manager.ts": [
-      "apps/server/src/domain/contracts/application/usual-setup-staffing-seeder.ts",
-      "apps/server/src/domain/errors/draft-staffing-reconciliation-required.ts"
-    ],
     "apps/server/src/application/db-planning-event-manager.ts": [
       "apps/server/src/domain/contracts/application/assignment-lifecycle.ts"
     ],
-    "apps/server/src/domain/contracts/application/cycle-manager.ts": [
-      "apps/server/src/domain/contracts/application/usual-setup-staffing-seeder.ts"
-    ],
     "apps/server/src/domain/contracts/application/planning-event-manager.ts": [
       "apps/server/src/domain/contracts/application/assignment-lifecycle.ts"
-    ],
-    "apps/server/src/domain/contracts/infrastructure/ministry-participation.repository.ts": [
-      "apps/server/src/domain/entities/assignment.ts",
-      "apps/server/src/domain/schedule-last-told.ts",
-      "apps/server/src/domain/schedule-list-cursor.ts"
     ],
     "apps/server/src/domain/contracts/infrastructure/planning-event.repository.ts": [
       "apps/server/src/domain/branded-ids/assignment-id.ts",
@@ -164,25 +152,10 @@
       "apps/server/src/domain/branded-ids/assignment-id.ts",
       "apps/server/src/domain/branded-ids/shift-id.ts"
     ],
-    "apps/server/src/infrastructure/mappers/ministry-participation.mapper.types.ts": [
-      "@church/db#ministryParticipation"
-    ],
     "apps/server/src/infrastructure/repositories/drizzle-event-time-block.repository.ts": [
       "@church/db#assignment",
       "@church/db#ministryParticipation",
       "@church/db#shift"
-    ],
-    "apps/server/src/infrastructure/repositories/drizzle-ministry-participation.repository.ts": [
-      "@church/db#assignment",
-      "@church/db#availabilityCheck",
-      "@church/db#ministryParticipation",
-      "@church/db#scheduleLastTold",
-      "@church/db#shift",
-      "@church/db#shiftRequirement",
-      "@church/db#swapRequest",
-      "@church/db#unavailableShift",
-      "apps/server/src/domain/entities/assignment.ts",
-      "apps/server/src/domain/schedule-list-cursor.ts"
     ],
     "apps/server/src/infrastructure/repositories/drizzle-planning-event.repository.ts": [
       "@church/db#assignment",

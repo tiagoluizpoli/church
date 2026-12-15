@@ -1,5 +1,8 @@
-import type { QueryClient } from '@tanstack/react-query';
 import { INVITATIONS_QUERY_KEY } from '@/features/invitations/invitation-queries';
+import type {
+  ResetAfterSelfDemotionInput,
+  SelfDemotionReset,
+} from '@/features/people/authority-refresh.types';
 import {
   peopleDetailQueryKey,
   peopleQueryKey,
@@ -18,16 +21,6 @@ export const MEMBERSHIP_READERS = [
   ['ministry-schedule'],
   ['volunteer-dashboard'],
 ] as const;
-
-interface ResetAfterSelfDemotionInput {
-  queryClient: QueryClient;
-  churchId: string | undefined;
-  memberId: string;
-}
-
-interface SelfDemotionReset {
-  detailReadable: boolean;
-}
 
 /**
  * The caller's own reach shrank: drop every authority-dependent projection,

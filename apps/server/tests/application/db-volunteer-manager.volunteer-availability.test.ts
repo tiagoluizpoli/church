@@ -426,7 +426,6 @@ describe('volunteer dashboard', () => {
       f.ministryRepo.listByChurch.mockResolvedValue([
         new Ministry({ id: ministryId, props: { churchId, name: 'Music' } }),
       ]);
-      f.eventRepo.listByMinistry.mockResolvedValue([event]);
       f.eventRepo.getWithEventTimeBlocks.mockResolvedValue({
         event,
         eventTimeBlocks: [block],

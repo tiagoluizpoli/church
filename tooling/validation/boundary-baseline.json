@@ -27,9 +27,6 @@
     "apps/server/src/api/controllers/cycle-admin-controller.ts": [
       "apps/server/src/main/fastify/setup.types.ts"
     ],
-    "apps/server/src/api/controllers/event-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
     "apps/server/src/api/controllers/event-group-controller.ts": [
       "apps/server/src/main/fastify/setup.types.ts"
     ],
@@ -108,9 +105,6 @@
     "apps/server/src/api/dtos/event-time-block.dto.ts": [
       "apps/server/src/domain/entities/shift-requirement.ts"
     ],
-    "apps/server/src/api/dtos/event.dto.ts": [
-      "apps/server/src/domain/entities/assignment.ts"
-    ],
     "apps/server/src/api/dtos/id.dto.ts": [
       "apps/server/src/domain/branded-ids/assignment-id.ts",
       "apps/server/src/domain/branded-ids/availability-check-id.ts",
@@ -132,24 +126,11 @@
       "apps/server/src/domain/contracts/application/usual-setup-staffing-seeder.ts",
       "apps/server/src/domain/errors/draft-staffing-reconciliation-required.ts"
     ],
-    "apps/server/src/application/db-event-manager.ts": [
-      "apps/server/src/domain/contracts/infrastructure/assignment.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/shift.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/unavailable-shift.repository.ts"
-    ],
     "apps/server/src/application/db-planning-event-manager.ts": [
       "apps/server/src/domain/contracts/application/assignment-lifecycle.ts"
     ],
     "apps/server/src/domain/contracts/application/cycle-manager.ts": [
       "apps/server/src/domain/contracts/application/usual-setup-staffing-seeder.ts"
-    ],
-    "apps/server/src/domain/contracts/application/event-manager.ts": [
-      "apps/server/src/domain/contracts/infrastructure/assignment.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/shift.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/unavailable-shift.repository.ts",
-      "apps/server/src/domain/entities/assignment.ts",
-      "apps/server/src/domain/entities/shift-requirement.ts",
-      "apps/server/src/domain/entities/unavailable-shift.ts"
     ],
     "apps/server/src/domain/contracts/application/planning-event-manager.ts": [
       "apps/server/src/domain/contracts/application/assignment-lifecycle.ts"
@@ -228,7 +209,6 @@
     "apps/server/src/infrastructure/repositories/drizzle-event.repository.ts": [
       "@church/db#event",
       "@church/db#eventTimeBlock",
-      "@church/db#ministryParticipation",
       "apps/server/src/infrastructure/repositories/event-time-block-requirements.ts"
     ],
     "apps/server/src/infrastructure/repositories/drizzle-ministry-participation.repository.ts": [

@@ -3,7 +3,6 @@ import type {
   CycleId,
   EventId,
   EventTemplateId,
-  MinistryId,
 } from '../../branded-ids';
 import type {
   Event,
@@ -36,13 +35,6 @@ export interface UpdateEventInput {
 export interface GetEventInput {
   churchId: ChurchId;
   eventId: EventId;
-  tx?: TransactionContext;
-}
-
-export interface ListEventsByMinistryInput {
-  churchId: ChurchId;
-  ministryId: MinistryId;
-  status?: EventStatus;
   tx?: TransactionContext;
 }
 
@@ -83,7 +75,6 @@ export interface EventRepository {
   listWithEventTimeBlocks(
     input: ListEventsByIdsInput,
   ): Promise<EventWithEventTimeBlocks[]>;
-  listByMinistry(input: ListEventsByMinistryInput): Promise<Event[]>;
   create(input: CreateEventRepositoryInput): Promise<Event>;
   updateStatus(input: UpdateEventStatusRepositoryInput): Promise<void>;
   update(input: UpdateEventRepositoryInput): Promise<Event>;

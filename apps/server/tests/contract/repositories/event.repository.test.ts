@@ -1,5 +1,5 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
-import { compareInstants, fromDate, parseInstant } from '@lunalabs/time';
+import { fromDate, parseInstant } from '@lunalabs/time';
 import type {
   ChurchId,
   CycleId,
@@ -13,7 +13,6 @@ import type {
   CreateEventRepositoryInput,
   EventRepository,
   GetEventInput,
-  ListEventsByMinistryInput,
   UpdateEventRepositoryInput,
   UpdateEventStatusRepositoryInput,
 } from '@/domain/contracts/infrastructure/event.repository';
@@ -28,7 +27,6 @@ import { runEventRepositoryContractTests } from '@/tests/domain/contracts/contra
 class MockEventRepository implements EventRepository {
   private events = new Map<string, Event>();
   private eventTimeBlocks = new Map<string, EventTimeBlock[]>();
-  private ministries = new Map<string, MinistryId>();
   private idCounter = 1;
 
   constructor() {
@@ -57,14 +55,6 @@ class MockEventRepository implements EventRepository {
 
     this.events.set(e1.id, e1);
     this.events.set(e2.id, e2);
-    this.ministries.set(
-      e1.id,
-      '33333333-3333-3333-3333-333333333331' as MinistryId,
-    );
-    this.ministries.set(
-      e2.id,
-      '33333333-3333-3333-3333-333333333331' as MinistryId,
-    );
 
     const req = new ShiftRequirement({
       props: {
@@ -119,23 +109,6 @@ class MockEventRepository implements EventRepository {
     return { event, eventTimeBlocks };
   }
 
-  async listByMinistry({
-    churchId,
-    ministryId,
-    status,
-  }: ListEventsByMinistryInput): Promise<Event[]> {
-    let list = Array.from(this.events.values()).filter(
-      (e) =>
-        e.churchId === churchId && this.ministries.get(e.id) === ministryId,
-    );
-    if (status) {
-      list = list.filter((e) => e.status === status);
-    }
-    return list.sort((a, b) =>
-      compareInstants({ left: a.start, right: b.start }),
-    );
-  }
-
   async create({
     churchId,
     input,
@@ -156,10 +129,6 @@ class MockEventRepository implements EventRepository {
       id,
     });
     this.events.set(e.id, e);
-    this.ministries.set(
-      e.id,
-      '33333333-3333-3333-3333-333333333331' as MinistryId,
-    );
     return e;
   }
 

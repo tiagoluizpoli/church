@@ -144,15 +144,6 @@ export function runVolunteerRepositoryContractTests(
       expect(isQualifiedInOtherMinistry).toBe(false);
     });
 
-    it('should list volunteers by ministry', async () => {
-      const list = await repo.listByMinistry({
-        churchId: '11111111-1111-1111-1111-111111111111' as ChurchId,
-        ministryId: '33333333-3333-3333-3333-333333333331' as MinistryId,
-      });
-      expect(list.length).toBe(1);
-      expect(list[0]?.id).toBe('44444444-4444-4444-4444-444444444441');
-    });
-
     it('should list volunteers qualified for a role', async () => {
       const list = await repo.listQualifiedForRole({
         churchId: '11111111-1111-1111-1111-111111111111' as ChurchId,

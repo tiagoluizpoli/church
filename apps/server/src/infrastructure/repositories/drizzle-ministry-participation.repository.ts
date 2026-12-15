@@ -47,7 +47,6 @@ import type {
   CreateParticipationsInput,
   CycleStaffingRow,
   FindAvailabilityRequestedAtInput,
-  FindParticipationByMinistryEventInput,
   GetParticipationInput,
   HasCycleStaffingInput,
   ListCycleStaffingInput,
@@ -404,28 +403,6 @@ export class DrizzleMinistryParticipationRepository
       .for('no key update', { of: ministryParticipation });
 
     return rows.map((row) => mapMinistryParticipation(row.participation));
-  }
-
-  async findByMinistryEvent(
-    input: FindParticipationByMinistryEventInput,
-  ): Promise<MinistryParticipation | null> {
-    const db = getClient({ db: this.db, tx: input.tx });
-    const [row] = await db
-      .select()
-      .from(ministryParticipation)
-      .where(
-        and(
-          eq(ministryParticipation.ministryId, input.ministryId),
-          eq(ministryParticipation.eventId, input.eventId),
-          withChurchIsolation({
-            table: ministryParticipation,
-            churchId: input.churchId,
-          }),
-        ),
-      )
-      .limit(1);
-
-    return row ? mapMinistryParticipation(row) : null;
   }
 
   async listByMinistryEvents({

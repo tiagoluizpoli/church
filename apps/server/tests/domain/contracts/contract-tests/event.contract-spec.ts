@@ -1,11 +1,6 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type {
-  ChurchId,
-  CycleId,
-  EventId,
-  MinistryId,
-} from '@/domain/branded-ids';
+import type { ChurchId, CycleId, EventId } from '@/domain/branded-ids';
 import type { EventRepository } from '@/domain/contracts/infrastructure/event.repository';
 
 export function runEventRepositoryContractTests(
@@ -54,26 +49,6 @@ export function runEventRepositoryContractTests(
         '77777777-7777-7777-7777-777777777771',
       );
       expect(result.eventTimeBlocks[0]?.requirements.length).toBe(1);
-    });
-
-    it('should list events by ministry chronologically ascending', async () => {
-      const list = await repo.listByMinistry({
-        churchId: '11111111-1111-1111-1111-111111111111' as ChurchId,
-        ministryId: '33333333-3333-3333-3333-333333333331' as MinistryId,
-      });
-      expect(list.length).toBe(2);
-      expect(list[0]?.id).toBe('66666666-6666-6666-6666-666666666662'); // June 4
-      expect(list[1]?.id).toBe('66666666-6666-6666-6666-666666666661'); // June 5
-    });
-
-    it('should filter listed events by status', async () => {
-      const list = await repo.listByMinistry({
-        churchId: '11111111-1111-1111-1111-111111111111' as ChurchId,
-        ministryId: '33333333-3333-3333-3333-333333333331' as MinistryId,
-        status: 'scheduled',
-      });
-      expect(list.length).toBe(1);
-      expect(list[0]?.id).toBe('66666666-6666-6666-6666-666666666662');
     });
 
     it('should create an event', async () => {

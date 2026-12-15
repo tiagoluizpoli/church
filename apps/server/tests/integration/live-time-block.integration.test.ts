@@ -498,10 +498,10 @@ describe('Schedules list: stages, counts, gaps and needs attention', () => {
 
     const states = await Promise.all(
       [ministryId, kidsId].map(async (id) => {
-        const row = await participationRepo.findByMinistryEvent({
+        const [row] = await participationRepo.listByMinistryEvents({
           churchId,
           ministryId: id,
-          eventId,
+          eventIds: [eventId],
         });
         return row?.state;
       }),

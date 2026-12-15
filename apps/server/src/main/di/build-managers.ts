@@ -15,7 +15,6 @@ import {
   DbCycleManager,
   DbElapsedCycleResolver,
   DbEventGroupManager,
-  DbEventManager,
   DbEventTemplateManager,
   DbInvitationListManager,
   DbMinistryInvitationManager,
@@ -199,20 +198,6 @@ export function buildManagers({
       swapRequestCoverNotices,
       schedulePublishedNotices,
       unitOfWork,
-    });
-  const eventManager =
-    overrides.eventManager ??
-    new DbEventManager({
-      eventRepo: eventRepository,
-      eventTimeBlockRepo: eventTimeBlockRepository,
-      assignmentRepo: assignmentRepository,
-      unavailableShiftRepo: unavailableShiftRepository,
-      volunteerRepo: volunteerRepository,
-      roleRepo: roleRepository,
-      sectorRepo: sectorRepository,
-      ministryParticipationRepo: ministryParticipationRepository,
-      authorityManager,
-      shiftRepo: shiftRepository,
     });
   const eventTemplateManager =
     overrides.eventTemplateManager ??
@@ -675,7 +660,6 @@ export function buildManagers({
 
   return {
     assignmentManager,
-    eventManager,
     eventTemplateManager,
     ministryManager,
     ministryInvitationManager,

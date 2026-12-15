@@ -176,7 +176,6 @@ export function createEventRepositoryFake() {
     getWithEventTimeBlocks: vi.fn<EventRepository['getWithEventTimeBlocks']>(),
     listWithEventTimeBlocks:
       vi.fn<EventRepository['listWithEventTimeBlocks']>(),
-    listByMinistry: vi.fn<EventRepository['listByMinistry']>(),
     create: vi.fn<EventRepository['create']>(),
     updateStatus: vi.fn<EventRepository['updateStatus']>(),
     update: vi.fn<EventRepository['update']>(),
@@ -258,8 +257,6 @@ export function createMinistryParticipationRepositoryFake() {
     lockSchedule: vi.fn<MinistryParticipationRepository['lockSchedule']>(),
     lockMinistrySchedules:
       vi.fn<MinistryParticipationRepository['lockMinistrySchedules']>(),
-    findByMinistryEvent:
-      vi.fn<MinistryParticipationRepository['findByMinistryEvent']>(),
     create: vi.fn<MinistryParticipationRepository['create']>(),
     listByMinistryEvents:
       vi.fn<MinistryParticipationRepository['listByMinistryEvents']>(),
@@ -478,7 +475,6 @@ export function createVolunteerRepositoryFake() {
   return {
     getById: vi.fn<VolunteerRepository['getById']>(),
     findByUserId: vi.fn<VolunteerRepository['findByUserId']>(),
-    listByMinistry: vi.fn<VolunteerRepository['listByMinistry']>(),
     hasMembershipInMinistry:
       vi.fn<VolunteerRepository['hasMembershipInMinistry']>(),
     hasRoleQualification: vi.fn<VolunteerRepository['hasRoleQualification']>(),

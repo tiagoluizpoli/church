@@ -5,7 +5,6 @@ export { CallerCapabilitiesController } from './caller-capabilities-controller';
 export { ChurchInvitationRedemptionController } from './church-invitation-redemption-controller';
 export { ChurchSettingsController } from './church-settings-controller';
 export { CycleAdminController } from './cycle-admin-controller';
-export { EventController } from './event-controller';
 export { EventGroupController } from './event-group-controller';
 export { EventTemplateAdminController } from './event-template-admin-controller';
 export { EventTimeBlockAdminController } from './event-time-block-admin-controller';

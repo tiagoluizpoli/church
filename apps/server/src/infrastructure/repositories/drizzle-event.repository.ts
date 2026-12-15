@@ -1,4 +1,4 @@
-import { event, eventTimeBlock, ministryParticipation } from '@church/db';
+import { event, eventTimeBlock } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { nowAsDate } from '@lunalabs/time';
 import { and, asc, eq, inArray } from 'drizzle-orm';
@@ -7,7 +7,6 @@ import type {
   EventRepository,
   GetEventInput,
   ListEventsByIdsInput,
-  ListEventsByMinistryInput,
   UpdateEventRepositoryInput,
   UpdateEventStatusRepositoryInput,
 } from '../../domain/contracts/infrastructure/event.repository';
@@ -123,30 +122,6 @@ export class DrizzleEventRepository implements EventRepository {
     });
 
     return { event: ev, eventTimeBlocks };
-  }
-
-  async listByMinistry({
-    churchId,
-    ministryId,
-    status,
-    tx,
-  }: ListEventsByMinistryInput): Promise<Event[]> {
-    const db = getClient({ db: this.db, tx });
-    const conditions = [
-      withChurchIsolation({ table: event, churchId }),
-      eq(ministryParticipation.ministryId, ministryId),
-    ];
-    if (status != null) conditions.push(eq(event.status, status));
-    const rows = await db
-      .select()
-      .from(event)
-      .innerJoin(
-        ministryParticipation,
-        eq(ministryParticipation.eventId, event.id),
-      )
-      .where(and(...conditions))
-      .orderBy(asc(event.start), asc(event.id));
-    return rows.map(({ event: row }) => mapEvent(row));
   }
 
   async create({

@@ -57,7 +57,6 @@ export interface SchedulingTargets {
   /** Kids' first Shift and Shift Requirement in the upcoming Event. */
   upcomingShiftId: string;
   upcomingShiftRequirementId: string;
-  publishedEventId: string;
   aliceVolunteerId: string;
   /** Patrícia Cardoso's open Swap request in the published Cycle. */
   swapRequestId: string;
@@ -269,8 +268,7 @@ export async function findSchedulingTargets(
     'Kids Participation in the upcoming Event',
   );
   const assignment = await one(
-    sql`select a.id, a.shift_id, a.participation_id, a.shift_requirement_id,
-               mp.event_id
+    sql`select a.id, a.shift_id, a.participation_id, a.shift_requirement_id
         from assignment a
         join volunteer v on v.id = a.volunteer_id
         join "user" u on u.id = v.user_id
@@ -373,7 +371,6 @@ export async function findSchedulingTargets(
     moveTargetRequirementId: text(move.requirement_id),
     upcomingShiftId: text(upcomingRequirement.shift_id),
     upcomingShiftRequirementId: text(upcomingRequirement.id),
-    publishedEventId: text(assignment.event_id),
     aliceVolunteerId: text(alice.id),
     swapRequestId: text(swap.id),
     availabilityCheckId: text(check.id),

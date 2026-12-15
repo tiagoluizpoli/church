@@ -32,8 +32,6 @@ export interface VolunteerRepository {
 
   findByUserId(input: FindVolunteerByUserIdInput): Promise<Volunteer | null>;
 
-  listByMinistry(input: ListVolunteersByMinistryInput): Promise<Volunteer[]>;
-
   hasMembershipInMinistry(
     input: HasMembershipInMinistryInput,
   ): Promise<boolean>;
@@ -120,12 +118,6 @@ export interface GetVolunteerByIdInput {
 export interface FindVolunteerByUserIdInput {
   churchId: ChurchId;
   userId: UserId;
-  tx?: TransactionContext;
-}
-
-export interface ListVolunteersByMinistryInput {
-  churchId: ChurchId;
-  ministryId: MinistryId;
   tx?: TransactionContext;
 }
 

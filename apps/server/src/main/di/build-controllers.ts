@@ -7,7 +7,6 @@ import {
   ChurchInvitationRedemptionController,
   ChurchSettingsController,
   CycleAdminController,
-  EventController,
   EventGroupController,
   EventTemplateAdminController,
   EventTimeBlockAdminController,
@@ -41,7 +40,6 @@ export function buildControllers({
   config,
   managers: {
     assignmentManager,
-    eventManager,
     eventTemplateManager,
     ministryManager,
     ministryInvitationManager,
@@ -119,12 +117,6 @@ export function buildControllers({
     }),
     new ChurchSettingsController({
       churchSettingsManager,
-      activeChurchResolver,
-      sessionGateway,
-      authorityGuard,
-    }),
-    new EventController({
-      eventManager,
       activeChurchResolver,
       sessionGateway,
       authorityGuard,

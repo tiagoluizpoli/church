@@ -15,7 +15,6 @@ import type {
   ICycleManager,
   IElapsedCycleResolver,
   IEventGroupManager,
-  IEventManager,
   IEventTemplateManager,
   IInvitationListManager,
   IInvitationVerificationCodeManager,
@@ -172,7 +171,6 @@ export interface CompositionRootDependencies {
   churchMembershipRepository: ChurchMembershipRepository;
   activeChurchResolver: IActiveChurchResolver;
   // Managers
-  eventManager: IEventManager;
   eventTemplateManager: IEventTemplateManager;
   cycleManager: ICycleManager;
   planningEventManager: IPlanningEventManager;

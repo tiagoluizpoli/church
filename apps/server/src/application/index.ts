@@ -10,7 +10,6 @@ export { DbChurchSettingsManager } from './db-church-settings-manager';
 export { DbCycleManager } from './db-cycle-manager';
 export { DbElapsedCycleResolver } from './db-elapsed-cycle-resolver';
 export { DbEventGroupManager } from './db-event-group-manager';
-export { DbEventManager } from './db-event-manager';
 export { DbEventTemplateManager } from './db-event-template-manager';
 export { DbInvitationListManager } from './db-invitation-list-manager';
 export { DbMinistryInvitationManager } from './db-ministry-invitation-manager';

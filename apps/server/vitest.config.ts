@@ -117,7 +117,6 @@ export default defineConfig({
             'tests/application/db-church-identity-snapshotter.test.ts',
             'tests/application/db-church-settings-manager.test.ts',
             'tests/application/db-cycle-manager.test.ts',
-            'tests/application/db-event-manager.test.ts',
             'tests/application/db-event-template-manager.test.ts',
             'tests/application/db-ministry-invitation-manager.test.ts',
             'tests/application/db-redemption-manager.test.ts',

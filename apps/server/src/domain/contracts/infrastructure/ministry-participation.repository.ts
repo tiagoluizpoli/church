@@ -47,13 +47,6 @@ export interface LockMinistrySchedulesInput {
   tx: TransactionContext;
 }
 
-export interface FindParticipationByMinistryEventInput {
-  churchId: ChurchId;
-  ministryId: MinistryId;
-  eventId: EventId;
-  tx?: TransactionContext;
-}
-
 export interface ListParticipationsByMinistryEventsInput {
   churchId: ChurchId;
   ministryId: MinistryId;
@@ -382,9 +375,6 @@ export interface MinistryParticipationRepository {
   lockSchedule(
     input: LockScheduleParticipationsInput,
   ): Promise<MinistryParticipation[]>;
-  findByMinistryEvent(
-    input: FindParticipationByMinistryEventInput,
-  ): Promise<MinistryParticipation | null>;
   /** The Ministry's participations in these Events, in one read. */
   listByMinistryEvents(
     input: ListParticipationsByMinistryEventsInput,

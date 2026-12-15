@@ -267,15 +267,6 @@ describe('repository list ordering', () => {
     }
     const byName = [uuid(1), uuid(2), 'admin', uuid(4)];
 
-    it('listByMinistry returns volunteers by name, then id', async () => {
-      const { churchId, ministryId, seed } = await seedVolunteers();
-      const repo = new DrizzleVolunteerRepository({ db });
-      const rows = await repo.listByMinistry({ churchId, ministryId });
-      expect(rows.map((v) => v.id)).toEqual(
-        byName.map((id) => (id === 'admin' ? seed.adminVolunteerId : id)),
-      );
-    });
-
     it('listQualifiedForRole returns volunteers by name, then id', async () => {
       const { churchId, ministryId, roleId } = await seedVolunteers();
       const repo = new DrizzleVolunteerRepository({ db });

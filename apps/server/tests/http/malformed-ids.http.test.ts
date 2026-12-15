@@ -1,7 +1,6 @@
 import { appConfig } from '@church/app-config';
 import { m } from '@church/i18n/messages';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { EventController } from '@/api/controllers/event-controller';
 import { EventGroupController } from '@/api/controllers/event-group-controller';
 import { MinistryController } from '@/api/controllers/ministry-controller';
 import { MinistryRoleController } from '@/api/controllers/ministry-role-controller';
@@ -168,14 +167,6 @@ const ROUTES = [
     `/volunteer/availability-checks/${BAD}/answer`,
     'checkId',
   ],
-  ['event', 'GET', `/events?ministryId=${BAD}`, 'ministryId'],
-  ['event', 'GET', `/events/schedule-builder?eventId=${BAD}`, 'eventId'],
-  [
-    'event',
-    'GET',
-    `/events/schedule-builder?eventId=${ID}&ministryId=${BAD}`,
-    'ministryId',
-  ],
   [
     'people',
     'DELETE',
@@ -316,11 +307,6 @@ beforeAll(async () => {
       sessionGateway: testSessionGateway(),
       ...deps,
       volunteerManager: none,
-    }),
-    new EventController({
-      sessionGateway: testSessionGateway(),
-      ...deps,
-      eventManager: none,
     }),
     new PeopleController({
       sessionGateway: testSessionGateway(),

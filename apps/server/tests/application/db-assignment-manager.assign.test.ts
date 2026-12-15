@@ -197,9 +197,6 @@ function createHarness() {
   ministryParticipationRepository.lockSchedule.mockResolvedValue([
     participation,
   ]);
-  ministryParticipationRepository.findByMinistryEvent.mockResolvedValue(
-    participation,
-  );
   volunteerRepository.hasMembershipInMinistry.mockResolvedValue(true);
   volunteerRepository.hasRoleQualification.mockResolvedValue(true);
   volunteerRepository.listQualifiedForRole.mockResolvedValue([volunteer]);

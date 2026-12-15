@@ -5,7 +5,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { cycle, event, eventTimeBlock } from '../core/calendar';
+import { cycle, event } from '../core/calendar';
 import { church } from '../core/church';
 import { ministry, volunteer } from '../core/core';
 import { participationStateEnum } from './enums';
@@ -37,28 +37,6 @@ export const ministryParticipation = pgTable(
     uniqueIndex('participation_ministry_event_idx').on(
       table.ministryId,
       table.eventId,
-    ),
-  ],
-);
-
-export const participationEventTimeBlockInclusion = pgTable(
-  'participation_event_time_block_inclusion',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    churchId: uuid('church_id')
-      .notNull()
-      .references(() => church.id, { onDelete: 'cascade' }),
-    participationId: uuid('participation_id')
-      .notNull()
-      .references(() => ministryParticipation.id, { onDelete: 'cascade' }),
-    eventTimeBlockId: uuid('event_time_block_id')
-      .notNull()
-      .references(() => eventTimeBlock.id, { onDelete: 'cascade' }),
-  },
-  (table) => [
-    uniqueIndex('participation_event_time_block_inclusion_idx').on(
-      table.participationId,
-      table.eventTimeBlockId,
     ),
   ],
 );

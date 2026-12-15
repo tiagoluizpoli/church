@@ -289,7 +289,7 @@ A per-Ministry standing rule declaring which EventTemplate TemplateTimeBlocks th
 _Avoid_: MinistryServingProfile, StandingInvolvement, MinistryDefault, profile
 
 **MinistryParticipation**:
-A single Ministry's preparation of a sent Event — the set of EventTimeBlocks that Ministry is **opted into** (stored as inclusions; an EventTimeBlock with no inclusion means the Ministry is not serving it), its per-EventTimeBlock staffing, and its stage. One per (Ministry, Event). Its stages, with the leader's action that enters each:
+A single Ministry's preparation of a sent Event — the set of EventTimeBlocks that Ministry is **opted into** (read from Core's Serves a block for the Ministry and the Event's blocks, which the participation does not store; a block the Ministry does not serve is not opted into), its per-EventTimeBlock staffing, and its stage. One per (Ministry, Event). Its stages, with the leader's action that enters each:
 
 | Stage | Action (EN · pt-BR) | Status (EN · pt-BR) |
 |---|---|---|

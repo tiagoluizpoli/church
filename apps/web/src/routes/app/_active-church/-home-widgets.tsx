@@ -7,11 +7,7 @@ import {
 } from '@/features/home/components/summary-widgets';
 import { useChurchPriority } from '@/features/home/hooks/use-church-priority';
 import { useSectionPriority } from '@/features/home/hooks/use-priority';
-import { CycleBand } from '@/features/scheduling/components/home/cycle-band';
-import {
-  CoverageWidget,
-  TrendWidget,
-} from '@/features/scheduling/components/home/home-insights';
+import { schedulingHomeWidgets } from '@/features/scheduling/components/home/home-widgets';
 import { SchedulingFocus } from '@/features/scheduling/components/home/leadership-section';
 import { ServingActionsWidget } from '@/features/scheduling/components/home/my-serving-section';
 import {
@@ -59,7 +55,7 @@ function Leadership({ capacities, ...props }: WidgetProps) {
   return <SchedulingFocus {...props} priority={priority?.display} />;
 }
 
-/** To add a widget: write a component on `HomeWidget` that queries via `homeSectionQueryKey`, then add one entry here (rendered in order, grouped by `role`). */
+/** To add a widget: write a component on `HomeWidget` that queries via `homeSectionQueryKey`, then add one entry here or to its Module's list (rendered in order, grouped by `role`). */
 export const homeWidgets: WidgetDefinition[] = [
   // A slim unread line first, right under the page header; the shell bell carries the same count.
   {
@@ -71,49 +67,7 @@ export const homeWidgets: WidgetDefinition[] = [
     Component: NotificationSummary,
     universal: true,
   },
-  {
-    id: 'serving-actions',
-    capacity: (caps) => caps.serving,
-    span: 12,
-    role: 'serving',
-    Component: ServingActions,
-    cacheSection: 'serving',
-  },
-  // What needs the leader comes before the statistics, on every screen size.
-  {
-    id: 'leadership',
-    capacity: (caps) => caps.leadership,
-    span: 12,
-    role: 'scheduling',
-    Component: Leadership,
-    cacheSection: 'leadership',
-  },
-  {
-    id: 'cycle-band',
-    capacity: (caps) => caps.leadership,
-    role: 'scheduling',
-    span: 12,
-    Component: ({ capacities, ...props }) => (
-      <CycleBand {...props} showCycles={capacities.church} />
-    ),
-    cacheSection: 'leadership',
-  },
-  {
-    id: 'coverage',
-    capacity: (caps) => caps.leadership,
-    role: 'scheduling',
-    span: 7,
-    Component: CoverageWidget,
-    cacheSection: 'leadership',
-  },
-  {
-    id: 'trend',
-    capacity: (caps) => caps.leadership,
-    role: 'scheduling',
-    span: 5,
-    Component: TrendWidget,
-    cacheSection: 'leadership',
-  },
+  ...schedulingHomeWidgets({ ServingActions, Leadership }),
   {
     id: 'church-priority',
     capacity: (caps) => caps.church,

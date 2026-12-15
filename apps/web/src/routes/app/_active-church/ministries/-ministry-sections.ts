@@ -1,4 +1,8 @@
 import { m } from '@church/i18n/messages';
+import {
+  schedulingMinistryGuideSteps,
+  schedulingMinistryTabs,
+} from '@/features/scheduling/utils/ministry-sections';
 import type {
   MinistryGuideStep,
   MinistryTab,
@@ -14,15 +18,7 @@ export const ministryTabs: MinistryTab[] = [
     to: '/app/ministries/$ministryId/members',
     label: m.ministry_tab_members,
   },
-  // Scheduling
-  {
-    to: '/app/ministries/$ministryId/usual-setup',
-    label: m.ministry_tab_usual_setup,
-  },
-  {
-    to: '/app/ministries/$ministryId/event-groups',
-    label: m.ministry_tab_event_groups,
-  },
+  ...schedulingMinistryTabs,
   {
     to: '/app/ministries/$ministryId/settings',
     label: m.ministry_tab_settings,
@@ -30,9 +26,9 @@ export const ministryTabs: MinistryTab[] = [
   },
 ];
 
-/** The setup guide's steps: Core's Sectors and Roles, then Scheduling's Usual Setup. */
+/** The setup guide's steps: Core's Sectors and Roles, then Scheduling's. */
 export const ministryGuideSteps: MinistryGuideStep[] = [
   { id: 'sectors', label: m.ministry_setup_guide_step_sectors },
   { id: 'roles', label: m.ministry_setup_guide_step_roles },
-  { id: 'usual-setup', label: m.ministry_setup_guide_step_usual_setup },
+  ...schedulingMinistryGuideSteps,
 ];

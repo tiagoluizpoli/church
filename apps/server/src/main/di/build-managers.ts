@@ -36,6 +36,7 @@ import {
   DbScheduleExportReader,
   DbSchedulePublisher,
   DbScheduleReadModel,
+  DbSchedulingAuthority,
   DbSectorManager,
   DbSetupProgressManager,
   DbSwapRequestListManager,
@@ -113,6 +114,7 @@ export function buildManagers({
     churchAccessRepository,
     ministryMembershipRepository,
     membershipSchedulingRepository,
+    schedulingMinistryRepository,
     unitOfWork,
   },
   services: {
@@ -491,6 +493,12 @@ export function buildManagers({
       unitOfWork,
       participationReader,
     });
+  const schedulingAuthority =
+    overrides.schedulingAuthority ??
+    new DbSchedulingAuthority({
+      ministryRepository: schedulingMinistryRepository,
+      authorityManager,
+    });
   const usualSetupManager =
     overrides.usualSetupManager ??
     new DbUsualSetupManager({
@@ -687,6 +695,7 @@ export function buildManagers({
     swapRequestListManager,
     prepareManager,
     usualSetupManager,
+    schedulingAuthority,
     scheduleBuilderReader,
     assignmentProposalManager,
     scheduleReadModel,

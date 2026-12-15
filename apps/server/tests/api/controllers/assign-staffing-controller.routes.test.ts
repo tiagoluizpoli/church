@@ -57,8 +57,17 @@ const authorityGuard = {
   canManageMinistry: vi.fn(),
   decideManageAnyMinistry: vi.fn(),
   decideManageMinistry: vi.fn(),
+};
+
+const schedulingAuthority = {
   decideManageParticipation: vi.fn(),
   decideManageShift: vi.fn(),
+};
+
+/** Each object decision's mock: Core's for a Ministry, Scheduling's for its own objects. */
+const decisionMocks = {
+  decideManageMinistry: authorityGuard.decideManageMinistry,
+  ...schedulingAuthority,
 };
 
 let app: FastifyTypedInstance;
@@ -77,6 +86,7 @@ async function buildApp(config: typeof appConfig) {
     assignmentManager: assignmentManager as never,
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: authorityGuard as never,
+    schedulingAuthority,
     config,
   });
   await instanceApp.register(
@@ -118,8 +128,10 @@ beforeEach(() => {
   authorityGuard.canManageMinistry.mockResolvedValue(true);
   authorityGuard.decideManageAnyMinistry.mockResolvedValue({ allowed: true });
   authorityGuard.decideManageMinistry.mockResolvedValue({ allowed: true });
-  authorityGuard.decideManageParticipation.mockResolvedValue({ allowed: true });
-  authorityGuard.decideManageShift.mockResolvedValue({ allowed: true });
+  schedulingAuthority.decideManageParticipation.mockResolvedValue({
+    allowed: true,
+  });
+  schedulingAuthority.decideManageShift.mockResolvedValue({ allowed: true });
   assignmentManager.getAssignment.mockResolvedValue({
     shiftId: '66666666-6666-6666-8666-666666666666',
   });
@@ -226,13 +238,13 @@ describe('Assign route refusals', () => {
         new NotFoundError(`Assignment not found: ${ASSIGN_ASSIGNMENT}`),
       );
     } else {
-      authorityGuard[decision].mockResolvedValueOnce({
+      decisionMocks[decision].mockResolvedValueOnce({
         allowed: false,
         reason: 'RESOURCE_NOT_FOUND',
       });
     }
     const missing = await app.inject({ method, url, payload });
-    authorityGuard[decision].mockResolvedValueOnce({
+    decisionMocks[decision].mockResolvedValueOnce({
       allowed: false,
       reason: 'INSUFFICIENT_ACCESS_LEVEL',
     });
@@ -255,7 +267,7 @@ describe('Assign route refusals', () => {
     decision,
     payload,
   }) => {
-    authorityGuard[decision].mockResolvedValue({
+    decisionMocks[decision].mockResolvedValue({
       allowed: false,
       reason: 'INSUFFICIENT_ACCESS_LEVEL',
     });
@@ -521,7 +533,7 @@ describe('Assign routes', () => {
     });
 
     expect(response.statusCode).toBe(404);
-    expect(authorityGuard.decideManageShift).not.toHaveBeenCalled();
+    expect(schedulingAuthority.decideManageShift).not.toHaveBeenCalled();
     expect(
       assignmentManager.reassignParticipationAssignment,
     ).not.toHaveBeenCalled();

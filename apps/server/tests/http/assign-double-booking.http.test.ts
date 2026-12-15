@@ -92,6 +92,7 @@ beforeAll(async () => {
     assignmentManager: managers.assignmentManager,
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: authorityGuard as never,
+    schedulingAuthority: authorityGuard as never,
     config: appConfig,
   });
   await app.register(

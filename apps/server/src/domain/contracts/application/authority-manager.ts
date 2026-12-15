@@ -8,13 +8,7 @@ import type {
   MinistryMembershipOperation,
   MinistryMembershipResource,
 } from '../../authority/types';
-import type {
-  ChurchId,
-  MinistryId,
-  MinistryParticipationId,
-  ShiftId,
-  UserId,
-} from '../../branded-ids';
+import type { ChurchId, MinistryId, UserId } from '../../branded-ids';
 import type { AuthorityActorRepository } from '@/domain/contracts/infrastructure/authority-actor.repository';
 import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
 import type { SchedulingScopeRepository } from '@/domain/contracts/infrastructure/scheduling-scope.repository';
@@ -91,14 +85,6 @@ export interface CanManageMinistryMembershipsInput extends AuthorityCaller {
   targets: MinistryMembershipHintTarget[];
 }
 
-export interface CanManageParticipationInput extends AuthorityCaller {
-  participationId: MinistryParticipationId;
-}
-
-export interface CanManageShiftInput extends AuthorityCaller {
-  shiftId: ShiftId;
-}
-
 export interface ListSchedulingChurchIdsInput {
   userId: UserId;
   churchIds: ChurchId[];
@@ -120,10 +106,9 @@ export interface CallerCapabilitiesProjection {
 }
 
 /**
- * Resolves the calling `AuthorityActor` and the Ministry owning a bare
- * resource id (Participation, Shift), then asks
- * `AuthorityService` for a `manage` decision. Supersedes `SchedulingRbacManager`
- * for callers migrated onto AuthorityService.
+ * Resolves the calling `AuthorityActor`, then asks `AuthorityService` for a
+ * decision. Supersedes `SchedulingRbacManager` for callers migrated onto
+ * AuthorityService.
  */
 export interface IAuthorityManager {
   decideAuthority(input: DecideAuthorityInput): Promise<AuthorityDecision>;
@@ -133,10 +118,6 @@ export interface IAuthorityManager {
   decideManageMinistry(
     input: CanManageMinistryInput,
   ): Promise<AuthorityDecision>;
-  decideManageParticipation(
-    input: CanManageParticipationInput,
-  ): Promise<AuthorityDecision>;
-  decideManageShift(input: CanManageShiftInput): Promise<AuthorityDecision>;
   canManageChurch(input: CanManageChurchInput): Promise<boolean>;
   canManageMinistry(input: CanManageMinistryInput): Promise<boolean>;
   /** Whether the caller may resend or revoke each offer, in input order; one actor read. */

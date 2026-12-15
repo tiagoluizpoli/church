@@ -11,8 +11,6 @@ import type {
   CanManageInvitationsInput,
   CanManageMinistryInput,
   CanManageMinistryMembershipsInput,
-  CanManageParticipationInput,
-  CanManageShiftInput,
   DbAuthorityManagerDependencies,
   DecideAuthorityInput,
   DecideManageMinistryMembershipInput,
@@ -172,44 +170,6 @@ export class DbAuthorityManager implements IAuthorityManager {
       }
       throw error;
     }
-    return this.decideAuthority({
-      churchId,
-      userId,
-      actor,
-      action: 'manage',
-      resource: { type: 'ministry', churchId, ministryId },
-      scope: 'object',
-    });
-  }
-
-  async decideManageParticipation(
-    input: CanManageParticipationInput,
-  ): Promise<AuthorityDecision> {
-    const { churchId, participationId, userId, actor } = input;
-    const ministryId = await this.scopeRepository.resolveParticipationMinistry({
-      churchId,
-      participationId,
-    });
-    if (!ministryId) return { allowed: false, reason: 'RESOURCE_NOT_FOUND' };
-    return this.decideAuthority({
-      churchId,
-      userId,
-      actor,
-      action: 'manage',
-      resource: { type: 'ministry', churchId, ministryId },
-      scope: 'object',
-    });
-  }
-
-  async decideManageShift(
-    input: CanManageShiftInput,
-  ): Promise<AuthorityDecision> {
-    const { churchId, shiftId, userId, actor } = input;
-    const ministryId = await this.scopeRepository.resolveShiftMinistry({
-      churchId,
-      shiftId,
-    });
-    if (!ministryId) return { allowed: false, reason: 'RESOURCE_NOT_FOUND' };
     return this.decideAuthority({
       churchId,
       userId,

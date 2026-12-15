@@ -96,6 +96,7 @@ beforeAll(async () => {
     authorityGuard: {
       decideManageMinistry: async () => ({ allowed: true }),
     } as never,
+    schedulingAuthority: {} as never,
     config: appConfig,
   });
   // The leader's answers panel, to see a late answer like any other.
@@ -126,6 +127,7 @@ beforeAll(async () => {
     authorityGuard: {
       decideManageMinistry: async () => ({ allowed: true }),
     } as never,
+    schedulingAuthority: {} as never,
   });
   await app.register(
     async (instance) => {

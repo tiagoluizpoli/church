@@ -155,6 +155,7 @@ beforeAll(async () => {
     assignmentManager: scheduling.assignmentManager,
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: stubbedGate,
+    schedulingAuthority: stubbedGate,
     config: appConfig,
   });
   const prepare = new PrepareControllers({
@@ -178,6 +179,7 @@ beforeAll(async () => {
     }),
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: stubbedGate,
+    schedulingAuthority: stubbedGate,
   });
   await app.register(
     async (instance) => {

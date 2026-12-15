@@ -31,6 +31,7 @@ export { DbScheduleChangeReader } from './db-schedule-change-reader';
 export { DbScheduleExportReader } from './db-schedule-export-reader';
 export { DbSchedulePublisher } from './db-schedule-publisher';
 export { DbScheduleReadModel } from './db-schedule-read-model';
+export { DbSchedulingAuthority } from './db-scheduling-authority';
 export { DbSectorManager } from './db-sector-manager';
 export { DbSetupProgressManager } from './db-setup-progress-manager';
 export { DbSwapRequestListManager } from './db-swap-request-list-manager';

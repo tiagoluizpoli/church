@@ -10,14 +10,15 @@ import type { IAssignmentManager } from '../../domain/contracts/application/assi
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IScheduleBuilderReader } from '../../domain/contracts/application/schedule-builder-reader';
 import type { IScheduleReadModel } from '../../domain/contracts/application/schedule-read-model';
+import type { ISchedulingAuthority } from '../../domain/contracts/application/scheduling-authority';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
 import type { FastifyTypedInstance } from '../../main/fastify/types';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
+import { assertAllowedDecision } from '../auth/authority-access';
 import {
-  assertAllowedDecision,
   assertParticipationScope,
   assertShiftScope,
-} from '../auth/authority-access';
+} from '../auth/scheduling-authority-access';
 import type { FastifyController } from '../contracts/fastify-controller';
 import {
   assignMapper,
@@ -65,6 +66,7 @@ export class AssignStaffingController implements FastifyController {
   private readonly activeChurchResolver: IActiveChurchResolver;
   private readonly sessionGateway: SessionGateway;
   private readonly authorityGuard: IAuthorityGuard;
+  private readonly schedulingAuthority: ISchedulingAuthority;
 
   constructor({
     scheduleBuilderReader,
@@ -73,6 +75,7 @@ export class AssignStaffingController implements FastifyController {
     activeChurchResolver,
     sessionGateway,
     authorityGuard,
+    schedulingAuthority,
   }: AssignStaffingControllerDependencies) {
     this.scheduleBuilderReader = scheduleBuilderReader;
     this.scheduleReadModel = scheduleReadModel;
@@ -80,6 +83,7 @@ export class AssignStaffingController implements FastifyController {
     this.activeChurchResolver = activeChurchResolver;
     this.sessionGateway = sessionGateway;
     this.authorityGuard = authorityGuard;
+    this.schedulingAuthority = schedulingAuthority;
   }
 
   // named-parameters-ignore: Fastify plugin signature (instance, opts); registered through app.register
@@ -114,6 +118,7 @@ export class AssignStaffingController implements FastifyController {
         const { shiftId } = request.params;
         await assertShiftScope({
           authorityGuard: this.authorityGuard,
+          schedulingAuthority: this.schedulingAuthority,
           request,
           shiftId,
         });
@@ -152,6 +157,7 @@ export class AssignStaffingController implements FastifyController {
         const body = request.body;
         await assertShiftScope({
           authorityGuard: this.authorityGuard,
+          schedulingAuthority: this.schedulingAuthority,
           request,
           shiftId,
         });
@@ -291,6 +297,7 @@ export class AssignStaffingController implements FastifyController {
         const { participationId } = request.params;
         await assertParticipationScope({
           authorityGuard: this.authorityGuard,
+          schedulingAuthority: this.schedulingAuthority,
           request,
           participationId,
         });
@@ -324,6 +331,10 @@ export class AssignStaffingController implements FastifyController {
       if (!(error instanceof NotFoundError)) throw error;
     }
     if (!shiftId) return assertAllowedDecision({ ...access, allowed: false });
-    await assertShiftScope({ ...access, shiftId });
+    await assertShiftScope({
+      ...access,
+      schedulingAuthority: this.schedulingAuthority,
+      shiftId,
+    });
   }
 }

@@ -12,8 +12,6 @@ const manager = {
   decideAuthority: vi.fn(),
   decideManageAnyMinistry: vi.fn(),
   decideManageMinistry: vi.fn(),
-  decideManageParticipation: vi.fn(),
-  decideManageShift: vi.fn(),
   resolveCallerCapabilities: vi.fn(),
   canManageChurch: vi.fn(),
   canManageMinistry: vi.fn(),
@@ -31,8 +29,6 @@ describe('AuthorityGuard', () => {
     guard.decideAuthority(input);
     guard.decideManageAnyMinistry(input);
     guard.decideManageMinistry(input);
-    guard.decideManageParticipation(input);
-    guard.decideManageShift(input);
     guard.resolveCallerCapabilities(input);
     guard.canManageChurch(input);
     guard.canManageMinistry(input);
@@ -40,8 +36,6 @@ describe('AuthorityGuard', () => {
     expect(manager.decideAuthority).toHaveBeenCalledWith(input);
     expect(manager.decideManageAnyMinistry).toHaveBeenCalledWith(input);
     expect(manager.decideManageMinistry).toHaveBeenCalledWith(input);
-    expect(manager.decideManageParticipation).toHaveBeenCalledWith(input);
-    expect(manager.decideManageShift).toHaveBeenCalledWith(input);
     expect(manager.resolveCallerCapabilities).toHaveBeenCalledWith(input);
     expect(manager.canManageChurch).toHaveBeenCalledWith(input);
     expect(manager.canManageMinistry).toHaveBeenCalledWith(input);

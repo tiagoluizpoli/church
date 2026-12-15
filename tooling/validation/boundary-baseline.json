@@ -3,9 +3,6 @@
     "apps/server/src/api/auth/active-church-pre-validation.types.ts": [
       "apps/server/src/main/fastify/setup.types.ts"
     ],
-    "apps/server/src/api/auth/authority-access.types.ts": [
-      "apps/server/src/domain/branded-ids/shift-id.ts"
-    ],
     "apps/server/src/api/contracts/fastify-controller.ts": [
       "apps/server/src/main/fastify/setup.types.ts"
     ],
@@ -143,9 +140,6 @@
     "apps/server/src/application/db-planning-event-manager.ts": [
       "apps/server/src/domain/contracts/application/assignment-lifecycle.ts"
     ],
-    "apps/server/src/domain/contracts/application/authority-manager.ts": [
-      "apps/server/src/domain/branded-ids/shift-id.ts"
-    ],
     "apps/server/src/domain/contracts/application/cycle-manager.ts": [
       "apps/server/src/domain/contracts/application/usual-setup-staffing-seeder.ts"
     ],
@@ -167,9 +161,6 @@
     ],
     "apps/server/src/domain/contracts/infrastructure/planning-event.repository.ts": [
       "apps/server/src/domain/branded-ids/assignment-id.ts",
-      "apps/server/src/domain/branded-ids/shift-id.ts"
-    ],
-    "apps/server/src/domain/contracts/infrastructure/scheduling-scope.repository.ts": [
       "apps/server/src/domain/branded-ids/shift-id.ts"
     ],
     "apps/server/src/domain/entities/event-time-block.ts": [
@@ -197,10 +188,6 @@
     "apps/server/src/domain/services/planning/event-move.types.ts": [
       "apps/server/src/domain/branded-ids/assignment-id.ts",
       "apps/server/src/domain/branded-ids/shift-id.ts"
-    ],
-    "apps/server/src/infrastructure/auth/drizzle-scheduling-scope-resolver.ts": [
-      "@church/db#ministryParticipation",
-      "@church/db#shift"
     ],
     "apps/server/src/infrastructure/mappers/cycle.mapper.types.ts": [
       "@church/db#cycle"

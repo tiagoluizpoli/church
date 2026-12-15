@@ -4,13 +4,12 @@ import type { IAuthorityGuard } from '../../domain/contracts/application/authori
 import type { IAvailabilityCheckManager } from '../../domain/contracts/application/availability-check-manager';
 import type { IPrepareManager } from '../../domain/contracts/application/prepare-manager';
 import type { IScheduleReadModel } from '../../domain/contracts/application/schedule-read-model';
+import type { ISchedulingAuthority } from '../../domain/contracts/application/scheduling-authority';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
 import type { FastifyTypedInstance } from '../../main/fastify/types';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
-import {
-  assertAllowedDecision,
-  assertParticipationScope,
-} from '../auth/authority-access';
+import { assertAllowedDecision } from '../auth/authority-access';
+import { assertParticipationScope } from '../auth/scheduling-authority-access';
 import type { FastifyController } from '../contracts/fastify-controller';
 import { cycleParamsSchema } from '../dtos/cycle.dto';
 import {
@@ -56,6 +55,7 @@ export class PrepareParticipationController implements FastifyController {
   private readonly activeChurchResolver: IActiveChurchResolver;
   private readonly sessionGateway: SessionGateway;
   private readonly authorityGuard: IAuthorityGuard;
+  private readonly schedulingAuthority: ISchedulingAuthority;
 
   constructor({
     prepareManager,
@@ -64,6 +64,7 @@ export class PrepareParticipationController implements FastifyController {
     activeChurchResolver,
     sessionGateway,
     authorityGuard,
+    schedulingAuthority,
   }: PrepareParticipationControllerDependencies) {
     this.prepareManager = prepareManager;
     this.scheduleReadModel = scheduleReadModel;
@@ -71,6 +72,7 @@ export class PrepareParticipationController implements FastifyController {
     this.activeChurchResolver = activeChurchResolver;
     this.sessionGateway = sessionGateway;
     this.authorityGuard = authorityGuard;
+    this.schedulingAuthority = schedulingAuthority;
   }
 
   // named-parameters-ignore: Fastify plugin signature (instance, opts); registered through app.register
@@ -249,6 +251,7 @@ export class PrepareParticipationController implements FastifyController {
         const { participationId, eventTimeBlockId } = request.params;
         await assertParticipationScope({
           authorityGuard: this.authorityGuard,
+          schedulingAuthority: this.schedulingAuthority,
           request,
           participationId,
         });

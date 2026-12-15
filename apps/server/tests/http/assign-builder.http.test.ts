@@ -15,11 +15,13 @@ import {
 import { AuthorityGuard } from '@/api/auth/authority-guard';
 import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
+import { DbSchedulingAuthority } from '@/application/db-scheduling-authority';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
 import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleSchedulingMinistryRepository } from '@/infrastructure/repositories/drizzle-scheduling-ministry.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
@@ -72,6 +74,11 @@ beforeAll(async () => {
     reviewAnswers: [],
   });
   const managers = createSchedulingManagers();
+  const authorityManager = new DbAuthorityManager({
+    actorRepository,
+    scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
+    ministryRepository,
+  });
   const controller = new AssignControllers({
     sessionGateway: testSessionGateway(),
     ...managers.participationModules,
@@ -82,12 +89,10 @@ beforeAll(async () => {
       churchRepository: new DrizzleChurchRepository({ db }),
       unitOfWork,
     }),
-    authorityGuard: new AuthorityGuard({
-      manager: new DbAuthorityManager({
-        actorRepository,
-        scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
-        ministryRepository,
-      }),
+    authorityGuard: new AuthorityGuard({ manager: authorityManager }),
+    schedulingAuthority: new DbSchedulingAuthority({
+      ministryRepository: new DrizzleSchedulingMinistryRepository({ db }),
+      authorityManager,
     }),
     config: appConfig,
   });

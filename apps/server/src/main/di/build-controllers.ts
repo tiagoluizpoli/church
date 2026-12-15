@@ -57,6 +57,7 @@ export function buildControllers({
     swapRequestListManager,
     prepareManager,
     usualSetupManager,
+    schedulingAuthority,
     scheduleBuilderReader,
     assignmentProposalManager,
     scheduleReadModel,
@@ -178,6 +179,7 @@ export function buildControllers({
       activeChurchResolver,
       sessionGateway,
       authorityGuard,
+      schedulingAuthority,
     }),
     new PrepareAvailabilityController({
       availabilityCheckManager,
@@ -203,6 +205,7 @@ export function buildControllers({
       activeChurchResolver,
       sessionGateway,
       authorityGuard,
+      schedulingAuthority,
     }),
     new ScheduleExportController({
       scheduleExportReader,

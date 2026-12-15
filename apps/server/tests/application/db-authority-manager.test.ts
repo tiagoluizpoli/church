@@ -5,13 +5,7 @@ import type {
   AuthorityActor,
   MinistryMembershipFact,
 } from '@/domain/authority/types';
-import type {
-  ChurchId,
-  MinistryId,
-  MinistryParticipationId,
-  ShiftId,
-  UserId,
-} from '@/domain/branded-ids';
+import type { ChurchId, MinistryId, UserId } from '@/domain/branded-ids';
 
 const churchId = 'chu_home' as ChurchId;
 const otherChurchId = 'chu_other' as ChurchId;
@@ -57,11 +51,7 @@ function ministryLeaderActor(): AuthorityActor {
 }
 
 const actorRepository = { resolveActor: vi.fn() };
-const scopeRepository = {
-  resolveParticipationMinistry: vi.fn(),
-  resolveShiftMinistry: vi.fn(),
-  listSchedulingScopes: vi.fn(),
-};
+const scopeRepository = { listSchedulingScopes: vi.fn() };
 const ministryRepository = { getById: vi.fn() };
 
 function createManager(): DbAuthorityManager {
@@ -387,22 +377,6 @@ describe('DbAuthorityManager', () => {
     actorRepository.resolveActor.mockResolvedValue(memberActor());
     await expect(
       manager.decideManageMinistry({ churchId, ministryId, userId }),
-    ).resolves.toEqual({ allowed: false, reason: 'OUTSIDE_SCOPE' });
-    scopeRepository.resolveParticipationMinistry.mockResolvedValueOnce(null);
-    await expect(
-      manager.decideManageParticipation({
-        churchId,
-        userId,
-        participationId: 'part_missing' as MinistryParticipationId,
-      }),
-    ).resolves.toEqual({ allowed: false, reason: 'RESOURCE_NOT_FOUND' });
-    scopeRepository.resolveShiftMinistry.mockResolvedValueOnce(ministryId);
-    await expect(
-      manager.decideManageShift({
-        churchId,
-        userId,
-        shiftId: 'shift_hidden' as ShiftId,
-      }),
     ).resolves.toEqual({ allowed: false, reason: 'OUTSIDE_SCOPE' });
   });
 

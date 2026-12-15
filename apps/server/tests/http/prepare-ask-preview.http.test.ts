@@ -116,6 +116,7 @@ beforeAll(async () => {
         ministryRepository,
       }),
     }),
+    schedulingAuthority: {} as never,
   });
   await app.register(
     async (instance) => {

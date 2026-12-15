@@ -10,8 +10,8 @@ import {
   MinistryId,
   MinistryParticipationId,
 } from '@/domain/branded-ids';
-import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';
 import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { DrizzleSchedulingMinistryRepository } from '@/infrastructure/repositories/drizzle-scheduling-ministry.repository';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -109,7 +109,9 @@ describe('DrizzleMinistryParticipationRepository (extra coverage)', () => {
     const repo = new DrizzleMinistryParticipationRepository({
       db: schedulingTestDb,
     });
-    const scope = new DrizzleSchedulingScopeResolver({ db: schedulingTestDb });
+    const scope = new DrizzleSchedulingMinistryRepository({
+      db: schedulingTestDb,
+    });
     const foreignId = MinistryParticipationId.from(foreign.participation.id);
 
     await expect(

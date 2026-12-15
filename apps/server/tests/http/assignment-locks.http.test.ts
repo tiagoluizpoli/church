@@ -34,6 +34,7 @@ import { DbCycleManager } from '@/application/db-cycle-manager';
 import { DbMinistryManager } from '@/application/db-ministry-manager';
 import { DbMinistryMembershipManager } from '@/application/db-ministry-membership-manager';
 import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
+import { DbSchedulingAuthority } from '@/application/db-scheduling-authority';
 import { UndoWindows } from '@/application/undo-windows';
 import {
   AvailabilityCheckId,
@@ -65,6 +66,7 @@ import { DrizzleMinistryMembershipRepository } from '@/infrastructure/repositori
 import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
 import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
+import { DrizzleSchedulingMinistryRepository } from '@/infrastructure/repositories/drizzle-scheduling-ministry.repository';
 import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositories/drizzle-template-precedence.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
@@ -128,6 +130,10 @@ beforeAll(async () => {
     ministryRepository,
   });
   const authorityGuard = new AuthorityGuard({ manager: authorityManager });
+  const schedulingAuthority = new DbSchedulingAuthority({
+    ministryRepository: new DrizzleSchedulingMinistryRepository({ db }),
+    authorityManager,
+  });
   // Ends memberships and removes Roles while Apply races them.
   membershipManager = new DbMinistryMembershipManager({
     authorityManager,
@@ -203,6 +209,7 @@ beforeAll(async () => {
     assignmentManager: managers.assignmentManager,
     activeChurchResolver,
     authorityGuard,
+    schedulingAuthority,
     config: appConfig,
   });
   await app.register(

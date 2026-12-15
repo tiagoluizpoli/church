@@ -10,8 +10,6 @@ export type IAuthorityGuard = Pick<
   | 'decideAuthority'
   | 'decideManageAnyMinistry'
   | 'decideManageMinistry'
-  | 'decideManageParticipation'
-  | 'decideManageShift'
   | 'canManageChurch'
   | 'canManageMinistry'
   | 'resolveCallerCapabilities'

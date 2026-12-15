@@ -93,6 +93,7 @@ beforeAll(async () => {
         }),
       }),
     }),
+    schedulingAuthority: {} as never,
   });
   await app.register(
     async (instance) => {

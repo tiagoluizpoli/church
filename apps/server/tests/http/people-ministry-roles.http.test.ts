@@ -178,9 +178,11 @@ beforeAll(async () => {
     authorityGuard: {
       decideManageMinistry: async () => ({ allowed: true }),
       decideManageAnyMinistry: async () => ({ allowed: true }),
+    } as never,
+    schedulingAuthority: {
       decideManageParticipation: async () => ({ allowed: true }),
       decideManageShift: async () => ({ allowed: true }),
-    } as never,
+    },
     config: appConfig,
   });
   // The Volunteer's own check links and the leader's Ask/Remind, behind the same stubbed area gate.
@@ -215,6 +217,7 @@ beforeAll(async () => {
     authorityGuard: {
       decideManageMinistry: async () => ({ allowed: true }),
     } as never,
+    schedulingAuthority: {} as never,
   });
   await app.register(
     async (instance) => {

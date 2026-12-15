@@ -111,6 +111,7 @@ export default defineConfig({
             'tests/application/db-active-church-resolver.test.ts',
             'tests/application/db-active-church-selection-manager.test.ts',
             'tests/application/db-authority-manager.test.ts',
+            'tests/application/db-scheduling-authority.test.ts',
             'tests/application/church-notifications.test.ts',
             'tests/application/core-notification-kinds.drainer.test.ts',
             'tests/application/db-church-identity-snapshotter.test.ts',

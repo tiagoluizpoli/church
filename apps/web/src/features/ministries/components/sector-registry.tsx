@@ -33,11 +33,11 @@ import {
   archiveBlockersOf,
 } from '@/features/ministries/components/archive-blockers';
 import { MinistryNameForm } from '@/features/ministries/components/ministry-name-form';
+import type { ArchiveSector409 } from '@/infrastructure/api/churchAPI.schemas';
 import {
   invalidateSectorReads,
   useSectorList,
-} from '@/features/ministries/ministry-queries';
-import type { ArchiveSector409 } from '@/infrastructure/api/churchAPI.schemas';
+} from '@/shared/queries/ministry-queries';
 import { adminApi } from '@/utils/api-instances';
 
 /** No page of its own, so no eye: the ⋯ menu alone, Arquivar last. */

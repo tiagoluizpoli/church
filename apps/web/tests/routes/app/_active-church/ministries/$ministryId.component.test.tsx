@@ -479,6 +479,29 @@ describe('Ministry setup guide and tab bar', () => {
     expect(screen.queryByText(m.ministry_setup_guide_title())).toBeNull();
   });
 
+  it("shows Scheduling's tabs and guide step from the route, in today's place", async () => {
+    asLeader();
+    renderWorkspace('/operational');
+
+    const guide = (await screen.findByText(m.ministry_setup_guide_title()))
+      .parentElement as HTMLElement;
+    expect(
+      within(guide)
+        .getAllByRole('listitem')
+        .map((step) => step.textContent),
+    ).toEqual([
+      m.ministry_setup_guide_step_sectors(),
+      m.ministry_setup_guide_step_roles(),
+      m.ministry_setup_guide_step_usual_setup(),
+    ]);
+    expect(await tabNames()).toEqual([
+      m.ministry_tab_structure(),
+      m.ministry_tab_members(),
+      m.ministry_tab_usual_setup(),
+      m.ministry_tab_event_groups(),
+    ]);
+  });
+
   it('hides the guide once the Ministry has a Sector and a Role', async () => {
     asAdmin();
     listSectors.mockResolvedValue({ sectors: [{ id: 's1', name: 'Stage' }] });

@@ -21,7 +21,7 @@ import {
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
-import { invalidateEventGroupsReads } from '@/features/ministries/ministry-queries';
+import { invalidateEventGroupsReads } from '@/shared/queries/ministry-queries';
 import { pluralMessage } from '@/shared/utils/plural';
 import { adminApi } from '@/utils/api-instances';
 

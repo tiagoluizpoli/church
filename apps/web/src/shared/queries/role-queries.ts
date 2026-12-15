@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { ministrySummaryQueryKey } from '@/features/ministries/ministry-members-queries';
-import { MINISTRIES_QUERY_KEY } from '@/features/ministries/ministry-queries';
+import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
+import { ministrySummaryQueryKey } from '@/shared/queries/ministry-members-queries';
+import { MINISTRIES_QUERY_KEY } from '@/shared/queries/ministry-queries';
 import type {
   InvalidateRoleReadsInput,
   MinistryRolesScopeInput,
   UseMinistryRolesInput,
-} from '@/features/ministries/role-queries.types';
-import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
+} from '@/shared/queries/role-queries.types';
 import { adminApi } from '@/utils/api-instances';
 
 export function ministryRolesQueryKey({

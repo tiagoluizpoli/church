@@ -1,5 +1,5 @@
-import type { MinistryMembersFilters } from '@/features/ministries/ministry-members-queries.types';
 import type { ListMinistryMembers200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
+import type { MinistryMembersFilters } from '@/shared/queries/ministry-members-queries.types';
 
 export interface MinistryMemberProps {
   member: ListMinistryMembers200ItemsItem;

@@ -1,9 +1,9 @@
 import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
 import { AppShell } from '@/components/app-shell';
 import { useInvitationBreadcrumbs } from '@/features/invitations/invitation-queries';
-import { useUsualSetupBlockBreadcrumb } from '@/features/ministries/usual-setup-queries';
 import { NotificationBell } from '@/features/notifications/components/notification-bell';
 import { usePersonBreadcrumb } from '@/features/people/people-queries';
+import { useUsualSetupBlockBreadcrumb } from '@/features/scheduling/components/usual-setup/usual-setup-queries';
 import { useCycleBreadcrumb } from '@/features/scheduling/hooks/use-cycle-breadcrumb';
 import { useCycleEventBreadcrumbs } from '@/features/scheduling/hooks/use-cycle-event-breadcrumbs';
 import { useMinistryBreadcrumb } from '@/features/scheduling/hooks/use-ministry-breadcrumb';

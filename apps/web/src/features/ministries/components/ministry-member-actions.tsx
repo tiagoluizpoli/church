@@ -13,13 +13,13 @@ import {
 } from '@/components/row-actions';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
-import { ministryMembersQueryKey } from '@/features/ministries/ministry-members-queries';
 import { ChangeMinistryAccessDialog } from '@/features/people/components/change-ministry-access-dialog';
 import { EditRolesDialog } from '@/features/people/components/edit-roles-dialog';
 import type { MinistryCardAction } from '@/features/people/components/ministry-card.types';
 import { RemoveFromMinistryDialog } from '@/features/people/components/remove-from-ministry-dialog';
 import { usePerson } from '@/features/people/people-queries';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
+import { ministryMembersQueryKey } from '@/shared/queries/ministry-members-queries';
 
 /**
  * The row's actions, last and right-aligned (DESIGN.md, row actions): the eye

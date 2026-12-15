@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { UsualSetupBlockEditor } from '@/features/ministries/components/usual-setup/usual-setup-block-editor';
+import { UsualSetupBlockEditor } from '@/features/scheduling/components/usual-setup/usual-setup-block-editor';
 
 export const Route = createFileRoute(
   '/app/_active-church/ministries/$ministryId/usual-setup/$blockId',

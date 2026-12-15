@@ -43,14 +43,14 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
-import {
-  eventGroupsQueryKey,
-  useEventGroups,
-} from '@/features/ministries/ministry-queries';
 import { RetryAlert } from '@/features/scheduling/components/planning-admin/retry-alert';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import type { GetEventGroups200 } from '@/infrastructure/api/churchAPI.schemas';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
+import {
+  eventGroupsQueryKey,
+  useEventGroups,
+} from '@/shared/queries/ministry-queries';
 import { adminApi } from '@/utils/api-instances';
 
 /**

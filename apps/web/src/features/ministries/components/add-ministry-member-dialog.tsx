@@ -24,11 +24,6 @@ import { Pending } from '@/components/ui/pending';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
-import {
-  MINISTRY_MEMBERS_SEARCH_MAX_LENGTH,
-  ministryMembersQueryKey,
-  useMinistryCandidates,
-} from '@/features/ministries/ministry-members-queries';
 import { showAddedToast } from '@/features/ministries/show-added-toast';
 import { MinistryPlaceFields } from '@/features/people/components/ministry-place-fields';
 import type { MinistryPlaceLevel } from '@/features/people/components/ministry-place-fields.types';
@@ -37,6 +32,11 @@ import { useMediaQuery } from '@/hooks/use-media-query';
 import type { AddMinistryMember409 } from '@/infrastructure/api/churchAPI.schemas';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
+import {
+  MINISTRY_MEMBERS_SEARCH_MAX_LENGTH,
+  ministryMembersQueryKey,
+  useMinistryCandidates,
+} from '@/shared/queries/ministry-members-queries';
 import { adminApi } from '@/utils/api-instances';
 import { formatVolunteerInitials } from '@/utils/format-volunteer-initials';
 

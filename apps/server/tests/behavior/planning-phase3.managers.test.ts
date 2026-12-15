@@ -41,6 +41,7 @@ import {
   createEventTimeBlockRepositoryFake,
   createMinistryParticipationRepositoryFake,
   createMinistryRepositoryFake,
+  createMinistrySchedulingSettingsRepositoryFake,
   createPlanningEventRepositoryFake,
   createShiftRepositoryFake,
   createTransactionContextFake,
@@ -83,6 +84,8 @@ function createPlanningDependencies() {
     shiftRepository,
     usualSetupRepository,
     ministryRepository,
+    ministrySchedulingSettingsRepository:
+      createMinistrySchedulingSettingsRepositoryFake(),
   });
   const volunteerRepository = createVolunteerRepositoryFake();
   volunteerRepository.listActiveMinistryLeaderships.mockResolvedValue([]);

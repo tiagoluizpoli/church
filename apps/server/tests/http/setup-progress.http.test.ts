@@ -82,7 +82,7 @@ beforeAll(async () => {
     cycleManager: {} as never,
     eventTemplateManager: {} as never,
     planningEventManager: {} as never,
-    ministryManager: {} as never,
+    usualSetupManager: {} as never,
     setupProgressManager: new DbSetupProgressManager({
       setupProgressRepository: new DrizzleSetupProgressRepository({ db }),
     }),

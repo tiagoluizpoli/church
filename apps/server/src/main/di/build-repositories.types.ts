@@ -32,6 +32,7 @@ export type Repositories = Pick<
   | 'archiveBlockerAnswers'
   | 'scheduleExportRepository'
   | 'eventGroupRepository'
+  | 'ministrySchedulingSettingsRepository'
   | 'eventTimeBlockRepository'
   | 'notificationRepository'
   | 'invitationListRepository'

@@ -5,7 +5,6 @@ import type {
   VolunteerId,
 } from '../../branded-ids';
 import type {
-  DefaultDirection,
   Ministry,
   MinistryListCounts,
   MinistryListStatus,
@@ -20,12 +19,6 @@ import type { VolunteerRepository } from '@/domain/contracts/infrastructure/volu
 export interface ListMinistriesByLeaderInput {
   leaderId: VolunteerId;
   churchId: ChurchId;
-}
-
-export interface SetDefaultDirectionInput {
-  churchId: ChurchId;
-  ministryId: MinistryId;
-  defaultDirection: DefaultDirection;
 }
 
 export interface GetActiveMinistryInput {
@@ -106,7 +99,6 @@ export interface IMinistryManager {
    * Revokes the Ministry's pending invitations in the same transaction.
    */
   archive(input: ArchiveMinistryInput): Promise<void>;
-  setDefaultDirection(input: SetDefaultDirectionInput): Promise<Ministry>;
 }
 
 export interface DbMinistryManagerDependencies {

@@ -69,6 +69,7 @@ import type {
   MinistryMembersRepository,
   MinistryParticipationRepository,
   MinistryRepository,
+  MinistrySchedulingSettingsRepository,
   NotificationRepository,
   OutboxRepository,
   PeopleListRepository,
@@ -133,6 +134,7 @@ export interface CompositionRootDependencies {
   archiveBlockerAnswers: ArchiveBlockerAnswer[];
   scheduleExportRepository: ScheduleExportRepository;
   eventGroupRepository: EventGroupRepository;
+  ministrySchedulingSettingsRepository: MinistrySchedulingSettingsRepository;
   eventTimeBlockRepository: EventTimeBlockRepository;
   notificationRepository: NotificationRepository;
   invitationListRepository: InvitationListRepository;

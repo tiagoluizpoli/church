@@ -27,6 +27,7 @@ import type { EventTemplateRepository } from '@/domain/contracts/infrastructure/
 import type { EventTimeBlockRepository } from '@/domain/contracts/infrastructure/event-time-block.repository';
 import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
 import type { MinistryParticipationRepository } from '@/domain/contracts/infrastructure/ministry-participation.repository';
+import type { MinistrySchedulingSettingsRepository } from '@/domain/contracts/infrastructure/ministry-scheduling-settings.repository';
 import type { PlanningEventRepository } from '@/domain/contracts/infrastructure/planning-event.repository';
 import type { RoleRepository } from '@/domain/contracts/infrastructure/role.repository';
 import type { SectorRepository } from '@/domain/contracts/infrastructure/sector.repository';
@@ -54,6 +55,8 @@ export interface ParticipationModuleRepositories {
   eventTimeBlockRepository: EventTimeBlockRepository;
   volunteerRepository: VolunteerRepository;
   ministryRepository: MinistryRepository;
+  /** Only the default-direction route reads it; suites without it leave it out. */
+  ministrySchedulingSettingsRepository?: MinistrySchedulingSettingsRepository;
   usualSetupRepository: UsualSetupRepository;
   eventTemplateRepository: EventTemplateRepository;
   cycleRepository: CycleRepository;
@@ -117,6 +120,8 @@ export function buildParticipationModules(
   const usualSetupManager = new DbUsualSetupManager({
     eventTemplateRepository: repositories.eventTemplateRepository,
     ministryRepository: repositories.ministryRepository,
+    ministrySchedulingSettingsRepository:
+      repositories.ministrySchedulingSettingsRepository ?? ({} as never),
     unitOfWork: repositories.unitOfWork,
     usualSetupRepository: repositories.usualSetupRepository,
     participationReader,

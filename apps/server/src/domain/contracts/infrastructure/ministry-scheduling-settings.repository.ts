@@ -1,0 +1,32 @@
+import type { ChurchId, MinistryId } from '../../branded-ids';
+import type { DefaultDirection, Ministry } from '../../entities/ministry';
+import type { TransactionContext } from './transaction-context';
+
+export interface ListMinistryDirectionsInput {
+  churchId: ChurchId;
+  tx?: TransactionContext;
+}
+
+export interface SetMinistryDefaultDirectionInput {
+  churchId: ChurchId;
+  ministryId: MinistryId;
+  defaultDirection: DefaultDirection;
+  tx?: TransactionContext;
+}
+
+/**
+ * Scheduling's per-Ministry settings. A Ministry has a row only while a
+ * value differs from its default; the Event group catch-all name is read and
+ * saved with the Event groups.
+ */
+export interface MinistrySchedulingSettingsRepository {
+  /** The Church's `all_in` Ministries, archived included; any other is `all_out`. */
+  listDirections(
+    input: ListMinistryDirectionsInput,
+  ): Promise<Map<MinistryId, DefaultDirection>>;
+
+  /** `NotFoundError` when the Ministry is not the Church's. */
+  setDefaultDirection(
+    input: SetMinistryDefaultDirectionInput,
+  ): Promise<Ministry>;
+}

@@ -19,6 +19,7 @@ import {
   DrizzleMinistryMembersRepository,
   DrizzleMinistryParticipationRepository,
   DrizzleMinistryRepository,
+  DrizzleMinistrySchedulingSettingsRepository,
   DrizzleNotificationRepository,
   DrizzleOutboxRepository,
   DrizzlePeopleListRepository,
@@ -134,6 +135,9 @@ export function buildRepositories({
   const eventGroupRepository =
     overrides.eventGroupRepository ??
     new DrizzleEventGroupRepository({ db: database });
+  const ministrySchedulingSettingsRepository =
+    overrides.ministrySchedulingSettingsRepository ??
+    new DrizzleMinistrySchedulingSettingsRepository({ db: database });
   const eventTimeBlockRepository =
     overrides.eventTimeBlockRepository ??
     new DrizzleEventTimeBlockRepository({ db: database });
@@ -196,6 +200,7 @@ export function buildRepositories({
     archiveBlockerAnswers,
     scheduleExportRepository,
     eventGroupRepository,
+    ministrySchedulingSettingsRepository,
     eventTimeBlockRepository,
     notificationRepository,
     invitationListRepository,

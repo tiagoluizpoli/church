@@ -26,31 +26,6 @@ describe('DrizzleMinistryRepository (extra coverage)', () => {
     ).rejects.toThrow(NotFoundError);
   });
 
-  it('updateDefaultDirection persists the new direction and throws NotFoundError for a foreign-church ministry', async () => {
-    const seed = await seedSchedulingPhase3Base();
-    const repo = new DrizzleMinistryRepository({ db: schedulingTestDb });
-    const churchId = ChurchId.from(seed.churchAId);
-    const ministryId = MinistryId.from(seed.ministryAId);
-
-    const updated = await repo.updateDefaultDirection({
-      churchId,
-      ministryId,
-      defaultDirection: 'all_out',
-    });
-    expect(updated.defaultDirection).toBe('all_out');
-
-    const settings = await repo.getSettings({ churchId, ministryId });
-    expect(settings.defaultDirection).toBe('all_out');
-
-    await expect(
-      repo.updateDefaultDirection({
-        churchId: ChurchId.from(seed.churchBId),
-        ministryId,
-        defaultDirection: 'all_in',
-      }),
-    ).rejects.toThrow(NotFoundError);
-  });
-
   it('listByChurch excludes soft-deleted ministries', async () => {
     const seed = await seedSchedulingPhase3Base();
     const repo = new DrizzleMinistryRepository({ db: schedulingTestDb });

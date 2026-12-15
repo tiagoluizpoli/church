@@ -12,7 +12,6 @@ import type {
   MinistryPage,
   MinistrySummary,
   RenameMinistryInput,
-  SetDefaultDirectionInput,
   SummarizeMinistriesInput,
 } from '../domain/contracts/application/ministry-manager';
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
@@ -186,11 +185,5 @@ export class DbMinistryManager implements IMinistryManager {
         });
       }
     });
-  }
-
-  async setDefaultDirection(
-    input: SetDefaultDirectionInput,
-  ): Promise<Ministry> {
-    return this.ministryRepo.updateDefaultDirection(input);
   }
 }

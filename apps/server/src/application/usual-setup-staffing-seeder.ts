@@ -13,6 +13,7 @@ import type {
 } from '../domain/contracts/application/usual-setup-staffing-seeder';
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
+import type { MinistrySchedulingSettingsRepository } from '../domain/contracts/infrastructure/ministry-scheduling-settings.repository';
 import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.repository';
 import type { UsualSetupRepository } from '../domain/contracts/infrastructure/usual-setup.repository';
 import { Shift } from '../domain/entities/shift';
@@ -33,12 +34,14 @@ export class UsualSetupStaffingSeeder implements IUsualSetupStaffingSeeder {
   private readonly shiftRepository: ShiftRepository;
   private readonly usualSetupRepository: UsualSetupRepository;
   private readonly ministryRepository: MinistryRepository;
+  private readonly ministrySchedulingSettingsRepository: MinistrySchedulingSettingsRepository;
 
   constructor({
     participationRepository,
     shiftRepository,
     usualSetupRepository,
     ministryRepository,
+    ministrySchedulingSettingsRepository,
     profileSeeder,
   }: UsualSetupStaffingSeederDependencies) {
     this.profileSeeder = profileSeeder;
@@ -46,6 +49,8 @@ export class UsualSetupStaffingSeeder implements IUsualSetupStaffingSeeder {
     this.shiftRepository = shiftRepository;
     this.usualSetupRepository = usualSetupRepository;
     this.ministryRepository = ministryRepository;
+    this.ministrySchedulingSettingsRepository =
+      ministrySchedulingSettingsRepository;
   }
 
   async loadSetup({
@@ -62,6 +67,11 @@ export class UsualSetupStaffingSeeder implements IUsualSetupStaffingSeeder {
       churchId,
       tx,
     });
+    const directions =
+      await this.ministrySchedulingSettingsRepository.listDirections({
+        churchId,
+        tx,
+      });
 
     const entriesByMinistry = new Map<MinistryId, ProfileSeederEntry[]>();
     for (const entry of entries) {
@@ -78,7 +88,10 @@ export class UsualSetupStaffingSeeder implements IUsualSetupStaffingSeeder {
     return {
       entriesByMinistry,
       directionByMinistry: new Map(
-        ministries.map((ministry) => [ministry.id, ministry.defaultDirection]),
+        ministries.map((ministry) => [
+          ministry.id,
+          directions.get(ministry.id) ?? 'all_out',
+        ]),
       ),
       globalDefaultAllIn: false,
       timeZone,

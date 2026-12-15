@@ -65,7 +65,7 @@ beforeAll(async () => {
     eventTemplateManager: {} as never,
     planningEventManager: {} as never,
     activeChurchResolver: activeChurchResolver as never,
-    ministryManager: {} as never,
+    usualSetupManager: {} as never,
     setupProgressManager: {} as never,
     authorityGuard: authorityGuard as never,
   });

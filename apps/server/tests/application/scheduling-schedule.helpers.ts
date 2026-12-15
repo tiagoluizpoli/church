@@ -22,6 +22,7 @@ import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/dr
 import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { DrizzleMinistrySchedulingSettingsRepository } from '@/infrastructure/repositories/drizzle-ministry-scheduling-settings.repository';
 import { DrizzleNotificationRepository } from '@/infrastructure/repositories/drizzle-notification.repository';
 import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
 import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
@@ -142,6 +143,10 @@ export function createSchedulingManagers({
       shiftRepository: shiftRepo,
       usualSetupRepository,
       ministryRepository: ministryRepo,
+      ministrySchedulingSettingsRepository:
+        new DrizzleMinistrySchedulingSettingsRepository({
+          db: schedulingTestDb,
+        }),
     }),
     cycleRepository: new DrizzleCycleRepository({ db: schedulingTestDb }),
     eventTemplateRepository: new DrizzleEventTemplateRepository({

@@ -15,6 +15,7 @@ import type {
 } from '../../services/church-identity/profile-seeder.types';
 import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
 import type { MinistryParticipationRepository } from '@/domain/contracts/infrastructure/ministry-participation.repository';
+import type { MinistrySchedulingSettingsRepository } from '@/domain/contracts/infrastructure/ministry-scheduling-settings.repository';
 import type { ShiftRepository } from '@/domain/contracts/infrastructure/shift.repository';
 import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
 import type { UsualSetupRepository } from '@/domain/contracts/infrastructure/usual-setup.repository';
@@ -80,6 +81,7 @@ export interface UsualSetupStaffingSeederDependencies {
   shiftRepository: ShiftRepository;
   usualSetupRepository: UsualSetupRepository;
   ministryRepository: MinistryRepository;
+  ministrySchedulingSettingsRepository: MinistrySchedulingSettingsRepository;
   profileSeeder: IProfileSeeder;
 }
 

@@ -109,7 +109,7 @@ export function buildControllers({
       authorityGuard,
     }),
     new MinistryAdminController({
-      ministryManager,
+      usualSetupManager,
       activeChurchResolver,
       sessionGateway,
       authorityGuard,

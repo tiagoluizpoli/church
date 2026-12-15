@@ -83,7 +83,6 @@ export const usualSetup = pgTable(
     sourceTemplateTimeBlockId: uuid('source_template_time_block_id')
       .notNull()
       .references(() => templateTimeBlock.id, { onDelete: 'cascade' }),
-    serves: boolean('serves').default(true).notNull(),
     shiftSplit: jsonb('shift_split').$type<ShiftSplitSpec>().notNull(),
     headcounts: jsonb('headcounts')
       .$type<UsualSetupHeadcount[]>()

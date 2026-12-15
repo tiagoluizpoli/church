@@ -50,6 +50,7 @@ import {
   createTransactionContextFake,
   createUnavailableShiftRepositoryFake,
   createUnitOfWorkFake,
+  createUsuallyServesRepositoryFake,
   createUsualSetupRepositoryFake,
   createVolunteerRepositoryFake,
 } from '@/tests/test-support/repository-contract-fakes';
@@ -227,6 +228,7 @@ function createHarness() {
     eventRepository,
     eventTimeBlockRepository,
     usualSetupRepository,
+    usuallyServesRepository: createUsuallyServesRepositoryFake(),
     eventTemplateRepository,
     sectorRepository,
     ministryRepository: ministryRepo,

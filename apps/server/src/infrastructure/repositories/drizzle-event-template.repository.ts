@@ -1,4 +1,4 @@
-import { eventTemplate, templateTimeBlock, usualSetup } from '@church/db';
+import { eventTemplate, templateTimeBlock, usuallyServes } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { nowAsDate } from '@lunalabs/time';
 import { and, asc, eq, inArray, notInArray, sql } from 'drizzle-orm';
@@ -255,15 +255,15 @@ export class DrizzleEventTemplateRepository implements EventTemplateRepository {
   }
 
   /**
-   * Distinct Ministries whose persisted Usual setup entries (including
-   * `serves: false`) reference each current block, and their union.
+   * Distinct Ministries with a usual serves answer (yes or no) for each
+   * current block, and their union.
    */
   async getUsage(input: GetEventTemplateInput): Promise<EventTemplateUsage> {
     await this.getById(input);
     const db = getClient({ db: this.db, tx: input.tx });
     const setupJoin = and(
-      eq(usualSetup.sourceTemplateTimeBlockId, templateTimeBlock.id),
-      eq(usualSetup.churchId, templateTimeBlock.churchId),
+      eq(usuallyServes.templateTimeBlockId, templateTimeBlock.id),
+      eq(usuallyServes.churchId, templateTimeBlock.churchId),
     );
     const scope = and(
       eq(templateTimeBlock.templateId, input.templateId),
@@ -275,19 +275,19 @@ export class DrizzleEventTemplateRepository implements EventTemplateRepository {
     const blockRows = await db
       .select({
         blockId: templateTimeBlock.id,
-        ministryCount: sql<number>`count(distinct ${usualSetup.ministryId})::int`,
+        ministryCount: sql<number>`count(distinct ${usuallyServes.ministryId})::int`,
       })
       .from(templateTimeBlock)
-      .leftJoin(usualSetup, setupJoin)
+      .leftJoin(usuallyServes, setupJoin)
       .where(scope)
       .groupBy(templateTimeBlock.id, templateTimeBlock.order)
       .orderBy(asc(templateTimeBlock.order), asc(templateTimeBlock.id));
     const [total] = await db
       .select({
-        ministryCount: sql<number>`count(distinct ${usualSetup.ministryId})::int`,
+        ministryCount: sql<number>`count(distinct ${usuallyServes.ministryId})::int`,
       })
       .from(templateTimeBlock)
-      .innerJoin(usualSetup, setupJoin)
+      .innerJoin(usuallyServes, setupJoin)
       .where(scope);
     return {
       templateId: input.templateId,

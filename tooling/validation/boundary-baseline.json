@@ -177,9 +177,6 @@
       "@church/db#ministryParticipation",
       "@church/db#participationEventTimeBlockInclusion"
     ],
-    "apps/server/src/infrastructure/repositories/drizzle-event-template.repository.ts": [
-      "@church/db#usualSetup"
-    ],
     "apps/server/src/infrastructure/repositories/drizzle-event-time-block.repository.ts": [
       "@church/db#assignment",
       "@church/db#ministryParticipation",

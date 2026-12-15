@@ -40,6 +40,7 @@ export { DrizzleTransactionContext } from './drizzle-transaction-context';
 export { DrizzleUnavailableShiftRepository } from './drizzle-unavailable-shift.repository';
 export { DrizzleUnitOfWork } from './drizzle-unit-of-work';
 export { DrizzleUsualSetupRepository } from './drizzle-usual-setup.repository';
+export { DrizzleUsuallyServesRepository } from './drizzle-usually-serves.repository';
 export { DrizzleVolunteerRepository } from './drizzle-volunteer.repository';
 export { DrizzleVolunteerTransferRepository } from './drizzle-volunteer-transfer.repository';
 export { getClient, withChurchIsolation } from './helpers';

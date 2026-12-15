@@ -172,6 +172,7 @@ describe('DbUsualSetupManager.setDefaultDirection', () => {
       new DrizzleMinistrySchedulingSettingsRepository({ db }),
     unitOfWork: new DrizzleUnitOfWork({ db }),
     usualSetupRepository: {} as never,
+    usuallyServesRepository: {} as never,
     participationReader: {} as never,
   });
 

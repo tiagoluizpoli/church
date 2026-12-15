@@ -87,6 +87,7 @@ export function buildManagers({
     availabilityCheckRepository,
     ministryParticipationRepository,
     usualSetupRepository,
+    usuallyServesRepository,
     shiftRepository,
     churchRepository,
     publicEventRepository,
@@ -492,6 +493,7 @@ export function buildManagers({
       ministrySchedulingSettingsRepository,
       unitOfWork,
       usualSetupRepository,
+      usuallyServesRepository,
       participationReader,
     });
   const scheduleBuilderReader =

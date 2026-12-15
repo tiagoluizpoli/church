@@ -19,6 +19,7 @@ import {
   templateTimeBlock,
   unavailableShift,
   user,
+  usuallyServes,
   usualSetup,
   volunteer,
 } from '@church/db';
@@ -227,16 +228,18 @@ async function standingRuleProblems({
       actual: await keysOf({
         db,
         query: sql`select m.name || '|' || to_char(b.start_time, 'HH24:MI') || '|' || t.recurrence::text
-            || '|' || p.serves || '|' || (p.shift_split ->> 'kind') || (p.shift_split ->> 'count')
+            || '|' || s.serves || '|' || coalesce(p.shift_split ->> 'kind', 'equal') || coalesce(p.shift_split ->> 'count', '1')
             || '|' || coalesce((select string_agg(r.name || '/' || sc.name || '/' || (h ->> 'peopleNeeded'), ',' order by r.name, sc.name)
               from jsonb_array_elements(p.headcounts) h
               join ${role} r on r.id = (h ->> 'roleId')::uuid
               join ${sector} sc on sc.id = (h ->> 'sectorId')::uuid), '') as key
-          from ${usualSetup} p
-          join ${ministry} m on m.id = p.ministry_id
-          join ${templateTimeBlock} b on b.id = p.source_template_time_block_id
+          from ${usuallyServes} s
+          left join ${usualSetup} p
+            on p.ministry_id = s.ministry_id and p.source_template_time_block_id = s.template_time_block_id
+          join ${ministry} m on m.id = s.ministry_id
+          join ${templateTimeBlock} b on b.id = s.template_time_block_id
           join ${eventTemplate} t on t.id = b.template_id
-          where p.church_id = ${churchId}`,
+          where s.church_id = ${churchId}`,
       }),
       expected: servingRules.flatMap((rule) =>
         templates.flatMap((template) =>

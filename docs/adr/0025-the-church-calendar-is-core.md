@@ -13,4 +13,5 @@ EventTemplates, Recurrence, template precedence, Cycles, Events and EventTimeBlo
 - A Church without Volunteer Scheduling that wants Kids must open a Cycle; creating one fills it from its templates.
 - The Cycle's *Send to Ministries* and the states *Draft · Sent · Past* become *Open the Cycle* and *Draft · Open · Past* in code, API and UI, so "publish" stays reserved for Schedules.
 - Usual Setup is stored in two places (the serves tick in Core, Shift split and headcounts in Scheduling) but stays one screen, proven unchanged by before-and-after screenshots.
+- Until a Module needs the block grid without Scheduling, the Usual Setup screen and its two operations stay Scheduling's and write the serves tick through Core in the same transaction; that first Module builds Core's own grid ([#1541](https://github.com/tiagoluizpoli/church/issues/1541)).
 - Prep time and Wrap-up time are not Core: each Module keeps its own pair in its part of each Ministry.

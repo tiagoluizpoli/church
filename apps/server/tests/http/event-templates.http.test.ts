@@ -7,10 +7,11 @@ import {
   shiftRequirement,
   templatePrecedence,
   templateTimeBlock,
+  usuallyServes,
   usualSetup,
 } from '@church/db';
 import { fromDate, parseTimeOfDay } from '@lunalabs/time';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import {
   afterAll,
   beforeAll,
@@ -857,21 +858,25 @@ function getUsage(templateId: string) {
 }
 
 async function setupRows() {
-  return (await schedulingTestDb.select().from(usualSetup)).map(
-    ({
-      ministryId,
-      sourceTemplateTimeBlockId,
-      serves,
-      shiftSplit,
-      headcounts,
-    }) => ({
-      ministryId,
-      sourceTemplateTimeBlockId,
-      serves,
-      shiftSplit,
-      headcounts,
-    }),
-  );
+  return schedulingTestDb
+    .select({
+      ministryId: usuallyServes.ministryId,
+      sourceTemplateTimeBlockId: usuallyServes.templateTimeBlockId,
+      serves: usuallyServes.serves,
+      shiftSplit: usualSetup.shiftSplit,
+      headcounts: usualSetup.headcounts,
+    })
+    .from(usuallyServes)
+    .leftJoin(
+      usualSetup,
+      and(
+        eq(usualSetup.ministryId, usuallyServes.ministryId),
+        eq(
+          usualSetup.sourceTemplateTimeBlockId,
+          usuallyServes.templateTimeBlockId,
+        ),
+      ),
+    );
 }
 
 async function blockRows() {

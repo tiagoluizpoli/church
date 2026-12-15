@@ -651,7 +651,7 @@ async function seedUsualSetup(sectorId: string) {
     ministryId: fixture.worshipId,
     sourceTemplateTimeBlockId: block.id,
     id: randomUUID(),
-    serves: false,
+    serves: true,
     shiftSplit: { kind: 'equal', count: 1 },
     headcounts: [
       { shiftIndex: 0, sectorId, roleId: fixture.roleId, peopleNeeded: 2 },

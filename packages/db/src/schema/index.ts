@@ -7,6 +7,7 @@ export * from './core/event-templates';
 export * from './core/onboarding';
 export * from './core/organization';
 export * from './core/todo';
+export * from './core/usually-serves';
 export * from './email/runtime-configuration';
 export * from './notifications/enums';
 export * from './notifications/notifications';

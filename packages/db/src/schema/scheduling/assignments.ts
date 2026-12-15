@@ -11,12 +11,12 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { user } from '../core/auth';
+import { cycle } from '../core/calendar';
 import { church } from '../core/church';
 import { ministry, role, volunteer } from '../core/core';
 import { availabilityCheck } from './availability-checks';
 import { assignmentStatusEnum, auditActionEnum } from './enums';
 import { ministryParticipation } from './participation';
-import { cycle } from './planning';
 import { shift, shiftRequirement } from './scheduling';
 
 export const assignment = pgTable(

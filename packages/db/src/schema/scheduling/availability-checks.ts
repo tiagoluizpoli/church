@@ -6,10 +6,10 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { cycle } from '../core/calendar';
 import { church } from '../core/church';
 import { ministry, ministryMembership } from '../core/core';
 import { availabilityCheckStateEnum } from './enums';
-import { cycle } from './planning';
 
 /** One Ask per Schedule: a Schedule is one Ministry's part of one Cycle. */
 export const availabilityAsk = pgTable(

@@ -13,7 +13,6 @@ import {
 import { user } from './auth';
 import { church } from './church';
 import {
-  defaultDirectionEnum,
   membershipStatusEnum,
   ministryAccessLevelEnum,
   teamAccessLevelEnum,
@@ -33,13 +32,6 @@ export const ministry = pgTable(
       .references(() => church.id, { onDelete: 'cascade' }),
     name: varchar('name', { length: 255 }).notNull(),
     description: text('description'),
-    defaultDirection: defaultDirectionEnum('default_direction')
-      .default('all_out')
-      .notNull(),
-    /** The export's catch-all Event group as renamed; null keeps the default. */
-    eventGroupCatchAllName: varchar('event_group_catch_all_name', {
-      length: 255,
-    }),
     deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'date' }),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' })
       .defaultNow()

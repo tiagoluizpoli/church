@@ -14,6 +14,7 @@ export * from './scheduling/assignments';
 export * from './scheduling/availability-checks';
 export * from './scheduling/enums';
 export * from './scheduling/event-groups';
+export * from './scheduling/ministry-settings';
 export * from './scheduling/participation';
 export * from './scheduling/planning';
 export * from './scheduling/scheduling';

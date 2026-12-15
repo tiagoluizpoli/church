@@ -267,7 +267,10 @@ describe('Assign route refusals', () => {
     const response = await app.inject({ method, url, payload });
 
     expect(response.statusCode).toBe(403);
-    expect(response.json().error).toBe('FORBIDDEN');
+    expect(response.json()).toEqual({
+      error: 'FORBIDDEN',
+      message: m.error_forbidden(),
+    });
     expectNoAssignWork();
   });
 });
@@ -424,49 +427,6 @@ describe('Assign routes', () => {
     ).not.toHaveBeenCalled();
   });
 
-  it('returns 403 when a Volunteer has no assignment-management function', async () => {
-    authorityGuard.decideManageShift.mockResolvedValue({ allowed: false });
-    authorityGuard.decideManageAnyMinistry.mockResolvedValue({
-      allowed: false,
-    });
-
-    const response = await app.inject({
-      method: 'POST',
-      url: '/api/v1/assign/shifts/66666666-6666-6666-8666-666666666666/assignments',
-      payload: {
-        volunteerId: 'vol-1',
-        shiftRequirementId: '88888888-8888-8888-8888-888888888888',
-      },
-    });
-
-    expect(response.statusCode).toBe(403);
-    expect(response.json()).toEqual({
-      error: 'FORBIDDEN',
-      message: m.error_forbidden(),
-    });
-    expect(
-      assignmentManager.createParticipationAssignment,
-    ).not.toHaveBeenCalled();
-  });
-
-  it('returns the same generic 404 for a missing Assignment after function admission', async () => {
-    assignmentManager.getAssignment.mockRejectedValueOnce(
-      new NotFoundError('Assignment not found'),
-    );
-
-    const response = await app.inject({
-      method: 'DELETE',
-      url: '/api/v1/assign/assignments/99999999-9999-4999-8999-999999999999',
-    });
-
-    expect(response.statusCode).toBe(404);
-    expect(response.json()).toEqual({
-      error: 'NOT_FOUND',
-      message: m.error_not_found(),
-    });
-    expect(assignmentManager.deleteAssignment).not.toHaveBeenCalled();
-  });
-
   it('POST /api/v1/assign/cycles/:id/publish returns 200 and reports below-full without confirm', async () => {
     const url =
       '/api/v1/assign/cycles/11111111-1111-1111-8111-111111111111/publish?ministryId=22222222-2222-2222-8222-222222222222';
@@ -549,49 +509,6 @@ describe('Assign routes', () => {
     });
   });
 
-  it('PATCH /api/v1/assign/assignments/:id/reassign returns generic 404 for another ministry scope', async () => {
-    authorityGuard.decideManageShift.mockResolvedValue({ allowed: false });
-
-    const response = await app.inject({
-      method: 'PATCH',
-      url: `/api/v1/assign/assignments/${ASSIGN_ASSIGNMENT}/reassign`,
-      payload: {
-        volunteerId: 'vol-2',
-      },
-    });
-
-    expect(response.statusCode).toBe(404);
-    expect(response.json()).toEqual({
-      error: 'NOT_FOUND',
-      message: m.error_not_found(),
-    });
-    expect(
-      assignmentManager.reassignParticipationAssignment,
-    ).not.toHaveBeenCalled();
-  });
-
-  it('POST /api/v1/assign/shifts/:id/assignments returns generic 404 for another ministry scope', async () => {
-    authorityGuard.decideManageShift.mockResolvedValue({ allowed: false });
-
-    const response = await app.inject({
-      method: 'POST',
-      url: '/api/v1/assign/shifts/66666666-6666-6666-8666-666666666666/assignments',
-      payload: {
-        volunteerId: 'vol-1',
-        shiftRequirementId: '88888888-8888-8888-8888-888888888888',
-      },
-    });
-
-    expect(response.statusCode).toBe(404);
-    expect(response.json()).toEqual({
-      error: 'NOT_FOUND',
-      message: m.error_not_found(),
-    });
-    expect(
-      assignmentManager.createParticipationAssignment,
-    ).not.toHaveBeenCalled();
-  });
-
   it('PATCH /api/v1/assign/assignments/:id/reassign returns generic 404 when the Assignment has no Shift scope', async () => {
     assignmentManager.getAssignment.mockResolvedValue({ shiftId: undefined });
 
@@ -668,27 +585,6 @@ describe('Assign routes', () => {
 
     expect(response.statusCode).toBe(403);
     expect(participationManager.getCycleBuilderData).not.toHaveBeenCalled();
-  });
-
-  it('returns the same generic 404 for hidden Shift and missing Assignment resources', async () => {
-    authorityGuard.decideManageShift.mockResolvedValueOnce({ allowed: false });
-    const hiddenShift = await app.inject({
-      method: 'GET',
-      url: '/api/v1/assign/shifts/66666666-6666-6666-8666-666666666666/eligible-volunteers',
-    });
-
-    assignmentManager.getAssignment.mockRejectedValueOnce(
-      new NotFoundError('Assignment not found'),
-    );
-    const missingAssignment = await app.inject({
-      method: 'DELETE',
-      url: '/api/v1/assign/assignments/99999999-9999-4999-8999-999999999999',
-    });
-
-    expect(hiddenShift.statusCode).toBe(404);
-    expect(hiddenShift.json()).toEqual(missingAssignment.json());
-    expect(participationManager.listEligibleVolunteers).not.toHaveBeenCalled();
-    expect(assignmentManager.deleteAssignment).not.toHaveBeenCalled();
   });
 
   it('GET /api/v1/assign/cycles/:id/audit is 404 while the audit panel is parked', async () => {

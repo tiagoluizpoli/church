@@ -13,7 +13,6 @@
   "apps/server/tests/dtos/church-settings.dto.test.ts",
   "apps/server/tests/dtos/cycle-builder.dto.test.ts",
   "apps/server/tests/dtos/cycle.dto.test.ts",
-  "apps/server/tests/dtos/event.dto.test.ts",
   "apps/server/tests/dtos/event-template.dto.test.ts",
   "apps/server/tests/dtos/event-time-block.dto.test.ts",
   "apps/server/tests/dtos/participation.dto.test.ts",

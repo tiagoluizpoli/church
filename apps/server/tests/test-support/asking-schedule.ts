@@ -39,7 +39,10 @@ export function buildAvailabilityCheckManager({
     participationRepository: new DrizzleMinistryParticipationRepository({ db }),
     availabilityCheckRepository: new DrizzleAvailabilityCheckRepository({ db }),
     cycleRepository: new DrizzleCycleRepository({ db }),
-    ministryRepository: new DrizzleMinistryRepository({ db }),
+    ministryRepository: new DrizzleMinistryRepository({
+      db,
+      reviewAnswers: [],
+    }),
     churchRepository: new DrizzleChurchRepository({ db }),
     availabilityOpener: buildDrizzleAvailabilityOpener({ db }),
     notifications,

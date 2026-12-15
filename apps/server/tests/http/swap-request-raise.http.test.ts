@@ -85,7 +85,10 @@ function makeManager(
   database: typeof db = db,
 ) {
   const plainEventRepo = new DrizzleEventRepository({ db: database });
-  const ministryRepo = new DrizzleMinistryRepository({ db: database });
+  const ministryRepo = new DrizzleMinistryRepository({
+    db: database,
+    reviewAnswers: [],
+  });
   return new DbSwapRequestManager({
     swapRequestRepo: new DrizzleSwapRequestRepository({ db: database }),
     assignmentRepo: new DrizzleAssignmentRepository({ db: database }),

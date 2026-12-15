@@ -50,7 +50,7 @@ runMinistryRepositoryContractTests(
   async () => {
     await truncateAll();
     await seed();
-    return new DrizzleMinistryRepository({ db: testDb });
+    return new DrizzleMinistryRepository({ db: testDb, reviewAnswers: [] });
   },
   async () => {
     await truncateAll();

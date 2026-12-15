@@ -97,7 +97,10 @@ export function createSchedulingManagers({
   const volunteerRepo = new DrizzleVolunteerRepository({
     db: schedulingTestDb,
   });
-  const ministryRepo = new DrizzleMinistryRepository({ db: schedulingTestDb });
+  const ministryRepo = new DrizzleMinistryRepository({
+    db: schedulingTestDb,
+    reviewAnswers: [],
+  });
   const unavailableShiftRepo = new DrizzleUnavailableShiftRepository({
     db: schedulingTestDb,
   });

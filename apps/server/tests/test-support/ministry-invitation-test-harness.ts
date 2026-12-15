@@ -67,7 +67,10 @@ export function createMinistryInvitationTestHarness({
   });
   const roleRepository = new DrizzleRoleRepository({ db });
   const membershipRepository = new DrizzleMinistryMembershipRepository({ db });
-  const ministryRepository = new DrizzleMinistryRepository({ db });
+  const ministryRepository = new DrizzleMinistryRepository({
+    db,
+    reviewAnswers: [],
+  });
   const churchRepository = new DrizzleChurchRepository({ db });
   const outboxRepository = new DrizzleOutboxRepository({ db });
   const volunteerRepository = new DrizzleVolunteerRepository({ db });

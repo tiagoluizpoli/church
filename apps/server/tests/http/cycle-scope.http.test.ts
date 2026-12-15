@@ -63,7 +63,10 @@ beforeAll(async () => {
       db: schedulingTestDb,
     }),
     cycleRepository: new DrizzleCycleRepository({ db: schedulingTestDb }),
-    ministryRepository: new DrizzleMinistryRepository({ db: schedulingTestDb }),
+    ministryRepository: new DrizzleMinistryRepository({
+      db: schedulingTestDb,
+      reviewAnswers: [],
+    }),
     churchRepository: new DrizzleChurchRepository({ db: schedulingTestDb }),
     availabilityOpener: buildDrizzleAvailabilityOpener({
       db: schedulingTestDb,

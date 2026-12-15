@@ -87,7 +87,10 @@ beforeAll(async () => {
         scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
         eventRepository: {} as never,
         eventTimeBlockRepository: {} as never,
-        ministryRepository: new DrizzleMinistryRepository({ db }),
+        ministryRepository: new DrizzleMinistryRepository({
+          db,
+          reviewAnswers: [],
+        }),
       }),
     }),
   });

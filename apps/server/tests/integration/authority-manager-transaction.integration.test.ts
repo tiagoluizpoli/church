@@ -32,7 +32,10 @@ async function inOneConnectionTransaction<T>(
     scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
     eventRepository: new DrizzleEventRepository({ db }),
     eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({ db }),
-    ministryRepository: new DrizzleMinistryRepository({ db }),
+    ministryRepository: new DrizzleMinistryRepository({
+      db,
+      reviewAnswers: [],
+    }),
   });
   try {
     return await new DrizzleUnitOfWork({ db }).run((tx) => work(manager, tx));

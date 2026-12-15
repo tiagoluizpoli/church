@@ -27,7 +27,10 @@ export function schedulingInboxPage({
 }: SchedulingInboxPageInput): IInboxPageRewording<NotificationOwner> {
   const schedulingFacts = new SchedulingNotificationFacts({
     churchRepository: new DrizzleChurchRepository({ db }),
-    ministryRepository: new DrizzleMinistryRepository({ db }),
+    ministryRepository: new DrizzleMinistryRepository({
+      db,
+      reviewAnswers: [],
+    }),
     cycleRepository: new DrizzleCycleRepository({ db }),
     eventRepository: new DrizzlePlanningEventRepository({ db }),
     availabilityCheckRepository: new DrizzleAvailabilityCheckRepository({ db }),

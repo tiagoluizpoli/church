@@ -104,7 +104,10 @@ function createParticipationModules(): ParticipationModules {
     volunteerRepository: new DrizzleVolunteerRepository({
       db: schedulingTestDb,
     }),
-    ministryRepository: new DrizzleMinistryRepository({ db: schedulingTestDb }),
+    ministryRepository: new DrizzleMinistryRepository({
+      db: schedulingTestDb,
+      reviewAnswers: [],
+    }),
     usualSetupRepository: new DrizzleUsualSetupRepository({
       db: schedulingTestDb,
     }),

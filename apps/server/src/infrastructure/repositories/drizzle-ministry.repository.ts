@@ -89,7 +89,7 @@ async function refuseNameInUse<T>({
 }
 
 export class DrizzleMinistryRepository implements MinistryRepository {
-  constructor({ db, reviewAnswers = [] }: DrizzleMinistryRepositoryInput) {
+  constructor({ db, reviewAnswers }: DrizzleMinistryRepositoryInput) {
     this.db = db;
     this.reviewAnswers = reviewAnswers;
   }
@@ -100,6 +100,7 @@ export class DrizzleMinistryRepository implements MinistryRepository {
   /** Whether any Module's answer flags the outer query's `ministry` row. */
   private needsReview(churchId: ChurchId): SQL {
     const conditions = this.reviewAnswers.map(
+      // The domain brands the condition opaque; infrastructure built it as SQL.
       (answer) => answer.needsReview({ churchId }) as unknown as SQL,
     );
     return or(...conditions) ?? sql`false`;

@@ -67,7 +67,10 @@ beforeAll(async () => {
   });
   const actorRepository = new DrizzleAuthorityActorResolver({ db });
   const unitOfWork = new DrizzleUnitOfWork({ db });
-  const ministryRepository = new DrizzleMinistryRepository({ db });
+  const ministryRepository = new DrizzleMinistryRepository({
+    db,
+    reviewAnswers: [],
+  });
   const managers = createSchedulingManagers();
   const controller = new AssignControllers({
     sessionGateway: testSessionGateway(),

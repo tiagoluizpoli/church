@@ -7,6 +7,6 @@ export interface RefuseNameInUseInput<T> {
 
 export interface DrizzleMinistryRepositoryInput {
   db: AnyDrizzleDb;
-  /** The Modules' "needs review" conditions; none flags no row. */
-  reviewAnswers?: MinistryReviewAnswer[];
+  /** The Modules' "needs review" conditions; an empty list flags no row. */
+  reviewAnswers: MinistryReviewAnswer[];
 }

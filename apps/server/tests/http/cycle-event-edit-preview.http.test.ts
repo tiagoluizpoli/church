@@ -143,7 +143,10 @@ beforeAll(async () => {
         participationRepository,
         shiftRepository: new DrizzleShiftRepository({ db }),
         usualSetupRepository: new DrizzleUsualSetupRepository({ db }),
-        ministryRepository: new DrizzleMinistryRepository({ db }),
+        ministryRepository: new DrizzleMinistryRepository({
+          db,
+          reviewAnswers: [],
+        }),
         ministrySchedulingSettingsRepository:
           new DrizzleMinistrySchedulingSettingsRepository({
             db,

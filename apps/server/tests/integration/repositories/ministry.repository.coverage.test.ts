@@ -17,7 +17,10 @@ describe('DrizzleMinistryRepository (extra coverage)', () => {
 
   it('getById throws NotFoundError for an invalid uuid', async () => {
     const seed = await seedSchedulingPhase3Base();
-    const repo = new DrizzleMinistryRepository({ db: schedulingTestDb });
+    const repo = new DrizzleMinistryRepository({
+      db: schedulingTestDb,
+      reviewAnswers: [],
+    });
     await expect(
       repo.getById({
         churchId: ChurchId.from(seed.churchAId),
@@ -28,7 +31,10 @@ describe('DrizzleMinistryRepository (extra coverage)', () => {
 
   it('listByChurch excludes soft-deleted ministries', async () => {
     const seed = await seedSchedulingPhase3Base();
-    const repo = new DrizzleMinistryRepository({ db: schedulingTestDb });
+    const repo = new DrizzleMinistryRepository({
+      db: schedulingTestDb,
+      reviewAnswers: [],
+    });
     const churchId = ChurchId.from(seed.churchAId);
 
     const before = await repo.listByChurch({ churchId });

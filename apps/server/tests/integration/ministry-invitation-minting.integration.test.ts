@@ -51,7 +51,10 @@ const ministryInvitationRepository = new DrizzleMinistryInvitationRepository({
   config: appConfig,
 });
 const roleRepository = new DrizzleRoleRepository({ db: testDb });
-const ministryRepository = new DrizzleMinistryRepository({ db: testDb });
+const ministryRepository = new DrizzleMinistryRepository({
+  db: testDb,
+  reviewAnswers: [],
+});
 const authorityManager = new DbAuthorityManager({
   actorRepository: new DrizzleAuthorityActorResolver({ db: testDb }),
   scopeRepository: new DrizzleSchedulingScopeResolver({ db: testDb }),
@@ -84,7 +87,7 @@ function createOneConnectionManager() {
     connectionTimeoutMillis: 2_000,
   });
   const db = drizzle(pool, { schema });
-  const ministries = new DrizzleMinistryRepository({ db });
+  const ministries = new DrizzleMinistryRepository({ db, reviewAnswers: [] });
   const outbox = new DrizzleOutboxRepository({ db });
   const oneConnectionManager = new DbMinistryInvitationManager({
     churchIdentity: nullChurchIdentity,

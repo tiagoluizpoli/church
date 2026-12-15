@@ -74,7 +74,10 @@ beforeAll(async () => {
       }),
       notificationKinds: schedulingInboxPage({ db }),
       churchRepository: new DrizzleChurchRepository({ db }),
-      ministryRepository: new DrizzleMinistryRepository({ db }),
+      ministryRepository: new DrizzleMinistryRepository({
+        db,
+        reviewAnswers: [],
+      }),
     }),
     activeChurchResolver: new DbActiveChurchResolver({
       actorRepository,

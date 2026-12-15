@@ -913,7 +913,10 @@ describe('notification facts and Cycle counts', () => {
     const { churchId, ministryId, cycleId } = seeded;
     const facts = new SchedulingNotificationFacts({
       churchRepository: new DrizzleChurchRepository({ db }),
-      ministryRepository: new DrizzleMinistryRepository({ db }),
+      ministryRepository: new DrizzleMinistryRepository({
+        db,
+        reviewAnswers: [],
+      }),
       cycleRepository: cycleRepo,
       eventRepository: planningEventRepo,
       availabilityCheckRepository: availabilityCheckRepo,

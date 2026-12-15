@@ -53,6 +53,7 @@ function createManagers() {
   });
   const ministryRepository = new DrizzleMinistryRepository({
     db: schedulingTestDb,
+    reviewAnswers: [],
   });
   const eventTimeBlockRepository = new DrizzleEventTimeBlockRepository({
     db: schedulingTestDb,

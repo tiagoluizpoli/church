@@ -124,7 +124,10 @@ beforeAll(async () => {
     scopeRepository: {} as never,
     eventRepository: {} as never,
     eventTimeBlockRepository: {} as never,
-    ministryRepository: new DrizzleMinistryRepository({ db }),
+    ministryRepository: new DrizzleMinistryRepository({
+      db,
+      reviewAnswers: [],
+    }),
   });
   const unitOfWork = new DrizzleUnitOfWork({ db });
   const churchAccessRepository = new DrizzleChurchAccessRepository({ db });
@@ -159,7 +162,10 @@ beforeAll(async () => {
     config: appConfig,
   });
   roleManager = new DbMinistryRoleManager({
-    ministryRepository: new DrizzleMinistryRepository({ db }),
+    ministryRepository: new DrizzleMinistryRepository({
+      db,
+      reviewAnswers: [],
+    }),
     roleRepository: new DrizzleRoleRepository({ db }),
     unitOfWork,
     archiveBlockerAnswers: [new DrizzleSchedulingArchiveBlockers({ db })],
@@ -197,7 +203,10 @@ beforeAll(async () => {
         db,
       }),
       cycleRepository: new DrizzleCycleRepository({ db }),
-      ministryRepository: new DrizzleMinistryRepository({ db }),
+      ministryRepository: new DrizzleMinistryRepository({
+        db,
+        reviewAnswers: [],
+      }),
       churchRepository: new DrizzleChurchRepository({ db }),
       availabilityOpener: buildDrizzleAvailabilityOpener({ db }),
       notifications,

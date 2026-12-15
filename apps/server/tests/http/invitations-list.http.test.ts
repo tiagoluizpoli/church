@@ -70,7 +70,10 @@ type Persona =
 let app: FastifyTypedInstance;
 
 beforeAll(async () => {
-  const ministryRepository = new DrizzleMinistryRepository({ db });
+  const ministryRepository = new DrizzleMinistryRepository({
+    db,
+    reviewAnswers: [],
+  });
   app = await createFastify({
     locale: testLocale,
     errorReporter: testErrorReporter,

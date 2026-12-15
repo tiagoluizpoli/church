@@ -120,7 +120,10 @@ afterAll(async () => {
 });
 
 describe('DbMinistryManager.listByLeader (T032)', () => {
-  const ministryRepo = new DrizzleMinistryRepository({ db: db });
+  const ministryRepo = new DrizzleMinistryRepository({
+    db: db,
+    reviewAnswers: [],
+  });
   const volunteerRepo = new DrizzleVolunteerRepository({ db: db });
   const manager = new DbMinistryManager({
     ministryRepo,
@@ -161,7 +164,10 @@ describe('DbMinistryManager.listByLeader (T032)', () => {
 describe('DbUsualSetupManager.setDefaultDirection', () => {
   const manager = new DbUsualSetupManager({
     eventTemplateRepository: {} as never,
-    ministryRepository: new DrizzleMinistryRepository({ db }),
+    ministryRepository: new DrizzleMinistryRepository({
+      db,
+      reviewAnswers: [],
+    }),
     ministrySchedulingSettingsRepository:
       new DrizzleMinistrySchedulingSettingsRepository({ db }),
     unitOfWork: new DrizzleUnitOfWork({ db }),

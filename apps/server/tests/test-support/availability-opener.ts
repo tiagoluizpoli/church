@@ -19,7 +19,10 @@ export function buildDrizzleAvailabilityOpener({
     availabilityCheckRepository: new DrizzleAvailabilityCheckRepository({ db }),
     participationRepository: new DrizzleMinistryParticipationRepository({ db }),
     cycleRepository: new DrizzleCycleRepository({ db }),
-    ministryRepository: new DrizzleMinistryRepository({ db }),
+    ministryRepository: new DrizzleMinistryRepository({
+      db,
+      reviewAnswers: [],
+    }),
     churchRepository: new DrizzleChurchRepository({ db }),
   });
 }

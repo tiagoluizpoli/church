@@ -106,7 +106,10 @@ function createManagers() {
   });
   const shiftRepository = new DrizzleShiftRepository({ db });
   const usualSetupRepository = new DrizzleUsualSetupRepository({ db });
-  const ministryRepository = new DrizzleMinistryRepository({ db });
+  const ministryRepository = new DrizzleMinistryRepository({
+    db,
+    reviewAnswers: [],
+  });
   const templateRepository = new DrizzleEventTemplateRepository({ db });
   const staffingSeeder = new UsualSetupStaffingSeeder({
     profileSeeder: new ProfileSeeder(),

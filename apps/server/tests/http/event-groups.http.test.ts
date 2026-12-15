@@ -84,7 +84,10 @@ beforeAll(async () => {
     locale: testLocale,
     errorReporter: testErrorReporter,
   });
-  const ministryRepository = new DrizzleMinistryRepository({ db });
+  const ministryRepository = new DrizzleMinistryRepository({
+    db,
+    reviewAnswers: [],
+  });
   const eventGroupRepository = new DrizzleEventGroupRepository({
     db,
     ministrySchedulingSettingsRepository:

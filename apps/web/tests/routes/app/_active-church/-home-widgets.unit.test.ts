@@ -127,6 +127,18 @@ describe('Home priority across Modules', () => {
     ).toEqual({ kind: 'check-pending', check: check('soon', '2026-11-30') });
   });
 
+  it('keeps server order between answers due the same day', () => {
+    expect(
+      derivePriority({
+        churchDay,
+        checks: [
+          check('first', '2026-12-10'),
+          check('second', '2026-12-10T18:00:00Z'),
+        ],
+      }),
+    ).toEqual({ kind: 'check-pending', check: check('first', '2026-12-10') });
+  });
+
   it('then people without a Ministry', () => {
     expect(
       derivePriority({ churchDay, checks: [], withoutMinistry: 3 }),

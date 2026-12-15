@@ -41,10 +41,15 @@ export function checkPriorities({
   churchDay,
   checks = [],
 }: CheckPrioritiesInput): RankedPriority<CheckPriority>[] {
-  // list-order: picks the check due first; the list itself keeps the server's order.
-  const [first] = checks
-    .map((check, index) => ({ check, day: answerDay(check) ?? '9999', index }))
-    .toSorted((a, b) => a.day.localeCompare(b.day) || a.index - b.index);
+  const first = checks.reduce<{ check: PriorityCheck; day: string } | null>(
+    (earliest, check) => {
+      const day = answerDay(check) ?? '9999';
+      return earliest && earliest.day.localeCompare(day) <= 0
+        ? earliest
+        : { check, day };
+    },
+    null,
+  );
   if (!first) return [];
   return [
     ranked({

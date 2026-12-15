@@ -6,6 +6,7 @@ import { appConfig } from '@church/app-config';
 import { assignment, event } from '@church/db';
 import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
+import type { LightMyRequestResponse } from 'fastify';
 import {
   afterAll,
   afterEach,
@@ -25,6 +26,7 @@ import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
 } from '@/tests/scheduling-reshape/setup';
+import { pdfPayload } from '@/tests/test-support/export-render';
 import { buildScheduleExportApp } from '@/tests/test-support/schedule-export-app';
 import {
   EXPORT_CHURCH_A,
@@ -180,10 +182,10 @@ async function parts(split: Split): Promise<PartSummary[]> {
 }
 
 /** The PDF's text, page by page, whitespace collapsed. */
-function pdfPages(pdf: Buffer): string[] {
+function pdfPages(response: LightMyRequestResponse): string[] {
   const dir = mkdtempSync(join(tmpdir(), 'export-split-test-'));
   const path = join(dir, 'out.pdf');
-  writeFileSync(path, pdf);
+  writeFileSync(path, pdfPayload(response));
   return execFileSync('pdftotext', ['-layout', path, '-'], {
     encoding: 'utf8',
   })
@@ -499,8 +501,7 @@ describe('Separar in the export data', () => {
   it('names a part of several cuts after each, in order, in the PDF', async () => {
     await saveDomingos();
     const pages = pdfPages(
-      (await get('file', 'format=pdf&split=group,sector&per=export'))
-        .rawPayload,
+      await get('file', 'format=pdf&split=group,sector&per=export'),
     );
 
     // Each part starts a fresh image, its header naming it.
@@ -542,9 +543,7 @@ describe('Separar in the files', () => {
     expect(response.headers['content-disposition']).toContain(
       `filename="Escala - Kids - Outubro 2026.pdf"`,
     );
-    const [bercario = '', maternal = '', ...rest] = pdfPages(
-      response.rawPayload,
-    );
+    const [bercario = '', maternal = '', ...rest] = pdfPages(response);
     expect(rest).toEqual([]);
     // "n / total" counts the whole PDF.
     expect(bercario).toMatch(
@@ -571,9 +570,7 @@ describe('Separar in the files', () => {
     );
 
     expect(response.statusCode).toBe(200);
-    const [bercario = '', maternal = '', ...rest] = pdfPages(
-      response.rawPayload,
-    );
+    const [bercario = '', maternal = '', ...rest] = pdfPages(response);
     expect(rest).toEqual([]);
     expect(bercario).toContain('Carla Dias');
     expect(bercario).not.toContain('Bruno Lima');
@@ -588,9 +585,7 @@ describe('Separar in the files', () => {
     );
 
     expect(response.statusCode).toBe(200);
-    const [bercario = '', maternal = '', ...rest] = pdfPages(
-      response.rawPayload,
-    );
+    const [bercario = '', maternal = '', ...rest] = pdfPages(response);
     expect(rest).toEqual([]);
     // Each Role a column, ahead of the dates; the part already names the Sector.
     expect(bercario).toContain(
@@ -603,7 +598,7 @@ describe('Separar in the files', () => {
   it('names the part atop every image it runs onto', async () => {
     await saveDomingos();
     const pages = pdfPages(
-      (await get('file', 'format=pdf&split=week,sector&per=export')).rawPayload,
+      await get('file', 'format=pdf&split=week,sector&per=export'),
     );
 
     expect(pages.length).toBeGreaterThan(1);
@@ -624,8 +619,7 @@ describe('Separar in the files', () => {
     'phone',
   ])('names an Event in a week part of the %s layout only when the whole export uses its title once', async (layout) => {
     const pages = pdfPages(
-      (await get('file', `format=pdf&layout=${layout}&split=week&per=export`))
-        .rawPayload,
+      await get('file', `format=pdf&layout=${layout}&split=week&per=export`),
     );
 
     // Culto de Quarta is held once in its week but twice in the export.
@@ -639,7 +633,7 @@ describe('Separar in the files', () => {
   it('names an Event in a part only when its title is used once in the whole export', async () => {
     await saveDomingos();
     const [domingos = '', outros = ''] = pdfPages(
-      (await get('file', 'format=pdf&split=group&per=export')).rawPayload,
+      await get('file', 'format=pdf&split=group&per=export'),
     );
 
     // Each group's Events all come from one template but the Retiro.
@@ -666,20 +660,19 @@ describe('Separar in the files', () => {
     expect(bercario.headers['content-disposition']).toContain(
       `filename*=UTF-8''${encodeURIComponent('Escala - Kids - Outubro 2026 - Berçário.pdf')}`,
     );
-    const [first = ''] = pdfPages(bercario.rawPayload);
+    const [first = ''] = pdfPages(bercario);
     // The header names the file's Sector; each week runs on under its name.
     expect(first).toMatch(/^Kids .*? – 31\/10\/2026 Berçário 1\/1 /);
     expect(first).not.toContain('Berçário · Semana');
     expect(first).toContain('Semana 01–04 out');
     expect(first).toContain('Semana 19–25 out');
-    expect(pdfPages(maternal.rawPayload)[0]).toContain('Semana 01–04 out');
+    expect(pdfPages(maternal)[0]).toContain('Semana 01–04 out');
     expect((await pdf(3)).statusCode).toBe(404);
   });
 
   it('starts each Sector on a fresh image with Por imagem on the first level, its weeks run on inside', async () => {
     const pages = pdfPages(
-      (await get('file', 'format=pdf&split=sector,week&per=export,together'))
-        .rawPayload,
+      await get('file', 'format=pdf&split=sector,week&per=export,together'),
     );
 
     expect(pages).toHaveLength(2);
@@ -707,7 +700,7 @@ describe('Separar in the files', () => {
 
   it('names each week part in the PDF, in order', async () => {
     const pages = pdfPages(
-      (await get('file', 'format=pdf&split=week&per=export')).rawPayload,
+      await get('file', 'format=pdf&split=week&per=export'),
     );
 
     expect(
@@ -787,7 +780,7 @@ describe('Separar in the files', () => {
     expect(maternal.headers['content-disposition']).toContain(
       `filename="Escala - Kids - Outubro 2026 - Maternal.pdf"`,
     );
-    const [page = '', ...rest] = pdfPages(maternal.rawPayload);
+    const [page = '', ...rest] = pdfPages(maternal);
     expect(rest).toEqual([]);
     // Its one image, numbered on its own.
     expect(page).toMatch(

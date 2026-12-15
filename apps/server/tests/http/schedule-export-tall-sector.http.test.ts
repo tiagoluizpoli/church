@@ -16,6 +16,7 @@ import {
 } from 'vitest';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { resetSchedulingPhase3Db } from '@/tests/scheduling-reshape/setup';
+import { pdfPayload } from '@/tests/test-support/export-render';
 import { buildScheduleExportApp } from '@/tests/test-support/schedule-export-app';
 import {
   EXPORT_CHURCH_A,
@@ -117,7 +118,7 @@ function pdfFile(pdf: Buffer) {
 async function pdfPages(layout: Layout) {
   const response = await read(layout, 'pdf');
   expect(response.statusCode).toBe(200);
-  const path = pdfFile(response.rawPayload);
+  const path = pdfFile(pdfPayload(response));
   const text = execFileSync('pdftotext', ['-raw', path, '-'], {
     encoding: 'utf8',
   });

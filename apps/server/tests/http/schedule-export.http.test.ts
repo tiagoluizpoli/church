@@ -14,6 +14,7 @@ import {
 import { TypstCliRenderer } from '@lunalabs/document-rendering';
 import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { eq, inArray } from 'drizzle-orm';
+import type { LightMyRequestResponse } from 'fastify';
 import {
   afterAll,
   afterEach,
@@ -58,6 +59,10 @@ import {
   schedulingTestDb,
 } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
+import {
+  pdfPayload,
+  TEST_RENDER_TIMEOUT_MS,
+} from '@/tests/test-support/export-render';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
 import {
@@ -90,7 +95,7 @@ const typstRenderer = new TypstCliRenderer({
     version: TYPST_VERSION,
     fontsDir: TYPST_FONTS_DIR,
     templatesDir: TYPST_TEMPLATES_DIR,
-    timeoutMs: 10_000,
+    timeoutMs: TEST_RENDER_TIMEOUT_MS,
     cacheBytes: 10 * 1024 * 1024,
     concurrency: 2,
   },
@@ -301,7 +306,7 @@ async function readCardsPdf({
   });
   expect(response.statusCode).toBe(200);
   expect(response.headers['content-type']).toBe('application/pdf');
-  const info = poppler('pdfinfo', response.rawPayload, { allPages: true });
+  const info = poppler('pdfinfo', response, { allPages: true });
   return {
     sizes: [
       ...info.matchAll(/Page\s+\d+ size:\s+([\d.]+) x ([\d.]+) pts/g),
@@ -309,7 +314,7 @@ async function readCardsPdf({
       width: Number(width),
       height: Number(height),
     })),
-    pages: poppler('pdftotext', response.rawPayload, { raw: true })
+    pages: poppler('pdftotext', response, { raw: true })
       .split('\f')
       .filter((page) => page.trim())
       .map((page) => page.replace(/\s+/g, ' ').trim()),
@@ -355,12 +360,12 @@ interface PopplerOptions {
 
 function poppler(
   tool: 'pdftotext' | 'pdffonts' | 'pdfinfo',
-  pdf: Buffer,
+  response: LightMyRequestResponse,
   { raw = false, allPages = false }: PopplerOptions = {},
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'export-test-'));
   const path = join(dir, 'out.pdf');
-  writeFileSync(path, pdf);
+  writeFileSync(path, pdfPayload(response));
   const args =
     tool === 'pdftotext'
       ? [raw ? '-raw' : '-layout', path, '-']
@@ -768,15 +773,14 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     expect(response.headers['content-disposition']).toBe(
       `attachment; filename="Escala - Kids - Outubro 2026.pdf"; filename*=UTF-8''Escala%20-%20Kids%20-%20Outubro%202026.pdf`,
     );
-    const pdf = response.rawPayload;
-    expect(poppler('pdfinfo', pdf)).toMatch(
+    expect(poppler('pdfinfo', response)).toMatch(
       /Page size:\s+841\.89 x 595\.276 pts \(A4\)/,
     );
-    expect(poppler('pdfinfo', pdf)).toMatch(/Pages:\s+1\n/);
-    expect(poppler('pdffonts', pdf)).toMatch(
+    expect(poppler('pdfinfo', response)).toMatch(/Pages:\s+1\n/);
+    expect(poppler('pdffonts', response)).toMatch(
       /AtkinsonHyperlegible-Bold\s.*yes/,
     );
-    const text = poppler('pdftotext', pdf).replace(/\s+/g, ' ');
+    const text = poppler('pdftotext', response).replace(/\s+/g, ' ');
     for (const expected of [
       // The header: Ministry · Cycle · dates, then the dates on this image.
       'Kids Outubro 2026 · 01/10/2026 – 31/10/2026',
@@ -804,7 +808,10 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     }
     // Each Sector once, in a strip beside its Role rows (a cell spanning rows
     // is written after the first of them), in content order.
-    const raw = poppler('pdftotext', pdf, { raw: true }).replace(/\s+/g, ' ');
+    const raw = poppler('pdftotext', response, { raw: true }).replace(
+      /\s+/g,
+      ' ',
+    );
     expect(raw.match(/Berçário/g)).toHaveLength(1);
     expect(raw.match(/Maternal/g)).toHaveLength(1);
     expect(raw).toMatch(
@@ -831,7 +838,7 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
   });
 
   it('writes the fixed text in the locale-cookie language', async () => {
-    const pdf = (await readPdf({ locale: 'en' })).rawPayload;
+    const pdf = await readPdf({ locale: 'en' });
     const text = poppler('pdftotext', pdf).replace(/\s+/g, ' ');
 
     expect(poppler('pdftotext', pdf, { raw: true })).toMatch(/Cancelled/);
@@ -845,13 +852,10 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
       .set({ state: 'assigning' })
       .where(inArray(ministryParticipation.id, fixture.participationIds));
 
-    const draft = poppler('pdftotext', (await readPdf()).rawPayload).replace(
-      /\s+/g,
-      ' ',
-    );
+    const draft = poppler('pdftotext', await readPdf()).replace(/\s+/g, ' ');
     const single = poppler(
       'pdftotext',
-      (await readPdf({ cycleId: fixture.novemberId })).rawPayload,
+      await readPdf({ cycleId: fixture.novemberId }),
       { raw: true },
     ).replace(/\s+/g, ' ');
 
@@ -869,10 +873,7 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
         url: `${exportUrl('file', { cycleId: fixture.novemberId })}?format=pdf&layout=${layout}`,
         cookies: { [appConfig.localeCookieName]: 'pt-BR' },
       });
-      const text = poppler('pdftotext', response.rawPayload).replace(
-        /\s+/g,
-        ' ',
-      );
+      const text = poppler('pdftotext', response).replace(/\s+/g, ' ');
 
       expect(text, layout).toContain('Todos servem como Professor em Berçário');
       expect(text.match(/Todos servem/g), layout).toHaveLength(1);
@@ -898,10 +899,7 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
 
   it('exports a published Schedule with unsent changes as it stands, unstamped', async () => {
     const data = (await readData()).json();
-    const text = poppler('pdftotext', (await readPdf()).rawPayload).replace(
-      /\s+/g,
-      ' ',
-    );
+    const text = poppler('pdftotext', await readPdf()).replace(/\s+/g, ' ');
 
     expect(data).toMatchObject({ isDraft: false, hasUnsentChanges: true });
     // Ána Souza's Assignment was made after publishing and not sent yet.
@@ -912,7 +910,7 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
 
   it('prints clashing names exactly as registered', async () => {
     // pdftotext reads Typst's two spaces as one; the accent shows nothing was folded.
-    const text = poppler('pdftotext', (await readPdf()).rawPayload);
+    const text = poppler('pdftotext', await readPdf());
 
     expect(text).toMatch(/•\s+Ána Souza/);
     expect(text).toMatch(/•\s+Ana Souza/);
@@ -926,12 +924,9 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
         url: `${exportUrl(kind)}?format=pdf&names=${names}`,
       });
 
-    const short = poppler(
-      'pdftotext',
-      (await read('file', 'short')).rawPayload,
-    );
+    const short = poppler('pdftotext', await read('file', 'short'));
     // A long name may wrap in its column: read the words in order.
-    const full = poppler('pdftotext', (await read('file', 'full')).rawPayload, {
+    const full = poppler('pdftotext', await read('file', 'full'), {
       raw: true,
     }).replace(/\s+/g, ' ');
 
@@ -947,8 +942,8 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
   });
 
   it('returns byte-identical files for identical requests', async () => {
-    const first = (await readPdf()).rawPayload;
-    const second = (await readPdf()).rawPayload;
+    const first = pdfPayload(await readPdf());
+    const second = pdfPayload(await readPdf());
 
     expect(Buffer.compare(first, second)).toBe(0);
   });
@@ -1001,11 +996,11 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     );
     expect(pngSize(png.rawPayload)).toEqual({ width: 1600, height: 1131 });
     expect(pdf.statusCode).toBe(200);
-    expect(poppler('pdfinfo', pdf.rawPayload)).toMatch(
+    expect(poppler('pdfinfo', pdf)).toMatch(
       /Page size:\s+841\.89 x 595\.276 pts \(A4\)/,
     );
-    expect(poppler('pdfinfo', pdf.rawPayload)).toMatch(/Pages:\s+1\n/);
-    const text = poppler('pdftotext', pdf.rawPayload).replace(/\s+/g, ' ');
+    expect(poppler('pdfinfo', pdf)).toMatch(/Pages:\s+1\n/);
+    const text = poppler('pdftotext', pdf).replace(/\s+/g, ' ');
     for (const expected of [
       'Kids Outubro 2026 · 01/10/2026 – 31/10/2026',
       'dom 4 out – dom 25 out',
@@ -1024,10 +1019,7 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     ]) {
       expect(text).toContain(expected);
     }
-    const raw = poppler('pdftotext', pdf.rawPayload, { raw: true }).replace(
-      /\s+/g,
-      ' ',
-    );
+    const raw = poppler('pdftotext', pdf, { raw: true }).replace(/\s+/g, ' ');
     // The Sectors across the top, then each service down in date order.
     expect(raw).toMatch(
       /Berçário Maternal .* DOM 4 out .* QUA 7 out .* DOM 11 out .* QUA 14 out .* SÁB 24 out – DOM 25 out/,
@@ -1058,12 +1050,10 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
       perSector: 2,
     });
     const request = { cycleId: fixture.decemberId };
-    const pdf = (
-      await app.inject({
-        method: 'GET',
-        url: `${exportUrl('file', request)}?format=pdf&layout=rows`,
-      })
-    ).rawPayload;
+    const pdf = await app.inject({
+      method: 'GET',
+      url: `${exportUrl('file', request)}?format=pdf&layout=rows`,
+    });
     const images = [];
     for (let page = 1; ; page += 1) {
       const response = await app.inject({
@@ -1428,9 +1418,7 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
 describe('GET /export/ministries/:ministryId/cycles/:cycleId/preview', () => {
   it('previews each PDF page as an SVG page of the same template', async () => {
     const pages = Number(
-      /Pages:\s+(\d+)/.exec(
-        poppler('pdfinfo', (await readPdf()).rawPayload),
-      )?.[1],
+      /Pages:\s+(\d+)/.exec(poppler('pdfinfo', await readPdf()))?.[1],
     );
 
     for (let page = 1; page <= pages; page += 1) {
@@ -1450,9 +1438,7 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/preview', () => {
 
   it('reports with each page how many images the export makes, the PDF pages too', async () => {
     const pages = Number(
-      /Pages:\s+(\d+)/.exec(
-        poppler('pdfinfo', (await readPdf()).rawPayload),
-      )?.[1],
+      /Pages:\s+(\d+)/.exec(poppler('pdfinfo', await readPdf()))?.[1],
     );
     const cards = await app.inject({
       method: 'GET',
@@ -1480,9 +1466,7 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/preview', () => {
       method: 'GET',
       url: `${exportUrl('file')}?format=pdf&layout=${layout}`,
     });
-    const pages = Number(
-      /Pages:\s+(\d+)/.exec(poppler('pdfinfo', pdf.rawPayload))?.[1],
-    );
+    const pages = Number(/Pages:\s+(\d+)/.exec(poppler('pdfinfo', pdf))?.[1]);
     const preview = await app.inject({
       method: 'GET',
       url: `${exportUrl('preview')}?format=png&layout=${layout}&page=1`,

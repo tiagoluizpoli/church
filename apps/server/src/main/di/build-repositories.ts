@@ -136,12 +136,15 @@ export function buildRepositories({
   const scheduleExportRepository =
     overrides.scheduleExportRepository ??
     new DrizzleScheduleExportRepository({ db: database });
-  const eventGroupRepository =
-    overrides.eventGroupRepository ??
-    new DrizzleEventGroupRepository({ db: database });
   const ministrySchedulingSettingsRepository =
     overrides.ministrySchedulingSettingsRepository ??
     new DrizzleMinistrySchedulingSettingsRepository({ db: database });
+  const eventGroupRepository =
+    overrides.eventGroupRepository ??
+    new DrizzleEventGroupRepository({
+      db: database,
+      ministrySchedulingSettingsRepository,
+    });
   const eventTimeBlockRepository =
     overrides.eventTimeBlockRepository ??
     new DrizzleEventTimeBlockRepository({ db: database });

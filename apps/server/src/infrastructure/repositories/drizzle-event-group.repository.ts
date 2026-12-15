@@ -14,17 +14,23 @@ import type {
   ListChurchEventTemplatesInput,
   ReplaceEventGroupSetupInput,
 } from '../../domain/contracts/infrastructure/event-group.repository';
+import type { MinistrySchedulingSettingsRepository } from '../../domain/contracts/infrastructure/ministry-scheduling-settings.repository';
 import type { AnyDrizzleDb } from './drizzle-db.types';
 import type { DrizzleEventGroupRepositoryInput } from './drizzle-event-group.repository.types';
-import { saveMinistrySchedulingSettings } from './drizzle-ministry-scheduling-settings.repository';
 import { getClient, isValidUuid, withChurchIsolation } from './helpers';
 
 /** A Ministry's Event groups: group rows, template links and the catch-all name. */
 export class DrizzleEventGroupRepository implements EventGroupRepository {
   private readonly db: AnyDrizzleDb;
+  private readonly ministrySchedulingSettingsRepository: MinistrySchedulingSettingsRepository;
 
-  constructor({ db }: DrizzleEventGroupRepositoryInput) {
+  constructor({
+    db,
+    ministrySchedulingSettingsRepository,
+  }: DrizzleEventGroupRepositoryInput) {
     this.db = db;
+    this.ministrySchedulingSettingsRepository =
+      ministrySchedulingSettingsRepository;
   }
 
   async findSetup(input: EventGroupScopeInput): Promise<EventGroupSetup> {
@@ -108,11 +114,11 @@ export class DrizzleEventGroupRepository implements EventGroupRepository {
     const db = getClient({ db: this.db, tx: input.tx });
     const { churchId, ministryId } = input;
     // The Ministry row serializes concurrent saves: the last one wins whole.
-    await saveMinistrySchedulingSettings({
-      client: db,
+    await this.ministrySchedulingSettingsRepository.saveSettings({
       churchId,
       ministryId,
       changes: { eventGroupCatchAllName: input.catchAllName },
+      tx: input.tx,
     });
     await db
       .delete(eventGroup)

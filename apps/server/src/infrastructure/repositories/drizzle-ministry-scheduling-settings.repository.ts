@@ -6,6 +6,7 @@ import type { MinistryId } from '../../domain/branded-ids';
 import type {
   ListMinistryDirectionsInput,
   MinistrySchedulingSettingsRepository,
+  SaveMinistrySchedulingSettingsInput,
   SetMinistryDefaultDirectionInput,
 } from '../../domain/contracts/infrastructure/ministry-scheduling-settings.repository';
 import type {
@@ -14,54 +15,8 @@ import type {
 } from '../../domain/entities/ministry';
 import { mapMinistry } from '../mappers/ministry.mapper';
 import type { AnyDrizzleDb } from './drizzle-db.types';
-import type {
-  DrizzleMinistrySchedulingSettingsRepositoryInput,
-  SaveMinistrySchedulingSettingsInput,
-} from './drizzle-ministry-scheduling-settings.repository.types';
+import type { DrizzleMinistrySchedulingSettingsRepositoryInput } from './drizzle-ministry-scheduling-settings.repository.types';
 import { getClient, withChurchIsolation } from './helpers';
-
-/**
- * Saves a Ministry's Scheduling settings: touches the Ministry row first, as
- * the settings did when they lived on it, so concurrent saves run one after
- * another. Returns undefined, saving nothing, when the Ministry is not the
- * Church's.
- */
-export async function saveMinistrySchedulingSettings({
-  client,
-  churchId,
-  ministryId,
-  changes,
-}: SaveMinistrySchedulingSettingsInput) {
-  const [owner] = await client
-    .update(ministry)
-    .set({ updatedAt: nowAsDate() })
-    .where(
-      and(
-        eq(ministry.id, ministryId),
-        withChurchIsolation({ table: ministry, churchId }),
-      ),
-    )
-    .returning();
-  if (!owner) return undefined;
-  await client
-    .insert(ministrySchedulingSettings)
-    .values({ ministryId, churchId, ...changes })
-    .onConflictDoUpdate({
-      target: ministrySchedulingSettings.ministryId,
-      set: changes,
-    });
-  // A row holds only values that differ from their defaults.
-  await client
-    .delete(ministrySchedulingSettings)
-    .where(
-      and(
-        eq(ministrySchedulingSettings.ministryId, ministryId),
-        eq(ministrySchedulingSettings.defaultDirection, 'all_out'),
-        isNull(ministrySchedulingSettings.eventGroupCatchAllName),
-      ),
-    );
-  return owner;
-}
 
 export class DrizzleMinistrySchedulingSettingsRepository
   implements MinistrySchedulingSettingsRepository
@@ -70,6 +25,44 @@ export class DrizzleMinistrySchedulingSettingsRepository
 
   constructor({ db }: DrizzleMinistrySchedulingSettingsRepositoryInput) {
     this.db = db;
+  }
+
+  async saveSettings({
+    churchId,
+    ministryId,
+    changes,
+    tx,
+  }: SaveMinistrySchedulingSettingsInput): Promise<Ministry | undefined> {
+    const client = getClient({ db: this.db, tx });
+    const [owner] = await client
+      .update(ministry)
+      .set({ updatedAt: nowAsDate() })
+      .where(
+        and(
+          eq(ministry.id, ministryId),
+          withChurchIsolation({ table: ministry, churchId }),
+        ),
+      )
+      .returning();
+    if (!owner) return undefined;
+    await client
+      .insert(ministrySchedulingSettings)
+      .values({ ministryId, churchId, ...changes })
+      .onConflictDoUpdate({
+        target: ministrySchedulingSettings.ministryId,
+        set: changes,
+      });
+    // A row holds only values that differ from their defaults.
+    await client
+      .delete(ministrySchedulingSettings)
+      .where(
+        and(
+          eq(ministrySchedulingSettings.ministryId, ministryId),
+          eq(ministrySchedulingSettings.defaultDirection, 'all_out'),
+          isNull(ministrySchedulingSettings.eventGroupCatchAllName),
+        ),
+      );
+    return mapMinistry(owner);
   }
 
   async listDirections({
@@ -100,13 +93,13 @@ export class DrizzleMinistrySchedulingSettingsRepository
     defaultDirection,
     tx,
   }: SetMinistryDefaultDirectionInput): Promise<Ministry> {
-    const owner = await saveMinistrySchedulingSettings({
-      client: getClient({ db: this.db, tx }),
+    const owner = await this.saveSettings({
       churchId,
       ministryId,
       changes: { defaultDirection },
+      tx,
     });
     if (!owner) throw new NotFoundError(`Ministry not found: ${ministryId}`);
-    return mapMinistry(owner);
+    return owner;
   }
 }

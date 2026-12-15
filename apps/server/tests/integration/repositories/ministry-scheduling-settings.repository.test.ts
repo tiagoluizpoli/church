@@ -14,7 +14,10 @@ import {
 const settings = new DrizzleMinistrySchedulingSettingsRepository({
   db: schedulingTestDb,
 });
-const eventGroups = new DrizzleEventGroupRepository({ db: schedulingTestDb });
+const eventGroups = new DrizzleEventGroupRepository({
+  db: schedulingTestDb,
+  ministrySchedulingSettingsRepository: settings,
+});
 const unitOfWork = new DrizzleUnitOfWork({ db: schedulingTestDb });
 
 async function seed() {

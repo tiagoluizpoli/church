@@ -36,6 +36,7 @@ import {
 import { DrizzleEventGroupRepository } from '@/infrastructure/repositories/drizzle-event-group.repository';
 import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleMinistrySchedulingSettingsRepository } from '@/infrastructure/repositories/drizzle-ministry-scheduling-settings.repository';
 import { DrizzleScheduleExportRepository } from '@/infrastructure/repositories/drizzle-schedule-export.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import {
@@ -84,7 +85,11 @@ beforeAll(async () => {
     errorReporter: testErrorReporter,
   });
   const ministryRepository = new DrizzleMinistryRepository({ db });
-  const eventGroupRepository = new DrizzleEventGroupRepository({ db });
+  const eventGroupRepository = new DrizzleEventGroupRepository({
+    db,
+    ministrySchedulingSettingsRepository:
+      new DrizzleMinistrySchedulingSettingsRepository({ db }),
+  });
   const unitOfWork = new DrizzleUnitOfWork({ db });
   const sessionGateway = testSessionGateway();
   const authorityGuard = new AuthorityGuard({

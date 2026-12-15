@@ -18,6 +18,7 @@ import {
 } from 'vitest';
 import { ChurchId, MinistryId } from '@/domain/branded-ids';
 import { DrizzleEventGroupRepository } from '@/infrastructure/repositories/drizzle-event-group.repository';
+import { DrizzleMinistrySchedulingSettingsRepository } from '@/infrastructure/repositories/drizzle-ministry-scheduling-settings.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildEventTemplate } from '@/seeds/builders/planning';
@@ -91,7 +92,11 @@ async function saveDomingos() {
     .set({ sourceTemplateId: template.id })
     .where(eq(event.title, 'Culto da Família'));
   await new DrizzleUnitOfWork({ db }).run((tx) =>
-    new DrizzleEventGroupRepository({ db }).replaceSetup({
+    new DrizzleEventGroupRepository({
+      db,
+      ministrySchedulingSettingsRepository:
+        new DrizzleMinistrySchedulingSettingsRepository({ db }),
+    }).replaceSetup({
       churchId: ChurchId.from(EXPORT_CHURCH_A),
       ministryId: MinistryId.from(fixture.kidsId),
       groups: [{ name: 'Domingos', templateIds: [template.id] }],

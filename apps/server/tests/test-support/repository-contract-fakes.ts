@@ -233,6 +233,7 @@ export function createMinistrySchedulingSettingsRepositoryFake() {
     listDirections: vi
       .fn<MinistrySchedulingSettingsRepository['listDirections']>()
       .mockResolvedValue(new Map()),
+    saveSettings: vi.fn<MinistrySchedulingSettingsRepository['saveSettings']>(),
     setDefaultDirection:
       vi.fn<MinistrySchedulingSettingsRepository['setDefaultDirection']>(),
   } satisfies MinistrySchedulingSettingsRepository;

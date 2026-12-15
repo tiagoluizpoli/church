@@ -8,6 +8,13 @@ export interface MinistrySchedulingSettingsChanges {
   eventGroupCatchAllName?: string | null;
 }
 
+export interface SaveMinistrySchedulingSettingsInput {
+  churchId: ChurchId;
+  ministryId: MinistryId;
+  changes: MinistrySchedulingSettingsChanges;
+  tx?: TransactionContext;
+}
+
 export interface ListMinistryDirectionsInput {
   churchId: ChurchId;
   tx?: TransactionContext;
@@ -30,6 +37,15 @@ export interface MinistrySchedulingSettingsRepository {
   listDirections(
     input: ListMinistryDirectionsInput,
   ): Promise<Map<MinistryId, DefaultDirection>>;
+
+  /**
+   * Saves the given settings, touching the Ministry row first so concurrent
+   * saves run one after another. Undefined, saving nothing, when the Ministry
+   * is not the Church's.
+   */
+  saveSettings(
+    input: SaveMinistrySchedulingSettingsInput,
+  ): Promise<Ministry | undefined>;
 
   /** `NotFoundError` when the Ministry is not the Church's. */
   setDefaultDirection(

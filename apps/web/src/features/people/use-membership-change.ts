@@ -3,10 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { toast } from 'sonner';
-import {
-  MEMBERSHIP_READERS,
-  resetAfterSelfDemotion,
-} from '@/features/people/authority-refresh';
+import { resetAfterSelfDemotion } from '@/features/people/authority-refresh';
 import { peopleQueryKey } from '@/features/people/people-queries';
 import type {
   CloseIfStaleInput,
@@ -14,6 +11,7 @@ import type {
   RefusalBody,
   UseMembershipChangeInput,
 } from '@/features/people/use-membership-change.types';
+import { useAccessReads } from '@/shared/components/access-reads';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { CALLER_CAPABILITIES_QUERY_KEY } from '@/shared/hooks/use-caller-capabilities';
 import { ministryMembersRootQueryKey } from '@/shared/queries/ministry-members-queries';
@@ -38,14 +36,15 @@ export function useMembershipChange({ memberId }: UseMembershipChangeInput) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const churchId = useCallerCapabilitiesScope()?.churchId;
+  const accessReads = useAccessReads();
 
-  /** The member, every Ministry's member list, the caller's capabilities, and every scheduling and availability read. */
+  /** The member, every Ministry's member list, the caller's capabilities, and the Modules' reads that follow access. */
   const refresh = async () => {
     const readers = [
       peopleQueryKey({ churchId }),
       ministryMembersRootQueryKey({ churchId }),
       CALLER_CAPABILITIES_QUERY_KEY,
-      ...MEMBERSHIP_READERS,
+      ...accessReads,
     ];
     await Promise.all(
       readers.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
@@ -58,6 +57,7 @@ export function useMembershipChange({ memberId }: UseMembershipChangeInput) {
       queryClient,
       churchId,
       memberId,
+      accessReads,
     });
     if (!detailReadable) await navigate({ to: '/app' });
   };

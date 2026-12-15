@@ -164,13 +164,24 @@ describe('DrizzleUsualSetupRepository', () => {
       spans: [{ label: 'First half', startTime: '09:00', endTime: '09:30' }],
     });
 
+    const resaved = await saveBlock({
+      churchId,
+      ministryId,
+      entry: {
+        sourceTemplateTimeBlockId: message.id as never,
+        serves: true,
+        shiftSplit: { kind: 'equal', count: 2 },
+        headcounts: [],
+      },
+    });
+    expect(resaved.id).toBe(first.id);
+
     const replaced = await saveBlock({
       churchId,
       ministryId,
       entry: { sourceTemplateTimeBlockId: message.id as never, ...notServed },
     });
 
-    expect(replaced.id).toBe(first.id);
     expect(replaced.shiftSplit).toEqual(notServed.shiftSplit);
     const listed = await repo.listByMinistry({ churchId, ministryId });
     expect(

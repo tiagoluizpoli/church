@@ -105,6 +105,8 @@ interface SeedSetupInput {
   ministry: string;
   block: string;
   serves: boolean;
+  /** A "no" saved before d8e433576, which could keep its headcounts. */
+  keepsHeadcounts?: boolean;
 }
 
 async function seedSetup({
@@ -113,6 +115,7 @@ async function seedSetup({
   ministry,
   block,
   serves,
+  keepsHeadcounts = false,
 }: SeedSetupInput) {
   await scratch.query(
     `INSERT INTO usual_setup (id, church_id, ministry_id, source_template_time_block_id, serves, shift_split, headcounts)
@@ -124,7 +127,7 @@ async function seedSetup({
       block,
       serves,
       JSON.stringify(serves ? servedSplit : { kind: 'equal', count: 1 }),
-      JSON.stringify(serves ? servedHeadcounts : []),
+      JSON.stringify(serves || keepsHeadcounts ? servedHeadcounts : []),
     ],
   );
 }
@@ -191,6 +194,7 @@ beforeAll(async () => {
       ministry: ministries.b,
       block: blocks.bNotServed,
       serves: false,
+      keepsHeadcounts: true,
     },
   ]) {
     await seedSetup(setup);
@@ -241,7 +245,7 @@ describe('the move of the usual serves answer to Core', () => {
     ]);
   });
 
-  it('keeps the served Usual setup rows with their staffing and removes the not served ones', async () => {
+  it('keeps the served Usual setup rows with their staffing and removes the not served ones, an old one holding headcounts included', async () => {
     const { rows } = await scratch.query(
       `SELECT id, shift_split AS "shiftSplit", headcounts
        FROM usual_setup ORDER BY id`,

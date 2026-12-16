@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 // DESIGN.md, Density: desktop controls are 32px; the 44px `touch` sizes come from
 // `FormControlSizeProvider` (phone drawers) or a device check, not a hard-coded size.
-const SOURCE_ROOT = join(import.meta.dirname, '../../../src');
+const SOURCE_ROOT = join(import.meta.dirname, '../../src');
 const TOUCH_SIZES = new Set(['touch', 'icon-touch']);
 /** Volunteer-facing screens, built for a phone first, may fix the 44px size. */
 const VOLUNTEER_FACING = [

@@ -1,20 +1,26 @@
 import { m } from '@church/i18n/messages';
 import { toast } from 'sonner';
+import { notificationKindOf } from '@/features/notifications/lib/notification-kind';
+import type { NotificationOfInput } from '@/features/notifications/lib/notification-kind.types';
 import type {
   NotificationDestination,
-  NotificationLink,
   OpenNotificationInput,
 } from '@/features/notifications/lib/notification-navigation.types';
 import type { GetNotifications200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
+import type { NotificationLink } from '@/shared/components/notification-catalog.types';
 
 /**
  * Resolves a Notification to its destination from its kind and identifiers.
  * It never authorizes anything: the destination checks access itself. A kind
  * with no destination falls back to the Notifications page.
  */
-export function resolveNotificationDestination(
-  item: GetNotifications200ItemsItem,
-): NotificationDestination {
+export function resolveNotificationDestination({
+  item,
+  catalog,
+}: NotificationOfInput): NotificationDestination {
+  const kind = notificationKindOf({ item, catalog });
+  if (kind) return { target: kind.destination(item), isFallback: false };
+  // shortcut: a kind not yet in its Module resolves here; gone once all move (#1704).
   switch (item.kind) {
     case 'ministry_invitation':
       return {
@@ -32,7 +38,6 @@ export function resolveNotificationDestination(
         isFallback: false,
       };
     }
-    case 'schedule_published':
     case 'schedule_updated':
     case 'event_cancelled':
     case 'swap_request_covered':
@@ -94,7 +99,16 @@ export function resolveNotificationDestination(
  * "added", one per open check and one per published Schedule. A row stored
  * before the lists existed has none.
  */
-export function resolveNotificationLinks(
+export function resolveNotificationLinks({
+  item,
+  catalog,
+}: NotificationOfInput): NotificationLink[] {
+  const kind = notificationKindOf({ item, catalog });
+  return kind ? (kind.links?.(item) ?? []) : ministryAddedLinks(item);
+}
+
+/** "Added"'s own links; a row stored before the lists existed has none. */
+export function ministryAddedLinks(
   item: GetNotifications200ItemsItem,
 ): NotificationLink[] {
   if (item.kind !== 'ministry_added') return [];
@@ -123,11 +137,15 @@ export function resolveNotificationLinks(
  */
 export function openNotification({
   item,
+  catalog,
   markRead,
   navigate,
 }: OpenNotificationInput): void {
   if (item.readAt == null) markRead(item.id);
-  const { target, isFallback } = resolveNotificationDestination(item);
+  const { target, isFallback } = resolveNotificationDestination({
+    item,
+    catalog,
+  });
   navigate(target);
   if (isFallback) toast.info(m.notification_open_unavailable());
 }

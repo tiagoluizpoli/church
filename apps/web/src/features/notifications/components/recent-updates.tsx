@@ -12,6 +12,7 @@ import { openNotification } from '@/features/notifications/lib/notification-navi
 import { notificationUnreadLabel } from '@/features/notifications/lib/notification-unread-label';
 import type { HomeSectionProps } from '@/shared/components/home-section-props.types';
 import { HomeWidget } from '@/shared/components/home-widget';
+import { useNotificationCatalog } from '@/shared/components/notification-catalog';
 import { pluralMessage } from '@/shared/utils/plural';
 
 /** The newest few; the Notifications page has the rest. */
@@ -24,6 +25,7 @@ const SHOWN = 4;
  */
 export function RecentUpdatesWidget({ churchId, userId }: HomeSectionProps) {
   const navigate = useNavigate();
+  const catalog = useNotificationCatalog();
   const unread = useUnreadNotifications({ churchId, userId });
   const rows = useShownNotifications({ items: unread.items, active: true });
   if (rows.length === 0 && !unread.isPending && !unread.isError) {
@@ -79,6 +81,7 @@ export function RecentUpdatesWidget({ churchId, userId }: HomeSectionProps) {
               onOpen={() =>
                 openNotification({
                   item: row.item,
+                  catalog,
                   markRead: unread.markRead,
                   navigate: (target) => navigate(target),
                 })

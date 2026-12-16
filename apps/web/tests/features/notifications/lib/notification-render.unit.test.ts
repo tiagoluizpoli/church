@@ -2,11 +2,20 @@ import { m } from '@church/i18n/messages';
 import { overwriteGetLocale } from '@church/i18n/runtime';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  resolveNotificationDestination,
-  resolveNotificationLinks,
+  resolveNotificationDestination as destinationIn,
+  resolveNotificationLinks as linksIn,
 } from '@/features/notifications/lib/notification-navigation';
-import { renderNotification } from '@/features/notifications/lib/notification-render';
+import { renderNotification as renderIn } from '@/features/notifications/lib/notification-render';
 import type { GetNotifications200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
+import { notificationCatalog as catalog } from '@/routes/app/-notification-catalog';
+
+// The catalog the `/app` route hands down.
+const renderNotification = (item: GetNotifications200ItemsItem) =>
+  renderIn({ item, catalog });
+const resolveNotificationDestination = (item: GetNotifications200ItemsItem) =>
+  destinationIn({ item, catalog });
+const resolveNotificationLinks = (item: GetNotifications200ItemsItem) =>
+  linksIn({ item, catalog });
 
 vi.mock('sonner', () => ({ toast: { info: vi.fn() } }));
 

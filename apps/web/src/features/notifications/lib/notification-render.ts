@@ -9,7 +9,9 @@ import {
   today,
   toTimeOfDay,
 } from '@lunalabs/time';
-import { resolveNotificationLinks } from '@/features/notifications/lib/notification-navigation';
+import { notificationKindOf } from '@/features/notifications/lib/notification-kind';
+import type { NotificationOfInput } from '@/features/notifications/lib/notification-kind.types';
+import { ministryAddedLinks } from '@/features/notifications/lib/notification-navigation';
 import type {
   AvailabilityBodyInput,
   CycleReadyToPrepareData,
@@ -21,13 +23,15 @@ import type {
   MessageLine,
   MinistryAddedData,
   MinistryInvitationData,
-  NotificationDetailLine,
-  NotificationWords,
   RenderedNotification,
   ScheduleUpdateShift,
   WeekdayOfStartInput,
 } from '@/features/notifications/lib/notification-render.types';
 import type { GetNotifications200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
+import type {
+  NotificationDetailLine,
+  NotificationWords,
+} from '@/shared/components/notification-catalog.types';
 import {
   formatCalendarDateOnly,
   formatInstantOf,
@@ -80,11 +84,14 @@ function actionOf(kind: string): string | undefined {
  * data, so the cached history follows a locale change. A kind this build does
  * not know yet (a later Flow, or a stale client) stays readable.
  */
-export function renderNotification(
-  item: GetNotifications200ItemsItem,
-): RenderedNotification {
-  const words = notificationWords(item);
-  const action = actionOf(item.kind);
+export function renderNotification({
+  item,
+  catalog,
+}: NotificationOfInput): RenderedNotification {
+  const kind = notificationKindOf({ item, catalog });
+  // shortcut: a kind not yet in its Module renders here; gone once all move (#1704).
+  const words = kind ? kind.words(item) : notificationWords(item);
+  const action = kind ? kind.action?.() : actionOf(item.kind);
   return action ? { ...words, action } : words;
 }
 
@@ -131,23 +138,6 @@ function notificationWords(
           ministryName: data.ministryName,
         }),
         details,
-      };
-    }
-    case 'schedule_published': {
-      const { data } = item;
-      const timeZone = data.churchTimezone;
-      const shifts = data.shifts.map((shift) =>
-        formatShiftLine({ shift, timeZone, locale: getLocale() }),
-      );
-      return {
-        title: m.notification_schedule_published_title({
-          ministryName: data.ministryName,
-        }),
-        summary: m.notification_schedule_published_body({
-          cycleName: data.cycleName,
-          ministryName: data.ministryName,
-        }),
-        details: shifts.map(plain),
       };
     }
     case 'swap_request': {
@@ -262,9 +252,7 @@ function notificationWords(
           ministryName: data.ministryName,
         }),
         summary: ministryAddedLine(data),
-        details: resolveNotificationLinks(item).map(({ label }) =>
-          plain(label),
-        ),
+        details: ministryAddedLinks(item).map(({ label }) => plain(label)),
       };
     }
     case 'ministry_removed': {

@@ -26,6 +26,7 @@ import { openNotification } from '@/features/notifications/lib/notification-navi
 import { notificationUnreadLabel } from '@/features/notifications/lib/notification-unread-label';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
+import { useNotificationCatalog } from '@/shared/components/notification-catalog';
 
 function BellList({
   rows,
@@ -92,6 +93,7 @@ export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const isDesktop = useMediaQuery('(min-width: 768px)');
   const navigate = useNavigate();
+  const catalog = useNotificationCatalog();
   const callerScope = useCallerCapabilitiesScope();
   const userId = callerScope?.userId;
   const scope =
@@ -105,6 +107,7 @@ export function NotificationBell() {
     close();
     openNotification({
       item,
+      catalog,
       markRead: unread.markRead,
       navigate: (target) => navigate(target),
     });

@@ -6,6 +6,7 @@ import { renderNotification } from '@/features/notifications/lib/notification-re
 import { notificationWhen } from '@/features/notifications/lib/notification-when';
 import { cn } from '@/lib/utils';
 import { KindChip } from '@/shared/components/kind-chip';
+import { useNotificationCatalog } from '@/shared/components/notification-catalog';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 
 /**
@@ -14,7 +15,11 @@ import { useTimezone } from '@/shared/hooks/use-timezone';
  */
 export function NotificationRow({ item, read, onOpen }: NotificationRowProps) {
   const { churchTimezone: timeZone } = useTimezone();
-  const { title, summary, action, unknownKind } = renderNotification(item);
+  const catalog = useNotificationCatalog();
+  const { title, summary, action, unknownKind } = renderNotification({
+    item,
+    catalog,
+  });
   return (
     <button
       type="button"

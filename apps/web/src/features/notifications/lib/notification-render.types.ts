@@ -1,5 +1,6 @@
 import type { getLocale } from '@church/i18n/runtime';
 import type { GetNotifications200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
+import type { NotificationWords } from '@/shared/components/notification-catalog.types';
 
 export interface ScheduleUpdateShift {
   startsAt: string;
@@ -14,27 +15,6 @@ export interface FormatShiftLineInput {
   shift: ScheduleUpdateShift;
   timeZone: string;
   locale: ReturnType<typeof getLocale>;
-}
-
-/** Which of the three coloured labels a detail line carries, if any. */
-export type NotificationDetailLabel = 'added' | 'removed' | 'changed';
-
-export interface NotificationDetailLine {
-  /** Which coloured label the line carries: what happened to it. */
-  change?: NotificationDetailLabel;
-  text: string;
-}
-
-export interface NotificationWords {
-  title: string;
-  /** One line under the title; the bell and Home clamp it to two. */
-  summary: string;
-  /** The full text, one line per Shift or change. */
-  details: NotificationDetailLine[];
-  /** A reason or message someone wrote, as its own line. */
-  message?: string;
-  /** Set only for a kind this build does not know. */
-  unknownKind?: true;
 }
 
 export interface RenderedNotification extends NotificationWords {

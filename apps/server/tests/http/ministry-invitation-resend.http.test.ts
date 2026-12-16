@@ -28,6 +28,7 @@ import {
   vi,
 } from 'vitest';
 import { AuthorityGuard } from '@/api/auth/authority-guard';
+import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import { MinistryController } from '@/api/controllers/ministry-controller';
 import { DbMinistryInvitationManager } from '@/application/db-ministry-invitation-manager';
 import { ChurchId } from '@/domain/branded-ids/church-id';
@@ -37,7 +38,6 @@ import type { IChurchNotifications } from '@/domain/contracts/application/church
 import type { CoreNotificationRequestSchemas } from '@/domain/notification-kinds';
 import { DrizzleRedemptionRepository } from '@/infrastructure/repositories/drizzle-redemption.repository';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,

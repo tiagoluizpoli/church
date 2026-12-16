@@ -4,7 +4,7 @@ import { hashPassword } from 'better-auth/crypto';
 import { and, eq } from 'drizzle-orm';
 import { expect } from 'vitest';
 import { userIdOf } from './seeded-targets';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import { SEED_PERSONA_PASSWORD } from '@/seeds/blueprints/credentials';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildAuthenticatableUser } from '@/seeds/builders/identity';

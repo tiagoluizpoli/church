@@ -17,6 +17,7 @@ import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { and, eq } from 'drizzle-orm';
 import pg from 'pg';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import { DbRedemptionManager } from '@/application/db-redemption-manager';
 import { DbVolunteerTransferManager } from '@/application/db-volunteer-transfer-manager';
 import { revokeMinistryHalf } from '@/application/invitation-revocation';
@@ -58,7 +59,6 @@ import { CaptureEmailSender } from '@/infrastructure/services/capture-email-send
 import { emailTemplates } from '@/main/di/email-templates';
 import { auth, createServerAuth } from '@/main/di/server-auth';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { runOperatorCommand } from '@/scripts/operator';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';

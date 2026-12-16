@@ -18,6 +18,7 @@ import {
   vi,
 } from 'vitest';
 import { AuthorityGuard } from '@/api/auth/authority-guard';
+import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import { EventGroupController } from '@/api/controllers/event-group-controller';
 import { ScheduleExportController } from '@/api/controllers/schedule-export-controller';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
@@ -44,7 +45,6 @@ import {
   TYPST_VERSION,
 } from '@/infrastructure/typst/typst-paths';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildEventTemplate } from '@/seeds/builders/planning';
 import {
   resetSchedulingPhase3Db,

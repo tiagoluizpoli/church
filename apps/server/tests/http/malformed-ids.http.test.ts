@@ -1,6 +1,7 @@
 import { appConfig } from '@church/app-config';
 import { m } from '@church/i18n/messages';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import { EventGroupController } from '@/api/controllers/event-group-controller';
 import { MinistryController } from '@/api/controllers/ministry-controller';
 import { MinistryRoleController } from '@/api/controllers/ministry-role-controller';
@@ -11,7 +12,6 @@ import { SwapRequestController } from '@/api/controllers/swap-request-controller
 import { UsualSetupController } from '@/api/controllers/usual-setup-controller';
 import { VolunteerSchedulingController } from '@/api/controllers/volunteer-schedule-controller';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { PrepareControllers } from '@/tests/test-support/prepare-controllers';

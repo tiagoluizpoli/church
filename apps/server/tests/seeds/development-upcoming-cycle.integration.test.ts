@@ -1,6 +1,7 @@
 import { addCalendarMonths, fromDate, today } from '@lunalabs/time';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import type { NotificationPayload } from '@/domain/notification-kinds';
 import { createCompositionRoot } from '@/main/di/composition-root';
 import {
@@ -10,7 +11,6 @@ import {
 import type { NotificationKind } from '@/main/di/notification-kinds.types';
 import { registerControllers } from '@/main/fastify/register-controllers';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { SEED_PERSONA_PASSWORD } from '@/seeds/blueprints/credentials';
 import { DEVELOPMENT_CHURCH_TIMEZONE } from '@/seeds/blueprints/development';
 import { createDevelopmentReseedPhases } from '@/seeds/development/phases';

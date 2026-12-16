@@ -1,4 +1,5 @@
 import type { FastifyController } from '@/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import { CycleAdminController } from '@/api/controllers/cycle-admin-controller';
 import type { CycleAdminControllerDependencies } from '@/api/controllers/cycle-admin-controller.types';
 import { EventTemplateAdminController } from '@/api/controllers/event-template-admin-controller';
@@ -9,7 +10,6 @@ import { MinistryAdminController } from '@/api/controllers/ministry-admin-contro
 import type { MinistryAdminControllerDependencies } from '@/api/controllers/ministry-admin-controller.types';
 import { PlanningEventAdminController } from '@/api/controllers/planning-event-admin-controller';
 import type { PlanningEventAdminControllerDependencies } from '@/api/controllers/planning-event-admin-controller.types';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
 
 type ChurchAdminControllersDependencies = CycleAdminControllerDependencies &
   EventTemplateAdminControllerDependencies &

@@ -11,6 +11,7 @@ import {
   vi,
 } from 'vitest';
 import { AuthorityGuard } from '@/api/auth/authority-guard';
+import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import { PeopleController } from '@/api/controllers/people-controller';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbPeopleListManager } from '@/application/db-people-list-manager';
@@ -18,7 +19,6 @@ import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-aut
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzlePeopleListRepository } from '@/infrastructure/repositories/drizzle-people-list.repository';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildMinistry, buildRole } from '@/seeds/builders/ministry';

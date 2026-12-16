@@ -9,6 +9,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import { VolunteerController } from '@/api/controllers/volunteer-controller';
 import { memberNotificationSchemas } from '@/api/dtos/member-notification.dto';
 import { ChurchId } from '@/domain/branded-ids/church-id';
@@ -25,7 +26,6 @@ import { Shift } from '@/domain/entities/shift';
 import { ShiftRequirement } from '@/domain/entities/shift-requirement';
 import { inboxKinds } from '@/main/di/notification-kinds';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { passThroughInboxPage } from '@/tests/test-support/inbox-page-rewording';

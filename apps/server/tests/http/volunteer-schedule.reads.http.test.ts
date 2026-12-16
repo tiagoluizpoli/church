@@ -17,6 +17,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import {
   VolunteerScheduleController,
   VolunteerSchedulingController,
@@ -27,7 +28,6 @@ import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildMinistry } from '@/seeds/builders/ministry';
 import { buildAssignment } from '@/seeds/builders/scheduling';

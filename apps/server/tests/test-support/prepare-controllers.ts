@@ -1,11 +1,11 @@
 import type { FastifyController } from '@/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import { PrepareAvailabilityController } from '@/api/controllers/prepare-availability-controller';
 import type { PrepareAvailabilityControllerDependencies } from '@/api/controllers/prepare-availability-controller.types';
 import { PrepareParticipationController } from '@/api/controllers/prepare-participation-controller';
 import type { PrepareParticipationControllerDependencies } from '@/api/controllers/prepare-participation-controller.types';
 import { PrepareScheduleController } from '@/api/controllers/prepare-schedule-controller';
 import type { PrepareScheduleControllerDependencies } from '@/api/controllers/prepare-schedule-controller.types';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
 
 type PrepareControllersDependencies = PrepareScheduleControllerDependencies &
   PrepareParticipationControllerDependencies &

@@ -8,6 +8,7 @@ import {
 import { parseInstant } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import { PublicChurchProfileController } from '@/api/controllers/public-church-profile-controller';
 import { DbPublicChurchProfileManager } from '@/application/db-public-church-profile-manager';
 import { DbPublicEventManager } from '@/application/db-public-event-manager';
@@ -15,7 +16,6 @@ import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-c
 import { DrizzleChurchProgrammeRepository } from '@/infrastructure/repositories/drizzle-church-programme.repository';
 import { DrizzlePublicEventRepository } from '@/infrastructure/repositories/drizzle-public-event.repository';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildChurch } from '@/seeds/builders/church';
 import {
   buildCycle,

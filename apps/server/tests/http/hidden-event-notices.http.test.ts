@@ -16,6 +16,7 @@ import {
   vi,
 } from 'vitest';
 import { AuthorityGuard } from '@/api/auth/authority-guard';
+import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import { NotificationController } from '@/api/controllers/notification-controller';
 import { memberNotificationSchemas } from '@/api/dtos/member-notification.dto';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
@@ -37,7 +38,6 @@ import { OtelTracing } from '@/infrastructure/services/otel-tracing';
 import { emailTemplates } from '@/main/di/email-templates';
 import { inboxKinds } from '@/main/di/notification-kinds';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import {
   resetSchedulingPhase3Db,

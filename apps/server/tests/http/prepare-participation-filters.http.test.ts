@@ -11,6 +11,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import { ChurchId } from '@/domain/branded-ids/church-id';
 import { EventId } from '@/domain/branded-ids/event-id';
 import { MinistryId } from '@/domain/branded-ids/ministry-id';
@@ -19,7 +20,6 @@ import {
   DrizzleTransactionContext,
 } from '@/infrastructure/repositories/drizzle-transaction-context';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildSector } from '@/seeds/builders/ministry';
 import { buildEvent, buildEventTimeBlock } from '@/seeds/builders/scheduling';
 import {

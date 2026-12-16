@@ -1,10 +1,5 @@
-import {
-  actuallyServes,
-  eventTimeBlock,
-  ministry,
-  usuallyServes,
-} from '@church/db';
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { actuallyServes, eventTimeBlock, usuallyServes } from '@church/db';
+import { and, eq, inArray } from 'drizzle-orm';
 import type {
   ActuallyServesBlockInput,
   ActuallyServesRepository,
@@ -12,7 +7,11 @@ import type {
 } from '../../domain/contracts/infrastructure/actually-serves.repository';
 import type { DrizzleActuallyServesRepositoryInput } from './drizzle-actually-serves.repository.types';
 import type { AnyDrizzleDb } from './drizzle-db.types';
-import { getClient, withChurchIsolation } from './helpers';
+import {
+  getClient,
+  lockActiveMinistries,
+  withChurchIsolation,
+} from './helpers';
 
 export class DrizzleActuallyServesRepository
   implements ActuallyServesRepository
@@ -29,18 +28,7 @@ export class DrizzleActuallyServesRepository
     tx,
   }: CopyUsuallyServesInput): Promise<void> {
     const db = getClient({ db: this.db, tx });
-    const active = await db
-      .select({ id: ministry.id })
-      .from(ministry)
-      .where(
-        and(
-          withChurchIsolation({ table: ministry, churchId }),
-          isNull(ministry.deletedAt),
-        ),
-      )
-      .orderBy(asc(sql`lower(${ministry.name})`), asc(ministry.id))
-      // Serializes with a concurrent archive (see `MinistryRepository.lockActive`).
-      .for('share');
+    const active = await lockActiveMinistries({ db, churchId });
     if (active.length === 0 || eventTimeBlockIds.length === 0) return;
 
     await db

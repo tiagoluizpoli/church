@@ -1,5 +1,5 @@
-import { churchAddress } from '@church/db';
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { churchAddress, ministry } from '@church/db';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { PlaceAddressNotFoundError } from '../../domain/errors/place-address-not-found';
 import type { AnyDrizzleDb } from './drizzle-db.types';
 import { DrizzleTransactionContext } from './drizzle-transaction-context';
@@ -8,6 +8,7 @@ import type {
   ChurchScopedTable,
   ContainsPatternInput,
   GetClientInput,
+  LockActiveMinistriesInput,
   WithChurchIsolationInput,
 } from './helpers.types';
 
@@ -74,4 +75,25 @@ export async function assertPlaceAddresses({
       ),
     );
   if (found.length !== ids.length) throw new PlaceAddressNotFoundError();
+}
+
+/**
+ * Every active Ministry of the Church, share-locked by name then id, so a
+ * concurrent archive waits (see `MinistryRepository.lockActive`).
+ */
+export function lockActiveMinistries({
+  db,
+  churchId,
+}: LockActiveMinistriesInput) {
+  return db
+    .select({ id: ministry.id, name: ministry.name })
+    .from(ministry)
+    .where(
+      and(
+        withChurchIsolation({ table: ministry, churchId }),
+        isNull(ministry.deletedAt),
+      ),
+    )
+    .orderBy(asc(sql`lower(${ministry.name})`), asc(ministry.id))
+    .for('share');
 }

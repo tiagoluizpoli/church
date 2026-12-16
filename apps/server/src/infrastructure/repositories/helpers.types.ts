@@ -23,3 +23,8 @@ export interface AssertPlaceAddressesInput {
   churchId: string;
   addressIds: readonly (string | null | undefined)[];
 }
+
+export interface LockActiveMinistriesInput {
+  db: AnyDrizzleDb;
+  churchId: string;
+}

@@ -120,6 +120,7 @@ import {
   containsPattern,
   getClient,
   isValidUuid,
+  lockActiveMinistries,
   withChurchIsolation,
 } from './helpers';
 import { liveEventTimeBlock } from './live-event-time-block';
@@ -614,18 +615,10 @@ export class DrizzleMinistryParticipationRepository
     input: SeedPlanningParticipationsInput,
   ): Promise<SeededMinistry[]> {
     const db = getClient({ db: this.db, tx: input.tx });
-    const ministries = await db
-      .select({ id: ministry.id, name: ministry.name })
-      .from(ministry)
-      .where(
-        and(
-          withChurchIsolation({ table: ministry, churchId: input.churchId }),
-          isNull(ministry.deletedAt),
-        ),
-      )
-      .orderBy(asc(sql`lower(${ministry.name})`), asc(ministry.id))
-      // Serializes with a concurrent archive (see `MinistryRepository.lockActive`).
-      .for('share');
+    const ministries = await lockActiveMinistries({
+      db,
+      churchId: input.churchId,
+    });
 
     if (ministries.length === 0) {
       return [];

@@ -13,9 +13,11 @@ import {
   templateTimeBlock,
   unavailableShift,
 } from '@church/db';
+import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { m } from '@church/i18n/messages';
 import { parseCalendarDay, parseInstant, parseTimeOfDay } from '@lunalabs/time';
 import { and, asc, eq } from 'drizzle-orm';
+import pg from 'pg';
 import {
   afterAll,
   beforeAll,
@@ -526,6 +528,36 @@ const SERVING_WELCOME = (fixture: Seed) => ({
   ],
 });
 
+async function readBackendPid(client: pg.Client): Promise<number> {
+  const { rows } = await client.query<{ pid: number }>(
+    'SELECT pg_backend_pid() AS pid',
+  );
+  const pid = rows[0]?.pid;
+  if (pid === undefined) throw new Error('Missing PostgreSQL backend id');
+  return pid;
+}
+
+// Real PostgreSQL locks establish the interleaving; no timed delays.
+async function waitForBlockedPid(
+  client: pg.Client,
+  blockerPid: number,
+  /** Stops waiting, answering undefined, once the request settled unblocked. */
+  settled: () => boolean = () => false,
+): Promise<number | undefined> {
+  const deadline = performance.now() + 10_000;
+  while (performance.now() < deadline) {
+    if (settled()) return undefined;
+    await client.query('SELECT pg_stat_clear_snapshot()');
+    const result = await client.query<{ pid: number }>(
+      `SELECT pid FROM pg_stat_activity WHERE wait_event_type = 'Lock'
+       AND $1 = ANY(pg_blocking_pids(pid))`,
+      [blockerPid],
+    );
+    if (result.rows[0]) return result.rows[0].pid;
+  }
+  throw new Error('Request did not reach the expected PostgreSQL lock');
+}
+
 describe('POST /admin/cycles/:cycleId/send pre-fills staffing from the latest Usual setup', () => {
   it('applies calendar copies only, then seeds setup saved after Apply with exact indexed counts and precedence', async () => {
     const fixture = await seed();
@@ -890,6 +922,80 @@ describe('POST /admin/cycles/:cycleId/send pre-fills staffing from the latest Us
     expect(shifts).toHaveLength(3);
     // The seeded admin leads the only led Ministry: one N2, not two.
     expect(await queuedCount()).toBe(1);
+  });
+
+  it('makes a usual-answer save wait for a Send that copied it, so the served block keeps its Shifts', async () => {
+    const fixture = await seed();
+    const db = schedulingTestDb;
+    await saveSetup(
+      fixture.worship.id,
+      fixture.welcome.id,
+      SERVING_WELCOME(fixture),
+    );
+    await applyTemplates(fixture);
+    const [welcomeCopy] = await db
+      .select({ eventId: eventTimeBlock.eventId })
+      .from(eventTimeBlock)
+      .where(eq(eventTimeBlock.label, 'Welcome'));
+    if (!welcomeCopy) throw new Error('Welcome copy');
+    const [participation] = await db
+      .select({ id: ministryParticipation.id })
+      .from(ministryParticipation)
+      .where(
+        and(
+          eq(ministryParticipation.eventId, welcomeCopy.eventId),
+          eq(ministryParticipation.ministryId, fixture.worship.id),
+        ),
+      );
+    if (!participation) throw new Error('Worship participation');
+    const blocker = new pg.Client({
+      connectionString: getIntegrationDatabaseUrl(),
+    });
+    await blocker.connect();
+    const pending: Promise<unknown>[] = [];
+    try {
+      await blocker.query('BEGIN');
+      const blockerPid = await readBackendPid(blocker);
+      // Send pauses at its first Worship Shift (the foreign key check), after
+      // it copied the usual answers.
+      await blocker.query(
+        'SELECT id FROM ministry_participation WHERE id = $1 FOR UPDATE',
+        [participation.id],
+      );
+      const sent = send(fixture).then((result) => result);
+      pending.push(sent);
+      const sendPid = await waitForBlockedPid(blocker, blockerPid);
+      let saveSettled = false;
+      const saved = saveSetup(fixture.worship.id, fixture.welcome.id, {
+        serves: false,
+        shiftSplit: { kind: 'equal', count: 1 },
+        headcounts: [],
+      }).then((result) => {
+        saveSettled = true;
+        return result;
+      });
+      pending.push(saved);
+      expect(
+        await waitForBlockedPid(blocker, sendPid, () => saveSettled),
+      ).toBeDefined();
+      await blocker.query('COMMIT');
+      expect((await sent).statusCode).toBe(204);
+      expect((await saved).statusCode).toBe(200);
+    } finally {
+      await blocker.query('ROLLBACK');
+      await Promise.allSettled(pending);
+      await blocker.end();
+    }
+
+    const { inclusions, shifts } = await staffing(fixture.cycleId);
+    expect(inclusions.filter(({ ministry }) => ministry === 'Worship')).toEqual(
+      [{ ministry: 'Worship', block: 'Welcome' }],
+    );
+    expect(
+      shifts
+        .filter(({ ministry }) => ministry === 'Worship')
+        .map(({ block }) => block),
+    ).toEqual(['Welcome', 'Welcome']);
   });
 
   it('seeds a generated block retimed and relabelled through the Event edit from its source, and leaves a manual row unseeded', async () => {

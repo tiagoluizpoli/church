@@ -71,7 +71,9 @@ export class DrizzleActuallyServesRepository
               ),
               inArray(eventTimeBlock.id, eventTimeBlockIds),
             ),
-          ),
+          )
+          // A usual-answer save waits for Send, which reads the same answers again.
+          .for('share', { of: usuallyServes }),
       )
       .onConflictDoNothing();
   }

@@ -68,7 +68,7 @@ function churchIdentity(payload: ChurchEmailPayload): EmailIdentity {
 }
 
 /** A kind on the shared layout: HTML and text from the same content. */
-export function prepareLayoutEmail({
+function prepareLayoutEmail({
   payload,
   locale,
   from,

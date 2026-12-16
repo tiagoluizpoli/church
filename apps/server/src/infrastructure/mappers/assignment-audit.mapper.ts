@@ -1,5 +1,7 @@
 import { fromDate } from '@lunalabs/time';
-import type { AssignmentId, ChurchId, UserId } from '../../domain/branded-ids';
+import type { AssignmentId } from '../../domain/branded-ids/assignment-id';
+import type { ChurchId } from '../../domain/branded-ids/church-id';
+import type { UserId } from '../../domain/branded-ids/user-id';
 import type {
   AssignmentAuditId,
   AssignmentAuditProps,

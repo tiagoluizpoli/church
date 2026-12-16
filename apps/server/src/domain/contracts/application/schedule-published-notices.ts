@@ -1,4 +1,5 @@
-import type { ChurchId, VolunteerId } from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import type { EventWithEventTimeBlocks } from '../../entities/event';
 import type { MinistryParticipation } from '../../entities/ministry-participation';
 import type { SchedulingNotificationRequestSchemas } from '../../scheduling-notification-kinds';

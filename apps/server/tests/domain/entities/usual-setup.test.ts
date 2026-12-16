@@ -1,12 +1,10 @@
 import { parseTimeOfDay } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import type {
-  ChurchId,
-  MinistryId,
-  RoleId,
-  SectorId,
-  TemplateTimeBlockId,
-} from '@/domain/branded-ids';
+import type { ChurchId } from '@/domain/branded-ids/church-id';
+import type { MinistryId } from '@/domain/branded-ids/ministry-id';
+import type { RoleId } from '@/domain/branded-ids/role-id';
+import type { SectorId } from '@/domain/branded-ids/sector-id';
+import type { TemplateTimeBlockId } from '@/domain/branded-ids/template-time-block-id';
 import {
   assertValidUsualSetupProps,
   toSaveableUsualSetupEntry,

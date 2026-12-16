@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ChurchId } from '../../domain/branded-ids';
+import type { ChurchId } from '../../domain/branded-ids/church-id';
 import type { ISetupProgressManager } from '../../domain/contracts/application/setup-progress-manager';
 import { idSchema } from './id.dto';
 

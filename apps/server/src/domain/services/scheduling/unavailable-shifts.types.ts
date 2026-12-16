@@ -1,5 +1,5 @@
 import type { CalendarDay, Instant } from '@lunalabs/time';
-import type { ShiftId } from '../../branded-ids';
+import type { ShiftId } from '../../branded-ids/shift-id';
 
 export interface WholeDayCandidateShift {
   shiftId: ShiftId;

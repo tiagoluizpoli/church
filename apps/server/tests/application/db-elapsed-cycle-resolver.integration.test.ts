@@ -1,7 +1,7 @@
 import { parseInstant, setTestClock } from '@lunalabs/time';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DbElapsedCycleResolver } from '@/application/db-elapsed-cycle-resolver';
-import { ChurchId } from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
 import {

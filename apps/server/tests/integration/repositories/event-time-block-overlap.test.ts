@@ -1,7 +1,9 @@
 import { db } from '@church/db';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { seed, truncateAll } from './setup';
-import type { ChurchId, EventId, EventTimeBlockId } from '@/domain/branded-ids';
+import type { ChurchId } from '@/domain/branded-ids/church-id';
+import type { EventId } from '@/domain/branded-ids/event-id';
+import type { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
 import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
 
 const CHURCH = '11111111-1111-1111-1111-111111111111' as ChurchId;

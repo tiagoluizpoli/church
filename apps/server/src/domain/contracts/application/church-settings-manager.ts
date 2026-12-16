@@ -1,5 +1,5 @@
 import type { ObjectStorage } from '@lunalabs/file-storage';
-import type { ChurchId } from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
 import type { ChurchAddressUsage } from '../../church-address';
 import type {
   ChurchSettings,

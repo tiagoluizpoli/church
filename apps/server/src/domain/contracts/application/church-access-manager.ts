@@ -1,5 +1,6 @@
 import type { ChurchAccessLevel } from '../../authority/types';
-import type { ChurchId, UserId } from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { UserId } from '../../branded-ids/user-id';
 import type { IAuthorityManager } from '@/domain/contracts/application/authority-manager';
 import type { ChurchAccessRepository } from '@/domain/contracts/infrastructure/church-access.repository';
 import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';

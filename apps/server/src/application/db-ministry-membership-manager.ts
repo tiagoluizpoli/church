@@ -1,6 +1,6 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { now, toDate } from '@lunalabs/time';
-import { RoleId } from '../domain/branded-ids';
+import { RoleId } from '../domain/branded-ids/role-id';
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
 import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
 import type {

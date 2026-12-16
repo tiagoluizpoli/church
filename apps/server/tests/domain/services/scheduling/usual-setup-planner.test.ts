@@ -1,6 +1,7 @@
 import { parseInstant, parseTimeOfDay } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import type { RoleId, SectorId } from '@/domain/branded-ids';
+import type { RoleId } from '@/domain/branded-ids/role-id';
+import type { SectorId } from '@/domain/branded-ids/sector-id';
 import {
   planUsualSetupShifts,
   splitFitsBlock,

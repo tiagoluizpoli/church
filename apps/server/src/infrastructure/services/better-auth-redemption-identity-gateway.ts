@@ -1,6 +1,6 @@
 import type { Auth } from '@church/auth';
 import { isAPIError } from 'better-auth/api';
-import { UserId } from '../../domain/branded-ids';
+import { UserId } from '../../domain/branded-ids/user-id';
 import type {
   AcceptChurchInvitationInput,
   AuthForInput,

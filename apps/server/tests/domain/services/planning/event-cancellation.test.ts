@@ -1,7 +1,7 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import type { EventTimeBlockId } from '@/domain/branded-ids';
+import type { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
 import { Event } from '@/domain/entities/event';
 import { EventTimeBlock } from '@/domain/entities/event-time-block';
 import { AdminCancellationWindowClosedError } from '@/domain/errors/admin-cancellation-window-closed';

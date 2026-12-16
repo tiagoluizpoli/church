@@ -34,9 +34,11 @@ import {
   revokeChurchOffer,
   revokeMinistryHalf,
 } from '@/application/invitation-revocation';
-import { ChurchId, MinistryId, UserId } from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { UserId } from '@/domain/branded-ids/user-id';
 import type { MinistryInvitationRepository } from '@/domain/contracts/infrastructure/ministry-invitation.repository';
-import { DrizzleRedemptionRepository } from '@/infrastructure/repositories';
+import { DrizzleRedemptionRepository } from '@/infrastructure/repositories/drizzle-redemption.repository';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
 import {

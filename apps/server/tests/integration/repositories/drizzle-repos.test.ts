@@ -17,7 +17,8 @@
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { seed, testDb, truncateAll, volunteerDashboardSeed } from './setup';
-import { ChurchId, EventTimeBlockId } from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
 import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizzle-assignment.repository';
 import { DrizzleAssignmentAuditRepository } from '@/infrastructure/repositories/drizzle-assignment-audit.repository';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';

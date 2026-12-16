@@ -5,12 +5,10 @@ import {
   parseTimeOfDay,
   toInstant,
 } from '@lunalabs/time';
-import {
-  ChurchId,
-  CycleId,
-  EventId,
-  EventTimeBlockId,
-} from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { CycleId } from '@/domain/branded-ids/cycle-id';
+import { EventId } from '@/domain/branded-ids/event-id';
+import { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
 import { buildUser } from '@/seeds/builders/identity';
 import {
   buildMinistry,

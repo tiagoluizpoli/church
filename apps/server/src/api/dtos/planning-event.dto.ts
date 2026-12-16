@@ -1,6 +1,6 @@
 import { instantSchema } from '@lunalabs/time';
 import { z } from 'zod';
-import { EventTimeBlockId } from '../../domain/branded-ids';
+import { EventTimeBlockId } from '../../domain/branded-ids/event-time-block-id';
 import type { EventChangeClash } from '../../domain/contracts/application/calendar-change';
 import type {
   PlanningEditPreview,

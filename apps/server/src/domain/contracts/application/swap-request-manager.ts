@@ -1,15 +1,13 @@
 import type { AppConfig } from '@church/app-config';
 import type { Instant } from '@lunalabs/time';
-import type {
-  AssignmentId,
-  ChurchId,
-  MinistryId,
-  ShiftId,
-  SwapRequestId,
-  UndoKey,
-  UserId,
-  VolunteerId,
-} from '../../branded-ids';
+import type { AssignmentId } from '../../branded-ids/assignment-id';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { MinistryId } from '../../branded-ids/ministry-id';
+import type { ShiftId } from '../../branded-ids/shift-id';
+import type { SwapRequestId } from '../../branded-ids/swap-request-id';
+import type { UndoKey } from '../../branded-ids/undo-key';
+import type { UserId } from '../../branded-ids/user-id';
+import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import type { Assignment } from '../../entities/assignment';
 import type { MinistryParticipation } from '../../entities/ministry-participation';
 import type { Shift } from '../../entities/shift';

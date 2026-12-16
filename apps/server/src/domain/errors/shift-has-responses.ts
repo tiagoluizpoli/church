@@ -1,5 +1,5 @@
 import { DomainError } from '@lunalabs/building-blocks';
-import type { ShiftId } from '../branded-ids';
+import type { ShiftId } from '../branded-ids/shift-id';
 
 /** The answers and active Assignments a destructive edit would discard from one Shift. */
 export interface ShiftResponseCount {

@@ -4,7 +4,8 @@ import {
   assignMapper,
   createParticipationAssignmentResponseSchema,
 } from '@/api/dtos/assign.dto';
-import { MinistryParticipationId, VolunteerId } from '@/domain/branded-ids';
+import { MinistryParticipationId } from '@/domain/branded-ids/ministry-participation-id';
+import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import { Assignment } from '@/domain/entities/assignment';
 
 describe('assignMapper', () => {

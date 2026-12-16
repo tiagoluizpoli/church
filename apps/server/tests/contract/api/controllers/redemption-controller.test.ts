@@ -8,14 +8,12 @@ import {
   it,
   vi,
 } from 'vitest';
-import {
-  ChurchId,
-  ChurchInvitationId,
-  MinistryId,
-  MinistryInvitationId,
-  RoleId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { ChurchInvitationId } from '@/domain/branded-ids/church-invitation-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { MinistryInvitationId } from '@/domain/branded-ids/ministry-invitation-id';
+import { RoleId } from '@/domain/branded-ids/role-id';
+import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import type { IRedemptionManager } from '@/domain/contracts/application/redemption-manager';
 import type { IVolunteerTransferManager } from '@/domain/contracts/application/volunteer-transfer-manager';
 import { VerificationCodeError } from '@/domain/errors/verification-code-error';

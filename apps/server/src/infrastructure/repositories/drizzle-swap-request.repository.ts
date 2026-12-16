@@ -24,15 +24,13 @@ import {
   sql,
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import type {
-  AssignmentId,
-  CycleId,
-  RoleId,
-  SectorId,
-  ShiftId,
-  SwapRequestId,
-  UserId,
-} from '../../domain/branded-ids';
+import type { AssignmentId } from '../../domain/branded-ids/assignment-id';
+import type { CycleId } from '../../domain/branded-ids/cycle-id';
+import type { RoleId } from '../../domain/branded-ids/role-id';
+import type { SectorId } from '../../domain/branded-ids/sector-id';
+import type { ShiftId } from '../../domain/branded-ids/shift-id';
+import type { SwapRequestId } from '../../domain/branded-ids/swap-request-id';
+import type { UserId } from '../../domain/branded-ids/user-id';
 import type {
   CloseOpenSwapRequestByIdInput,
   CloseOpenSwapRequestInput,

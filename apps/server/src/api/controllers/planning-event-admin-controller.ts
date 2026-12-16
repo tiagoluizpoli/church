@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { EventTemplateId } from '../../domain/branded-ids';
+import { EventTemplateId } from '../../domain/branded-ids/event-template-id';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IPlanningEventManager } from '../../domain/contracts/application/planning-event-manager';
-import type { SessionGateway } from '../../domain/contracts/infrastructure';
+import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import { createChurchAdminHook } from '../auth/authority-access';
 import type { FastifyController } from '../contracts/fastify-controller';

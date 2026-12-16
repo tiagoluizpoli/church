@@ -1,9 +1,7 @@
-import type {
-  AvailabilityCheckId,
-  ChurchId,
-  CycleId,
-  MinistryId,
-} from '../../branded-ids';
+import type { AvailabilityCheckId } from '../../branded-ids/availability-check-id';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { CycleId } from '../../branded-ids/cycle-id';
+import type { MinistryId } from '../../branded-ids/ministry-id';
 import type { ScheduleAskRefusal } from '../../services/scheduling/schedule-asking.types';
 import type {
   AskRecordRow,

@@ -5,11 +5,9 @@ import {
   parseTimeOfDay,
 } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import type {
-  EventId,
-  EventTemplateId,
-  TemplateTimeBlockId,
-} from '@/domain/branded-ids';
+import type { EventId } from '@/domain/branded-ids/event-id';
+import type { EventTemplateId } from '@/domain/branded-ids/event-template-id';
+import type { TemplateTimeBlockId } from '@/domain/branded-ids/template-time-block-id';
 import { Cycle } from '@/domain/entities/cycle';
 import { EventTemplate } from '@/domain/entities/event-template';
 import { TemplateTimeBlock } from '@/domain/entities/template-time-block';

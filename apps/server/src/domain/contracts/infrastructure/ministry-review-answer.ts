@@ -1,4 +1,4 @@
-import type { ChurchId } from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
 
 declare const ministryRowConditionBrand: unique symbol;
 /** A condition on the outer query's Ministry row, built and read by infrastructure. */

@@ -1,4 +1,4 @@
-import type { ChurchId } from './branded-ids';
+import type { ChurchId } from './branded-ids/church-id';
 
 /** Church logo rules (decision #977). */
 export const LOGO_MAX_BYTES = 5 * 1024 * 1024;

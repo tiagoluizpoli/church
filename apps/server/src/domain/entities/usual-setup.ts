@@ -1,13 +1,11 @@
 import { Entity, type LooseProps } from '@lunalabs/building-blocks';
 import { type TimeOfDay, timeOfDaySpan } from '@lunalabs/time';
-import type {
-  ChurchId,
-  MinistryId,
-  RoleId,
-  SectorId,
-  TemplateTimeBlockId,
-  UsualSetupId,
-} from '../branded-ids';
+import type { ChurchId } from '../branded-ids/church-id';
+import type { MinistryId } from '../branded-ids/ministry-id';
+import type { RoleId } from '../branded-ids/role-id';
+import type { SectorId } from '../branded-ids/sector-id';
+import type { TemplateTimeBlockId } from '../branded-ids/template-time-block-id';
+import type { UsualSetupId } from '../branded-ids/usual-setup-id';
 import { DuplicateHeadcountError } from '../errors/duplicate-headcount';
 import { InvalidRequiredCountError } from '../errors/invalid-required-count';
 import { InvalidShiftIndexError } from '../errors/invalid-shift-index';

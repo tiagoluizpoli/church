@@ -1,7 +1,8 @@
 // biome-ignore-all lint/suspicious/noExplicitAny: needed for test mocks
 
 import { describe, expect, it } from 'vitest';
-import type { AssignmentId, ChurchId } from '@/domain/branded-ids';
+import type { AssignmentId } from '@/domain/branded-ids/assignment-id';
+import type { ChurchId } from '@/domain/branded-ids/church-id';
 import type { AssignmentRepository } from '@/domain/contracts/infrastructure/assignment.repository';
 import type { AssignmentAuditRepository } from '@/domain/contracts/infrastructure/assignment-audit.repository';
 import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';

@@ -1,6 +1,6 @@
 import { parseCalendarDay, parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import type { ShiftId } from '@/domain/branded-ids';
+import type { ShiftId } from '@/domain/branded-ids/shift-id';
 import { CrossMinistryScopeError } from '@/domain/errors/cross-ministry-scope';
 import {
   assertUnavailableShiftsWithinScope,

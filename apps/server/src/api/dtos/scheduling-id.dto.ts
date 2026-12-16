@@ -1,10 +1,8 @@
 import { z } from 'zod';
-import {
-  AssignmentId,
-  AvailabilityCheckId,
-  ShiftId,
-  SwapRequestId,
-} from '../../domain/branded-ids';
+import { AssignmentId } from '../../domain/branded-ids/assignment-id';
+import { AvailabilityCheckId } from '../../domain/branded-ids/availability-check-id';
+import { ShiftId } from '../../domain/branded-ids/shift-id';
+import { SwapRequestId } from '../../domain/branded-ids/swap-request-id';
 import { idSchema } from './id.dto';
 
 /* Scheduling's path and query ids: the shared UUID rule, then the branded id. */

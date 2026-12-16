@@ -1,5 +1,5 @@
 import type { FastifyRequest } from 'fastify';
-import type { MinistryId } from '../../domain/branded-ids';
+import type { MinistryId } from '../../domain/branded-ids/ministry-id';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IMinistryManager } from '../../domain/contracts/application/ministry-manager';
 

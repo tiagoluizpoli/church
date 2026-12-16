@@ -1,6 +1,6 @@
 import type { AppConfig } from '@church/app-config';
 import type { IRedemptionManager } from '../../domain/contracts/application/redemption-manager';
-import type { SessionGateway } from '../../domain/contracts/infrastructure';
+import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { requireRedeemer } from '../auth/require-redeemer';
 import type { FastifyController } from '../contracts/fastify-controller';
 import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';

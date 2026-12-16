@@ -1,5 +1,6 @@
 import type { CalendarDay } from '@lunalabs/time';
-import type { EventId, EventTimeBlockId } from '../../branded-ids';
+import type { EventId } from '../../branded-ids/event-id';
+import type { EventTimeBlockId } from '../../branded-ids/event-time-block-id';
 import type { Recurrence } from '../../recurrence';
 
 export interface PrecedenceTemplateBlock {

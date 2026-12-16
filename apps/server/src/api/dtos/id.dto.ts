@@ -1,17 +1,15 @@
+import { NotificationId } from '@lunalabs/notifications';
 import { z } from 'zod';
-import {
-  ChurchInvitationId,
-  CycleId,
-  EventId,
-  EventTemplateId,
-  EventTimeBlockId,
-  MinistryId,
-  MinistryInvitationId,
-  NotificationId,
-  RoleId,
-  SectorId,
-  TemplateTimeBlockId,
-} from '../../domain/branded-ids';
+import { ChurchInvitationId } from '../../domain/branded-ids/church-invitation-id';
+import { CycleId } from '../../domain/branded-ids/cycle-id';
+import { EventId } from '../../domain/branded-ids/event-id';
+import { EventTemplateId } from '../../domain/branded-ids/event-template-id';
+import { EventTimeBlockId } from '../../domain/branded-ids/event-time-block-id';
+import { MinistryId } from '../../domain/branded-ids/ministry-id';
+import { MinistryInvitationId } from '../../domain/branded-ids/ministry-invitation-id';
+import { RoleId } from '../../domain/branded-ids/role-id';
+import { SectorId } from '../../domain/branded-ids/sector-id';
+import { TemplateTimeBlockId } from '../../domain/branded-ids/template-time-block-id';
 
 /**
  * The one UUID rule for every id the API reads or returns (#1262, #1263): an

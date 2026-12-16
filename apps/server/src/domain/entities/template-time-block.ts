@@ -1,10 +1,8 @@
 import { Entity, type LooseProps } from '@lunalabs/building-blocks';
 import type { TimeOfDay } from '@lunalabs/time';
-import type {
-  ChurchId,
-  EventTemplateId,
-  TemplateTimeBlockId,
-} from '../branded-ids';
+import type { ChurchId } from '../branded-ids/church-id';
+import type { EventTemplateId } from '../branded-ids/event-template-id';
+import type { TemplateTimeBlockId } from '../branded-ids/template-time-block-id';
 import { InvalidTimeRangeError } from '../errors/invalid-time-range';
 
 export interface TemplateTimeBlockProps {

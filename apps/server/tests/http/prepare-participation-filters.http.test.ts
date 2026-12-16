@@ -11,7 +11,9 @@ import {
   it,
   vi,
 } from 'vitest';
-import { ChurchId, EventId, MinistryId } from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { EventId } from '@/domain/branded-ids/event-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
 import {
   asTxContext,
   DrizzleTransactionContext,

@@ -1,11 +1,9 @@
 import type { Instant } from '@lunalabs/time';
-import type {
-  AvailabilityCheckId,
-  ChurchId,
-  MinistryId,
-  UserId,
-  VolunteerId,
-} from '../../branded-ids';
+import type { AvailabilityCheckId } from '../../branded-ids/availability-check-id';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { MinistryId } from '../../branded-ids/ministry-id';
+import type { UserId } from '../../branded-ids/user-id';
+import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import type {
   TransferredEndPreviewAssignment,
   WithdrawnMinistryAssignments,

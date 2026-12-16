@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { ChurchId, CycleId } from '@/domain/branded-ids';
+import type { ChurchId } from '@/domain/branded-ids/church-id';
+import type { CycleId } from '@/domain/branded-ids/cycle-id';
 import { AvailabilityCheck } from '@/domain/entities/availability-check';
 import { IllegalStateTransitionError } from '@/domain/errors/illegal-state-transition';
 

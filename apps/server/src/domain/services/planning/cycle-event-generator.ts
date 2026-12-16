@@ -4,7 +4,8 @@ import {
   timeOfDaySpan,
   toInstant,
 } from '@lunalabs/time';
-import type { EventTemplateId, TemplateTimeBlockId } from '../../branded-ids';
+import type { EventTemplateId } from '../../branded-ids/event-template-id';
+import type { TemplateTimeBlockId } from '../../branded-ids/template-time-block-id';
 import { expandRecurrence } from '../../recurrence';
 import type {
   BuildEventTimeBlockBoundsInput,

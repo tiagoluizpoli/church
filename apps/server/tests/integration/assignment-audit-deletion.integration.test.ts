@@ -2,7 +2,9 @@ import { assignmentAudit } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AssignmentId, ChurchId, UserId } from '@/domain/branded-ids';
+import { AssignmentId } from '@/domain/branded-ids/assignment-id';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { UserId } from '@/domain/branded-ids/user-id';
 import { buildAssignment } from '@/seeds/builders/scheduling';
 import {
   createSchedulingManagers,

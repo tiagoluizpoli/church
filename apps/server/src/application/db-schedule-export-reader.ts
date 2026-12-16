@@ -16,11 +16,11 @@ import type {
 import type { EventGroupRepository } from '../domain/contracts/infrastructure/event-group.repository';
 import type { ScheduleExportRepository } from '../domain/contracts/infrastructure/schedule-export.repository';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
+import { InvalidDateRangeError } from '../domain/errors/invalid-date-range';
 import {
   ExportRangeOutsideCycleError,
   ExportScheduleNotFoundError,
-  InvalidDateRangeError,
-} from '../domain/errors';
+} from '../domain/errors/schedule-export';
 import { duplicateNames } from '@/domain/services/scheduling/schedule-export/duplicate-names';
 import {
   buildPart,

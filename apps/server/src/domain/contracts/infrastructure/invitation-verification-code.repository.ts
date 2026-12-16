@@ -1,4 +1,4 @@
-import type { ChurchInvitationId } from '../../branded-ids';
+import type { ChurchInvitationId } from '../../branded-ids/church-invitation-id';
 import type { VerificationCodeState } from '../../entities/invitation-verification-code';
 import type { StoredRedemption } from '../../stored-redemption';
 import type { TransactionContext } from './transaction-context';

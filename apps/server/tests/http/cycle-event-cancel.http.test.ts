@@ -31,12 +31,10 @@ import { AuthorityGuard } from '@/api/auth/authority-guard';
 import { ChurchNotifications } from '@/application/church-notifications';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
-import {
-  ChurchId,
-  MinistryId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { UserId } from '@/domain/branded-ids/user-id';
+import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import type { EnqueueNotificationInput } from '@/domain/contracts/application/church-notifications';
 import type { NotificationRequestKind } from '@/domain/notification-kinds';
 import {

@@ -5,7 +5,7 @@ import {
   now,
   today,
 } from '@lunalabs/time';
-import type { CycleId } from '../domain/branded-ids';
+import type { CycleId } from '../domain/branded-ids/cycle-id';
 import type {
   IScheduleChangeReader,
   ParticipationStaffingView,

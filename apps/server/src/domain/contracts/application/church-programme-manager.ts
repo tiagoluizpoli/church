@@ -1,4 +1,4 @@
-import type { ChurchId } from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
 import type { RegularActivity } from '../../entities/regular-activity';
 import type { ChurchProgrammeRepository } from '@/domain/contracts/infrastructure/church-programme.repository';
 

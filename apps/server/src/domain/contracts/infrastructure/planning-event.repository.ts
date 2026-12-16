@@ -1,11 +1,9 @@
-import type {
-  ChurchId,
-  CycleId,
-  EventId,
-  EventTemplateId,
-  EventTimeBlockId,
-  TemplateTimeBlockId,
-} from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { CycleId } from '../../branded-ids/cycle-id';
+import type { EventId } from '../../branded-ids/event-id';
+import type { EventTemplateId } from '../../branded-ids/event-template-id';
+import type { EventTimeBlockId } from '../../branded-ids/event-time-block-id';
+import type { TemplateTimeBlockId } from '../../branded-ids/template-time-block-id';
 import type {
   Event,
   EventStatus,

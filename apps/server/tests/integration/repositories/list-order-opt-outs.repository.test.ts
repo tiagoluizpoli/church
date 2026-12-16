@@ -3,13 +3,11 @@ import { ministryInvitationRole, ministryMembership, role } from '@church/db';
 import { parseInstant } from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  AvailabilityCheckId,
-  ChurchId,
-  EventId,
-  MinistryParticipationId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import { AvailabilityCheckId } from '@/domain/branded-ids/availability-check-id';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { EventId } from '@/domain/branded-ids/event-id';
+import { MinistryParticipationId } from '@/domain/branded-ids/ministry-participation-id';
+import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import { DrizzleMinistryInvitationRepository } from '@/infrastructure/repositories/drizzle-ministry-invitation.repository';
 import { DrizzleUnavailableShiftRepository } from '@/infrastructure/repositories/drizzle-unavailable-shift.repository';
 import { buildMinistryInvitation, buildRole } from '@/seeds/builders/ministry';

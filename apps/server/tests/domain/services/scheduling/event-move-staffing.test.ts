@@ -1,12 +1,10 @@
 import { parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import type {
-  AssignmentId,
-  EventTimeBlockId,
-  MinistryId,
-  ShiftId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import type { AssignmentId } from '@/domain/branded-ids/assignment-id';
+import type { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
+import type { MinistryId } from '@/domain/branded-ids/ministry-id';
+import type { ShiftId } from '@/domain/branded-ids/shift-id';
+import type { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import { findMoveClashes } from '@/domain/services/scheduling/event-move-staffing';
 
 const at = (day: string, hour: number) =>

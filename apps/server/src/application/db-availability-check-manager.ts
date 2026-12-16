@@ -52,7 +52,6 @@ import type { MinistryRepository } from '../domain/contracts/infrastructure/mini
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import { deriveScheduleStage } from '../domain/entities/ministry-participation';
-import { IllegalStateTransitionError } from '../domain/errors';
 import { AnswerByPastError } from '../domain/errors/answer-by-past';
 import {
   AskBlockedFlaggedShiftsError,
@@ -60,6 +59,7 @@ import {
 } from '../domain/errors/ask-blocked-flagged-shifts';
 import { AskNoEligibleVolunteersError } from '../domain/errors/ask-no-eligible-volunteers';
 import { AskNoLiveShiftsError } from '../domain/errors/ask-no-live-shifts';
+import { IllegalStateTransitionError } from '../domain/errors/illegal-state-transition';
 import { RemindOnCooldownError } from '../domain/errors/remind-on-cooldown';
 import type { SchedulingNotificationRequestSchemas } from '../domain/scheduling-notification-kinds';
 import { cycleAskRefusal } from '../domain/services/scheduling/schedule-asking';

@@ -24,13 +24,11 @@ import {
 import { AuthorityGuard } from '@/api/auth/authority-guard';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbEventTemplateManager } from '@/application/db-event-template-manager';
-import {
-  ChurchId,
-  EventTemplateId,
-  MinistryId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { EventTemplateId } from '@/domain/branded-ids/event-template-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { UserId } from '@/domain/branded-ids/user-id';
+import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import { DuplicateTemplateBlockLabelError } from '@/domain/errors/duplicate-template-block-label';
 import type { Recurrence } from '@/domain/recurrence';
 import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';

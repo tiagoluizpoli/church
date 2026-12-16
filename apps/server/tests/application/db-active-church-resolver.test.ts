@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
 import type { AuthorityActor } from '@/domain/authority/types';
-import type { ChurchId, UserId, VolunteerId } from '@/domain/branded-ids';
+import type { ChurchId } from '@/domain/branded-ids/church-id';
+import type { UserId } from '@/domain/branded-ids/user-id';
+import type { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 
 const churchId = 'chu_home' as ChurchId;
 const otherChurchId = 'chu_other' as ChurchId;

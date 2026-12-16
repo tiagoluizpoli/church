@@ -1047,7 +1047,6 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     'apps/server/src/application/db-volunteer-manager.ts',
     'apps/server/src/application/db-volunteer-home-manager.ts',
     'apps/server/src/application/scheduling-volunteer-home-answer.ts',
-    'apps/server/src/domain/errors/index.ts',
     'apps/server/src/domain/errors/validation-rule-error.ts',
     'apps/web/src/infrastructure/api/churchAPI.schemas.ts',
   ].map((sourcePathPrefix) => ({

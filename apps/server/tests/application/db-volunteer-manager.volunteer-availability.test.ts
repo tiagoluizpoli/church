@@ -1,23 +1,21 @@
 import { appConfig } from '@church/app-config';
 import { parseCalendarDay, parseInstant, setTestClock } from '@lunalabs/time';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  AssignmentId,
-  AvailabilityCheckId,
-  ChurchId,
-  CycleId,
-  EventId,
-  EventTimeBlockId,
-  MinistryId,
-  MinistryInvitationId,
-  MinistryParticipationId,
-  RoleId,
-  SectorId,
-  ShiftId,
-  ShiftRequirementId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import { AssignmentId } from '@/domain/branded-ids/assignment-id';
+import { AvailabilityCheckId } from '@/domain/branded-ids/availability-check-id';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { CycleId } from '@/domain/branded-ids/cycle-id';
+import { EventId } from '@/domain/branded-ids/event-id';
+import { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { MinistryInvitationId } from '@/domain/branded-ids/ministry-invitation-id';
+import { MinistryParticipationId } from '@/domain/branded-ids/ministry-participation-id';
+import { RoleId } from '@/domain/branded-ids/role-id';
+import { SectorId } from '@/domain/branded-ids/sector-id';
+import { ShiftId } from '@/domain/branded-ids/shift-id';
+import { ShiftRequirementId } from '@/domain/branded-ids/shift-requirement-id';
+import { UserId } from '@/domain/branded-ids/user-id';
+import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import type {
   CheckContext,
   CheckShiftRow,

@@ -1,6 +1,7 @@
 import { Entity, type LooseProps } from '@lunalabs/building-blocks';
 import { type Instant, now, toDate } from '@lunalabs/time';
-import type { ChurchId, MinistryId } from '../branded-ids';
+import type { ChurchId } from '../branded-ids/church-id';
+import type { MinistryId } from '../branded-ids/ministry-id';
 
 /** Scheduling's Send fallback, kept here for the profile seeder until #1541. */
 export const DEFAULT_DIRECTION_OPTIONS = ['all_in', 'all_out'] as const;

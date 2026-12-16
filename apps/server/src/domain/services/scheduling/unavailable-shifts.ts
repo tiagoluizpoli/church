@@ -1,5 +1,5 @@
 import { today } from '@lunalabs/time';
-import type { ShiftId } from '../../branded-ids';
+import type { ShiftId } from '../../branded-ids/shift-id';
 import { CrossMinistryScopeError } from '../../errors/cross-ministry-scope';
 import type {
   AssertUnavailableShiftsWithinScopeInput,

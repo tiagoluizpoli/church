@@ -2,7 +2,8 @@ import { sector } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { nowAsDate } from '@lunalabs/time';
 import { and, asc, count, eq, inArray, isNull, sql } from 'drizzle-orm';
-import type { MinistryId, SectorId } from '../../domain/branded-ids';
+import type { MinistryId } from '../../domain/branded-ids/ministry-id';
+import type { SectorId } from '../../domain/branded-ids/sector-id';
 import type {
   CountActiveSectorsByMinistryInput,
   CreateSectorRecordInput,

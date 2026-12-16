@@ -3,7 +3,7 @@ import { LOGO_MAX_BYTES } from '../../domain/church-logo';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IChurchSettingsManager } from '../../domain/contracts/application/church-settings-manager';
-import type { SessionGateway } from '../../domain/contracts/infrastructure';
+import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import {
   LogoTooLargeError,
   LogoUnsupportedTypeError,

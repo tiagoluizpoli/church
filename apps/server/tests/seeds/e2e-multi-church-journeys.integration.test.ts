@@ -21,8 +21,10 @@ import { and, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { snapshotAllRows } from './journey-graph-snapshot';
 import { qualifiedRoleIds } from './qualified-role-ids';
-import { ChurchId, MinistryInvitationId, UserId } from '@/domain/branded-ids';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { MinistryInvitationId } from '@/domain/branded-ids/ministry-invitation-id';
+import { UserId } from '@/domain/branded-ids/user-id';
+import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { DrizzleVolunteerTransferRepository } from '@/infrastructure/repositories/drizzle-volunteer-transfer.repository';
 import { runE2eJourneyRecipe } from '@/seeds/e2e/journey-recipe';
 import {

@@ -1,7 +1,10 @@
 import type { AppConfig } from '@church/app-config';
 import type { AnswerStatus } from '@church/domain-rules/answer-status';
 import type { CalendarDay, Instant } from '@lunalabs/time';
-import type { ChurchId, CycleId, MinistryId, RoleId } from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { CycleId } from '../../branded-ids/cycle-id';
+import type { MinistryId } from '../../branded-ids/ministry-id';
+import type { RoleId } from '../../branded-ids/role-id';
 import type { AvailabilityCheckState } from '../../entities/availability-check';
 import type { Cycle } from '../../entities/cycle';
 import type { FlaggedBlock } from '../../errors/ask-blocked-flagged-shifts';

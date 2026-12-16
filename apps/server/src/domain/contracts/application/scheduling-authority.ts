@@ -1,9 +1,7 @@
 import type { AuthorityDecision } from '../../authority/types';
-import type {
-  MinistryId,
-  MinistryParticipationId,
-  ShiftId,
-} from '../../branded-ids';
+import type { MinistryId } from '../../branded-ids/ministry-id';
+import type { MinistryParticipationId } from '../../branded-ids/ministry-participation-id';
+import type { ShiftId } from '../../branded-ids/shift-id';
 import type {
   AuthorityCaller,
   IAuthorityManager,

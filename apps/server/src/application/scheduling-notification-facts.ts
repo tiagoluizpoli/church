@@ -1,6 +1,7 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { compareCalendarDays, now, today } from '@lunalabs/time';
-import { CycleId, MinistryId } from '../domain/branded-ids';
+import { CycleId } from '../domain/branded-ids/cycle-id';
+import { MinistryId } from '../domain/branded-ids/ministry-id';
 import type {
   ISchedulingNotificationFacts,
   ResolveAvailabilityInput,

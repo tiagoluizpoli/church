@@ -1,9 +1,7 @@
 import type { CalendarDay, Instant, TimeOfDay } from '@lunalabs/time';
-import type {
-  EventId,
-  EventTemplateId,
-  TemplateTimeBlockId,
-} from '../../branded-ids';
+import type { EventId } from '../../branded-ids/event-id';
+import type { EventTemplateId } from '../../branded-ids/event-template-id';
+import type { TemplateTimeBlockId } from '../../branded-ids/template-time-block-id';
 import type { Cycle } from '../../entities/cycle';
 import type { EventTemplate } from '../../entities/event-template';
 import type { PrecedencePair } from './template-precedence-application.types';

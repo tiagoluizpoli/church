@@ -14,7 +14,9 @@ import { SwapRequestListController } from '@/api/controllers/swap-request-list-c
 import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbSwapRequestListManager } from '@/application/db-swap-request-list-manager';
-import type { ChurchId, CycleId, MinistryId } from '@/domain/branded-ids';
+import type { ChurchId } from '@/domain/branded-ids/church-id';
+import type { CycleId } from '@/domain/branded-ids/cycle-id';
+import type { MinistryId } from '@/domain/branded-ids/ministry-id';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
 import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';

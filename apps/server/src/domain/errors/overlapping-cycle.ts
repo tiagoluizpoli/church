@@ -1,6 +1,6 @@
 import { DomainError } from '@lunalabs/building-blocks';
 import type { CalendarDay } from '@lunalabs/time';
-import type { CycleId } from '../branded-ids';
+import type { CycleId } from '../branded-ids/cycle-id';
 import type { Cycle } from '../entities/cycle';
 
 /** A Cycle of the Active Church whose inclusive range a write collides with. */

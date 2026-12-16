@@ -1,6 +1,6 @@
 import { DomainError } from '@lunalabs/building-blocks';
 import type { Instant } from '@lunalabs/time';
-import type { EventTimeBlockId } from '../branded-ids';
+import type { EventTimeBlockId } from '../branded-ids/event-time-block-id';
 
 /** A block with a served Shift that names no ShiftRequirement. */
 export interface FlaggedBlock {

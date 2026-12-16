@@ -1,7 +1,7 @@
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { INotificationManager } from '../../domain/contracts/application/notification-manager';
-import type { SessionGateway } from '../../domain/contracts/infrastructure';
+import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import type { MemberNotificationSchemas } from '../dtos/member-notification.dto';
 
 export interface NotificationControllerDependencies {

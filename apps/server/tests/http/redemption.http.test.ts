@@ -21,13 +21,11 @@ import { DbRedemptionManager } from '@/application/db-redemption-manager';
 import { DbVolunteerTransferManager } from '@/application/db-volunteer-transfer-manager';
 import { revokeMinistryHalf } from '@/application/invitation-revocation';
 import { InvitationVerificationCodeManager } from '@/application/invitation-verification-code-manager';
-import {
-  ChurchId,
-  CycleId,
-  MinistryId,
-  RoleId,
-  UserId,
-} from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { CycleId } from '@/domain/branded-ids/cycle-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { RoleId } from '@/domain/branded-ids/role-id';
+import { UserId } from '@/domain/branded-ids/user-id';
 import type {
   AcceptedMinistryGrant,
   AcceptMinistryInvitationInput,
@@ -49,14 +47,12 @@ import type {
   CreateRedemptionAccountInput,
   CreateRedemptionAccountOutput,
 } from '@/domain/contracts/infrastructure/redemption-identity-gateway';
-import {
-  DrizzleInvitationVerificationCodeRepository,
-  DrizzleRedemptionRepository,
-  DrizzleSecurityLogRepository,
-  DrizzleUnitOfWork,
-  DrizzleVolunteerRepository,
-  DrizzleVolunteerTransferRepository,
-} from '@/infrastructure/repositories';
+import { DrizzleInvitationVerificationCodeRepository } from '@/infrastructure/repositories/drizzle-invitation-verification-code.repository';
+import { DrizzleRedemptionRepository } from '@/infrastructure/repositories/drizzle-redemption.repository';
+import { DrizzleSecurityLogRepository } from '@/infrastructure/repositories/drizzle-security-log.repository';
+import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
+import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
+import { DrizzleVolunteerTransferRepository } from '@/infrastructure/repositories/drizzle-volunteer-transfer.repository';
 import { BetterAuthRedemptionIdentityGateway } from '@/infrastructure/services/better-auth-redemption-identity-gateway';
 import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
 import { emailTemplates } from '@/main/di/email-templates';

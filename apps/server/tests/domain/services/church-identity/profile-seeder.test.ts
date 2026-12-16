@@ -1,11 +1,9 @@
 import { fromTimeColumn, parseInstant, parseTimeOfDay } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import type {
-  EventTimeBlockId,
-  RoleId,
-  SectorId,
-  TemplateTimeBlockId,
-} from '@/domain/branded-ids';
+import type { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
+import type { RoleId } from '@/domain/branded-ids/role-id';
+import type { SectorId } from '@/domain/branded-ids/sector-id';
+import type { TemplateTimeBlockId } from '@/domain/branded-ids/template-time-block-id';
 import { ProfileSeeder } from '@/domain/services/church-identity/profile-seeder';
 import type {
   ProfileSeederEntry,

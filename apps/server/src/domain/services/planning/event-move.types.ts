@@ -1,5 +1,5 @@
 import type { Instant } from '@lunalabs/time';
-import type { EventTimeBlockId } from '../../branded-ids';
+import type { EventTimeBlockId } from '../../branded-ids/event-time-block-id';
 import type { Cycle } from '../../entities/cycle';
 import type { Event } from '../../entities/event';
 import type { EventTimeBlock } from '../../entities/event-time-block';

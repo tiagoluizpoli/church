@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { undoWindowResponseSchema } from '@/api/dtos/undo-window.dto';
-import { UndoKey } from '@/domain/branded-ids';
+import { UndoKey } from '@/domain/branded-ids/undo-key';
 import type { UndoWindow } from '@/domain/contracts/application/undo-window';
 
 const window = {

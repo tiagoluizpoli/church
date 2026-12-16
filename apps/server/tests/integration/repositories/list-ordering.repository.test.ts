@@ -3,17 +3,15 @@ import { availabilityCheck, ministryInvitationRole } from '@church/db';
 import { parseInstant, parseTimeOfDay } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  ChurchId,
-  CycleId,
-  EventId,
-  EventTimeBlockId,
-  MinistryId,
-  MinistryParticipationId,
-  ShiftId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { CycleId } from '@/domain/branded-ids/cycle-id';
+import { EventId } from '@/domain/branded-ids/event-id';
+import { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { MinistryParticipationId } from '@/domain/branded-ids/ministry-participation-id';
+import { ShiftId } from '@/domain/branded-ids/shift-id';
+import { UserId } from '@/domain/branded-ids/user-id';
+import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
 import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';

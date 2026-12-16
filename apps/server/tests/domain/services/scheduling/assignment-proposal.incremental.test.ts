@@ -1,6 +1,8 @@
 import { addMinutes, parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import type { RoleId, ShiftId, VolunteerId } from '@/domain/branded-ids';
+import type { RoleId } from '@/domain/branded-ids/role-id';
+import type { ShiftId } from '@/domain/branded-ids/shift-id';
+import type { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import {
   eligiblePlacements,
   updatePlacements,

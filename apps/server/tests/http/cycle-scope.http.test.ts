@@ -12,7 +12,7 @@ import {
   it,
   vi,
 } from 'vitest';
-import { DbAvailabilityCheckManager } from '@/application';
+import { DbAvailabilityCheckManager } from '@/application/db-availability-check-manager';
 import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';

@@ -1,6 +1,8 @@
 import { Entity, type LooseProps } from '@lunalabs/building-blocks';
 import { type Instant, now, toDate } from '@lunalabs/time';
-import type { ChurchId, UserId, VolunteerId } from '../branded-ids';
+import type { ChurchId } from '../branded-ids/church-id';
+import type { UserId } from '../branded-ids/user-id';
+import type { VolunteerId } from '../branded-ids/volunteer-id';
 
 export const VOLUNTEER_STATUS_OPTIONS = [
   'active',

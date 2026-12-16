@@ -1,5 +1,6 @@
 import { fromDateColumn } from '@lunalabs/time';
-import type { ChurchId, CycleId } from '../../domain/branded-ids';
+import type { ChurchId } from '../../domain/branded-ids/church-id';
+import type { CycleId } from '../../domain/branded-ids/cycle-id';
 import type { CycleProps } from '../../domain/entities/cycle';
 import { Cycle } from '../../domain/entities/cycle';
 import type { CycleRow } from './cycle.mapper.types';

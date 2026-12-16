@@ -24,7 +24,9 @@ import {
   type SQL,
   sql,
 } from 'drizzle-orm';
-import type { ChurchId, CycleId, MinistryId } from '../../domain/branded-ids';
+import type { ChurchId } from '../../domain/branded-ids/church-id';
+import type { CycleId } from '../../domain/branded-ids/cycle-id';
+import type { MinistryId } from '../../domain/branded-ids/ministry-id';
 import type {
   ArchiveMinistryRecordInput,
   CreateMinistryRecordInput,

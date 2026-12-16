@@ -8,16 +8,14 @@ import { fromDate, parseInstant, setTestClock } from '@lunalabs/time';
 import { and, eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DbAssignmentManager } from '@/application/db-assignment-manager';
-import {
-  ChurchId,
-  CycleId,
-  MinistryId,
-  MinistryParticipationId,
-  ShiftId,
-  ShiftRequirementId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { CycleId } from '@/domain/branded-ids/cycle-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { MinistryParticipationId } from '@/domain/branded-ids/ministry-participation-id';
+import { ShiftId } from '@/domain/branded-ids/shift-id';
+import { ShiftRequirementId } from '@/domain/branded-ids/shift-requirement-id';
+import { UserId } from '@/domain/branded-ids/user-id';
+import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import { HardConstraintError } from '@/domain/conflict/errors/hard-constraint-error';
 import type { HasMembershipInMinistryInput } from '@/domain/contracts/infrastructure/volunteer.repository';
 import { DrizzleActuallyServesRepository } from '@/infrastructure/repositories/drizzle-actually-serves.repository';

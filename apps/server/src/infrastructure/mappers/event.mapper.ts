@@ -1,5 +1,6 @@
 import { fromDate } from '@lunalabs/time';
-import type { ChurchId, EventId } from '../../domain/branded-ids';
+import type { ChurchId } from '../../domain/branded-ids/church-id';
+import type { EventId } from '../../domain/branded-ids/event-id';
 import type { EventProps } from '../../domain/entities/event';
 import { Event } from '../../domain/entities/event';
 import type { EventRow } from './event.mapper.types';

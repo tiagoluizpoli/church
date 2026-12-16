@@ -1,6 +1,6 @@
 import { fromDate, instantSchema } from '@lunalabs/time';
 import { z } from 'zod';
-import type { MinistryId } from '../../domain/branded-ids';
+import type { MinistryId } from '../../domain/branded-ids/ministry-id';
 import type {
   MinistryPage,
   MinistrySummary,

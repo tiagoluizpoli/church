@@ -1,11 +1,9 @@
 import { Entity, type LooseProps } from '@lunalabs/building-blocks';
 import { compareInstants, type Instant, now, toDate } from '@lunalabs/time';
-import type {
-  ChurchId,
-  EventId,
-  EventTimeBlockId,
-  TemplateTimeBlockId,
-} from '../branded-ids';
+import type { ChurchId } from '../branded-ids/church-id';
+import type { EventId } from '../branded-ids/event-id';
+import type { EventTimeBlockId } from '../branded-ids/event-time-block-id';
+import type { TemplateTimeBlockId } from '../branded-ids/template-time-block-id';
 import { IllegalStateTransitionError } from '../errors/illegal-state-transition';
 import { InvalidDateRangeError } from '../errors/invalid-date-range';
 

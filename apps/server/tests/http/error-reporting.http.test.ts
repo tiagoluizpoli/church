@@ -11,7 +11,8 @@ import {
   vi,
 } from 'vitest';
 import { z } from 'zod';
-import { ChurchId, UserId } from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { UserId } from '@/domain/branded-ids/user-id';
 import { OverlappingCycleError } from '@/domain/errors/overlapping-cycle';
 import { registerErrorReportTunnel } from '@/main/fastify/error-report-tunnel';
 import { createFastify } from '@/main/fastify/setup';

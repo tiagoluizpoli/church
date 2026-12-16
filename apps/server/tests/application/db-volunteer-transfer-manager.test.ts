@@ -1,13 +1,11 @@
 import { parseInstant } from '@lunalabs/time';
 import { describe, expect, it, vi } from 'vitest';
 import { DbVolunteerTransferManager } from '@/application/db-volunteer-transfer-manager';
-import {
-  ChurchId,
-  MinistryId,
-  MinistryInvitationId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { MinistryInvitationId } from '@/domain/branded-ids/ministry-invitation-id';
+import { UserId } from '@/domain/branded-ids/user-id';
+import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
 import type {
   ApplyMembershipChangeInput,

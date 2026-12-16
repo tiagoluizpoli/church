@@ -1,7 +1,8 @@
 import { ministrySchedulingSettings } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ChurchId, MinistryId } from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
 import { DrizzleEventGroupRepository } from '@/infrastructure/repositories/drizzle-event-group.repository';
 import { DrizzleMinistrySchedulingSettingsRepository } from '@/infrastructure/repositories/drizzle-ministry-scheduling-settings.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';

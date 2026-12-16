@@ -1,4 +1,4 @@
-import type { CallerSession } from '../../domain/contracts/infrastructure';
+import type { CallerSession } from '../../domain/contracts/infrastructure/session-gateway';
 import { headersFromRequest } from '../utils/headers';
 import { RefusalError } from '../utils/refusal-error';
 import type { RequireSessionInput } from './require-session.types';

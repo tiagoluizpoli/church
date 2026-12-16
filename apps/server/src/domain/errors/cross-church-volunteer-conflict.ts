@@ -1,5 +1,5 @@
 import { DomainError } from '@lunalabs/building-blocks';
-import type { ChurchId } from '../branded-ids';
+import type { ChurchId } from '../branded-ids/church-id';
 
 export interface CrossChurchVolunteerConflictInput {
   /** The Church whose active Volunteer profile the redeemer already holds. */

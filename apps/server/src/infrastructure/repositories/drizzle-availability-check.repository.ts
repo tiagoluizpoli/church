@@ -40,17 +40,15 @@ import {
   sql,
 } from 'drizzle-orm';
 import { alias, type PgSelect } from 'drizzle-orm/pg-core';
-import type {
-  AvailabilityCheckId,
-  CycleId,
-  EventId,
-  EventTimeBlockId,
-  MinistryId,
-  RoleId,
-  ShiftId,
-  UserId,
-  VolunteerId,
-} from '../../domain/branded-ids';
+import type { AvailabilityCheckId } from '../../domain/branded-ids/availability-check-id';
+import type { CycleId } from '../../domain/branded-ids/cycle-id';
+import type { EventId } from '../../domain/branded-ids/event-id';
+import type { EventTimeBlockId } from '../../domain/branded-ids/event-time-block-id';
+import type { MinistryId } from '../../domain/branded-ids/ministry-id';
+import type { RoleId } from '../../domain/branded-ids/role-id';
+import type { ShiftId } from '../../domain/branded-ids/shift-id';
+import type { UserId } from '../../domain/branded-ids/user-id';
+import type { VolunteerId } from '../../domain/branded-ids/volunteer-id';
 import type {
   ActiveMinistryMembership,
   AskRecordRow,

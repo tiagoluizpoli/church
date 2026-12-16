@@ -20,7 +20,7 @@ import type { PlanningEventRepository } from '../domain/contracts/infrastructure
 import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.repository';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import type { VolunteerRepository } from '../domain/contracts/infrastructure/volunteer.repository';
-import { IllegalStateTransitionError } from '../domain/errors';
+import { IllegalStateTransitionError } from '../domain/errors/illegal-state-transition';
 import {
   NoUnsentChangesError,
   ScheduleAlreadyPublishedError,

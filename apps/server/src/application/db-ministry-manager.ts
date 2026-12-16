@@ -1,6 +1,7 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { now, toDate } from '@lunalabs/time';
-import type { ChurchId, MinistryId } from '../domain/branded-ids';
+import type { ChurchId } from '../domain/branded-ids/church-id';
+import type { MinistryId } from '../domain/branded-ids/ministry-id';
 import type {
   ArchiveMinistryInput,
   CreateMinistryInput,

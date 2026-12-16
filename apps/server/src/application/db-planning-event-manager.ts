@@ -7,11 +7,9 @@ import {
   toDate,
   today,
 } from '@lunalabs/time';
-import type {
-  EventId,
-  EventTemplateId,
-  EventTimeBlockId,
-} from '../domain/branded-ids';
+import type { EventId } from '../domain/branded-ids/event-id';
+import type { EventTemplateId } from '../domain/branded-ids/event-template-id';
+import type { EventTimeBlockId } from '../domain/branded-ids/event-time-block-id';
 import type {
   EventCancellationAnswer,
   EventChangeLockInput,
@@ -72,14 +70,12 @@ import type { Cycle } from '../domain/entities/cycle';
 import type { Event } from '../domain/entities/event';
 import type { EventTemplate } from '../domain/entities/event-template';
 import type { EventTimeBlock } from '../domain/entities/event-time-block';
-import {
-  EventCancelledError,
-  IllegalStateTransitionError,
-  LastRemainingEventTimeBlockError,
-  MoveUnchangedError,
-  PublicInfoLockedError,
-  TimeInPastError,
-} from '../domain/errors';
+import { EventCancelledError } from '../domain/errors/event-cancelled';
+import { IllegalStateTransitionError } from '../domain/errors/illegal-state-transition';
+import { LastRemainingEventTimeBlockError } from '../domain/errors/last-remaining-event-time-block-error';
+import { MoveUnchangedError } from '../domain/errors/move-unchanged';
+import { PublicInfoLockedError } from '../domain/errors/public-info-locked';
+import { TimeInPastError } from '../domain/errors/time-in-past';
 import { eventTimeBlockEnvelope } from '../domain/services/planning/cycle-event-generator';
 import type {
   ExistingGeneratedEventTimeBlockFingerprint,

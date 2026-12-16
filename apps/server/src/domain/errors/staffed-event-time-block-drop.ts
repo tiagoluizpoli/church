@@ -1,5 +1,5 @@
 import { DomainError } from '@lunalabs/building-blocks';
-import type { EventTimeBlockId } from '../branded-ids';
+import type { EventTimeBlockId } from '../branded-ids/event-time-block-id';
 
 export interface StaffedEventTimeBlockDropErrorInput {
   eventTimeBlockId: EventTimeBlockId;

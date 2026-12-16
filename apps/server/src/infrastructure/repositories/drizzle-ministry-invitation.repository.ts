@@ -22,14 +22,12 @@ import {
 } from '@lunalabs/time';
 import { and, asc, desc, eq, gt, isNull, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import {
-  type ChurchId,
-  ChurchInvitationId,
-  type MinistryId,
-  type MinistryInvitationId,
-  type RoleId,
-  type UserId,
-} from '../../domain/branded-ids';
+import type { ChurchId } from '../../domain/branded-ids/church-id';
+import { ChurchInvitationId } from '../../domain/branded-ids/church-invitation-id';
+import type { MinistryId } from '../../domain/branded-ids/ministry-id';
+import type { MinistryInvitationId } from '../../domain/branded-ids/ministry-invitation-id';
+import type { RoleId } from '../../domain/branded-ids/role-id';
+import type { UserId } from '../../domain/branded-ids/user-id';
 import type {
   AcquireChurchOfferLockInput,
   AcquireMintLockInput,

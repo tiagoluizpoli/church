@@ -38,7 +38,8 @@ import {
   type SQLWrapper,
   sql,
 } from 'drizzle-orm';
-import { type CycleId, MinistryId } from '../../domain/branded-ids';
+import type { CycleId } from '../../domain/branded-ids/cycle-id';
+import { MinistryId } from '../../domain/branded-ids/ministry-id';
 import type {
   AssignmentCountInput,
   CountSchedulesByStageInput,

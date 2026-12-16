@@ -11,7 +11,8 @@ import {
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { fromDate, nowAsDate, toDate } from '@lunalabs/time';
 import { and, asc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
-import { EventTimeBlockId, ShiftId } from '../../domain/branded-ids';
+import { EventTimeBlockId } from '../../domain/branded-ids/event-time-block-id';
+import { ShiftId } from '../../domain/branded-ids/shift-id';
 import type {
   CreateEventTimeBlockShiftsInput,
   CreateShiftsInput,

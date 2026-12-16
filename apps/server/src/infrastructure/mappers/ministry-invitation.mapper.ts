@@ -1,10 +1,8 @@
 import { fromDate } from '@lunalabs/time';
-import type {
-  ChurchId,
-  MinistryId,
-  MinistryInvitationId,
-  UserId,
-} from '../../domain/branded-ids';
+import type { ChurchId } from '../../domain/branded-ids/church-id';
+import type { MinistryId } from '../../domain/branded-ids/ministry-id';
+import type { MinistryInvitationId } from '../../domain/branded-ids/ministry-invitation-id';
+import type { UserId } from '../../domain/branded-ids/user-id';
 import type { MinistryInvitationProps } from '../../domain/entities/ministry-invitation';
 import { MinistryInvitation } from '../../domain/entities/ministry-invitation';
 import type { MinistryAccessLevel } from '../../domain/entities/ministry-membership';

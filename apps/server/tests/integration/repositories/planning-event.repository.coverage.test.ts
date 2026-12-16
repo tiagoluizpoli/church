@@ -3,12 +3,10 @@ import { NotFoundError } from '@lunalabs/building-blocks';
 import { fromDate } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  ChurchId,
-  CycleId,
-  EventId,
-  EventTemplateId,
-} from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { CycleId } from '@/domain/branded-ids/cycle-id';
+import { EventId } from '@/domain/branded-ids/event-id';
+import { EventTemplateId } from '@/domain/branded-ids/event-template-id';
 import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
 import { buildShift } from '@/seeds/builders/scheduling';
 import {

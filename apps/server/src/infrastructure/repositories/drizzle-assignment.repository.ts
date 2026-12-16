@@ -31,14 +31,12 @@ import {
   type SQL,
   sql,
 } from 'drizzle-orm';
-import {
-  AssignmentId,
-  EventTimeBlockId,
-  MinistryId,
-  ShiftId,
-  UserId,
-  VolunteerId,
-} from '../../domain/branded-ids';
+import { AssignmentId } from '../../domain/branded-ids/assignment-id';
+import { EventTimeBlockId } from '../../domain/branded-ids/event-time-block-id';
+import { MinistryId } from '../../domain/branded-ids/ministry-id';
+import { ShiftId } from '../../domain/branded-ids/shift-id';
+import { UserId } from '../../domain/branded-ids/user-id';
+import { VolunteerId } from '../../domain/branded-ids/volunteer-id';
 import type {
   AssignmentRepository,
   AssignmentsByEventInput,

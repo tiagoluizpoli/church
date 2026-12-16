@@ -1,5 +1,7 @@
 import type { AuthorityActor } from '../../authority/types';
-import type { ChurchId, UserId, VolunteerId } from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { UserId } from '../../branded-ids/user-id';
+import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import type { AuthorityActorRepository } from '@/domain/contracts/infrastructure/authority-actor.repository';
 import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
 import type { ChurchMembershipRepository } from '@/domain/contracts/infrastructure/church-membership.repository';

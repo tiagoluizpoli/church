@@ -11,7 +11,8 @@ import {
   volunteer,
 } from '@church/db';
 import { and, asc, eq, gt, inArray, isNull } from 'drizzle-orm';
-import { MinistryId, type VolunteerId } from '../../domain/branded-ids';
+import { MinistryId } from '../../domain/branded-ids/ministry-id';
+import type { VolunteerId } from '../../domain/branded-ids/volunteer-id';
 import type {
   AcceptedMinistryGrant,
   AcceptMinistryInvitationInput,

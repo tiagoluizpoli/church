@@ -1,6 +1,8 @@
-import type { IInboxNotificationManager } from '@lunalabs/notifications';
+import type {
+  IInboxNotificationManager,
+  NotificationId,
+} from '@lunalabs/notifications';
 import type { CalendarDay } from '@lunalabs/time';
-import type { NotificationId } from '../../branded-ids';
 import type {
   Notification,
   NotificationOwner,

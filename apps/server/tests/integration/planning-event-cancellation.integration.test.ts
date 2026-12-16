@@ -18,12 +18,10 @@ import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
 import { DbSwapRequestManager } from '@/application/db-swap-request-manager';
 import { UndoWindows } from '@/application/undo-windows';
-import {
-  AssignmentId,
-  ChurchId,
-  EventTimeBlockId,
-  UserId,
-} from '@/domain/branded-ids';
+import { AssignmentId } from '@/domain/branded-ids/assignment-id';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
+import { UserId } from '@/domain/branded-ids/user-id';
 import type {
   CloseOpenSwapRequestInput,
   CreateSwapRequestInput,

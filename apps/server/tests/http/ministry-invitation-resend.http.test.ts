@@ -30,10 +30,12 @@ import {
 import { AuthorityGuard } from '@/api/auth/authority-guard';
 import { MinistryController } from '@/api/controllers/ministry-controller';
 import { DbMinistryInvitationManager } from '@/application/db-ministry-invitation-manager';
-import { ChurchId, MinistryId, UserId } from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { UserId } from '@/domain/branded-ids/user-id';
 import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
 import type { CoreNotificationRequestSchemas } from '@/domain/notification-kinds';
-import { DrizzleRedemptionRepository } from '@/infrastructure/repositories';
+import { DrizzleRedemptionRepository } from '@/infrastructure/repositories/drizzle-redemption.repository';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
 import {

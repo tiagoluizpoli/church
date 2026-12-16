@@ -1,5 +1,5 @@
 import type { AppConfig } from '@church/app-config';
-import type { ChurchId } from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
 import type {
   NotificationRequestDataOf,
   TransferDigestDeliveryFacts,

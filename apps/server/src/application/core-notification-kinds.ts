@@ -1,7 +1,8 @@
 import type { AppConfig } from '@church/app-config';
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { fromDate } from '@lunalabs/time';
-import { MinistryId, UserId } from '../domain/branded-ids';
+import { MinistryId } from '../domain/branded-ids/ministry-id';
+import { UserId } from '../domain/branded-ids/user-id';
 import type { ChurchRecipient } from '../domain/contracts/application/church-notifications';
 import type {
   CoreKindFactsInput,

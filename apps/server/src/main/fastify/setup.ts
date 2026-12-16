@@ -47,7 +47,9 @@ import {
   shiftResponses,
   upcomingAssignments,
 } from '../../api/utils/scheduling-error-messages';
-import { ChurchId, UserId, VolunteerId } from '../../domain/branded-ids';
+import { ChurchId } from '../../domain/branded-ids/church-id';
+import { UserId } from '../../domain/branded-ids/user-id';
+import { VolunteerId } from '../../domain/branded-ids/volunteer-id';
 import { HardConstraintError } from '../../domain/conflict/errors/hard-constraint-error';
 import {
   redactUrl,

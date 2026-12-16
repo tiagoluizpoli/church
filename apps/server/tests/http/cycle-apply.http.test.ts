@@ -29,13 +29,11 @@ import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbCycleManager } from '@/application/db-cycle-manager';
 import { DbEventTemplateManager } from '@/application/db-event-template-manager';
 import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
-import type { EventTemplateId } from '@/domain/branded-ids';
-import {
-  ChurchId,
-  MinistryId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import type { EventTemplateId } from '@/domain/branded-ids/event-template-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { UserId } from '@/domain/branded-ids/user-id';
+import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import type { Recurrence } from '@/domain/recurrence';
 import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
 import { toStoredPrecedence } from '@/domain/template-precedence';

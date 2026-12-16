@@ -7,7 +7,8 @@ import {
   toDate,
   today,
 } from '@lunalabs/time';
-import { CycleId, type ShiftId } from '../domain/branded-ids';
+import { CycleId } from '../domain/branded-ids/cycle-id';
+import type { ShiftId } from '../domain/branded-ids/shift-id';
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
 import type {
   AnswerAvailabilityCheckInput,

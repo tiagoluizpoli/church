@@ -1,4 +1,5 @@
-import type { EventId, MinistryId } from '../domain/branded-ids';
+import type { EventId } from '../domain/branded-ids/event-id';
+import type { MinistryId } from '../domain/branded-ids/ministry-id';
 import type {
   IncludedPlan,
   IUsualSetupStaffingSeeder,

@@ -5,7 +5,8 @@ import {
   hashVerificationCode,
   InvitationVerificationCodeManager,
 } from '@/application/invitation-verification-code-manager';
-import { type ChurchId, ChurchInvitationId } from '@/domain/branded-ids';
+import type { ChurchId } from '@/domain/branded-ids/church-id';
+import { ChurchInvitationId } from '@/domain/branded-ids/church-invitation-id';
 import type { ChurchIdentitySnapshotter } from '@/domain/contracts/application/church-identity-snapshotter';
 import type {
   EmailSender,

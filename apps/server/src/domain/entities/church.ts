@@ -3,7 +3,7 @@ import {
   Entity,
   type LooseProps,
 } from '@lunalabs/building-blocks';
-import type { ChurchId } from '../branded-ids';
+import type { ChurchId } from '../branded-ids/church-id';
 export type ChurchSlug = BrandedId<'ChurchSlug'>;
 
 export interface ChurchProps {

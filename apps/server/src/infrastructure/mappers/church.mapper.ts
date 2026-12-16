@@ -1,4 +1,4 @@
-import { ChurchId } from '../../domain/branded-ids';
+import { ChurchId } from '../../domain/branded-ids/church-id';
 import type { ChurchSlug } from '../../domain/entities/church';
 import { Church } from '../../domain/entities/church';
 import type {

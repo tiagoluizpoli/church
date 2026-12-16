@@ -1,13 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DbRedemptionManager } from '@/application/db-redemption-manager';
-import {
-  ChurchId,
-  ChurchInvitationId,
-  MinistryId,
-  MinistryInvitationId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { ChurchInvitationId } from '@/domain/branded-ids/church-invitation-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { MinistryInvitationId } from '@/domain/branded-ids/ministry-invitation-id';
+import { UserId } from '@/domain/branded-ids/user-id';
+import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import type { IInvitationVerificationCodeManager } from '@/domain/contracts/application/invitation-verification-code-manager';
 import type {
   AcceptPendingMinistryInvitationInput,

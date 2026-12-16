@@ -1,5 +1,6 @@
 import { fromDate } from '@lunalabs/time';
-import type { ChurchId, MinistryId } from '../../domain/branded-ids';
+import type { ChurchId } from '../../domain/branded-ids/church-id';
+import type { MinistryId } from '../../domain/branded-ids/ministry-id';
 import type { MinistryProps } from '../../domain/entities/ministry';
 import { Ministry } from '../../domain/entities/ministry';
 import type { MinistryRow } from './ministry.mapper.types';

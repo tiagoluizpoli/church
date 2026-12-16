@@ -2,13 +2,11 @@ import { appConfig } from '@church/app-config';
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DbMinistryInvitationManager } from '@/application/db-ministry-invitation-manager';
-import type {
-  ChurchId,
-  MinistryId,
-  MinistryInvitationId,
-  RoleId,
-  UserId,
-} from '@/domain/branded-ids';
+import type { ChurchId } from '@/domain/branded-ids/church-id';
+import type { MinistryId } from '@/domain/branded-ids/ministry-id';
+import type { MinistryInvitationId } from '@/domain/branded-ids/ministry-invitation-id';
+import type { RoleId } from '@/domain/branded-ids/role-id';
+import type { UserId } from '@/domain/branded-ids/user-id';
 import { AddChurchMemberInsteadError } from '@/domain/errors/add-church-member-instead';
 import { InsufficientInvitationAuthorityError } from '@/domain/errors/insufficient-invitation-authority';
 import { InvalidInvitationRoleError } from '@/domain/errors/invalid-invitation-role';

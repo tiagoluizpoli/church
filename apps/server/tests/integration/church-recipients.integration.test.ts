@@ -2,12 +2,12 @@ import { ministryMembership } from '@church/db';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ChurchRecipients } from '@/application/church-recipients';
-import { ChurchId, MinistryId, UserId } from '@/domain/branded-ids';
-import {
-  DrizzleChurchRepository,
-  DrizzleUnitOfWork,
-  DrizzleVolunteerRepository,
-} from '@/infrastructure/repositories';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { UserId } from '@/domain/branded-ids/user-id';
+import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
+import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import {

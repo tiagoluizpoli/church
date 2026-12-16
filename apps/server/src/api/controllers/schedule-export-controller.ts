@@ -10,7 +10,7 @@ import type {
   IScheduleExportReader,
   ScheduleExport,
 } from '../../domain/contracts/application/schedule-export-reader';
-import type { SessionGateway } from '../../domain/contracts/infrastructure';
+import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import { assertMinistryManagement } from '../auth/authority-access';
 import type { FastifyController } from '../contracts/fastify-controller';

@@ -111,15 +111,6 @@
     "web-volunteer-transfer": "web-feature"
   },
   "entries": {
-    "apps/server/src/api/controllers/index.ts": "composition-root",
-    "apps/server/src/application/index.ts": "composition-root",
-    "apps/server/src/domain/branded-ids/index.ts": "composition-root",
-    "apps/server/src/domain/contracts/application/index.ts": "composition-root",
-    "apps/server/src/domain/contracts/infrastructure/index.ts": "composition-root",
-    "apps/server/src/domain/entities/index.ts": "composition-root",
-    "apps/server/src/domain/errors/index.ts": "composition-root",
-    "apps/server/src/domain/index.ts": "composition-root",
-    "apps/server/src/infrastructure/repositories/index.ts": "composition-root",
     "apps/server/src/main/**": "composition-root",
     "apps/server/src/scripts/**": "composition-root",
     "packages/db/src/clear-public-tables.ts": "database",

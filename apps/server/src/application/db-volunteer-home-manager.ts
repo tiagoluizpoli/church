@@ -1,4 +1,4 @@
-import type { MinistryId } from '../domain/branded-ids';
+import type { MinistryId } from '../domain/branded-ids/ministry-id';
 import type { IInboxPageRewording } from '../domain/contracts/application/notification-kind-registry';
 import type {
   IVolunteerHomeAnswer,

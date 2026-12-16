@@ -1,11 +1,9 @@
 import type { ChurchAccessLevel } from '../../authority/types';
-import type {
-  ChurchId,
-  ChurchInvitationId,
-  MinistryInvitationId,
-  UserId,
-  VolunteerId,
-} from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { ChurchInvitationId } from '../../branded-ids/church-invitation-id';
+import type { MinistryInvitationId } from '../../branded-ids/ministry-invitation-id';
+import type { UserId } from '../../branded-ids/user-id';
+import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import type { MinistryInvitation } from '../../entities/ministry-invitation';
 import type {
   PublicRedemptionMinistry,

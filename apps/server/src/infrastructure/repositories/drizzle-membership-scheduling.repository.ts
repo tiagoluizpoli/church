@@ -15,7 +15,8 @@ import {
 } from '@church/db';
 import { fromDate, toDate } from '@lunalabs/time';
 import { and, asc, eq, gt, inArray, isNull, ne, sql } from 'drizzle-orm';
-import { AvailabilityCheckId, MinistryId } from '../../domain/branded-ids';
+import { AvailabilityCheckId } from '../../domain/branded-ids/availability-check-id';
+import { MinistryId } from '../../domain/branded-ids/ministry-id';
 import type {
   ListTransferredEndPreviewInput,
   ListUpcomingMembershipAssignmentsInput,

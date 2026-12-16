@@ -1,12 +1,10 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { fromDate, parseInstant } from '@lunalabs/time';
-import type {
-  ChurchId,
-  CycleId,
-  EventId,
-  EventTimeBlockId,
-  MinistryId,
-} from '@/domain/branded-ids';
+import type { ChurchId } from '@/domain/branded-ids/church-id';
+import type { CycleId } from '@/domain/branded-ids/cycle-id';
+import type { EventId } from '@/domain/branded-ids/event-id';
+import type { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
+import type { MinistryId } from '@/domain/branded-ids/ministry-id';
 import type {
   CreateEventRepositoryInput,
   EventRepository,

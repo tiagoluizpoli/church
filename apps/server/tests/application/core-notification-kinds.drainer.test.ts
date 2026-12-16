@@ -3,12 +3,10 @@ import { appConfig } from '@church/app-config';
 import { EmailSendError } from '@lunalabs/email';
 import { OutboxDrainer } from '@lunalabs/notifications';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type {
-  ChurchId,
-  MinistryId,
-  RoleId,
-  UserId,
-} from '@/domain/branded-ids';
+import type { ChurchId } from '@/domain/branded-ids/church-id';
+import type { MinistryId } from '@/domain/branded-ids/ministry-id';
+import type { RoleId } from '@/domain/branded-ids/role-id';
+import type { UserId } from '@/domain/branded-ids/user-id';
 import type { Tracing } from '@/domain/contracts/infrastructure/tracing';
 import { SentryErrorReporter } from '@/infrastructure/services/sentry-error-reporter';
 import { buildNotificationKinds } from '@/main/di/build-notification-kinds';

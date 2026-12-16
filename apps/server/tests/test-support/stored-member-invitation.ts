@@ -6,12 +6,10 @@ import type { MintMinistryInvitationInput } from '@/domain/contracts/application
 import type { MinistryInvitation } from '@/domain/entities/ministry-invitation';
 import { notificationRequestDataSchemas as coreNotificationRequestDataSchemas } from '@/domain/notification-kinds';
 import { normalizeInvitationEmail } from '@/domain/services/invitations/normalize-invitation-email';
-import {
-  DrizzleMinistryInvitationRepository,
-  DrizzleOutboxRepository,
-  DrizzleUnitOfWork,
-} from '@/infrastructure/repositories';
 import type { AnyDrizzleDb } from '@/infrastructure/repositories/drizzle-db.types';
+import { DrizzleMinistryInvitationRepository } from '@/infrastructure/repositories/drizzle-ministry-invitation.repository';
+import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
+import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 
 export interface StoreMemberInvitationInput

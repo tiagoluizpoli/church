@@ -1,7 +1,7 @@
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IScheduleReadModel } from '../../domain/contracts/application/schedule-read-model';
-import type { SessionGateway } from '../../domain/contracts/infrastructure';
+import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import { resolveLeadershipScope } from '../auth/authority-access';
 import type { FastifyController } from '../contracts/fastify-controller';

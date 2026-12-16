@@ -1,4 +1,4 @@
-import type { ChurchId } from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
 
 /** Church setup facts, each derived from live data; nothing is persisted. */
 export interface SetupProgress {

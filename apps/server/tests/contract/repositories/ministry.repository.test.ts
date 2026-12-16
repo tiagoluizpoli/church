@@ -1,5 +1,6 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
-import type { ChurchId, MinistryId } from '@/domain/branded-ids';
+import type { ChurchId } from '@/domain/branded-ids/church-id';
+import type { MinistryId } from '@/domain/branded-ids/ministry-id';
 import type { NotificationMinistryOption } from '@/domain/contracts/application/notification-manager';
 import type {
   ArchiveMinistryRecordInput,

@@ -18,7 +18,8 @@ import {
 import { AuthorityGuard } from '@/api/auth/authority-guard';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbSetupProgressManager } from '@/application/db-setup-progress-manager';
-import { ChurchId, UserId } from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { UserId } from '@/domain/branded-ids/user-id';
 import { DrizzleSetupProgressRepository } from '@/infrastructure/repositories/drizzle-setup-progress.repository';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';

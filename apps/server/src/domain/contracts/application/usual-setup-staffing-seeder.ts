@@ -1,11 +1,9 @@
 import type { Instant } from '@lunalabs/time';
-import type {
-  ChurchId,
-  EventId,
-  EventTimeBlockId,
-  MinistryId,
-  TemplateTimeBlockId,
-} from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { EventId } from '../../branded-ids/event-id';
+import type { EventTimeBlockId } from '../../branded-ids/event-time-block-id';
+import type { MinistryId } from '../../branded-ids/ministry-id';
+import type { TemplateTimeBlockId } from '../../branded-ids/template-time-block-id';
 import type { DefaultDirection } from '../../entities/ministry';
 import type { MinistryParticipation } from '../../entities/ministry-participation';
 import type {

@@ -1,15 +1,13 @@
 import { fromDate } from '@lunalabs/time';
-import type {
-  AssignmentId,
-  ChurchId,
-  RoleId,
-  SectorId,
-  ShiftId,
-  SwapRequestId,
-  UndoKey,
-  UserId,
-  VolunteerId,
-} from '../../domain/branded-ids';
+import type { AssignmentId } from '../../domain/branded-ids/assignment-id';
+import type { ChurchId } from '../../domain/branded-ids/church-id';
+import type { RoleId } from '../../domain/branded-ids/role-id';
+import type { SectorId } from '../../domain/branded-ids/sector-id';
+import type { ShiftId } from '../../domain/branded-ids/shift-id';
+import type { SwapRequestId } from '../../domain/branded-ids/swap-request-id';
+import type { UndoKey } from '../../domain/branded-ids/undo-key';
+import type { UserId } from '../../domain/branded-ids/user-id';
+import type { VolunteerId } from '../../domain/branded-ids/volunteer-id';
 import {
   SwapRequest,
   type SwapRequestCoverRestore,

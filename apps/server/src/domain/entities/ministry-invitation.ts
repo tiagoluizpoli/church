@@ -1,12 +1,10 @@
 import { Entity, type LooseProps } from '@lunalabs/building-blocks';
 import type { Instant } from '@lunalabs/time';
-import type {
-  ChurchId,
-  MinistryId,
-  MinistryInvitationId,
-  RoleId,
-  UserId,
-} from '../branded-ids';
+import type { ChurchId } from '../branded-ids/church-id';
+import type { MinistryId } from '../branded-ids/ministry-id';
+import type { MinistryInvitationId } from '../branded-ids/ministry-invitation-id';
+import type { RoleId } from '../branded-ids/role-id';
+import type { UserId } from '../branded-ids/user-id';
 import type { MinistryAccessLevel } from './ministry-membership';
 
 export const MINISTRY_INVITATION_STATUS_OPTIONS = [

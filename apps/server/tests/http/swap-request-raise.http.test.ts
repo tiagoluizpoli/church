@@ -28,7 +28,9 @@ import { DbActiveChurchResolver } from '@/application/db-active-church-resolver'
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbSwapRequestManager } from '@/application/db-swap-request-manager';
 import { UndoWindows } from '@/application/undo-windows';
-import { AssignmentId, ChurchId, UserId } from '@/domain/branded-ids';
+import { AssignmentId } from '@/domain/branded-ids/assignment-id';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { UserId } from '@/domain/branded-ids/user-id';
 import { notificationRequestDataSchemas as schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';

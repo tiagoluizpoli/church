@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { AssignmentId, ChurchId, UserId } from '@/domain/branded-ids';
+import type { AssignmentId } from '@/domain/branded-ids/assignment-id';
+import type { ChurchId } from '@/domain/branded-ids/church-id';
+import type { UserId } from '@/domain/branded-ids/user-id';
 import type { AssignmentAuditRepository } from '@/domain/contracts/infrastructure/assignment-audit.repository';
 
 export function runAssignmentAuditRepositoryContractTests(

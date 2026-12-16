@@ -1,7 +1,7 @@
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IEventGroupManager } from '../../domain/contracts/application/event-group-manager';
-import type { SessionGateway } from '../../domain/contracts/infrastructure';
+import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 
 export interface EventGroupControllerDependencies {
   eventGroupManager: IEventGroupManager;

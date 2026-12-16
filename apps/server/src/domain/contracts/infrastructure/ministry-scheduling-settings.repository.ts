@@ -1,4 +1,5 @@
-import type { ChurchId, MinistryId } from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { MinistryId } from '../../branded-ids/ministry-id';
 import type { DefaultDirection, Ministry } from '../../entities/ministry';
 import type { TransactionContext } from './transaction-context';
 

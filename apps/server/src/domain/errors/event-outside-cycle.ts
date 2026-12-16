@@ -1,6 +1,6 @@
 import { DomainError } from '@lunalabs/building-blocks';
 import type { Instant } from '@lunalabs/time';
-import type { EventId } from '../branded-ids';
+import type { EventId } from '../branded-ids/event-id';
 import type { Event } from '../entities/event';
 
 /** An owned Event whose Church-local start day a Cycle edit would exclude. */

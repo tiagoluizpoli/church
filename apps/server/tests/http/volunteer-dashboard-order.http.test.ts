@@ -11,12 +11,10 @@ import {
 } from 'vitest';
 import { VolunteerController } from '@/api/controllers/volunteer-controller';
 import { memberNotificationSchemas } from '@/api/dtos/member-notification.dto';
-import {
-  ChurchId,
-  MinistryId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { UserId } from '@/domain/branded-ids/user-id';
+import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import { Assignment } from '@/domain/entities/assignment';
 import { Church } from '@/domain/entities/church';
 import { Event } from '@/domain/entities/event';

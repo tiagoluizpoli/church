@@ -1,4 +1,6 @@
-import type { ChurchId, UserId, VolunteerId } from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { UserId } from '../../branded-ids/user-id';
+import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import type {
   DashboardMinistryOption,
   VolunteerDashboard,

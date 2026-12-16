@@ -22,7 +22,10 @@ import { testDb, truncateAll } from './repositories/setup';
 import { ChurchNotifications } from '@/application/church-notifications';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbMinistryInvitationManager } from '@/application/db-ministry-invitation-manager';
-import { ChurchId, MinistryId, RoleId, UserId } from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { RoleId } from '@/domain/branded-ids/role-id';
+import { UserId } from '@/domain/branded-ids/user-id';
 import { AddChurchMemberInsteadError } from '@/domain/errors/add-church-member-instead';
 import { InsufficientInvitationAuthorityError } from '@/domain/errors/insufficient-invitation-authority';
 import { InvalidInvitationRoleError } from '@/domain/errors/invalid-invitation-role';
@@ -31,13 +34,11 @@ import { MinistryInvitationNotFoundError } from '@/domain/errors/ministry-invita
 import { notificationRequestDataSchemas as coreNotificationRequestDataSchemas } from '@/domain/notification-kinds';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';
-import {
-  DrizzleMinistryInvitationRepository,
-  DrizzleMinistryRepository,
-  DrizzleOutboxRepository,
-  DrizzleRoleRepository,
-  DrizzleUnitOfWork,
-} from '@/infrastructure/repositories';
+import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleMinistryInvitationRepository } from '@/infrastructure/repositories/drizzle-ministry-invitation.repository';
+import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
+import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
+import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { buildRole } from '@/seeds/builders/ministry';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import {

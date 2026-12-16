@@ -22,7 +22,7 @@ import sharp from 'sharp';
 import { z } from 'zod';
 import { storeChurchLogo } from '../../src/application/church-logo-pipeline';
 import { CHURCH_ACCESS_LEVEL_OPTIONS } from '../../src/domain/authority/types';
-import { ChurchId } from '../../src/domain/branded-ids';
+import { ChurchId } from '../../src/domain/branded-ids/church-id';
 import type { ChurchContact } from '../../src/domain/church-contact';
 import { ensurePlatformOperator } from '../../src/scripts/ensure-platform-operator';
 import { provisionChurch } from '../../src/scripts/provision-church';

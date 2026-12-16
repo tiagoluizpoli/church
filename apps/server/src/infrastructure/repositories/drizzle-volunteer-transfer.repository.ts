@@ -14,12 +14,10 @@ import {
 } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
-import {
-  MinistryId,
-  UserId,
-  VolunteerId,
-  type VolunteerTransferId,
-} from '../../domain/branded-ids';
+import { MinistryId } from '../../domain/branded-ids/ministry-id';
+import { UserId } from '../../domain/branded-ids/user-id';
+import { VolunteerId } from '../../domain/branded-ids/volunteer-id';
+import type { VolunteerTransferId } from '../../domain/branded-ids/volunteer-transfer-id';
 import type {
   ExecuteVolunteerTransferInput,
   ExecuteVolunteerTransferOutcome,

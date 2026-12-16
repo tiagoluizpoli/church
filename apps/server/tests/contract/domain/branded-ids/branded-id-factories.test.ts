@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import {
-  EventId,
-  TeamId,
-  UnavailableShiftId,
-  UsualSetupId,
-} from '@/domain/branded-ids';
+import { EventId } from '@/domain/branded-ids/event-id';
+import { TeamId } from '@/domain/branded-ids/team-id';
+import { UnavailableShiftId } from '@/domain/branded-ids/unavailable-shift-id';
+import { UsualSetupId } from '@/domain/branded-ids/usual-setup-id';
 
 describe('Branded ID factories', () => {
   it.each([

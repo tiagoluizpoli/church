@@ -1,4 +1,4 @@
-import { MinistryId } from '../domain/branded-ids';
+import { MinistryId } from '../domain/branded-ids/ministry-id';
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
 import type {
   DbPeopleListManagerDependencies,

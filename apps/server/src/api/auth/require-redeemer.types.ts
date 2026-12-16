@@ -1,6 +1,6 @@
 import type { FastifyRequest } from 'fastify';
-import type { UserId } from '../../domain/branded-ids';
-import type { SessionGateway } from '../../domain/contracts/infrastructure';
+import type { UserId } from '../../domain/branded-ids/user-id';
+import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 
 export interface AuthenticatedRedeemer {
   userId: ReturnType<typeof UserId.from>;

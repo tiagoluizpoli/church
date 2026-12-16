@@ -1,4 +1,6 @@
-import type { ChurchId, MinistryInvitationId, UserId } from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { MinistryInvitationId } from '../../branded-ids/ministry-invitation-id';
+import type { UserId } from '../../branded-ids/user-id';
 import type { TransactionContext } from './transaction-context';
 
 /**

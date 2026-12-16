@@ -1,6 +1,7 @@
 import { fromDate } from '@lunalabs/time';
 import { SchedulingMinistryMembershipChange } from '@/application/scheduling-ministry-membership-change';
-import type { ChurchId, UserId } from '@/domain/branded-ids';
+import type { ChurchId } from '@/domain/branded-ids/church-id';
+import type { UserId } from '@/domain/branded-ids/user-id';
 import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
 import type { IMinistryMembershipChange } from '@/domain/contracts/application/ministry-membership-change';
 import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';

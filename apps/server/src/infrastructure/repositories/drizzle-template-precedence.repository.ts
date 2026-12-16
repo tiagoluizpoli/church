@@ -2,7 +2,7 @@ import { eventTemplate, templatePrecedence } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { nowAsDate } from '@lunalabs/time';
 import { and, asc, eq, or, sql } from 'drizzle-orm';
-import type { EventTemplateId } from '../../domain/branded-ids';
+import type { EventTemplateId } from '../../domain/branded-ids/event-template-id';
 import type {
   DeleteTemplatePrecedencesInput,
   ListTemplatePrecedencesInput,

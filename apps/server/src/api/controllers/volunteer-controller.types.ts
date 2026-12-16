@@ -1,6 +1,6 @@
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IVolunteerHomeManager } from '../../domain/contracts/application/volunteer-home-manager';
-import type { SessionGateway } from '../../domain/contracts/infrastructure';
+import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import type { MemberNotificationSchemas } from '../dtos/member-notification.dto';
 
 export interface VolunteerControllerDependencies {

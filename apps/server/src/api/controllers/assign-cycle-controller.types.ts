@@ -5,7 +5,7 @@ import type { IAssignmentProposalManager } from '../../domain/contracts/applicat
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IScheduleBuilderReader } from '../../domain/contracts/application/schedule-builder-reader';
 import type { ISchedulePublisher } from '../../domain/contracts/application/schedule-publisher';
-import type { SessionGateway } from '../../domain/contracts/infrastructure';
+import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 
 export interface AssignCycleControllerDependencies {
   scheduleBuilderReader: IScheduleBuilderReader;

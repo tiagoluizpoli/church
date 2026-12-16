@@ -9,15 +9,13 @@ import {
 } from '@lunalabs/time';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SchedulingNotificationFacts } from '@/application/scheduling-notification-facts';
-import {
-  AvailabilityCheckId,
-  ChurchId,
-  CycleId,
-  EventId,
-  MinistryId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import { AvailabilityCheckId } from '@/domain/branded-ids/availability-check-id';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { CycleId } from '@/domain/branded-ids/cycle-id';
+import { EventId } from '@/domain/branded-ids/event-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { UserId } from '@/domain/branded-ids/user-id';
+import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';

@@ -1,15 +1,13 @@
 import type { Instant } from '@lunalabs/time';
-import type {
-  AssignmentId,
-  ChurchId,
-  EventId,
-  EventTimeBlockId,
-  MinistryParticipationId,
-  ShiftId,
-  ShiftRequirementId,
-  UserId,
-  VolunteerId,
-} from '../../branded-ids';
+import type { AssignmentId } from '../../branded-ids/assignment-id';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { EventId } from '../../branded-ids/event-id';
+import type { EventTimeBlockId } from '../../branded-ids/event-time-block-id';
+import type { MinistryParticipationId } from '../../branded-ids/ministry-participation-id';
+import type { ShiftId } from '../../branded-ids/shift-id';
+import type { ShiftRequirementId } from '../../branded-ids/shift-requirement-id';
+import type { UserId } from '../../branded-ids/user-id';
+import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import type { Assignment, AssignmentStatus } from '../../entities/assignment';
 import type { CancellationScopeAssignment } from '../../services/scheduling/event-cancellation-staffing.types';
 import type {

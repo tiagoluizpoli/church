@@ -1,6 +1,6 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { describe, expect, it } from 'vitest';
-import type { EventTimeBlockId } from '@/domain/branded-ids';
+import type { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
 import { EditWindowClosedError } from '@/domain/errors/edit-window-closed';
 import { EventGraphRuleError } from '@/domain/errors/event-graph-rule';
 import { TimeInPastError } from '@/domain/errors/time-in-past';

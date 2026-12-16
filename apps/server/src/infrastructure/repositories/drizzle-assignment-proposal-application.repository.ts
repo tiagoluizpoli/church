@@ -1,12 +1,10 @@
 import { assignmentProposalApplication } from '@church/db';
 import { fromDate } from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
-import type {
-  ChurchId,
-  CycleId,
-  MinistryId,
-  UserId,
-} from '../../domain/branded-ids';
+import type { ChurchId } from '../../domain/branded-ids/church-id';
+import type { CycleId } from '../../domain/branded-ids/cycle-id';
+import type { MinistryId } from '../../domain/branded-ids/ministry-id';
+import type { UserId } from '../../domain/branded-ids/user-id';
 import type {
   AssignmentProposalApplication,
   AssignmentProposalApplicationRepository,

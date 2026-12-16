@@ -1,7 +1,5 @@
-import type {
-  MinistryParticipationId,
-  ShiftId,
-} from '../../domain/branded-ids';
+import type { MinistryParticipationId } from '../../domain/branded-ids/ministry-participation-id';
+import type { ShiftId } from '../../domain/branded-ids/shift-id';
 import type { ISchedulingAuthority } from '../../domain/contracts/application/scheduling-authority';
 import type { AuthorityAccessInput } from './authority-access.types';
 

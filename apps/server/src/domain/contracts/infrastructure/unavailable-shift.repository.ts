@@ -1,12 +1,10 @@
-import type {
-  AvailabilityCheckId,
-  ChurchId,
-  EventId,
-  EventTimeBlockId,
-  MinistryParticipationId,
-  ShiftId,
-  VolunteerId,
-} from '../../branded-ids';
+import type { AvailabilityCheckId } from '../../branded-ids/availability-check-id';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { EventId } from '../../branded-ids/event-id';
+import type { EventTimeBlockId } from '../../branded-ids/event-time-block-id';
+import type { MinistryParticipationId } from '../../branded-ids/ministry-participation-id';
+import type { ShiftId } from '../../branded-ids/shift-id';
+import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import type { UnavailableShift } from '../../entities/unavailable-shift';
 import type { TransactionContext } from './transaction-context';
 

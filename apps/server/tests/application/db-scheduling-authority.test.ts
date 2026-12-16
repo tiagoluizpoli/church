@@ -2,13 +2,11 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbSchedulingAuthority } from '@/application/db-scheduling-authority';
 import type { AuthorityActor } from '@/domain/authority/types';
-import type {
-  ChurchId,
-  MinistryId,
-  MinistryParticipationId,
-  ShiftId,
-  UserId,
-} from '@/domain/branded-ids';
+import type { ChurchId } from '@/domain/branded-ids/church-id';
+import type { MinistryId } from '@/domain/branded-ids/ministry-id';
+import type { MinistryParticipationId } from '@/domain/branded-ids/ministry-participation-id';
+import type { ShiftId } from '@/domain/branded-ids/shift-id';
+import type { UserId } from '@/domain/branded-ids/user-id';
 
 const churchId = 'chu_home' as ChurchId;
 const ministryId = 'min_worship' as MinistryId;

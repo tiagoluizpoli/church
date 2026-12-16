@@ -1,5 +1,7 @@
 import { z } from 'zod';
-import { ChurchId, MinistryInvitationId, VolunteerId } from './branded-ids';
+import { ChurchId } from './branded-ids/church-id';
+import { MinistryInvitationId } from './branded-ids/ministry-invitation-id';
+import { VolunteerId } from './branded-ids/volunteer-id';
 
 /**
  * What a committed redeem persists (never the session) to replay on a

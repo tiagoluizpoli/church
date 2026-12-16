@@ -285,8 +285,12 @@
                     "message": "api/ → domain/ only. Direct application layer import forbidden; import interfaces from domain/contracts/application/ instead."
                   },
                   {
-                    "group": ["**/domain/contracts/infrastructure/**"],
-                    "message": "api/ → domain/contracts/application/ only for contracts. Infrastructure contracts (repositories/services) are for application and infrastructure layers only."
+                    "group": [
+                      "**/domain/contracts/infrastructure/**",
+                      "!**/domain/contracts/infrastructure/session-gateway",
+                      "!**/domain/contracts/infrastructure/web-shell"
+                    ],
+                    "message": "api/ → domain/contracts/application/ only for contracts. Infrastructure contracts (repositories/services) are for application and infrastructure layers only. The session gateway and web shell are the two standing exceptions until #1542's follow-up removes them."
                   }
                 ],
                 "paths": {

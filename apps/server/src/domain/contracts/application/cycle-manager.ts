@@ -1,5 +1,6 @@
 import type { CalendarDay } from '@lunalabs/time';
-import type { ChurchId, CycleId } from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { CycleId } from '../../branded-ids/cycle-id';
 import type {
   Cycle,
   CycleAnchors,

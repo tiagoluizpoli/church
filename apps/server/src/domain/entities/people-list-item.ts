@@ -1,4 +1,5 @@
-import type { MinistryId, UserId } from '../branded-ids';
+import type { MinistryId } from '../branded-ids/ministry-id';
+import type { UserId } from '../branded-ids/user-id';
 import type { MinistryAccessLevel } from './ministry-membership';
 
 /** The one optional capacity filter; capacities overlap, Admin is Church-wide. */

@@ -1,5 +1,5 @@
 import { DomainError } from '@lunalabs/building-blocks';
-import type { EventTemplateId } from '../branded-ids';
+import type { EventTemplateId } from '../branded-ids/event-template-id';
 
 /** Another template a save collides with and has no Template Precedence for yet. */
 export interface TemplateCollisionReference {

@@ -2,7 +2,7 @@ import { ministry, ministrySchedulingSettings } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { nowAsDate } from '@lunalabs/time';
 import { and, eq, isNull } from 'drizzle-orm';
-import type { MinistryId } from '../../domain/branded-ids';
+import type { MinistryId } from '../../domain/branded-ids/ministry-id';
 import type {
   ListMinistryDirectionsInput,
   MinistrySchedulingSettingsRepository,

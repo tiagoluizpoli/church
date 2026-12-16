@@ -1,11 +1,9 @@
 import { parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import type {
-  AvailabilityCheckId,
-  ChurchId,
-  ShiftId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import type { AvailabilityCheckId } from '@/domain/branded-ids/availability-check-id';
+import type { ChurchId } from '@/domain/branded-ids/church-id';
+import type { ShiftId } from '@/domain/branded-ids/shift-id';
+import type { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import { UnavailableShift } from '@/domain/entities/unavailable-shift';
 import { InvalidTimeRangeError } from '@/domain/errors/invalid-time-range';
 

@@ -2,7 +2,7 @@ import { role } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { toDate } from '@lunalabs/time';
 import { and, asc, count, eq, inArray, isNull, sql } from 'drizzle-orm';
-import type { MinistryId } from '../../domain/branded-ids';
+import type { MinistryId } from '../../domain/branded-ids/ministry-id';
 import type {
   ArchiveRoleRecordInput,
   CountActiveRolesByMinistryInput,

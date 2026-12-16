@@ -10,7 +10,9 @@ import type {
 import type { IChurchNotifications } from './church-notifications';
 import type { IChurchRecipients } from './church-recipients';
 import type { IUsualSetupStaffingSeeder } from './usual-setup-staffing-seeder';
-import type { ChurchId, EventTimeBlockId, UserId } from '@/domain/branded-ids';
+import type { ChurchId } from '@/domain/branded-ids/church-id';
+import type { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
+import type { UserId } from '@/domain/branded-ids/user-id';
 import type { AssignmentRepository } from '@/domain/contracts/infrastructure/assignment.repository';
 import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
 import type {

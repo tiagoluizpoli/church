@@ -1,6 +1,7 @@
 import { type Instant, instantSchema } from '@lunalabs/time';
 import { z } from 'zod';
-import { MinistryId, VolunteerId } from './branded-ids';
+import { MinistryId } from './branded-ids/ministry-id';
+import { VolunteerId } from './branded-ids/volunteer-id';
 import type { ChurchIdentitySnapshot } from './church-identity-snapshot';
 import {
   MINISTRY_ACCESS_LEVEL_OPTIONS,

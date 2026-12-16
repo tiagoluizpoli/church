@@ -9,12 +9,10 @@ import type {
   MinistryMembershipFact,
   MinistryMembershipOperation,
 } from '@/domain/authority/types';
-import type {
-  ChurchId,
-  MinistryId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import type { ChurchId } from '@/domain/branded-ids/church-id';
+import type { MinistryId } from '@/domain/branded-ids/ministry-id';
+import type { UserId } from '@/domain/branded-ids/user-id';
+import type { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 
 // ---------------------------------------------------------------------------
 // Shared fixtures

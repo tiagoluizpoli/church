@@ -4,7 +4,7 @@ import {
   fromDate,
   now,
 } from '@lunalabs/time';
-import { UndoKey } from '../domain/branded-ids';
+import { UndoKey } from '../domain/branded-ids/undo-key';
 import type {
   CancelUndoWindowInput,
   IUndoWindows,

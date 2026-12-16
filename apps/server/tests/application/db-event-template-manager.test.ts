@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DbEventTemplateManager } from '@/application/db-event-template-manager';
-import { ChurchId, EventTemplateId } from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { EventTemplateId } from '@/domain/branded-ids/event-template-id';
 import type { EventTemplateRepository } from '@/domain/contracts/infrastructure/event-template.repository';
 import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
 import type { EventTemplate } from '@/domain/entities/event-template';

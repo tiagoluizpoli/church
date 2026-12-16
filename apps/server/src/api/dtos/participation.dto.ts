@@ -8,11 +8,9 @@ import {
 } from '@lunalabs/time';
 import { z } from 'zod';
 import { decodeAnswersListCursor } from '../../domain/answers-list-cursor';
-import {
-  MinistryParticipationId,
-  RoleId,
-  SectorId,
-} from '../../domain/branded-ids';
+import { MinistryParticipationId } from '../../domain/branded-ids/ministry-participation-id';
+import { RoleId } from '../../domain/branded-ids/role-id';
+import { SectorId } from '../../domain/branded-ids/sector-id';
 import { ANSWER_STATUS_OPTIONS } from '../../domain/contracts/application/availability-check-manager';
 import type { StaffedEventTimeBlock } from '../../domain/contracts/application/participation-reader';
 import type {

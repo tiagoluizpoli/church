@@ -1,5 +1,7 @@
 import { describe, it } from 'vitest';
-import type { AssignmentId, ChurchId, VolunteerId } from '@/domain/branded-ids';
+import type { AssignmentId } from '@/domain/branded-ids/assignment-id';
+import type { ChurchId } from '@/domain/branded-ids/church-id';
+import type { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import type { AssignmentRepository } from '@/domain/contracts/infrastructure/assignment.repository';
 
 describe('User Story 3: Branded IDs Isolation Type Safety', () => {

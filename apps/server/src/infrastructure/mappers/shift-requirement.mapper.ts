@@ -1,11 +1,9 @@
-import type {
-  ChurchId,
-  EventTimeBlockId,
-  MinistryParticipationId,
-  RoleId,
-  SectorId,
-  ShiftId,
-} from '../../domain/branded-ids';
+import type { ChurchId } from '../../domain/branded-ids/church-id';
+import type { EventTimeBlockId } from '../../domain/branded-ids/event-time-block-id';
+import type { MinistryParticipationId } from '../../domain/branded-ids/ministry-participation-id';
+import type { RoleId } from '../../domain/branded-ids/role-id';
+import type { SectorId } from '../../domain/branded-ids/sector-id';
+import type { ShiftId } from '../../domain/branded-ids/shift-id';
 import type {
   ShiftRequirementId,
   ShiftRequirementProps,

@@ -1,5 +1,5 @@
 import { compareInstants, fromDate, type Instant } from '@lunalabs/time';
-import type { VolunteerId } from '../domain/branded-ids';
+import type { VolunteerId } from '../domain/branded-ids/volunteer-id';
 import type { IParticipationReader } from '../domain/contracts/application/participation-reader';
 import type {
   BuildBuilderEventViewInput,

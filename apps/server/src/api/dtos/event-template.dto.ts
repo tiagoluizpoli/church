@@ -5,7 +5,7 @@ import {
   timeOfDaySchema,
 } from '@lunalabs/time';
 import { z } from 'zod';
-import { EventTemplateId } from '../../domain/branded-ids';
+import { EventTemplateId } from '../../domain/branded-ids/event-template-id';
 import type { TemplatePrecedenceView } from '../../domain/contracts/application/event-template-manager';
 import type { GeneratedPlanningCounts } from '../../domain/contracts/application/planning-event-manager';
 import type { EventTemplate } from '../../domain/entities/event-template';

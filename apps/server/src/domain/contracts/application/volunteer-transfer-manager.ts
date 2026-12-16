@@ -1,9 +1,7 @@
-import type {
-  ChurchId,
-  MinistryInvitationId,
-  UserId,
-  VolunteerId,
-} from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { MinistryInvitationId } from '../../branded-ids/ministry-invitation-id';
+import type { UserId } from '../../branded-ids/user-id';
+import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import type { MinistryInvitation } from '../../entities/ministry-invitation';
 import type { CoreNotificationRequestSchemas } from '../../notification-kinds';
 import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';

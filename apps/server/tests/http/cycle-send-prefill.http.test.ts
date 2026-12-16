@@ -965,6 +965,7 @@ describe('POST /admin/cycles/:cycleId/send pre-fills staffing from the latest Us
       const sent = send(fixture).then((result) => result);
       pending.push(sent);
       const sendPid = await waitForBlockedPid(blocker, blockerPid);
+      if (sendPid === undefined) throw new Error('Send never paused');
       let saveSettled = false;
       const saved = saveSetup(fixture.worship.id, fixture.welcome.id, {
         serves: false,

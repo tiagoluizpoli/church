@@ -59,10 +59,7 @@ import {
   lookupCep,
   normalizeCep,
 } from '@/features/church-settings/cep-client';
-import {
-  type AddressDraft,
-  addressSummary,
-} from '@/features/church-settings/church-settings-form';
+import type { AddressDraft } from '@/features/church-settings/church-settings-form';
 import {
   createPlaceSearch,
   isMapsEnabled,
@@ -73,6 +70,7 @@ import {
   type PlaceSuggestion,
 } from '@/features/church-settings/google-maps';
 import { useControlSizes } from '@/features/church-settings/use-control-sizes';
+import { addressSummary } from '@/shared/church-settings/church-settings-format';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatInstantOf } from '@/shared/utils/church-time';
 import { churchSettingsApi } from '@/utils/api-instances';

@@ -4,7 +4,6 @@ import { HttpResponse, http } from 'msw';
 import type { ReactNode } from 'react';
 import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useChurchSettings } from '@/features/church-settings/church-settings-queries';
 import { usePeopleCounts } from '@/features/home/components/summary-widgets';
 import { useUnreadNotifications } from '@/features/notifications/hooks/use-unread-notifications';
 import { usePeopleList, usePerson } from '@/features/people/people-queries';
@@ -15,6 +14,7 @@ import {
   useSchedule,
   useScheduleList,
 } from '@/features/scheduling/hooks/use-schedule';
+import { useChurchSettings } from '@/shared/church-settings/church-settings-read';
 import { CallerCapabilitiesScopeProvider } from '@/shared/components/caller-capabilities-scope';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import {

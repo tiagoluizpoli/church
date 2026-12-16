@@ -1,8 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import type {
   CheckChurchSlugInput,
-  ChurchKeyInput,
   FieldErrorsOfInput,
   LogoErrorOfInput,
   LogoRefusalBody,
@@ -14,6 +13,7 @@ import type {
   UpdateChurchSettingsBody,
   UploadChurchLogoBody,
 } from '@/infrastructure/api/churchAPI.schemas';
+import { churchSettingsQueryKey } from '@/shared/church-settings/church-settings-read';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { churchSettingsApi } from '@/utils/api-instances';
 
@@ -23,19 +23,6 @@ const HTTP_SERVER_ERROR = 500;
 
 /** The shell and select-church read the Church's name and logo from here. */
 const ACTIVE_CHURCH_OPTIONS_KEY = ['active-church', 'options'] as const;
-
-export function churchSettingsQueryKey({ churchId }: ChurchKeyInput) {
-  return ['church-settings', churchId] as const;
-}
-
-export function useChurchSettings() {
-  const churchId = useCallerCapabilitiesScope()?.churchId;
-  return useQuery({
-    queryKey: churchSettingsQueryKey({ churchId }),
-    queryFn: () => churchSettingsApi.getChurchSettings(),
-    meta: { showsOwnError: true },
-  });
-}
 
 /** Saves the whole set; on success the read is replaced by the server's normalised answer. */
 export function useSaveChurchSettings() {

@@ -3,6 +3,7 @@ import type {
   GetChurchSettings200,
   UpdateChurchSettingsBody,
 } from '@/infrastructure/api/churchAPI.schemas';
+import { formatCnpj } from '@/shared/church-settings/church-settings-format';
 
 type AddressBody = UpdateChurchSettingsBody['addresses'][number];
 
@@ -162,18 +163,6 @@ export function toChurchSettingsForm({
   };
 }
 
-interface FormatCnpjInput {
-  digits: string;
-}
-
-/** `11222333000181` as `11.222.333/0001-81`. */
-export function formatCnpj({ digits }: FormatCnpjInput): string {
-  return digits.replace(
-    /^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,
-    '$1.$2.$3/$4-$5',
-  );
-}
-
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
 interface PaintableAccentInput {
@@ -219,20 +208,6 @@ export function toSaveBody({
     })),
     contactGroups: groupOrder({ form }),
   };
-}
-
-/** `Rua A, 120 · Centro · Campinas/SP`, one line. */
-interface AddressSummaryInput {
-  address: Pick<
-    AddressDraft,
-    'street' | 'number' | 'complement' | 'bairro' | 'city' | 'uf'
-  >;
-}
-
-export function addressSummary({ address }: AddressSummaryInput): string {
-  const line = [address.street, address.number].join(', ');
-  const complement = address.complement ? ` – ${address.complement}` : '';
-  return `${line}${complement} · ${address.bairro} · ${address.city}/${address.uf}`;
 }
 
 interface ClearEditedErrorsInput {

@@ -5,12 +5,9 @@ import { ChurchLogoTile } from '@/components/church-logo-tile';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type {
+  ChurchSettingsForm,
   ContactForm,
   SocialLinkDraft,
-} from '@/features/church-settings/church-settings-form';
-import {
-  type ChurchSettingsForm,
-  formatCnpj,
 } from '@/features/church-settings/church-settings-form';
 import { EmailHeaderPreview } from '@/features/church-settings/components/email-header-preview';
 import { detectedNetwork } from '@/features/church-settings/components/social-section';
@@ -22,6 +19,7 @@ import {
 } from '@/features/church-settings/contact-groups';
 import { useControlSizes } from '@/features/church-settings/use-control-sizes';
 import { cn } from '@/lib/utils';
+import { formatCnpj } from '@/shared/church-settings/church-settings-format';
 import { AddressActions } from '@/shared/components/address-actions';
 import { formatAddress } from '@/shared/utils/directions';
 

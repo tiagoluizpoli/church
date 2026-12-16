@@ -43,7 +43,6 @@ import type {
   AssignmentRepository,
   AssignmentsByEventInput,
   AssignmentsByEventTimeBlockInput,
-  CountActiveAssignmentsInput,
   CountAssignmentsByVolunteerInRangeInput,
   CreateAssignmentRepositoryInput,
   FindAssignmentByEventTimeBlockAndVolunteerInput,
@@ -540,28 +539,6 @@ export class DrizzleAssignmentRepository implements AssignmentRepository {
           withChurchIsolation({ table: assignment, churchId }),
         ),
       );
-  }
-
-  async countActiveAssignments({
-    churchId,
-    eventTimeBlockId,
-    roleId,
-    tx,
-  }: CountActiveAssignmentsInput): Promise<number> {
-    const db = getClient({ db: this.db, tx });
-    const [result] = await db
-      .select({ cnt: count() })
-      .from(assignment)
-      .innerJoin(shift, eq(assignment.shiftId, shift.id))
-      .where(
-        and(
-          withChurchIsolation({ table: assignment, churchId }),
-          eq(shift.eventTimeBlockId, eventTimeBlockId),
-          eq(assignment.roleId, roleId),
-          inArray(assignment.status, ['pending']),
-        ),
-      );
-    return result?.cnt ?? 0;
   }
 
   async listMoveScopeAssignments({

@@ -13,7 +13,6 @@ import type {
   AssignmentRepository,
   AssignmentsByEventInput,
   AssignmentsByEventTimeBlockInput,
-  CountActiveAssignmentsInput,
   CountAssignmentsByVolunteerInRangeInput,
   CreateAssignmentRepositoryInput,
   FindAssignmentByEventTimeBlockAndVolunteerInput,
@@ -294,12 +293,6 @@ class MockAssignmentRepository implements AssignmentRepository {
     if (a && a.churchId === churchId) {
       this.assignments.delete(id);
     }
-  }
-
-  async countActiveAssignments(
-    _input: CountActiveAssignmentsInput,
-  ): Promise<number> {
-    return 0;
   }
 
   async listMoveScopeAssignments(

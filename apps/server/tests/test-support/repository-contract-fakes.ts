@@ -71,8 +71,6 @@ export function createAssignmentRepositoryFake() {
       vi.fn<AssignmentRepository['countByVolunteerInRange']>(),
     deleteByEvent: vi.fn<AssignmentRepository['deleteByEvent']>(),
     deleteById: vi.fn<AssignmentRepository['deleteById']>(),
-    countActiveAssignments:
-      vi.fn<AssignmentRepository['countActiveAssignments']>(),
     listMoveScopeAssignments:
       vi.fn<AssignmentRepository['listMoveScopeAssignments']>(),
     listMoveClashCandidates:

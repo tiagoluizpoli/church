@@ -6,7 +6,6 @@ import {
   ChurchId,
   EventId,
   EventTimeBlockId,
-  RoleId,
   ShiftId,
   ShiftRequirementId,
   VolunteerId,
@@ -349,56 +348,5 @@ describe('DrizzleAssignmentRepository (extra coverage)', () => {
     });
 
     expect(scope.map(({ assignmentId }) => assignmentId)).toEqual([active?.id]);
-  });
-
-  it('countActiveAssignments counts only pending assignments for the role on the event time block', async () => {
-    const seed = await seedSchedulingPhase3Base();
-    const graph = await seedEventGraph(seed.churchAId, seed.ministryAId);
-    const repo = new DrizzleAssignmentRepository({ db: schedulingTestDb });
-    const churchId = ChurchId.from(seed.churchAId);
-    const eventTimeBlockId = EventTimeBlockId.from(graph.eventTimeBlock.id);
-
-    const shiftRow = await buildShift({
-      db: schedulingTestDb,
-      churchId: seed.churchAId,
-      participationId: graph.participation.id,
-      eventTimeBlockId: graph.eventTimeBlock.id,
-      start: fromDate({ date: graph.eventTimeBlock.startTime }),
-      end: fromDate({ date: graph.eventTimeBlock.endTime }),
-    });
-
-    const roleRow = await buildRole({
-      db: schedulingTestDb,
-      churchId: seed.churchAId,
-      ministryId: seed.ministryAId,
-      name: 'Greeter',
-    });
-    const roleId = RoleId.from(roleRow.id);
-
-    expect(
-      await repo.countActiveAssignments({ churchId, eventTimeBlockId, roleId }),
-    ).toBe(0);
-
-    const requirement = await seedRequirement({
-      churchId: seed.churchAId,
-      participationId: graph.participation.id,
-      shiftId: shiftRow.id,
-      roleId: roleRow.id,
-      peopleNeeded: 1,
-    });
-    await buildAssignment({
-      db: schedulingTestDb,
-      churchId: seed.churchAId,
-      participationId: graph.participation.id,
-      shiftId: shiftRow.id,
-      shiftRequirementId: requirement.id,
-      volunteerId: seed.adminVolunteerId,
-      roleId: roleRow.id,
-      status: 'pending',
-    });
-
-    expect(
-      await repo.countActiveAssignments({ churchId, eventTimeBlockId, roleId }),
-    ).toBe(1);
   });
 });

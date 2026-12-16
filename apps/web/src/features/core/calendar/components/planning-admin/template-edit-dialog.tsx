@@ -21,12 +21,12 @@ import type {
   EditSurfaceProps,
   TemplateEditDialogProps,
   TemplateEditFormProps,
-} from '@/features/scheduling/components/planning-admin/template-edit-dialog.types';
+} from '@/features/core/calendar/components/planning-admin/template-edit-dialog.types';
 import { RetryAlert } from '@/shared/components/retry-alert';
 import { adminApi } from '@/utils/api-instances';
 
 // Importers keep their path; the types live beside this file.
-export type { TemplateEditDialogProps } from '@/features/scheduling/components/planning-admin/template-edit-dialog.types';
+export type { TemplateEditDialogProps } from '@/features/core/calendar/components/planning-admin/template-edit-dialog.types';
 
 const HTTP_NOT_FOUND = 404;
 

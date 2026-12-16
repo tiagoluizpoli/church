@@ -4,11 +4,11 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { TemplateTimeBlockDraft } from '@/features/scheduling/components/planning-admin/planning-admin.types';
+import type { TemplateTimeBlockDraft } from '@/features/core/calendar/components/planning-admin/planning-admin.types';
 import {
   TemplateTimeBlockRow,
   type TemplateTimeBlockRowProps,
-} from '@/features/scheduling/components/planning-admin/template-time-block-row';
+} from '@/features/core/calendar/components/planning-admin/template-time-block-row';
 import { renderWithProviders } from '@/tests/setup/render';
 import { fillTimeOfDayField } from '@/tests/setup/time-of-day';
 

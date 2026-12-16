@@ -1,12 +1,12 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import type { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
-import { Event } from '@/domain/entities/event';
-import { EventTimeBlock } from '@/domain/entities/event-time-block';
-import { AdminCancellationWindowClosedError } from '@/domain/errors/admin-cancellation-window-closed';
-import { IllegalStateTransitionError } from '@/domain/errors/illegal-state-transition';
-import { resolveCancellationScope } from '@/domain/services/planning/event-cancellation';
+import type { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import { Event } from '@/modules/core/domain/entities/event';
+import { EventTimeBlock } from '@/modules/core/domain/entities/event-time-block';
+import { AdminCancellationWindowClosedError } from '@/modules/core/domain/errors/admin-cancellation-window-closed';
+import { IllegalStateTransitionError } from '@/modules/core/domain/errors/illegal-state-transition';
+import { resolveCancellationScope } from '@/modules/core/domain/services/planning/event-cancellation';
 
 const CHURCH_ID = '11111111-1111-4111-8111-111111111111';
 const at = (hour: number) =>

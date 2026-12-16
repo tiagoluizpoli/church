@@ -3,8 +3,6 @@ import type { IRedemptionManager } from '../../domain/contracts/application/rede
 import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { VerificationCodeError } from '../../domain/errors/verification-code-error';
 import { requireRedeemer } from '../auth/require-redeemer';
-import type { FastifyController } from '../contracts/fastify-controller';
-import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
 import {
   acceptExistingMemberBodySchema,
   churchInvitationAcceptOutcomeResponseSchema,
@@ -20,13 +18,15 @@ import {
   unavailableRedemptionResponseSchema,
   verificationCodeRequestedResponseSchema,
 } from '../dtos/redemption.dto';
-import { serviceUnavailableResponseSchema } from '../dtos/service-unavailable.dto';
+import type { ChurchInvitationRedemptionControllerDependencies } from './church-invitation-redemption-controller.types';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { serviceUnavailableResponseSchema } from '@/shared/api/dtos/service-unavailable.dto';
 import {
   assertInvitationNotRateLimited,
   assertNotRateLimited,
-} from '../utils/rate-limit';
-import { RefusalError } from '../utils/refusal-error';
-import type { ChurchInvitationRedemptionControllerDependencies } from './church-invitation-redemption-controller.types';
+} from '@/shared/api/utils/rate-limit';
+import { RefusalError } from '@/shared/api/utils/refusal-error';
 
 /**
  * Church Invitation redemption: the public, rate-limited new-User routes and

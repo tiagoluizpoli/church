@@ -5,12 +5,6 @@ import type { IEventTemplateManager } from '../../domain/contracts/application/e
 import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import { createChurchAdminHook } from '../auth/authority-access';
-import type { FastifyController } from '../contracts/fastify-controller';
-import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
-import {
-  authErrorResponses,
-  errorResponseSchema,
-} from '../dtos/error-response.dto';
 import {
   changeTemplatePrecedenceBodySchema,
   createEventTemplateBodySchema,
@@ -24,8 +18,14 @@ import {
   updateEventTemplateBodySchema,
 } from '../dtos/event-template.dto';
 import { eventTemplateIdSchema } from '../dtos/id.dto';
-import { validationErrorResponseSchema } from '../dtos/validation-error.dto';
 import type { EventTemplateAdminControllerDependencies } from './event-template-admin-controller.types';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import {
+  authErrorResponses,
+  errorResponseSchema,
+} from '@/shared/api/dtos/error-response.dto';
+import { validationErrorResponseSchema } from '@/shared/api/dtos/validation-error.dto';
 
 const templateParamsSchema = z.object({ templateId: eventTemplateIdSchema });
 const templatePrecedenceParamsSchema = z.object({

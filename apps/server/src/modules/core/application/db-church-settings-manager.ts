@@ -17,12 +17,12 @@ import type {
   UploadChurchLogoInput,
 } from '../domain/contracts/application/church-settings-manager';
 import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
-import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import { LogoKeyInvalidError } from '../domain/errors/church-logo';
 import { ChurchSettingsTakenError } from '../domain/errors/church-settings-taken';
 import { ChurchSlugTakenError } from '../domain/errors/church-slug-taken';
 import { storeChurchLogo } from './church-logo-pipeline';
 import { churchLogoUrl } from './church-logo-url';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export class DbChurchSettingsManager implements IChurchSettingsManager {
   private readonly churchRepository: ChurchRepository;

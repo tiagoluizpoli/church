@@ -1,8 +1,8 @@
 import { appConfig } from '@church/app-config';
 import { db } from '@church/db';
 import { env } from '@church/env/server';
-import { DrizzleRuntimeConfigurationRepository } from '../../infrastructure/repositories/drizzle-runtime-configuration.repository';
 import { createEmailSenders } from './email-senders';
+import { DrizzleRuntimeConfigurationRepository } from '@/modules/core/infrastructure/repositories/drizzle-runtime-configuration.repository';
 
 /** The platform logo, served from the web app's public folder. */
 const PLATFORM_LOGO_PATH = '/logo.png';

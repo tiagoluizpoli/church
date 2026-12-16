@@ -7,9 +7,9 @@ import type {
   SchedulingScope,
   SchedulingScopeRepository,
 } from '../../domain/contracts/infrastructure/scheduling-scope.repository';
-import type { AnyDrizzleDb } from '../repositories/drizzle-db.types';
 import { withActiveVolunteer } from '../repositories/helpers';
 import type { DrizzleSchedulingScopeResolverInput } from './drizzle-scheduling-scope-resolver.types';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 /**
  * Resolves a User's scheduling scope across Churches. The admin/leader

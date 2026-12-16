@@ -7,7 +7,7 @@ import type {
   CycleState,
   CycleStateCounts,
 } from '../../entities/cycle';
-import type { TransactionContext } from './transaction-context';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 export interface CreateCycleInput {
   churchId: ChurchId;

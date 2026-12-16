@@ -1,5 +1,5 @@
-import type { ValidationReason } from './validation-rule-error';
-import { ValidationRuleError } from './validation-rule-error';
+import type { ValidationReason } from '@/shared/domain/errors/validation-rule-error';
+import { ValidationRuleError } from '@/shared/domain/errors/validation-rule-error';
 
 /** The reasons an Event and its EventTimeBlocks can fail final-graph validation. */
 export type EventGraphRuleReason = Extract<

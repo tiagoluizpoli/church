@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { HeaderStatChip } from '@/components/header-stat-chip';
-import type { MemberDetailProps } from '@/features/people/components/member-detail-page.types';
+import type { MemberDetailProps } from '@/features/core/people/components/member-detail-page.types';
 
 const NAMED_LEADS = 2;
 

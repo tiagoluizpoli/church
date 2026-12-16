@@ -27,27 +27,25 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
-import { UsualSetupController } from '@/api/controllers/usual-setup-controller';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbCycleManager } from '@/application/db-cycle-manager';
-import { DbEventTemplateManager } from '@/application/db-event-template-manager';
-import { DbMinistryManager } from '@/application/db-ministry-manager';
-import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
-import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleActuallyServesRepository } from '@/infrastructure/repositories/drizzle-actually-serves.repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
-import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';
-import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
-import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositories/drizzle-template-precedence.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
-import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
 import { createFastify } from '@/main/fastify/setup';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbCycleManager } from '@/modules/core/application/db-cycle-manager';
+import { DbEventTemplateManager } from '@/modules/core/application/db-event-template-manager';
+import { DbMinistryManager } from '@/modules/core/application/db-ministry-manager';
+import { DbPlanningEventManager } from '@/modules/core/application/db-planning-event-manager';
+import { CycleEventGenerator } from '@/modules/core/domain/services/planning/cycle-event-generator';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleActuallyServesRepository } from '@/modules/core/infrastructure/repositories/drizzle-actually-serves.repository';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleEventTemplateRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-template.repository';
+import { DrizzleEventTimeBlockRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-time-block.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzlePlanningEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-planning-event.repository';
+import { DrizzleTemplatePrecedenceRepository } from '@/modules/core/infrastructure/repositories/drizzle-template-precedence.repository';
+import { DrizzleVolunteerRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer.repository';
+import { UsualSetupController } from '@/modules/scheduling/api/controllers/usual-setup-controller';
 import {
   buildMinistry,
   buildRole,
@@ -65,6 +63,8 @@ import {
   buildAvailabilityCheck,
   buildUnavailableShift,
 } from '@/seeds/builders/unavailable-shift';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,

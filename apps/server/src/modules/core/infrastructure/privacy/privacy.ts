@@ -1,13 +1,13 @@
 // biome-ignore-all lint/style/useNamingConvention: Sentry event fields are snake_case on the wire
 
 import { z } from 'zod';
-import type { ReportedRequest } from '../../domain/contracts/infrastructure/error-reporter';
 import type {
   AllowedHeadersInput,
   RedactUrlInput,
   ScrubEventInput,
 } from '../../domain/contracts/infrastructure/privacy';
 import type { ScrubbedEvent } from './privacy.types';
+import type { ReportedRequest } from '@/shared/domain/contracts/infrastructure/error-reporter';
 
 /**
  * The one server privacy module (ADR 0014). Framework-free so log shipping and

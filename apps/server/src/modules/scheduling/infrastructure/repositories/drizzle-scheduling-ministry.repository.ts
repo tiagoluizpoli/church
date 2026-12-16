@@ -1,14 +1,14 @@
 import { ministryParticipation, shift } from '@church/db';
 import { and, eq } from 'drizzle-orm';
-import type { MinistryId } from '../../domain/branded-ids/ministry-id';
 import type {
   ResolveParticipationMinistryInput,
   ResolveShiftMinistryInput,
   SchedulingMinistryRepository,
 } from '../../domain/contracts/infrastructure/scheduling-ministry.repository';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import type { DrizzleSchedulingMinistryRepositoryInput } from './drizzle-scheduling-ministry.repository.types';
-import { isValidUuid } from './helpers';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { isValidUuid } from '@/modules/core/infrastructure/repositories/helpers';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 /** The Ministry owning a Participation or Shift, read in the asked Church only. */
 export class DrizzleSchedulingMinistryRepository

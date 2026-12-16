@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Role } from '@/domain/entities/role';
+import { Role } from '@/modules/core/domain/entities/role';
 
 describe('Role Entity', () => {
   it('constructs with minimum props', () => {

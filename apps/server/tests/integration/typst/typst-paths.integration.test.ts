@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   TYPST_BINARY,
   TYPST_VERSION,
-} from '@/infrastructure/typst/typst-paths';
+} from '@/modules/scheduling/infrastructure/typst/typst-paths';
 
 describe('Typst CLI renderer', () => {
   it('runs the pinned Typst version', () => {

@@ -1,15 +1,15 @@
 // biome-ignore-all lint/suspicious/noExplicitAny: needed for type tests
 
 import { describe, it } from 'vitest';
-import type { AssignmentId } from '@/domain/branded-ids/assignment-id';
-import type { ChurchId } from '@/domain/branded-ids/church-id';
-import type { EventId } from '@/domain/branded-ids/event-id';
-import type { AssignmentRepository } from '@/domain/contracts/infrastructure/assignment.repository';
-import type { AssignmentAuditRepository } from '@/domain/contracts/infrastructure/assignment-audit.repository';
-import type { EventRepository } from '@/domain/contracts/infrastructure/event.repository';
-import type { EventTimeBlockRepository } from '@/domain/contracts/infrastructure/event-time-block.repository';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
-import type { UnavailableShiftRepository } from '@/domain/contracts/infrastructure/unavailable-shift.repository';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import type { EventRepository } from '@/modules/core/domain/contracts/infrastructure/event.repository';
+import type { EventTimeBlockRepository } from '@/modules/core/domain/contracts/infrastructure/event-time-block.repository';
+import type { AssignmentId } from '@/modules/scheduling/domain/branded-ids/assignment-id';
+import type { AssignmentRepository } from '@/modules/scheduling/domain/contracts/infrastructure/assignment.repository';
+import type { AssignmentAuditRepository } from '@/modules/scheduling/domain/contracts/infrastructure/assignment-audit.repository';
+import type { UnavailableShiftRepository } from '@/modules/scheduling/domain/contracts/infrastructure/unavailable-shift.repository';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 describe('User Story 4: Transaction Context Type Safety', () => {
   it('should verify all mutation methods accept an optional TransactionContext', () => {

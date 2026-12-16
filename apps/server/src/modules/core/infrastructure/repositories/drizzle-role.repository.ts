@@ -18,7 +18,6 @@ import type {
 import type { Role } from '../../domain/entities/role';
 import { RoleNameInUseError } from '../../domain/errors/role-name-in-use';
 import { mapRole } from '../mappers/role.mapper';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import type {
   ActiveInMinistryInput,
   DrizzleRoleRepositoryInput,
@@ -26,6 +25,7 @@ import type {
 } from './drizzle-role.repository.types';
 import { getClient, isValidUuid, withChurchIsolation } from './helpers';
 import { isUniqueViolation } from './unique-violation';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 const ACTIVE_NAME_CONSTRAINT = 'role_ministry_active_name_idx';
 

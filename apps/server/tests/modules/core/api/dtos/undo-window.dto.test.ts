@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { undoWindowResponseSchema } from '@/api/dtos/undo-window.dto';
-import { UndoKey } from '@/domain/branded-ids/undo-key';
-import type { UndoWindow } from '@/domain/contracts/application/undo-window';
+import { undoWindowResponseSchema } from '@/modules/core/api/dtos/undo-window.dto';
+import { UndoKey } from '@/modules/core/domain/branded-ids/undo-key';
+import type { UndoWindow } from '@/modules/core/domain/contracts/application/undo-window';
 
 const window = {
   undoKey: UndoKey.from('33333333-3333-4333-8333-333333333333'),

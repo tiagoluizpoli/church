@@ -1,12 +1,12 @@
 import { today } from '@lunalabs/time';
 import type { ShiftId } from '../../branded-ids/shift-id';
-import { CrossMinistryScopeError } from '../../errors/cross-ministry-scope';
 import type {
   AssertUnavailableShiftsWithinScopeInput,
   ExpandWholeDayShiftIdsInput,
   ResolveShiftAvailabilityInput,
   ShiftAvailabilityResolution,
 } from './unavailable-shifts.types';
+import { CrossMinistryScopeError } from '@/modules/core/domain/errors/cross-ministry-scope';
 
 /** Whole-day unavailability is a helper: one unavailable shift per shift starting on that church-local date (FR-018). */
 export function expandWholeDayShiftIds({

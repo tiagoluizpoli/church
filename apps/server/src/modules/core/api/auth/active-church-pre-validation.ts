@@ -1,6 +1,3 @@
-import { activeChurchErrorResponses } from '../dtos/error-response.dto';
-import { declareRefusals } from '../utils/declare-refusals';
-import { refuse } from '../utils/refuse';
 import type {
   ActiveChurchPreValidation,
   CreateActiveChurchPreValidationInput,
@@ -8,6 +5,9 @@ import type {
 } from './active-church-pre-validation.types';
 import { requireSession } from './require-session';
 import { resolveActiveChurchAndPersist } from './resolve-active-church-and-persist';
+import { activeChurchErrorResponses } from '@/shared/api/dtos/error-response.dto';
+import { declareRefusals } from '@/shared/api/utils/declare-refusals';
+import { refuse } from '@/shared/api/utils/refuse';
 
 /**
  * The one Active-Church resolution every protected controller registers as

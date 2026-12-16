@@ -1,5 +1,3 @@
-import type { EventId } from '../domain/branded-ids/event-id';
-import type { MinistryId } from '../domain/branded-ids/ministry-id';
 import type {
   IncludedPlan,
   IUsualSetupStaffingSeeder,
@@ -12,8 +10,6 @@ import type {
   UsualSetupStaffingSeederDependencies,
   WritePlanInput,
 } from '../domain/contracts/application/usual-setup-staffing-seeder';
-import type { ActuallyServesRepository } from '../domain/contracts/infrastructure/actually-serves.repository';
-import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
 import type { MinistrySchedulingSettingsRepository } from '../domain/contracts/infrastructure/ministry-scheduling-settings.repository';
 import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.repository';
@@ -24,6 +20,10 @@ import type {
   ParticipationSeedPlan,
   ProfileSeederEntry,
 } from '../domain/services/church-identity/profile-seeder.types';
+import type { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { ActuallyServesRepository } from '@/modules/core/domain/contracts/infrastructure/actually-serves.repository';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
 
 /**
  * Pre-fills inclusions, Shifts and positive ShiftRequirements from the Usual

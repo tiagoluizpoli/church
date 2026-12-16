@@ -10,17 +10,15 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
-import { MinistryRoleController } from '@/api/controllers/ministry-role-controller';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbMinistryRoleManager } from '@/application/db-ministry-role-manager';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
-import { DrizzleSchedulingArchiveBlockers } from '@/infrastructure/repositories/drizzle-scheduling-archive-blockers';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { createFastify } from '@/main/fastify/setup';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { MinistryRoleController } from '@/modules/core/api/controllers/ministry-role-controller';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbMinistryRoleManager } from '@/modules/core/application/db-ministry-role-manager';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
+import { DrizzleSchedulingArchiveBlockers } from '@/modules/scheduling/infrastructure/repositories/drizzle-scheduling-archive-blockers';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildMinistry, buildRole } from '@/seeds/builders/ministry';
@@ -28,6 +26,8 @@ import {
   buildMinistryMembership,
   buildVolunteer,
 } from '@/seeds/builders/volunteer';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,

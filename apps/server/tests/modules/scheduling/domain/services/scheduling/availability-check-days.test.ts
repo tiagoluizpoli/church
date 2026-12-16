@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   groupCheckDays,
   isShiftAnswerable,
-} from '@/domain/services/scheduling/availability-check-days';
+} from '@/modules/scheduling/domain/services/scheduling/availability-check-days';
 
 const TIME_ZONE = 'America/Sao_Paulo';
 const NOW = parseInstant({ value: '2026-09-10T15:00:00.000Z' });

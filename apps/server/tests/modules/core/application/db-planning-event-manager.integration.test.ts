@@ -20,18 +20,16 @@ import {
 } from '@lunalabs/time';
 import { asc, eq, inArray, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DbCycleManager } from '@/application/db-cycle-manager';
-import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
-import { AssignmentId } from '@/domain/branded-ids/assignment-id';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { CycleId } from '@/domain/branded-ids/cycle-id';
-import { EventId } from '@/domain/branded-ids/event-id';
-import { EventTemplateId } from '@/domain/branded-ids/event-template-id';
-import { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
-import { MinistryId } from '@/domain/branded-ids/ministry-id';
-import { ShiftId } from '@/domain/branded-ids/shift-id';
-import { UserId } from '@/domain/branded-ids/user-id';
-import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
+import { DbCycleManager } from '@/modules/core/application/db-cycle-manager';
+import { DbPlanningEventManager } from '@/modules/core/application/db-planning-event-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import { EventTemplateId } from '@/modules/core/domain/branded-ids/event-template-id';
+import { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
 import type {
   EventCancellationAnswer,
   EventCancellationImpact,
@@ -44,20 +42,20 @@ import type {
   EventMovedInput,
   EventMoveInput,
   ICalendarChange,
-} from '@/domain/contracts/application/calendar-change';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
-import { StaffedEventTimeBlockDropError } from '@/domain/errors/staffed-event-time-block-drop';
-import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
-import type { MoveClash } from '@/domain/services/scheduling/event-move-staffing.types';
-import { DrizzleActuallyServesRepository } from '@/infrastructure/repositories/drizzle-actually-serves.repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
-import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';
-import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
-import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
-import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositories/drizzle-template-precedence.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
-import { getClient } from '@/infrastructure/repositories/helpers';
+} from '@/modules/core/domain/contracts/application/calendar-change';
+import { CycleEventGenerator } from '@/modules/core/domain/services/planning/cycle-event-generator';
+import { DrizzleActuallyServesRepository } from '@/modules/core/infrastructure/repositories/drizzle-actually-serves.repository';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleEventTemplateRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-template.repository';
+import { DrizzleEventTimeBlockRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-time-block.repository';
+import { DrizzlePlanningEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-planning-event.repository';
+import { DrizzleTemplatePrecedenceRepository } from '@/modules/core/infrastructure/repositories/drizzle-template-precedence.repository';
+import { getClient } from '@/modules/core/infrastructure/repositories/helpers';
+import { AssignmentId } from '@/modules/scheduling/domain/branded-ids/assignment-id';
+import { ShiftId } from '@/modules/scheduling/domain/branded-ids/shift-id';
+import { StaffedEventTimeBlockDropError } from '@/modules/scheduling/domain/errors/staffed-event-time-block-drop';
+import type { MoveClash } from '@/modules/scheduling/domain/services/scheduling/event-move-staffing.types';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildRole } from '@/seeds/builders/ministry';
 import { buildEventTemplate } from '@/seeds/builders/planning';
@@ -76,6 +74,8 @@ import {
   buildUnavailableShift,
 } from '@/seeds/builders/unavailable-shift';
 import { buildVolunteer } from '@/seeds/builders/volunteer';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,

@@ -1,4 +1,4 @@
-import type { NotificationFilters } from '@/features/notifications/lib/notification-filters.types';
+import type { NotificationFilters } from '@/features/core/notifications/lib/notification-filters.types';
 import type { GetNotificationsParams } from '@/infrastructure/api/churchAPI.schemas';
 
 /** The list endpoint's query params for these filters; nothing when none is set. */

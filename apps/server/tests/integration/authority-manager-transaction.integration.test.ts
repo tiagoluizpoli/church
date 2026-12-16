@@ -3,15 +3,15 @@ import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { MinistryId } from '@/domain/branded-ids/ministry-id';
-import { UserId } from '@/domain/branded-ids/user-id';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleSchedulingScopeResolver } from '@/modules/core/infrastructure/auth/drizzle-scheduling-scope-resolver';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   resetSchedulingPhase3Db,
   seedSchedulingPhase3Base,

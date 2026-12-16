@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { usePlanningAdminMutations } from '@/features/scheduling/components/planning-admin/use-planning-admin-mutations';
+import { usePlanningAdminMutations } from '@/features/core/calendar/components/planning-admin/use-planning-admin-mutations';
 
 const deletePlanningEventTimeBlock = vi.fn();
 

@@ -7,40 +7,37 @@ import { NotFoundError } from '@lunalabs/building-blocks';
 import { fromDate, parseInstant, setTestClock } from '@lunalabs/time';
 import { and, eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DbAssignmentManager } from '@/application/db-assignment-manager';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { CycleId } from '@/domain/branded-ids/cycle-id';
-import { MinistryId } from '@/domain/branded-ids/ministry-id';
-import { MinistryParticipationId } from '@/domain/branded-ids/ministry-participation-id';
-import { ShiftId } from '@/domain/branded-ids/shift-id';
-import { ShiftRequirementId } from '@/domain/branded-ids/shift-requirement-id';
-import { UserId } from '@/domain/branded-ids/user-id';
-import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
-import { HardConstraintError } from '@/domain/conflict/errors/hard-constraint-error';
-import type { HasMembershipInMinistryInput } from '@/domain/contracts/infrastructure/volunteer.repository';
-import { DrizzleActuallyServesRepository } from '@/infrastructure/repositories/drizzle-actually-serves.repository';
-import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizzle-assignment.repository';
-import { DrizzleAssignmentAuditRepository } from '@/infrastructure/repositories/drizzle-assignment-audit.repository';
-import { DrizzleAssignmentProposalApplicationRepository } from '@/infrastructure/repositories/drizzle-assignment-proposal-application.repository';
-import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
-import type { AnyDrizzleDb } from '@/infrastructure/repositories/drizzle-db.types';
-import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';
-import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
-import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
-import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
-import { DrizzleSectorRepository } from '@/infrastructure/repositories/drizzle-sector.repository';
-import { DrizzleShiftRepository } from '@/infrastructure/repositories/drizzle-shift.repository';
-import { DrizzleSwapRequestRepository } from '@/infrastructure/repositories/drizzle-swap-request.repository';
-import { DrizzleTransactionContext } from '@/infrastructure/repositories/drizzle-transaction-context';
-import { DrizzleUnavailableShiftRepository } from '@/infrastructure/repositories/drizzle-unavailable-shift.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
-import { DrizzleUsualSetupRepository } from '@/infrastructure/repositories/drizzle-usual-setup.repository';
-import { DrizzleUsuallyServesRepository } from '@/infrastructure/repositories/drizzle-usually-serves.repository';
-import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { HasMembershipInMinistryInput } from '@/modules/core/domain/contracts/infrastructure/volunteer.repository';
+import { DrizzleActuallyServesRepository } from '@/modules/core/infrastructure/repositories/drizzle-actually-serves.repository';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleEventTemplateRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-template.repository';
+import { DrizzleEventTimeBlockRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-time-block.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzlePlanningEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-planning-event.repository';
+import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
+import { DrizzleSectorRepository } from '@/modules/core/infrastructure/repositories/drizzle-sector.repository';
+import { DrizzleUsuallyServesRepository } from '@/modules/core/infrastructure/repositories/drizzle-usually-serves.repository';
+import { DrizzleVolunteerRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer.repository';
+import { DbAssignmentManager } from '@/modules/scheduling/application/db-assignment-manager';
+import { MinistryParticipationId } from '@/modules/scheduling/domain/branded-ids/ministry-participation-id';
+import { ShiftId } from '@/modules/scheduling/domain/branded-ids/shift-id';
+import { ShiftRequirementId } from '@/modules/scheduling/domain/branded-ids/shift-requirement-id';
+import { HardConstraintError } from '@/modules/scheduling/domain/conflict/errors/hard-constraint-error';
+import { DrizzleAssignmentRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-assignment.repository';
+import { DrizzleAssignmentAuditRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-assignment-audit.repository';
+import { DrizzleAssignmentProposalApplicationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-assignment-proposal-application.repository';
+import { DrizzleAvailabilityCheckRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-availability-check.repository';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { DrizzleShiftRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-shift.repository';
+import { DrizzleSwapRequestRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-swap-request.repository';
+import { DrizzleUnavailableShiftRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-unavailable-shift.repository';
+import { DrizzleUsualSetupRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-usual-setup.repository';
 import { buildRole, buildSector } from '@/seeds/builders/ministry';
 import {
   buildAssignment,
@@ -53,6 +50,9 @@ import {
   buildRoleQualification,
   buildVolunteerWithMembership,
 } from '@/seeds/builders/volunteer';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
+import { DrizzleTransactionContext } from '@/shared/infrastructure/repositories/drizzle-transaction-context';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,

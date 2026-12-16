@@ -11,12 +11,12 @@ import {
   it,
   vi,
 } from 'vitest';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
-import { NotificationController } from '@/api/controllers/notification-controller';
-import { memberNotificationSchemas } from '@/api/dtos/member-notification.dto';
-import { Notification } from '@/domain/entities/notification';
 import { inboxKinds } from '@/main/di/notification-kinds';
 import { createFastify } from '@/main/fastify/setup';
+import { NotificationController } from '@/modules/core/api/controllers/notification-controller';
+import { memberNotificationSchemas } from '@/modules/core/api/dtos/member-notification.dto';
+import { Notification } from '@/modules/core/domain/entities/notification';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';

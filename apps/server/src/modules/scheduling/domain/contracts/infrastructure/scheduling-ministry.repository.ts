@@ -1,7 +1,7 @@
-import type { ChurchId } from '../../branded-ids/church-id';
-import type { MinistryId } from '../../branded-ids/ministry-id';
 import type { MinistryParticipationId } from '../../branded-ids/ministry-participation-id';
 import type { ShiftId } from '../../branded-ids/shift-id';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 
 export interface ResolveParticipationMinistryInput {
   churchId: ChurchId;

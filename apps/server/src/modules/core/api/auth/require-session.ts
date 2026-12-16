@@ -1,7 +1,7 @@
 import type { CallerSession } from '../../domain/contracts/infrastructure/session-gateway';
-import { headersFromRequest } from '../utils/headers';
-import { RefusalError } from '../utils/refusal-error';
 import type { RequireSessionInput } from './require-session.types';
+import { headersFromRequest } from '@/shared/api/utils/headers';
+import { RefusalError } from '@/shared/api/utils/refusal-error';
 
 /**
  * The caller's session, or a 401 refusal when there is none: the one check

@@ -3,13 +3,13 @@ import { appConfig } from '@church/app-config';
 import { EmailSendError } from '@lunalabs/email';
 import { OutboxDrainer } from '@lunalabs/notifications';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ChurchId } from '@/domain/branded-ids/church-id';
-import type { MinistryId } from '@/domain/branded-ids/ministry-id';
-import type { RoleId } from '@/domain/branded-ids/role-id';
-import type { UserId } from '@/domain/branded-ids/user-id';
-import type { Tracing } from '@/domain/contracts/infrastructure/tracing';
-import { SentryErrorReporter } from '@/infrastructure/services/sentry-error-reporter';
 import { buildNotificationKinds } from '@/main/di/build-notification-kinds';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { SentryErrorReporter } from '@/modules/core/infrastructure/services/sentry-error-reporter';
+import type { Tracing } from '@/shared/domain/contracts/infrastructure/tracing';
 import {
   type CapturedReports,
   captureErrorReports,

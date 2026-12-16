@@ -1,4 +1,4 @@
-import type { ChurchContact } from '../../../src/domain/church-contact';
+import type { ChurchContact } from '@/modules/core/domain/church-contact';
 /** A fixed fake person. The email is the sign-in identity and must end in `.test`. */
 export interface Person {
   name: string;

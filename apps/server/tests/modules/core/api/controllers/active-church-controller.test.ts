@@ -8,9 +8,9 @@ import {
   it,
   vi,
 } from 'vitest';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
-import { ActiveChurchController } from '@/api/controllers/active-church-controller';
 import { createFastify } from '@/main/fastify/setup';
+import { ActiveChurchController } from '@/modules/core/api/controllers/active-church-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';

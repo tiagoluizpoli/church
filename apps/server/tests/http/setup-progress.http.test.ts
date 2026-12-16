@@ -15,14 +15,13 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbSetupProgressManager } from '@/application/db-setup-progress-manager';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { UserId } from '@/domain/branded-ids/user-id';
-import { DrizzleSetupProgressRepository } from '@/infrastructure/repositories/drizzle-setup-progress.repository';
 import { createFastify } from '@/main/fastify/setup';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbSetupProgressManager } from '@/modules/core/application/db-setup-progress-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { DrizzleSetupProgressRepository } from '@/modules/core/infrastructure/repositories/drizzle-setup-progress.repository';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import {
@@ -36,6 +35,7 @@ import {
   buildCycle,
   type SeededCycleLifecycle,
 } from '@/seeds/builders/scheduling';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import {
   testDb as db,
   truncateAll,

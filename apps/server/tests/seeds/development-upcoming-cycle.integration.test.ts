@@ -1,8 +1,6 @@
 import { addCalendarMonths, fromDate, today } from '@lunalabs/time';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
-import type { NotificationPayload } from '@/domain/notification-kinds';
 import { createCompositionRoot } from '@/main/di/composition-root';
 import {
   NOTIFICATION_KIND_OPTIONS,
@@ -11,11 +9,13 @@ import {
 import type { NotificationKind } from '@/main/di/notification-kinds.types';
 import { registerControllers } from '@/main/fastify/register-controllers';
 import { createFastify } from '@/main/fastify/setup';
+import type { NotificationPayload } from '@/modules/core/domain/notification-kinds';
 import { SEED_PERSONA_PASSWORD } from '@/seeds/blueprints/credentials';
 import { DEVELOPMENT_CHURCH_TIMEZONE } from '@/seeds/blueprints/development';
 import { createDevelopmentReseedPhases } from '@/seeds/development/phases';
 import { availabilityCheckProblems } from '@/seeds/development/verify-availability';
 import type { DevelopmentRecipeResult } from '@/seeds/recipes/development';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';

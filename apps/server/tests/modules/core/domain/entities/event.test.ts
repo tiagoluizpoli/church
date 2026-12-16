@@ -1,8 +1,11 @@
 import { parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import { EVENT_STATUS_OPTIONS, Event } from '@/domain/entities/event';
-import { IllegalStateTransitionError } from '@/domain/errors/illegal-state-transition';
-import { InvalidDateRangeError } from '@/domain/errors/invalid-date-range';
+import {
+  EVENT_STATUS_OPTIONS,
+  Event,
+} from '@/modules/core/domain/entities/event';
+import { IllegalStateTransitionError } from '@/modules/core/domain/errors/illegal-state-transition';
+import { InvalidDateRangeError } from '@/modules/core/domain/errors/invalid-date-range';
 
 const props = {
   churchId: 'c1',

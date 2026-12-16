@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   eventTimeBlockMapper,
   eventTimeBlockResponseSchema,
-} from '@/api/dtos/event-time-block.dto';
-import { EventTimeBlock } from '@/domain/entities/event-time-block';
+} from '@/modules/core/api/dtos/event-time-block.dto';
+import { EventTimeBlock } from '@/modules/core/domain/entities/event-time-block';
 
 describe('eventTimeBlockMapper', () => {
   describe('toResponse', () => {

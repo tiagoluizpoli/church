@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { Recurrence } from '@/domain/recurrence';
+import type { Recurrence } from '@/modules/core/domain/recurrence';
 import {
   type CollisionShape,
   templatesCollide,
-} from '@/domain/template-collision';
+} from '@/modules/core/domain/template-collision';
 
 const sundays: Recurrence = { kind: 'weekly', weekdays: [0] };
 const firstSunday: Recurrence = {

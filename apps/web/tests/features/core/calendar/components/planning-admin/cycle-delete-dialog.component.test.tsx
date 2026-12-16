@@ -3,7 +3,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { CycleDeleteDialog } from '@/features/scheduling/components/planning-admin/cycle-delete-dialog';
+import { CycleDeleteDialog } from '@/features/core/calendar/components/planning-admin/cycle-delete-dialog';
 import { renderWithProviders } from '@/tests/setup/render';
 
 const deleteCycle = vi.fn();

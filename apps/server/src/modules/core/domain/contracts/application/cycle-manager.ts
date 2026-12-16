@@ -9,13 +9,13 @@ import type {
   CycleState,
 } from '../../entities/cycle';
 import type { EventWithEventTimeBlocks } from '../../entities/event';
-import type { ICalendarChange } from '@/domain/contracts/application/calendar-change';
-import type { ActuallyServesRepository } from '@/domain/contracts/infrastructure/actually-serves.repository';
-import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
-import type { CycleRepository } from '@/domain/contracts/infrastructure/cycle.repository';
-import type { PlanningEventRepository } from '@/domain/contracts/infrastructure/planning-event.repository';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
-import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
+import type { ICalendarChange } from '@/modules/core/domain/contracts/application/calendar-change';
+import type { ActuallyServesRepository } from '@/modules/core/domain/contracts/infrastructure/actually-serves.repository';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
+import type { PlanningEventRepository } from '@/modules/core/domain/contracts/infrastructure/planning-event.repository';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export interface CreateCycleManagerInput {
   churchId: ChurchId;

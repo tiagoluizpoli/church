@@ -2,20 +2,20 @@ import { contrastOnWhite } from '@church/domain-rules/email-accent';
 import { m } from '@church/i18n/messages';
 import type { Instant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
+import { emailTemplates } from '@/main/di/email-templates';
 import type {
   CoreEmailPayload,
   MinistryInvitationEmail,
   PasswordResetEmail,
   TransferMinistryDigestEmail,
-} from '@/domain/contracts/infrastructure/email-sender';
+} from '@/modules/core/domain/contracts/infrastructure/email-sender';
 import type {
   PlatformBranding,
   PrepareEmailFromInput,
-} from '@/domain/contracts/infrastructure/email-templates';
-import { escapeHtml } from '@/infrastructure/services/email-layout';
-import { formatShiftLine } from '@/infrastructure/services/email-shift-line';
-import { prepareEmail as prepareFromTemplates } from '@/infrastructure/services/email-templates';
-import { emailTemplates } from '@/main/di/email-templates';
+} from '@/modules/core/domain/contracts/infrastructure/email-templates';
+import { escapeHtml } from '@/modules/core/infrastructure/services/email-layout';
+import { formatShiftLine } from '@/modules/core/infrastructure/services/email-shift-line';
+import { prepareEmail as prepareFromTemplates } from '@/modules/core/infrastructure/services/email-templates';
 
 const prepareEmail = (
   input: Omit<PrepareEmailFromInput<CoreEmailPayload>, 'templates'>,

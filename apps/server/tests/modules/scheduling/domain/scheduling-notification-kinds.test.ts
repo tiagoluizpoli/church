@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import type { ChurchScopedRequestSchemas as ChurchScopedRequestSchemasOf } from '@/domain/notification-kinds';
+import type { ChurchScopedRequestSchemas as ChurchScopedRequestSchemasOf } from '@/modules/core/domain/notification-kinds';
 import {
   schedulingNotificationKindDataSchemas as notificationKindDataSchemas,
   type SchedulingNotificationKind,
   schedulingNotificationDeliveryFactsSchemas,
   schedulingNotificationRequestDataSchemas,
-} from '@/domain/scheduling-notification-kinds';
+} from '@/modules/scheduling/domain/scheduling-notification-kinds';
 
 /** Scheduling's stored outbox schemas, every one carrying the Church identity. */
 type ChurchScopedRequestSchemas =

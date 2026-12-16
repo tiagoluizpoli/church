@@ -11,7 +11,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import type { AvailabilityAnswer } from '@/features/volunteers/hooks/use-availability-answer';
+import type { AvailabilityAnswer } from '@/features/scheduling/volunteers/hooks/use-availability-answer';
 
 export interface AvailabilityLeaveDialogProps {
   answer: AvailabilityAnswer;

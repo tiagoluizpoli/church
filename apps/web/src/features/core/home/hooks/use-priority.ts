@@ -3,7 +3,7 @@ import type {
   UsePriorityInput,
   UseSectionPriorityInput,
 } from './use-priority.types';
-import { lowestRank } from '@/features/home/lib/priority';
+import { lowestRank } from '@/features/core/home/lib/priority';
 import type { PriorityCandidate } from '@/shared/components/home-priority.types';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 

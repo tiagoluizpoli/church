@@ -2,7 +2,7 @@ import { m } from '@church/i18n/messages';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LogoCropDialog } from '@/features/church-settings/components/logo-crop-dialog';
+import { LogoCropDialog } from '@/features/core/church-settings/components/logo-crop-dialog';
 
 const PREVIEW_URL = 'data:image/png;base64,preview';
 const ACCENT = '#c2410c';

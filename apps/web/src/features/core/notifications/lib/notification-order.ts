@@ -1,4 +1,4 @@
-import type { CompareRowsInput } from '@/features/notifications/hooks/use-notification-inbox.types';
+import type { CompareRowsInput } from '@/features/core/notifications/hooks/use-notification-inbox.types';
 
 /**
  * The server's order: newest first, then the higher id. Only to merge rows the

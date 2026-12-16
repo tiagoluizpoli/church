@@ -14,16 +14,16 @@ import type {
 } from '../domain/contracts/application/participation-reader';
 import type { AssignmentRepository } from '../domain/contracts/infrastructure/assignment.repository';
 import type { AvailabilityCheckRepository } from '../domain/contracts/infrastructure/availability-check.repository';
-import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
-import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
-import type { SectorRepository } from '../domain/contracts/infrastructure/sector.repository';
 import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.repository';
 import type { UnavailableShiftRepository } from '../domain/contracts/infrastructure/unavailable-shift.repository';
-import type { VolunteerRepository } from '../domain/contracts/infrastructure/volunteer.repository';
 import { isActiveAssignmentStatus } from '../domain/entities/assignment';
 import type { MinistryParticipation } from '../domain/entities/ministry-participation';
 import type { Shift } from '../domain/entities/shift';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { RoleRepository } from '@/modules/core/domain/contracts/infrastructure/role.repository';
+import type { SectorRepository } from '@/modules/core/domain/contracts/infrastructure/sector.repository';
+import type { VolunteerRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer.repository';
 
 export class DbParticipationReader implements IParticipationReader {
   private readonly assignmentRepository: AssignmentRepository;

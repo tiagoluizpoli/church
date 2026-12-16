@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NewCycleDialog } from '@/features/scheduling/components/planning-admin/new-cycle-dialog';
+import { NewCycleDialog } from '@/features/core/calendar/components/planning-admin/new-cycle-dialog';
 import { renderWithProviders } from '@/tests/setup/render';
 
 const createCycle = vi.fn();

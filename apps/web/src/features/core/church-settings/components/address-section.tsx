@@ -58,8 +58,8 @@ import {
   type CepAddress,
   lookupCep,
   normalizeCep,
-} from '@/features/church-settings/cep-client';
-import type { AddressDraft } from '@/features/church-settings/church-settings-form.types';
+} from '@/features/core/church-settings/cep-client';
+import type { AddressDraft } from '@/features/core/church-settings/church-settings-form.types';
 import {
   createPlaceSearch,
   isMapsEnabled,
@@ -68,8 +68,8 @@ import {
   type PickedPlace,
   type PinMap,
   type PlaceSuggestion,
-} from '@/features/church-settings/google-maps';
-import { useControlSizes } from '@/features/church-settings/use-control-sizes';
+} from '@/features/core/church-settings/google-maps';
+import { useControlSizes } from '@/features/core/church-settings/use-control-sizes';
 import { addressSummary } from '@/shared/church-settings/church-settings-format';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatInstantOf } from '@/shared/utils/church-time';

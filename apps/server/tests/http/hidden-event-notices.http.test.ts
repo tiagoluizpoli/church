@@ -15,30 +15,30 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
-import { NotificationController } from '@/api/controllers/notification-controller';
-import { memberNotificationSchemas } from '@/api/dtos/member-notification.dto';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbNotificationManager } from '@/application/db-notification-manager';
-import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { CycleId } from '@/domain/branded-ids/cycle-id';
-import { EventId } from '@/domain/branded-ids/event-id';
-import { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
-import { UserId } from '@/domain/branded-ids/user-id';
-import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
-import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
-import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';
-import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
-import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
-import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositories/drizzle-template-precedence.repository';
-import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
-import { OtelTracing } from '@/infrastructure/services/otel-tracing';
 import { emailTemplates } from '@/main/di/email-templates';
 import { inboxKinds } from '@/main/di/notification-kinds';
 import { createFastify } from '@/main/fastify/setup';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { NotificationController } from '@/modules/core/api/controllers/notification-controller';
+import { memberNotificationSchemas } from '@/modules/core/api/dtos/member-notification.dto';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbNotificationManager } from '@/modules/core/application/db-notification-manager';
+import { DbPlanningEventManager } from '@/modules/core/application/db-planning-event-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { CycleEventGenerator } from '@/modules/core/domain/services/planning/cycle-event-generator';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleEventTemplateRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-template.repository';
+import { DrizzleEventTimeBlockRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-time-block.repository';
+import { DrizzlePlanningEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-planning-event.repository';
+import { DrizzleTemplatePrecedenceRepository } from '@/modules/core/infrastructure/repositories/drizzle-template-precedence.repository';
+import { CaptureEmailSender } from '@/modules/core/infrastructure/services/capture-email-sender';
 import { buildChurchMembership } from '@/seeds/builders/church';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { OtelTracing } from '@/shared/infrastructure/services/otel-tracing';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,

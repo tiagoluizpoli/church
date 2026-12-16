@@ -1,8 +1,8 @@
 import type { SQL } from 'drizzle-orm';
 import type { PgSelect } from 'drizzle-orm/pg-core';
 import type { ListActiveMembershipsInput } from '../../domain/contracts/infrastructure/availability-check.repository';
-import type { TransactionContext } from '../../domain/contracts/infrastructure/transaction-context';
-import type { AnyDrizzleDb } from './drizzle-db.types';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 export interface DrizzleAvailabilityCheckRepositoryInput {
   db: AnyDrizzleDb;

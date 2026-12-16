@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DbSectorManager } from '@/application/db-sector-manager';
-import type { ArchiveBlocker } from '@/domain/archive-blockers';
-import type { ArchiveBlockerAnswer } from '@/domain/contracts/infrastructure/archive-blocker-answer';
-import { SectorInUseError } from '@/domain/errors/sector-in-use';
+import { DbSectorManager } from '@/modules/core/application/db-sector-manager';
+import type { ArchiveBlocker } from '@/modules/core/domain/archive-blockers';
+import type { ArchiveBlockerAnswer } from '@/modules/core/domain/contracts/infrastructure/archive-blocker-answer';
+import { SectorInUseError } from '@/modules/core/domain/errors/sector-in-use';
 import {
   createMinistryRepositoryFake,
   createSectorRepositoryFake,

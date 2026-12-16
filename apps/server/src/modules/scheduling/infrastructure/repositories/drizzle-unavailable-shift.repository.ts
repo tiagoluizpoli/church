@@ -20,12 +20,15 @@ import type {
 import type { UnavailableShift } from '../../domain/entities/unavailable-shift';
 import { mapUnavailableShift } from '../mappers/unavailable-shift.mapper';
 import { actionable } from './drizzle-availability-check.repository';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import type {
   DrizzleUnavailableShiftRepositoryInput,
   RowsInput,
 } from './drizzle-unavailable-shift.repository.types';
-import { getClient, withChurchIsolation } from './helpers';
+import {
+  getClient,
+  withChurchIsolation,
+} from '@/modules/core/infrastructure/repositories/helpers';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 export class DrizzleUnavailableShiftRepository
   implements UnavailableShiftRepository

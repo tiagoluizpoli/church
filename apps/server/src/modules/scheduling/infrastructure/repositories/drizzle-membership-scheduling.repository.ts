@@ -16,7 +16,6 @@ import {
 import { fromDate, toDate } from '@lunalabs/time';
 import { and, asc, eq, gt, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { AvailabilityCheckId } from '../../domain/branded-ids/availability-check-id';
-import { MinistryId } from '../../domain/branded-ids/ministry-id';
 import type {
   ListTransferredEndPreviewInput,
   ListUpcomingMembershipAssignmentsInput,
@@ -26,14 +25,18 @@ import type {
   WithdrawTransferredAssignmentsInput,
 } from '../../domain/contracts/infrastructure/membership-scheduling.repository';
 import { ACTIVE_ASSIGNMENT_STATUSES } from '../../domain/entities/assignment';
+import type { UpcomingMembershipAssignment } from '../../domain/upcoming-membership-assignments';
+import type { DrizzleMembershipSchedulingRepositoryInput } from './drizzle-membership-scheduling.repository.types';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import type {
   TransferredEndPreviewAssignment,
   WithdrawnMinistryAssignments,
-} from '../../domain/membership-change-facts';
-import type { UpcomingMembershipAssignment } from '../../domain/upcoming-membership-assignments';
-import type { AnyDrizzleDb } from './drizzle-db.types';
-import type { DrizzleMembershipSchedulingRepositoryInput } from './drizzle-membership-scheduling.repository.types';
-import { getClient, withChurchIsolation } from './helpers';
+} from '@/modules/core/domain/membership-change-facts';
+import {
+  getClient,
+  withChurchIsolation,
+} from '@/modules/core/infrastructure/repositories/helpers';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 export class DrizzleMembershipSchedulingRepository
   implements MembershipSchedulingRepository

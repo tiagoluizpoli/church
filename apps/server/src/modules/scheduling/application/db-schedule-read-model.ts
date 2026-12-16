@@ -5,7 +5,6 @@ import {
   now,
   today,
 } from '@lunalabs/time';
-import type { CycleId } from '../domain/branded-ids/cycle-id';
 import type {
   IScheduleChangeReader,
   ParticipationStaffingView,
@@ -30,18 +29,19 @@ import type {
   ScheduleView,
   ToScheduleViewInput,
 } from '../domain/contracts/application/schedule-read-model';
-import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
-import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type {
   MinistryParticipationRepository,
   ScheduleCountRow,
 } from '../domain/contracts/infrastructure/ministry-participation.repository';
-import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
-import type { CycleState } from '../domain/entities/cycle';
 import {
   decodeScheduleListCursor,
   encodeScheduleListCursor,
 } from '../domain/schedule-list-cursor';
+import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { CycleState } from '@/modules/core/domain/entities/cycle';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 function scheduleKey({ ministryId, cycleId }: ScheduleKeyInput): string {
   return `${ministryId}:${cycleId}`;

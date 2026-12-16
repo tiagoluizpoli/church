@@ -1,18 +1,18 @@
 import { parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import type { RoleId } from '@/domain/branded-ids/role-id';
-import type { ShiftId } from '@/domain/branded-ids/shift-id';
+import type { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import type { ShiftId } from '@/modules/scheduling/domain/branded-ids/shift-id';
 import {
   ELIGIBILITY_CHECKS,
   findAssignmentRefusal,
   isMarkedUnavailable,
   isShiftOpen,
-} from '@/domain/services/scheduling/assignment-eligibility';
+} from '@/modules/scheduling/domain/services/scheduling/assignment-eligibility';
 import {
   ASSIGNMENT_REFUSAL_OPTIONS,
   type AssignmentEligibility,
   type AssignmentRefusal,
-} from '@/domain/services/scheduling/assignment-eligibility.types';
+} from '@/modules/scheduling/domain/services/scheduling/assignment-eligibility.types';
 import {
   testRequirement,
   testShift,

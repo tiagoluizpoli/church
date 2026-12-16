@@ -4,7 +4,7 @@ import type {
 } from '../../authority/types';
 import type { ChurchId } from '../../branded-ids/church-id';
 import type { UserId } from '../../branded-ids/user-id';
-import type { TransactionContext } from './transaction-context';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 export interface ResolveAuthorityActorInput {
   userId: UserId;

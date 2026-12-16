@@ -8,7 +8,7 @@ import type { BreadcrumbSegmentOverride } from '@/components/app-shell';
 import type {
   UsePeopleListInput,
   UsePersonInput,
-} from '@/features/people/people-queries.types';
+} from '@/features/core/people/people-queries.types';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import {
   peopleDetailQueryKey,

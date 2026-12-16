@@ -8,9 +8,9 @@ import type {
 } from '../../entities/notification';
 import type { IInboxPageRewording } from './notification-kind-registry';
 import type { IVolunteerHomeAnswer } from './volunteer-home-answer';
-import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
-import type { NotificationRepository } from '@/domain/contracts/infrastructure/notification.repository';
-import type { VolunteerRepository } from '@/domain/contracts/infrastructure/volunteer.repository';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { NotificationRepository } from '@/modules/core/domain/contracts/infrastructure/notification.repository';
+import type { VolunteerRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer.repository';
 
 export interface DashboardAssignmentItem {
   assignmentId: string;

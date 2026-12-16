@@ -23,14 +23,18 @@ import type {
   ScheduleExportRowsInput,
   ScheduleExportScopeInput,
 } from '../../domain/contracts/infrastructure/schedule-export.repository';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import type { DrizzleScheduleExportRepositoryInput } from './drizzle-schedule-export.repository.types';
-import { getClient, isValidUuid, withChurchIsolation } from './helpers';
-import { shownEventTimeBlock } from './live-event-time-block';
 import {
   actuallyServesOfParticipation,
   eventTimeBlockServedByParticipation,
 } from './participation-actually-serves';
+import {
+  getClient,
+  isValidUuid,
+  withChurchIsolation,
+} from '@/modules/core/infrastructure/repositories/helpers';
+import { shownEventTimeBlock } from '@/modules/core/infrastructure/repositories/live-event-time-block';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 /**
  * The export read (#1243): its own queries, not the builder's or the

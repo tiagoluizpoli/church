@@ -1,12 +1,12 @@
 import { parseInstant } from '@lunalabs/time';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ChurchId } from '@/domain/branded-ids/church-id';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import {
   deriveScheduleStage,
   PARTICIPATION_STATE_OPTIONS,
   type ParticipationState,
-} from '@/domain/entities/ministry-participation';
-import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
+} from '@/modules/scheduling/domain/entities/ministry-participation';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
 import { buildMinistry } from '@/seeds/builders/ministry';
 import {
   buildEvent,

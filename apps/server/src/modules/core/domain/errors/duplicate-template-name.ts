@@ -1,4 +1,4 @@
-import { ValidationRuleError } from './validation-rule-error';
+import { ValidationRuleError } from '@/shared/domain/errors/validation-rule-error';
 
 /** Another EventTemplate of the Church already has this name, ignoring case. */
 export class DuplicateTemplateNameError extends ValidationRuleError {

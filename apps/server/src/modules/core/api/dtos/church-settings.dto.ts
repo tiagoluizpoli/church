@@ -31,8 +31,8 @@ import { ChurchLegalDocumentTakenError } from '../../domain/errors/church-legal-
 import { ChurchSettingsTakenError } from '../../domain/errors/church-settings-taken';
 import { ChurchSlugTakenError } from '../../domain/errors/church-slug-taken';
 import { socialLinksSchema } from '../../domain/social-link';
-import type { ErrorMessage } from '../utils/error-table.types';
 import { idSchema } from './id.dto';
+import type { ErrorMessage } from '@/shared/api/utils/error-table.types';
 
 const churchContactResponseSchema = z.object({
   kind: z.enum(CHURCH_CONTACT_KINDS),

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useTemplateBreadcrumb } from '@/features/scheduling/hooks/use-template-breadcrumb';
+import { useTemplateBreadcrumb } from '@/features/core/calendar/hooks/use-template-breadcrumb';
 import { adminApi } from '@/utils/api-instances';
 
 vi.mock('@/utils/api-instances', () => ({

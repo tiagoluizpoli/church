@@ -1,12 +1,12 @@
 // biome-ignore-all lint/suspicious/noExplicitAny: needed for test mocks
 
 import { describe, expect, it } from 'vitest';
-import type { AssignmentId } from '@/domain/branded-ids/assignment-id';
-import type { ChurchId } from '@/domain/branded-ids/church-id';
-import type { AssignmentRepository } from '@/domain/contracts/infrastructure/assignment.repository';
-import type { AssignmentAuditRepository } from '@/domain/contracts/infrastructure/assignment-audit.repository';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
-import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { AssignmentId } from '@/modules/scheduling/domain/branded-ids/assignment-id';
+import type { AssignmentRepository } from '@/modules/scheduling/domain/contracts/infrastructure/assignment.repository';
+import type { AssignmentAuditRepository } from '@/modules/scheduling/domain/contracts/infrastructure/assignment-audit.repository';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 describe('User Story 4: UnitOfWork Integration', () => {
   it('should run a callback within a transaction context and allow repositories to share the transaction context', async () => {

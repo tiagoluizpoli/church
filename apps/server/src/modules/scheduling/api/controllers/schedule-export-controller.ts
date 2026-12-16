@@ -4,21 +4,10 @@ import {
 } from '@church/domain-rules/schedule-export-per';
 import { m } from '@church/i18n/messages';
 import { NotFoundError } from '@lunalabs/building-blocks';
-import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
-import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type {
   IScheduleExportReader,
   ScheduleExport,
 } from '../../domain/contracts/application/schedule-export-reader';
-import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
-import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
-import { assertMinistryManagement } from '../auth/authority-access';
-import type { FastifyController } from '../contracts/fastify-controller';
-import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
-import {
-  authErrorResponses,
-  errorResponseSchema,
-} from '../dtos/error-response.dto';
 import {
   scheduleExportDataSchema,
   scheduleExportFileQuerySchema,
@@ -40,6 +29,17 @@ import type {
   ScheduleExportPerLevelsInput,
   ScheduleExportReadInput,
 } from './schedule-export-controller.types';
+import { registerActiveChurchPreValidation } from '@/modules/core/api/auth/active-church-pre-validation';
+import { assertMinistryManagement } from '@/modules/core/api/auth/authority-access';
+import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
+import type { IAuthorityGuard } from '@/modules/core/domain/contracts/application/authority-guard';
+import type { SessionGateway } from '@/modules/core/domain/contracts/infrastructure/session-gateway';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import {
+  authErrorResponses,
+  errorResponseSchema,
+} from '@/shared/api/dtos/error-response.dto';
 
 const CONTENT_TYPE = { pdf: 'application/pdf', png: 'image/png' } as const;
 

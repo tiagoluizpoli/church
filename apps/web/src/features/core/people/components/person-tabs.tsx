@@ -2,7 +2,7 @@ import { m } from '@church/i18n/messages';
 import { Link } from '@tanstack/react-router';
 import { useRef } from 'react';
 import { Badge } from '@/components/ui/badge';
-import type { MemberDetailProps } from '@/features/people/components/member-detail-page.types';
+import type { MemberDetailProps } from '@/features/core/people/components/member-detail-page.types';
 import { cn } from '@/lib/utils';
 import { useActiveTabInView } from '@/shared/hooks/use-active-tab-in-view';
 

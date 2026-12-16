@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AssignmentDetailPage } from '@/features/volunteers/components/assignment-detail-page';
+import { AssignmentDetailPage } from '@/features/scheduling/volunteers/components/assignment-detail-page';
 import type { GetAssignmentDetail200 } from '@/infrastructure/api/churchAPI.schemas';
 import { renderWithProviders } from '@/tests/setup/render';
 

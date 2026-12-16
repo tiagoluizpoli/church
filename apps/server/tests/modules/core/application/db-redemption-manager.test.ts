@@ -1,29 +1,29 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DbRedemptionManager } from '@/application/db-redemption-manager';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { ChurchInvitationId } from '@/domain/branded-ids/church-invitation-id';
-import { MinistryId } from '@/domain/branded-ids/ministry-id';
-import { MinistryInvitationId } from '@/domain/branded-ids/ministry-invitation-id';
-import { UserId } from '@/domain/branded-ids/user-id';
-import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
-import type { IInvitationVerificationCodeManager } from '@/domain/contracts/application/invitation-verification-code-manager';
+import { DbRedemptionManager } from '@/modules/core/application/db-redemption-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { ChurchInvitationId } from '@/modules/core/domain/branded-ids/church-invitation-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { MinistryInvitationId } from '@/modules/core/domain/branded-ids/ministry-invitation-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { IInvitationVerificationCodeManager } from '@/modules/core/domain/contracts/application/invitation-verification-code-manager';
 import type {
   AcceptPendingMinistryInvitationInput,
   PublicRedemptionPreview,
-} from '@/domain/contracts/application/redemption-manager';
-import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
-import type { InvitationVerificationCodeRepository } from '@/domain/contracts/infrastructure/invitation-verification-code.repository';
-import type { MinistryInvitationRepository } from '@/domain/contracts/infrastructure/ministry-invitation.repository';
-import type { RedemptionRepository } from '@/domain/contracts/infrastructure/redemption.repository';
-import type { RedemptionIdentityGateway } from '@/domain/contracts/infrastructure/redemption-identity-gateway';
-import type { SecurityLogRepository } from '@/domain/contracts/infrastructure/security-log.repository';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
-import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
-import type { Church } from '@/domain/entities/church';
-import type { RedemptionBundle } from '@/domain/entities/redemption-bundle';
-import { CrossChurchVolunteerConflictError } from '@/domain/errors/cross-church-volunteer-conflict';
-import { VerificationCodeError } from '@/domain/errors/verification-code-error';
-import { reviewTokenFor } from '@/domain/services/invitations/redemption-review-token';
+} from '@/modules/core/domain/contracts/application/redemption-manager';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { InvitationVerificationCodeRepository } from '@/modules/core/domain/contracts/infrastructure/invitation-verification-code.repository';
+import type { MinistryInvitationRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-invitation.repository';
+import type { RedemptionRepository } from '@/modules/core/domain/contracts/infrastructure/redemption.repository';
+import type { RedemptionIdentityGateway } from '@/modules/core/domain/contracts/infrastructure/redemption-identity-gateway';
+import type { SecurityLogRepository } from '@/modules/core/domain/contracts/infrastructure/security-log.repository';
+import type { Church } from '@/modules/core/domain/entities/church';
+import type { RedemptionBundle } from '@/modules/core/domain/entities/redemption-bundle';
+import { CrossChurchVolunteerConflictError } from '@/modules/core/domain/errors/cross-church-volunteer-conflict';
+import { VerificationCodeError } from '@/modules/core/domain/errors/verification-code-error';
+import { reviewTokenFor } from '@/modules/core/domain/services/invitations/redemption-review-token';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 const CHURCH_ID = ChurchId.from('11111111-1111-4111-8111-111111111111');
 const MINISTRY_INVITATION_ID = MinistryInvitationId.from(

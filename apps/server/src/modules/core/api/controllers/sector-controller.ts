@@ -6,13 +6,7 @@ import type { ISectorManager } from '../../domain/contracts/application/sector-m
 import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import { resolveManagedMinistry } from '../auth/authority-access';
-import type { FastifyController } from '../contracts/fastify-controller';
-import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
 import { archiveBlockedResponseSchema } from '../dtos/archive-blocker.dto';
-import {
-  authErrorResponses,
-  errorResponseSchema,
-} from '../dtos/error-response.dto';
 import { ministryParamsSchema } from '../dtos/id.dto';
 import {
   sectorListResponseSchema,
@@ -22,6 +16,12 @@ import {
   sectorResponseSchema,
 } from '../dtos/sector.dto';
 import type { SectorControllerDependencies } from './sector-controller.types';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import {
+  authErrorResponses,
+  errorResponseSchema,
+} from '@/shared/api/dtos/error-response.dto';
 
 /** A Ministry's Sector registry, for ChurchAdmins and the Ministry's own leaders. */
 export class SectorController implements FastifyController {

@@ -1,9 +1,9 @@
+import { IntervalPoller } from './interval-poller';
 import type {
   ElapsedCyclePollerOptions,
   IElapsedCyclePoller,
-} from '../domain/contracts/application/elapsed-cycle-poller';
-import type { IElapsedCycleResolver } from '../domain/contracts/application/elapsed-cycle-resolver';
-import { IntervalPoller } from './interval-poller';
+} from '@/modules/core/domain/contracts/application/elapsed-cycle-poller';
+import type { IElapsedCycleResolver } from '@/modules/core/domain/contracts/application/elapsed-cycle-resolver';
 
 /**
  * Keeps each Cycle's stored state in step with its dates for every reader

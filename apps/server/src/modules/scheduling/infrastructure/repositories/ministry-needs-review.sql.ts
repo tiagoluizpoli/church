@@ -1,12 +1,12 @@
 import { ministry, templateTimeBlock, usualSetup } from '@church/db';
 import { and, eq, exists, type SQL, sql } from 'drizzle-orm';
+import type { SchedulingMinistryReviewInput } from './ministry-needs-review.sql.types';
 import type {
   MinistryNeedsReviewInput,
   MinistryReviewAnswer,
   MinistryRowCondition,
-} from '../../domain/contracts/infrastructure/ministry-review-answer';
-import type { AnyDrizzleDb } from './drizzle-db.types';
-import type { SchedulingMinistryReviewInput } from './ministry-needs-review.sql.types';
+} from '@/modules/core/domain/contracts/infrastructure/ministry-review-answer';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 const MINUTES_PER_HOUR = 60;
 const MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR;

@@ -12,7 +12,7 @@ import type {
 import type { AuthorityActorRepository } from '../domain/contracts/infrastructure/authority-actor.repository';
 import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
 import type { ChurchMembershipRepository } from '../domain/contracts/infrastructure/church-membership.repository';
-import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export class DbActiveChurchResolver implements IActiveChurchResolver {
   private readonly actorRepository: AuthorityActorRepository;

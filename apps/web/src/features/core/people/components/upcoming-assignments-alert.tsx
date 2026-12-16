@@ -1,7 +1,7 @@
 import { m } from '@church/i18n/messages';
 import './upcoming-assignments-alert.css';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import type { UpcomingAssignmentsAlertProps } from '@/features/people/components/upcoming-assignments-alert.types';
+import type { UpcomingAssignmentsAlertProps } from '@/features/core/people/components/upcoming-assignments-alert.types';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatInstantRangeOf } from '@/shared/utils/church-time';
 

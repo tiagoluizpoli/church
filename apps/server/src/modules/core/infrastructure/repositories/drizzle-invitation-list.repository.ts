@@ -46,7 +46,6 @@ import {
   encodeInvitationListCursor,
 } from '../../domain/invitation-list-cursor';
 import { projectInvitationEmailDelivery } from '../../domain/services/invitations/invitation-email-delivery';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import type {
   ChurchStatus,
   ClosuresInput,
@@ -63,6 +62,7 @@ import type {
   StateConditionsInput,
 } from './drizzle-invitation-list.repository.types';
 import { containsPattern, getClient } from './helpers';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 const NO_OFFERS: InvitationListCounts = { pending: 0, expired: 0, closed: 0 };
 

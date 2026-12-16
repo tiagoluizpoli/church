@@ -1,21 +1,21 @@
-import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
-import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IEventGroupManager } from '../../domain/contracts/application/event-group-manager';
-import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
-import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
-import { assertMinistryManagement } from '../auth/authority-access';
-import type { FastifyController } from '../contracts/fastify-controller';
-import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
-import {
-  authErrorResponses,
-  errorResponseSchema,
-} from '../dtos/error-response.dto';
 import {
   eventGroupsBodySchema,
   eventGroupsResponseSchema,
 } from '../dtos/event-group.dto';
-import { ministryParamsSchema } from '../dtos/id.dto';
 import type { EventGroupControllerDependencies } from './event-group-controller.types';
+import { registerActiveChurchPreValidation } from '@/modules/core/api/auth/active-church-pre-validation';
+import { assertMinistryManagement } from '@/modules/core/api/auth/authority-access';
+import { ministryParamsSchema } from '@/modules/core/api/dtos/id.dto';
+import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
+import type { IAuthorityGuard } from '@/modules/core/domain/contracts/application/authority-guard';
+import type { SessionGateway } from '@/modules/core/domain/contracts/infrastructure/session-gateway';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import {
+  authErrorResponses,
+  errorResponseSchema,
+} from '@/shared/api/dtos/error-response.dto';
 
 /**
  * A Ministry's Event groups for its export (#1247), read and saved whole, for

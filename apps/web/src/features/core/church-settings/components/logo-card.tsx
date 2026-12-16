@@ -9,8 +9,8 @@ import {
   useRemoveChurchLogo,
   useRestoreChurchLogo,
   useUploadChurchLogo,
-} from '@/features/church-settings/church-settings-queries';
-import { LogoCropDialog } from '@/features/church-settings/components/logo-crop-dialog';
+} from '@/features/core/church-settings/church-settings-queries';
+import { LogoCropDialog } from '@/features/core/church-settings/components/logo-crop-dialog';
 
 const ACCEPTED_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 const MAX_BYTES = 5 * 1024 * 1024;

@@ -1,10 +1,6 @@
 import { assignmentProposalApplication } from '@church/db';
 import { fromDate } from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
-import type { ChurchId } from '../../domain/branded-ids/church-id';
-import type { CycleId } from '../../domain/branded-ids/cycle-id';
-import type { MinistryId } from '../../domain/branded-ids/ministry-id';
-import type { UserId } from '../../domain/branded-ids/user-id';
 import type {
   AssignmentProposalApplication,
   AssignmentProposalApplicationRepository,
@@ -16,8 +12,15 @@ import type {
   ApplicationRow,
   DrizzleAssignmentProposalApplicationRepositoryInput,
 } from './drizzle-assignment-proposal-application.repository.types';
-import type { AnyDrizzleDb } from './drizzle-db.types';
-import { getClient, withChurchIsolation } from './helpers';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import {
+  getClient,
+  withChurchIsolation,
+} from '@/modules/core/infrastructure/repositories/helpers';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 function toApplication(row: ApplicationRow): AssignmentProposalApplication {
   return {

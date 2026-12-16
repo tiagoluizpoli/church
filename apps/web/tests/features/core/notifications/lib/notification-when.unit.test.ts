@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   notificationDayHeading,
   notificationWhen,
-} from '@/features/notifications/lib/notification-when';
+} from '@/features/core/notifications/lib/notification-when';
 
 const timeZone = 'America/Sao_Paulo';
 

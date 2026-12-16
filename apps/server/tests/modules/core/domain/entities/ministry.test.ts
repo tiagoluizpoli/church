@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Ministry } from '@/domain/entities/ministry';
+import { Ministry } from '@/modules/core/domain/entities/ministry';
 
 describe('Ministry Entity', () => {
   it('constructs with minimum props', () => {

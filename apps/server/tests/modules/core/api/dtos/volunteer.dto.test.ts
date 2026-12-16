@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { isInstant, parseCalendarDay, parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import { memberNotificationSchemas } from '@/api/dtos/member-notification.dto';
-import { volunteerDashboardSchemas } from '@/api/dtos/volunteer.dto';
-import { Notification } from '@/domain/entities/notification';
 import { inboxKinds } from '@/main/di/notification-kinds';
+import { memberNotificationSchemas } from '@/modules/core/api/dtos/member-notification.dto';
+import { volunteerDashboardSchemas } from '@/modules/core/api/dtos/volunteer.dto';
+import { Notification } from '@/modules/core/domain/entities/notification';
 
 const { volunteerMapper } = volunteerDashboardSchemas({
   memberNotifications: memberNotificationSchemas({ inboxKinds }),

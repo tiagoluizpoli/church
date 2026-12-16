@@ -41,14 +41,7 @@ import {
 } from 'drizzle-orm';
 import { alias, type PgSelect } from 'drizzle-orm/pg-core';
 import type { AvailabilityCheckId } from '../../domain/branded-ids/availability-check-id';
-import type { CycleId } from '../../domain/branded-ids/cycle-id';
-import type { EventId } from '../../domain/branded-ids/event-id';
-import type { EventTimeBlockId } from '../../domain/branded-ids/event-time-block-id';
-import type { MinistryId } from '../../domain/branded-ids/ministry-id';
-import type { RoleId } from '../../domain/branded-ids/role-id';
 import type { ShiftId } from '../../domain/branded-ids/shift-id';
-import type { UserId } from '../../domain/branded-ids/user-id';
-import type { VolunteerId } from '../../domain/branded-ids/volunteer-id';
 import type {
   ActiveMinistryMembership,
   AskRecordRow,
@@ -93,10 +86,20 @@ import type {
   SelectActiveMembershipsInput,
   ShareLockMembershipsInput,
 } from './drizzle-availability-check.repository.types';
-import type { AnyDrizzleDb } from './drizzle-db.types';
-import { getClient, withChurchIsolation } from './helpers';
-import { liveEventTimeBlock } from './live-event-time-block';
 import { shiftHasOpenSpot } from './shift-open-spot';
+import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import type { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import type { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import {
+  getClient,
+  withChurchIsolation,
+} from '@/modules/core/infrastructure/repositories/helpers';
+import { liveEventTimeBlock } from '@/modules/core/infrastructure/repositories/live-event-time-block';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 /** A check that can still be answered: not withdrawn, on an active Ministry Membership (joined by the caller). */
 export const actionable = () =>

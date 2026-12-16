@@ -10,8 +10,6 @@ import {
 } from '../../domain/errors/church-logo';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import { createChurchAdminHook } from '../auth/authority-access';
-import type { FastifyController } from '../contracts/fastify-controller';
-import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
 import {
   type ChurchSettingsValidationIssue,
   churchAddressUsageBodySchema,
@@ -27,11 +25,13 @@ import {
   updateChurchSettingsBodySchema,
   uploadChurchLogoBodySchema,
 } from '../dtos/church-settings.dto';
+import type { ChurchSettingsControllerDependencies } from './church-settings-controller.types';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import {
   authErrorResponses,
   errorResponseSchema,
-} from '../dtos/error-response.dto';
-import type { ChurchSettingsControllerDependencies } from './church-settings-controller.types';
+} from '@/shared/api/dtos/error-response.dto';
 
 /** The Active Church's Church Settings, ChurchAdmin only. */
 export class ChurchSettingsController implements FastifyController {

@@ -1,7 +1,7 @@
 import { createAuth } from '@church/auth';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { testDb, truncateAll } from './repositories/setup';
-import { BetterAuthRedemptionIdentityGateway } from '@/infrastructure/services/better-auth-redemption-identity-gateway';
+import { BetterAuthRedemptionIdentityGateway } from '@/modules/core/infrastructure/services/better-auth-redemption-identity-gateway';
 
 // Better Auth reads NODE_ENV once at import and turns its HTTP limiter on in
 // production (3 sign-ins per 10 s per client IP), so it is set before imports.

@@ -1,5 +1,6 @@
 import { fromDate, type Instant } from '@lunalabs/time';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { emailTemplates } from '@/main/di/email-templates';
 import type {
   ChainedInvitationEmail,
   ChurchBootstrapInvitationEmail,
@@ -7,10 +8,9 @@ import type {
   TransferLeaderlessMinistryEmail,
   TransferMinistryDigestEmail,
   VerificationCodeEmail,
-} from '@/domain/contracts/infrastructure/email-sender';
-import { PreparingEmailSender } from '@/infrastructure/services/preparing-email-sender';
-import { TemplateEmailPreparer } from '@/infrastructure/services/template-email-preparer';
-import { emailTemplates } from '@/main/di/email-templates';
+} from '@/modules/core/domain/contracts/infrastructure/email-sender';
+import { PreparingEmailSender } from '@/modules/core/infrastructure/services/preparing-email-sender';
+import { TemplateEmailPreparer } from '@/modules/core/infrastructure/services/template-email-preparer';
 
 const sendMock = vi.fn();
 

@@ -1,19 +1,19 @@
-import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
-import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IUsualSetupManager } from '../../domain/contracts/application/usual-setup-manager';
-import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
-import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
-import { createChurchAdminHook } from '../auth/authority-access';
-import type { FastifyController } from '../contracts/fastify-controller';
-import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
-import { authErrorResponses } from '../dtos/error-response.dto';
-import { ministryParamsSchema } from '../dtos/id.dto';
 import {
   ministryDirectionResponseSchema,
   setDefaultDirectionBodySchema,
   toMinistryDirectionResponse,
 } from '../dtos/usual-setup.dto';
 import type { MinistryAdminControllerDependencies } from './ministry-admin-controller.types';
+import { registerActiveChurchPreValidation } from '@/modules/core/api/auth/active-church-pre-validation';
+import { createChurchAdminHook } from '@/modules/core/api/auth/authority-access';
+import { ministryParamsSchema } from '@/modules/core/api/dtos/id.dto';
+import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
+import type { IAuthorityGuard } from '@/modules/core/domain/contracts/application/authority-guard';
+import type { SessionGateway } from '@/modules/core/domain/contracts/infrastructure/session-gateway';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { authErrorResponses } from '@/shared/api/dtos/error-response.dto';
 
 /** Church-admin routes for a Ministry's Scheduling settings kept under `/admin`. */
 export class MinistryAdminController implements FastifyController {

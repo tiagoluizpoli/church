@@ -20,10 +20,6 @@ import type { ObjectStorage } from '@lunalabs/file-storage';
 import { and, eq, inArray } from 'drizzle-orm';
 import sharp from 'sharp';
 import { z } from 'zod';
-import { storeChurchLogo } from '../../src/application/church-logo-pipeline';
-import { CHURCH_ACCESS_LEVEL_OPTIONS } from '../../src/domain/authority/types';
-import { ChurchId } from '../../src/domain/branded-ids/church-id';
-import type { ChurchContact } from '../../src/domain/church-contact';
 import { ensurePlatformOperator } from '../../src/scripts/ensure-platform-operator';
 import { provisionChurch } from '../../src/scripts/provision-church';
 import { SEED_PLATFORM_OPERATOR_ID } from '../blueprints/credentials';
@@ -33,6 +29,10 @@ import type {
 } from '../blueprints/directory/types';
 import type { SeedWriter } from '../recipe';
 import { deriveSeedId } from './derived-id';
+import { storeChurchLogo } from '@/modules/core/application/church-logo-pipeline';
+import { CHURCH_ACCESS_LEVEL_OPTIONS } from '@/modules/core/domain/authority/types';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { ChurchContact } from '@/modules/core/domain/church-contact';
 
 const ChurchAccessLevelSchema = z.enum(CHURCH_ACCESS_LEVEL_OPTIONS);
 

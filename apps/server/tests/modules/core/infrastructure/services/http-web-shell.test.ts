@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   HttpWebShell,
   INDEX_CACHE_TTL_MS,
-} from '@/infrastructure/services/http-web-shell';
+} from '@/modules/core/infrastructure/services/http-web-shell';
 
 const SHORT_TIMEOUT_MS = 50;
 

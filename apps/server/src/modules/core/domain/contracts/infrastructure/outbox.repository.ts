@@ -9,8 +9,8 @@ import type {
   NotificationRequest,
 } from '../../notification-kinds';
 import type { PreparedEmail } from './email-sender';
-import type { TransactionContext } from './transaction-context';
-import type { ChurchRecipient } from '@/domain/contracts/application/church-notifications';
+import type { ChurchRecipient } from '@/modules/core/domain/contracts/application/church-notifications';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 export type {
   ChannelOutcomes,

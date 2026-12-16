@@ -1,11 +1,11 @@
 import { Entity, type LooseProps } from '@lunalabs/building-blocks';
 import { compareInstants, type Instant } from '@lunalabs/time';
 import type { AvailabilityCheckId } from '../branded-ids/availability-check-id';
-import type { ChurchId } from '../branded-ids/church-id';
 import type { ShiftId } from '../branded-ids/shift-id';
 import type { UnavailableShiftId } from '../branded-ids/unavailable-shift-id';
-import type { VolunteerId } from '../branded-ids/volunteer-id';
-import { InvalidTimeRangeError } from '../errors/invalid-time-range';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import { InvalidTimeRangeError } from '@/modules/core/domain/errors/invalid-time-range';
 
 /**
  * Unavailable shift: its existence means the volunteer is unavailable for

@@ -17,8 +17,8 @@ import {
   it,
   vi,
 } from 'vitest';
-import type { CycleCalendarTableRow } from '@/features/scheduling/components/planning-admin/planning-admin.types';
-import { PlanningEventCard } from '@/features/scheduling/components/planning-admin/planning-event-card';
+import type { CycleCalendarTableRow } from '@/features/core/calendar/components/planning-admin/planning-admin.types';
+import { PlanningEventCard } from '@/features/core/calendar/components/planning-admin/planning-event-card';
 import { TimezoneProvider } from '@/shared/components/timezone-provider';
 import { renderWithProviders } from '@/tests/setup/render';
 import { chooseRowAction } from '@/tests/setup/row-actions-menu';

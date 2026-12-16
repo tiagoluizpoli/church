@@ -1,6 +1,6 @@
 import type { ChurchId } from '../../branded-ids/church-id';
 import type { UserId } from '../../branded-ids/user-id';
-import type { TransactionContext } from './transaction-context';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 /** Never signs in an existing User: sign-up refuses an email that has one. */
 export interface CreateRedemptionAccountInput {

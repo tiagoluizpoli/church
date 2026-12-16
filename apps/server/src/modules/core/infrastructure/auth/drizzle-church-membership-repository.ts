@@ -10,9 +10,9 @@ import type {
   ListChurchMembershipsByUserIdInput,
   TouchChurchMembershipOpenedInput,
 } from '../../domain/contracts/infrastructure/church-membership.repository';
-import type { AnyDrizzleDb } from '../repositories/drizzle-db.types';
 import { getClient } from '../repositories/helpers';
 import type { DrizzleChurchMembershipRepositoryInput } from './drizzle-church-membership-repository.types';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 /**
  * Reads Better Auth's `member` table directly — the same source

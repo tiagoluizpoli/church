@@ -11,8 +11,8 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   type CycleFilters,
   CycleListCard,
-} from '@/features/scheduling/components/planning-admin/cycle-list-card';
-import { PlanningAdminProvider } from '@/features/scheduling/components/planning-admin/planning-admin-context';
+} from '@/features/core/calendar/components/planning-admin/cycle-list-card';
+import { PlanningAdminProvider } from '@/features/core/calendar/components/planning-admin/planning-admin-context';
 import { routeTree } from '@/routeTree.gen';
 import { renderWithProviders } from '@/tests/setup/render';
 

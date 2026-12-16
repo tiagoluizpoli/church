@@ -11,7 +11,6 @@ import type {
 } from '../../domain/contracts/infrastructure/event-time-block.repository';
 import type { EventTimeBlock } from '../../domain/entities/event-time-block';
 import { mapEventTimeBlock } from '../mappers/event-time-block.mapper';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import type { DrizzleEventTimeBlockRepositoryInput } from './drizzle-event-time-block.repository.types';
 import {
   assertPlaceAddresses,
@@ -19,6 +18,7 @@ import {
   isValidUuid,
   withChurchIsolation,
 } from './helpers';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 export class DrizzleEventTimeBlockRepository
   implements EventTimeBlockRepository

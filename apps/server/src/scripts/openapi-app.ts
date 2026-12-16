@@ -1,8 +1,8 @@
 import { appConfig, withAllParkedOn } from '@church/app-config';
-import type { FastifyTypedInstance } from '../api/contracts/fastify-typed-instance.types';
 import { createCompositionRoot } from '../main/di/composition-root';
 import { registerControllers } from '../main/fastify/register-controllers';
 import { createFastify } from '../main/fastify/setup';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 
 /**
  * The app whose `swagger()` is the OpenAPI document: what `export:openapi`

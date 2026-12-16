@@ -23,7 +23,7 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { CYCLE_BUILDER_QUERY_KEY } from '@/features/scheduling/hooks/use-cycle-builder';
-import { startsIn } from '@/features/volunteers/lib/assignment-day-label';
+import { startsIn } from '@/features/scheduling/volunteers/lib/assignment-day-label';
 import { useMediaQuery, XL_MEDIA_QUERY } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
 import { showUndoToast } from '@/shared/components/undo-toast';

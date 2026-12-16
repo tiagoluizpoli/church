@@ -1,13 +1,13 @@
 import { DomainError } from '@lunalabs/building-blocks';
 import { describe, expect, it, vi } from 'vitest';
-import { DbMinistryMembershipManager } from '@/application/db-ministry-membership-manager';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { MinistryId } from '@/domain/branded-ids/ministry-id';
-import { RoleId } from '@/domain/branded-ids/role-id';
-import { UndoKey } from '@/domain/branded-ids/undo-key';
-import { UserId } from '@/domain/branded-ids/user-id';
-import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
-import type { IMinistryMembershipChange } from '@/domain/contracts/application/ministry-membership-change';
+import { DbMinistryMembershipManager } from '@/modules/core/application/db-ministry-membership-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import { UndoKey } from '@/modules/core/domain/branded-ids/undo-key';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { IMinistryMembershipChange } from '@/modules/core/domain/contracts/application/ministry-membership-change';
 
 const CHURCH_ID = ChurchId.from('00000000-0000-4000-8000-000000000001');
 const MINISTRY_ID = MinistryId.from('00000000-0000-4000-8000-000000000002');

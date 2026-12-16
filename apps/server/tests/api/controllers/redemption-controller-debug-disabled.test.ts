@@ -1,7 +1,7 @@
 import { appConfig } from '@church/app-config';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import { createFastify } from '@/main/fastify/setup';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { RedemptionControllers } from '@/tests/test-support/redemption-controllers';
@@ -11,7 +11,7 @@ vi.mock('@/main/di/server-auth', () => ({
   auth: { api: { getSession: vi.fn() } },
 }));
 // As in production: the debug routes are never registered.
-vi.mock('@/api/utils/debug-endpoints', () => ({
+vi.mock('@/shared/api/utils/debug-endpoints', () => ({
   debugEndpointsEnabled: () => false,
 }));
 

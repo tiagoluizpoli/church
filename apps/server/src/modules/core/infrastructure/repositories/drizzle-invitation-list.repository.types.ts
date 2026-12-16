@@ -8,7 +8,7 @@ import type {
   InvitationListStatus,
 } from '../../domain/entities/invitation-list-item';
 import type { InvitationListCursorPosition } from '../../domain/invitation-list-cursor';
-import type { AnyDrizzleDb } from './drizzle-db.types';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 export interface DrizzleInvitationListRepositoryInput {
   db: AnyDrizzleDb;

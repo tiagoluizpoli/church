@@ -1,10 +1,10 @@
-import type { ChurchId } from '../../branded-ids/church-id';
-import type { MinistryId } from '../../branded-ids/ministry-id';
 import type {
   UsualSetup,
   UsualSetupEntryInput,
 } from '../../entities/usual-setup';
-import type { TransactionContext } from './transaction-context';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 export interface ListUsualSetupByMinistryInput {
   churchId: ChurchId;

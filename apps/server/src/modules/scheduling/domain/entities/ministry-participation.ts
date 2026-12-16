@@ -1,11 +1,11 @@
 import { Entity, type LooseProps } from '@lunalabs/building-blocks';
 import { type Instant, now, toDate } from '@lunalabs/time';
-import type { ChurchId } from '../branded-ids/church-id';
-import type { EventId } from '../branded-ids/event-id';
-import type { MinistryId } from '../branded-ids/ministry-id';
 import type { MinistryParticipationId } from '../branded-ids/ministry-participation-id';
 import { BelowFullPublishError } from '../errors/below-full-publish';
-import { IllegalStateTransitionError } from '../errors/illegal-state-transition';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { IllegalStateTransitionError } from '@/modules/core/domain/errors/illegal-state-transition';
 
 export const PARTICIPATION_STATE_OPTIONS = [
   'preparing',

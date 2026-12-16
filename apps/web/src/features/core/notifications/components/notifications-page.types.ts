@@ -1,6 +1,6 @@
 import type { CalendarDay } from '@lunalabs/time';
 import type { ReactNode } from 'react';
-import type { NotificationInboxItem } from '@/features/notifications/hooks/use-notification-inbox.types';
+import type { NotificationInboxItem } from '@/features/core/notifications/hooks/use-notification-inbox.types';
 
 /** One line of the page's table: a day heading, a Notification, or its expanded detail. */
 export type NotificationTableRow =

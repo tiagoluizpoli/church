@@ -1,11 +1,11 @@
 import { m } from '@church/i18n/messages';
 import { toast } from 'sonner';
-import { notificationKindOf } from '@/features/notifications/lib/notification-kind';
-import type { NotificationOfInput } from '@/features/notifications/lib/notification-kind.types';
+import { notificationKindOf } from '@/features/core/notifications/lib/notification-kind';
+import type { NotificationOfInput } from '@/features/core/notifications/lib/notification-kind.types';
 import type {
   NotificationDestination,
   OpenNotificationInput,
-} from '@/features/notifications/lib/notification-navigation.types';
+} from '@/features/core/notifications/lib/notification-navigation.types';
 import type { NotificationLink } from '@/shared/components/notification-catalog.types';
 
 /**

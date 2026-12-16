@@ -2,36 +2,36 @@ import type { AppConfig } from '@church/app-config';
 import type { CalendarDay, Instant } from '@lunalabs/time';
 import type { AssignmentId } from '../../branded-ids/assignment-id';
 import type { AvailabilityCheckId } from '../../branded-ids/availability-check-id';
-import type { ChurchId } from '../../branded-ids/church-id';
-import type { CycleId } from '../../branded-ids/cycle-id';
-import type { EventTimeBlockId } from '../../branded-ids/event-time-block-id';
-import type { MinistryId } from '../../branded-ids/ministry-id';
 import type { ShiftId } from '../../branded-ids/shift-id';
-import type { UserId } from '../../branded-ids/user-id';
-import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import type { Assignment } from '../../entities/assignment';
 import type { AvailabilityCheckState } from '../../entities/availability-check';
-import type { EventWithEventTimeBlocks } from '../../entities/event';
 import type { ShiftRequirement } from '../../entities/shift-requirement';
 import type { CheckDayState } from '../../services/scheduling/availability-check-days.types';
-import type { IAuthorityManager } from './authority-manager';
-import type { AssignmentRepository } from '@/domain/contracts/infrastructure/assignment.repository';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import type { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { IAuthorityManager } from '@/modules/core/domain/contracts/application/authority-manager';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
+import type { EventRepository } from '@/modules/core/domain/contracts/infrastructure/event.repository';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { RoleRepository } from '@/modules/core/domain/contracts/infrastructure/role.repository';
+import type { VolunteerRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer.repository';
+import type { EventWithEventTimeBlocks } from '@/modules/core/domain/entities/event';
+import type { AssignmentRepository } from '@/modules/scheduling/domain/contracts/infrastructure/assignment.repository';
 import type {
   AvailabilityCheckRepository,
   CheckContext,
-} from '@/domain/contracts/infrastructure/availability-check.repository';
-import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
-import type { CycleRepository } from '@/domain/contracts/infrastructure/cycle.repository';
-import type { EventRepository } from '@/domain/contracts/infrastructure/event.repository';
-import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
-import type { MinistryParticipationRepository } from '@/domain/contracts/infrastructure/ministry-participation.repository';
-import type { RoleRepository } from '@/domain/contracts/infrastructure/role.repository';
-import type { ShiftRepository } from '@/domain/contracts/infrastructure/shift.repository';
-import type { SwapRequestRepository } from '@/domain/contracts/infrastructure/swap-request.repository';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
-import type { UnavailableShiftRepository } from '@/domain/contracts/infrastructure/unavailable-shift.repository';
-import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
-import type { VolunteerRepository } from '@/domain/contracts/infrastructure/volunteer.repository';
+} from '@/modules/scheduling/domain/contracts/infrastructure/availability-check.repository';
+import type { MinistryParticipationRepository } from '@/modules/scheduling/domain/contracts/infrastructure/ministry-participation.repository';
+import type { ShiftRepository } from '@/modules/scheduling/domain/contracts/infrastructure/shift.repository';
+import type { SwapRequestRepository } from '@/modules/scheduling/domain/contracts/infrastructure/swap-request.repository';
+import type { UnavailableShiftRepository } from '@/modules/scheduling/domain/contracts/infrastructure/unavailable-shift.repository';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export interface VolunteerScheduleAssignment {
   assignmentId: string;

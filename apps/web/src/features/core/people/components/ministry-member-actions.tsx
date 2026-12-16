@@ -13,11 +13,11 @@ import {
 } from '@/components/row-actions';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
-import { ChangeMinistryAccessDialog } from '@/features/people/components/change-ministry-access-dialog';
-import { EditRolesDialog } from '@/features/people/components/edit-roles-dialog';
-import type { MinistryCardAction } from '@/features/people/components/ministry-card.types';
-import { RemoveFromMinistryDialog } from '@/features/people/components/remove-from-ministry-dialog';
-import { usePerson } from '@/features/people/people-queries';
+import { ChangeMinistryAccessDialog } from '@/features/core/people/components/change-ministry-access-dialog';
+import { EditRolesDialog } from '@/features/core/people/components/edit-roles-dialog';
+import type { MinistryCardAction } from '@/features/core/people/components/ministry-card.types';
+import { RemoveFromMinistryDialog } from '@/features/core/people/components/remove-from-ministry-dialog';
+import { usePerson } from '@/features/core/people/people-queries';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { ministryMembersQueryKey } from '@/shared/queries/ministry-members-queries';
 

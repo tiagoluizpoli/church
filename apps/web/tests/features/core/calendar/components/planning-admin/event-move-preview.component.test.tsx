@@ -5,7 +5,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { EventMovePreview } from '@/features/scheduling/components/planning-admin/event-move-preview';
+import { EventMovePreview } from '@/features/core/calendar/components/planning-admin/event-move-preview';
 import { TimezoneProvider } from '@/shared/components/timezone-provider';
 import { renderWithProviders } from '@/tests/setup/render';
 

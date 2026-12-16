@@ -1,10 +1,10 @@
 import { fromDate } from '@lunalabs/time';
 import type { AvailabilityCheckId } from '../../domain/branded-ids/availability-check-id';
-import type { ChurchId } from '../../domain/branded-ids/church-id';
-import type { CycleId } from '../../domain/branded-ids/cycle-id';
 import type { AvailabilityCheckProps } from '../../domain/entities/availability-check';
 import { AvailabilityCheck } from '../../domain/entities/availability-check';
 import type { AvailabilityCheckRow } from './availability-check.mapper.types';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
 
 export function mapAvailabilityCheck(
   row: AvailabilityCheckRow,

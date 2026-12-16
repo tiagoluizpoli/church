@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { CircleCheck } from 'lucide-react';
-import type { AllReadLineProps } from '@/features/notifications/components/all-read-line.types';
+import type { AllReadLineProps } from '@/features/core/notifications/components/all-read-line.types';
 
 /** "Tudo lido · Ver todas" in the bell, "Nada novo · Ver notificações" on Home. */
 export function AllReadLine({ text, linkText, onLeave }: AllReadLineProps) {

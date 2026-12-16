@@ -21,11 +21,10 @@ import { and, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { snapshotAllRows } from './journey-graph-snapshot';
 import { qualifiedRoleIds } from './qualified-role-ids';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { MinistryInvitationId } from '@/domain/branded-ids/ministry-invitation-id';
-import { UserId } from '@/domain/branded-ids/user-id';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
-import { DrizzleVolunteerTransferRepository } from '@/infrastructure/repositories/drizzle-volunteer-transfer.repository';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryInvitationId } from '@/modules/core/domain/branded-ids/ministry-invitation-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { DrizzleVolunteerTransferRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer-transfer.repository';
 import { runE2eJourneyRecipe } from '@/seeds/e2e/journey-recipe';
 import {
   type ActiveChurchSwitchingJourney,
@@ -36,6 +35,7 @@ import {
   createVolunteerTransferRecipe,
   type VolunteerTransferJourney,
 } from '@/seeds/e2e/recipes/volunteer-transfer';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
 import { endTransferredThrough } from '@/tests/test-support/membership-changes';
 

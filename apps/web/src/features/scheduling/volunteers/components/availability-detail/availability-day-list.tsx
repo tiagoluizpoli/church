@@ -3,7 +3,7 @@ import { ChevronRight, Lock } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { AvailabilityDay } from './availability-day';
 import { SECONDARY_TONE } from './style';
-import type { AvailabilityAnswer } from '@/features/volunteers/hooks/use-availability-answer';
+import type { AvailabilityAnswer } from '@/features/scheduling/volunteers/hooks/use-availability-answer';
 import type { GetAvailabilityCheck200DaysItem } from '@/infrastructure/api/churchAPI.schemas';
 import { cn } from '@/lib/utils';
 

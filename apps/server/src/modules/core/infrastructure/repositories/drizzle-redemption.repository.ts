@@ -28,7 +28,6 @@ import type {
 import type { VolunteerRepository } from '../../domain/contracts/infrastructure/volunteer.repository';
 import { CrossChurchVolunteerConflictError } from '../../domain/errors/cross-church-volunteer-conflict';
 import { PendingMinistryInvitationNotFoundError } from '../../domain/errors/pending-ministry-invitation-not-found';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import type {
   AssertInvitationGrantScopeInput,
   DrizzleRedemptionRepositoryInput,
@@ -44,6 +43,7 @@ import {
   grantMinistryMembershipRoles,
   insertMinistryMembership,
 } from './ministry-grant';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 /**
  * Checkpoint-three persistence only. The application manager owns the

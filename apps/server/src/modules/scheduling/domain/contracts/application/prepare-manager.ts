@@ -1,15 +1,6 @@
 import type { CalendarDay, TimeOfDay } from '@lunalabs/time';
-import type { ChurchId } from '../../branded-ids/church-id';
-import type { CycleId } from '../../branded-ids/cycle-id';
-import type { EventTimeBlockId } from '../../branded-ids/event-time-block-id';
-import type { MinistryId } from '../../branded-ids/ministry-id';
 import type { MinistryParticipationId } from '../../branded-ids/ministry-participation-id';
-import type { RoleId } from '../../branded-ids/role-id';
-import type { SectorId } from '../../branded-ids/sector-id';
 import type { Assignment } from '../../entities/assignment';
-import type { Cycle } from '../../entities/cycle';
-import type { Event, EventWithEventTimeBlocks } from '../../entities/event';
-import type { EventTimeBlock } from '../../entities/event-time-block';
 import type { MinistryParticipation } from '../../entities/ministry-participation';
 import type { Shift } from '../../entities/shift';
 import type { ShiftRequirement } from '../../entities/shift-requirement';
@@ -24,18 +15,30 @@ import type {
   StaffedEventTimeBlock,
 } from './participation-reader';
 import type { IUsualSetupStaffingSeeder } from './usual-setup-staffing-seeder';
-import type { ActuallyServesRepository } from '@/domain/contracts/infrastructure/actually-serves.repository';
-import type { AssignmentRepository } from '@/domain/contracts/infrastructure/assignment.repository';
-import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
-import type { CycleRepository } from '@/domain/contracts/infrastructure/cycle.repository';
-import type { EventTimeBlockRepository } from '@/domain/contracts/infrastructure/event-time-block.repository';
-import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
-import type { MinistryParticipationRepository } from '@/domain/contracts/infrastructure/ministry-participation.repository';
-import type { PlanningEventRepository } from '@/domain/contracts/infrastructure/planning-event.repository';
-import type { ShiftRepository } from '@/domain/contracts/infrastructure/shift.repository';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
-import type { UnavailableShiftRepository } from '@/domain/contracts/infrastructure/unavailable-shift.repository';
-import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import type { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import type { SectorId } from '@/modules/core/domain/branded-ids/sector-id';
+import type { ActuallyServesRepository } from '@/modules/core/domain/contracts/infrastructure/actually-serves.repository';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
+import type { EventTimeBlockRepository } from '@/modules/core/domain/contracts/infrastructure/event-time-block.repository';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { PlanningEventRepository } from '@/modules/core/domain/contracts/infrastructure/planning-event.repository';
+import type { Cycle } from '@/modules/core/domain/entities/cycle';
+import type {
+  Event,
+  EventWithEventTimeBlocks,
+} from '@/modules/core/domain/entities/event';
+import type { EventTimeBlock } from '@/modules/core/domain/entities/event-time-block';
+import type { AssignmentRepository } from '@/modules/scheduling/domain/contracts/infrastructure/assignment.repository';
+import type { MinistryParticipationRepository } from '@/modules/scheduling/domain/contracts/infrastructure/ministry-participation.repository';
+import type { ShiftRepository } from '@/modules/scheduling/domain/contracts/infrastructure/shift.repository';
+import type { UnavailableShiftRepository } from '@/modules/scheduling/domain/contracts/infrastructure/unavailable-shift.repository';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export const TIME_WINDOW_MODE_OPTIONS = ['starts', 'ends', 'within'] as const;
 

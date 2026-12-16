@@ -1,12 +1,7 @@
 import type { AppConfig } from '@church/app-config';
 import type { AnswerStatus } from '@church/domain-rules/answer-status';
 import type { CalendarDay, Instant } from '@lunalabs/time';
-import type { ChurchId } from '../../branded-ids/church-id';
-import type { CycleId } from '../../branded-ids/cycle-id';
-import type { MinistryId } from '../../branded-ids/ministry-id';
-import type { RoleId } from '../../branded-ids/role-id';
 import type { AvailabilityCheckState } from '../../entities/availability-check';
-import type { Cycle } from '../../entities/cycle';
 import type { FlaggedBlock } from '../../errors/ask-blocked-flagged-shifts';
 import type { SchedulingNotificationRequestSchemas } from '../../scheduling-notification-kinds';
 import type {
@@ -14,20 +9,25 @@ import type {
   LockAskingScheduleInput,
   OpenedCheck,
 } from './availability-opener';
-import type { IChurchNotifications } from './church-notifications';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { Cycle } from '@/modules/core/domain/entities/cycle';
 import type {
   ActiveMinistryMembership,
   AskRecordRow,
   AvailabilityCheckRepository,
   ScheduleScopeInput,
   ServedShiftRow,
-} from '@/domain/contracts/infrastructure/availability-check.repository';
-import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
-import type { CycleRepository } from '@/domain/contracts/infrastructure/cycle.repository';
-import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
-import type { MinistryParticipationRepository } from '@/domain/contracts/infrastructure/ministry-participation.repository';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
-import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
+} from '@/modules/scheduling/domain/contracts/infrastructure/availability-check.repository';
+import type { MinistryParticipationRepository } from '@/modules/scheduling/domain/contracts/infrastructure/ministry-participation.repository';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export interface AskScheduleInput {
   churchId: ChurchId;

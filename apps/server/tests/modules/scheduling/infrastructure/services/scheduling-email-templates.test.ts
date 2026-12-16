@@ -1,13 +1,13 @@
 import { m } from '@church/i18n/messages';
 import type { CalendarDay, Instant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import type { PrepareEmailFromInput } from '@/domain/contracts/infrastructure/email-templates';
+import { emailTemplates } from '@/main/di/email-templates';
+import type { PrepareEmailFromInput } from '@/modules/core/domain/contracts/infrastructure/email-templates';
+import { prepareEmail as prepareFromTemplates } from '@/modules/core/infrastructure/services/email-templates';
 import type {
   AvailabilityEmail,
   SchedulingEmailPayload,
-} from '@/domain/contracts/infrastructure/scheduling-email-sender';
-import { prepareEmail as prepareFromTemplates } from '@/infrastructure/services/email-templates';
-import { emailTemplates } from '@/main/di/email-templates';
+} from '@/modules/scheduling/domain/contracts/infrastructure/scheduling-email-sender';
 
 const prepareEmail = (
   input: Omit<PrepareEmailFromInput<SchedulingEmailPayload>, 'templates'>,

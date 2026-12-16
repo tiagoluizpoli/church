@@ -1,9 +1,9 @@
 import { Entity, type LooseProps } from '@lunalabs/building-blocks';
 import { type Instant, now, toDate } from '@lunalabs/time';
 import type { AvailabilityCheckId } from '../branded-ids/availability-check-id';
-import type { ChurchId } from '../branded-ids/church-id';
-import type { CycleId } from '../branded-ids/cycle-id';
-import { IllegalStateTransitionError } from '../errors/illegal-state-transition';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import { IllegalStateTransitionError } from '@/modules/core/domain/errors/illegal-state-transition';
 
 export const AVAILABILITY_CHECK_STATE_OPTIONS = [
   'pending',

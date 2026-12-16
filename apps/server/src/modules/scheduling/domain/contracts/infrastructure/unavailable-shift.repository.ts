@@ -1,12 +1,12 @@
 import type { AvailabilityCheckId } from '../../branded-ids/availability-check-id';
-import type { ChurchId } from '../../branded-ids/church-id';
-import type { EventId } from '../../branded-ids/event-id';
-import type { EventTimeBlockId } from '../../branded-ids/event-time-block-id';
 import type { MinistryParticipationId } from '../../branded-ids/ministry-participation-id';
 import type { ShiftId } from '../../branded-ids/shift-id';
-import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import type { UnavailableShift } from '../../entities/unavailable-shift';
-import type { TransactionContext } from './transaction-context';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import type { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 export interface ListUnavailableShiftsByCheckInput {
   churchId: ChurchId;

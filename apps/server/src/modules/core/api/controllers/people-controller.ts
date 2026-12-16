@@ -11,13 +11,6 @@ import {
   createChurchAdminHook,
   resolveLeadershipScope,
 } from '../auth/authority-access';
-import type { FastifyController } from '../contracts/fastify-controller';
-import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
-import {
-  authErrorResponses,
-  errorResponseSchema,
-} from '../dtos/error-response.dto';
-import { withPageLimit } from '../dtos/page-limit.dto';
 import {
   changeMinistryAccessBodySchema,
   churchAccessChangeBodySchema,
@@ -35,9 +28,16 @@ import {
   setMinistryRolesBodySchema,
   upcomingAssignmentsResponseSchema,
 } from '../dtos/people-list.dto';
-import { RefusalError } from '../utils/refusal-error';
 import { requestCaller } from '../utils/request-caller';
 import type { PeopleControllerDependencies } from './people-controller.types';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import {
+  authErrorResponses,
+  errorResponseSchema,
+} from '@/shared/api/dtos/error-response.dto';
+import { withPageLimit } from '@/shared/api/dtos/page-limit.dto';
+import { RefusalError } from '@/shared/api/utils/refusal-error';
 
 /** The People directory: the Active Church's members within the caller's authority. */
 export class PeopleController implements FastifyController {

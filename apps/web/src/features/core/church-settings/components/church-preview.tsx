@@ -11,16 +11,16 @@ import type {
   PreviewContactsProps,
   PreviewLinkProps,
   PreviewPublicProps,
-} from '@/features/church-settings/components/church-preview.types';
-import { EmailHeaderPreview } from '@/features/church-settings/components/email-header-preview';
-import { detectedNetwork } from '@/features/church-settings/components/social-section';
+} from '@/features/core/church-settings/components/church-preview.types';
+import { EmailHeaderPreview } from '@/features/core/church-settings/components/email-header-preview';
+import { detectedNetwork } from '@/features/core/church-settings/components/social-section';
 import {
   groupOrder,
   membersOf,
   moveGroup,
   renameGroup,
-} from '@/features/church-settings/contact-groups';
-import { useControlSizes } from '@/features/church-settings/use-control-sizes';
+} from '@/features/core/church-settings/contact-groups';
+import { useControlSizes } from '@/features/core/church-settings/use-control-sizes';
 import { cn } from '@/lib/utils';
 import { formatCnpj } from '@/shared/church-settings/church-settings-format';
 import { AddressActions } from '@/shared/components/address-actions';

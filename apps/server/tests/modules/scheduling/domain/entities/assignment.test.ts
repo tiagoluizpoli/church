@@ -1,6 +1,6 @@
 import { isInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import { Assignment } from '@/domain/entities/assignment';
+import { Assignment } from '@/modules/scheduling/domain/entities/assignment';
 
 describe('Assignment Entity', () => {
   it('constructs with valid props and defaults', () => {

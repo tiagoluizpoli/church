@@ -7,9 +7,9 @@ import {
   usualSetup,
 } from '@church/db';
 import type { TimeOfDay } from '@lunalabs/time';
-import type { Recurrence } from '../../src/domain/recurrence';
 import type { SeedWriter } from '../recipe';
 import { requireInsertedRow } from './require-inserted-row';
+import type { Recurrence } from '@/modules/core/domain/recurrence';
 
 /**
  * Direct-state builders for the standing planning rules a ChurchAdmin and

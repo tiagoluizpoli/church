@@ -7,9 +7,9 @@ import type {
   ArchiveBlockerListProps,
   ArchiveErrorInput,
   BlockerItemProps,
-} from '@/features/ministries/components/archive-blockers.types';
+} from '@/features/core/ministries/components/archive-blockers.types';
 
-export type { ArchiveBlocker } from '@/features/ministries/components/archive-blockers.types';
+export type { ArchiveBlocker } from '@/features/core/ministries/components/archive-blockers.types';
 
 /** The typed locations of a refused archive, or undefined for any other failure. */
 export function archiveBlockersOf({

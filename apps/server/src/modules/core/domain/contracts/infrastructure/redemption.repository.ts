@@ -4,7 +4,7 @@ import type { MinistryId } from '../../branded-ids/ministry-id';
 import type { MinistryInvitationId } from '../../branded-ids/ministry-invitation-id';
 import type { UserId } from '../../branded-ids/user-id';
 import type { VolunteerId } from '../../branded-ids/volunteer-id';
-import type { TransactionContext } from './transaction-context';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 /** Which audit act this checkpoint-three grant represents (spec §7.6). */
 export type MinistryAcceptanceAuditAction =

@@ -1,14 +1,14 @@
 import { fromTimeColumn, parseInstant, parseTimeOfDay } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import type { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
-import type { RoleId } from '@/domain/branded-ids/role-id';
-import type { SectorId } from '@/domain/branded-ids/sector-id';
-import type { TemplateTimeBlockId } from '@/domain/branded-ids/template-time-block-id';
-import { ProfileSeeder } from '@/domain/services/church-identity/profile-seeder';
+import type { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import type { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import type { SectorId } from '@/modules/core/domain/branded-ids/sector-id';
+import type { TemplateTimeBlockId } from '@/modules/core/domain/branded-ids/template-time-block-id';
+import { ProfileSeeder } from '@/modules/scheduling/domain/services/church-identity/profile-seeder';
 import type {
   ProfileSeederEntry,
   SeedParticipationPlanInput,
-} from '@/domain/services/church-identity/profile-seeder.types';
+} from '@/modules/scheduling/domain/services/church-identity/profile-seeder.types';
 
 const timeZone = 'America/Sao_Paulo';
 const blockId = '88888888-8888-4888-8888-888888888888' as TemplateTimeBlockId;

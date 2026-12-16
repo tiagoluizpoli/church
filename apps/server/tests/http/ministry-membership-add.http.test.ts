@@ -25,28 +25,26 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
-import { MinistryMembersController } from '@/api/controllers/ministry-members-controller';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbAvailabilityCheckManager } from '@/application/db-availability-check-manager';
-import { DbMinistryMembersListManager } from '@/application/db-ministry-members-list-manager';
-import { DbMinistryMembershipManager } from '@/application/db-ministry-membership-manager';
-import { UndoWindows } from '@/application/undo-windows';
-import { encodeMinistryPersonCursor } from '@/domain/ministry-person-cursor';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleChurchAccessRepository } from '@/infrastructure/repositories/drizzle-church-access.repository';
-import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleMinistryMembersRepository } from '@/infrastructure/repositories/drizzle-ministry-members.repository';
-import { DrizzleMinistryMembershipRepository } from '@/infrastructure/repositories/drizzle-ministry-membership.repository';
-import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
-import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
-import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { createFastify } from '@/main/fastify/setup';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { MinistryMembersController } from '@/modules/core/api/controllers/ministry-members-controller';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbMinistryMembersListManager } from '@/modules/core/application/db-ministry-members-list-manager';
+import { DbMinistryMembershipManager } from '@/modules/core/application/db-ministry-membership-manager';
+import { UndoWindows } from '@/modules/core/application/undo-windows';
+import { encodeMinistryPersonCursor } from '@/modules/core/domain/ministry-person-cursor';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleMinistryMembersRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-members.repository';
+import { DrizzleMinistryMembershipRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-membership.repository';
+import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
+import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
+import { DbAvailabilityCheckManager } from '@/modules/scheduling/application/db-availability-check-manager';
+import { DrizzleAvailabilityCheckRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-availability-check.repository';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import {
@@ -71,6 +69,8 @@ import {
   buildMinistryMembership,
   buildVolunteer,
 } from '@/seeds/builders/volunteer';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import { createSchedulingManagers } from '@/tests/application/scheduling-schedule.helpers';
 import {
   resetSchedulingPhase3Db,

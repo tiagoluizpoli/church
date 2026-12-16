@@ -1,6 +1,5 @@
 import type { TypstRenderer } from '@lunalabs/document-rendering';
 import { compareCalendarDays } from '@lunalabs/time';
-import { accentTextColor } from '../domain/church-settings';
 import type { IScheduleChangeReader } from '../domain/contracts/application/schedule-change-reader';
 import type {
   CountScheduleExportPagesInput,
@@ -15,19 +14,20 @@ import type {
 } from '../domain/contracts/application/schedule-export-reader';
 import type { EventGroupRepository } from '../domain/contracts/infrastructure/event-group.repository';
 import type { ScheduleExportRepository } from '../domain/contracts/infrastructure/schedule-export.repository';
-import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
-import { InvalidDateRangeError } from '../domain/errors/invalid-date-range';
 import {
   ExportRangeOutsideCycleError,
   ExportScheduleNotFoundError,
 } from '../domain/errors/schedule-export';
-import { duplicateNames } from '@/domain/services/scheduling/schedule-export/duplicate-names';
+import { accentTextColor } from '@/modules/core/domain/church-settings';
+import { InvalidDateRangeError } from '@/modules/core/domain/errors/invalid-date-range';
+import { duplicateNames } from '@/modules/scheduling/domain/services/scheduling/schedule-export/duplicate-names';
 import {
   buildPart,
   oneOffTitles,
   splitParts,
-} from '@/domain/services/scheduling/schedule-export/schedule-export-tree';
-import { shortNames } from '@/domain/services/scheduling/schedule-export/short-names';
+} from '@/modules/scheduling/domain/services/scheduling/schedule-export/schedule-export-tree';
+import { shortNames } from '@/modules/scheduling/domain/services/scheduling/schedule-export/short-names';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 const TEMPLATES = {
   columns: 'schedule-columns',

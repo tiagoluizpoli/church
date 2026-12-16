@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { EmailHeaderPreview } from '@/features/church-settings/components/email-header-preview';
+import { EmailHeaderPreview } from '@/features/core/church-settings/components/email-header-preview';
 import type {
   CropEditorProps,
   DistanceInput,
@@ -27,7 +27,7 @@ import type {
   ProbeInput,
   SegmentedProps,
   SidebarPreviewProps,
-} from '@/features/church-settings/components/logo-crop-dialog.types';
+} from '@/features/core/church-settings/components/logo-crop-dialog.types';
 import {
   type Crop,
   cropRect,
@@ -44,8 +44,8 @@ import {
   type Size,
   settleCrop,
   stageLayout,
-} from '@/features/church-settings/logo-crop';
-import { useControlSizes } from '@/features/church-settings/use-control-sizes';
+} from '@/features/core/church-settings/logo-crop';
+import { useControlSizes } from '@/features/core/church-settings/use-control-sizes';
 import { cn } from '@/lib/utils';
 
 const ZOOM_STEP = 1.2;

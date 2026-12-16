@@ -1,11 +1,6 @@
 import type { AssignmentId } from '../../branded-ids/assignment-id';
-import type { ChurchId } from '../../branded-ids/church-id';
-import type { CycleId } from '../../branded-ids/cycle-id';
-import type { MinistryId } from '../../branded-ids/ministry-id';
 import type { ShiftId } from '../../branded-ids/shift-id';
 import type { ShiftRequirementId } from '../../branded-ids/shift-requirement-id';
-import type { UserId } from '../../branded-ids/user-id';
-import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import type { ConflictIssue } from '../../conflict/types';
 import type { Assignment } from '../../entities/assignment';
 import type { AssignmentAudit } from '../../entities/assignment-audit';
@@ -16,13 +11,18 @@ import type {
 } from './assignment-lifecycle';
 import type { ISchedulePublishedNotices } from './schedule-published-notices';
 import type { ISwapRequestCoverNotices } from './swap-request-cover-notices';
-import type { AssignmentRepository } from '@/domain/contracts/infrastructure/assignment.repository';
-import type { AssignmentAuditRepository } from '@/domain/contracts/infrastructure/assignment-audit.repository';
-import type { CycleRepository } from '@/domain/contracts/infrastructure/cycle.repository';
-import type { MinistryParticipationRepository } from '@/domain/contracts/infrastructure/ministry-participation.repository';
-import type { ShiftRepository } from '@/domain/contracts/infrastructure/shift.repository';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
-import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
+import type { AssignmentRepository } from '@/modules/scheduling/domain/contracts/infrastructure/assignment.repository';
+import type { AssignmentAuditRepository } from '@/modules/scheduling/domain/contracts/infrastructure/assignment-audit.repository';
+import type { MinistryParticipationRepository } from '@/modules/scheduling/domain/contracts/infrastructure/ministry-participation.repository';
+import type { ShiftRepository } from '@/modules/scheduling/domain/contracts/infrastructure/shift.repository';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export interface CreateParticipationAssignmentInput {
   churchId: ChurchId;

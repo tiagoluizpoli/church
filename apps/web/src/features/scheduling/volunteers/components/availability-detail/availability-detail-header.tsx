@@ -14,7 +14,7 @@ import { MyScheduleLink } from './published-notice';
 import { SECONDARY_TONE } from './style';
 import { HeaderStatChip } from '@/components/header-stat-chip';
 import { WorkspaceIntroPanel } from '@/components/workspace-page';
-import { formatDeadlineCountdown } from '@/features/volunteers/lib/availability-format';
+import { formatDeadlineCountdown } from '@/features/scheduling/volunteers/lib/availability-format';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import {
   formatCalendarDateOnly,

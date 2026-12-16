@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DbEventTemplateManager } from '@/application/db-event-template-manager';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { EventTemplateId } from '@/domain/branded-ids/event-template-id';
-import type { EventTemplateRepository } from '@/domain/contracts/infrastructure/event-template.repository';
-import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
-import type { EventTemplate } from '@/domain/entities/event-template';
-import { DuplicateTemplateBlockLabelError } from '@/domain/errors/duplicate-template-block-label';
-import { InvalidTimeRangeError } from '@/domain/errors/invalid-time-range';
+import { DbEventTemplateManager } from '@/modules/core/application/db-event-template-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { EventTemplateId } from '@/modules/core/domain/branded-ids/event-template-id';
+import type { EventTemplateRepository } from '@/modules/core/domain/contracts/infrastructure/event-template.repository';
+import type { EventTemplate } from '@/modules/core/domain/entities/event-template';
+import { DuplicateTemplateBlockLabelError } from '@/modules/core/domain/errors/duplicate-template-block-label';
+import { InvalidTimeRangeError } from '@/modules/core/domain/errors/invalid-time-range';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 describe('DbEventTemplateManager', () => {
   const churchId = ChurchId.from('church-1');

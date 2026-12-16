@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { requestCaller } from '@/api/utils/request-caller';
+import { requestCaller } from '@/modules/core/api/utils/request-caller';
 
 describe('requestCaller', () => {
   it('reads the Church, User and actor that Active Church resolution set, and nothing else', () => {

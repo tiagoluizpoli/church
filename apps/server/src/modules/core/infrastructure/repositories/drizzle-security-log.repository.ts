@@ -3,9 +3,9 @@ import type {
   RecordIdentityMismatchInput,
   SecurityLogRepository,
 } from '../../domain/contracts/infrastructure/security-log.repository';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import type { DrizzleSecurityLogRepositoryInput } from './drizzle-security-log.repository.types';
 import { getClient } from './helpers';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 export class DrizzleSecurityLogRepository implements SecurityLogRepository {
   constructor({ db }: DrizzleSecurityLogRepositoryInput) {

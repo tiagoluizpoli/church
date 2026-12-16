@@ -44,7 +44,6 @@ import {
   decodePeopleListCursor,
   encodePeopleListCursor,
 } from '../../domain/people-list-cursor';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import type {
   DrizzlePeopleListRepositoryInput,
   MemberFilterInput,
@@ -53,6 +52,7 @@ import type {
   VisibleScopeInput,
 } from './drizzle-people-list.repository.types';
 import { containsPattern, getClient } from './helpers';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 const NO_PEOPLE: PeopleListCounts = {
   total: 0,

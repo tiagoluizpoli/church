@@ -46,18 +46,18 @@ import {
   WorkspaceIntroPanel,
   WorkspacePage,
 } from '@/components/workspace-page';
-import { InviteDialog } from '@/features/invitations/components/invite-dialog';
+import { InviteDialog } from '@/features/core/invitations/components/invite-dialog';
 import {
   type InvitationFilters,
   useInvitationList,
-} from '@/features/invitations/invitation-queries';
+} from '@/features/core/invitations/invitation-queries';
 import {
   DEFAULT_INVITATION_STATUSES,
   INVITATION_STATUSES,
   invitationStatusParam,
   parseInvitationStatuses,
-} from '@/features/invitations/invitation-status';
-import type { InvitationStatus } from '@/features/invitations/invitation-status.types';
+} from '@/features/core/invitations/invitation-status';
+import type { InvitationStatus } from '@/features/core/invitations/invitation-status.types';
 import type { ListInvitations200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
 import { MinistrySelect } from '@/shared/components/ministry-select';
 import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';

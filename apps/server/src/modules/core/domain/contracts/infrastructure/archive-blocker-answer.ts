@@ -3,7 +3,7 @@ import type { ArchiveBlocker } from '../../archive-blockers';
 import type { ChurchId } from '../../branded-ids/church-id';
 import type { RoleId } from '../../branded-ids/role-id';
 import type { SectorId } from '../../branded-ids/sector-id';
-import type { TransactionContext } from './transaction-context';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 export interface ListRoleArchiveBlockersInput {
   churchId: ChurchId;

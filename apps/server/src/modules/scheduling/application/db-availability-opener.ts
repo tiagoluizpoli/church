@@ -14,11 +14,11 @@ import type {
   SettleScheduleInput,
 } from '../domain/contracts/application/availability-opener';
 import type { AvailabilityCheckRepository } from '../domain/contracts/infrastructure/availability-check.repository';
-import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
-import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.repository';
-import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
 import { scheduleAskingRefusal } from '../domain/services/scheduling/schedule-asking';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
 
 export class DbAvailabilityOpener implements IAvailabilityOpener {
   private readonly availabilityCheckRepository: AvailabilityCheckRepository;

@@ -35,7 +35,6 @@ import type { ActuallyServesRepository } from '../domain/contracts/infrastructur
 import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
 import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.repository';
 import type { PlanningEventRepository } from '../domain/contracts/infrastructure/planning-event.repository';
-import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import {
   Cycle,
   type CycleAnchors,
@@ -51,6 +50,7 @@ import { IllegalStateTransitionError } from '../domain/errors/illegal-state-tran
 import { InvalidCycleEventsError } from '../domain/errors/invalid-cycle-events';
 import { OverlappingCycleError } from '../domain/errors/overlapping-cycle';
 import { assertEventGraph } from '../domain/services/planning/event-graph';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 /** The day after the latest Cycle, never before this month, to its month's end. */
 export function suggestNextCycle({

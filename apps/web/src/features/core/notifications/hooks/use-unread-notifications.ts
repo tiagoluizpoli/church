@@ -4,13 +4,13 @@ import { useState } from 'react';
 import type {
   ShownNotification,
   UseShownNotificationsInput,
-} from '@/features/notifications/hooks/use-unread-notifications.types';
+} from '@/features/core/notifications/hooks/use-unread-notifications.types';
 import {
   notificationQueryKey,
   unreadNotificationQueryKey,
-} from '@/features/notifications/lib/notification-cache';
-import type { NotificationScope } from '@/features/notifications/lib/notification-cache.types';
-import { newestFirst } from '@/features/notifications/lib/notification-order';
+} from '@/features/core/notifications/lib/notification-cache';
+import type { NotificationScope } from '@/features/core/notifications/lib/notification-cache.types';
+import { newestFirst } from '@/features/core/notifications/lib/notification-order';
 import type {
   GetNotifications200,
   GetNotifications200ItemsItem,

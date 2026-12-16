@@ -14,12 +14,12 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import type { NotificationFilterBarProps } from '@/features/notifications/components/notification-filter-bar.types';
-import { useNotificationMinistryOptions } from '@/features/notifications/hooks/use-notification-ministry-options';
+import type { NotificationFilterBarProps } from '@/features/core/notifications/components/notification-filter-bar.types';
+import { useNotificationMinistryOptions } from '@/features/core/notifications/hooks/use-notification-ministry-options';
 import {
   drawerFilterCount,
   isNotificationFiltered,
-} from '@/features/notifications/lib/notification-filters';
+} from '@/features/core/notifications/lib/notification-filters';
 import { MD_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import type { GetNotificationsCategory } from '@/infrastructure/api/churchAPI.schemas';
 import { useNotificationCatalog } from '@/shared/components/notification-catalog';

@@ -14,7 +14,7 @@ import type {
   RequestFailedAlertProps,
   ThrottledNoticeProps,
   WrongLoginNoticeProps,
-} from '@/features/invitations/components/invitation-review-parts.types';
+} from '@/features/core/invitations/components/invitation-review-parts.types';
 import { useSignOut } from '@/shared/hooks/use-sign-out';
 import { activeChurchStatusQuery } from '@/shared/utils/entry-gate-cache';
 

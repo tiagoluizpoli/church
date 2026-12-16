@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { errorResponseSchema } from './error-response.dto';
+import { errorResponseSchema } from '@/shared/api/dtos/error-response.dto';
 
 const blockerMinistry = {
   ministryId: z.string(),

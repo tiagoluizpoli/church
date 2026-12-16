@@ -1,16 +1,16 @@
-import type { Notification } from '../../entities/notification';
-import type { ResolvedDeliveryFacts } from '../../notification-kinds';
 import type {
   AvailabilityDeliveryFacts,
   CycleReadyToPrepareDeliveryFacts,
   SchedulingNotificationRequestDataOf,
 } from '../../scheduling-notification-kinds';
-import type { ChurchRecipient } from './church-notifications';
-import type { AvailabilityCheckRepository } from '@/domain/contracts/infrastructure/availability-check.repository';
-import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
-import type { CycleRepository } from '@/domain/contracts/infrastructure/cycle.repository';
-import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
-import type { PlanningEventRepository } from '@/domain/contracts/infrastructure/planning-event.repository';
+import type { ChurchRecipient } from '@/modules/core/domain/contracts/application/church-notifications';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { PlanningEventRepository } from '@/modules/core/domain/contracts/infrastructure/planning-event.repository';
+import type { Notification } from '@/modules/core/domain/entities/notification';
+import type { ResolvedDeliveryFacts } from '@/modules/core/domain/notification-kinds';
+import type { AvailabilityCheckRepository } from '@/modules/scheduling/domain/contracts/infrastructure/availability-check.repository';
 
 export interface SchedulingNotificationFactsDependencies {
   churchRepository: ChurchRepository;

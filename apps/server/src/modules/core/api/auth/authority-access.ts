@@ -6,7 +6,6 @@
  * indistinguishable from a missing one.
  */
 import type { MinistryId } from '../../domain/branded-ids/ministry-id';
-import { RefusalError } from '../utils/refusal-error';
 import { requestCaller } from '../utils/request-caller';
 import type {
   AssertAllowedDecisionInput,
@@ -17,6 +16,7 @@ import type {
   LeadershipScope,
   ResolveManagedMinistryInput,
 } from './authority-access.types';
+import { RefusalError } from '@/shared/api/utils/refusal-error';
 
 /** 403 for a caller with no Ministry-management function. */
 export async function assertMinistryFunction({

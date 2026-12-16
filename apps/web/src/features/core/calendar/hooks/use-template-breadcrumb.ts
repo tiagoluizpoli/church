@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
-import { templateDetailQueryKey } from '@/features/scheduling/components/planning-admin/template-query-keys';
+import { templateDetailQueryKey } from '@/features/core/calendar/components/planning-admin/template-query-keys';
 import type { BreadcrumbSegmentOverride } from '@/shared/components/breadcrumb-segment-override.types';
 import { adminApi } from '@/utils/api-instances';
 

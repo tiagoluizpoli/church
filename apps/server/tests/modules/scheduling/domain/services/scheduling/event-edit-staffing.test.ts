@@ -1,24 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import type { AssignmentId } from '@/domain/branded-ids/assignment-id';
-import type { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
-import type { MinistryId } from '@/domain/branded-ids/ministry-id';
-import type { ShiftId } from '@/domain/branded-ids/shift-id';
-import type { VolunteerId } from '@/domain/branded-ids/volunteer-id';
-import { StaffedEventTimeBlockDropError } from '@/domain/errors/staffed-event-time-block-drop';
-import type { EditProposal } from '@/domain/services/planning/event-edit.types';
+import type { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { EditProposal } from '@/modules/core/domain/services/planning/event-edit.types';
+import type { AssignmentId } from '@/modules/scheduling/domain/branded-ids/assignment-id';
+import type { ShiftId } from '@/modules/scheduling/domain/branded-ids/shift-id';
+import { StaffedEventTimeBlockDropError } from '@/modules/scheduling/domain/errors/staffed-event-time-block-drop';
 import {
   assertNoStaffedDrop,
   findEditClashes,
   proposeShiftBounds,
-} from '@/domain/services/scheduling/event-edit-staffing';
-import type { MoveScopeAssignment } from '@/domain/services/scheduling/event-move-staffing.types';
+} from '@/modules/scheduling/domain/services/scheduling/event-edit-staffing';
+import type { MoveScopeAssignment } from '@/modules/scheduling/domain/services/scheduling/event-move-staffing.types';
 import {
   at,
   BEFORE,
   propose,
   serviceId,
   welcomeId,
-} from '@/tests/domain/services/planning/event-edit.fixture';
+} from '@/tests/modules/core/domain/services/planning/event-edit.fixture';
 
 /** Service kept and retimed, Welcome left out. */
 const dropsWelcome: EditProposal = {

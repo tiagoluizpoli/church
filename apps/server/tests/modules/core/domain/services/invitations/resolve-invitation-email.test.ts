@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveInvitationEmail } from '@/domain/services/invitations/resolve-invitation-email';
+import { resolveInvitationEmail } from '@/modules/core/domain/services/invitations/resolve-invitation-email';
 
 describe('resolveInvitationEmail', () => {
   it('resolves the existing-member email when only inviteeEmail is set', () => {

@@ -1,19 +1,5 @@
 import { z } from 'zod';
-import { MinistryId } from '../../domain/branded-ids/ministry-id';
-import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
-import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IAvailabilityCheckManager } from '../../domain/contracts/application/availability-check-manager';
-import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
-import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
-import { assertAllowedDecision } from '../auth/authority-access';
-import type { FastifyController } from '../contracts/fastify-controller';
-import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
-import { cycleParamsSchema } from '../dtos/cycle.dto';
-import {
-  authErrorResponses,
-  errorResponseSchema,
-} from '../dtos/error-response.dto';
-import { withPageLimit } from '../dtos/page-limit.dto';
 import {
   answersQuerystringSchema,
   answersResponseSchema,
@@ -27,8 +13,22 @@ import {
   remindScheduleResponseSchema,
   setAvailabilityDeadlineBodySchema,
 } from '../dtos/participation.dto';
-import { requestCaller } from '../utils/request-caller';
 import type { PrepareAvailabilityControllerDependencies } from './prepare-availability-controller.types';
+import { registerActiveChurchPreValidation } from '@/modules/core/api/auth/active-church-pre-validation';
+import { assertAllowedDecision } from '@/modules/core/api/auth/authority-access';
+import { cycleParamsSchema } from '@/modules/core/api/dtos/cycle.dto';
+import { requestCaller } from '@/modules/core/api/utils/request-caller';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
+import type { IAuthorityGuard } from '@/modules/core/domain/contracts/application/authority-guard';
+import type { SessionGateway } from '@/modules/core/domain/contracts/infrastructure/session-gateway';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import {
+  authErrorResponses,
+  errorResponseSchema,
+} from '@/shared/api/dtos/error-response.dto';
+import { withPageLimit } from '@/shared/api/dtos/page-limit.dto';
 
 /**
  * Prepare routes over a Schedule's Ask for availability: the Ask, its

@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { addMinutes, type Instant, parseInstant } from '@lunalabs/time';
-import type { RoleId } from '@/domain/branded-ids/role-id';
-import type { ShiftId } from '@/domain/branded-ids/shift-id';
-import type { Shift } from '@/domain/entities/shift';
+import type { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import type { ShiftId } from '@/modules/scheduling/domain/branded-ids/shift-id';
+import type { Shift } from '@/modules/scheduling/domain/entities/shift';
 import type {
   ProposalAssignment,
   ProposalVolunteer,
   ProposeAssignmentsInput,
-} from '@/domain/services/scheduling/assignment-proposal.types';
+} from '@/modules/scheduling/domain/services/scheduling/assignment-proposal.types';
 import {
   testAssignment,
   testRequirement,

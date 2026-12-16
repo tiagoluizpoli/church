@@ -4,12 +4,13 @@
  * `assertAllowedDecision`, so the order stays 403 without a
  * Ministry-management function, then 404.
  */
-import { requestCaller } from '../utils/request-caller';
-import { assertAllowedDecision } from './authority-access';
+
 import type {
   AssertParticipationScopeInput,
   AssertShiftScopeInput,
 } from './scheduling-authority-access.types';
+import { assertAllowedDecision } from '@/modules/core/api/auth/authority-access';
+import { requestCaller } from '@/modules/core/api/utils/request-caller';
 
 /** `assertAllowedDecision` for managing the Shift. */
 export async function assertShiftScope({

@@ -1,4 +1,4 @@
-import type { AnyDrizzleDb } from './drizzle-db.types';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 export interface DrizzleScheduleExportRepositoryInput {
   db: AnyDrizzleDb;

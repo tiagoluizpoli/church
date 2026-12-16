@@ -65,7 +65,6 @@ import type { EventTemplateRepository } from '../domain/contracts/infrastructure
 import type { EventTimeBlockRepository } from '../domain/contracts/infrastructure/event-time-block.repository';
 import type { PlanningEventRepository } from '../domain/contracts/infrastructure/planning-event.repository';
 import type { TemplatePrecedenceRepository } from '../domain/contracts/infrastructure/template-precedence.repository';
-import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import type { Cycle } from '../domain/entities/cycle';
 import type { Event } from '../domain/entities/event';
 import type { EventTemplate } from '../domain/entities/event-template';
@@ -94,6 +93,7 @@ import type { BoundsPair } from '../domain/services/planning/event-move.types';
 import { listLosingEventTimeBlocks } from '../domain/services/planning/template-precedence-application';
 import type { PrecedencePair } from '../domain/services/planning/template-precedence-application.types';
 import type { TemplatePrecedence } from '../domain/template-precedence';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 const sameBounds = ({ left, right }: BoundsPair) =>
   compareInstants({ left: left.start, right: right.start }) === 0 &&

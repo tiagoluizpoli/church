@@ -7,7 +7,7 @@ import type {
   EventStatus,
   EventWithEventTimeBlocks,
 } from '../../entities/event';
-import type { TransactionContext } from './transaction-context';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 export interface CreateEventInput {
   cycleId: CycleId;

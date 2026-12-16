@@ -1,11 +1,11 @@
-import { DbVolunteerHomeManager } from '@/application/db-volunteer-home-manager';
-import { DbVolunteerManager } from '@/application/db-volunteer-manager';
-import { SchedulingVolunteerHomeAnswer } from '@/application/scheduling-volunteer-home-answer';
-import type { DbVolunteerHomeManagerDependencies } from '@/domain/contracts/application/volunteer-home-manager';
+import { DbVolunteerHomeManager } from '@/modules/core/application/db-volunteer-home-manager';
+import type { DbVolunteerHomeManagerDependencies } from '@/modules/core/domain/contracts/application/volunteer-home-manager';
+import { DbVolunteerManager } from '@/modules/scheduling/application/db-volunteer-manager';
+import { SchedulingVolunteerHomeAnswer } from '@/modules/scheduling/application/scheduling-volunteer-home-answer';
 import type {
   DbVolunteerManagerDependencies,
   SchedulingVolunteerHomeAnswerDependencies,
-} from '@/domain/contracts/application/volunteer-manager';
+} from '@/modules/scheduling/domain/contracts/application/volunteer-manager';
 
 export type BuildVolunteerManagersInput = Omit<
   DbVolunteerHomeManagerDependencies,

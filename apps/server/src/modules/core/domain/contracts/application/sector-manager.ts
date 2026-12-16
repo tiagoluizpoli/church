@@ -2,11 +2,11 @@ import type { ChurchId } from '../../branded-ids/church-id';
 import type { MinistryId } from '../../branded-ids/ministry-id';
 import type { SectorId } from '../../branded-ids/sector-id';
 import type { Sector } from '../../entities/sector';
-import type { ArchiveBlockerAnswer } from '@/domain/contracts/infrastructure/archive-blocker-answer';
-import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
-import type { SectorRepository } from '@/domain/contracts/infrastructure/sector.repository';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
-import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
+import type { ArchiveBlockerAnswer } from '@/modules/core/domain/contracts/infrastructure/archive-blocker-answer';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { SectorRepository } from '@/modules/core/domain/contracts/infrastructure/sector.repository';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export interface ListActiveSectorsInput {
   churchId: ChurchId;

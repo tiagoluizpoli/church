@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { churchPriorities, lowestRank } from '@/features/home/lib/priority';
-import type { ChurchPrioritiesInput } from '@/features/home/lib/priority.types';
+import {
+  churchPriorities,
+  lowestRank,
+} from '@/features/core/home/lib/priority';
+import type { ChurchPrioritiesInput } from '@/features/core/home/lib/priority.types';
 import {
   checkPriorities,
   focusPriorities,

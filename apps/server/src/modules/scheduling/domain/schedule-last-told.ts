@@ -1,15 +1,15 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import type { Instant } from '@lunalabs/time';
 import type { AssignmentId } from './branded-ids/assignment-id';
-import type { EventId } from './branded-ids/event-id';
-import type { RoleId } from './branded-ids/role-id';
-import type { SectorId } from './branded-ids/sector-id';
 import type { ShiftId } from './branded-ids/shift-id';
 import type { Assignment } from './entities/assignment';
-import type { Event } from './entities/event';
-import type { Role } from './entities/role';
 import type { Shift } from './entities/shift';
 import type { ShiftRequirement } from './entities/shift-requirement';
+import type { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import type { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import type { SectorId } from '@/modules/core/domain/branded-ids/sector-id';
+import type { Event } from '@/modules/core/domain/entities/event';
+import type { Role } from '@/modules/core/domain/entities/role';
 
 /** Facts communicated about one Assignment, frozen for later net comparisons. */
 export interface ScheduleAssignmentSnapshot {

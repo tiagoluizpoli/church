@@ -1,16 +1,9 @@
 import type { AppConfig } from '@church/app-config';
 import { z } from 'zod';
-import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAssignmentManager } from '../../domain/contracts/application/assignment-manager';
 import type { IAssignmentProposalManager } from '../../domain/contracts/application/assignment-proposal-manager';
-import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IScheduleBuilderReader } from '../../domain/contracts/application/schedule-builder-reader';
 import type { ISchedulePublisher } from '../../domain/contracts/application/schedule-publisher';
-import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
-import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
-import { assertAllowedDecision } from '../auth/authority-access';
-import type { FastifyController } from '../contracts/fastify-controller';
-import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
 import {
   applyAssignmentProposalBodySchema,
   assignMapper,
@@ -21,7 +14,6 @@ import {
   assignmentMapper,
   auditListResponseSchema,
 } from '../dtos/assignment.dto';
-import { cycleParamsSchema } from '../dtos/cycle.dto';
 import {
   cycleBuilderMapper,
   cycleBuilderResponseSchema,
@@ -29,13 +21,21 @@ import {
   publishCycleMapper,
   publishCycleResponseSchema,
 } from '../dtos/cycle-builder.dto';
+import type { AssignCycleControllerDependencies } from './assign-cycle-controller.types';
+import { registerActiveChurchPreValidation } from '@/modules/core/api/auth/active-church-pre-validation';
+import { assertAllowedDecision } from '@/modules/core/api/auth/authority-access';
+import { cycleParamsSchema } from '@/modules/core/api/dtos/cycle.dto';
+import { ministryIdSchema } from '@/modules/core/api/dtos/id.dto';
+import { requestCaller } from '@/modules/core/api/utils/request-caller';
+import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
+import type { IAuthorityGuard } from '@/modules/core/domain/contracts/application/authority-guard';
+import type { SessionGateway } from '@/modules/core/domain/contracts/infrastructure/session-gateway';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import {
   authErrorResponses,
   errorResponseSchema,
-} from '../dtos/error-response.dto';
-import { ministryIdSchema } from '../dtos/id.dto';
-import { requestCaller } from '../utils/request-caller';
-import type { AssignCycleControllerDependencies } from './assign-cycle-controller.types';
+} from '@/shared/api/dtos/error-response.dto';
 
 const cycleMinistryQuerySchema = z.object({ ministryId: ministryIdSchema });
 

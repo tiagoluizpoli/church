@@ -2,7 +2,7 @@ import { m } from '@church/i18n/messages';
 import { CircleCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
-import type { AvailabilityAnswer } from '@/features/volunteers/hooks/use-availability-answer';
+import type { AvailabilityAnswer } from '@/features/scheduling/volunteers/hooks/use-availability-answer';
 import { cn } from '@/lib/utils';
 
 export interface AvailabilityAnswerActionsProps {

@@ -5,10 +5,10 @@ import {
   parseTimeOfDay,
   toInstant,
 } from '@lunalabs/time';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { CycleId } from '@/domain/branded-ids/cycle-id';
-import { EventId } from '@/domain/branded-ids/event-id';
-import { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
 import { buildUser } from '@/seeds/builders/identity';
 import {
   buildMinistry,

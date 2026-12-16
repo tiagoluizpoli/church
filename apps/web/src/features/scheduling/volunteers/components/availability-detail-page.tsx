@@ -18,8 +18,8 @@ import { WorkspacePage } from '@/components/workspace-page';
 import type {
   AvailabilityAnswerViewProps,
   AvailabilityDetailPageProps,
-} from '@/features/volunteers/components/availability-detail-page.types';
-import { useAvailabilityAnswer } from '@/features/volunteers/hooks/use-availability-answer';
+} from '@/features/scheduling/volunteers/components/availability-detail-page.types';
+import { useAvailabilityAnswer } from '@/features/scheduling/volunteers/hooks/use-availability-answer';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
@@ -27,7 +27,7 @@ import { CapabilityGate } from '@/shared/components/capability-gate';
 import { volunteerApi } from '@/utils/api-instances';
 
 // Importers keep their path; the types live beside this file.
-export type { AvailabilityDetailPageProps } from '@/features/volunteers/components/availability-detail-page.types';
+export type { AvailabilityDetailPageProps } from '@/features/scheduling/volunteers/components/availability-detail-page.types';
 
 function AvailabilityAnswerView({
   wide,

@@ -5,8 +5,8 @@ import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApplyTemplatesDialog } from '@/features/scheduling/components/planning-admin/apply-templates-dialog';
-import { TEMPLATE_LIST_QUERY_KEY } from '@/features/scheduling/components/planning-admin/template-query-keys';
+import { ApplyTemplatesDialog } from '@/features/core/calendar/components/planning-admin/apply-templates-dialog';
+import { TEMPLATE_LIST_QUERY_KEY } from '@/features/core/calendar/components/planning-admin/template-query-keys';
 import { startHangingRefetch } from '@/tests/setup/refetch';
 import { renderWithProviders } from '@/tests/setup/render';
 

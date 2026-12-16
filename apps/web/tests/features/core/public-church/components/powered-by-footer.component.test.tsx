@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { PoweredByFooter } from '@/features/public-church/components/powered-by-footer';
+import { PoweredByFooter } from '@/features/core/public-church/components/powered-by-footer';
 
 describe('PoweredByFooter', () => {
   it('links the credit to the platform site when it is set', () => {

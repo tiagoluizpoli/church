@@ -1,11 +1,11 @@
 import { parseCalendarDay } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import { Cycle, type CycleState } from '@/domain/entities/cycle';
-import type { ParticipationState } from '@/domain/entities/ministry-participation';
+import { Cycle, type CycleState } from '@/modules/core/domain/entities/cycle';
+import type { ParticipationState } from '@/modules/scheduling/domain/entities/ministry-participation';
 import {
   cycleAskRefusal,
   scheduleAskingRefusal,
-} from '@/domain/services/scheduling/schedule-asking';
+} from '@/modules/scheduling/domain/services/scheduling/schedule-asking';
 
 const day = (value: string) => parseCalendarDay({ value });
 

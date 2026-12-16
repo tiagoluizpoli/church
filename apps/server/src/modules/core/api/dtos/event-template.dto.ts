@@ -9,9 +9,9 @@ import { EventTemplateId } from '../../domain/branded-ids/event-template-id';
 import type { TemplatePrecedenceView } from '../../domain/contracts/application/event-template-manager';
 import type { GeneratedPlanningCounts } from '../../domain/contracts/application/planning-event-manager';
 import type { EventTemplate } from '../../domain/entities/event-template';
-import { errorResponseSchema } from './error-response.dto';
 import { idSchema } from './id.dto';
 import { timeBlockPlaceFields, withOnePlace } from './time-block-place.dto';
+import { errorResponseSchema } from '@/shared/api/dtos/error-response.dto';
 
 /** The single trim point for template names and block labels. */
 const requiredTextSchema = z.string().trim().min(1).max(255);

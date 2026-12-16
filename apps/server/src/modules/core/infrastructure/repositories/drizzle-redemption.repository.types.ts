@@ -2,7 +2,7 @@ import type { ChurchId } from '../../domain/branded-ids/church-id';
 import type { MinistryId } from '../../domain/branded-ids/ministry-id';
 import type { AcceptMinistryInvitationInput } from '../../domain/contracts/infrastructure/redemption.repository';
 import type { VolunteerRepository } from '../../domain/contracts/infrastructure/volunteer.repository';
-import type { AnyDrizzleDb } from './drizzle-db.types';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 export interface PersistedInvitationGrant {
   ministryAccessLevel: 'leader' | 'volunteer';

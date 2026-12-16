@@ -25,12 +25,8 @@ import {
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { AssignmentId } from '../../domain/branded-ids/assignment-id';
-import type { CycleId } from '../../domain/branded-ids/cycle-id';
-import type { RoleId } from '../../domain/branded-ids/role-id';
-import type { SectorId } from '../../domain/branded-ids/sector-id';
 import type { ShiftId } from '../../domain/branded-ids/shift-id';
 import type { SwapRequestId } from '../../domain/branded-ids/swap-request-id';
-import type { UserId } from '../../domain/branded-ids/user-id';
 import type {
   CloseOpenSwapRequestByIdInput,
   CloseOpenSwapRequestInput,
@@ -56,13 +52,20 @@ import type {
 } from '../../domain/entities/swap-request';
 import { SwapRequestAlreadyOpenError } from '../../domain/errors/swap-request';
 import { mapSwapRequest } from '../mappers/swap-request.mapper';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import type {
   CloseOpenWhereInput,
   DrizzleSwapRequestRepositoryInput,
 } from './drizzle-swap-request.repository.types';
-import { getClient, withChurchIsolation } from './helpers';
-import { isUniqueViolation } from './unique-violation';
+import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import type { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import type { SectorId } from '@/modules/core/domain/branded-ids/sector-id';
+import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import {
+  getClient,
+  withChurchIsolation,
+} from '@/modules/core/infrastructure/repositories/helpers';
+import { isUniqueViolation } from '@/modules/core/infrastructure/repositories/unique-violation';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 const OPEN_INDEX = 'swap_request_open_assignment_idx';
 const looker = alias(user, 'looker');

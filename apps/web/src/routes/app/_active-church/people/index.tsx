@@ -1,11 +1,11 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { useCallback } from 'react';
 import { z } from 'zod';
-import { InviteDialog } from '@/features/invitations/components/invite-dialog';
-import { useInvitationList } from '@/features/invitations/invitation-queries';
-import { PeopleDirectoryPage } from '@/features/people/components/people-directory-page';
-import type { PeopleDirectoryPageProps } from '@/features/people/components/people-directory-page.types';
-import { PEOPLE_SEARCH_MAX_LENGTH } from '@/features/people/people-queries';
+import { InviteDialog } from '@/features/core/invitations/components/invite-dialog';
+import { useInvitationList } from '@/features/core/invitations/invitation-queries';
+import { PeopleDirectoryPage } from '@/features/core/people/components/people-directory-page';
+import type { PeopleDirectoryPageProps } from '@/features/core/people/components/people-directory-page.types';
+import { PEOPLE_SEARCH_MAX_LENGTH } from '@/features/core/people/people-queries';
 import { CapabilityGate } from '@/shared/components/capability-gate';
 import { isAdminOrLeader } from '@/shared/hooks/use-caller-capabilities';
 import { NO_MINISTRY } from '@/shared/people/people-query-keys';

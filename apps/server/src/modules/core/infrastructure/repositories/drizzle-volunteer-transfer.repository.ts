@@ -30,7 +30,6 @@ import type {
   VolunteerTransferRepository,
   VolunteerTransferResult,
 } from '../../domain/contracts/infrastructure/volunteer-transfer.repository';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import type {
   DrizzleVolunteerTransferRepositoryInput,
   FindExistingTransferInput,
@@ -43,6 +42,7 @@ import {
   grantMinistryMembershipRoles,
   insertMinistryMembership,
 } from './ministry-grant';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 /**
  * Every step of spec §8.5, inside the caller's transaction. The old

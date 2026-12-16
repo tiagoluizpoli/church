@@ -1,15 +1,7 @@
 import type { Instant } from '@lunalabs/time';
 import type { AssignmentId } from '../../branded-ids/assignment-id';
-import type { ChurchId } from '../../branded-ids/church-id';
-import type { CycleId } from '../../branded-ids/cycle-id';
-import type { MinistryId } from '../../branded-ids/ministry-id';
-import type { RoleId } from '../../branded-ids/role-id';
-import type { SectorId } from '../../branded-ids/sector-id';
 import type { ShiftId } from '../../branded-ids/shift-id';
 import type { SwapRequestId } from '../../branded-ids/swap-request-id';
-import type { UndoKey } from '../../branded-ids/undo-key';
-import type { UserId } from '../../branded-ids/user-id';
-import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import type {
   ClosedSwapRequestStatus,
   LeaderSwapRequestStatus,
@@ -17,8 +9,16 @@ import type {
   SwapRequestCoverRestore,
   SwapRequestStatus,
 } from '../../entities/swap-request';
-import type { TransactionContext } from './transaction-context';
-import type { UndoWindow } from '@/domain/contracts/application/undo-window';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import type { SectorId } from '@/modules/core/domain/branded-ids/sector-id';
+import type { UndoKey } from '@/modules/core/domain/branded-ids/undo-key';
+import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { UndoWindow } from '@/modules/core/domain/contracts/application/undo-window';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 /** The spot a request was raised on, so it still names it after its Assignment is gone. */
 export interface SwapRequestSpot {

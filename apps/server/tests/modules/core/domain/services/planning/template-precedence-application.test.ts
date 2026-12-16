@@ -1,16 +1,16 @@
 import type { CalendarDay } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import type { EventId } from '@/domain/branded-ids/event-id';
-import type { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
-import type { Recurrence } from '@/domain/recurrence';
+import type { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import type { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import type { Recurrence } from '@/modules/core/domain/recurrence';
 import {
   listLosingEventTimeBlocks,
   losingBlockIds,
-} from '@/domain/services/planning/template-precedence-application';
+} from '@/modules/core/domain/services/planning/template-precedence-application';
 import type {
   ExistingLoserEventTimeBlock,
   PrecedenceTemplate,
-} from '@/domain/services/planning/template-precedence-application.types';
+} from '@/modules/core/domain/services/planning/template-precedence-application.types';
 
 const sundays: Recurrence = { kind: 'weekly', weekdays: [0] };
 const firstSunday: Recurrence = {

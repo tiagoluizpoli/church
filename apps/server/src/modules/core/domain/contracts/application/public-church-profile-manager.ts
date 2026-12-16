@@ -6,8 +6,8 @@ import type {
 import type { ChurchContact } from '../../church-contact';
 import type { RegularActivity } from '../../entities/regular-activity';
 import type { ChurchSocialLink } from '../../social-link';
-import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
-import type { ChurchProgrammeRepository } from '@/domain/contracts/infrastructure/church-programme.repository';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { ChurchProgrammeRepository } from '@/modules/core/domain/contracts/infrastructure/church-programme.repository';
 
 export interface GetPublicChurchProfileInput {
   /** A live or old Church Slug, as the visitor typed it. */

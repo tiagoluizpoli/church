@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { exceptOrdinals } from '@/domain/programme-order';
-import type { Recurrence } from '@/domain/recurrence';
+import { exceptOrdinals } from '@/modules/core/domain/programme-order';
+import type { Recurrence } from '@/modules/core/domain/recurrence';
 
 const weekly = (...weekdays: number[]) =>
   ({ kind: 'weekly', weekdays }) as Recurrence;

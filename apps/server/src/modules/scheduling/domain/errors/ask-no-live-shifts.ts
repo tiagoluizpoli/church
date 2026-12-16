@@ -1,4 +1,4 @@
-import { ValidationRuleError } from './validation-rule-error';
+import { ValidationRuleError } from '@/shared/domain/errors/validation-rule-error';
 
 /** The Schedule serves no live Shift in the Cycle, so there is nothing to ask about. */
 export class AskNoLiveShiftsError extends ValidationRuleError {

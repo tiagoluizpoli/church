@@ -12,9 +12,9 @@ import type {
 import type { ArchiveBlockerAnswer } from '../domain/contracts/infrastructure/archive-blocker-answer';
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { SectorRepository } from '../domain/contracts/infrastructure/sector.repository';
-import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import type { Sector } from '../domain/entities/sector';
 import { SectorInUseError } from '../domain/errors/sector-in-use';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export class DbSectorManager implements ISectorManager {
   private readonly ministryRepository: MinistryRepository;

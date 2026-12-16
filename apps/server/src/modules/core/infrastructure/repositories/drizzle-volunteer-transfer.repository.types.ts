@@ -1,6 +1,6 @@
-import type { ChurchId } from '@/domain/branded-ids/church-id';
-import type { ExecuteVolunteerTransferInput } from '@/domain/contracts/infrastructure/volunteer-transfer.repository';
-import type { AnyDrizzleDb } from '@/infrastructure/repositories/drizzle-db.types';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { ExecuteVolunteerTransferInput } from '@/modules/core/domain/contracts/infrastructure/volunteer-transfer.repository';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 export interface DrizzleVolunteerTransferRepositoryInput {
   db: AnyDrizzleDb;

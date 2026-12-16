@@ -1,4 +1,4 @@
-import { ValidationRuleError } from './validation-rule-error';
+import { ValidationRuleError } from '@/shared/domain/errors/validation-rule-error';
 
 /** A serving Usual setup entry names no positive headcount. */
 export class UsualSetupEmptyError extends ValidationRuleError {

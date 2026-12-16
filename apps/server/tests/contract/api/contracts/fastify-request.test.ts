@@ -1,8 +1,8 @@
 import type { FastifyRequest } from 'fastify';
 import { describe, expectTypeOf, it } from 'vitest';
-import type { ChurchId } from '@/domain/branded-ids/church-id';
-import type { UserId } from '@/domain/branded-ids/user-id';
-import type { VolunteerId } from '@/domain/branded-ids/volunteer-id';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
 
 describe('FastifyRequest', () => {
   it('carries the caller ids Active Church resolution set, already branded', () => {

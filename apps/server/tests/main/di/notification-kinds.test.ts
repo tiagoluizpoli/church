@@ -1,13 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CORE_NOTIFICATION_CATEGORY_OPTIONS,
-  coreNotificationKindDataSchemas,
-} from '@/domain/notification-kinds';
-import {
-  SCHEDULING_NOTIFICATION_CATEGORY_OPTIONS,
-  schedulingNotificationKindDataSchemas,
-} from '@/domain/scheduling-notification-kinds';
-import {
   NOTIFICATION_CATEGORY_OPTIONS,
   NOTIFICATION_KIND_OPTIONS,
   notificationCategoryOf,
@@ -20,6 +12,14 @@ import type {
   NotificationKindCategories,
   NotificationMinistryIdReaders,
 } from '@/main/di/notification-kinds.types';
+import {
+  CORE_NOTIFICATION_CATEGORY_OPTIONS,
+  coreNotificationKindDataSchemas,
+} from '@/modules/core/domain/notification-kinds';
+import {
+  SCHEDULING_NOTIFICATION_CATEGORY_OPTIONS,
+  schedulingNotificationKindDataSchemas,
+} from '@/modules/scheduling/domain/scheduling-notification-kinds';
 import { notificationKindCases } from '@/tests/domain/notification-kind-cases';
 
 describe('notification kinds', () => {

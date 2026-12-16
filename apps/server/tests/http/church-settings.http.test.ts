@@ -10,17 +10,15 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
-import { ChurchSettingsController } from '@/api/controllers/church-settings-controller';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbChurchSettingsManager } from '@/application/db-church-settings-manager';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { UserId } from '@/domain/branded-ids/user-id';
-import { ChurchSlugTakenError } from '@/domain/errors/church-slug-taken';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { createFastify } from '@/main/fastify/setup';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { ChurchSettingsController } from '@/modules/core/api/controllers/church-settings-controller';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbChurchSettingsManager } from '@/modules/core/application/db-church-settings-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { ChurchSlugTakenError } from '@/modules/core/domain/errors/church-slug-taken';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildEventTemplate } from '@/seeds/builders/planning';
@@ -29,6 +27,8 @@ import {
   buildEvent,
   buildEventTimeBlock,
 } from '@/seeds/builders/scheduling';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   testDb as db,
   truncateAll,

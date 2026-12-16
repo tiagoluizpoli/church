@@ -8,7 +8,6 @@ import type {
   PlanningMovePreview,
   PlanningMoveResult,
 } from '../../domain/contracts/application/planning-event-manager';
-import { dateFromInstantString } from '../utils/request-time';
 import { eventMapper, eventResponseSchema } from './event.dto';
 import {
   eventTimeBlockMapper,
@@ -16,6 +15,7 @@ import {
 } from './event-time-block.dto';
 import { cycleIdSchema, eventIdSchema, idSchema } from './id.dto';
 import { timeBlockPlaceFields, withOnePlace } from './time-block-place.dto';
+import { dateFromInstantString } from '@/shared/api/utils/request-time';
 
 const planningEventTimeBlockFieldsSchema = z.object({
   label: z.string().trim().min(1),

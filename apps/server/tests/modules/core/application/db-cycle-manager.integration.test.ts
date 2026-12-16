@@ -3,26 +3,26 @@ import { DomainError } from '@lunalabs/building-blocks';
 import { parseCalendarDay, parseInstant, parseTimeOfDay } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DbCycleManager } from '@/application/db-cycle-manager';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { CycleId } from '@/domain/branded-ids/cycle-id';
-import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { DbCycleManager } from '@/modules/core/application/db-cycle-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import type {
   CycleSendInput,
   ICalendarChange,
-} from '@/domain/contracts/application/calendar-change';
-import { DrizzleActuallyServesRepository } from '@/infrastructure/repositories/drizzle-actually-serves.repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
-import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
-import { getClient } from '@/infrastructure/repositories/helpers';
+} from '@/modules/core/domain/contracts/application/calendar-change';
+import { DrizzleActuallyServesRepository } from '@/modules/core/infrastructure/repositories/drizzle-actually-serves.repository';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzlePlanningEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-planning-event.repository';
+import { getClient } from '@/modules/core/infrastructure/repositories/helpers';
 import { buildEventTemplate, buildUsualSetup } from '@/seeds/builders/planning';
 import {
   buildCycle,
   buildEvent,
   buildEventTimeBlock,
 } from '@/seeds/builders/scheduling';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,

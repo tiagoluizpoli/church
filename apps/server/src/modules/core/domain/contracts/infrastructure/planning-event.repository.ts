@@ -10,7 +10,7 @@ import type {
   EventWithEventTimeBlocks,
 } from '../../entities/event';
 import type { InstantBounds } from '../../services/planning/event-move.types';
-import type { TransactionContext } from './transaction-context';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 export interface CreatePlanningEventInput {
   churchId: ChurchId;

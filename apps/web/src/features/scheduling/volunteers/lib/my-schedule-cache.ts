@@ -4,11 +4,11 @@ import type {
   ReadCachedCopyInput,
   ReadInput,
   StorageKeyInput,
-} from '@/features/volunteers/lib/my-schedule-cache.types';
+} from '@/features/scheduling/volunteers/lib/my-schedule-cache.types';
 import { MY_SCHEDULE_STORAGE_PREFIX } from '@/shared/utils/my-schedule-storage';
 
 // Importers keep their path; the types live beside this file.
-export type { MyScheduleCacheScope } from '@/features/volunteers/lib/my-schedule-cache.types';
+export type { MyScheduleCacheScope } from '@/features/scheduling/volunteers/lib/my-schedule-cache.types';
 
 const GC_TIME_MS = 30 * 60 * 1000;
 const REFRESH_INTERVAL_MS = 2 * 60 * 1000;

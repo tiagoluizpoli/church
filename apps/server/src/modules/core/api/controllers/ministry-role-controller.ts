@@ -5,13 +5,7 @@ import type { IMinistryRoleManager } from '../../domain/contracts/application/mi
 import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import { assertMinistryManagement } from '../auth/authority-access';
-import type { FastifyController } from '../contracts/fastify-controller';
-import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
 import { archiveBlockedResponseSchema } from '../dtos/archive-blocker.dto';
-import {
-  authErrorResponses,
-  errorResponseSchema,
-} from '../dtos/error-response.dto';
 import { ministryParamsSchema } from '../dtos/id.dto';
 import {
   ministryRoleParamsSchema,
@@ -21,6 +15,12 @@ import {
   roleResponseSchema,
 } from '../dtos/ministry-role.dto';
 import type { MinistryRoleControllerDependencies } from './ministry-role-controller.types';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import {
+  authErrorResponses,
+  errorResponseSchema,
+} from '@/shared/api/dtos/error-response.dto';
 
 /**
  * The Role registry of a Ministry, for ChurchAdmins and the Ministry's own

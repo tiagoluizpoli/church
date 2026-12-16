@@ -1,20 +1,20 @@
-import type { ChurchId } from '../../branded-ids/church-id';
-import type { VolunteerId } from '../../branded-ids/volunteer-id';
-import type { EventWithEventTimeBlocks } from '../../entities/event';
 import type { MinistryParticipation } from '../../entities/ministry-participation';
 import type { SchedulingNotificationRequestSchemas } from '../../scheduling-notification-kinds';
-import type { IChurchNotifications } from './church-notifications';
 import type {
   IScheduleChangeReader,
   ScheduleScopeInput,
 } from './schedule-change-reader';
-import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
-import type { CycleRepository } from '@/domain/contracts/infrastructure/cycle.repository';
-import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
-import type { MinistryParticipationRepository } from '@/domain/contracts/infrastructure/ministry-participation.repository';
-import type { PlanningEventRepository } from '@/domain/contracts/infrastructure/planning-event.repository';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
-import type { VolunteerRepository } from '@/domain/contracts/infrastructure/volunteer.repository';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { PlanningEventRepository } from '@/modules/core/domain/contracts/infrastructure/planning-event.repository';
+import type { VolunteerRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer.repository';
+import type { EventWithEventTimeBlocks } from '@/modules/core/domain/entities/event';
+import type { MinistryParticipationRepository } from '@/modules/scheduling/domain/contracts/infrastructure/ministry-participation.repository';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 export interface SendSchedulePublishedInput {
   schedule: ScheduleScopeInput;

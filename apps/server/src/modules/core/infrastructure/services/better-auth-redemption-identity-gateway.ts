@@ -12,11 +12,11 @@ import type {
   SetActiveRedemptionChurchInput,
   VerifyPasswordInput,
 } from '../../domain/contracts/infrastructure/redemption-identity-gateway';
-import { DrizzleTransactionContext } from '../repositories/drizzle-transaction-context';
 import type {
   BetterAuthRedemptionIdentityGatewayInput,
   TransactionAuthFactory,
 } from './better-auth-redemption-identity-gateway.types';
+import { DrizzleTransactionContext } from '@/shared/infrastructure/repositories/drizzle-transaction-context';
 
 /** Better Auth's answer to a wrong email or password. */
 const UNAUTHORIZED = 401;

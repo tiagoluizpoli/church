@@ -13,7 +13,7 @@ import type {
 } from '../../church-settings';
 import type { Church, ChurchSlug } from '../../entities/church';
 import type { ChurchSocialLink } from '../../social-link';
-import type { TransactionContext } from './transaction-context';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 export interface ChurchRepository {
   getById(input: GetChurchByIdInput): Promise<Church>;

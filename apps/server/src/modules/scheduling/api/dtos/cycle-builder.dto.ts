@@ -3,7 +3,6 @@ import type { CycleBuilderView } from '../../domain/contracts/application/schedu
 import type { PublishCycleView } from '../../domain/contracts/application/schedule-publisher';
 import { assignMapper, eligibleVolunteerResponseSchema } from './assign.dto';
 import { assignmentMapper, assignmentResponseSchema } from './assignment.dto';
-import { eventMapper, eventResponseSchema } from './event.dto';
 import {
   participationMapper,
   participationResponseSchema,
@@ -11,6 +10,10 @@ import {
   shiftResponseSchema,
   staffedEventTimeBlockResponseSchema,
 } from './participation.dto';
+import {
+  eventMapper,
+  eventResponseSchema,
+} from '@/modules/core/api/dtos/event.dto';
 
 // Cycle builder read (R1) — composes existing atomic schemas; no new leaf shapes.
 // Nesting: cycle -> events -> event time blocks -> shifts.

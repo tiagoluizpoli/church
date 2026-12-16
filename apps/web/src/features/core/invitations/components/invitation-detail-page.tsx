@@ -27,7 +27,7 @@ import {
 import {
   isInvitationKind,
   useInvitation,
-} from '@/features/invitations/invitation-queries';
+} from '@/features/core/invitations/invitation-queries';
 import { FallbackPanel } from '@/shared/components/full-screen-fallback';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatInstantOf } from '@/shared/utils/church-time';

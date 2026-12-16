@@ -1,20 +1,8 @@
 import { z } from 'zod';
 import { ShiftId } from '../../domain/branded-ids/shift-id';
-import type { VolunteerId } from '../../domain/branded-ids/volunteer-id';
-import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IVolunteerManager } from '../../domain/contracts/application/volunteer-manager';
-import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { AssignmentAccessDeniedError } from '../../domain/errors/assignment-access-denied';
 import { CheckAccessDeniedError } from '../../domain/errors/check-access-denied';
-import { IsolationBreachError } from '../../domain/errors/isolation-breach-error';
-import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
-import type { FastifyController } from '../contracts/fastify-controller';
-import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
-import {
-  authErrorResponses,
-  errorResponseSchema,
-} from '../dtos/error-response.dto';
-import { cycleIdSchema, ministryParamsSchema } from '../dtos/id.dto';
 import { assignmentParamsSchema } from '../dtos/scheduling-id.dto';
 import {
   answerAvailabilityCheckBodySchema,
@@ -29,8 +17,23 @@ import {
   volunteerScheduleResponseSchema,
   volunteerSchedulingMapper,
 } from '../dtos/volunteer-scheduling.dto';
-import { hideAsNotFound } from '../utils/hide-as-not-found';
 import type { VolunteerScheduleControllerDependencies } from './volunteer-schedule-controller.types';
+import { registerActiveChurchPreValidation } from '@/modules/core/api/auth/active-church-pre-validation';
+import {
+  cycleIdSchema,
+  ministryParamsSchema,
+} from '@/modules/core/api/dtos/id.dto';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
+import type { SessionGateway } from '@/modules/core/domain/contracts/infrastructure/session-gateway';
+import { IsolationBreachError } from '@/modules/core/domain/errors/isolation-breach-error';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import {
+  authErrorResponses,
+  errorResponseSchema,
+} from '@/shared/api/dtos/error-response.dto';
+import { hideAsNotFound } from '@/shared/api/utils/hide-as-not-found';
 
 /**
  * What a Volunteer may not see of another's Assignment, AvailabilityCheck or

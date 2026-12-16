@@ -11,7 +11,7 @@ import {
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AvailabilityListPage } from '@/features/volunteers/components/availability-list-page';
+import { AvailabilityListPage } from '@/features/scheduling/volunteers/components/availability-list-page';
 import type { ListAvailabilityChecks200ChecksItem } from '@/infrastructure/api/churchAPI.schemas';
 import { CallerCapabilitiesScopeProvider } from '@/shared/components/caller-capabilities-scope';
 import { renderWithProviders } from '@/tests/setup/render';

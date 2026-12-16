@@ -2,11 +2,11 @@ import type { ChurchId } from '../../branded-ids/church-id';
 import type { MinistryId } from '../../branded-ids/ministry-id';
 import type { RoleId } from '../../branded-ids/role-id';
 import type { Role } from '../../entities/role';
-import type { ArchiveBlockerAnswer } from '@/domain/contracts/infrastructure/archive-blocker-answer';
-import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
-import type { RoleRepository } from '@/domain/contracts/infrastructure/role.repository';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
-import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
+import type { ArchiveBlockerAnswer } from '@/modules/core/domain/contracts/infrastructure/archive-blocker-answer';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { RoleRepository } from '@/modules/core/domain/contracts/infrastructure/role.repository';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export interface ListMinistryRolesInput {
   churchId: ChurchId;

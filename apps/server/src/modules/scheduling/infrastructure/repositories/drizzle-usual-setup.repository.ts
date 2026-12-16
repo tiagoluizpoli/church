@@ -8,12 +8,15 @@ import type {
 } from '../../domain/contracts/infrastructure/usual-setup.repository';
 import type { UsualSetup } from '../../domain/entities/usual-setup';
 import { mapUsualSetup } from '../mappers/usual-setup.mapper';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import type {
   DrizzleUsualSetupRepositoryInput,
   ListUsualSetupRowsInput,
 } from './drizzle-usual-setup.repository.types';
-import { getClient, withChurchIsolation } from './helpers';
+import {
+  getClient,
+  withChurchIsolation,
+} from '@/modules/core/infrastructure/repositories/helpers';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 export class DrizzleUsualSetupRepository implements UsualSetupRepository {
   constructor({ db }: DrizzleUsualSetupRepositoryInput) {

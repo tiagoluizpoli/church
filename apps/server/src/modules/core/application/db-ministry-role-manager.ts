@@ -13,9 +13,9 @@ import type {
 import type { ArchiveBlockerAnswer } from '../domain/contracts/infrastructure/archive-blocker-answer';
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
-import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import type { Role } from '../domain/entities/role';
 import { RoleInUseError } from '../domain/errors/role-in-use';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export class DbMinistryRoleManager implements IMinistryRoleManager {
   private readonly ministryRepository: MinistryRepository;

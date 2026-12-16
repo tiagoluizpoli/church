@@ -43,7 +43,6 @@ import type {
   MinistryInvitationRepository,
 } from '../domain/contracts/infrastructure/ministry-invitation.repository';
 import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
-import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import type { MinistryInvitation } from '../domain/entities/ministry-invitation';
 import { AddChurchMemberInsteadError } from '../domain/errors/add-church-member-instead';
 import { InsufficientInvitationAuthorityError } from '../domain/errors/insufficient-invitation-authority';
@@ -67,6 +66,7 @@ import {
 } from '../domain/services/invitations/resend-throttle';
 import type { ResendThrottleState } from '../domain/services/invitations/resend-throttle.types';
 import { revokeChurchOffer, revokeMinistryHalf } from './invitation-revocation';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export class DbMinistryInvitationManager implements IMinistryInvitationManager {
   private readonly repo: MinistryInvitationRepository;

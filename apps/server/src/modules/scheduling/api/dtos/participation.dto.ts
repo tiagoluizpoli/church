@@ -9,8 +9,6 @@ import {
 import { z } from 'zod';
 import { decodeAnswersListCursor } from '../../domain/answers-list-cursor';
 import { MinistryParticipationId } from '../../domain/branded-ids/ministry-participation-id';
-import { RoleId } from '../../domain/branded-ids/role-id';
-import { SectorId } from '../../domain/branded-ids/sector-id';
 import { ANSWER_STATUS_OPTIONS } from '../../domain/contracts/application/availability-check-manager';
 import type { StaffedEventTimeBlock } from '../../domain/contracts/application/participation-reader';
 import type {
@@ -27,28 +25,33 @@ import type {
   ScheduleView,
 } from '../../domain/contracts/application/schedule-read-model';
 import { SCHEDULE_LIST_PERIOD_OPTIONS } from '../../domain/contracts/application/schedule-read-model';
-import { CYCLE_STATE_OPTIONS } from '../../domain/entities/cycle';
 import {
   type MinistryParticipation,
   SCHEDULE_STAGE_OPTIONS,
 } from '../../domain/entities/ministry-participation';
 import type { Shift } from '../../domain/entities/shift';
 import type { ShiftRequirement } from '../../domain/entities/shift-requirement';
-import { VALIDATION_REASONS } from '../../domain/errors/validation-rule-error';
 import { decodeScheduleListCursor } from '../../domain/schedule-list-cursor';
 import type { ShiftSplitStrategy } from '../../domain/services/scheduling/shift-splitter.types';
-import { errorResponseSchema } from './error-response.dto';
-import { eventMapper, eventResponseSchema } from './event.dto';
+import {
+  eventMapper,
+  eventResponseSchema,
+} from '@/modules/core/api/dtos/event.dto';
 import {
   eventTimeBlockMapper,
   eventTimeBlockResponseSchema,
-} from './event-time-block.dto';
+} from '@/modules/core/api/dtos/event-time-block.dto';
 import {
   cycleIdSchema,
   eventTimeBlockIdSchema,
   idSchema,
   ministryIdSchema,
-} from './id.dto';
+} from '@/modules/core/api/dtos/id.dto';
+import { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import { SectorId } from '@/modules/core/domain/branded-ids/sector-id';
+import { CYCLE_STATE_OPTIONS } from '@/modules/core/domain/entities/cycle';
+import { errorResponseSchema } from '@/shared/api/dtos/error-response.dto';
+import { VALIDATION_REASONS } from '@/shared/domain/errors/validation-rule-error';
 
 /** Scheduling's own id schema, as `id.dto.ts` builds Core's. */
 export const ministryParticipationIdSchema = idSchema.transform(

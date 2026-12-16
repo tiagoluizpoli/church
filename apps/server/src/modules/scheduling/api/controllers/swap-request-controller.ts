@@ -1,22 +1,22 @@
 import { z } from 'zod';
-import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { ISwapRequestManager } from '../../domain/contracts/application/swap-request-manager';
-import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { AssignmentAccessDeniedError } from '../../domain/errors/assignment-access-denied';
-import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
-import type { FastifyController } from '../contracts/fastify-controller';
-import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
-import {
-  authErrorResponses,
-  errorResponseSchema,
-} from '../dtos/error-response.dto';
 import { assignmentParamsSchema } from '../dtos/scheduling-id.dto';
 import {
   raiseSwapRequestBodySchema,
   swapRequestResponseSchema,
 } from '../dtos/swap-request.dto';
-import { hideAsNotFound } from '../utils/hide-as-not-found';
 import type { SwapRequestControllerDependencies } from './swap-request-controller.types';
+import { registerActiveChurchPreValidation } from '@/modules/core/api/auth/active-church-pre-validation';
+import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
+import type { SessionGateway } from '@/modules/core/domain/contracts/infrastructure/session-gateway';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import {
+  authErrorResponses,
+  errorResponseSchema,
+} from '@/shared/api/dtos/error-response.dto';
+import { hideAsNotFound } from '@/shared/api/utils/hide-as-not-found';
 
 /** Another Volunteer's Assignment answers 404, as for a missing one. */
 const OTHERS_ASSIGNMENT_ERRORS = [AssignmentAccessDeniedError];

@@ -4,15 +4,15 @@ import type { UserId } from '../../branded-ids/user-id';
 import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import type { MinistryInvitation } from '../../entities/ministry-invitation';
 import type { CoreNotificationRequestSchemas } from '../../notification-kinds';
-import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
-import type { IMinistryMembershipChange } from '@/domain/contracts/application/ministry-membership-change';
-import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
-import type { MinistryInvitationRepository } from '@/domain/contracts/infrastructure/ministry-invitation.repository';
-import type { RedemptionIdentityGateway } from '@/domain/contracts/infrastructure/redemption-identity-gateway';
-import type { SecurityLogRepository } from '@/domain/contracts/infrastructure/security-log.repository';
-import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
-import type { VolunteerRepository } from '@/domain/contracts/infrastructure/volunteer.repository';
-import type { VolunteerTransferRepository } from '@/domain/contracts/infrastructure/volunteer-transfer.repository';
+import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
+import type { IMinistryMembershipChange } from '@/modules/core/domain/contracts/application/ministry-membership-change';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { MinistryInvitationRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-invitation.repository';
+import type { RedemptionIdentityGateway } from '@/modules/core/domain/contracts/infrastructure/redemption-identity-gateway';
+import type { SecurityLogRepository } from '@/modules/core/domain/contracts/infrastructure/security-log.repository';
+import type { VolunteerRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer.repository';
+import type { VolunteerTransferRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer-transfer.repository';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export interface GetTransferPreviewInput {
   ministryInvitationId: MinistryInvitationId;

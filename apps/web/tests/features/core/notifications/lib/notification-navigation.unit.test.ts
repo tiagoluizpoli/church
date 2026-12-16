@@ -1,8 +1,8 @@
 import { m } from '@church/i18n/messages';
 import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { openNotification as openIn } from '@/features/notifications/lib/notification-navigation';
-import type { OpenNotificationInput } from '@/features/notifications/lib/notification-navigation.types';
+import { openNotification as openIn } from '@/features/core/notifications/lib/notification-navigation';
+import type { OpenNotificationInput } from '@/features/core/notifications/lib/notification-navigation.types';
 import type { GetNotifications200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
 import { notificationCatalog as catalog } from '@/routes/app/-notification-catalog';
 import type { NotificationNavigationTarget } from '@/shared/components/notification-catalog.types';

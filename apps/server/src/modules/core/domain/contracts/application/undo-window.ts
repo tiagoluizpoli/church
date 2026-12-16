@@ -1,8 +1,8 @@
 import type { AppConfig } from '@church/app-config';
 import type { Instant } from '@lunalabs/time';
 import type { UndoKey } from '../../branded-ids/undo-key';
-import type { OutboxRepository } from '@/domain/contracts/infrastructure/outbox.repository';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
+import type { OutboxRepository } from '@/modules/core/domain/contracts/infrastructure/outbox.repository';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 /**
  * The undo window (UI: Desfazer) of one reversible change: every undoable

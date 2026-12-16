@@ -22,7 +22,6 @@ import {
   toDate,
 } from '@lunalabs/time';
 import { and, asc, eq } from 'drizzle-orm';
-import type { NotificationPayload } from '../../src/domain/notification-kinds';
 import type {
   ChurchDirectoryBlueprint,
   MinistryBlueprint,
@@ -39,6 +38,7 @@ import {
   instantAt,
   type SeededHistoricalCycle,
 } from './development-history';
+import type { NotificationPayload } from '@/modules/core/domain/notification-kinds';
 
 const KIDS = 'Kids';
 /** The second Ministry of the inbox: joined, then left again. */

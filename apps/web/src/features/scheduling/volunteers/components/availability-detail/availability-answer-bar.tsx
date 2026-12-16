@@ -8,7 +8,7 @@ import {
 } from './availability-answer-actions';
 import { jumpToDay } from './day-anchor';
 import { SECONDARY_TONE } from './style';
-import type { AvailabilityAnswer } from '@/features/volunteers/hooks/use-availability-answer';
+import type { AvailabilityAnswer } from '@/features/scheduling/volunteers/hooks/use-availability-answer';
 
 export interface AvailabilityAnswerBarProps {
   answer: AvailabilityAnswer;

@@ -1,17 +1,17 @@
 import type { AvailabilityCheckId } from '../../branded-ids/availability-check-id';
-import type { ChurchId } from '../../branded-ids/church-id';
-import type { CycleId } from '../../branded-ids/cycle-id';
-import type { MinistryId } from '../../branded-ids/ministry-id';
 import type { ScheduleAskRefusal } from '../../services/scheduling/schedule-asking.types';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
 import type {
   AskRecordRow,
   AvailabilityCheckRepository,
-} from '@/domain/contracts/infrastructure/availability-check.repository';
-import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
-import type { CycleRepository } from '@/domain/contracts/infrastructure/cycle.repository';
-import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
-import type { MinistryParticipationRepository } from '@/domain/contracts/infrastructure/ministry-participation.repository';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
+} from '@/modules/scheduling/domain/contracts/infrastructure/availability-check.repository';
+import type { MinistryParticipationRepository } from '@/modules/scheduling/domain/contracts/infrastructure/ministry-participation.repository';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 /**
  * Which checks a call may touch:

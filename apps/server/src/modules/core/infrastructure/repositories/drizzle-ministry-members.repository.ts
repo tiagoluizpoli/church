@@ -40,7 +40,6 @@ import {
   decodeMinistryPersonCursor,
   encodeMinistryPersonCursor,
 } from '../../domain/ministry-person-cursor';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import type {
   ActiveMembershipInput,
   AfterPositionInput,
@@ -53,6 +52,7 @@ import type {
   RolesOfInput,
 } from './drizzle-ministry-members.repository.types';
 import { containsPattern, getClient } from './helpers';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 // Both lists page by (name, member id), compared byte-wise.
 const NAME_KEY = sql`${user.name} COLLATE "C"`;

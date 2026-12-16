@@ -35,7 +35,6 @@ import type {
 import type { MinistryAccessLevel } from '../../domain/entities/ministry-membership';
 import type { Volunteer } from '../../domain/entities/volunteer';
 import { mapVolunteer } from '../mappers/volunteer.mapper';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import type {
   DrizzleVolunteerRepositoryInput,
   GroupByMembershipInput,
@@ -47,6 +46,7 @@ import {
   withActiveVolunteer,
   withChurchIsolation,
 } from './helpers';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 export class DrizzleVolunteerRepository implements VolunteerRepository {
   constructor({ db }: DrizzleVolunteerRepositoryInput) {

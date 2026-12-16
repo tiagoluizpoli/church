@@ -1,7 +1,7 @@
 import type {
   InvitationStatus,
   InvitationStatusParamInput,
-} from '@/features/invitations/invitation-status.types';
+} from '@/features/core/invitations/invitation-status.types';
 
 /** Every status word, in the order the filter lists them. */
 export const INVITATION_STATUSES: InvitationStatus[] = [

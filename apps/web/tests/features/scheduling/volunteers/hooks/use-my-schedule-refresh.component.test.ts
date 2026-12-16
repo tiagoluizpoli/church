@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useMyScheduleRefresh } from '@/features/volunteers/hooks/use-my-schedule-refresh';
+import { useMyScheduleRefresh } from '@/features/scheduling/volunteers/hooks/use-my-schedule-refresh';
 
 function setNavigatorOnlineState(value: boolean) {
   Object.defineProperty(window.navigator, 'onLine', {

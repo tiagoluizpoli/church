@@ -1,6 +1,6 @@
 import { createFileRoute, Navigate } from '@tanstack/react-router';
-import { PersonAccessTab } from '@/features/people/components/person-access-tab';
-import { usePerson } from '@/features/people/people-queries';
+import { PersonAccessTab } from '@/features/core/people/components/person-access-tab';
+import { usePerson } from '@/features/core/people/people-queries';
 
 export const Route = createFileRoute(
   '/app/_active-church/people/$memberId/access',

@@ -4,13 +4,13 @@ import type {
   TypstRenderInput,
 } from '@lunalabs/document-rendering';
 import type { CalendarDay } from '@lunalabs/time';
-import type { ChurchId } from '../../branded-ids/church-id';
-import type { CycleId } from '../../branded-ids/cycle-id';
-import type { MinistryId } from '../../branded-ids/ministry-id';
 import type { IScheduleChangeReader } from './schedule-change-reader';
-import type { EventGroupRepository } from '@/domain/contracts/infrastructure/event-group.repository';
-import type { ScheduleExportRepository } from '@/domain/contracts/infrastructure/schedule-export.repository';
-import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { EventGroupRepository } from '@/modules/scheduling/domain/contracts/infrastructure/event-group.repository';
+import type { ScheduleExportRepository } from '@/modules/scheduling/domain/contracts/infrastructure/schedule-export.repository';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 /**
  * One way Separar cuts: per Event group, per Monday-to-Sunday week, per

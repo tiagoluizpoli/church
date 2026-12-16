@@ -1,13 +1,13 @@
 import { type Instant, resetClock, setTestClock } from '@lunalabs/time';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { ChurchNotifications } from '@/application/church-notifications';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { UndoKey } from '@/domain/branded-ids/undo-key';
-import { UserId } from '@/domain/branded-ids/user-id';
-import type { UndoWindow } from '@/domain/contracts/application/undo-window';
-import { coreNotificationRequestDataSchemas } from '@/domain/notification-kinds';
-import { schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
+import { ChurchNotifications } from '@/modules/core/application/church-notifications';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { UndoKey } from '@/modules/core/domain/branded-ids/undo-key';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import type { UndoWindow } from '@/modules/core/domain/contracts/application/undo-window';
+import { coreNotificationRequestDataSchemas } from '@/modules/core/domain/notification-kinds';
+import { schedulingNotificationRequestDataSchemas } from '@/modules/scheduling/domain/scheduling-notification-kinds';
 
 const churchId = ChurchId.from('11111111-1111-4111-8111-111111111111');
 const userId = UserId.from('user-1');

@@ -26,10 +26,10 @@ import {
 import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders, type AxiosResponse } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AvailabilityDetailPage } from '@/features/volunteers/components/availability-detail-page';
-import { useLocalAvailabilityDraft } from '@/features/volunteers/hooks/use-local-availability-draft';
-import type { CheckShift } from '@/features/volunteers/lib/unavailable-shifts';
-import * as unavailableShifts from '@/features/volunteers/lib/unavailable-shifts';
+import { AvailabilityDetailPage } from '@/features/scheduling/volunteers/components/availability-detail-page';
+import { useLocalAvailabilityDraft } from '@/features/scheduling/volunteers/hooks/use-local-availability-draft';
+import type { CheckShift } from '@/features/scheduling/volunteers/lib/unavailable-shifts';
+import * as unavailableShifts from '@/features/scheduling/volunteers/lib/unavailable-shifts';
 import type { GetAvailabilityCheck200 } from '@/infrastructure/api/churchAPI.schemas';
 import { CallerCapabilitiesScopeProvider } from '@/shared/components/caller-capabilities-scope';
 import { dayOf } from '@/shared/utils/church-time';

@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { compareInstants } from '@lunalabs/time';
 import type { ShiftId } from '../../branded-ids/shift-id';
 import type { ShiftRequirementId } from '../../branded-ids/shift-requirement-id';
-import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import { isAssignmentAllowed, isShiftOpen } from './assignment-eligibility';
 import type {
   AssignmentProposal,
@@ -34,6 +33,7 @@ import type {
   VolunteerDecidingRule,
   VolunteerStanding,
 } from './assignment-proposal.types';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
 
 /**
  * Assignment proposal for one Schedule (#855): deterministic greedy selection

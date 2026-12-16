@@ -12,10 +12,10 @@ import {
 import type {
   MemberDetailPageProps,
   MemberDetailProps,
-} from '@/features/people/components/member-detail-page.types';
-import { PersonFacts } from '@/features/people/components/person-facts';
-import { PersonTabs } from '@/features/people/components/person-tabs';
-import { usePerson } from '@/features/people/people-queries';
+} from '@/features/core/people/components/member-detail-page.types';
+import { PersonFacts } from '@/features/core/people/components/person-facts';
+import { PersonTabs } from '@/features/core/people/components/person-tabs';
+import { usePerson } from '@/features/core/people/people-queries';
 
 /** The scoped member detail: the intro panel, then the routed tabs; Church access shows only when the server sent it. */
 export function MemberDetail({ person }: MemberDetailProps) {

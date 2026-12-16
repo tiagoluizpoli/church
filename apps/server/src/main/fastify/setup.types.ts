@@ -1,7 +1,7 @@
 import type { Locale } from '@church/i18n/runtime';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { DestinationStream } from 'pino';
-import type { ErrorReporter } from '../../domain/contracts/infrastructure/error-reporter';
+import type { ErrorReporter } from '@/shared/domain/contracts/infrastructure/error-reporter';
 
 export type FastifyFactory = (
   opts?: Record<string, unknown>,

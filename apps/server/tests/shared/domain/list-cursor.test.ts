@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { decodeListCursor, encodeListCursor } from '@/domain/list-cursor';
+import {
+  decodeListCursor,
+  encodeListCursor,
+} from '@/shared/domain/list-cursor';
 
 describe('list cursor codec', () => {
   it('round-trips the fields of the list that issued it', () => {

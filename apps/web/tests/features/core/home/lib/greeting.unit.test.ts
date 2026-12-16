@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { describe, expect, it } from 'vitest';
-import { greeting } from '@/features/home/lib/greeting';
+import { greeting } from '@/features/core/home/lib/greeting';
 
 describe('greeting', () => {
   it('greets by the hour with the first name', () => {

@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PublicAddressesSection } from '@/features/public-church/components/public-addresses-section';
+import { PublicAddressesSection } from '@/features/core/public-church/components/public-addresses-section';
 import type { GetPublicChurchProfile200AddressesItem } from '@/infrastructure/api/churchAPI.schemas';
 import { renderWithProviders } from '@/tests/setup/render';
 

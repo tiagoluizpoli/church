@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { maskEmail } from '@/domain/services/invitations/mask-email';
+import { maskEmail } from '@/modules/core/domain/services/invitations/mask-email';
 
 describe('maskEmail', () => {
   it('keeps the first letter and the domain only', () => {

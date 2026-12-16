@@ -1,4 +1,4 @@
-import type { UseAvailabilityAnswerInput } from '@/features/volunteers/hooks/use-availability-answer';
+import type { UseAvailabilityAnswerInput } from '@/features/scheduling/volunteers/hooks/use-availability-answer';
 
 export interface AvailabilityDetailPageProps {
   checkId: string;

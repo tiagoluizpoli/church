@@ -6,12 +6,12 @@ import type {
   CopyUsuallyServesInput,
 } from '../../domain/contracts/infrastructure/actually-serves.repository';
 import type { DrizzleActuallyServesRepositoryInput } from './drizzle-actually-serves.repository.types';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import {
   getClient,
   lockActiveMinistries,
   withChurchIsolation,
 } from './helpers';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 export class DrizzleActuallyServesRepository
   implements ActuallyServesRepository

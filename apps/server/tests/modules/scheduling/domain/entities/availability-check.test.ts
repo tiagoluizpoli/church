@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { ChurchId } from '@/domain/branded-ids/church-id';
-import type { CycleId } from '@/domain/branded-ids/cycle-id';
-import { AvailabilityCheck } from '@/domain/entities/availability-check';
-import { IllegalStateTransitionError } from '@/domain/errors/illegal-state-transition';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import { IllegalStateTransitionError } from '@/modules/core/domain/errors/illegal-state-transition';
+import { AvailabilityCheck } from '@/modules/scheduling/domain/entities/availability-check';
 
 const churchId = '11111111-1111-4111-8111-111111111111' as ChurchId;
 const cycleId = '22222222-2222-4222-8222-222222222222' as CycleId;

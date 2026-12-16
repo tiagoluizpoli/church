@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { InvitationDetailPage } from '@/features/invitations/components/invitation-detail-page';
+import { InvitationDetailPage } from '@/features/core/invitations/components/invitation-detail-page';
 import { CapabilityGate } from '@/shared/components/capability-gate';
 import { isAdminOrLeader } from '@/shared/hooks/use-caller-capabilities';
 

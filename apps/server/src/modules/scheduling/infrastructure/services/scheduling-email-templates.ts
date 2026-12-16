@@ -8,8 +8,6 @@ import {
   today,
   toTimeOfDay,
 } from '@lunalabs/time';
-import type { EmailContent } from '../../domain/contracts/infrastructure/email-layout';
-import type { EmailTemplates } from '../../domain/contracts/infrastructure/email-templates';
 import type {
   SchedulePublishedEmail,
   SchedulingEmailPayload,
@@ -26,7 +24,12 @@ import type {
   SwapRequestCoveredContentInput,
   SwapRequestPlacedContentInput,
 } from '../../domain/contracts/infrastructure/scheduling-email-templates';
-import { formatEventWhen, formatShiftLine } from './email-shift-line';
+import type { EmailContent } from '@/modules/core/domain/contracts/infrastructure/email-layout';
+import type { EmailTemplates } from '@/modules/core/domain/contracts/infrastructure/email-templates';
+import {
+  formatEventWhen,
+  formatShiftLine,
+} from '@/modules/core/infrastructure/services/email-shift-line';
 
 /** Scheduling's wording, one template per kind it sends. */
 export const schedulingEmailTemplates: EmailTemplates<SchedulingEmailPayload> =

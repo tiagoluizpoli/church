@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { NotificationKindRegistry } from '@/application/notification-kind-registry';
-import type { NotificationKindHandler } from '@/domain/contracts/application/notification-kind-registry';
-import { Notification } from '@/domain/entities/notification';
-import type { NotificationRequestKind } from '@/domain/notification-kinds';
+import { NotificationKindRegistry } from '@/modules/core/application/notification-kind-registry';
+import type { NotificationKindHandler } from '@/modules/core/domain/contracts/application/notification-kind-registry';
+import { Notification } from '@/modules/core/domain/entities/notification';
+import type { NotificationRequestKind } from '@/modules/core/domain/notification-kinds';
 
 const owner = { userId: 'user', churchId: 'church' };
 

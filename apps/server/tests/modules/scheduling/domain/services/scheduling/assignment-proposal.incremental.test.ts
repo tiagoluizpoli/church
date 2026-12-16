@@ -1,17 +1,17 @@
 import { addMinutes, parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import type { RoleId } from '@/domain/branded-ids/role-id';
-import type { ShiftId } from '@/domain/branded-ids/shift-id';
-import type { VolunteerId } from '@/domain/branded-ids/volunteer-id';
+import type { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { ShiftId } from '@/modules/scheduling/domain/branded-ids/shift-id';
 import {
   eligiblePlacements,
   updatePlacements,
-} from '@/domain/services/scheduling/assignment-proposal';
+} from '@/modules/scheduling/domain/services/scheduling/assignment-proposal';
 import type {
   Candidate,
   OpenNeed,
   Placement,
-} from '@/domain/services/scheduling/assignment-proposal.types';
+} from '@/modules/scheduling/domain/services/scheduling/assignment-proposal.types';
 import {
   testRequirement,
   testShift,

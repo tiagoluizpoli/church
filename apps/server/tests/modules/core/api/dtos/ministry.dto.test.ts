@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   ministryMapper,
   ministryResponseSchema,
-} from '@/api/dtos/ministry.dto';
-import { Ministry } from '@/domain/entities/ministry';
+} from '@/modules/core/api/dtos/ministry.dto';
+import { Ministry } from '@/modules/core/domain/entities/ministry';
 
 describe('ministryMapper', () => {
   describe('toResponse', () => {

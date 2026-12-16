@@ -3,8 +3,6 @@ import type { IPublicChurchProfileManager } from '../../domain/contracts/applica
 import type { IPublicEventManager } from '../../domain/contracts/application/public-event-manager';
 import type { WebShell } from '../../domain/contracts/infrastructure/web-shell';
 import { decodePublicEventCursor } from '../../domain/public-event-cursor';
-import type { FastifyController } from '../contracts/fastify-controller';
-import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
 import {
   publicChurchProfileErrorResponseSchema,
   publicChurchProfileParamsSchema,
@@ -16,13 +14,18 @@ import {
   publicEventsToResponse,
 } from '../dtos/public-event.dto';
 import { renderChurchPageHead } from '../utils/church-page-head';
-import { assertNotRateLimited, isRateLimited } from '../utils/rate-limit';
-import { RefusalError } from '../utils/refusal-error';
 import type {
   ChurchPageAnswer,
   ChurchPageInput,
   PublicChurchProfileControllerDependencies,
 } from './public-church-profile-controller.types';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import {
+  assertNotRateLimited,
+  isRateLimited,
+} from '@/shared/api/utils/rate-limit';
+import { RefusalError } from '@/shared/api/utils/refusal-error';
 
 /** Sign-in-free reads of the Public Church Profile, rate limited per client IP. */
 export class PublicChurchProfileController implements FastifyController {

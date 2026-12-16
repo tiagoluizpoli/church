@@ -16,12 +16,12 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
-import type { ArchiveBlocker } from '@/features/ministries/components/archive-blockers.types';
+import type { ArchiveBlocker } from '@/features/core/ministries/components/archive-blockers.types';
 import type {
   ArchiveRefusal,
   CycleBlocker,
   MinistryArchiveProps,
-} from '@/features/ministries/components/ministry-archive.types';
+} from '@/features/core/ministries/components/ministry-archive.types';
 import type { ArchiveMinistry409 } from '@/infrastructure/api/churchAPI.schemas';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { INVITATIONS_QUERY_KEY } from '@/shared/invitations/invitations-query-key';

@@ -1,4 +1,7 @@
-import { decodeListCursor, encodeListCursor } from './list-cursor';
+import {
+  decodeListCursor,
+  encodeListCursor,
+} from '@/shared/domain/list-cursor';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CALENDAR_DAY = /^\d{4}-\d{2}-\d{2}$/;

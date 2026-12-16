@@ -1,17 +1,17 @@
-import type { ChurchId } from '../../branded-ids/church-id';
-import type { CycleId } from '../../branded-ids/cycle-id';
-import type { EventId } from '../../branded-ids/event-id';
-import type { EventTimeBlockId } from '../../branded-ids/event-time-block-id';
 import type { MinistryParticipationId } from '../../branded-ids/ministry-participation-id';
-import type { RoleId } from '../../branded-ids/role-id';
-import type { SectorId } from '../../branded-ids/sector-id';
 import type { ShiftId } from '../../branded-ids/shift-id';
 import type { ShiftRequirementId } from '../../branded-ids/shift-requirement-id';
-import type { EventTimeBlock } from '../../entities/event-time-block';
 import type { Shift } from '../../entities/shift';
 import type { ShiftRequirement } from '../../entities/shift-requirement';
-import type { InstantBounds } from '../../services/planning/event-move.types';
-import type { TransactionContext } from './transaction-context';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import type { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import type { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import type { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import type { SectorId } from '@/modules/core/domain/branded-ids/sector-id';
+import type { EventTimeBlock } from '@/modules/core/domain/entities/event-time-block';
+import type { InstantBounds } from '@/modules/core/domain/services/planning/event-move.types';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 export interface CreateShiftsInput {
   churchId: ChurchId;

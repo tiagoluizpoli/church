@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
-import type { ErrorEntry } from './error-table.types';
 import type { SchedulingDomainCode } from './scheduling-error-table.types';
+import type { ErrorEntry } from '@/shared/api/utils/error-table.types';
 
 /** Scheduling's HTTP error codes: status and catalog message each. */
 export const SCHEDULING_ERROR_TABLE: Record<SchedulingDomainCode, ErrorEntry> =

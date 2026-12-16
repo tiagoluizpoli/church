@@ -6,7 +6,7 @@ import {
   type NameRefusal,
   toNameRefusal,
   validateMinistryName,
-} from '@/features/ministries/ministry-name';
+} from '@/features/core/ministries/ministry-name';
 
 interface SaveInput {
   name: string;

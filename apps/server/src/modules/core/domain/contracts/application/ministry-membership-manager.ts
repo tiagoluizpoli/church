@@ -14,15 +14,15 @@ import type { IMinistryMembershipChange } from './ministry-membership-change';
 import type {
   IUndoWindows,
   UndoWindow,
-} from '@/domain/contracts/application/undo-window';
-import type { ChurchAccessRepository } from '@/domain/contracts/infrastructure/church-access.repository';
+} from '@/modules/core/domain/contracts/application/undo-window';
+import type { ChurchAccessRepository } from '@/modules/core/domain/contracts/infrastructure/church-access.repository';
 import type {
   MembershipTarget,
   MinistryMembershipRepository,
-} from '@/domain/contracts/infrastructure/ministry-membership.repository';
-import type { RoleRepository } from '@/domain/contracts/infrastructure/role.repository';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
-import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
+} from '@/modules/core/domain/contracts/infrastructure/ministry-membership.repository';
+import type { RoleRepository } from '@/modules/core/domain/contracts/infrastructure/role.repository';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export interface SetMinistryRolesRequest {
   /** Both from the authenticated Active Church context, never the payload. */

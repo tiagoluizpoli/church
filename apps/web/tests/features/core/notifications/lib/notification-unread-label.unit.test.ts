@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { notificationUnreadLabel } from '@/features/notifications/lib/notification-unread-label';
+import { notificationUnreadLabel } from '@/features/core/notifications/lib/notification-unread-label';
 
 describe('notification unread count', () => {
   it('uses the singular only for one unread item', () => {

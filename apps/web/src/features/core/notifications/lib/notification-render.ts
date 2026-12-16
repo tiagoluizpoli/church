@@ -1,7 +1,7 @@
 import { m } from '@church/i18n/messages';
-import { notificationKindOf } from '@/features/notifications/lib/notification-kind';
-import type { NotificationOfInput } from '@/features/notifications/lib/notification-kind.types';
-import type { RenderedNotification } from '@/features/notifications/lib/notification-render.types';
+import { notificationKindOf } from '@/features/core/notifications/lib/notification-kind';
+import type { NotificationOfInput } from '@/features/core/notifications/lib/notification-kind.types';
+import type { RenderedNotification } from '@/features/core/notifications/lib/notification-render.types';
 
 /**
  * Words for a Notification, from the Module that owns its kind. A kind this

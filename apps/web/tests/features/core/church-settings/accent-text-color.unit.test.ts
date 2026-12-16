@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accentTextColor } from '@/features/church-settings/accent-text-color';
+import { accentTextColor } from '@/features/core/church-settings/accent-text-color';
 
 // The same cases pin the server's `accentTextColor` (apps/server tests/domain/church-settings.test.ts).
 describe('Text on the accent colour', () => {

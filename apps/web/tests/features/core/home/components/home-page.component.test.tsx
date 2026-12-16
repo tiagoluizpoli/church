@@ -3,15 +3,15 @@ import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
-import { PriorityLine } from '@/features/home/components/priority-line';
-import { useChurchPriority } from '@/features/home/hooks/use-church-priority';
+import { PriorityLine } from '@/features/core/home/components/priority-line';
+import { useChurchPriority } from '@/features/core/home/hooks/use-church-priority';
 import type { PrioritySource } from '@/shared/components/home-priority.types';
 import type { WidgetDefinition } from '@/shared/components/home-widget-registry.types';
 import { homeSectionQueryKey } from '@/shared/utils/home-query-keys';
 import {
   HOME_USER_ID,
   renderHomePage,
-} from '@/tests/features/home/components/render-home-page';
+} from '@/tests/features/core/home/components/render-home-page';
 import {
   activeChurchApiMock,
   DEFAULT_CHURCH_ID,

@@ -1,10 +1,10 @@
+import type { notificationKindDataSchemas } from './notification-kinds';
 import type {
   CoreNotificationCategory,
   InboxKindCategories,
   InboxMinistryIdReaders,
-} from '../../domain/notification-kinds';
-import type { SchedulingNotificationCategory } from '../../domain/scheduling-notification-kinds';
-import type { notificationKindDataSchemas } from './notification-kinds';
+} from '@/modules/core/domain/notification-kinds';
+import type { SchedulingNotificationCategory } from '@/modules/scheduling/domain/scheduling-notification-kinds';
 
 /** Every inbox kind, of every Module. */
 export type NotificationKind = keyof typeof notificationKindDataSchemas;

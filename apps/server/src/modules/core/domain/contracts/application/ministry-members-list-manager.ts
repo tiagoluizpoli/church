@@ -8,7 +8,7 @@ import type {
   MinistryMembersPage,
   MinistrySummaryCounts,
 } from '../../entities/ministry-member';
-import type { MinistryMembersRepository } from '@/domain/contracts/infrastructure/ministry-members.repository';
+import type { MinistryMembersRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-members.repository';
 
 export interface ListMinistryMembersRequest {
   churchId: ChurchId;

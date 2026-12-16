@@ -1,6 +1,6 @@
 import type { ChurchId } from '../../branded-ids/church-id';
 import type { RegularActivity } from '../../entities/regular-activity';
-import type { ChurchProgrammeRepository } from '@/domain/contracts/infrastructure/church-programme.repository';
+import type { ChurchProgrammeRepository } from '@/modules/core/domain/contracts/infrastructure/church-programme.repository';
 
 export interface GetChurchProgrammeInput {
   churchId: ChurchId;

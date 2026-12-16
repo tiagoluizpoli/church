@@ -21,7 +21,6 @@ import {
   weekdayIndex,
 } from '@lunalabs/time';
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import { recurrenceNamesDay } from '../../src/domain/recurrence';
 import type {
   ChurchDirectoryBlueprint,
   MinistryBlueprint,
@@ -76,6 +75,7 @@ import {
   type SeededGatherings,
   type SeededMinistryStructure,
 } from './development-gatherings';
+import { recurrenceNamesDay } from '@/modules/core/domain/recurrence';
 
 const MONTH_NAMES = [
   'Janeiro',

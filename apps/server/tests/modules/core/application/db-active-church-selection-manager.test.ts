@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DbActiveChurchSelectionManager } from '@/application/db-active-church-selection-manager';
-import type { ChurchId } from '@/domain/branded-ids/church-id';
-import type { UserId } from '@/domain/branded-ids/user-id';
+import { DbActiveChurchSelectionManager } from '@/modules/core/application/db-active-church-selection-manager';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
 
 const userId = 'usr_1' as UserId;
 const churchAId = 'chu_a' as ChurchId;

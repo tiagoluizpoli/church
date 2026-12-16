@@ -5,7 +5,7 @@ import type {
   ChurchPrioritySpotlightProps,
   PriorityLineProps,
 } from './priority-line.types';
-import { usePriority } from '@/features/home/hooks/use-priority';
+import { usePriority } from '@/features/core/home/hooks/use-priority';
 import {
   PrioritySpotlight,
   priorityActionClass,

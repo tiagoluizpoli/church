@@ -5,20 +5,20 @@ import {
   parseTimeOfDay,
 } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import type { EventId } from '@/domain/branded-ids/event-id';
-import type { EventTemplateId } from '@/domain/branded-ids/event-template-id';
-import type { TemplateTimeBlockId } from '@/domain/branded-ids/template-time-block-id';
-import { Cycle } from '@/domain/entities/cycle';
-import { EventTemplate } from '@/domain/entities/event-template';
-import { TemplateTimeBlock } from '@/domain/entities/template-time-block';
-import type { Recurrence } from '@/domain/recurrence';
-import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
+import type { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import type { EventTemplateId } from '@/modules/core/domain/branded-ids/event-template-id';
+import type { TemplateTimeBlockId } from '@/modules/core/domain/branded-ids/template-time-block-id';
+import { Cycle } from '@/modules/core/domain/entities/cycle';
+import { EventTemplate } from '@/modules/core/domain/entities/event-template';
+import { TemplateTimeBlock } from '@/modules/core/domain/entities/template-time-block';
+import type { Recurrence } from '@/modules/core/domain/recurrence';
+import { CycleEventGenerator } from '@/modules/core/domain/services/planning/cycle-event-generator';
 import type {
   ExistingGeneratedEvent,
   ExistingGeneratedEventTimeBlockFingerprint,
   GeneratedCycleAppendEventTimeBlockPlan,
   GeneratedCycleCreateEventPlan,
-} from '@/domain/services/planning/cycle-event-generator.types';
+} from '@/modules/core/domain/services/planning/cycle-event-generator.types';
 
 const churchId = '11111111-1111-1111-1111-111111111111';
 const templateId = '22222222-2222-2222-2222-222222222222' as EventTemplateId;

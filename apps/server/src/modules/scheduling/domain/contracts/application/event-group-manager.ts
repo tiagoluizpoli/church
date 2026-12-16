@@ -1,12 +1,12 @@
-import type { ChurchId } from '../../branded-ids/church-id';
-import type { MinistryId } from '../../branded-ids/ministry-id';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import type {
   EventGroupRepository,
   EventGroupSetup,
   EventGroupTemplate,
   SavedEventGroup,
-} from '@/domain/contracts/infrastructure/event-group.repository';
-import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
+} from '@/modules/scheduling/domain/contracts/infrastructure/event-group.repository';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export interface ReadEventGroupsInput {
   churchId: ChurchId;

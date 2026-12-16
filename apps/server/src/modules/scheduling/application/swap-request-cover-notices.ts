@@ -1,4 +1,3 @@
-import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
 import type { IScheduleBaseline } from '../domain/contracts/application/schedule-baseline';
 import type {
   FindOpenCoverInput,
@@ -7,12 +6,13 @@ import type {
   SendCoverNoticesInput,
   SwapRequestCoverNoticesDependencies,
 } from '../domain/contracts/application/swap-request-cover-notices';
-import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
-import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { SwapRequestRepository } from '../domain/contracts/infrastructure/swap-request.repository';
-import type { VolunteerRepository } from '../domain/contracts/infrastructure/volunteer.repository';
 import type { ScheduleAssignmentSnapshot } from '../domain/schedule-last-told';
 import type { SchedulingNotificationRequestSchemas } from '../domain/scheduling-notification-kinds';
+import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { VolunteerRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer.repository';
 
 /** The Shift line a Swap request Notification freezes. */
 function shiftLine({

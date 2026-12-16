@@ -6,7 +6,7 @@ import {
   getShiftDate,
   toggleShiftUnavailable,
   toggleWholeDayUnavailable,
-} from '@/features/volunteers/lib/unavailable-shifts';
+} from '@/features/scheduling/volunteers/lib/unavailable-shifts';
 
 const SAO_PAULO = 'America/Sao_Paulo'; // west of UTC
 const KOLKATA = 'Asia/Kolkata'; // east of UTC

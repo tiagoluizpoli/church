@@ -1,22 +1,22 @@
 import { type Instant, parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import { kidsFebruary2027Input } from './kids-february-2027-input';
-import type { RoleId } from '@/domain/branded-ids/role-id';
-import type { ShiftId } from '@/domain/branded-ids/shift-id';
-import type { VolunteerId } from '@/domain/branded-ids/volunteer-id';
-import type { Shift } from '@/domain/entities/shift';
-import { findAssignmentRefusal } from '@/domain/services/scheduling/assignment-eligibility';
+import type { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { ShiftId } from '@/modules/scheduling/domain/branded-ids/shift-id';
+import type { Shift } from '@/modules/scheduling/domain/entities/shift';
+import { findAssignmentRefusal } from '@/modules/scheduling/domain/services/scheduling/assignment-eligibility';
 import {
   ASSIGNMENT_REFUSAL_OPTIONS,
   type EligibilityCheck,
-} from '@/domain/services/scheduling/assignment-eligibility.types';
-import { proposeAssignments } from '@/domain/services/scheduling/assignment-proposal';
+} from '@/modules/scheduling/domain/services/scheduling/assignment-eligibility.types';
+import { proposeAssignments } from '@/modules/scheduling/domain/services/scheduling/assignment-proposal';
 import type {
   AssignmentProposal,
   ProposalVolunteer,
   ProposeAssignmentsInput,
   ProposedAddition,
-} from '@/domain/services/scheduling/assignment-proposal.types';
+} from '@/modules/scheduling/domain/services/scheduling/assignment-proposal.types';
 import {
   testRequirement,
   testShift,

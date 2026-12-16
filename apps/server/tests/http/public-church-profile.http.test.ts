@@ -8,16 +8,15 @@ import {
 import { parseTimeOfDay } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
-import { PublicChurchProfileController } from '@/api/controllers/public-church-profile-controller';
-import { DbPublicChurchProfileManager } from '@/application/db-public-church-profile-manager';
-import { DbPublicEventManager } from '@/application/db-public-event-manager';
-import type { ChurchContact } from '@/domain/church-contact';
-import type { Recurrence } from '@/domain/recurrence';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleChurchProgrammeRepository } from '@/infrastructure/repositories/drizzle-church-programme.repository';
-import { DrizzlePublicEventRepository } from '@/infrastructure/repositories/drizzle-public-event.repository';
 import { createFastify } from '@/main/fastify/setup';
+import { PublicChurchProfileController } from '@/modules/core/api/controllers/public-church-profile-controller';
+import { DbPublicChurchProfileManager } from '@/modules/core/application/db-public-church-profile-manager';
+import { DbPublicEventManager } from '@/modules/core/application/db-public-event-manager';
+import type { ChurchContact } from '@/modules/core/domain/church-contact';
+import type { Recurrence } from '@/modules/core/domain/recurrence';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleChurchProgrammeRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-programme.repository';
+import { DrizzlePublicEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-public-event.repository';
 import {
   buildChurch,
   buildChurchContactGroups,
@@ -27,6 +26,7 @@ import {
   buildChurchSocialLinks,
 } from '@/seeds/builders/church';
 import { buildEventTemplate } from '@/seeds/builders/planning';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import {
   testDb as db,
   truncateAll,

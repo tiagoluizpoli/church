@@ -2,7 +2,7 @@ import { overwriteGetLocale } from '@church/i18n/runtime';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { BackgroundRefreshIndicator } from '@/features/volunteers/components/background-refresh-indicator';
+import { BackgroundRefreshIndicator } from '@/features/scheduling/volunteers/components/background-refresh-indicator';
 import { renderWithProviders } from '@/tests/setup/render';
 
 describe('Volunteer offline + refresh UI', () => {

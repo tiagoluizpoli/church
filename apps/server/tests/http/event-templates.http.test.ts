@@ -21,21 +21,19 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbEventTemplateManager } from '@/application/db-event-template-manager';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { EventTemplateId } from '@/domain/branded-ids/event-template-id';
-import { MinistryId } from '@/domain/branded-ids/ministry-id';
-import { UserId } from '@/domain/branded-ids/user-id';
-import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
-import { DuplicateTemplateBlockLabelError } from '@/domain/errors/duplicate-template-block-label';
-import type { Recurrence } from '@/domain/recurrence';
-import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';
-import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositories/drizzle-template-precedence.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { createFastify } from '@/main/fastify/setup';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbEventTemplateManager } from '@/modules/core/application/db-event-template-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { EventTemplateId } from '@/modules/core/domain/branded-ids/event-template-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import { DuplicateTemplateBlockLabelError } from '@/modules/core/domain/errors/duplicate-template-block-label';
+import type { Recurrence } from '@/modules/core/domain/recurrence';
+import { DrizzleEventTemplateRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-template.repository';
+import { DrizzleTemplatePrecedenceRepository } from '@/modules/core/infrastructure/repositories/drizzle-template-precedence.repository';
 import {
   buildMinistry,
   buildRole,
@@ -47,6 +45,8 @@ import {
   buildShift,
   buildShiftRequirement,
 } from '@/seeds/builders/scheduling';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,

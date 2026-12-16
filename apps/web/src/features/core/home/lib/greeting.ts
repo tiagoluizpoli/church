@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import type { GreetingInput } from '@/features/home/lib/greeting.types';
+import type { GreetingInput } from '@/features/core/home/lib/greeting.types';
 
 /**
  * "Bom dia, André" by the hour in the Church's time zone: morning from 5:00,

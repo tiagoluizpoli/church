@@ -1,19 +1,19 @@
-import type { ChurchId } from '../../branded-ids/church-id';
-import type { UserId } from '../../branded-ids/user-id';
 import type { Assignment } from '../../entities/assignment';
 import type { SwapRequest } from '../../entities/swap-request';
 import type { SchedulingNotificationRequestSchemas } from '../../scheduling-notification-kinds';
-import type { IChurchNotifications } from './church-notifications';
 import type {
   IScheduleBaseline,
   ScheduledAssignmentSnapshot,
 } from './schedule-baseline';
-import type { UndoWindow } from './undo-window';
-import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
-import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
-import type { SwapRequestRepository } from '@/domain/contracts/infrastructure/swap-request.repository';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
-import type { VolunteerRepository } from '@/domain/contracts/infrastructure/volunteer.repository';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
+import type { UndoWindow } from '@/modules/core/domain/contracts/application/undo-window';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { VolunteerRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer.repository';
+import type { SwapRequestRepository } from '@/modules/scheduling/domain/contracts/infrastructure/swap-request.repository';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 export interface FindOpenCoverInput {
   churchId: ChurchId;

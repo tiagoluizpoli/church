@@ -25,31 +25,31 @@ import type {
 import type { CreateParticipationAssignmentResult } from '../domain/contracts/application/assignment-manager';
 import type { AssignmentRepository } from '../domain/contracts/infrastructure/assignment.repository';
 import type { AssignmentAuditRepository } from '../domain/contracts/infrastructure/assignment-audit.repository';
-import type { EventRepository } from '../domain/contracts/infrastructure/event.repository';
-import type { EventTimeBlockRepository } from '../domain/contracts/infrastructure/event-time-block.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
 import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.repository';
 import type { SwapRequestRepository } from '../domain/contracts/infrastructure/swap-request.repository';
 import type { UnavailableShiftRepository } from '../domain/contracts/infrastructure/unavailable-shift.repository';
-import type { VolunteerRepository } from '../domain/contracts/infrastructure/volunteer.repository';
 import {
   type Assignment,
   isActiveAssignmentStatus,
 } from '../domain/entities/assignment';
 import type { Shift } from '../domain/entities/shift';
 import type { ShiftRequirement } from '../domain/entities/shift-requirement';
-import {
-  EventCancelledError,
-  EventTimeBlockCancelledError,
-} from '../domain/errors/event-cancelled';
 import { ShiftRequirementFullError } from '../domain/errors/shift-requirement-full';
 import { ShiftStartedError } from '../domain/errors/shift-started';
-import { eventTimeBlockCancellation } from '../domain/event-time-block-cancellation';
 import {
   findAssignmentRefusal,
   isMarkedUnavailable,
 } from '../domain/services/scheduling/assignment-eligibility';
 import type { AssignmentEligibility } from '../domain/services/scheduling/assignment-eligibility.types';
+import type { EventRepository } from '@/modules/core/domain/contracts/infrastructure/event.repository';
+import type { EventTimeBlockRepository } from '@/modules/core/domain/contracts/infrastructure/event-time-block.repository';
+import type { VolunteerRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer.repository';
+import {
+  EventCancelledError,
+  EventTimeBlockCancelledError,
+} from '@/modules/core/domain/errors/event-cancelled';
+import { eventTimeBlockCancellation } from '@/modules/core/domain/event-time-block-cancellation';
 
 /**
  * The Assignment lifecycle (#1122): every way an Assignment comes and goes,

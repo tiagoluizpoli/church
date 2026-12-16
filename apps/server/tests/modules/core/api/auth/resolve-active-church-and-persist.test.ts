@@ -10,7 +10,7 @@ vi.mock('@/main/di/server-auth', () => ({
 }));
 
 const { resolveActiveChurchAndPersist } = await import(
-  '@/api/auth/resolve-active-church-and-persist'
+  '@/modules/core/api/auth/resolve-active-church-and-persist'
 );
 const { auth } = await import('@/main/di/server-auth');
 // The real session lookup over the mocked auth instance.

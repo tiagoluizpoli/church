@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   relativeDayName,
   startsIn,
-} from '@/features/volunteers/lib/assignment-day-label';
+} from '@/features/scheduling/volunteers/lib/assignment-day-label';
 
 const timeZone = 'America/Sao_Paulo';
 

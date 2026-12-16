@@ -9,7 +9,7 @@ import type {
   PersonDetailView,
 } from '../../entities/people-list-item';
 import type { IAuthorityManager } from './authority-manager';
-import type { PeopleListRepository } from '@/domain/contracts/infrastructure/people-list.repository';
+import type { PeopleListRepository } from '@/modules/core/domain/contracts/infrastructure/people-list.repository';
 
 export interface ListPeopleRequest {
   churchId: ChurchId;

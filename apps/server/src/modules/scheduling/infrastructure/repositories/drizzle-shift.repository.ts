@@ -11,7 +11,6 @@ import {
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { fromDate, nowAsDate, toDate } from '@lunalabs/time';
 import { and, asc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
-import { EventTimeBlockId } from '../../domain/branded-ids/event-time-block-id';
 import { ShiftId } from '../../domain/branded-ids/shift-id';
 import type {
   CreateEventTimeBlockShiftsInput,
@@ -45,13 +44,18 @@ import type { Shift } from '../../domain/entities/shift';
 import type { ShiftRequirement } from '../../domain/entities/shift-requirement';
 import { mapShift } from '../mappers/shift.mapper';
 import { mapShiftRequirement } from '../mappers/shift-requirement.mapper';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import type { DrizzleShiftRepositoryInput } from './drizzle-shift.repository.types';
-import { getClient, isValidUuid, withChurchIsolation } from './helpers';
+import { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import {
+  getClient,
+  isValidUuid,
+  withChurchIsolation,
+} from '@/modules/core/infrastructure/repositories/helpers';
 import {
   liveEventTimeBlock,
   shownEventTimeBlock,
-} from './live-event-time-block';
+} from '@/modules/core/infrastructure/repositories/live-event-time-block';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 export class DrizzleShiftRepository implements ShiftRepository {
   constructor({ db }: DrizzleShiftRepositoryInput) {

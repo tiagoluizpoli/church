@@ -15,18 +15,18 @@ import type {
   INotificationKindRegistry,
   NotificationKindHandler,
 } from './notification-kind-registry';
-import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
 import type {
   EmailLocale,
   EmailPayload,
   EmailSender,
-} from '@/domain/contracts/infrastructure/email-sender';
-import type { NotificationRepository } from '@/domain/contracts/infrastructure/notification.repository';
+} from '@/modules/core/domain/contracts/infrastructure/email-sender';
+import type { NotificationRepository } from '@/modules/core/domain/contracts/infrastructure/notification.repository';
 import type {
   OutboxMessage,
   OutboxRepository,
-} from '@/domain/contracts/infrastructure/outbox.repository';
-import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
+} from '@/modules/core/domain/contracts/infrastructure/outbox.repository';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 /** The kinds the drainer and the sinks look up; they know none of them themselves. */
 export type OutboxKindRegistry = INotificationKindRegistry<

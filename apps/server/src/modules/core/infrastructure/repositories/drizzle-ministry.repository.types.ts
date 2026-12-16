@@ -1,5 +1,5 @@
 import type { MinistryReviewAnswer } from '../../domain/contracts/infrastructure/ministry-review-answer';
-import type { AnyDrizzleDb } from './drizzle-db.types';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 export interface RefuseNameInUseInput<T> {
   write: Promise<T>;

@@ -2,7 +2,7 @@ import type {
   CachedNotificationInbox,
   NotificationScope,
   WriteCachedNotificationInboxInput,
-} from '@/features/notifications/lib/notification-cache.types';
+} from '@/features/core/notifications/lib/notification-cache.types';
 import {
   LEGACY_STORAGE_KEYS,
   STORAGE_PREFIX,

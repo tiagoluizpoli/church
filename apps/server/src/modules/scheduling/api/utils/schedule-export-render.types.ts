@@ -7,7 +7,7 @@ import type { Locale } from '@church/i18n/runtime';
 import type {
   ScheduleExportData,
   ScheduleExportPart,
-} from '@/domain/contracts/application/schedule-export-reader';
+} from '@/modules/scheduling/domain/contracts/application/schedule-export-reader';
 
 export interface ScheduleExportTextInput {
   data: ScheduleExportData;

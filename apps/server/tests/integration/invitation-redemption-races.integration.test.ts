@@ -24,26 +24,26 @@ import {
   it,
   vi,
 } from 'vitest';
-import { DbRedemptionManager } from '@/application/db-redemption-manager';
-import { InvitationVerificationCodeManager } from '@/application/invitation-verification-code-manager';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { ChurchInvitationId } from '@/domain/branded-ids/church-invitation-id';
-import { MinistryId } from '@/domain/branded-ids/ministry-id';
-import { MinistryInvitationId } from '@/domain/branded-ids/ministry-invitation-id';
-import { RoleId } from '@/domain/branded-ids/role-id';
-import { UserId } from '@/domain/branded-ids/user-id';
-import { InvitationNotPendingError } from '@/domain/errors/invitation-not-pending';
-import { InviteeAlreadyChurchMemberError } from '@/domain/errors/invitee-already-church-member';
-import { MinistryGrantWithoutChurchMembershipError } from '@/domain/errors/ministry-grant-without-church-membership';
-import { DrizzleInvitationVerificationCodeRepository } from '@/infrastructure/repositories/drizzle-invitation-verification-code.repository';
-import { DrizzleRedemptionRepository } from '@/infrastructure/repositories/drizzle-redemption.repository';
-import { DrizzleSecurityLogRepository } from '@/infrastructure/repositories/drizzle-security-log.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
-import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
-import { BetterAuthRedemptionIdentityGateway } from '@/infrastructure/services/better-auth-redemption-identity-gateway';
-import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
 import { emailTemplates } from '@/main/di/email-templates';
 import { auth, createServerAuth } from '@/main/di/server-auth';
+import { DbRedemptionManager } from '@/modules/core/application/db-redemption-manager';
+import { InvitationVerificationCodeManager } from '@/modules/core/application/invitation-verification-code-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { ChurchInvitationId } from '@/modules/core/domain/branded-ids/church-invitation-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { MinistryInvitationId } from '@/modules/core/domain/branded-ids/ministry-invitation-id';
+import { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { InvitationNotPendingError } from '@/modules/core/domain/errors/invitation-not-pending';
+import { InviteeAlreadyChurchMemberError } from '@/modules/core/domain/errors/invitee-already-church-member';
+import { MinistryGrantWithoutChurchMembershipError } from '@/modules/core/domain/errors/ministry-grant-without-church-membership';
+import { DrizzleInvitationVerificationCodeRepository } from '@/modules/core/infrastructure/repositories/drizzle-invitation-verification-code.repository';
+import { DrizzleRedemptionRepository } from '@/modules/core/infrastructure/repositories/drizzle-redemption.repository';
+import { DrizzleSecurityLogRepository } from '@/modules/core/infrastructure/repositories/drizzle-security-log.repository';
+import { DrizzleVolunteerRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer.repository';
+import { BetterAuthRedemptionIdentityGateway } from '@/modules/core/infrastructure/services/better-auth-redemption-identity-gateway';
+import { CaptureEmailSender } from '@/modules/core/infrastructure/services/capture-email-sender';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import {

@@ -33,13 +33,13 @@ import {
   WorkspaceIntroPanel,
   WorkspacePage,
 } from '@/components/workspace-page';
-import { CreateMinistryDialog } from '@/features/ministries/components/create-ministry-dialog';
+import { CreateMinistryDialog } from '@/features/core/ministries/components/create-ministry-dialog';
 import type {
   FilterBarProps,
   MinistryListPageProps,
   MinistryRow,
   StatusFilter,
-} from '@/features/ministries/components/ministry-list-page.types';
+} from '@/features/core/ministries/components/ministry-list-page.types';
 import { cn } from '@/lib/utils';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AuthorityService } from '@/domain/authority/authority-service';
+import { AuthorityService } from '@/modules/core/domain/authority/authority-service';
 import type {
   AuthorityActor,
   AuthorityDecision,
@@ -8,11 +8,11 @@ import type {
   ChurchMembershipFact,
   MinistryMembershipFact,
   MinistryMembershipOperation,
-} from '@/domain/authority/types';
-import type { ChurchId } from '@/domain/branded-ids/church-id';
-import type { MinistryId } from '@/domain/branded-ids/ministry-id';
-import type { UserId } from '@/domain/branded-ids/user-id';
-import type { VolunteerId } from '@/domain/branded-ids/volunteer-id';
+} from '@/modules/core/domain/authority/types';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
 
 // ---------------------------------------------------------------------------
 // Shared fixtures

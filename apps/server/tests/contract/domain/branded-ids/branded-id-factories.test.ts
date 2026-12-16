@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { EventId } from '@/domain/branded-ids/event-id';
-import { TeamId } from '@/domain/branded-ids/team-id';
-import { UnavailableShiftId } from '@/domain/branded-ids/unavailable-shift-id';
-import { UsualSetupId } from '@/domain/branded-ids/usual-setup-id';
+import { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import { TeamId } from '@/modules/core/domain/branded-ids/team-id';
+import { UnavailableShiftId } from '@/modules/scheduling/domain/branded-ids/unavailable-shift-id';
+import { UsualSetupId } from '@/modules/scheduling/domain/branded-ids/usual-setup-id';
 
 describe('Branded ID factories', () => {
   it.each([

@@ -1,17 +1,17 @@
 import type { ExportPer } from '@church/domain-rules/schedule-export-per';
 import type { ExportPartStepFacts } from '@church/domain-rules/schedule-export-wording';
 import type { FastifyRequest } from 'fastify';
-import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
-import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type {
   IScheduleExportReader,
   ScheduleExportData,
 } from '../../domain/contracts/application/schedule-export-reader';
-import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import type {
   ScheduleExportParams,
   ScheduleExportRangeQuery,
 } from '../dtos/schedule-export.dto';
+import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
+import type { IAuthorityGuard } from '@/modules/core/domain/contracts/application/authority-guard';
+import type { SessionGateway } from '@/modules/core/domain/contracts/infrastructure/session-gateway';
 
 export interface ScheduleExportControllerDependencies {
   scheduleExportReader: IScheduleExportReader;

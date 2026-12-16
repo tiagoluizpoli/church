@@ -11,7 +11,7 @@ import type {
 import {
   openPersonMinistryMenu,
   pickPersonMinistryAction,
-} from '@/tests/features/people/components/person-ministry-menu';
+} from '@/tests/features/core/people/components/person-ministry-menu';
 import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import type { ChildrenProps } from '@/tests/setup/children-props';
 import { renderRoute } from '@/tests/setup/render-route';

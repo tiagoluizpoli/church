@@ -10,12 +10,6 @@ import {
   assertMinistryFunction,
   assertMinistryManagement,
 } from '../auth/authority-access';
-import type { FastifyController } from '../contracts/fastify-controller';
-import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
-import {
-  authErrorResponses,
-  errorResponseSchema,
-} from '../dtos/error-response.dto';
 import { ministryParamsSchema } from '../dtos/id.dto';
 import {
   addMinistryMemberBodySchema,
@@ -28,11 +22,17 @@ import {
   ministrySummaryResponseSchema,
   undoMinistryMemberAddBodySchema,
 } from '../dtos/ministry-members.dto';
-import { withPageLimit } from '../dtos/page-limit.dto';
 import { membershipOutcomeMapper } from '../dtos/people-list.dto';
-import { RefusalError } from '../utils/refusal-error';
 import { requestCaller } from '../utils/request-caller';
 import type { MinistryMembersControllerDependencies } from './ministry-members-controller.types';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import {
+  authErrorResponses,
+  errorResponseSchema,
+} from '@/shared/api/dtos/error-response.dto';
+import { withPageLimit } from '@/shared/api/dtos/page-limit.dto';
+import { RefusalError } from '@/shared/api/utils/refusal-error';
 
 /** A Ministry's Membros tab, for ChurchAdmins and the Ministry's own leaders: the list, who could be added, and the add. */
 export class MinistryMembersController implements FastifyController {

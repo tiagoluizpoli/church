@@ -1,9 +1,9 @@
-import type { FastifyController } from '@/api/contracts/fastify-controller';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
-import { AssignCycleController } from '@/api/controllers/assign-cycle-controller';
-import type { AssignCycleControllerDependencies } from '@/api/controllers/assign-cycle-controller.types';
-import { AssignStaffingController } from '@/api/controllers/assign-staffing-controller';
-import type { AssignStaffingControllerDependencies } from '@/api/controllers/assign-staffing-controller.types';
+import { AssignCycleController } from '@/modules/scheduling/api/controllers/assign-cycle-controller';
+import type { AssignCycleControllerDependencies } from '@/modules/scheduling/api/controllers/assign-cycle-controller.types';
+import { AssignStaffingController } from '@/modules/scheduling/api/controllers/assign-staffing-controller';
+import type { AssignStaffingControllerDependencies } from '@/modules/scheduling/api/controllers/assign-staffing-controller.types';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 
 type AssignControllersDependencies = AssignCycleControllerDependencies &
   AssignStaffingControllerDependencies;

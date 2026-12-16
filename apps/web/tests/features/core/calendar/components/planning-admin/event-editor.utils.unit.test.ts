@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   createEventForm,
   toEventSaveRefusal,
-} from '@/features/scheduling/components/planning-admin/event-editor.utils';
+} from '@/features/core/calendar/components/planning-admin/event-editor.utils';
 
 const TIME_ZONE = 'America/Sao_Paulo';
 const cycle = { startDate: '2026-10-12', endDate: '2026-10-25' };

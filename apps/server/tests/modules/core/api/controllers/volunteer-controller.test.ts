@@ -9,14 +9,14 @@ import {
   it,
   vi,
 } from 'vitest';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
-import { VolunteerController } from '@/api/controllers/volunteer-controller';
-import { VolunteerSchedulingController } from '@/api/controllers/volunteer-schedule-controller';
-import { memberNotificationSchemas } from '@/api/dtos/member-notification.dto';
-import { CheckAccessDeniedError } from '@/domain/errors/check-access-denied';
-import { IsolationBreachError } from '@/domain/errors/isolation-breach-error';
 import { inboxKinds } from '@/main/di/notification-kinds';
 import { createFastify } from '@/main/fastify/setup';
+import { VolunteerController } from '@/modules/core/api/controllers/volunteer-controller';
+import { memberNotificationSchemas } from '@/modules/core/api/dtos/member-notification.dto';
+import { IsolationBreachError } from '@/modules/core/domain/errors/isolation-breach-error';
+import { VolunteerSchedulingController } from '@/modules/scheduling/api/controllers/volunteer-schedule-controller';
+import { CheckAccessDeniedError } from '@/modules/scheduling/domain/errors/check-access-denied';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';

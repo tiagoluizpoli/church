@@ -1,12 +1,13 @@
 // biome-ignore-all lint/style/useNamingConvention: Sentry envelope fields are snake_case on the wire
+
+import { scrubEvent } from '../privacy/privacy';
 import type {
   EnvelopeRefusal,
   EnvelopeUrlInput,
   ErrorEnvelopeOutcome,
   ForwardEnvelopeInput,
   ParseErrorEnvelopeInput,
-} from '../../domain/contracts/infrastructure/error-report-tunnel';
-import { scrubEvent } from '../privacy/privacy';
+} from '@/shared/domain/contracts/infrastructure/error-report-tunnel';
 
 function parseJson(text: string | undefined): unknown {
   try {

@@ -2,7 +2,7 @@ import type {
   PeopleListFilters,
   PeopleListScope,
 } from '../../domain/entities/people-list-item';
-import type { AnyDrizzleDb } from './drizzle-db.types';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 export interface DrizzlePeopleListRepositoryInput {
   db: AnyDrizzleDb;

@@ -5,8 +5,6 @@ import type { IActiveChurchSelectionManager } from '../../domain/contracts/appli
 import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { requireSession } from '../auth/require-session';
 import { resolveActiveChurchAndPersist } from '../auth/resolve-active-church-and-persist';
-import type { FastifyController } from '../contracts/fastify-controller';
-import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
 import {
   type ActiveChurchStatusResponse,
   activeChurchMapper,
@@ -14,17 +12,19 @@ import {
   churchSelectionListResponseSchema,
   selectActiveChurchBodySchema,
 } from '../dtos/active-church.dto';
-import {
-  authErrorResponses,
-  errorResponseSchema,
-  sessionErrorResponses,
-} from '../dtos/error-response.dto';
-import { headersFromRequest } from '../utils/headers';
-import { RefusalError } from '../utils/refusal-error';
 import type {
   ActiveChurchControllerDependencies,
   BuildStatusResponseInput,
 } from './active-church-controller.types';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import {
+  authErrorResponses,
+  errorResponseSchema,
+  sessionErrorResponses,
+} from '@/shared/api/dtos/error-response.dto';
+import { headersFromRequest } from '@/shared/api/utils/headers';
+import { RefusalError } from '@/shared/api/utils/refusal-error';
 
 // The request id doubles as the reference code a Person reads out to support.
 const internalErrorResponseSchema = errorResponseSchema.extend({

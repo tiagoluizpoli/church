@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { MinistryWorkspace } from '@/features/ministries/components/ministry-workspace';
+import { MinistryWorkspace } from '@/features/core/ministries/components/ministry-workspace';
 import {
   ministryGuideSteps,
   ministryTabs,

@@ -1,10 +1,10 @@
 import * as Sentry from '@sentry/bun';
+import { scrubEvent } from '../privacy/privacy';
+import type { InitErrorReportingInput } from './sentry-error-reporter.types';
 import type {
   ErrorReport,
   ErrorReporter,
-} from '../../domain/contracts/infrastructure/error-reporter';
-import { scrubEvent } from '../privacy/privacy';
-import type { InitErrorReportingInput } from './sentry-error-reporter.types';
+} from '@/shared/domain/contracts/infrastructure/error-reporter';
 
 /**
  * Errors only: no tracing, no default integrations (reports are captured

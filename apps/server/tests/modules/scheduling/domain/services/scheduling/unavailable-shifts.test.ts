@@ -1,12 +1,12 @@
 import { parseCalendarDay, parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import type { ShiftId } from '@/domain/branded-ids/shift-id';
-import { CrossMinistryScopeError } from '@/domain/errors/cross-ministry-scope';
+import { CrossMinistryScopeError } from '@/modules/core/domain/errors/cross-ministry-scope';
+import type { ShiftId } from '@/modules/scheduling/domain/branded-ids/shift-id';
 import {
   assertUnavailableShiftsWithinScope,
   expandWholeDayShiftIds,
   resolveShiftAvailability,
-} from '@/domain/services/scheduling/unavailable-shifts';
+} from '@/modules/scheduling/domain/services/scheduling/unavailable-shifts';
 
 const shiftA = '11111111-1111-4111-8111-111111111111' as ShiftId;
 const shiftB = '22222222-2222-4222-8222-222222222222' as ShiftId;

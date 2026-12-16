@@ -1,10 +1,10 @@
 import type { Instant } from '@lunalabs/time';
-import type { ChurchId } from '../../branded-ids/church-id';
-import type { CycleId } from '../../branded-ids/cycle-id';
-import type { MinistryId } from '../../branded-ids/ministry-id';
-import type { UserId } from '../../branded-ids/user-id';
 import type { AppliedProposalAddition } from '../../services/scheduling/assignment-proposal.types';
-import type { TransactionContext } from './transaction-context';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 /** One committed Apply and its outcome (ADR 0013). */
 export interface AssignmentProposalApplication {

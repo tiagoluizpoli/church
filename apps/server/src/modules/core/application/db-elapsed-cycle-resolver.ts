@@ -2,9 +2,9 @@ import { now, today } from '@lunalabs/time';
 import type {
   DbElapsedCycleResolverDependencies,
   IElapsedCycleResolver,
-} from '@/domain/contracts/application/elapsed-cycle-resolver';
-import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
-import type { CycleRepository } from '@/domain/contracts/infrastructure/cycle.repository';
+} from '@/modules/core/domain/contracts/application/elapsed-cycle-resolver';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
 
 export class DbElapsedCycleResolver implements IElapsedCycleResolver {
   private readonly churchRepository: ChurchRepository;

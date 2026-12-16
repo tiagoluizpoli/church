@@ -1,8 +1,8 @@
 import { instantSchema } from '@lunalabs/time';
 import { z } from 'zod';
 import { LEADER_SWAP_REQUEST_STATUS_OPTIONS } from '../../domain/entities/swap-request';
-import { errorResponseSchema } from './error-response.dto';
-import { cycleIdSchema, idSchema } from './id.dto';
+import { cycleIdSchema, idSchema } from '@/modules/core/api/dtos/id.dto';
+import { errorResponseSchema } from '@/shared/api/dtos/error-response.dto';
 
 // The note's maximum length is enforced by the domain (400 naming the limit),
 // not here: a schema violation would answer 422.

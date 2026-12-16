@@ -1,21 +1,21 @@
 import { vi } from 'vitest';
-import { ScheduleBaseline } from '@/application/schedule-baseline';
-import { SwapRequestCoverNotices } from '@/application/swap-request-cover-notices';
-import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
-import type { ISchedulePublishedNotices } from '@/domain/contracts/application/schedule-published-notices';
-import type { ISwapRequestCoverNotices } from '@/domain/contracts/application/swap-request-cover-notices';
-import type { DbSwapRequestManagerDependencies } from '@/domain/contracts/application/swap-request-manager';
-import type { SchedulingNotificationRequestSchemas } from '@/domain/scheduling-notification-kinds';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
-import type { AnyDrizzleDb } from '@/infrastructure/repositories/drizzle-db.types';
-import { DrizzleEventRepository } from '@/infrastructure/repositories/drizzle-event.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
-import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
-import { DrizzleShiftRepository } from '@/infrastructure/repositories/drizzle-shift.repository';
-import { DrizzleSwapRequestRepository } from '@/infrastructure/repositories/drizzle-swap-request.repository';
-import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
+import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-event.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
+import { DrizzleVolunteerRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer.repository';
+import { ScheduleBaseline } from '@/modules/scheduling/application/schedule-baseline';
+import { SwapRequestCoverNotices } from '@/modules/scheduling/application/swap-request-cover-notices';
+import type { ISchedulePublishedNotices } from '@/modules/scheduling/domain/contracts/application/schedule-published-notices';
+import type { ISwapRequestCoverNotices } from '@/modules/scheduling/domain/contracts/application/swap-request-cover-notices';
+import type { DbSwapRequestManagerDependencies } from '@/modules/scheduling/domain/contracts/application/swap-request-manager';
+import type { SchedulingNotificationRequestSchemas } from '@/modules/scheduling/domain/scheduling-notification-kinds';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { DrizzleShiftRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-shift.repository';
+import { DrizzleSwapRequestRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-swap-request.repository';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 import { buildDrizzleAssignmentLifecycle } from '@/tests/test-support/assignment-lifecycle';
 
 export interface DrizzleSwapRequestCoverNoticesInput {

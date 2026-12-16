@@ -7,7 +7,7 @@ import {
   PLATFORM_ACCENT,
 } from '@church/domain-rules/email-accent';
 import { m } from '@church/i18n/messages';
-import { paintableAccent } from '@/features/church-settings/church-settings-form';
+import { paintableAccent } from '@/features/core/church-settings/church-settings-form';
 import { cn } from '@/lib/utils';
 
 interface EmailHeaderPreviewProps {

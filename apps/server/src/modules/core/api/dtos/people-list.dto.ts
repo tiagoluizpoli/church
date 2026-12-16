@@ -8,9 +8,9 @@ import {
   PEOPLE_ACCESS_OPTIONS,
 } from '../../domain/entities/people-list-item';
 import { decodePeopleListCursor } from '../../domain/people-list-cursor';
-import { RefusalError } from '../utils/refusal-error';
-import { errorResponseSchema } from './error-response.dto';
 import { idSchema, ministryIdSchema } from './id.dto';
+import { errorResponseSchema } from '@/shared/api/dtos/error-response.dto';
+import { RefusalError } from '@/shared/api/utils/refusal-error';
 
 export const peopleListResponseSchema = z.object({
   items: z.array(

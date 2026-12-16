@@ -1,6 +1,6 @@
 import { parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import { eventTimeBlockMovePath } from '@/domain/services/planning/event-time-block-move-path';
+import { eventTimeBlockMovePath } from '@/modules/core/domain/services/planning/event-time-block-move-path';
 
 const at = (hour: number) =>
   parseInstant({

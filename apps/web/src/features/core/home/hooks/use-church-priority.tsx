@@ -1,7 +1,7 @@
-import { useSetupProgress } from '@/features/home/components/church-section';
-import { ChurchPrioritySpotlight } from '@/features/home/components/priority-line';
-import { usePeopleCounts } from '@/features/home/components/summary-widgets';
-import { churchPriorities } from '@/features/home/lib/priority';
+import { useSetupProgress } from '@/features/core/home/components/church-section';
+import { ChurchPrioritySpotlight } from '@/features/core/home/components/priority-line';
+import { usePeopleCounts } from '@/features/core/home/components/summary-widgets';
+import { churchPriorities } from '@/features/core/home/lib/priority';
 import type {
   PriorityAnswer,
   PrioritySourceInput,

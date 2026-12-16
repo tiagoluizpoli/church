@@ -5,7 +5,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { EventCancelDialog } from '@/features/scheduling/components/planning-admin/event-cancel-dialog';
+import { EventCancelDialog } from '@/features/core/calendar/components/planning-admin/event-cancel-dialog';
 import { TimezoneProvider } from '@/shared/components/timezone-provider';
 import { waitForDialogFocus } from '@/tests/setup/dialog';
 import { renderWithProviders } from '@/tests/setup/render';

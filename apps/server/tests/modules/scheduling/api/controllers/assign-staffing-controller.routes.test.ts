@@ -11,9 +11,9 @@ import {
   it,
   vi,
 } from 'vitest';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
-import { Assignment } from '@/domain/entities/assignment';
 import { createFastify } from '@/main/fastify/setup';
+import { Assignment } from '@/modules/scheduling/domain/entities/assignment';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import { AssignControllers } from '@/tests/test-support/assign-controllers';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';

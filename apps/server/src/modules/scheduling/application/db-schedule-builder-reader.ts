@@ -1,5 +1,4 @@
 import { compareInstants, fromDate, type Instant } from '@lunalabs/time';
-import type { VolunteerId } from '../domain/branded-ids/volunteer-id';
 import type { IParticipationReader } from '../domain/contracts/application/participation-reader';
 import type {
   BuildBuilderEventViewInput,
@@ -23,18 +22,19 @@ import type {
   SortEligibleVolunteersInput,
 } from '../domain/contracts/application/schedule-builder-reader';
 import type { IScheduleChangeReader } from '../domain/contracts/application/schedule-change-reader';
-import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.repository';
-import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
-import type { PlanningEventRepository } from '../domain/contracts/infrastructure/planning-event.repository';
-import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
 import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.repository';
-import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
-import type { VolunteerRepository } from '../domain/contracts/infrastructure/volunteer.repository';
 import type { Assignment } from '../domain/entities/assignment';
 import type { Shift } from '../domain/entities/shift';
 import type { ShiftRequirement } from '../domain/entities/shift-requirement';
-import { isEventTimeBlockCancelled } from '../domain/event-time-block-cancellation';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { PlanningEventRepository } from '@/modules/core/domain/contracts/infrastructure/planning-event.repository';
+import type { RoleRepository } from '@/modules/core/domain/contracts/infrastructure/role.repository';
+import type { VolunteerRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer.repository';
+import { isEventTimeBlockCancelled } from '@/modules/core/domain/event-time-block-cancellation';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 function dedupeVolunteersById(
   volunteers: QualifiedVolunteerRef[],

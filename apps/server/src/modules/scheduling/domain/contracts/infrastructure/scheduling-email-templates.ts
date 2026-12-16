@@ -1,4 +1,4 @@
-import type { EmailLocale } from '@/domain/contracts/infrastructure/email-sender';
+import type { EmailLocale } from '@/modules/core/domain/contracts/infrastructure/email-sender';
 import type {
   AvailabilityEmail,
   CycleReadyToPrepareEmail,
@@ -10,7 +10,7 @@ import type {
   SwapRequestCoveredEmail,
   SwapRequestEmail,
   SwapRequestPlacedEmail,
-} from '@/domain/contracts/infrastructure/scheduling-email-sender';
+} from '@/modules/scheduling/domain/contracts/infrastructure/scheduling-email-sender';
 
 export type MemberNotificationEmail =
   | AvailabilityEmail

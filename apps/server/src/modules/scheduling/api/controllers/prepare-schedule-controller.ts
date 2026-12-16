@@ -1,16 +1,4 @@
-import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
-import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IScheduleReadModel } from '../../domain/contracts/application/schedule-read-model';
-import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
-import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
-import { resolveLeadershipScope } from '../auth/authority-access';
-import type { FastifyController } from '../contracts/fastify-controller';
-import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
-import {
-  authErrorResponses,
-  errorResponseSchema,
-} from '../dtos/error-response.dto';
-import { withDefaultPageLimit } from '../dtos/page-limit.dto';
 import {
   participationMapper,
   scheduleInsightsResponseSchema,
@@ -20,6 +8,18 @@ import {
   scheduleRouteParamsSchema,
 } from '../dtos/participation.dto';
 import type { PrepareScheduleControllerDependencies } from './prepare-schedule-controller.types';
+import { registerActiveChurchPreValidation } from '@/modules/core/api/auth/active-church-pre-validation';
+import { resolveLeadershipScope } from '@/modules/core/api/auth/authority-access';
+import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
+import type { IAuthorityGuard } from '@/modules/core/domain/contracts/application/authority-guard';
+import type { SessionGateway } from '@/modules/core/domain/contracts/infrastructure/session-gateway';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import {
+  authErrorResponses,
+  errorResponseSchema,
+} from '@/shared/api/dtos/error-response.dto';
+import { withDefaultPageLimit } from '@/shared/api/dtos/page-limit.dto';
 
 /**
  * Prepare routes over the caller's Schedules: the list, staffing trends and

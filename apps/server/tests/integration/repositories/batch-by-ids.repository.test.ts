@@ -1,21 +1,21 @@
 import { fromDate } from '@lunalabs/time';
 import pg from 'pg';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { CycleId } from '@/domain/branded-ids/cycle-id';
-import { EventId } from '@/domain/branded-ids/event-id';
-import { RoleId } from '@/domain/branded-ids/role-id';
-import { ShiftId } from '@/domain/branded-ids/shift-id';
-import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
-import { DrizzleEventRepository } from '@/infrastructure/repositories/drizzle-event.repository';
-import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
-import { DrizzleShiftRepository } from '@/infrastructure/repositories/drizzle-shift.repository';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-event.repository';
+import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
+import { ShiftId } from '@/modules/scheduling/domain/branded-ids/shift-id';
+import { DrizzleShiftRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-shift.repository';
+import { buildRole } from '@/seeds/builders/ministry';
+import { buildShift } from '@/seeds/builders/scheduling';
 import {
   asTxContext,
   DrizzleTransactionContext,
-} from '@/infrastructure/repositories/drizzle-transaction-context';
-import { buildRole } from '@/seeds/builders/ministry';
-import { buildShift } from '@/seeds/builders/scheduling';
+} from '@/shared/infrastructure/repositories/drizzle-transaction-context';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,

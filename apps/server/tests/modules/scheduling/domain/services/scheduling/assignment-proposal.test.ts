@@ -1,20 +1,20 @@
 import { type Instant, parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import type { RoleId } from '@/domain/branded-ids/role-id';
-import type { ShiftId } from '@/domain/branded-ids/shift-id';
-import type { ShiftRequirementId } from '@/domain/branded-ids/shift-requirement-id';
-import type { VolunteerId } from '@/domain/branded-ids/volunteer-id';
-import type { Shift } from '@/domain/entities/shift';
-import type { ShiftRequirement } from '@/domain/entities/shift-requirement';
+import type { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { ShiftId } from '@/modules/scheduling/domain/branded-ids/shift-id';
+import type { ShiftRequirementId } from '@/modules/scheduling/domain/branded-ids/shift-requirement-id';
+import type { Shift } from '@/modules/scheduling/domain/entities/shift';
+import type { ShiftRequirement } from '@/modules/scheduling/domain/entities/shift-requirement';
 import {
   findStaleAdditions,
   proposalReviewTokenFor,
   proposeAssignments,
-} from '@/domain/services/scheduling/assignment-proposal';
+} from '@/modules/scheduling/domain/services/scheduling/assignment-proposal';
 import type {
   ProposalAssignment,
   ProposalVolunteer,
-} from '@/domain/services/scheduling/assignment-proposal.types';
+} from '@/modules/scheduling/domain/services/scheduling/assignment-proposal.types';
 import {
   testAssignment,
   testRequirement,

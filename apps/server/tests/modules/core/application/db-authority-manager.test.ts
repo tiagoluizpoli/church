@@ -1,13 +1,13 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
 import type {
   AuthorityActor,
   MinistryMembershipFact,
-} from '@/domain/authority/types';
-import type { ChurchId } from '@/domain/branded-ids/church-id';
-import type { MinistryId } from '@/domain/branded-ids/ministry-id';
-import type { UserId } from '@/domain/branded-ids/user-id';
+} from '@/modules/core/domain/authority/types';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
 
 const churchId = 'chu_home' as ChurchId;
 const otherChurchId = 'chu_other' as ChurchId;

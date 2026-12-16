@@ -1,7 +1,7 @@
 import type { ChurchId } from '../../branded-ids/church-id';
 import type { MinistryId } from '../../branded-ids/ministry-id';
 import type { TemplateTimeBlockId } from '../../branded-ids/template-time-block-id';
-import type { TransactionContext } from './transaction-context';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 export interface SetUsuallyServesInput {
   churchId: ChurchId;

@@ -1,4 +1,7 @@
-import type { LogoLayout, Size } from '@/features/church-settings/logo-crop';
+import type {
+  LogoLayout,
+  Size,
+} from '@/features/core/church-settings/logo-crop';
 
 export interface LogoCropDialogProps {
   /** The picked image; the dialog is open while there is one. */

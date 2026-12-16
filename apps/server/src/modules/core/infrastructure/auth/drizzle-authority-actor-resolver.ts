@@ -21,7 +21,6 @@ import type {
   ResolveAuthorityActorInput,
 } from '../../domain/contracts/infrastructure/authority-actor.repository';
 import type { MinistryAccessLevel } from '../../domain/entities/ministry-membership';
-import type { AnyDrizzleDb } from '../repositories/drizzle-db.types';
 import { getClient, withActiveVolunteer } from '../repositories/helpers';
 import type {
   ChurchScopedLookupInput,
@@ -29,6 +28,7 @@ import type {
   MembershipRoleRow,
   ResolveMembershipFactsInput,
 } from './drizzle-authority-actor-resolver.types';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 /** Collect junction-table rows into a `membershipId -> row` lookup. */
 function groupByMembership<TRow extends { membershipId: string }>(

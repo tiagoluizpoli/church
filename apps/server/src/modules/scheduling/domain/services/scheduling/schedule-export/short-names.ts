@@ -1,6 +1,6 @@
 import type { FirstAndLastInput, ShortNamesInput } from './short-names.types';
 import { normalizeSearch } from './text-normalizer';
-import type { ScheduleExportRow } from '@/domain/contracts/infrastructure/schedule-export.repository';
+import type { ScheduleExportRow } from '@/modules/scheduling/domain/contracts/infrastructure/schedule-export.repository';
 
 /** First and last word; a name of one or two words stays as registered. */
 function firstAndLast({ name }: FirstAndLastInput): string {

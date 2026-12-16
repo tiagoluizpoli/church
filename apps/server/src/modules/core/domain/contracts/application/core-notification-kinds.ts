@@ -10,17 +10,17 @@ import type {
   EmailRecipientAddress,
   NotificationKindHandler,
 } from './notification-kind-registry';
-import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
 import type {
   EmailPayload,
   EmailPreparer,
-} from '@/domain/contracts/infrastructure/email-sender';
-import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
-import type { MinistryInvitationRepository } from '@/domain/contracts/infrastructure/ministry-invitation.repository';
-import type { MinistryMembershipRepository } from '@/domain/contracts/infrastructure/ministry-membership.repository';
-import type { OutboxMessage } from '@/domain/contracts/infrastructure/outbox.repository';
-import type { RoleRepository } from '@/domain/contracts/infrastructure/role.repository';
-import type { VolunteerTransferRepository } from '@/domain/contracts/infrastructure/volunteer-transfer.repository';
+} from '@/modules/core/domain/contracts/infrastructure/email-sender';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { MinistryInvitationRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-invitation.repository';
+import type { MinistryMembershipRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-membership.repository';
+import type { OutboxMessage } from '@/modules/core/domain/contracts/infrastructure/outbox.repository';
+import type { RoleRepository } from '@/modules/core/domain/contracts/infrastructure/role.repository';
+import type { VolunteerTransferRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer-transfer.repository';
 
 /** Core's kinds: the Ministry invitation, the membership notices, the transfer digests and the invitation emails. */
 export interface ICoreNotificationKinds {

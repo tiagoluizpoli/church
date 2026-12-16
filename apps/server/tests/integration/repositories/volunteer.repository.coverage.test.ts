@@ -1,8 +1,8 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
-import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import { DrizzleVolunteerRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer.repository';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,

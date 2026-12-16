@@ -1,7 +1,7 @@
 import type { ChurchId } from '../../domain/branded-ids/church-id';
 import type { UserId } from '../../domain/branded-ids/user-id';
 import type { VolunteerId } from '../../domain/branded-ids/volunteer-id';
-import type { AnyDrizzleDb } from '../repositories/drizzle-db.types';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 export interface ChurchScopedLookupInput {
   db: AnyDrizzleDb;

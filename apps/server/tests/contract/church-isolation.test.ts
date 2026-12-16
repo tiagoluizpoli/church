@@ -2,22 +2,22 @@
 // biome-ignore-all lint/suspicious/noExplicitAny: needed for type tests
 
 import { describe, it } from 'vitest';
-import type { AssignmentId } from '@/domain/branded-ids/assignment-id';
-import type { EventId } from '@/domain/branded-ids/event-id';
-import type { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
-import type { MinistryId } from '@/domain/branded-ids/ministry-id';
-import type { RoleId } from '@/domain/branded-ids/role-id';
-import type { UnavailableShiftId } from '@/domain/branded-ids/unavailable-shift-id';
-import type { VolunteerId } from '@/domain/branded-ids/volunteer-id';
-import type { AssignmentRepository } from '@/domain/contracts/infrastructure/assignment.repository';
-import type { AssignmentAuditRepository } from '@/domain/contracts/infrastructure/assignment-audit.repository';
-import type { EventRepository } from '@/domain/contracts/infrastructure/event.repository';
-import type { EventTimeBlockRepository } from '@/domain/contracts/infrastructure/event-time-block.repository';
-import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
-import type { MinistrySchedulingSettingsRepository } from '@/domain/contracts/infrastructure/ministry-scheduling-settings.repository';
-import type { RoleRepository } from '@/domain/contracts/infrastructure/role.repository';
-import type { UnavailableShiftRepository } from '@/domain/contracts/infrastructure/unavailable-shift.repository';
-import type { VolunteerRepository } from '@/domain/contracts/infrastructure/volunteer.repository';
+import type { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import type { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { EventRepository } from '@/modules/core/domain/contracts/infrastructure/event.repository';
+import type { EventTimeBlockRepository } from '@/modules/core/domain/contracts/infrastructure/event-time-block.repository';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { RoleRepository } from '@/modules/core/domain/contracts/infrastructure/role.repository';
+import type { VolunteerRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer.repository';
+import type { AssignmentId } from '@/modules/scheduling/domain/branded-ids/assignment-id';
+import type { UnavailableShiftId } from '@/modules/scheduling/domain/branded-ids/unavailable-shift-id';
+import type { AssignmentRepository } from '@/modules/scheduling/domain/contracts/infrastructure/assignment.repository';
+import type { AssignmentAuditRepository } from '@/modules/scheduling/domain/contracts/infrastructure/assignment-audit.repository';
+import type { MinistrySchedulingSettingsRepository } from '@/modules/scheduling/domain/contracts/infrastructure/ministry-scheduling-settings.repository';
+import type { UnavailableShiftRepository } from '@/modules/scheduling/domain/contracts/infrastructure/unavailable-shift.repository';
 
 
 

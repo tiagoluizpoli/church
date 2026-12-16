@@ -1,7 +1,7 @@
 import type { ChurchId } from '../../domain/branded-ids/church-id';
 import type { MinistryId } from '../../domain/branded-ids/ministry-id';
 import type { MinistryPersonList } from '../../domain/ministry-person-cursor';
-import type { AnyDrizzleDb } from './drizzle-db.types';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 export interface DrizzleMinistryMembersRepositoryInput {
   db: AnyDrizzleDb;

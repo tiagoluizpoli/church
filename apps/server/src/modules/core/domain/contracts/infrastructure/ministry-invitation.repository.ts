@@ -11,7 +11,7 @@ import type { MinistryAccessLevel } from '../../entities/ministry-membership';
 import type { PublicRedemptionPreview } from '../../entities/public-redemption-preview';
 import type { RedemptionBundle } from '../../entities/redemption-bundle';
 import type { ResendThrottleState } from '../../services/invitations/resend-throttle.types';
-import type { TransactionContext } from './transaction-context';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 export interface AcquireMintLockInput {
   ministryId: MinistryId;

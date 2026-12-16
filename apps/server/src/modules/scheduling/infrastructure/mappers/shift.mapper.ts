@@ -1,11 +1,11 @@
 import { fromDate } from '@lunalabs/time';
-import type { ChurchId } from '../../domain/branded-ids/church-id';
-import type { EventTimeBlockId } from '../../domain/branded-ids/event-time-block-id';
 import type { MinistryParticipationId } from '../../domain/branded-ids/ministry-participation-id';
 import type { ShiftId } from '../../domain/branded-ids/shift-id';
 import type { ShiftProps } from '../../domain/entities/shift';
 import { Shift } from '../../domain/entities/shift';
 import type { ShiftRow } from './shift.mapper.types';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
 
 export function mapShift(row: ShiftRow): Shift {
   const props: ShiftProps = {

@@ -1,10 +1,10 @@
 import type { Instant, TimeOfDay } from '@lunalabs/time';
-import type { TemplateTimeBlock } from '../../entities/template-time-block';
 import type {
   UsualSetup,
   UsualSetupHeadcount,
   UsualSetupShiftSplit,
 } from '../../entities/usual-setup';
+import type { TemplateTimeBlock } from '@/modules/core/domain/entities/template-time-block';
 
 export interface UsualSetupBlockBounds {
   startTime: Instant;

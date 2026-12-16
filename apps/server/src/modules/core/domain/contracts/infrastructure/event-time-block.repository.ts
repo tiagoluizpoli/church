@@ -2,7 +2,7 @@ import type { ChurchId } from '../../branded-ids/church-id';
 import type { EventId } from '../../branded-ids/event-id';
 import type { EventTimeBlockId } from '../../branded-ids/event-time-block-id';
 import type { EventTimeBlock } from '../../entities/event-time-block';
-import type { TransactionContext } from './transaction-context';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 export interface CreateEventTimeBlockInput {
   eventId: EventId;

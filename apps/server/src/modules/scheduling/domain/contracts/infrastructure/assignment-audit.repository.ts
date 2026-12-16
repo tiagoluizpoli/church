@@ -1,16 +1,16 @@
 import type { Instant } from '@lunalabs/time';
 import type { AssignmentId } from '../../branded-ids/assignment-id';
-import type { ChurchId } from '../../branded-ids/church-id';
-import type { CycleId } from '../../branded-ids/cycle-id';
-import type { EventId } from '../../branded-ids/event-id';
-import type { MinistryId } from '../../branded-ids/ministry-id';
-import type { UserId } from '../../branded-ids/user-id';
 import type { SoftConflictType } from '../../conflict/types';
 import type {
   AssignmentAudit,
   AssignmentAuditAction,
 } from '../../entities/assignment-audit';
-import type { TransactionContext } from './transaction-context';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import type { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 export interface CreateAssignmentAuditInput {
   assignmentId: AssignmentId;

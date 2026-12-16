@@ -10,7 +10,7 @@ import type {
   InvitationListScope,
 } from '../../entities/invitation-list-item';
 import type { IAuthorityManager } from './authority-manager';
-import type { InvitationListRepository } from '@/domain/contracts/infrastructure/invitation-list.repository';
+import type { InvitationListRepository } from '@/modules/core/domain/contracts/infrastructure/invitation-list.repository';
 
 export interface ListInvitationsRequest {
   churchId: ChurchId;

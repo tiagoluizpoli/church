@@ -13,12 +13,12 @@ import {
   it,
   vi,
 } from 'vitest';
-import { useNotificationInbox } from '@/features/notifications/hooks/use-notification-inbox';
+import { useNotificationInbox } from '@/features/core/notifications/hooks/use-notification-inbox';
 import {
   notificationQueryKey,
   readCachedNotificationInbox,
   writeCachedNotificationInbox,
-} from '@/features/notifications/lib/notification-cache';
+} from '@/features/core/notifications/lib/notification-cache';
 import type { GetNotifications200 } from '@/infrastructure/api/churchAPI.schemas';
 import { CallerCapabilitiesScopeProvider } from '@/shared/components/caller-capabilities-scope';
 import { TimezoneProvider } from '@/shared/components/timezone-provider';

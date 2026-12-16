@@ -1,4 +1,4 @@
-import { ValidationRuleError } from './validation-rule-error';
+import { ValidationRuleError } from '@/shared/domain/errors/validation-rule-error';
 
 /** A serving save of an already-served block names no positive headcount. */
 export class PreparationEmptyError extends ValidationRuleError {

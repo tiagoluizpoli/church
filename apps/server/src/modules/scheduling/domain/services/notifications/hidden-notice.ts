@@ -4,8 +4,8 @@ import type {
   NoticeScopeInput,
   WordedForHiddenChoiceInput,
 } from './hidden-notice.types';
-import { Notification } from '@/domain/entities/notification';
-import type { NotificationPayload } from '@/domain/notification-kinds';
+import { Notification } from '@/modules/core/domain/entities/notification';
+import type { NotificationPayload } from '@/modules/core/domain/notification-kinds';
 
 /** N9 and N10 are the notices that follow the hidden choice. */
 function isHideable(payload: NotificationPayload): payload is HideablePayload {

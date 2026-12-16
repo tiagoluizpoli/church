@@ -3,22 +3,22 @@ import type { IAuthorityGuard } from '../../domain/contracts/application/authori
 import type { INotificationManager } from '../../domain/contracts/application/notification-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
-import type { FastifyController } from '../contracts/fastify-controller';
-import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
-import {
-  authErrorResponses,
-  errorResponseSchema,
-} from '../dtos/error-response.dto';
 import {
   type MemberNotificationSchemas,
   markedResponseSchema,
   memberNotificationParamsSchema,
   notificationMinistryOptionsResponseSchema,
 } from '../dtos/member-notification.dto';
-import { withPageLimit } from '../dtos/page-limit.dto';
-import { RefusalError } from '../utils/refusal-error';
 import { requestCaller } from '../utils/request-caller';
 import type { NotificationControllerDependencies } from './notification-controller.types';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import {
+  authErrorResponses,
+  errorResponseSchema,
+} from '@/shared/api/dtos/error-response.dto';
+import { withPageLimit } from '@/shared/api/dtos/page-limit.dto';
+import { RefusalError } from '@/shared/api/utils/refusal-error';
 
 /**
  * A Church Member's own inbox. The session supplies User and Active Church —

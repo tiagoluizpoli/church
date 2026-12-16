@@ -7,8 +7,8 @@ import type {
   validateVerificationCode,
 } from '../../entities/invitation-verification-code';
 import type { ChurchIdentitySnapshotter } from './church-identity-snapshotter';
-import type { EmailSender } from '@/domain/contracts/infrastructure/email-sender';
-import type { InvitationVerificationCodeRepository } from '@/domain/contracts/infrastructure/invitation-verification-code.repository';
+import type { EmailSender } from '@/modules/core/domain/contracts/infrastructure/email-sender';
+import type { InvitationVerificationCodeRepository } from '@/modules/core/domain/contracts/infrastructure/invitation-verification-code.repository';
 
 export interface IssueInvitationVerificationCodeInput {
   churchId: ChurchId;

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { ChurchId } from '@/domain/branded-ids/church-id';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import {
   churchLogoKey,
   detectLogoFormat,
   isChurchLogoKey,
   logoDimensionRefusal,
-} from '@/domain/church-logo';
+} from '@/modules/core/domain/church-logo';
 
 const CHURCH = ChurchId.from('11111111-1111-4111-8111-111111111111');
 const HASH = 'a'.repeat(64);

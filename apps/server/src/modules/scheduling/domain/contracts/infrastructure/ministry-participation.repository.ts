@@ -1,16 +1,7 @@
 import type { Instant } from '@lunalabs/time';
 import type { AssignmentId } from '../../branded-ids/assignment-id';
-import type { ChurchId } from '../../branded-ids/church-id';
-import type { CycleId } from '../../branded-ids/cycle-id';
-import type { EventId } from '../../branded-ids/event-id';
-import type { EventTimeBlockId } from '../../branded-ids/event-time-block-id';
-import type { MinistryId } from '../../branded-ids/ministry-id';
 import type { MinistryParticipationId } from '../../branded-ids/ministry-participation-id';
-import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import type { AssignmentStatus } from '../../entities/assignment';
-import type { Cycle, CycleState } from '../../entities/cycle';
-import type { Event } from '../../entities/event';
-import type { Ministry } from '../../entities/ministry';
 import type {
   MinistryParticipation,
   ParticipationState,
@@ -19,7 +10,16 @@ import type {
 import type { ParticipationEventTimeBlockInclusion } from '../../entities/participation-event-time-block-inclusion';
 import type { ScheduleAssignmentSnapshot } from '../../schedule-last-told';
 import type { ScheduleListPosition } from '../../schedule-list-cursor';
-import type { TransactionContext } from './transaction-context';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import type { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import type { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { Cycle, CycleState } from '@/modules/core/domain/entities/cycle';
+import type { Event } from '@/modules/core/domain/entities/event';
+import type { Ministry } from '@/modules/core/domain/entities/ministry';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 /** A Ministry that received a participation scaffold. */
 export interface SeededMinistry {

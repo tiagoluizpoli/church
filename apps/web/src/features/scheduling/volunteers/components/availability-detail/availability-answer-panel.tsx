@@ -7,11 +7,11 @@ import {
 } from './availability-answer-actions';
 import { jumpToDay } from './day-anchor';
 import { SECONDARY_TONE } from './style';
-import type { AvailabilityAnswer } from '@/features/volunteers/hooks/use-availability-answer';
+import type { AvailabilityAnswer } from '@/features/scheduling/volunteers/hooks/use-availability-answer';
 import {
   formatCheckDay,
   formatShiftTimes,
-} from '@/features/volunteers/lib/availability-format';
+} from '@/features/scheduling/volunteers/lib/availability-format';
 import { cn } from '@/lib/utils';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 

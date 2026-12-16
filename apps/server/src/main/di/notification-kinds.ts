@@ -1,4 +1,10 @@
 import type { z } from 'zod';
+import type {
+  NotificationCategory,
+  NotificationKind,
+  NotificationKindCategories,
+  NotificationMinistryIdReaders,
+} from './notification-kinds.types';
 import {
   coreNotificationKindCategories,
   coreNotificationKindDataSchemas,
@@ -8,18 +14,12 @@ import {
   type InboxKindInput,
   type InboxKinds,
   type InboxPayloadInput,
-} from '../../domain/notification-kinds';
+} from '@/modules/core/domain/notification-kinds';
 import {
   schedulingNotificationKindCategories,
   schedulingNotificationKindDataSchemas,
   schedulingNotificationMinistryIdReaders,
-} from '../../domain/scheduling-notification-kinds';
-import type {
-  NotificationCategory,
-  NotificationKind,
-  NotificationKindCategories,
-  NotificationMinistryIdReaders,
-} from './notification-kinds.types';
+} from '@/modules/scheduling/domain/scheduling-notification-kinds';
 
 const core = coreNotificationKindDataSchemas;
 const scheduling = schedulingNotificationKindDataSchemas;

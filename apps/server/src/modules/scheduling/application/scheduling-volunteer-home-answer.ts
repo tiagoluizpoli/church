@@ -8,30 +8,30 @@ import {
   today,
 } from '@lunalabs/time';
 import type {
-  IVolunteerHomeAnswer,
-  VolunteerHomeAnswerInput,
-  VolunteerHomeAnswerPart,
-} from '../domain/contracts/application/volunteer-home-answer';
-import type {
-  DashboardAssignmentItem,
-  DashboardMonthShift,
-  DashboardUpcomingAssignment,
-} from '../domain/contracts/application/volunteer-home-manager';
-import type {
   SchedulingVolunteerHomeAnswerDependencies,
   ServingMonthsInput,
 } from '../domain/contracts/application/volunteer-manager';
 import type { AssignmentRepository } from '../domain/contracts/infrastructure/assignment.repository';
-import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
-import type { EventRepository } from '../domain/contracts/infrastructure/event.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
-import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
 import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.repository';
 import type { SwapRequestRepository } from '../domain/contracts/infrastructure/swap-request.repository';
 import type {
   Assignment,
   AssignmentStatus,
 } from '../domain/entities/assignment';
+import type {
+  IVolunteerHomeAnswer,
+  VolunteerHomeAnswerInput,
+  VolunteerHomeAnswerPart,
+} from '@/modules/core/domain/contracts/application/volunteer-home-answer';
+import type {
+  DashboardAssignmentItem,
+  DashboardMonthShift,
+  DashboardUpcomingAssignment,
+} from '@/modules/core/domain/contracts/application/volunteer-home-manager';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { EventRepository } from '@/modules/core/domain/contracts/infrastructure/event.repository';
+import type { RoleRepository } from '@/modules/core/domain/contracts/infrastructure/role.repository';
 
 /** How many Church months the dashboard's serving history covers, the current one included. */
 const SERVING_HISTORY_MONTHS = 6;

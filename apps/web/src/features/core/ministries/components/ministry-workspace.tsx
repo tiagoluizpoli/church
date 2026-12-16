@@ -14,7 +14,7 @@ import {
   WorkspaceIntroPanel,
   WorkspacePage,
 } from '@/components/workspace-page';
-import { classifyMinistryReadError } from '@/features/ministries/ministry-name';
+import { classifyMinistryReadError } from '@/features/core/ministries/ministry-name';
 import { cn } from '@/lib/utils';
 import type { MinistryWorkspaceProps } from '@/shared/components/ministry-sections.types';
 import { useActiveTabInView } from '@/shared/hooks/use-active-tab-in-view';

@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { ChurchId } from '@/domain/branded-ids/church-id';
-import type { EventId } from '@/domain/branded-ids/event-id';
-import type { MinistryId } from '@/domain/branded-ids/ministry-id';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { IllegalStateTransitionError } from '@/modules/core/domain/errors/illegal-state-transition';
 import {
   aggregateCyclePrepareStatus,
   calculateCompletionPercent,
   MinistryParticipation,
-} from '@/domain/entities/ministry-participation';
-import { BelowFullPublishError } from '@/domain/errors/below-full-publish';
-import { IllegalStateTransitionError } from '@/domain/errors/illegal-state-transition';
+} from '@/modules/scheduling/domain/entities/ministry-participation';
+import { BelowFullPublishError } from '@/modules/scheduling/domain/errors/below-full-publish';
 
 const churchId = '11111111-1111-4111-8111-111111111111' as ChurchId;
 const ministryId = '33333333-3333-4333-8333-333333333331' as MinistryId;

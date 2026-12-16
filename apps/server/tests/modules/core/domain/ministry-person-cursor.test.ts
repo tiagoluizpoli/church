@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   decodeMinistryPersonCursor,
   encodeMinistryPersonCursor,
-} from '@/domain/ministry-person-cursor';
-import { encodePeopleListCursor } from '@/domain/people-list-cursor';
+} from '@/modules/core/domain/ministry-person-cursor';
+import { encodePeopleListCursor } from '@/modules/core/domain/people-list-cursor';
 
 describe.each([
   ['members', 'candidates'],

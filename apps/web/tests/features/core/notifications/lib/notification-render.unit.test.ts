@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   resolveNotificationDestination as destinationIn,
   resolveNotificationLinks as linksIn,
-} from '@/features/notifications/lib/notification-navigation';
-import { renderNotification as renderIn } from '@/features/notifications/lib/notification-render';
+} from '@/features/core/notifications/lib/notification-navigation';
+import { renderNotification as renderIn } from '@/features/core/notifications/lib/notification-render';
 import type { GetNotifications200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
 import { notificationCatalog as catalog } from '@/routes/app/-notification-catalog';
 

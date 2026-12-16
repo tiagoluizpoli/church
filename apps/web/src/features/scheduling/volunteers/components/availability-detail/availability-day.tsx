@@ -6,8 +6,8 @@ import { PublishedNotice } from './published-notice';
 import { SECONDARY_TONE } from './style';
 import { Button } from '@/components/ui/button';
 import { useFormControlSize } from '@/components/ui/form-control-size';
-import type { AvailabilityAnswer } from '@/features/volunteers/hooks/use-availability-answer';
-import { formatCheckDay } from '@/features/volunteers/lib/availability-format';
+import type { AvailabilityAnswer } from '@/features/scheduling/volunteers/hooks/use-availability-answer';
+import { formatCheckDay } from '@/features/scheduling/volunteers/lib/availability-format';
 import type { GetAvailabilityCheck200DaysItem } from '@/infrastructure/api/churchAPI.schemas';
 import { cn } from '@/lib/utils';
 

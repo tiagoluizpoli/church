@@ -1,8 +1,6 @@
 import { churchAddress, ministry } from '@church/db';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { PlaceAddressNotFoundError } from '../../domain/errors/place-address-not-found';
-import type { AnyDrizzleDb } from './drizzle-db.types';
-import { DrizzleTransactionContext } from './drizzle-transaction-context';
 import type {
   AssertPlaceAddressesInput,
   ChurchScopedTable,
@@ -11,6 +9,8 @@ import type {
   LockActiveMinistriesInput,
   WithChurchIsolationInput,
 } from './helpers.types';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
+import { DrizzleTransactionContext } from '@/shared/infrastructure/repositories/drizzle-transaction-context';
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

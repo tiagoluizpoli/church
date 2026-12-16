@@ -3,7 +3,7 @@ import {
   coreNotificationDeliveryFactsSchemas,
   coreNotificationRequestDataSchemas,
   coreNotificationKindDataSchemas as notificationKindDataSchemas,
-} from '@/domain/notification-kinds';
+} from '@/modules/core/domain/notification-kinds';
 
 describe('Removed from a Ministry kind', () => {
   const identity = { churchLogoUrl: null, churchAccent: '#112233' };

@@ -16,7 +16,6 @@ import {
   it,
   vi,
 } from 'vitest';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import { createFastify } from '@/main/fastify/setup';
 import { buildSector } from '@/seeds/builders/ministry';
 import { buildAssignment } from '@/seeds/builders/scheduling';
@@ -24,6 +23,7 @@ import {
   buildAvailabilityCheck,
   buildUnavailableShift,
 } from '@/seeds/builders/unavailable-shift';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import {
   createSchedulingManagers,
   seedRequirement,

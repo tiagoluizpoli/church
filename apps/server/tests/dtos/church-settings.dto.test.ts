@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   toChurchSettingsFieldErrors,
   updateChurchSettingsBodySchema,
-} from '@/api/dtos/church-settings.dto';
+} from '@/modules/core/api/dtos/church-settings.dto';
 
 describe('Church Settings field errors', () => {
   it('words each refused field once, in request order, in the request locale', () => {

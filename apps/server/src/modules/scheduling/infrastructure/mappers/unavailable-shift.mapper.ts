@@ -1,11 +1,11 @@
 import { fromDate } from '@lunalabs/time';
 import type { AvailabilityCheckId } from '../../domain/branded-ids/availability-check-id';
-import type { ChurchId } from '../../domain/branded-ids/church-id';
 import type { ShiftId } from '../../domain/branded-ids/shift-id';
-import type { VolunteerId } from '../../domain/branded-ids/volunteer-id';
 import type { UnavailableShiftProps } from '../../domain/entities/unavailable-shift';
 import { UnavailableShift } from '../../domain/entities/unavailable-shift';
 import type { MapUnavailableShiftInput } from './unavailable-shift.mapper.types';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
 
 export function mapUnavailableShift({
   row,

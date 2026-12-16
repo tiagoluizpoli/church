@@ -7,9 +7,7 @@ import {
   toDate,
   today,
 } from '@lunalabs/time';
-import { CycleId } from '../domain/branded-ids/cycle-id';
 import type { ShiftId } from '../domain/branded-ids/shift-id';
-import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
 import type {
   AnswerAvailabilityCheckInput,
   AssignmentDetail,
@@ -45,28 +43,18 @@ import type {
   CheckContext,
   CheckShiftRow,
 } from '../domain/contracts/infrastructure/availability-check.repository';
-import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
-import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.repository';
-import type { EventRepository } from '../domain/contracts/infrastructure/event.repository';
-import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
-import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
 import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.repository';
 import type {
   SwapRequestRepository,
   SwapRequestSpot,
 } from '../domain/contracts/infrastructure/swap-request.repository';
 import type { UnavailableShiftRepository } from '../domain/contracts/infrastructure/unavailable-shift.repository';
-import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
-import type { VolunteerRepository } from '../domain/contracts/infrastructure/volunteer.repository';
 import type { AssignmentStatus } from '../domain/entities/assignment';
 import { isSwapRequestExpired } from '../domain/entities/swap-request';
 import { AssignmentAccessDeniedError } from '../domain/errors/assignment-access-denied';
 import { CheckAccessDeniedError } from '../domain/errors/check-access-denied';
-import { IllegalStateTransitionError } from '../domain/errors/illegal-state-transition';
-import { IsolationBreachError } from '../domain/errors/isolation-breach-error';
 import { ShiftPublishedError } from '../domain/errors/shift-published';
-import { isEventTimeBlockCancelled } from '../domain/event-time-block-cancellation';
 import {
   groupCheckDays,
   isShiftAnswerable,
@@ -77,6 +65,18 @@ import {
   expandWholeDayShiftIds,
   resolveShiftAvailability,
 } from '../domain/services/scheduling/unavailable-shifts';
+import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import type { IAuthorityManager } from '@/modules/core/domain/contracts/application/authority-manager';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
+import type { EventRepository } from '@/modules/core/domain/contracts/infrastructure/event.repository';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { RoleRepository } from '@/modules/core/domain/contracts/infrastructure/role.repository';
+import type { VolunteerRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer.repository';
+import { IllegalStateTransitionError } from '@/modules/core/domain/errors/illegal-state-transition';
+import { IsolationBreachError } from '@/modules/core/domain/errors/isolation-breach-error';
+import { isEventTimeBlockCancelled } from '@/modules/core/domain/event-time-block-cancellation';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 /** Cancelled work: its Event or its own EventTimeBlock is cancelled. */
 function inCancelledScope({

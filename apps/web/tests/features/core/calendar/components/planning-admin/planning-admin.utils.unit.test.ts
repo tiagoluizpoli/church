@@ -12,7 +12,7 @@ import type {
   TemplateFormState,
   TemplateRecurrence,
   TemplateTimeBlockDraft,
-} from '@/features/scheduling/components/planning-admin/planning-admin.types';
+} from '@/features/core/calendar/components/planning-admin/planning-admin.types';
 import {
   canCreateCycle,
   canEditEvent,
@@ -29,7 +29,7 @@ import {
   templateBlockErrors,
   toTemplateRequestBlocks,
   toTemplateRequestBody,
-} from '@/features/scheduling/components/planning-admin/planning-admin.utils';
+} from '@/features/core/calendar/components/planning-admin/planning-admin.utils';
 
 function makeCycle(overrides: Partial<SelectedCycle> = {}): SelectedCycle {
   return {

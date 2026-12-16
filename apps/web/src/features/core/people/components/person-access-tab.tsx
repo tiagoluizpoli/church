@@ -2,8 +2,8 @@ import { m } from '@church/i18n/messages';
 import {
   ChurchAccessControl,
   LAST_ADMIN_NOTE_ID,
-} from '@/features/people/components/church-access-control';
-import type { MemberDetailProps } from '@/features/people/components/member-detail-page.types';
+} from '@/features/core/people/components/church-access-control';
+import type { MemberDetailProps } from '@/features/core/people/components/member-detail-page.types';
 
 /**
  * Acesso e configurações: one panel, one section per per-person setting, divided by rules. Church access is the

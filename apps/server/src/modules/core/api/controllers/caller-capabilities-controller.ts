@@ -3,12 +3,12 @@ import type { IActiveChurchResolver } from '../../domain/contracts/application/a
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
-import type { FastifyController } from '../contracts/fastify-controller';
-import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
-import { authErrorResponses } from '../dtos/error-response.dto';
 import { idSchema } from '../dtos/id.dto';
 import { requestCaller } from '../utils/request-caller';
 import type { CallerCapabilitiesControllerDependencies } from './caller-capabilities-controller.types';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { authErrorResponses } from '@/shared/api/dtos/error-response.dto';
 
 const callerCapabilitiesResponseSchema = z.object({
   churchId: idSchema,

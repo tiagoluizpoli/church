@@ -1,4 +1,4 @@
-import type { ArchiveBlocker } from '@/features/ministries/components/archive-blockers';
+import type { ArchiveBlocker } from '@/features/core/ministries/components/archive-blockers';
 import type { ListSectors200SectorsItem } from '@/infrastructure/api/churchAPI.schemas';
 
 export type Sector = ListSectors200SectorsItem;

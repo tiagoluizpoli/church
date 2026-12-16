@@ -1,9 +1,9 @@
-import type { Recurrence } from '../../src/domain/recurrence';
 import { ESTACIONAMENTO } from './directory/estacionamento';
 import { INTERCESSAO } from './directory/intercessao';
 import { KIDS } from './directory/kids';
 import { PROJECAO } from './directory/projecao';
 import type { MinistryBlueprint } from './directory/types';
+import type { Recurrence } from '@/modules/core/domain/recurrence';
 
 /** Every recurring TemplateTimeBlock, named by weekday and start. */
 export type GatheringBlockKey =

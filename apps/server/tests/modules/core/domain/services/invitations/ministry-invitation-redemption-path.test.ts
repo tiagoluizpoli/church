@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { redemptionPathFor } from '@/domain/services/invitations/ministry-invitation-redemption-path';
+import { redemptionPathFor } from '@/modules/core/domain/services/invitations/ministry-invitation-redemption-path';
 
 describe('redemptionPathFor', () => {
   it('keys a paired invitation link off its Church Invitation id', () => {

@@ -27,20 +27,20 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
-import { MinistryController } from '@/api/controllers/ministry-controller';
-import { DbMinistryInvitationManager } from '@/application/db-ministry-invitation-manager';
+import { createFastify } from '@/main/fastify/setup';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { MinistryController } from '@/modules/core/api/controllers/ministry-controller';
+import { DbMinistryInvitationManager } from '@/modules/core/application/db-ministry-invitation-manager';
 import {
   revokeChurchOffer,
   revokeMinistryHalf,
-} from '@/application/invitation-revocation';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { MinistryId } from '@/domain/branded-ids/ministry-id';
-import { UserId } from '@/domain/branded-ids/user-id';
-import type { MinistryInvitationRepository } from '@/domain/contracts/infrastructure/ministry-invitation.repository';
-import { DrizzleRedemptionRepository } from '@/infrastructure/repositories/drizzle-redemption.repository';
-import { createFastify } from '@/main/fastify/setup';
+} from '@/modules/core/application/invitation-revocation';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import type { MinistryInvitationRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-invitation.repository';
+import { DrizzleRedemptionRepository } from '@/modules/core/infrastructure/repositories/drizzle-redemption.repository';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,

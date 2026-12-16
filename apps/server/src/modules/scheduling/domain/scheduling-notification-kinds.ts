@@ -7,7 +7,7 @@ import {
   type InboxKindCategories,
   type InboxMinistryIdReaders,
   requiredChurchIdentitySchema,
-} from './notification-kinds';
+} from '@/modules/core/domain/notification-kinds';
 
 /** Availability opened (initial Ask) and the reminder share their facts. */
 export const availabilityNotificationDataSchema = z.object({

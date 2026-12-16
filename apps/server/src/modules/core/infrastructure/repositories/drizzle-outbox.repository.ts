@@ -42,14 +42,14 @@ import type {
   OutboxMessage,
   OutboxRepository,
 } from '../../domain/contracts/infrastructure/outbox.repository';
-import type { TransactionContext } from '../../domain/contracts/infrastructure/transaction-context';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import type {
   DrizzleOutboxRepositoryInput,
   OutboxMessageRow,
 } from './drizzle-outbox.repository.types';
 import { currentEmailDeliveryMode } from './drizzle-runtime-configuration.repository';
 import { getClient } from './helpers';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 export class DrizzleOutboxRepository implements OutboxRepository {
   constructor({ db }: DrizzleOutboxRepositoryInput) {

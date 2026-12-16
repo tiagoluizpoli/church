@@ -1,15 +1,15 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { describe, expect, it } from 'vitest';
-import type { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
-import { EditWindowClosedError } from '@/domain/errors/edit-window-closed';
-import { EventGraphRuleError } from '@/domain/errors/event-graph-rule';
-import { TimeInPastError } from '@/domain/errors/time-in-past';
+import type { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import { EditWindowClosedError } from '@/modules/core/domain/errors/edit-window-closed';
+import { EventGraphRuleError } from '@/modules/core/domain/errors/event-graph-rule';
+import { TimeInPastError } from '@/modules/core/domain/errors/time-in-past';
 import {
   at,
   propose,
   serviceId,
   welcomeId,
-} from '@/tests/domain/services/planning/event-edit.fixture';
+} from '@/tests/modules/core/domain/services/planning/event-edit.fixture';
 
 describe('proposeEdit', () => {
   it('pairs each kept block with its previous bounds, lists added blocks and drops unnamed unstaffed ones', () => {

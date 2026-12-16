@@ -1,6 +1,6 @@
 import Fastify from 'fastify';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { RefusalError } from '@/api/utils/refusal-error';
+import { RefusalError } from '@/shared/api/utils/refusal-error';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -13,7 +13,7 @@ vi.mock('@/main/di/server-auth', () => ({
 }));
 
 const { createActiveChurchPreValidation } = await import(
-  '@/api/auth/active-church-pre-validation'
+  '@/modules/core/api/auth/active-church-pre-validation'
 );
 const { auth } = await import('@/main/di/server-auth');
 // The real session lookup over the mocked auth instance.

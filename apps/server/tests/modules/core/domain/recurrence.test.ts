@@ -5,13 +5,13 @@ import {
   today,
 } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import { InvalidRecurrenceError } from '@/domain/errors/invalid-recurrence';
+import { InvalidRecurrenceError } from '@/modules/core/domain/errors/invalid-recurrence';
 import {
   assertRecurrence,
   expandRecurrence,
   type Recurrence,
   recurrenceNamesDay,
-} from '@/domain/recurrence';
+} from '@/modules/core/domain/recurrence';
 
 function day(value: string): CalendarDay {
   return parseCalendarDay({ value });

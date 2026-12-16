@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { idSchema } from '@/api/dtos/id.dto';
+import { idSchema } from '@/modules/core/api/dtos/id.dto';
 
 const groupName = z.string().trim().min(1).max(255);
 

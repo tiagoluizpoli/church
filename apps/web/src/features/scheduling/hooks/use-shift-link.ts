@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { MouseEvent } from 'react';
 import type { ShiftLinkInput } from '@/features/scheduling/components/home/my-serving-section.types';
-import { fetchAssignmentDetail } from '@/features/volunteers/lib/assignment-detail-read';
+import { fetchAssignmentDetail } from '@/features/scheduling/volunteers/lib/assignment-detail-read';
 import type { HomeSectionProps } from '@/shared/components/home-section-props.types';
 import {
   nameMorphSource,

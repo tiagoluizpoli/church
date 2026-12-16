@@ -3,7 +3,7 @@ import type {
   CycleParticipationFilters,
   ParticipationEventTimeBlockView,
   ParticipationEventView,
-} from '@/domain/contracts/application/prepare-manager';
+} from '@/modules/scheduling/domain/contracts/application/prepare-manager';
 
 export interface FilterCycleParticipationInput {
   events: ParticipationEventView[];

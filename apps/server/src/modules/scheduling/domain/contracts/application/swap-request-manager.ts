@@ -1,13 +1,8 @@
 import type { AppConfig } from '@church/app-config';
 import type { Instant } from '@lunalabs/time';
 import type { AssignmentId } from '../../branded-ids/assignment-id';
-import type { ChurchId } from '../../branded-ids/church-id';
-import type { MinistryId } from '../../branded-ids/ministry-id';
 import type { ShiftId } from '../../branded-ids/shift-id';
 import type { SwapRequestId } from '../../branded-ids/swap-request-id';
-import type { UndoKey } from '../../branded-ids/undo-key';
-import type { UserId } from '../../branded-ids/user-id';
-import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import type { Assignment } from '../../entities/assignment';
 import type { MinistryParticipation } from '../../entities/ministry-participation';
 import type { Shift } from '../../entities/shift';
@@ -23,26 +18,31 @@ import type {
 } from './assignment-lifecycle';
 import type { IScheduleBaseline } from './schedule-baseline';
 import type { ISwapRequestCoverNotices } from './swap-request-cover-notices';
-import type { IAuthorityManager } from '@/domain/contracts/application/authority-manager';
-import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
-import type { IChurchRecipients } from '@/domain/contracts/application/church-recipients';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { UndoKey } from '@/modules/core/domain/branded-ids/undo-key';
+import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { IAuthorityManager } from '@/modules/core/domain/contracts/application/authority-manager';
+import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
+import type { IChurchRecipients } from '@/modules/core/domain/contracts/application/church-recipients';
 import type {
   IUndoWindows,
   UndoWindow,
-} from '@/domain/contracts/application/undo-window';
-import type { AssignmentRepository } from '@/domain/contracts/infrastructure/assignment.repository';
-import type { AssignmentAuditRepository } from '@/domain/contracts/infrastructure/assignment-audit.repository';
-import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
-import type { CycleRepository } from '@/domain/contracts/infrastructure/cycle.repository';
-import type { EventRepository } from '@/domain/contracts/infrastructure/event.repository';
-import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
-import type { MinistryParticipationRepository } from '@/domain/contracts/infrastructure/ministry-participation.repository';
-import type { RoleRepository } from '@/domain/contracts/infrastructure/role.repository';
-import type { ShiftRepository } from '@/domain/contracts/infrastructure/shift.repository';
-import type { SwapRequestRepository } from '@/domain/contracts/infrastructure/swap-request.repository';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
-import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
-import type { VolunteerRepository } from '@/domain/contracts/infrastructure/volunteer.repository';
+} from '@/modules/core/domain/contracts/application/undo-window';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
+import type { EventRepository } from '@/modules/core/domain/contracts/infrastructure/event.repository';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { RoleRepository } from '@/modules/core/domain/contracts/infrastructure/role.repository';
+import type { VolunteerRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer.repository';
+import type { AssignmentRepository } from '@/modules/scheduling/domain/contracts/infrastructure/assignment.repository';
+import type { AssignmentAuditRepository } from '@/modules/scheduling/domain/contracts/infrastructure/assignment-audit.repository';
+import type { MinistryParticipationRepository } from '@/modules/scheduling/domain/contracts/infrastructure/ministry-participation.repository';
+import type { ShiftRepository } from '@/modules/scheduling/domain/contracts/infrastructure/shift.repository';
+import type { SwapRequestRepository } from '@/modules/scheduling/domain/contracts/infrastructure/swap-request.repository';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export interface RaiseSwapRequestCommand {
   churchId: ChurchId;

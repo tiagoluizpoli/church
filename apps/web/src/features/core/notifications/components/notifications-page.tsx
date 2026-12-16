@@ -20,9 +20,9 @@ import {
   WorkspaceIntroPanel,
   WorkspacePage,
 } from '@/components/workspace-page';
-import { NotificationActionTag } from '@/features/notifications/components/notification-action-tag';
-import { NotificationFilterBar } from '@/features/notifications/components/notification-filter-bar';
-import { NotificationNamePause } from '@/features/notifications/components/notification-name-pause';
+import { NotificationActionTag } from '@/features/core/notifications/components/notification-action-tag';
+import { NotificationFilterBar } from '@/features/core/notifications/components/notification-filter-bar';
+import { NotificationNamePause } from '@/features/core/notifications/components/notification-name-pause';
 import type {
   MarkReadFromInput,
   NotificationItemProps,
@@ -33,18 +33,18 @@ import type {
   NotificationTextProps,
   NotificationTitleProps,
   PendingReadFocus,
-} from '@/features/notifications/components/notifications-page.types';
-import { useNotificationInbox } from '@/features/notifications/hooks/use-notification-inbox';
-import type { NotificationInboxItem } from '@/features/notifications/hooks/use-notification-inbox.types';
-import { isNotificationFiltered } from '@/features/notifications/lib/notification-filters';
-import type { NotificationFilters } from '@/features/notifications/lib/notification-filters.types';
+} from '@/features/core/notifications/components/notifications-page.types';
+import { useNotificationInbox } from '@/features/core/notifications/hooks/use-notification-inbox';
+import type { NotificationInboxItem } from '@/features/core/notifications/hooks/use-notification-inbox.types';
+import { isNotificationFiltered } from '@/features/core/notifications/lib/notification-filters';
+import type { NotificationFilters } from '@/features/core/notifications/lib/notification-filters.types';
 import {
   openNotification,
   resolveNotificationLinks,
-} from '@/features/notifications/lib/notification-navigation';
-import { renderNotification } from '@/features/notifications/lib/notification-render';
-import { notificationUnreadLabel } from '@/features/notifications/lib/notification-unread-label';
-import { notificationDayHeading } from '@/features/notifications/lib/notification-when';
+} from '@/features/core/notifications/lib/notification-navigation';
+import { renderNotification } from '@/features/core/notifications/lib/notification-render';
+import { notificationUnreadLabel } from '@/features/core/notifications/lib/notification-unread-label';
+import { notificationDayHeading } from '@/features/core/notifications/lib/notification-when';
 import { cn } from '@/lib/utils';
 import { KindChip } from '@/shared/components/kind-chip';
 import { useNotificationCatalog } from '@/shared/components/notification-catalog';

@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
 import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { CycleSendAction } from '@/features/scheduling/components/planning-admin/cycle-send-dialog';
+import { CycleSendAction } from '@/features/core/calendar/components/planning-admin/cycle-send-dialog';
 import { startHangingRefetch } from '@/tests/setup/refetch';
 import { renderWithProviders } from '@/tests/setup/render';
 

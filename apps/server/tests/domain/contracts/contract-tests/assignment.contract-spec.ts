@@ -1,12 +1,12 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { AssignmentId } from '@/domain/branded-ids/assignment-id';
-import type { ChurchId } from '@/domain/branded-ids/church-id';
-import type { EventId } from '@/domain/branded-ids/event-id';
-import type { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
-import type { ShiftRequirementId } from '@/domain/branded-ids/shift-requirement-id';
-import type { VolunteerId } from '@/domain/branded-ids/volunteer-id';
-import type { AssignmentRepository } from '@/domain/contracts/infrastructure/assignment.repository';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import type { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { AssignmentId } from '@/modules/scheduling/domain/branded-ids/assignment-id';
+import type { ShiftRequirementId } from '@/modules/scheduling/domain/branded-ids/shift-requirement-id';
+import type { AssignmentRepository } from '@/modules/scheduling/domain/contracts/infrastructure/assignment.repository';
 
 export function runAssignmentRepositoryContractTests(
   factory: () => Promise<AssignmentRepository>,

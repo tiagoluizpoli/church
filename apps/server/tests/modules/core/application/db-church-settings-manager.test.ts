@@ -1,8 +1,8 @@
 import sharp from 'sharp';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DbChurchSettingsManager } from '@/application/db-church-settings-manager';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
+import { DbChurchSettingsManager } from '@/modules/core/application/db-church-settings-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
 import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
 
 const CHURCH = ChurchId.from('11111111-1111-4111-8111-111111111111');

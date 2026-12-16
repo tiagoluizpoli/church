@@ -4,7 +4,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { AxiosError } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MyMinistrySchedulePage } from '@/features/volunteers/components/my-ministry-schedule-page';
+import { MyMinistrySchedulePage } from '@/features/scheduling/volunteers/components/my-ministry-schedule-page';
 import type { GetMinistrySchedule200 } from '@/infrastructure/api/churchAPI.schemas';
 import { renderWithProviders } from '@/tests/setup/render';
 

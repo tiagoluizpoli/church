@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { PublicProgrammeSection } from '@/features/public-church/components/public-programme-section';
+import { PublicProgrammeSection } from '@/features/core/public-church/components/public-programme-section';
 import { renderWithProviders } from '@/tests/setup/render';
 
 describe('PublicProgrammeSection', () => {

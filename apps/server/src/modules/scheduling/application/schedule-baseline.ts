@@ -6,14 +6,14 @@ import type {
   ScheduledAssignmentSnapshot,
   SnapshotAssignmentInput,
 } from '../domain/contracts/application/schedule-baseline';
-import type { EventRepository } from '../domain/contracts/infrastructure/event.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
-import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
 import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.repository';
 import {
   type ScheduleAssignmentSnapshot,
   toAssignmentSnapshot,
 } from '../domain/schedule-last-told';
+import type { EventRepository } from '@/modules/core/domain/contracts/infrastructure/event.repository';
+import type { RoleRepository } from '@/modules/core/domain/contracts/infrastructure/role.repository';
 
 /**
  * The last-told baseline's writes outside a send: a change someone was told

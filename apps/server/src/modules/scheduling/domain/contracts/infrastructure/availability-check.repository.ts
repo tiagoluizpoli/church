@@ -1,19 +1,19 @@
 import type { CalendarDay, Instant } from '@lunalabs/time';
 import type { AvailabilityCheckId } from '../../branded-ids/availability-check-id';
-import type { ChurchId } from '../../branded-ids/church-id';
-import type { CycleId } from '../../branded-ids/cycle-id';
-import type { EventId } from '../../branded-ids/event-id';
-import type { EventTimeBlockId } from '../../branded-ids/event-time-block-id';
-import type { MinistryId } from '../../branded-ids/ministry-id';
-import type { RoleId } from '../../branded-ids/role-id';
 import type { ShiftId } from '../../branded-ids/shift-id';
-import type { UserId } from '../../branded-ids/user-id';
-import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import type {
   AvailabilityCheck,
   AvailabilityCheckState,
 } from '../../entities/availability-check';
-import type { TransactionContext } from './transaction-context';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import type { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import type { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 export interface ListActiveMembershipsInput {
   churchId: ChurchId;

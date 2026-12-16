@@ -3,8 +3,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
-import { MinistryArchive } from '@/features/ministries/components/ministry-archive';
-import { MinistryNameForm } from '@/features/ministries/components/ministry-name-form';
+import { MinistryArchive } from '@/features/core/ministries/components/ministry-archive';
+import { MinistryNameForm } from '@/features/core/ministries/components/ministry-name-form';
 import { CapabilityGate } from '@/shared/components/capability-gate';
 import type { CallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import {

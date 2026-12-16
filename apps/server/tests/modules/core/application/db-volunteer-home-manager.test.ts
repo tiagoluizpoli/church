@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DbVolunteerHomeManager } from '@/application/db-volunteer-home-manager';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { MinistryId } from '@/domain/branded-ids/ministry-id';
-import { UserId } from '@/domain/branded-ids/user-id';
-import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
-import type { IVolunteerHomeAnswer } from '@/domain/contracts/application/volunteer-home-answer';
-import type { DashboardUpcomingAssignment } from '@/domain/contracts/application/volunteer-home-manager';
+import { DbVolunteerHomeManager } from '@/modules/core/application/db-volunteer-home-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { IVolunteerHomeAnswer } from '@/modules/core/domain/contracts/application/volunteer-home-answer';
+import type { DashboardUpcomingAssignment } from '@/modules/core/domain/contracts/application/volunteer-home-manager';
 
 const CHURCH_ID = ChurchId.from('00000000-0000-4000-8000-000000000001');
 const USER_ID = UserId.from('volunteer-user');

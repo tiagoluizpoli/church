@@ -17,7 +17,6 @@ import type {
 import type { Sector } from '../../domain/entities/sector';
 import { SectorNameInUseError } from '../../domain/errors/sector-name-in-use';
 import { mapSector } from '../mappers/sector.mapper';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import type {
   ActiveSectorInput,
   DrizzleSectorRepositoryInput,
@@ -25,6 +24,7 @@ import type {
 } from './drizzle-sector.repository.types';
 import { getClient, isValidUuid, withChurchIsolation } from './helpers';
 import { isUniqueViolation } from './unique-violation';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 const ACTIVE_NAME_CONSTRAINT = 'sector_ministry_active_name_idx';
 

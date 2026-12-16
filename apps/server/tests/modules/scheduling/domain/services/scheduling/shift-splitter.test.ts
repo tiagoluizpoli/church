@@ -1,13 +1,13 @@
 import { millisecondsBetween, parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import type { ChurchId } from '@/domain/branded-ids/church-id';
-import type { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
-import type { MinistryParticipationId } from '@/domain/branded-ids/ministry-participation-id';
-import type { Shift } from '@/domain/entities/shift';
-import { InvalidShiftSplitError } from '@/domain/errors/invalid-shift-split';
-import { ShiftOutOfBoundsError } from '@/domain/errors/shift-out-of-bounds';
-import { ShiftSplitter } from '@/domain/services/scheduling/shift-splitter';
-import type { ShiftSplitStrategy } from '@/domain/services/scheduling/shift-splitter.types';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import type { MinistryParticipationId } from '@/modules/scheduling/domain/branded-ids/ministry-participation-id';
+import type { Shift } from '@/modules/scheduling/domain/entities/shift';
+import { InvalidShiftSplitError } from '@/modules/scheduling/domain/errors/invalid-shift-split';
+import { ShiftOutOfBoundsError } from '@/modules/scheduling/domain/errors/shift-out-of-bounds';
+import { ShiftSplitter } from '@/modules/scheduling/domain/services/scheduling/shift-splitter';
+import type { ShiftSplitStrategy } from '@/modules/scheduling/domain/services/scheduling/shift-splitter.types';
 
 const churchId = '11111111-1111-4111-8111-111111111111' as ChurchId;
 const participationId =

@@ -1,7 +1,7 @@
 import { isInstant, parseCalendarDay, parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import { volunteerSchedulingMapper } from '@/api/dtos/volunteer-scheduling.dto';
-import { Assignment } from '@/domain/entities/assignment';
+import { volunteerSchedulingMapper } from '@/modules/scheduling/api/dtos/volunteer-scheduling.dto';
+import { Assignment } from '@/modules/scheduling/domain/entities/assignment';
 
 describe('volunteerSchedulingMapper', () => {
   describe('assignmentToResponse', () => {

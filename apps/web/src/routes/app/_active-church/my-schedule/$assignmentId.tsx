@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { AssignmentDetailPage } from '@/features/volunteers/components/assignment-detail-page';
+import { AssignmentDetailPage } from '@/features/scheduling/volunteers/components/assignment-detail-page';
 import { CapabilityGate } from '@/shared/components/capability-gate';
 
 export const Route = createFileRoute(

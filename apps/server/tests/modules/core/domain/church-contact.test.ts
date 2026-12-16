@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { churchContactSchema } from '@/domain/church-contact';
+import { churchContactSchema } from '@/modules/core/domain/church-contact';
 
 function row(overrides: Record<string, unknown>) {
   return {

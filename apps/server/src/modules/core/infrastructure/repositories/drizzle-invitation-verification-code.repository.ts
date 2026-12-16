@@ -16,12 +16,12 @@ import {
   type StoredRedemption,
   storedRedemptionSchema,
 } from '../../domain/stored-redemption';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import type {
   DrizzleInvitationVerificationCodeRepositoryInput,
   MapVerificationCodeInput,
 } from './drizzle-invitation-verification-code.repository.types';
 import { getClient } from './helpers';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 export class DrizzleInvitationVerificationCodeRepository
   implements InvitationVerificationCodeRepository

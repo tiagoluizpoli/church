@@ -4,7 +4,7 @@ import { isAxiosError } from 'axios';
 import {
   PublicChurchNotFound,
   PublicChurchPage,
-} from '@/features/public-church/components/public-church-page';
+} from '@/features/core/public-church/components/public-church-page';
 import { ShellErrorFallback } from '@/shared/components/route-fallbacks';
 import { isOutageError } from '@/shared/utils/outage';
 import { SERVER_ERROR_RETRIES, shouldRetry } from '@/utils/api';

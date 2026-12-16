@@ -1,8 +1,8 @@
 import { describe, it } from 'vitest';
-import type { AssignmentId } from '@/domain/branded-ids/assignment-id';
-import type { ChurchId } from '@/domain/branded-ids/church-id';
-import type { VolunteerId } from '@/domain/branded-ids/volunteer-id';
-import type { AssignmentRepository } from '@/domain/contracts/infrastructure/assignment.repository';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { AssignmentId } from '@/modules/scheduling/domain/branded-ids/assignment-id';
+import type { AssignmentRepository } from '@/modules/scheduling/domain/contracts/infrastructure/assignment.repository';
 
 describe('User Story 3: Branded IDs Isolation Type Safety', () => {
   it('should prevent cross-entity ID swapping between different branded types', () => {

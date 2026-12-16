@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
-import { HomePage } from '@/features/home/components/home-page';
+import { HomePage } from '@/features/core/home/components/home-page';
 import {
   homePrioritySources,
   homeWidgets,

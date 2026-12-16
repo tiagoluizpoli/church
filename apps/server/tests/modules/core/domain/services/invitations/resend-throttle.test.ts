@@ -5,8 +5,8 @@ import {
   hasResendDailyCapExceeded,
   isResendCooldownActive,
   nextResendThrottleState,
-} from '@/domain/services/invitations/resend-throttle';
-import type { ResendThrottleState } from '@/domain/services/invitations/resend-throttle.types';
+} from '@/modules/core/domain/services/invitations/resend-throttle';
+import type { ResendThrottleState } from '@/modules/core/domain/services/invitations/resend-throttle.types';
 
 const now = parseInstant({ value: '2030-01-02T00:00:00Z' });
 const { invitationResend: policy } = appConfig;

@@ -1,13 +1,13 @@
 import { Entity, type LooseProps } from '@lunalabs/building-blocks';
 import { now, toDate } from '@lunalabs/time';
-import type { ChurchId } from '../branded-ids/church-id';
-import type { EventTimeBlockId } from '../branded-ids/event-time-block-id';
 import type { MinistryParticipationId } from '../branded-ids/ministry-participation-id';
-import type { RoleId } from '../branded-ids/role-id';
-import type { SectorId } from '../branded-ids/sector-id';
 import type { ShiftId } from '../branded-ids/shift-id';
 import type { ShiftRequirementId } from '../branded-ids/shift-requirement-id';
 import { InvalidRequiredCountError } from '../errors/invalid-required-count';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import type { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import type { SectorId } from '@/modules/core/domain/branded-ids/sector-id';
 
 export type { ShiftRequirementId } from '../branded-ids/shift-requirement-id';
 

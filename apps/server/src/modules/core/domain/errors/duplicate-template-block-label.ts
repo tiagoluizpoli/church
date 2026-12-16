@@ -1,4 +1,4 @@
-import { ValidationRuleError } from './validation-rule-error';
+import { ValidationRuleError } from '@/shared/domain/errors/validation-rule-error';
 
 /** Two TemplateTimeBlocks of one template share a label, ignoring case. */
 export class DuplicateTemplateBlockLabelError extends ValidationRuleError {

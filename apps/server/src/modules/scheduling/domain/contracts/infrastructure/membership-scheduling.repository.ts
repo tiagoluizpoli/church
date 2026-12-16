@@ -1,16 +1,16 @@
 import type { Instant } from '@lunalabs/time';
 import type { AvailabilityCheckId } from '../../branded-ids/availability-check-id';
-import type { ChurchId } from '../../branded-ids/church-id';
-import type { MinistryId } from '../../branded-ids/ministry-id';
-import type { UserId } from '../../branded-ids/user-id';
-import type { VolunteerId } from '../../branded-ids/volunteer-id';
+import type { UpcomingMembershipAssignment } from '../../upcoming-membership-assignments';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { MembershipLoss } from '@/modules/core/domain/contracts/application/ministry-membership-change';
 import type {
   TransferredEndPreviewAssignment,
   WithdrawnMinistryAssignments,
-} from '../../membership-change-facts';
-import type { UpcomingMembershipAssignment } from '../../upcoming-membership-assignments';
-import type { TransactionContext } from './transaction-context';
-import type { MembershipLoss } from '@/domain/contracts/application/ministry-membership-change';
+} from '@/modules/core/domain/membership-change-facts';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 export interface ListUpcomingMembershipAssignmentsInput {
   churchId: ChurchId;

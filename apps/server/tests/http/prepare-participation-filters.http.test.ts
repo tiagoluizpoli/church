@@ -11,17 +11,17 @@ import {
   it,
   vi,
 } from 'vitest';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { EventId } from '@/domain/branded-ids/event-id';
-import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { createFastify } from '@/main/fastify/setup';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { buildSector } from '@/seeds/builders/ministry';
+import { buildEvent, buildEventTimeBlock } from '@/seeds/builders/scheduling';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import {
   asTxContext,
   DrizzleTransactionContext,
-} from '@/infrastructure/repositories/drizzle-transaction-context';
-import { createFastify } from '@/main/fastify/setup';
-import { buildSector } from '@/seeds/builders/ministry';
-import { buildEvent, buildEventTimeBlock } from '@/seeds/builders/scheduling';
+} from '@/shared/infrastructure/repositories/drizzle-transaction-context';
 import {
   createSchedulingManagers,
   seedInclusion,

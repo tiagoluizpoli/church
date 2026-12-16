@@ -1,14 +1,14 @@
 import { m } from '@church/i18n/messages';
 import { fromDate } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
+import { emailTemplates } from '@/main/di/email-templates';
 import type {
   ChainedInvitationEmail,
   ChurchBootstrapInvitationEmail,
   PasswordResetEmail,
   VerificationCodeEmail,
-} from '@/domain/contracts/infrastructure/email-sender';
-import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
-import { emailTemplates } from '@/main/di/email-templates';
+} from '@/modules/core/domain/contracts/infrastructure/email-sender';
+import { CaptureEmailSender } from '@/modules/core/infrastructure/services/capture-email-sender';
 
 function buildPayload(
   overrides: Partial<ChainedInvitationEmail> = {},

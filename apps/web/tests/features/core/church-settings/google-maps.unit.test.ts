@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createPlaceSearch,
   toPickedPlace,
-} from '@/features/church-settings/google-maps';
+} from '@/features/core/church-settings/google-maps';
 
 /**
  * Contract of the adapter's mapping: a Places API (New) `Place` after

@@ -1,8 +1,4 @@
-import type { ChurchId } from '../../domain/branded-ids/church-id';
-import type { EventTimeBlockId } from '../../domain/branded-ids/event-time-block-id';
 import type { MinistryParticipationId } from '../../domain/branded-ids/ministry-participation-id';
-import type { RoleId } from '../../domain/branded-ids/role-id';
-import type { SectorId } from '../../domain/branded-ids/sector-id';
 import type { ShiftId } from '../../domain/branded-ids/shift-id';
 import type {
   ShiftRequirementId,
@@ -10,6 +6,10 @@ import type {
 } from '../../domain/entities/shift-requirement';
 import { ShiftRequirement } from '../../domain/entities/shift-requirement';
 import type { MapShiftRequirementInput } from './shift-requirement.mapper.types';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import type { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import type { SectorId } from '@/modules/core/domain/branded-ids/sector-id';
 
 export function mapShiftRequirement({
   row,

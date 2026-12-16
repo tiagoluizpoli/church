@@ -1,33 +1,33 @@
 import { parseInstant } from '@lunalabs/time';
 import { describe, expect, it, vi } from 'vitest';
-import { DbVolunteerTransferManager } from '@/application/db-volunteer-transfer-manager';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { MinistryId } from '@/domain/branded-ids/ministry-id';
-import { MinistryInvitationId } from '@/domain/branded-ids/ministry-invitation-id';
-import { UserId } from '@/domain/branded-ids/user-id';
-import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
-import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
+import { DbVolunteerTransferManager } from '@/modules/core/application/db-volunteer-transfer-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { MinistryInvitationId } from '@/modules/core/domain/branded-ids/ministry-invitation-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
 import type {
   ApplyMembershipChangeInput,
   IMinistryMembershipChange,
-} from '@/domain/contracts/application/ministry-membership-change';
-import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
-import type { MinistryInvitationRepository } from '@/domain/contracts/infrastructure/ministry-invitation.repository';
-import type { RedemptionIdentityGateway } from '@/domain/contracts/infrastructure/redemption-identity-gateway';
-import type { SecurityLogRepository } from '@/domain/contracts/infrastructure/security-log.repository';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
-import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
-import type { VolunteerRepository } from '@/domain/contracts/infrastructure/volunteer.repository';
+} from '@/modules/core/domain/contracts/application/ministry-membership-change';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { MinistryInvitationRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-invitation.repository';
+import type { RedemptionIdentityGateway } from '@/modules/core/domain/contracts/infrastructure/redemption-identity-gateway';
+import type { SecurityLogRepository } from '@/modules/core/domain/contracts/infrastructure/security-log.repository';
+import type { VolunteerRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer.repository';
 import type {
   ExecuteVolunteerTransferInput,
   ExecuteVolunteerTransferOutcome,
   VolunteerTransferRepository,
   VolunteerTransferResult,
-} from '@/domain/contracts/infrastructure/volunteer-transfer.repository';
-import type { Church } from '@/domain/entities/church';
-import { MinistryInvitation } from '@/domain/entities/ministry-invitation';
-import type { Volunteer } from '@/domain/entities/volunteer';
-import type { CoreNotificationRequestSchemas } from '@/domain/notification-kinds';
+} from '@/modules/core/domain/contracts/infrastructure/volunteer-transfer.repository';
+import type { Church } from '@/modules/core/domain/entities/church';
+import { MinistryInvitation } from '@/modules/core/domain/entities/ministry-invitation';
+import type { Volunteer } from '@/modules/core/domain/entities/volunteer';
+import type { CoreNotificationRequestSchemas } from '@/modules/core/domain/notification-kinds';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 const DESTINATION_CHURCH_ID = ChurchId.from(
   '11111111-1111-4111-8111-111111111111',

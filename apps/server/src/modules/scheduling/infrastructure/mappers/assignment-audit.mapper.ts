@@ -1,13 +1,13 @@
 import { fromDate } from '@lunalabs/time';
 import type { AssignmentId } from '../../domain/branded-ids/assignment-id';
-import type { ChurchId } from '../../domain/branded-ids/church-id';
-import type { UserId } from '../../domain/branded-ids/user-id';
 import type {
   AssignmentAuditId,
   AssignmentAuditProps,
 } from '../../domain/entities/assignment-audit';
 import { AssignmentAudit } from '../../domain/entities/assignment-audit';
 import type { AssignmentAuditRow } from './assignment-audit.mapper.types';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
 
 export function mapAssignmentAudit(row: AssignmentAuditRow): AssignmentAudit {
   const props: AssignmentAuditProps = {

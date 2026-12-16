@@ -7,14 +7,14 @@ import {
   expectTypeOf,
   it,
 } from 'vitest';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
+import { createFastify } from '@/main/fastify/setup';
 import {
   idSchema,
   ministryIdSchema,
   ministryParamsSchema,
-} from '@/api/dtos/id.dto';
-import type { MinistryId } from '@/domain/branded-ids/ministry-id';
-import { createFastify } from '@/main/fastify/setup';
+} from '@/modules/core/api/dtos/id.dto';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 

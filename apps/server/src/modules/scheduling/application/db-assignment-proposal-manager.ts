@@ -1,5 +1,4 @@
 import { now } from '@lunalabs/time';
-import type { RoleId } from '../domain/branded-ids/role-id';
 import type { IAssignmentLifecycle } from '../domain/contracts/application/assignment-lifecycle';
 import type {
   ApplyAssignmentProposalInput,
@@ -17,26 +16,17 @@ import type { IParticipationReader } from '../domain/contracts/application/parti
 import type { AssignmentRepository } from '../domain/contracts/infrastructure/assignment.repository';
 import type { AssignmentProposalApplicationRepository } from '../domain/contracts/infrastructure/assignment-proposal-application.repository';
 import type { AvailabilityCheckRepository } from '../domain/contracts/infrastructure/availability-check.repository';
-import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.repository';
-import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
-import type { PlanningEventRepository } from '../domain/contracts/infrastructure/planning-event.repository';
 import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.repository';
-import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import { isActiveAssignmentStatus } from '../domain/entities/assignment';
 import type { MinistryParticipation } from '../domain/entities/ministry-participation';
 import type { Shift } from '../domain/entities/shift';
-import { IllegalStateTransitionError } from '../domain/errors/illegal-state-transition';
 import {
   AssignmentProposalChangedError,
   AssignmentProposalExclusionInvalidError,
   AssignmentProposalStaleError,
   ScheduleAlreadyPublishedError,
 } from '../domain/errors/schedule-publish';
-import {
-  assertEventTimeBlockNotCancelled,
-  isEventTimeBlockCancelled,
-} from '../domain/event-time-block-cancellation';
 import {
   findStaleAdditions,
   proposalReviewTokenFor,
@@ -48,6 +38,16 @@ import type {
   ProposalVolunteer,
   ReviewedAddition,
 } from '../domain/services/scheduling/assignment-proposal.types';
+import type { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { PlanningEventRepository } from '@/modules/core/domain/contracts/infrastructure/planning-event.repository';
+import { IllegalStateTransitionError } from '@/modules/core/domain/errors/illegal-state-transition';
+import {
+  assertEventTimeBlockNotCancelled,
+  isEventTimeBlockCancelled,
+} from '@/modules/core/domain/event-time-block-cancellation';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 /** One entry per Assignment, with its Shift. */
 function toProposalAssignments({

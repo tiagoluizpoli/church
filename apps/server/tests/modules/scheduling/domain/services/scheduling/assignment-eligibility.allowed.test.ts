@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { kidsFebruary2027Input } from './kids-february-2027-input';
-import type { ShiftId } from '@/domain/branded-ids/shift-id';
-import type { Shift } from '@/domain/entities/shift';
+import type { ShiftId } from '@/modules/scheduling/domain/branded-ids/shift-id';
+import type { Shift } from '@/modules/scheduling/domain/entities/shift';
 import {
   findAssignmentRefusal,
   isAssignmentAllowed,
-} from '@/domain/services/scheduling/assignment-eligibility';
-import type { FindAssignmentRefusalInput } from '@/domain/services/scheduling/assignment-eligibility.types';
-import { proposeAssignments } from '@/domain/services/scheduling/assignment-proposal';
-import type { ProposedAddition } from '@/domain/services/scheduling/assignment-proposal.types';
+} from '@/modules/scheduling/domain/services/scheduling/assignment-eligibility';
+import type { FindAssignmentRefusalInput } from '@/modules/scheduling/domain/services/scheduling/assignment-eligibility.types';
+import { proposeAssignments } from '@/modules/scheduling/domain/services/scheduling/assignment-proposal';
+import type { ProposedAddition } from '@/modules/scheduling/domain/services/scheduling/assignment-proposal.types';
 
 /** Every Volunteer × need of the golden Kids input under one check. */
 function pairs(

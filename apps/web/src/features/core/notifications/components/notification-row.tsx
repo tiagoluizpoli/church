@@ -1,9 +1,9 @@
 import { m } from '@church/i18n/messages';
-import { NotificationActionTag } from '@/features/notifications/components/notification-action-tag';
-import { NotificationNamePause } from '@/features/notifications/components/notification-name-pause';
-import type { NotificationRowProps } from '@/features/notifications/components/notification-row.types';
-import { renderNotification } from '@/features/notifications/lib/notification-render';
-import { notificationWhen } from '@/features/notifications/lib/notification-when';
+import { NotificationActionTag } from '@/features/core/notifications/components/notification-action-tag';
+import { NotificationNamePause } from '@/features/core/notifications/components/notification-name-pause';
+import type { NotificationRowProps } from '@/features/core/notifications/components/notification-row.types';
+import { renderNotification } from '@/features/core/notifications/lib/notification-render';
+import { notificationWhen } from '@/features/core/notifications/lib/notification-when';
 import { cn } from '@/lib/utils';
 import { KindChip } from '@/shared/components/kind-chip';
 import { useNotificationCatalog } from '@/shared/components/notification-catalog';

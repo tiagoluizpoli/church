@@ -37,8 +37,8 @@ vi.mock('@tanstack/react-router', () => ({
   ),
 }));
 
-import { PlanningAdminProvider } from '@/features/scheduling/components/planning-admin/planning-admin-context';
-import { TemplateManagerCard } from '@/features/scheduling/components/planning-admin/template-manager-card';
+import { PlanningAdminProvider } from '@/features/core/calendar/components/planning-admin/planning-admin-context';
+import { TemplateManagerCard } from '@/features/core/calendar/components/planning-admin/template-manager-card';
 import { startHangingRefetch } from '@/tests/setup/refetch';
 import { renderWithProviders } from '@/tests/setup/render';
 

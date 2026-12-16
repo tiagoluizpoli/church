@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { cnpjSchema, legalProfileSchema } from '@/domain/church-legal-profile';
+import {
+  cnpjSchema,
+  legalProfileSchema,
+} from '@/modules/core/domain/church-legal-profile';
 
 const VALID_CNPJ = '11222333000181';
 

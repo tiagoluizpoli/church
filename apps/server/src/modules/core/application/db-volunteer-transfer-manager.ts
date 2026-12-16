@@ -17,7 +17,6 @@ import type { ChurchRepository } from '../domain/contracts/infrastructure/church
 import type { MinistryInvitationRepository } from '../domain/contracts/infrastructure/ministry-invitation.repository';
 import type { RedemptionIdentityGateway } from '../domain/contracts/infrastructure/redemption-identity-gateway';
 import type { SecurityLogRepository } from '../domain/contracts/infrastructure/security-log.repository';
-import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import type { VolunteerRepository } from '../domain/contracts/infrastructure/volunteer.repository';
 import type { VolunteerTransferRepository } from '../domain/contracts/infrastructure/volunteer-transfer.repository';
 import type {
@@ -25,6 +24,7 @@ import type {
   WithdrawnMinistryAssignments,
 } from '../domain/membership-change-facts';
 import type { CoreNotificationRequestSchemas } from '../domain/notification-kinds';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 /**
  * Volunteer Transfer (spec §8), reachable only from invitation redemption.

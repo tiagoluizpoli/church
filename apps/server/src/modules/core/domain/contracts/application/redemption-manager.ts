@@ -11,25 +11,25 @@ import type {
 } from '../../entities/public-redemption-preview';
 import type { RedemptionBundleMinistry } from '../../entities/redemption-bundle';
 import type { IInvitationVerificationCodeManager } from './invitation-verification-code-manager';
-import type { IMinistryMembershipChange } from '@/domain/contracts/application/ministry-membership-change';
-import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
-import type { InvitationVerificationCodeRepository } from '@/domain/contracts/infrastructure/invitation-verification-code.repository';
+import type { IMinistryMembershipChange } from '@/modules/core/domain/contracts/application/ministry-membership-change';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { InvitationVerificationCodeRepository } from '@/modules/core/domain/contracts/infrastructure/invitation-verification-code.repository';
 import type {
   ChurchInvitationContext,
   MinistryInvitationContext,
   MinistryInvitationRepository,
-} from '@/domain/contracts/infrastructure/ministry-invitation.repository';
+} from '@/modules/core/domain/contracts/infrastructure/ministry-invitation.repository';
 import type {
   AcceptedMinistryGrant,
   LockInvitedMinistriesInput,
   RedemptionRepository,
-} from '@/domain/contracts/infrastructure/redemption.repository';
-import type { RedemptionFailureLog } from '@/domain/contracts/infrastructure/redemption-failure-log';
-import type { RedemptionIdentityGateway } from '@/domain/contracts/infrastructure/redemption-identity-gateway';
-import type { SecurityLogRepository } from '@/domain/contracts/infrastructure/security-log.repository';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
-import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
-import type { VerificationCodeInspector } from '@/domain/contracts/infrastructure/verification-code-inspector';
+} from '@/modules/core/domain/contracts/infrastructure/redemption.repository';
+import type { RedemptionFailureLog } from '@/modules/core/domain/contracts/infrastructure/redemption-failure-log';
+import type { RedemptionIdentityGateway } from '@/modules/core/domain/contracts/infrastructure/redemption-identity-gateway';
+import type { SecurityLogRepository } from '@/modules/core/domain/contracts/infrastructure/security-log.repository';
+import type { VerificationCodeInspector } from '@/modules/core/domain/contracts/infrastructure/verification-code-inspector';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export interface AcceptPendingMinistryInvitationInput {
   churchId: ChurchId;

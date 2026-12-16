@@ -12,9 +12,9 @@ import {
   it,
   vi,
 } from 'vitest';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import { createFastify } from '@/main/fastify/setup';
 import { buildMinistry, buildSector } from '@/seeds/builders/ministry';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import {
   createSchedulingManagers,
   seedRole,

@@ -1,13 +1,13 @@
 import { parseCalendarDay, parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import type { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
-import { Cycle } from '@/domain/entities/cycle';
-import { Event } from '@/domain/entities/event';
-import { EventTimeBlock } from '@/domain/entities/event-time-block';
-import { EventOutsideCycleError } from '@/domain/errors/event-outside-cycle';
-import { MoveWindowClosedError } from '@/domain/errors/move-window-closed';
-import { proposeMove } from '@/domain/services/planning/event-move';
-import type { MoveScope } from '@/domain/services/planning/event-move.types';
+import type { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import { Cycle } from '@/modules/core/domain/entities/cycle';
+import { Event } from '@/modules/core/domain/entities/event';
+import { EventTimeBlock } from '@/modules/core/domain/entities/event-time-block';
+import { EventOutsideCycleError } from '@/modules/core/domain/errors/event-outside-cycle';
+import { MoveWindowClosedError } from '@/modules/core/domain/errors/move-window-closed';
+import { proposeMove } from '@/modules/core/domain/services/planning/event-move';
+import type { MoveScope } from '@/modules/core/domain/services/planning/event-move.types';
 
 const CHURCH_ID = '11111111-1111-4111-8111-111111111111';
 const TIME_ZONE = 'America/Sao_Paulo';

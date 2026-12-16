@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { TemplateCreateDialog } from '@/features/scheduling/components/planning-admin/template-create-dialog';
+import { TemplateCreateDialog } from '@/features/core/calendar/components/planning-admin/template-create-dialog';
 import { waitForDialogFocus } from '@/tests/setup/dialog';
 import { renderWithProviders } from '@/tests/setup/render';
 import { fillTimeOfDayField } from '@/tests/setup/time-of-day';

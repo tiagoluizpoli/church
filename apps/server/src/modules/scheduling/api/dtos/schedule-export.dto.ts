@@ -5,7 +5,10 @@ import {
 } from '@church/domain-rules/schedule-export-per';
 import { calendarDaySchema } from '@lunalabs/time';
 import { z } from 'zod';
-import { cycleIdSchema, ministryParamsSchema } from './id.dto';
+import {
+  cycleIdSchema,
+  ministryParamsSchema,
+} from '@/modules/core/api/dtos/id.dto';
 
 const personSchema = z.object({
   /** Null for an empty spot, shown on a draft only. */

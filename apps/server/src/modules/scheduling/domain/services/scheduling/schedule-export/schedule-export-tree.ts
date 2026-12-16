@@ -33,8 +33,8 @@ import type {
   ScheduleExportService,
   ScheduleExportShift,
   ScheduleExportTimeBlock,
-} from '@/domain/contracts/application/schedule-export-reader';
-import type { ScheduleExportRow } from '@/domain/contracts/infrastructure/schedule-export.repository';
+} from '@/modules/scheduling/domain/contracts/application/schedule-export-reader';
+import type { ScheduleExportRow } from '@/modules/scheduling/domain/contracts/infrastructure/schedule-export.repository';
 
 const DAYS_PER_WEEK = 7;
 /** Weeks start on Monday; `weekdayIndex` counts Sunday as 0. */

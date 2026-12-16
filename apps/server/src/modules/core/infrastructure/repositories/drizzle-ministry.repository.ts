@@ -53,7 +53,6 @@ import {
   encodeMinistryListCursor,
 } from '../../domain/ministry-list-cursor';
 import { mapMinistry } from '../mappers/ministry.mapper';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import type {
   DrizzleMinistryRepositoryInput,
   RefuseNameInUseInput,
@@ -66,6 +65,7 @@ import {
 } from './helpers';
 import { liveEventTimeBlock } from './live-event-time-block';
 import { isUniqueViolation } from './unique-violation';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 const ACTIVE_NAME_CONSTRAINT = 'ministry_church_active_name_idx';
 

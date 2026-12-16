@@ -1,23 +1,23 @@
 import type { CalendarDay } from '@lunalabs/time';
-import type { ChurchId } from '../../branded-ids/church-id';
-import type { CycleId } from '../../branded-ids/cycle-id';
-import type { MinistryId } from '../../branded-ids/ministry-id';
 import type { MinistryParticipationId } from '../../branded-ids/ministry-participation-id';
-import type { Cycle } from '../../entities/cycle';
-import type { Ministry } from '../../entities/ministry';
 import type { ScheduleStage } from '../../entities/ministry-participation';
 import type {
   IScheduleChangeReader,
   ScheduleKey,
 } from './schedule-change-reader';
-import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
-import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { Cycle } from '@/modules/core/domain/entities/cycle';
+import type { Ministry } from '@/modules/core/domain/entities/ministry';
 import type {
   MinistryParticipationRepository,
   ScheduleCheckCountRow,
   ScheduleListRow,
-} from '@/domain/contracts/infrastructure/ministry-participation.repository';
-import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
+} from '@/modules/scheduling/domain/contracts/infrastructure/ministry-participation.repository';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export interface ParticipationCompletionView {
   participationId: MinistryParticipationId;

@@ -7,7 +7,7 @@ import type {
   IChurchAccessManager,
 } from '../domain/contracts/application/church-access-manager';
 import type { ChurchAccessRepository } from '../domain/contracts/infrastructure/church-access.repository';
-import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 /** The Church must keep at least this many ChurchAdmins. */
 const MIN_CHURCH_ADMINS = 1;

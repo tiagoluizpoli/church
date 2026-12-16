@@ -4,8 +4,6 @@ import {
   millisecondsBetween,
 } from '@lunalabs/time';
 import { StaffedEventTimeBlockDropError } from '../../errors/staffed-event-time-block-drop';
-import { overlaps } from '../planning/event-move';
-import type { InstantBounds, InstantPair } from '../planning/event-move.types';
 import type {
   AssertNoStaffedDropInput,
   FindEditClashesInput,
@@ -14,6 +12,11 @@ import type {
   ProposeShiftBoundsInput,
 } from './event-edit-staffing.types';
 import type { MoveClash } from './event-move-staffing.types';
+import { overlaps } from '@/modules/core/domain/services/planning/event-move';
+import type {
+  InstantBounds,
+  InstantPair,
+} from '@/modules/core/domain/services/planning/event-move.types';
 
 /** An edit never drops a block holding an active Assignment: removing one is a cancel. */
 export function assertNoStaffedDrop({

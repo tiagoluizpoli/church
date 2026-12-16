@@ -5,10 +5,13 @@ import {
   parseInstant,
 } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import { cycleMapper, cycleResponseSchema } from '@/api/dtos/cycle.dto';
-import { Cycle } from '@/domain/entities/cycle';
-import { Event } from '@/domain/entities/event';
-import { EventTimeBlock } from '@/domain/entities/event-time-block';
+import {
+  cycleMapper,
+  cycleResponseSchema,
+} from '@/modules/core/api/dtos/cycle.dto';
+import { Cycle } from '@/modules/core/domain/entities/cycle';
+import { Event } from '@/modules/core/domain/entities/event';
+import { EventTimeBlock } from '@/modules/core/domain/entities/event-time-block';
 
 function createCycle() {
   return new Cycle({

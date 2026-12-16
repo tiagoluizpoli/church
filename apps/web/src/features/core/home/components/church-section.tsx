@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Settings2 } from 'lucide-react';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
-import { SetupChecklist } from '@/features/home/components/setup-checklist';
+import { SetupChecklist } from '@/features/core/home/components/setup-checklist';
 import { HomeError } from '@/shared/components/home-error';
 import type {
   HomeReadProps,

@@ -21,7 +21,7 @@ import type {
   InstantBounds,
   MoveProposal,
 } from '../../services/planning/event-move.types';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 export interface CycleSendInput {
   churchId: ChurchId;

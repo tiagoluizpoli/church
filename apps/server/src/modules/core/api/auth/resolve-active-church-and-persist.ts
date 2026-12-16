@@ -1,6 +1,6 @@
 import type { ActiveChurchResolution } from '../../domain/contracts/application/active-church-resolver';
-import { headersFromRequest } from '../utils/headers';
 import type { ResolveActiveChurchAndPersistInput } from './resolve-active-church-and-persist.types';
+import { headersFromRequest } from '@/shared/api/utils/headers';
 
 /**
  * The one place `IActiveChurchResolver.resolve` is called and its

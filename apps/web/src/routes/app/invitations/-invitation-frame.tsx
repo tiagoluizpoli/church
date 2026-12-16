@@ -6,8 +6,8 @@ import {
   type BreadcrumbSegmentOverride,
 } from '@/components/app-shell';
 import { Pending } from '@/components/ui/pending';
-import { RedemptionCard } from '@/features/invitations/components/redemption-card';
-import { NotificationBell } from '@/features/notifications/components/notification-bell';
+import { RedemptionCard } from '@/features/core/invitations/components/redemption-card';
+import { NotificationBell } from '@/features/core/notifications/components/notification-bell';
 import { ActiveChurchProviders } from '@/shared/components/active-church-providers';
 import { requireChurchTimezone } from '@/shared/utils/active-church-timezone';
 import { activeChurchStatusQuery } from '@/shared/utils/entry-gate-cache';

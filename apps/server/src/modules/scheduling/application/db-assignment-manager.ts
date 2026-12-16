@@ -19,13 +19,13 @@ import type { ISchedulePublishedNotices } from '../domain/contracts/application/
 import type { ISwapRequestCoverNotices } from '../domain/contracts/application/swap-request-cover-notices';
 import type { AssignmentRepository } from '../domain/contracts/infrastructure/assignment.repository';
 import type { AssignmentAuditRepository } from '../domain/contracts/infrastructure/assignment-audit.repository';
-import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
 import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.repository';
-import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import type { Assignment } from '../domain/entities/assignment';
 import type { AssignmentAudit } from '../domain/entities/assignment-audit';
-import { IllegalStateTransitionError } from '../domain/errors/illegal-state-transition';
+import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
+import { IllegalStateTransitionError } from '@/modules/core/domain/errors/illegal-state-transition';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export class DbAssignmentManager implements IAssignmentManager {
   private readonly assignmentRepo: AssignmentRepository;

@@ -1,12 +1,6 @@
 import { appConfig, withAllParkedOn } from '@church/app-config';
 import { parseInstant } from '@lunalabs/time';
 import { describe, expect, it, vi } from 'vitest';
-import type {
-  ChurchBootstrapInvitationEmail,
-  VerificationCodeEmail,
-} from '@/domain/contracts/infrastructure/email-sender';
-import type { MinistryInvitationRepository } from '@/domain/contracts/infrastructure/ministry-invitation.repository';
-import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
 import {
   type CompositionRootDependencies,
   createCompositionRoot,
@@ -15,6 +9,12 @@ import { emailTemplates } from '@/main/di/email-templates';
 import { serverAuthOptions } from '@/main/di/server-auth';
 import { registerControllers } from '@/main/fastify/register-controllers';
 import { createFastify } from '@/main/fastify/setup';
+import type {
+  ChurchBootstrapInvitationEmail,
+  VerificationCodeEmail,
+} from '@/modules/core/domain/contracts/infrastructure/email-sender';
+import type { MinistryInvitationRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-invitation.repository';
+import { CaptureEmailSender } from '@/modules/core/infrastructure/services/capture-email-sender';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 

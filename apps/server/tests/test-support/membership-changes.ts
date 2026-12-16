@@ -1,15 +1,15 @@
 import { fromDate } from '@lunalabs/time';
-import { SchedulingMinistryMembershipChange } from '@/application/scheduling-ministry-membership-change';
-import type { ChurchId } from '@/domain/branded-ids/church-id';
-import type { UserId } from '@/domain/branded-ids/user-id';
-import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
-import type { IMinistryMembershipChange } from '@/domain/contracts/application/ministry-membership-change';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
-import type { ExecuteVolunteerTransferInput } from '@/domain/contracts/infrastructure/volunteer-transfer.repository';
-import type { WithdrawnMinistryAssignments } from '@/domain/membership-change-facts';
-import type { SchedulingNotificationRequestSchemas } from '@/domain/scheduling-notification-kinds';
-import type { AnyDrizzleDb } from '@/infrastructure/repositories/drizzle-db.types';
-import { DrizzleMembershipSchedulingRepository } from '@/infrastructure/repositories/drizzle-membership-scheduling.repository';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
+import type { IMinistryMembershipChange } from '@/modules/core/domain/contracts/application/ministry-membership-change';
+import type { ExecuteVolunteerTransferInput } from '@/modules/core/domain/contracts/infrastructure/volunteer-transfer.repository';
+import type { WithdrawnMinistryAssignments } from '@/modules/core/domain/membership-change-facts';
+import { SchedulingMinistryMembershipChange } from '@/modules/scheduling/application/scheduling-ministry-membership-change';
+import type { SchedulingNotificationRequestSchemas } from '@/modules/scheduling/domain/scheduling-notification-kinds';
+import { DrizzleMembershipSchedulingRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-membership-scheduling.repository';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
 
 export interface BuildDrizzleMembershipChangesInput {

@@ -1,9 +1,9 @@
-import { RefusalError } from '../utils/refusal-error';
 import type {
   AuthenticatedRedeemer,
   RequireRedeemerInput,
 } from './require-redeemer.types';
 import { requireSession } from './require-session';
+import { RefusalError } from '@/shared/api/utils/refusal-error';
 
 /**
  * Every existing-member lifecycle route needs an authenticated User but no

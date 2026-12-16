@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { Notification } from '@/domain/entities/notification';
+import { Notification } from '@/modules/core/domain/entities/notification';
 import {
   noticeScope,
   wordedForHiddenChoice,
-} from '@/domain/services/notifications/hidden-notice';
+} from '@/modules/scheduling/domain/services/notifications/hidden-notice';
 
 const NOTHING_HIDDEN = { eventIds: [], eventTimeBlockIds: [] };
 

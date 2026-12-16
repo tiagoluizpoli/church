@@ -2,21 +2,24 @@ import { ministry, ministrySchedulingSettings } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { nowAsDate } from '@lunalabs/time';
 import { and, eq, isNull } from 'drizzle-orm';
-import type { MinistryId } from '../../domain/branded-ids/ministry-id';
 import type {
   ListMinistryDirectionsInput,
   MinistrySchedulingSettingsRepository,
   SaveMinistrySchedulingSettingsInput,
   SetMinistryDefaultDirectionInput,
 } from '../../domain/contracts/infrastructure/ministry-scheduling-settings.repository';
+import type { DrizzleMinistrySchedulingSettingsRepositoryInput } from './drizzle-ministry-scheduling-settings.repository.types';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import type {
   DefaultDirection,
   Ministry,
-} from '../../domain/entities/ministry';
-import { mapMinistry } from '../mappers/ministry.mapper';
-import type { AnyDrizzleDb } from './drizzle-db.types';
-import type { DrizzleMinistrySchedulingSettingsRepositoryInput } from './drizzle-ministry-scheduling-settings.repository.types';
-import { getClient, withChurchIsolation } from './helpers';
+} from '@/modules/core/domain/entities/ministry';
+import { mapMinistry } from '@/modules/core/infrastructure/mappers/ministry.mapper';
+import {
+  getClient,
+  withChurchIsolation,
+} from '@/modules/core/infrastructure/repositories/helpers';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 export class DrizzleMinistrySchedulingSettingsRepository
   implements MinistrySchedulingSettingsRepository

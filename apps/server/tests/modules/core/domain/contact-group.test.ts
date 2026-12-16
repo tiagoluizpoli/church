@@ -3,7 +3,7 @@ import {
   CONTACT_GROUP_NAME_MAX,
   contactGroupNameSchema,
   resolveContactGroups,
-} from '@/domain/contact-group';
+} from '@/modules/core/domain/contact-group';
 
 describe('contactGroupNameSchema', () => {
   it('trims, collapses spaces and turns empty into ungrouped', () => {

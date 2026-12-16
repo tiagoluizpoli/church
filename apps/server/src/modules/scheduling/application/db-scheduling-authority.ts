@@ -1,5 +1,3 @@
-import type { AuthorityDecision } from '../domain/authority/types';
-import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
 import type {
   DecideManageOwningMinistryInput,
   DecideManageParticipationInput,
@@ -8,6 +6,8 @@ import type {
   SchedulingAuthorityDependencies,
 } from '../domain/contracts/application/scheduling-authority';
 import type { SchedulingMinistryRepository } from '../domain/contracts/infrastructure/scheduling-ministry.repository';
+import type { AuthorityDecision } from '@/modules/core/domain/authority/types';
+import type { IAuthorityManager } from '@/modules/core/domain/contracts/application/authority-manager';
 
 export class DbSchedulingAuthority implements ISchedulingAuthority {
   private readonly ministryRepository: SchedulingMinistryRepository;

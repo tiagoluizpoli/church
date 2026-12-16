@@ -32,11 +32,7 @@ import {
   sql,
 } from 'drizzle-orm';
 import { AssignmentId } from '../../domain/branded-ids/assignment-id';
-import { EventTimeBlockId } from '../../domain/branded-ids/event-time-block-id';
-import { MinistryId } from '../../domain/branded-ids/ministry-id';
 import { ShiftId } from '../../domain/branded-ids/shift-id';
-import { UserId } from '../../domain/branded-ids/user-id';
-import { VolunteerId } from '../../domain/branded-ids/volunteer-id';
 import type {
   AssignmentRepository,
   AssignmentsByEventInput,
@@ -75,12 +71,20 @@ import type {
   ListRangeInput,
   RowsInput,
 } from './drizzle-assignment.repository.types';
-import type { AnyDrizzleDb } from './drizzle-db.types';
-import { getClient, isValidUuid, withChurchIsolation } from './helpers';
+import { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import {
+  getClient,
+  isValidUuid,
+  withChurchIsolation,
+} from '@/modules/core/infrastructure/repositories/helpers';
 import {
   liveEventTimeBlock,
   shownEventTimeBlock,
-} from './live-event-time-block';
+} from '@/modules/core/infrastructure/repositories/live-event-time-block';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 export class DrizzleAssignmentRepository implements AssignmentRepository {
   constructor({ db }: DrizzleAssignmentRepositoryInput) {

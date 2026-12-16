@@ -1,23 +1,9 @@
 import { z } from 'zod';
-import { UndoKey } from '../../domain/branded-ids/undo-key';
-import { VolunteerId } from '../../domain/branded-ids/volunteer-id';
-import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
-import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { ISwapRequestListManager } from '../../domain/contracts/application/swap-request-list-manager';
 import type {
   ISwapRequestManager,
   UnmarkSwapRequestCommand,
 } from '../../domain/contracts/application/swap-request-manager';
-import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
-import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
-import { assertManagedMinistry } from '../auth/authority-access';
-import type { FastifyController } from '../contracts/fastify-controller';
-import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
-import {
-  authErrorResponses,
-  errorResponseSchema,
-} from '../dtos/error-response.dto';
-import { ministryIdSchema } from '../dtos/id.dto';
 import { swapRequestIdSchema } from '../dtos/scheduling-id.dto';
 import {
   coverSwapRequestBodySchema,
@@ -29,12 +15,26 @@ import {
   markSwapRequestBodySchema,
   undoSwapRequestBodySchema,
 } from '../dtos/swap-request.dto';
-import { undoWindowResponseSchema } from '../dtos/undo-window.dto';
 import type {
   MarkRouteDocs,
   MarkTargetInput,
   SwapRequestListControllerDependencies,
 } from './swap-request-list-controller.types';
+import { registerActiveChurchPreValidation } from '@/modules/core/api/auth/active-church-pre-validation';
+import { assertManagedMinistry } from '@/modules/core/api/auth/authority-access';
+import { ministryIdSchema } from '@/modules/core/api/dtos/id.dto';
+import { undoWindowResponseSchema } from '@/modules/core/api/dtos/undo-window.dto';
+import { UndoKey } from '@/modules/core/domain/branded-ids/undo-key';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
+import type { IAuthorityGuard } from '@/modules/core/domain/contracts/application/authority-guard';
+import type { SessionGateway } from '@/modules/core/domain/contracts/infrastructure/session-gateway';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import {
+  authErrorResponses,
+  errorResponseSchema,
+} from '@/shared/api/dtos/error-response.dto';
 
 /** The leader-facing Swap request read (Spec 28 consumes it). */
 export class SwapRequestListController implements FastifyController {

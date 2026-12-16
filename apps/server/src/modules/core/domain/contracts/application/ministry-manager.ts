@@ -7,12 +7,12 @@ import type {
   MinistryListCounts,
   MinistryListStatus,
 } from '../../entities/ministry';
-import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
-import type { MinistryInvitationRepository } from '@/domain/contracts/infrastructure/ministry-invitation.repository';
-import type { RoleRepository } from '@/domain/contracts/infrastructure/role.repository';
-import type { SectorRepository } from '@/domain/contracts/infrastructure/sector.repository';
-import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
-import type { VolunteerRepository } from '@/domain/contracts/infrastructure/volunteer.repository';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { MinistryInvitationRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-invitation.repository';
+import type { RoleRepository } from '@/modules/core/domain/contracts/infrastructure/role.repository';
+import type { SectorRepository } from '@/modules/core/domain/contracts/infrastructure/sector.repository';
+import type { VolunteerRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer.repository';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export interface ListMinistriesByLeaderInput {
   leaderId: VolunteerId;

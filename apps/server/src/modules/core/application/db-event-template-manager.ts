@@ -17,7 +17,6 @@ import type {
   EventTemplateTimeBlockInput,
 } from '../domain/contracts/infrastructure/event-template.repository';
 import type { TemplatePrecedenceRepository } from '../domain/contracts/infrastructure/template-precedence.repository';
-import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import {
   EventTemplate,
   type EventTemplateUsage,
@@ -30,6 +29,7 @@ import {
   toPrecedenceAnswer,
   toStoredPrecedence,
 } from '../domain/template-precedence';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 /**
  * Validates the desired blocks and derives contiguous zero-based `order` by

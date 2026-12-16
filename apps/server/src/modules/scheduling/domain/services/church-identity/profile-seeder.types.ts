@@ -1,11 +1,11 @@
 import type { Instant } from '@lunalabs/time';
-import type { EventTimeBlockId } from '../../branded-ids/event-time-block-id';
-import type { TemplateTimeBlockId } from '../../branded-ids/template-time-block-id';
-import type { DefaultDirection } from '../../entities/ministry';
 import type {
   UsualSetupHeadcount,
   UsualSetupShiftSplit,
 } from '../../entities/usual-setup';
+import type { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import type { TemplateTimeBlockId } from '@/modules/core/domain/branded-ids/template-time-block-id';
+import type { DefaultDirection } from '@/modules/core/domain/entities/ministry';
 
 export interface ProfileSeederEventTimeBlock {
   eventTimeBlockId: EventTimeBlockId;

@@ -1,6 +1,4 @@
 import type { IRedemptionManager } from '../../domain/contracts/application/redemption-manager';
-import type { FastifyController } from '../contracts/fastify-controller';
-import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
 import {
   churchInvitationRedemptionParamsSchema,
   debugInvitationLinkQuerystringSchema,
@@ -8,9 +6,11 @@ import {
   debugVerificationCodeResponseSchema,
   unavailableRedemptionResponseSchema,
 } from '../dtos/redemption.dto';
-import { debugEndpointsEnabled } from '../utils/debug-endpoints';
-import { RefusalError } from '../utils/refusal-error';
 import type { RedemptionDebugControllerDependencies } from './redemption-debug-controller.types';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { debugEndpointsEnabled } from '@/shared/api/utils/debug-endpoints';
+import { RefusalError } from '@/shared/api/utils/refusal-error';
 
 /**
  * Non-production redemption read-backs that bypass email delivery; no route

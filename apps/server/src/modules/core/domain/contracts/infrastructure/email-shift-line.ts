@@ -1,5 +1,5 @@
 import type { Instant } from '@lunalabs/time';
-import type { EmailLocale } from '@/domain/contracts/infrastructure/email-sender';
+import type { EmailLocale } from '@/modules/core/domain/contracts/infrastructure/email-sender';
 
 /** One Shift as an email line: actual bounds, never the EventTimeBlock's. */
 export interface ShiftLineInput {

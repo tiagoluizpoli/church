@@ -6,11 +6,11 @@ import { AxiosError } from 'axios';
 import { type ReactNode, useLayoutEffect } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { SelectCycleButtons } from './select-cycle-buttons';
-import { CycleReviewCard } from '@/features/scheduling/components/planning-admin/cycle-review-card';
+import { CycleReviewCard } from '@/features/core/calendar/components/planning-admin/cycle-review-card';
 import {
   PlanningAdminProvider,
   useCycleSelection,
-} from '@/features/scheduling/components/planning-admin/planning-admin-context';
+} from '@/features/core/calendar/components/planning-admin/planning-admin-context';
 import { renderWithProviders } from '@/tests/setup/render';
 
 const listCycles = vi.fn();

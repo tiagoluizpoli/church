@@ -1,30 +1,30 @@
 import { m } from '@church/i18n/messages';
 import type { DomainError } from '@lunalabs/building-blocks';
 import { formatCalendarDay, type Instant } from '@lunalabs/time';
-import type { DomainErrorMessageInput } from './error-messages.types';
-import type { ErrorMessage } from './error-table.types';
+import type { DomainErrorMessageInput } from '@/modules/core/api/utils/error-messages.types';
 import {
   AskBlockedFlaggedShiftsError,
   type FlaggedBlock,
-} from '@/domain/errors/ask-blocked-flagged-shifts';
+} from '@/modules/scheduling/domain/errors/ask-blocked-flagged-shifts';
 import {
   HeadcountBelowAssignedError,
   type HeadcountFloor,
-} from '@/domain/errors/headcount-below-assigned';
-import { RemindOnCooldownError } from '@/domain/errors/remind-on-cooldown';
-import { ExportRangeOutsideCycleError } from '@/domain/errors/schedule-export';
+} from '@/modules/scheduling/domain/errors/headcount-below-assigned';
+import { RemindOnCooldownError } from '@/modules/scheduling/domain/errors/remind-on-cooldown';
+import { ExportRangeOutsideCycleError } from '@/modules/scheduling/domain/errors/schedule-export';
 import {
   ShiftHasResponsesError,
   type ShiftResponseCount,
-} from '@/domain/errors/shift-has-responses';
-import { ShiftPublishedError } from '@/domain/errors/shift-published';
+} from '@/modules/scheduling/domain/errors/shift-has-responses';
+import { ShiftPublishedError } from '@/modules/scheduling/domain/errors/shift-published';
 import {
   SwapRequestNoteTooLongError,
   SwapRequestReasonTooShortError,
-} from '@/domain/errors/swap-request';
-import { UpcomingAssignmentsError } from '@/domain/errors/upcoming-assignments';
-import type { ValidationReason } from '@/domain/errors/validation-rule-error';
-import type { UpcomingMembershipAssignment } from '@/domain/upcoming-membership-assignments';
+} from '@/modules/scheduling/domain/errors/swap-request';
+import { UpcomingAssignmentsError } from '@/modules/scheduling/domain/errors/upcoming-assignments';
+import type { UpcomingMembershipAssignment } from '@/modules/scheduling/domain/upcoming-membership-assignments';
+import type { ErrorMessage } from '@/shared/api/utils/error-table.types';
+import type { ValidationReason } from '@/shared/domain/errors/validation-rule-error';
 
 /** Scheduling's validation reasons; Core words the rest, and together they cover the list. */
 export const SCHEDULING_REASON_MESSAGES = {

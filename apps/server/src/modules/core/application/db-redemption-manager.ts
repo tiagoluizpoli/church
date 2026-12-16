@@ -60,7 +60,6 @@ import type {
   RejectChurchInvitationInput,
 } from '../domain/contracts/infrastructure/redemption-identity-gateway';
 import type { SecurityLogRepository } from '../domain/contracts/infrastructure/security-log.repository';
-import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import type { VerificationCodeInspector } from '../domain/contracts/infrastructure/verification-code-inspector';
 import { CrossChurchVolunteerConflictError } from '../domain/errors/cross-church-volunteer-conflict';
 import { InvitationNotPendingError } from '../domain/errors/invitation-not-pending';
@@ -70,6 +69,7 @@ import { VerificationCodeError } from '../domain/errors/verification-code-error'
 import { maskEmail } from '../domain/services/invitations/mask-email';
 import { reviewTokenFor } from '../domain/services/invitations/redemption-review-token';
 import type { StoredRedemption } from '../domain/stored-redemption';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 /** Marks a throw from the Ministry grant step, so the rollback reports it as such. */
 class MinistryGrantFailure extends Error {

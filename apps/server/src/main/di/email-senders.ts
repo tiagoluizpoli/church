@@ -3,15 +3,15 @@ import {
   ResendEmailTransport,
   SmtpEmailTransport,
 } from '@lunalabs/email';
-import { CaptureEmailSender } from '../../infrastructure/services/capture-email-sender';
-import { PreparingEmailSender } from '../../infrastructure/services/preparing-email-sender';
-import { TemplateEmailPreparer } from '../../infrastructure/services/template-email-preparer';
 import type {
   EmailSenderConfig,
   EmailSenders,
   SenderChoice,
 } from './email-senders.types';
 import { emailTemplates } from './email-templates';
+import { CaptureEmailSender } from '@/modules/core/infrastructure/services/capture-email-sender';
+import { PreparingEmailSender } from '@/modules/core/infrastructure/services/preparing-email-sender';
+import { TemplateEmailPreparer } from '@/modules/core/infrastructure/services/template-email-preparer';
 
 /**
  * Exactly one sender, chosen once: tests are capture, a production

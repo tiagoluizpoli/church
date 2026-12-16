@@ -1,6 +1,6 @@
 import type { CalendarDay } from '@lunalabs/time';
-import type { Cycle, CycleState } from '../../entities/cycle';
 import type { ParticipationState } from '../../entities/ministry-participation';
+import type { Cycle, CycleState } from '@/modules/core/domain/entities/cycle';
 
 /** Why a Schedule is not asking for availability: the state a refused transition names as `from`. */
 export type ScheduleAskRefusal =

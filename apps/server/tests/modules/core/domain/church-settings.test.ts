@@ -5,7 +5,7 @@ import {
   accentTextColor,
   churchNameSchema,
   churchWebsiteSchema,
-} from '@/domain/church-settings';
+} from '@/modules/core/domain/church-settings';
 
 interface IssueOfInput {
   schema: z.ZodType;

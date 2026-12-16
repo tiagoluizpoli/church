@@ -1,6 +1,6 @@
 import { parseCalendarDay } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import { suggestNextCycle } from '@/application/db-cycle-manager';
+import { suggestNextCycle } from '@/modules/core/application/db-cycle-manager';
 
 const day = (value: string) => parseCalendarDay({ value });
 

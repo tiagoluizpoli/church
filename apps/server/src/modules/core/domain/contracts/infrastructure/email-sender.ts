@@ -11,7 +11,7 @@ import type { TransferDigestDeliveryFacts } from '../../notification-kinds';
 import type {
   ModuleEmailTemplates,
   PlatformBranding,
-} from '@/domain/contracts/infrastructure/email-templates';
+} from '@/modules/core/domain/contracts/infrastructure/email-templates';
 
 /**
  * Typed per-kind email payloads for invitation delivery (issue #56) and

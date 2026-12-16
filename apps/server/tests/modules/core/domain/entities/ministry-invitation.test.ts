@@ -1,7 +1,7 @@
 import { parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import { RoleId } from '@/domain/branded-ids/role-id';
-import { MinistryInvitation } from '@/domain/entities/ministry-invitation';
+import { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import { MinistryInvitation } from '@/modules/core/domain/entities/ministry-invitation';
 
 describe('MinistryInvitation Entity', () => {
   it('reports kind "ministry-only" when addressed by inviteeUserId', () => {

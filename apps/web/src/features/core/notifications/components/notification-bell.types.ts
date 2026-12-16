@@ -1,4 +1,4 @@
-import type { ShownNotification } from '@/features/notifications/hooks/use-unread-notifications.types';
+import type { ShownNotification } from '@/features/core/notifications/hooks/use-unread-notifications.types';
 
 export interface BellListProps {
   rows: ShownNotification[];

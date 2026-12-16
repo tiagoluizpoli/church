@@ -1,15 +1,5 @@
 import { toDate } from '@lunalabs/time';
 import type { IAvailabilityOpener } from '../domain/contracts/application/availability-opener';
-import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
-import type {
-  ApplyMembershipChangeInput,
-  GuardMembershipChangeInput,
-  IMinistryMembershipChange,
-  LockMembershipChangeInput,
-  MembershipChangeFacts,
-  PreviewTransferredEndInput,
-  UndoMembershipStartInput,
-} from '../domain/contracts/application/ministry-membership-change';
 import type {
   SchedulingMinistryMembershipChangeDependencies,
   TransferredEndInput,
@@ -19,11 +9,21 @@ import type {
   ReopenedCheck,
 } from '../domain/contracts/infrastructure/membership-scheduling.repository';
 import { UpcomingAssignmentsError } from '../domain/errors/upcoming-assignments';
+import type { SchedulingNotificationRequestSchemas } from '../domain/scheduling-notification-kinds';
+import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
+import type {
+  ApplyMembershipChangeInput,
+  GuardMembershipChangeInput,
+  IMinistryMembershipChange,
+  LockMembershipChangeInput,
+  MembershipChangeFacts,
+  PreviewTransferredEndInput,
+  UndoMembershipStartInput,
+} from '@/modules/core/domain/contracts/application/ministry-membership-change';
 import type {
   MembershipAuditFacts,
   TransferredEndPreviewAssignment,
-} from '../domain/membership-change-facts';
-import type { SchedulingNotificationRequestSchemas } from '../domain/scheduling-notification-kinds';
+} from '@/modules/core/domain/membership-change-facts';
 
 /**
  * Scheduling's answer to a Ministry Membership change: its Schedule locks,

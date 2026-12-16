@@ -1,8 +1,8 @@
 import type { Instant } from '@lunalabs/time';
-import type { RoleId } from '../../branded-ids/role-id';
 import type { ShiftId } from '../../branded-ids/shift-id';
 import type { Shift } from '../../entities/shift';
 import type { ShiftRequirement } from '../../entities/shift-requirement';
+import type { RoleId } from '@/modules/core/domain/branded-ids/role-id';
 
 /** Which cancellation closed a Shift; an Event's outranks its block's. */
 export type ShiftCancellation = 'event' | 'event_time_block';

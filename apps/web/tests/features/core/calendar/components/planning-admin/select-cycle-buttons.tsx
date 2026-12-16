@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useCycleSelection } from '@/features/scheduling/components/planning-admin/planning-admin-context';
+import { useCycleSelection } from '@/features/core/calendar/components/planning-admin/planning-admin-context';
 import { adminApi } from '@/utils/api-instances';
 
 /**

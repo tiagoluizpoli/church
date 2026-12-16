@@ -2,10 +2,6 @@ import { db } from '@church/db';
 import { env } from '@church/env/server';
 import { type IOutboxPoller, OutboxPoller } from '@lunalabs/notifications';
 import { sql } from 'drizzle-orm';
-import type { IElapsedCyclePoller } from '../domain/contracts/application/elapsed-cycle-poller';
-import { serializeError } from '../infrastructure/privacy/privacy';
-import { OtelTracing } from '../infrastructure/services/otel-tracing';
-import { initErrorReporting } from '../infrastructure/services/sentry-error-reporter';
 import { createCompositionRoot } from './di/composition-root';
 import { ElapsedCyclePoller } from './elapsed-cycle-poller';
 import { registerErrorReportTunnel } from './fastify/error-report-tunnel';
@@ -14,6 +10,10 @@ import { registerControllers } from './fastify/register-controllers';
 import { createFastify } from './fastify/setup';
 import { createShutdown, logUnhandledRejection } from './shutdown';
 import type { LogEntry } from './shutdown.types';
+import type { IElapsedCyclePoller } from '@/modules/core/domain/contracts/application/elapsed-cycle-poller';
+import { serializeError } from '@/modules/core/infrastructure/privacy/privacy';
+import { initErrorReporting } from '@/modules/core/infrastructure/services/sentry-error-reporter';
+import { OtelTracing } from '@/shared/infrastructure/services/otel-tracing';
 
 async function start(): Promise<void> {
   const reportingDsn = initErrorReporting({

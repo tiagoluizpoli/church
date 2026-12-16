@@ -3,8 +3,8 @@ import {
   assertNotRateLimited,
   createRateLimitStore,
   isRateLimited,
-} from '@/api/utils/rate-limit';
-import { RefusalError } from '@/api/utils/refusal-error';
+} from '@/shared/api/utils/rate-limit';
+import { RefusalError } from '@/shared/api/utils/refusal-error';
 
 const WINDOW_MS = 60_000;
 const MAX_REQUESTS = 2;

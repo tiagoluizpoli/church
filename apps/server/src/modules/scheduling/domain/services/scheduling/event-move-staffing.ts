@@ -1,9 +1,9 @@
 import { addMilliseconds } from '@lunalabs/time';
-import { overlaps } from '../planning/event-move';
 import type {
   FindMoveClashesInput,
   MoveClash,
 } from './event-move-staffing.types';
+import { overlaps } from '@/modules/core/domain/services/planning/event-move';
 
 export function findMoveClashes({
   deltaMs,

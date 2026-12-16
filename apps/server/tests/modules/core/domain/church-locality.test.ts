@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatChurchLocality } from '@/domain/church-locality';
+import { formatChurchLocality } from '@/modules/core/domain/church-locality';
 
 describe('formatChurchLocality', () => {
   it('joins bairro, city and UF', () => {

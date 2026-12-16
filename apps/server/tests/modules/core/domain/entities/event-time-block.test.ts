@@ -1,8 +1,8 @@
 import { parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import { EventTimeBlock } from '@/domain/entities/event-time-block';
-import { IllegalStateTransitionError } from '@/domain/errors/illegal-state-transition';
-import { InvalidDateRangeError } from '@/domain/errors/invalid-date-range';
+import { EventTimeBlock } from '@/modules/core/domain/entities/event-time-block';
+import { IllegalStateTransitionError } from '@/modules/core/domain/errors/illegal-state-transition';
+import { InvalidDateRangeError } from '@/modules/core/domain/errors/invalid-date-range';
 
 describe('EventTimeBlock Entity', () => {
   it('constructs with valid props', () => {

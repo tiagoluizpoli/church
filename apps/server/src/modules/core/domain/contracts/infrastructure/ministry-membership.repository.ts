@@ -10,8 +10,8 @@ import type {
 } from '../../entities/ministry-membership';
 import type { PersonDetailRole } from '../../entities/people-list-item';
 import type { MembershipAuditFacts } from '../../membership-change-facts';
-import type { TransactionContext } from './transaction-context';
-import type { UndoWindow } from '@/domain/contracts/application/undo-window';
+import type { UndoWindow } from '@/modules/core/domain/contracts/application/undo-window';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 export interface LockMembershipTargetInput {
   churchId: ChurchId;

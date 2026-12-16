@@ -1,9 +1,9 @@
 import { parseInstant } from '@lunalabs/time';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DbPublicEventManager } from '@/application/db-public-event-manager';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzlePublicEventRepository } from '@/infrastructure/repositories/drizzle-public-event.repository';
+import { DbPublicEventManager } from '@/modules/core/application/db-public-event-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzlePublicEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-public-event.repository';
 import {
   buildEvent,
   buildEventTimeBlock,

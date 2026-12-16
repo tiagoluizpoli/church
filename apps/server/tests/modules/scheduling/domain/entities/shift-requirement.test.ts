@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ShiftRequirement } from '@/domain/entities/shift-requirement';
-import { InvalidRequiredCountError } from '@/domain/errors/invalid-required-count';
+import { ShiftRequirement } from '@/modules/scheduling/domain/entities/shift-requirement';
+import { InvalidRequiredCountError } from '@/modules/scheduling/domain/errors/invalid-required-count';
 
 describe('ShiftRequirement Entity', () => {
   it('constructs with valid props', () => {

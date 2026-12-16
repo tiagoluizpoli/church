@@ -7,8 +7,8 @@ import type {
   ToContactBodyInput,
   ToContactFormInput,
   ToSaveBodyInput,
-} from '@/features/church-settings/church-settings-form.types';
-import { groupOrder } from '@/features/church-settings/contact-groups';
+} from '@/features/core/church-settings/church-settings-form.types';
+import { groupOrder } from '@/features/core/church-settings/contact-groups';
 import type { UpdateChurchSettingsBody } from '@/infrastructure/api/churchAPI.schemas';
 import { formatCnpj } from '@/shared/church-settings/church-settings-format';
 

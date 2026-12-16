@@ -1,11 +1,11 @@
 import { DomainError } from '@lunalabs/building-blocks';
 import { describe, expect, it } from 'vitest';
-import { InvalidDateRangeError } from '@/domain/errors/invalid-date-range';
-import { InvalidRequiredCountError } from '@/domain/errors/invalid-required-count';
-import { IsolationBreachError } from '@/domain/errors/isolation-breach-error';
-import { MissingOutboxDeliveryRecordError } from '@/domain/errors/missing-outbox-delivery-record';
-import { ResendCooldownActiveError } from '@/domain/errors/resend-cooldown-active';
-import { ResendDailyCapExceededError } from '@/domain/errors/resend-daily-cap-exceeded';
+import { InvalidDateRangeError } from '@/modules/core/domain/errors/invalid-date-range';
+import { IsolationBreachError } from '@/modules/core/domain/errors/isolation-breach-error';
+import { MissingOutboxDeliveryRecordError } from '@/modules/core/domain/errors/missing-outbox-delivery-record';
+import { ResendCooldownActiveError } from '@/modules/core/domain/errors/resend-cooldown-active';
+import { ResendDailyCapExceededError } from '@/modules/core/domain/errors/resend-daily-cap-exceeded';
+import { InvalidRequiredCountError } from '@/modules/scheduling/domain/errors/invalid-required-count';
 
 describe('Domain Errors', () => {
   describe('InvalidDateRangeError', () => {

@@ -7,7 +7,7 @@ import type {
   SaveEventGroupsInput,
 } from '../domain/contracts/application/event-group-manager';
 import type { EventGroupRepository } from '../domain/contracts/infrastructure/event-group.repository';
-import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 /** A Ministry's Event groups (#1247): read and saved as one ordered list. */
 export class DbEventGroupManager implements IEventGroupManager {

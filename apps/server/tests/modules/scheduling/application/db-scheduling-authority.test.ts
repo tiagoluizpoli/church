@@ -1,12 +1,12 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbSchedulingAuthority } from '@/application/db-scheduling-authority';
-import type { AuthorityActor } from '@/domain/authority/types';
-import type { ChurchId } from '@/domain/branded-ids/church-id';
-import type { MinistryId } from '@/domain/branded-ids/ministry-id';
-import type { MinistryParticipationId } from '@/domain/branded-ids/ministry-participation-id';
-import type { ShiftId } from '@/domain/branded-ids/shift-id';
-import type { UserId } from '@/domain/branded-ids/user-id';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import type { AuthorityActor } from '@/modules/core/domain/authority/types';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { DbSchedulingAuthority } from '@/modules/scheduling/application/db-scheduling-authority';
+import type { MinistryParticipationId } from '@/modules/scheduling/domain/branded-ids/ministry-participation-id';
+import type { ShiftId } from '@/modules/scheduling/domain/branded-ids/shift-id';
 
 const churchId = 'chu_home' as ChurchId;
 const ministryId = 'min_worship' as MinistryId;

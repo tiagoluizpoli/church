@@ -17,7 +17,7 @@ import type {
   EmailLocale,
   EmailPayload,
   PreparedEmail,
-} from '@/domain/contracts/infrastructure/email-sender';
+} from '@/modules/core/domain/contracts/infrastructure/email-sender';
 
 export type {
   EmailMessageSubject,

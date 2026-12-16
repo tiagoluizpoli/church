@@ -10,18 +10,18 @@ import type {
   ToUsualSetupBlockViewInput,
   UsualSetupBlockView,
 } from '../domain/contracts/application/usual-setup-manager';
-import type { EventTemplateRepository } from '../domain/contracts/infrastructure/event-template.repository';
-import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { MinistrySchedulingSettingsRepository } from '../domain/contracts/infrastructure/ministry-scheduling-settings.repository';
-import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import type { UsualSetupRepository } from '../domain/contracts/infrastructure/usual-setup.repository';
-import type { UsuallyServesRepository } from '../domain/contracts/infrastructure/usually-serves.repository';
 import {
   assertManualSplitFitsBlock,
   assertValidUsualSetupProps,
   toSaveableUsualSetupEntry,
 } from '../domain/entities/usual-setup';
 import { usualSetupNeedsReview } from '../domain/services/scheduling/usual-setup-planner';
+import type { EventTemplateRepository } from '@/modules/core/domain/contracts/infrastructure/event-template.repository';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { UsuallyServesRepository } from '@/modules/core/domain/contracts/infrastructure/usually-serves.repository';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 function toUsualSetupBlockView({
   template,

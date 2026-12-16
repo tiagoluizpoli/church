@@ -1,4 +1,4 @@
-import type { NotificationOfInput } from '@/features/notifications/lib/notification-kind.types';
+import type { NotificationOfInput } from '@/features/core/notifications/lib/notification-kind.types';
 import type { GetNotifications200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
 import type { NotificationKind } from '@/shared/components/notification-catalog.types';
 

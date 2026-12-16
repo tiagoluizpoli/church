@@ -11,7 +11,7 @@ import type {
   WithdrawnMinistryAssignments,
 } from '../../membership-change-facts';
 import type { NotificationEnqueueDataOf } from '../../notification-kinds';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 export interface LockMembershipChangeInput {
   churchId: ChurchId;

@@ -1,20 +1,20 @@
 import { instantSchema } from '@lunalabs/time';
 import { z } from 'zod';
 import { ShiftRequirementId } from '../../domain/branded-ids/shift-requirement-id';
-import { VolunteerId } from '../../domain/branded-ids/volunteer-id';
 import type {
   AssignmentProposalOutcomeView,
   AssignmentProposalView,
 } from '../../domain/contracts/application/assignment-proposal-manager';
 import type { EligibleVolunteerView } from '../../domain/contracts/application/schedule-builder-reader';
 import type { ParticipationCompletionView } from '../../domain/contracts/application/schedule-read-model';
-import { MINISTRY_ACCESS_LEVEL_OPTIONS } from '../../domain/entities/ministry-membership';
 import {
   EMPTY_PROPOSAL_REASON_OPTIONS,
   VOLUNTEER_DECIDING_RULE_OPTIONS,
 } from '../../domain/services/scheduling/assignment-proposal';
 import { assignmentMapper, assignmentResponseSchema } from './assignment.dto';
-import { idSchema } from './id.dto';
+import { idSchema } from '@/modules/core/api/dtos/id.dto';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import { MINISTRY_ACCESS_LEVEL_OPTIONS } from '@/modules/core/domain/entities/ministry-membership';
 
 interface AssignmentWarningResponseInput {
   type: 'UNAVAILABLE' | 'DOUBLE_BOOKED';

@@ -1,10 +1,5 @@
 import { Entity, type LooseProps } from '@lunalabs/building-blocks';
 import { type TimeOfDay, timeOfDaySpan } from '@lunalabs/time';
-import type { ChurchId } from '../branded-ids/church-id';
-import type { MinistryId } from '../branded-ids/ministry-id';
-import type { RoleId } from '../branded-ids/role-id';
-import type { SectorId } from '../branded-ids/sector-id';
-import type { TemplateTimeBlockId } from '../branded-ids/template-time-block-id';
 import type { UsualSetupId } from '../branded-ids/usual-setup-id';
 import { DuplicateHeadcountError } from '../errors/duplicate-headcount';
 import { InvalidRequiredCountError } from '../errors/invalid-required-count';
@@ -15,6 +10,11 @@ import {
   splitFitsBlock,
   wallClockUtcBounds,
 } from '../services/scheduling/usual-setup-planner';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import type { SectorId } from '@/modules/core/domain/branded-ids/sector-id';
+import type { TemplateTimeBlockId } from '@/modules/core/domain/branded-ids/template-time-block-id';
 
 export interface UsualSetupEqualSplit {
   kind: 'equal';

@@ -1,4 +1,7 @@
-import { decodeListCursor, encodeListCursor } from './list-cursor';
+import {
+  decodeListCursor,
+  encodeListCursor,
+} from '@/shared/domain/list-cursor';
 
 /** The two name-ordered lists of a Ministry's people; a cursor of one never pages the other. */
 export type MinistryPersonList = 'members' | 'candidates';

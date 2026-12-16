@@ -5,7 +5,7 @@ import type {
   FieldErrorsOfInput,
   LogoErrorOfInput,
   LogoRefusalBody,
-} from '@/features/church-settings/church-settings-queries.types';
+} from '@/features/core/church-settings/church-settings-queries.types';
 import type {
   GetChurchSettings200,
   RestoreChurchLogoBody,

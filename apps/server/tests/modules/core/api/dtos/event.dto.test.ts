@@ -1,7 +1,10 @@
 import { isInstant, parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import { eventMapper, eventResponseSchema } from '@/api/dtos/event.dto';
-import { Event } from '@/domain/entities/event';
+import {
+  eventMapper,
+  eventResponseSchema,
+} from '@/modules/core/api/dtos/event.dto';
+import { Event } from '@/modules/core/domain/entities/event';
 
 const fullEventProps = {
   churchId: 'church-1',

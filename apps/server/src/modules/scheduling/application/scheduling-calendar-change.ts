@@ -1,23 +1,6 @@
 import type { DomainError } from '@lunalabs/building-blocks';
 import { toDate } from '@lunalabs/time';
-import type { MinistryId } from '../domain/branded-ids/ministry-id';
-import type { UserId } from '../domain/branded-ids/user-id';
 import type { IAssignmentLifecycle } from '../domain/contracts/application/assignment-lifecycle';
-import type {
-  CycleSendInput,
-  EventAddedInput,
-  EventCancellationAnswer,
-  EventCancellationInput,
-  EventChangeLockInput,
-  EventEditAnswer,
-  EventEditInput,
-  EventMoveAnswer,
-  EventMoveInput,
-  EventTimeBlockAddedInput,
-  ICalendarChange,
-} from '../domain/contracts/application/calendar-change';
-import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
-import type { IChurchRecipients } from '../domain/contracts/application/church-recipients';
 import type {
   EnqueueEventAddedInput,
   EnqueueEventCancelledInput,
@@ -30,11 +13,9 @@ import type {
   SeedStaffingInput,
 } from '../domain/contracts/application/usual-setup-staffing-seeder';
 import type { AssignmentRepository } from '../domain/contracts/infrastructure/assignment.repository';
-import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
 import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.repository';
 import type { UnavailableShiftRepository } from '../domain/contracts/infrastructure/unavailable-shift.repository';
-import type { VolunteerRepository } from '../domain/contracts/infrastructure/volunteer.repository';
 import { DraftStaffingReconciliationRequiredError } from '../domain/errors/draft-staffing-reconciliation-required';
 import type { SchedulingNotificationRequestSchemas } from '../domain/scheduling-notification-kinds';
 import { summarizeCancellationImpact } from '../domain/services/scheduling/event-cancellation-staffing';
@@ -45,6 +26,25 @@ import {
   proposeShiftBounds,
 } from '../domain/services/scheduling/event-edit-staffing';
 import { findMoveClashes } from '../domain/services/scheduling/event-move-staffing';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import type {
+  CycleSendInput,
+  EventAddedInput,
+  EventCancellationAnswer,
+  EventCancellationInput,
+  EventChangeLockInput,
+  EventEditAnswer,
+  EventEditInput,
+  EventMoveAnswer,
+  EventMoveInput,
+  EventTimeBlockAddedInput,
+  ICalendarChange,
+} from '@/modules/core/domain/contracts/application/calendar-change';
+import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
+import type { IChurchRecipients } from '@/modules/core/domain/contracts/application/church-recipients';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { VolunteerRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer.repository';
 
 /** Scheduling's answer to calendar changes: its staffing and notices. */
 export class SchedulingCalendarChange implements ICalendarChange {

@@ -24,18 +24,18 @@ import {
   sql,
 } from 'drizzle-orm';
 import type { NotificationRepository } from '../../domain/contracts/infrastructure/notification.repository';
-import type { TransactionContext } from '../../domain/contracts/infrastructure/transaction-context';
 import type {
   InboxKinds,
   NotificationPayload,
 } from '../../domain/notification-kinds';
 import { mapNotification } from '../mappers/notification.mapper';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import type {
   DrizzleNotificationRepositoryInput,
   ScopeMidnightInput,
 } from './drizzle-notification.repository.types';
 import { getClient } from './helpers';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 /** Midnight opening a calendar day in the scope's (the Church's) own timezone. */
 function scopeMidnight({ day, timeZone }: ScopeMidnightInput) {

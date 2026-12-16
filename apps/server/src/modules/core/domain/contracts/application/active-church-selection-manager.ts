@@ -3,13 +3,13 @@ import type { ChurchAccessLevel } from '../../authority/types';
 import type { ChurchId } from '../../branded-ids/church-id';
 import type { UserId } from '../../branded-ids/user-id';
 import type { ActiveChurchResolution } from './active-church-resolver';
-import type { IActiveChurchResolver } from '@/domain/contracts/application/active-church-resolver';
-import type { IAuthorityManager } from '@/domain/contracts/application/authority-manager';
-import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
+import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
+import type { IAuthorityManager } from '@/modules/core/domain/contracts/application/authority-manager';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
 import type {
   ChurchMembershipComparison,
   ChurchMembershipRepository,
-} from '@/domain/contracts/infrastructure/church-membership.repository';
+} from '@/modules/core/domain/contracts/infrastructure/church-membership.repository';
 
 /** An application surface the caller may reach once that Church is Active — mirrors the nav-visibility signal `useCallerRoles` derives client-side, computed here per candidate Church instead of only the current one. */
 export const APPLICATION_AREA_OPTIONS = ['dashboard', 'scheduling'] as const;

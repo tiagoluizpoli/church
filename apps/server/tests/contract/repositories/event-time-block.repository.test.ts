@@ -1,8 +1,8 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { compareInstants, fromDate, parseInstant } from '@lunalabs/time';
-import type { ChurchId } from '@/domain/branded-ids/church-id';
-import type { EventId } from '@/domain/branded-ids/event-id';
-import type { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import type { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
 import type {
   CreateEventTimeBlockRepositoryInput,
   EventTimeBlockRepository,
@@ -10,8 +10,8 @@ import type {
   FindOverlappingEventTimeBlocksInput,
   GetEventTimeBlockInput,
   UpdateEventTimeBlockRepositoryInput,
-} from '@/domain/contracts/infrastructure/event-time-block.repository';
-import { EventTimeBlock } from '@/domain/entities/event-time-block';
+} from '@/modules/core/domain/contracts/infrastructure/event-time-block.repository';
+import { EventTimeBlock } from '@/modules/core/domain/entities/event-time-block';
 import { runEventTimeBlockRepositoryContractTests } from '@/tests/domain/contracts/contract-tests/event-time-block.contract-spec';
 
 class MockEventTimeBlockRepository implements EventTimeBlockRepository {

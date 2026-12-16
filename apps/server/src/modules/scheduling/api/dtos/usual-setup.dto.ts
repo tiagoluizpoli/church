@@ -1,8 +1,5 @@
 import { parseTimeOfDay, timeOfDaySchema } from '@lunalabs/time';
 import { z } from 'zod';
-import { RoleId } from '../../domain/branded-ids/role-id';
-import { SectorId } from '../../domain/branded-ids/sector-id';
-import type { TemplateTimeBlockId } from '../../domain/branded-ids/template-time-block-id';
 import type {
   MinistryDirection,
   UsualSetupBlockView,
@@ -12,8 +9,17 @@ import type {
   UsualSetupEntryInput,
   UsualSetupShiftSplit,
 } from '../../domain/entities/usual-setup';
-import { ministryParamsSchema, templateTimeBlockIdSchema } from './id.dto';
-import { ministryMapper, ministryResponseSchema } from './ministry.dto';
+import {
+  ministryParamsSchema,
+  templateTimeBlockIdSchema,
+} from '@/modules/core/api/dtos/id.dto';
+import {
+  ministryMapper,
+  ministryResponseSchema,
+} from '@/modules/core/api/dtos/ministry.dto';
+import { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import { SectorId } from '@/modules/core/domain/branded-ids/sector-id';
+import type { TemplateTimeBlockId } from '@/modules/core/domain/branded-ids/template-time-block-id';
 
 const usualSetupHeadcountSchema = z.object({
   shiftIndex: z.number().int().min(0),

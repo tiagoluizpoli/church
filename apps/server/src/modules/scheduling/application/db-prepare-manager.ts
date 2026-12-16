@@ -38,36 +38,36 @@ import type {
   ShiftResponses,
 } from '../domain/contracts/application/prepare-manager';
 import type { IUsualSetupStaffingSeeder } from '../domain/contracts/application/usual-setup-staffing-seeder';
-import type { ActuallyServesRepository } from '../domain/contracts/infrastructure/actually-serves.repository';
 import type { AssignmentRepository } from '../domain/contracts/infrastructure/assignment.repository';
-import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
-import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.repository';
-import type { EventTimeBlockRepository } from '../domain/contracts/infrastructure/event-time-block.repository';
-import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
-import type { PlanningEventRepository } from '../domain/contracts/infrastructure/planning-event.repository';
 import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.repository';
 import type { UnavailableShiftRepository } from '../domain/contracts/infrastructure/unavailable-shift.repository';
-import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import { isActiveAssignmentStatus } from '../domain/entities/assignment';
-import type { EventTimeBlock } from '../domain/entities/event-time-block';
 import {
   assertUniqueHeadcounts,
   assertValidHeadcounts,
 } from '../domain/entities/usual-setup';
 import { HeadcountBelowAssignedError } from '../domain/errors/headcount-below-assigned';
-import { IllegalStateTransitionError } from '../domain/errors/illegal-state-transition';
 import { InvalidShiftIndexError } from '../domain/errors/invalid-shift-index';
 import { InvalidShiftSplitError } from '../domain/errors/invalid-shift-split';
 import { PreparationEmptyError } from '../domain/errors/preparation-empty';
 import { ShiftHasResponsesError } from '../domain/errors/shift-has-responses';
-import {
-  assertEventTimeBlockNotCancelled,
-  isEventTimeBlockCancelled,
-} from '../domain/event-time-block-cancellation';
 import type { IShiftSplitter } from '../domain/services/scheduling/shift-splitter.types';
 import { spansFitBlock } from '../domain/services/scheduling/usual-setup-planner';
 import { filterCycleParticipation } from './participation-view-filter';
+import type { ActuallyServesRepository } from '@/modules/core/domain/contracts/infrastructure/actually-serves.repository';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
+import type { EventTimeBlockRepository } from '@/modules/core/domain/contracts/infrastructure/event-time-block.repository';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { PlanningEventRepository } from '@/modules/core/domain/contracts/infrastructure/planning-event.repository';
+import type { EventTimeBlock } from '@/modules/core/domain/entities/event-time-block';
+import { IllegalStateTransitionError } from '@/modules/core/domain/errors/illegal-state-transition';
+import {
+  assertEventTimeBlockNotCancelled,
+  isEventTimeBlockCancelled,
+} from '@/modules/core/domain/event-time-block-cancellation';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 /**
  * Every stage accepts edits, so a published Schedule can prepare an Event added

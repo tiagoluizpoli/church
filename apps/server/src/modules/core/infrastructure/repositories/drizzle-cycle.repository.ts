@@ -49,7 +49,6 @@ import type {
 import { OverlappingCycleError } from '../../domain/errors/overlapping-cycle';
 import { mapCycle } from '../mappers/cycle.mapper';
 import type { DrizzleCycleRepositoryInput } from './drizzle-cycle.repository.types';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import {
   containsPattern,
   getClient,
@@ -60,6 +59,7 @@ import {
   isConstraintViolation,
   PG_EXCLUSION_VIOLATION,
 } from './unique-violation';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 /** The Church-scoped inclusive daterange exclusion (migration 0042). */
 const CHURCH_DATE_EXCLUSION_CONSTRAINT = 'cycle_church_date_excl';

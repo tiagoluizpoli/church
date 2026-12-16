@@ -1,8 +1,8 @@
 import { runtimeConfiguration } from '@church/db';
 import type { RuntimeConfigurationRepository } from '@lunalabs/email';
 import { eq, sql } from 'drizzle-orm';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import type { DrizzleRuntimeConfigurationRepositoryInput } from './drizzle-runtime-configuration.repository.types';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 const EMAIL_DELIVERY_MODE_CODE = 'email_delivery_mode';
 

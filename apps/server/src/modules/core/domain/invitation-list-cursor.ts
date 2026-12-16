@@ -2,7 +2,10 @@ import {
   INVITATION_LIST_KIND_OPTIONS,
   type InvitationListKind,
 } from './entities/invitation-list-item';
-import { decodeListCursor, encodeListCursor } from './list-cursor';
+import {
+  decodeListCursor,
+  encodeListCursor,
+} from '@/shared/domain/list-cursor';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Church Invitation ids are Better Auth strings, not UUIDs.

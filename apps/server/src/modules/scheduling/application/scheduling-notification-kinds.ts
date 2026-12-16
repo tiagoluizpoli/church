@@ -1,5 +1,3 @@
-import type { ChurchRecipient } from '../domain/contracts/application/church-notifications';
-import type { NotificationKindHandler } from '../domain/contracts/application/notification-kind-registry';
 import type { ISchedulingNotificationFacts } from '../domain/contracts/application/scheduling-notification-facts';
 import type {
   AvailabilityEmailFactsInput,
@@ -34,11 +32,13 @@ import {
   swapRequestNotificationDataSchema,
   swapRequestPlacedNotificationDataSchema,
 } from '../domain/scheduling-notification-kinds';
-import { webLink } from '../domain/services/notifications/web-link';
 import {
   loadedWithQueuedIdentity,
   withQueuedIdentity,
-} from './queued-church-identity';
+} from '@/modules/core/application/queued-church-identity';
+import type { ChurchRecipient } from '@/modules/core/domain/contracts/application/church-notifications';
+import type { NotificationKindHandler } from '@/modules/core/domain/contracts/application/notification-kind-registry';
+import { webLink } from '@/modules/core/domain/services/notifications/web-link';
 
 /**
  * Scheduling's notification kinds (spec #1537): what each reads at delivery,

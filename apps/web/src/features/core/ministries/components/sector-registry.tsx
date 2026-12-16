@@ -31,8 +31,8 @@ import { Spinner } from '@/components/ui/spinner';
 import {
   ArchiveBlockerList,
   archiveBlockersOf,
-} from '@/features/ministries/components/archive-blockers';
-import { MinistryNameForm } from '@/features/ministries/components/ministry-name-form';
+} from '@/features/core/ministries/components/archive-blockers';
+import { MinistryNameForm } from '@/features/core/ministries/components/ministry-name-form';
 import type { ArchiveSector409 } from '@/infrastructure/api/churchAPI.schemas';
 import {
   invalidateSectorReads,

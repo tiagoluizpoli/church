@@ -1,32 +1,32 @@
 import { m } from '@church/i18n/messages';
 import type { DomainError } from '@lunalabs/building-blocks';
-import type { ErrorMessage } from './error-table.types';
-import type { ArchiveBlocker } from '@/domain/archive-blockers';
-import { EventGraphRuleError } from '@/domain/errors/event-graph-rule';
+import type { ArchiveBlocker } from '@/modules/core/domain/archive-blockers';
+import { EventGraphRuleError } from '@/modules/core/domain/errors/event-graph-rule';
 import {
   EventOutsideCycleError,
   type OutsideEventReference,
-} from '@/domain/errors/event-outside-cycle';
-import { InvalidCycleEventsError } from '@/domain/errors/invalid-cycle-events';
-import { MinistryInUseError } from '@/domain/errors/ministry-in-use';
+} from '@/modules/core/domain/errors/event-outside-cycle';
+import { InvalidCycleEventsError } from '@/modules/core/domain/errors/invalid-cycle-events';
+import { MinistryInUseError } from '@/modules/core/domain/errors/ministry-in-use';
 import {
   type ConflictingCycleReference,
   OverlappingCycleError,
-} from '@/domain/errors/overlapping-cycle';
+} from '@/modules/core/domain/errors/overlapping-cycle';
 import {
   type ExistingInvitationReference,
   PendingMinistryInvitationExistsError,
-} from '@/domain/errors/pending-ministry-invitation-exists';
-import { RoleInUseError } from '@/domain/errors/role-in-use';
-import { SectorInUseError } from '@/domain/errors/sector-in-use';
+} from '@/modules/core/domain/errors/pending-ministry-invitation-exists';
+import { RoleInUseError } from '@/modules/core/domain/errors/role-in-use';
+import { SectorInUseError } from '@/modules/core/domain/errors/sector-in-use';
 import {
   type TemplateCollisionReference,
   UnansweredTemplateCollisionsError,
-} from '@/domain/errors/unanswered-template-collisions';
+} from '@/modules/core/domain/errors/unanswered-template-collisions';
+import type { ErrorMessage } from '@/shared/api/utils/error-table.types';
 import {
   type ValidationReason,
   ValidationRuleError,
-} from '@/domain/errors/validation-rule-error';
+} from '@/shared/domain/errors/validation-rule-error';
 
 /** Core's validation reasons; Scheduling words the rest, and together they cover the list. */
 export const CORE_REASON_MESSAGES = {

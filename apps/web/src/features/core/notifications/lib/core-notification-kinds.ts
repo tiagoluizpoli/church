@@ -6,7 +6,7 @@ import type {
   MinistryAddedData,
   MinistryAddedItem,
   MinistryInvitationData,
-} from '@/features/notifications/lib/core-notification-kinds.types';
+} from '@/features/core/notifications/lib/core-notification-kinds.types';
 import type {
   NotificationCategoryDisplay,
   NotificationDetailLine,

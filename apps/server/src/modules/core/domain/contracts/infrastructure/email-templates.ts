@@ -2,7 +2,7 @@ import type {
   EmailContent,
   EmailCredit,
   EmailIdentity,
-} from '@/domain/contracts/infrastructure/email-layout';
+} from '@/modules/core/domain/contracts/infrastructure/email-layout';
 import type {
   ChainedInvitationEmail,
   ChurchBootstrapInvitationEmail,
@@ -16,7 +16,7 @@ import type {
   PasswordResetEmail,
   TransferDigestEmail,
   VerificationCodeEmail,
-} from '@/domain/contracts/infrastructure/email-sender';
+} from '@/modules/core/domain/contracts/infrastructure/email-sender';
 
 export interface EmailTemplateInput<P extends EmailPayload> {
   payload: P;

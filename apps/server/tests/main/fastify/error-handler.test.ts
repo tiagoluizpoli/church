@@ -1,10 +1,10 @@
 import { m } from '@church/i18n/messages';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
-import { DuplicateHeadcountError } from '@/domain/errors/duplicate-headcount';
-import { OverlappingCycleError } from '@/domain/errors/overlapping-cycle';
 import { createFastify } from '@/main/fastify/setup';
+import { OverlappingCycleError } from '@/modules/core/domain/errors/overlapping-cycle';
+import { DuplicateHeadcountError } from '@/modules/scheduling/domain/errors/duplicate-headcount';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 

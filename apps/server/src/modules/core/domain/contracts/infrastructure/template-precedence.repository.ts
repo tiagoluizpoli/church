@@ -1,7 +1,7 @@
 import type { ChurchId } from '../../branded-ids/church-id';
 import type { EventTemplateId } from '../../branded-ids/event-template-id';
 import type { TemplatePrecedence } from '../../template-precedence';
-import type { TransactionContext } from './transaction-context';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 export interface ListTemplatePrecedencesInput {
   churchId: ChurchId;

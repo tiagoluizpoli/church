@@ -1,6 +1,6 @@
 import { isInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import { MinistryMembership } from '@/domain/entities/ministry-membership';
+import { MinistryMembership } from '@/modules/core/domain/entities/ministry-membership';
 
 describe('MinistryMembership Entity', () => {
   it('constructs with minimum props', () => {

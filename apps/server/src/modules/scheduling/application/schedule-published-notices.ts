@@ -1,5 +1,4 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
-import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
 import type { IScheduleChangeReader } from '../domain/contracts/application/schedule-change-reader';
 import type {
   ISchedulePublishedNotices,
@@ -7,13 +6,14 @@ import type {
   SendFirstAssignmentInput,
   SendSchedulePublishedInput,
 } from '../domain/contracts/application/schedule-published-notices';
-import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
-import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.repository';
-import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
-import type { PlanningEventRepository } from '../domain/contracts/infrastructure/planning-event.repository';
-import type { VolunteerRepository } from '../domain/contracts/infrastructure/volunteer.repository';
 import type { SchedulingNotificationRequestSchemas } from '../domain/scheduling-notification-kinds';
+import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { PlanningEventRepository } from '@/modules/core/domain/contracts/infrastructure/planning-event.repository';
+import type { VolunteerRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer.repository';
 
 export class SchedulePublishedNotices implements ISchedulePublishedNotices {
   private readonly churchRepository: ChurchRepository;

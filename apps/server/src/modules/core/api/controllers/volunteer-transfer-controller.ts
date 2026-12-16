@@ -2,8 +2,6 @@ import type { AppConfig } from '@church/app-config';
 import type { IVolunteerTransferManager } from '../../domain/contracts/application/volunteer-transfer-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { requireRedeemer } from '../auth/require-redeemer';
-import type { FastifyController } from '../contracts/fastify-controller';
-import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
 import {
   confirmTransferBodySchema,
   confirmTransferOutcomeResponseSchema,
@@ -13,9 +11,11 @@ import {
   transferPreviewResponseSchema,
   unauthorizedResponseSchema,
 } from '../dtos/redemption.dto';
-import { serviceUnavailableResponseSchema } from '../dtos/service-unavailable.dto';
-import { assertNotRateLimited } from '../utils/rate-limit';
 import type { VolunteerTransferControllerDependencies } from './volunteer-transfer-controller.types';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { serviceUnavailableResponseSchema } from '@/shared/api/dtos/service-unavailable.dto';
+import { assertNotRateLimited } from '@/shared/api/utils/rate-limit';
 
 /**
  * Volunteer Transfer (spec §8) — reachable only from a redemption that hit

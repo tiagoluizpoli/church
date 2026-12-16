@@ -2,8 +2,8 @@ import { m } from '@church/i18n/messages';
 import { Check, Hash } from 'lucide-react';
 import { IconInput } from '@/components/icon-input-field';
 import { Button } from '@/components/ui/button';
-import { accentTextColor } from '@/features/church-settings/accent-text-color';
-import { paintableAccent } from '@/features/church-settings/church-settings-form';
+import { accentTextColor } from '@/features/core/church-settings/accent-text-color';
+import { paintableAccent } from '@/features/core/church-settings/church-settings-form';
 import { cn } from '@/lib/utils';
 
 interface Swatch {

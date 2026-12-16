@@ -4,9 +4,6 @@ import type {
   IAssignmentFactsReader,
   IAssignmentLifecycle,
 } from '../domain/contracts/application/assignment-lifecycle';
-import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
-import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
-import type { IChurchRecipients } from '../domain/contracts/application/church-recipients';
 import type { IScheduleBaseline } from '../domain/contracts/application/schedule-baseline';
 import type { ISwapRequestCoverNotices } from '../domain/contracts/application/swap-request-cover-notices';
 import type {
@@ -28,22 +25,11 @@ import type {
   UnmarkSwapRequestCommand,
   WithdrawSwapRequestCommand,
 } from '../domain/contracts/application/swap-request-manager';
-import type {
-  IUndoWindows,
-  UndoWindow,
-} from '../domain/contracts/application/undo-window';
 import type { AssignmentRepository } from '../domain/contracts/infrastructure/assignment.repository';
 import type { AssignmentAuditRepository } from '../domain/contracts/infrastructure/assignment-audit.repository';
-import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
-import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.repository';
-import type { EventRepository } from '../domain/contracts/infrastructure/event.repository';
-import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
-import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
 import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.repository';
 import type { SwapRequestRepository } from '../domain/contracts/infrastructure/swap-request.repository';
-import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
-import type { VolunteerRepository } from '../domain/contracts/infrastructure/volunteer.repository';
 import type { Assignment } from '../domain/entities/assignment';
 import {
   isSwapRequestExpired,
@@ -58,8 +44,22 @@ import {
   SwapRequestUndoForbiddenError,
   SwapRequestUnpublishedError,
 } from '../domain/errors/swap-request';
-import { UndoWindowClosedError } from '../domain/errors/undo-window-closed';
 import type { SchedulingNotificationRequestSchemas } from '../domain/scheduling-notification-kinds';
+import type { IAuthorityManager } from '@/modules/core/domain/contracts/application/authority-manager';
+import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
+import type { IChurchRecipients } from '@/modules/core/domain/contracts/application/church-recipients';
+import type {
+  IUndoWindows,
+  UndoWindow,
+} from '@/modules/core/domain/contracts/application/undo-window';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
+import type { EventRepository } from '@/modules/core/domain/contracts/infrastructure/event.repository';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { RoleRepository } from '@/modules/core/domain/contracts/infrastructure/role.repository';
+import type { VolunteerRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer.repository';
+import { UndoWindowClosedError } from '@/modules/core/domain/errors/undo-window-closed';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export class DbSwapRequestManager implements ISwapRequestManager {
   private readonly swapRequestRepo: SwapRequestRepository;

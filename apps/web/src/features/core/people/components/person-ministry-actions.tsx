@@ -7,11 +7,11 @@ import {
   RowViewAction,
 } from '@/components/row-actions';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { ChangeMinistryAccessDialog } from '@/features/people/components/change-ministry-access-dialog';
-import { EditRolesDialog } from '@/features/people/components/edit-roles-dialog';
-import type { MinistryCardAction } from '@/features/people/components/ministry-card.types';
-import type { PersonMinistryProps } from '@/features/people/components/person-ministries-tab.types';
-import { RemoveFromMinistryDialog } from '@/features/people/components/remove-from-ministry-dialog';
+import { ChangeMinistryAccessDialog } from '@/features/core/people/components/change-ministry-access-dialog';
+import { EditRolesDialog } from '@/features/core/people/components/edit-roles-dialog';
+import type { MinistryCardAction } from '@/features/core/people/components/ministry-card.types';
+import type { PersonMinistryProps } from '@/features/core/people/components/person-ministries-tab.types';
+import { RemoveFromMinistryDialog } from '@/features/core/people/components/remove-from-ministry-dialog';
 
 /**
  * A Ministry row's actions (DESIGN.md, row actions): the eye opens that Ministry's Membros, the ⋯ menu holds the

@@ -1,13 +1,13 @@
 import { churchAddress } from '@church/db';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DbChurchProgrammeManager } from '@/application/db-church-programme-manager';
-import { DbEventTemplateManager } from '@/application/db-event-template-manager';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { DrizzleChurchProgrammeRepository } from '@/infrastructure/repositories/drizzle-church-programme.repository';
-import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';
-import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositories/drizzle-template-precedence.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
+import { DbChurchProgrammeManager } from '@/modules/core/application/db-church-programme-manager';
+import { DbEventTemplateManager } from '@/modules/core/application/db-event-template-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { DrizzleChurchProgrammeRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-programme.repository';
+import { DrizzleEventTemplateRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-template.repository';
+import { DrizzleTemplatePrecedenceRepository } from '@/modules/core/infrastructure/repositories/drizzle-template-precedence.repository';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,

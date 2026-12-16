@@ -1,5 +1,5 @@
-import type { TransactionContext } from '../../domain/contracts/infrastructure/transaction-context';
-import type { AnyDrizzleDb } from './drizzle-db.types';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 // biome-ignore lint/suspicious/noExplicitAny: table shape is intentionally loose
 export type ChurchScopedTable = { churchId: any };

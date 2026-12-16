@@ -38,8 +38,6 @@ import {
   type SQLWrapper,
   sql,
 } from 'drizzle-orm';
-import type { CycleId } from '../../domain/branded-ids/cycle-id';
-import { MinistryId } from '../../domain/branded-ids/ministry-id';
 import type {
   AssignmentCountInput,
   CountSchedulesByStageInput,
@@ -103,14 +101,10 @@ import {
 } from '../../domain/entities/ministry-participation';
 import type { ParticipationEventTimeBlockInclusion } from '../../domain/entities/participation-event-time-block-inclusion';
 import { SCHEDULE_LIST_PAST_BUCKET } from '../../domain/schedule-list-cursor';
-import { mapCycle } from '../mappers/cycle.mapper';
-import { mapEvent } from '../mappers/event.mapper';
-import { mapMinistry } from '../mappers/ministry.mapper';
 import {
   mapMinistryParticipation,
   mapParticipationEventTimeBlockInclusion,
 } from '../mappers/ministry-participation.mapper';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import type {
   AfterPositionInput,
   DrizzleMinistryParticipationRepositoryInput,
@@ -118,17 +112,23 @@ import type {
   StepCaseInput,
 } from './drizzle-ministry-participation.repository.types';
 import {
+  actuallyServesOfParticipation,
+  eventTimeBlockServedByParticipation,
+} from './participation-actually-serves';
+import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { mapCycle } from '@/modules/core/infrastructure/mappers/cycle.mapper';
+import { mapEvent } from '@/modules/core/infrastructure/mappers/event.mapper';
+import { mapMinistry } from '@/modules/core/infrastructure/mappers/ministry.mapper';
+import {
   containsPattern,
   getClient,
   isValidUuid,
   lockActiveMinistries,
   withChurchIsolation,
-} from './helpers';
-import { liveEventTimeBlock } from './live-event-time-block';
-import {
-  actuallyServesOfParticipation,
-  eventTimeBlockServedByParticipation,
-} from './participation-actually-serves';
+} from '@/modules/core/infrastructure/repositories/helpers';
+import { liveEventTimeBlock } from '@/modules/core/infrastructure/repositories/live-event-time-block';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 const NOT_SERVING: ScheduleStage = 'not_serving';
 

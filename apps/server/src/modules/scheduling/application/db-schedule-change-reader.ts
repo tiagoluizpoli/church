@@ -1,9 +1,6 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { now } from '@lunalabs/time';
-import type { CycleId } from '../domain/branded-ids/cycle-id';
-import type { MinistryId } from '../domain/branded-ids/ministry-id';
 import type { MinistryParticipationId } from '../domain/branded-ids/ministry-participation-id';
-import type { VolunteerId } from '../domain/branded-ids/volunteer-id';
 import type {
   CollectAssignmentSnapshotsInput,
   CollectScheduleAssignmentsInput,
@@ -23,16 +20,19 @@ import type {
 } from '../domain/contracts/application/schedule-change-reader';
 import type { AssignmentRepository } from '../domain/contracts/infrastructure/assignment.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
-import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
 import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.repository';
 import { isActiveAssignmentStatus } from '../domain/entities/assignment';
 import { calculateCompletionPercent } from '../domain/entities/ministry-participation';
-import { isEventTimeBlockCancelled } from '../domain/event-time-block-cancellation';
 import { scheduleChanges } from '../domain/schedule-changes';
 import {
   type ScheduleAssignmentSnapshot,
   toAssignmentSnapshot,
 } from '../domain/schedule-last-told';
+import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { RoleRepository } from '@/modules/core/domain/contracts/infrastructure/role.repository';
+import { isEventTimeBlockCancelled } from '@/modules/core/domain/event-time-block-cancellation';
 
 export class DbScheduleChangeReader implements IScheduleChangeReader {
   private readonly assignmentRepository: AssignmentRepository;

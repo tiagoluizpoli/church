@@ -12,7 +12,7 @@ import {
   type Size,
   settleCrop,
   stageLayout,
-} from '@/features/church-settings/logo-crop';
+} from '@/features/core/church-settings/logo-crop';
 
 const WIDE = { width: 1000, height: 500 };
 

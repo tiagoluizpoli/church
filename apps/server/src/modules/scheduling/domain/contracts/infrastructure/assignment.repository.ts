@@ -1,20 +1,20 @@
 import type { Instant } from '@lunalabs/time';
 import type { AssignmentId } from '../../branded-ids/assignment-id';
-import type { ChurchId } from '../../branded-ids/church-id';
-import type { EventId } from '../../branded-ids/event-id';
-import type { EventTimeBlockId } from '../../branded-ids/event-time-block-id';
 import type { MinistryParticipationId } from '../../branded-ids/ministry-participation-id';
 import type { ShiftId } from '../../branded-ids/shift-id';
 import type { ShiftRequirementId } from '../../branded-ids/shift-requirement-id';
-import type { UserId } from '../../branded-ids/user-id';
-import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import type { Assignment, AssignmentStatus } from '../../entities/assignment';
 import type { CancellationScopeAssignment } from '../../services/scheduling/event-cancellation-staffing.types';
 import type {
   MoveClashCandidate,
   MoveScopeAssignment,
 } from '../../services/scheduling/event-move-staffing.types';
-import type { TransactionContext } from './transaction-context';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import type { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 export interface CreateAssignmentInput {
   /** Restores a removed Assignment under its own id (an undone cover); new otherwise. */

@@ -33,7 +33,6 @@ import type { IUndoWindows } from '../domain/contracts/application/undo-window';
 import type { ChurchAccessRepository } from '../domain/contracts/infrastructure/church-access.repository';
 import type { MinistryMembershipRepository } from '../domain/contracts/infrastructure/ministry-membership.repository';
 import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
-import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import { AlreadyMinistryMemberError } from '../domain/errors/already-ministry-member';
 import { InvalidMinistryRoleError } from '../domain/errors/invalid-ministry-role';
 import { MinistryMembershipInactiveError } from '../domain/errors/ministry-membership-inactive';
@@ -42,6 +41,7 @@ import { UndoWindowClosedError } from '../domain/errors/undo-window-closed';
 import { VolunteersInAnotherChurchError } from '../domain/errors/volunteers-in-another-church';
 import type { MembershipAuditFacts } from '../domain/membership-change-facts';
 import type { CoreNotificationRequestSchemas } from '../domain/notification-kinds';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 /** Compares sets: order and duplicate ids never make a change. */
 function roleDifference({ held, requested }: RoleDifferenceInput) {

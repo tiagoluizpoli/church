@@ -4,9 +4,12 @@ import { HttpResponse, http } from 'msw';
 import type { ReactNode } from 'react';
 import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { usePeopleCounts } from '@/features/home/components/summary-widgets';
-import { useUnreadNotifications } from '@/features/notifications/hooks/use-unread-notifications';
-import { usePeopleList, usePerson } from '@/features/people/people-queries';
+import { usePeopleCounts } from '@/features/core/home/components/summary-widgets';
+import { useUnreadNotifications } from '@/features/core/notifications/hooks/use-unread-notifications';
+import {
+  usePeopleList,
+  usePerson,
+} from '@/features/core/people/people-queries';
 import { usePendingChecks } from '@/features/scheduling/components/home/my-serving-section';
 import { prepareParticipationQuery } from '@/features/scheduling/components/prepare/prepare-participation-query';
 import { useCycleBuilder } from '@/features/scheduling/hooks/use-cycle-builder';

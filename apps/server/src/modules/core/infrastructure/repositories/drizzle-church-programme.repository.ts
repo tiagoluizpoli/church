@@ -19,9 +19,9 @@ import type {
   DrizzleChurchProgrammeRepositoryInput,
   WinnerBlock,
 } from './drizzle-church-programme.repository.types';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import { withChurchIsolation } from './helpers';
 import { resolvedPlace } from './time-block-place';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 /** Day-of-month activities follow weekday ones; the last day of the month closes the month. */
 const LAST_DAY_POSITION = 32;

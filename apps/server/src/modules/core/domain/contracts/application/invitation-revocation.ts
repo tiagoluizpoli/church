@@ -2,8 +2,8 @@ import type { ChurchId } from '../../branded-ids/church-id';
 import type {
   InvitationRevocation,
   MinistryInvitationRepository,
-} from '@/domain/contracts/infrastructure/ministry-invitation.repository';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
+} from '@/modules/core/domain/contracts/infrastructure/ministry-invitation.repository';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 /**
  * Transaction-bound revocation steps shared by manual revoke, direct Church

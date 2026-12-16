@@ -1,12 +1,6 @@
 import type { Instant } from '@lunalabs/time';
-import type { ChurchId } from '../../branded-ids/church-id';
-import type { CycleId } from '../../branded-ids/cycle-id';
-import type { EventId } from '../../branded-ids/event-id';
-import type { MinistryId } from '../../branded-ids/ministry-id';
 import type { MinistryParticipationId } from '../../branded-ids/ministry-participation-id';
 import type { ShiftId } from '../../branded-ids/shift-id';
-import type { VolunteerId } from '../../branded-ids/volunteer-id';
-import type { Event, EventWithEventTimeBlocks } from '../../entities/event';
 import type { MinistryParticipation } from '../../entities/ministry-participation';
 import type { ShiftRequirement } from '../../entities/shift-requirement';
 import type { ScheduleChange } from '../../schedule-changes';
@@ -16,14 +10,23 @@ import type {
   GetParticipationCompletionInput,
   ParticipationCompletionView,
 } from './schedule-read-model';
-import type { AssignmentRepository } from '@/domain/contracts/infrastructure/assignment.repository';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import type { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { RoleRepository } from '@/modules/core/domain/contracts/infrastructure/role.repository';
+import type {
+  Event,
+  EventWithEventTimeBlocks,
+} from '@/modules/core/domain/entities/event';
+import type { AssignmentRepository } from '@/modules/scheduling/domain/contracts/infrastructure/assignment.repository';
 import type {
   MinistryParticipationRepository,
   ScheduleLastToldRow,
-} from '@/domain/contracts/infrastructure/ministry-participation.repository';
-import type { RoleRepository } from '@/domain/contracts/infrastructure/role.repository';
-import type { ShiftRepository } from '@/domain/contracts/infrastructure/shift.repository';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
+} from '@/modules/scheduling/domain/contracts/infrastructure/ministry-participation.repository';
+import type { ShiftRepository } from '@/modules/scheduling/domain/contracts/infrastructure/shift.repository';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 /** One Volunteer whose told Schedule differs from the current one. */
 export interface ScheduleVolunteerChanges {

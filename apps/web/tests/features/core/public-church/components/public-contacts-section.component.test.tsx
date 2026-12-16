@@ -1,8 +1,8 @@
 import { m } from '@church/i18n/messages';
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { PublicContactsSection } from '@/features/public-church/components/public-contacts-section';
-import { PublicLegalSection } from '@/features/public-church/components/public-legal-section';
+import { PublicContactsSection } from '@/features/core/public-church/components/public-contacts-section';
+import { PublicLegalSection } from '@/features/core/public-church/components/public-legal-section';
 import { renderWithProviders } from '@/tests/setup/render';
 
 const phone = {

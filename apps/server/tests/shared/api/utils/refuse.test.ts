@@ -1,8 +1,8 @@
 import { appConfig } from '@church/app-config';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import type { RefusalCode } from '@/api/utils/error-table.types';
-import { refuse } from '@/api/utils/refuse';
 import { createFastify } from '@/main/fastify/setup';
+import type { RefusalCode } from '@/shared/api/utils/error-table.types';
+import { refuse } from '@/shared/api/utils/refuse';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 

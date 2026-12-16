@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DbMinistryRoleManager } from '@/application/db-ministry-role-manager';
-import type { ArchiveBlocker } from '@/domain/archive-blockers';
-import type { ArchiveBlockerAnswer } from '@/domain/contracts/infrastructure/archive-blocker-answer';
-import { RoleInUseError } from '@/domain/errors/role-in-use';
+import { DbMinistryRoleManager } from '@/modules/core/application/db-ministry-role-manager';
+import type { ArchiveBlocker } from '@/modules/core/domain/archive-blockers';
+import type { ArchiveBlockerAnswer } from '@/modules/core/domain/contracts/infrastructure/archive-blocker-answer';
+import { RoleInUseError } from '@/modules/core/domain/errors/role-in-use';
 import {
   createMinistryRepositoryFake,
   createRoleRepositoryFake,

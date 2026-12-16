@@ -2,11 +2,11 @@ import type { AuthorityActor } from '../../authority/types';
 import type { ChurchId } from '../../branded-ids/church-id';
 import type { UserId } from '../../branded-ids/user-id';
 import type { VolunteerId } from '../../branded-ids/volunteer-id';
-import type { AuthorityActorRepository } from '@/domain/contracts/infrastructure/authority-actor.repository';
-import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
-import type { ChurchMembershipRepository } from '@/domain/contracts/infrastructure/church-membership.repository';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
-import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
+import type { AuthorityActorRepository } from '@/modules/core/domain/contracts/infrastructure/authority-actor.repository';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { ChurchMembershipRepository } from '@/modules/core/domain/contracts/infrastructure/church-membership.repository';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export interface ResolveActiveChurchInput {
   userId: UserId;

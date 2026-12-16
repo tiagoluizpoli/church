@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { notificationQueryKey } from '@/features/notifications/lib/notification-cache';
+import { notificationQueryKey } from '@/features/core/notifications/lib/notification-cache';
 import type { GetNotificationMinistryOptions200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { notificationsApi } from '@/utils/api-instances';

@@ -8,8 +8,8 @@ import type {
   MinistryListCounts,
   MinistryListStatus,
 } from '../../entities/ministry';
-import type { TransactionContext } from './transaction-context';
-import type { NotificationMinistryOption } from '@/domain/contracts/application/notification-manager';
+import type { NotificationMinistryOption } from '@/modules/core/domain/contracts/application/notification-manager';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 export interface ListMinistriesNamedInNotificationsInput {
   userId: UserId;

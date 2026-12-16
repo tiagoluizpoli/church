@@ -1,4 +1,4 @@
-import type { InvitationFilters } from '@/features/invitations/invitation-queries';
+import type { InvitationFilters } from '@/features/core/invitations/invitation-queries';
 import type {
   ListInvitations200ItemsItem,
   ListInvitations200Options,

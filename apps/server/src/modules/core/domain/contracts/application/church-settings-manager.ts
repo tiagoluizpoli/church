@@ -6,9 +6,9 @@ import type {
   ChurchSettingsChanges,
   ChurchSlugAvailability,
 } from '../../church-settings';
-import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
-import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 /** Church Settings plus the web origin the public `…/slug` address is shown under. */
 export interface ChurchSettingsView extends ChurchSettings {

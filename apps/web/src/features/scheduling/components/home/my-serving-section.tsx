@@ -53,7 +53,7 @@ import {
 import {
   cachedReadOptions,
   fetchAndCache,
-} from '@/features/volunteers/lib/my-schedule-cache';
+} from '@/features/scheduling/volunteers/lib/my-schedule-cache';
 import { cn } from '@/lib/utils';
 import { HomeEmpty } from '@/shared/components/home-empty';
 import type {

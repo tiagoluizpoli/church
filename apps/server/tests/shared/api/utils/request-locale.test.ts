@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { requestLocale } from '@/api/utils/request-locale';
+import { requestLocale } from '@/shared/api/utils/request-locale';
 
 const COOKIE = 'lang';
 const settings = { localeCookieName: COOKIE, defaultLocale: 'pt-BR' } as const;

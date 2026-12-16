@@ -6,7 +6,7 @@ import type {
   EventTemplateUsage,
 } from '../../entities/event-template';
 import type { Recurrence } from '../../recurrence';
-import type { TransactionContext } from './transaction-context';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 export interface EventTemplateTimeBlockInput {
   /** Persisted block to update in place; absent means a new block (edit only). */

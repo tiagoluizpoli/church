@@ -1,10 +1,10 @@
 import type { Instant } from '@lunalabs/time';
-import type { EditProposal } from '../planning/event-edit.types';
-import type { InstantBounds } from '../planning/event-move.types';
 import type {
   MoveClashCandidate,
   MoveScopeAssignment,
 } from './event-move-staffing.types';
+import type { EditProposal } from '@/modules/core/domain/services/planning/event-edit.types';
+import type { InstantBounds } from '@/modules/core/domain/services/planning/event-move.types';
 
 export interface AssertNoStaffedDropInput {
   proposal: EditProposal;

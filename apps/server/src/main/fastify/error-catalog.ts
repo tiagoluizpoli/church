@@ -1,22 +1,22 @@
+import type { ErrorCode } from './error-catalog.types';
 import {
   CORE_REASON_MESSAGES,
   validationReason,
-} from '../../api/utils/error-messages';
-import type { DomainErrorMessageInput } from '../../api/utils/error-messages.types';
-import { CORE_ERROR_TABLE } from '../../api/utils/error-table';
+} from '@/modules/core/api/utils/error-messages';
+import type { DomainErrorMessageInput } from '@/modules/core/api/utils/error-messages.types';
+import {
+  SCHEDULING_REASON_MESSAGES,
+  schedulingErrorMessage,
+} from '@/modules/scheduling/api/utils/scheduling-error-messages';
+import { SCHEDULING_ERROR_TABLE } from '@/modules/scheduling/api/utils/scheduling-error-table';
+import { CORE_ERROR_TABLE } from '@/shared/api/utils/error-table';
 import type {
   ErrorEntry,
   ErrorMessage,
   ErrorMessageInput,
   ErrorStatusInput,
-} from '../../api/utils/error-table.types';
-import {
-  SCHEDULING_REASON_MESSAGES,
-  schedulingErrorMessage,
-} from '../../api/utils/scheduling-error-messages';
-import { SCHEDULING_ERROR_TABLE } from '../../api/utils/scheduling-error-table';
-import type { ValidationReason } from '../../domain/errors/validation-rule-error';
-import type { ErrorCode } from './error-catalog.types';
+} from '@/shared/api/utils/error-table.types';
+import type { ValidationReason } from '@/shared/domain/errors/validation-rule-error';
 
 /** The one table of HTTP error codes: each Module's, read together. */
 export const ERROR_TABLE: Record<ErrorCode, ErrorEntry> = {

@@ -1,4 +1,4 @@
-import type { ArchiveBlocker } from '@/features/ministries/components/archive-blockers.types';
+import type { ArchiveBlocker } from '@/features/core/ministries/components/archive-blockers.types';
 
 export interface MinistryArchiveProps {
   ministryId: string;

@@ -51,16 +51,16 @@ import {
   paintableAccent,
   toChurchSettingsForm,
   toSaveBody,
-} from '@/features/church-settings/church-settings-form';
-import type { ChurchSettingsForm } from '@/features/church-settings/church-settings-form.types';
+} from '@/features/core/church-settings/church-settings-form';
+import type { ChurchSettingsForm } from '@/features/core/church-settings/church-settings-form.types';
 import {
   checkChurchSlug,
   fieldErrorsOf,
   useSaveChurchSettings,
-} from '@/features/church-settings/church-settings-queries';
-import { AccentPicker } from '@/features/church-settings/components/accent-picker';
-import { AddressSection } from '@/features/church-settings/components/address-section';
-import { ChurchPreview } from '@/features/church-settings/components/church-preview';
+} from '@/features/core/church-settings/church-settings-queries';
+import { AccentPicker } from '@/features/core/church-settings/components/accent-picker';
+import { AddressSection } from '@/features/core/church-settings/components/address-section';
+import { ChurchPreview } from '@/features/core/church-settings/components/church-preview';
 import type {
   AllSectionsInput,
   ChurchSettingsEditorProps,
@@ -71,12 +71,12 @@ import type {
   SectionKey,
   SectionOpenState,
   SlugErrorInput,
-} from '@/features/church-settings/components/church-settings-page.types';
-import { ContactsSection } from '@/features/church-settings/components/contacts-section';
-import { LegalSection } from '@/features/church-settings/components/legal-section';
-import { LogoCard } from '@/features/church-settings/components/logo-card';
-import { SocialSection } from '@/features/church-settings/components/social-section';
-import { groupOrder } from '@/features/church-settings/contact-groups';
+} from '@/features/core/church-settings/components/church-settings-page.types';
+import { ContactsSection } from '@/features/core/church-settings/components/contacts-section';
+import { LegalSection } from '@/features/core/church-settings/components/legal-section';
+import { LogoCard } from '@/features/core/church-settings/components/logo-card';
+import { SocialSection } from '@/features/core/church-settings/components/social-section';
+import { groupOrder } from '@/features/core/church-settings/contact-groups';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
 import { useChurchSettings } from '@/shared/church-settings/church-settings-read';

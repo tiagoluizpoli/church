@@ -4,7 +4,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { VolunteerTransferFlow } from '@/features/volunteer-transfer/components/volunteer-transfer-flow';
+import { VolunteerTransferFlow } from '@/features/core/volunteer-transfer/components/volunteer-transfer-flow';
 import { renderWithProviders } from '@/tests/setup/render';
 
 const api = vi.hoisted(() => ({

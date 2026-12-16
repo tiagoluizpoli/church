@@ -11,10 +11,10 @@ import type {
 import type { ChurchId } from '../../branded-ids/church-id';
 import type { MinistryId } from '../../branded-ids/ministry-id';
 import type { UserId } from '../../branded-ids/user-id';
-import type { AuthorityActorRepository } from '@/domain/contracts/infrastructure/authority-actor.repository';
-import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
-import type { SchedulingScopeRepository } from '@/domain/contracts/infrastructure/scheduling-scope.repository';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
+import type { AuthorityActorRepository } from '@/modules/core/domain/contracts/infrastructure/authority-actor.repository';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { SchedulingScopeRepository } from '@/modules/core/domain/contracts/infrastructure/scheduling-scope.repository';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 /**
  * Who asks. `actor` is the caller Active Church resolution already read for

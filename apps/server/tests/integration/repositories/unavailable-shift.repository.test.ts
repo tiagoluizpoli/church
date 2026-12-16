@@ -2,12 +2,12 @@ import { availabilityCheck, ministryMembership } from '@church/db';
 import { fromDate } from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AvailabilityCheckId } from '@/domain/branded-ids/availability-check-id';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { EventId } from '@/domain/branded-ids/event-id';
-import { ShiftId } from '@/domain/branded-ids/shift-id';
-import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
-import { DrizzleUnavailableShiftRepository } from '@/infrastructure/repositories/drizzle-unavailable-shift.repository';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import { AvailabilityCheckId } from '@/modules/scheduling/domain/branded-ids/availability-check-id';
+import { ShiftId } from '@/modules/scheduling/domain/branded-ids/shift-id';
+import { DrizzleUnavailableShiftRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-unavailable-shift.repository';
 import { buildShift } from '@/seeds/builders/scheduling';
 import { buildAvailabilityCheck } from '@/seeds/builders/unavailable-shift';
 import {

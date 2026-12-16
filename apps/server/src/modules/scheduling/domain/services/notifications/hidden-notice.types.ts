@@ -1,5 +1,5 @@
-import type { Notification } from '@/domain/entities/notification';
-import type { SchedulingNotificationPayload } from '@/domain/scheduling-notification-kinds';
+import type { Notification } from '@/modules/core/domain/entities/notification';
+import type { SchedulingNotificationPayload } from '@/modules/scheduling/domain/scheduling-notification-kinds';
 
 export type HideablePayload = Extract<
   SchedulingNotificationPayload,

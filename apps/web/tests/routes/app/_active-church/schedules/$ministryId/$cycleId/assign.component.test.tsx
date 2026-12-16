@@ -15,7 +15,7 @@ import {
 import * as cellParts from '@/features/scheduling/components/builder/board/cycle-builder-cell-parts';
 import * as assignmentIndex from '@/features/scheduling/utils/builder/cycle-builder-assignment-index.utils';
 import * as fitUtils from '@/features/scheduling/utils/builder/cycle-builder-fit.utils';
-import { startsIn } from '@/features/volunteers/lib/assignment-day-label';
+import { startsIn } from '@/features/scheduling/volunteers/lib/assignment-day-label';
 import { XL_MEDIA_QUERY } from '@/hooks/use-media-query';
 import {
   formatInstantOf,

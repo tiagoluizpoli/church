@@ -1,8 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { z } from 'zod';
-import { CycleListCard } from '@/features/scheduling/components/planning-admin/cycle-list-card';
-import { useCycleSelection } from '@/features/scheduling/components/planning-admin/planning-admin-context';
+import { CycleListCard } from '@/features/core/calendar/components/planning-admin/cycle-list-card';
+import { useCycleSelection } from '@/features/core/calendar/components/planning-admin/planning-admin-context';
 
 const cyclesSearchSchema = z.object({
   status: z.enum(['draft', 'sent', 'past', 'all']).optional().catch(undefined),

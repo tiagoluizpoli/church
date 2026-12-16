@@ -6,7 +6,7 @@ import {
   scrubEvent,
   serializeError,
   serializeRequest,
-} from '@/infrastructure/privacy/privacy';
+} from '@/modules/core/infrastructure/privacy/privacy';
 
 describe('redactUrl', () => {
   it.each([

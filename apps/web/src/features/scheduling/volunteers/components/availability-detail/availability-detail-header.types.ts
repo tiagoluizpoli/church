@@ -1,4 +1,4 @@
-import type { AvailabilityAnswer } from '@/features/volunteers/hooks/use-availability-answer';
+import type { AvailabilityAnswer } from '@/features/scheduling/volunteers/hooks/use-availability-answer';
 
 export interface AvailabilityDetailHeaderProps {
   answer: AvailabilityAnswer;

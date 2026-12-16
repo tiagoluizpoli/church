@@ -17,46 +17,6 @@ import {
 } from 'fastify-type-provider-zod';
 import pino from 'pino';
 import PinoPretty from 'pino-pretty';
-import type { FastifyTypedInstance } from '../../api/contracts/fastify-typed-instance.types';
-import {
-  originErrorResponses,
-  requestValidationErrorResponses,
-} from '../../api/dtos/error-response.dto';
-import { connectionErrorCode } from '../../api/utils/connection-error';
-import { debugEndpointsEnabled } from '../../api/utils/debug-endpoints';
-import { declareRefusals } from '../../api/utils/declare-refusals';
-import { registerE2eTargetHeader } from '../../api/utils/e2e-target-header';
-import {
-  archiveBlockers,
-  conflictingCycles,
-  existingInvitation,
-  invalidEvents,
-  outsideEvents,
-  templateCollisions,
-  validationField,
-  validationReason,
-} from '../../api/utils/error-messages';
-import { RefusalError } from '../../api/utils/refusal-error';
-import { refuse } from '../../api/utils/refuse';
-import { requestLocale } from '../../api/utils/request-locale';
-import {
-  flaggedBlocks,
-  headcountFloors,
-  publishedShiftIds,
-  remindAvailableAt,
-  shiftResponses,
-  upcomingAssignments,
-} from '../../api/utils/scheduling-error-messages';
-import { ChurchId } from '../../domain/branded-ids/church-id';
-import { UserId } from '../../domain/branded-ids/user-id';
-import { VolunteerId } from '../../domain/branded-ids/volunteer-id';
-import { HardConstraintError } from '../../domain/conflict/errors/hard-constraint-error';
-import {
-  redactUrl,
-  serializeError,
-  serializeRequest,
-} from '../../infrastructure/privacy/privacy';
-import { AuthBackendUnavailableError } from '../../infrastructure/services/auth-backend-unavailable-error';
 import { auth } from '../di/server-auth';
 import { fastifyOtel } from '../instrumentation';
 import { domainErrorMessage, errorStatus } from './error-catalog';
@@ -68,6 +28,46 @@ import type {
   ReportUnexpectedInput,
   SendServiceUnavailableInput,
 } from './setup.types';
+import { registerE2eTargetHeader } from '@/modules/core/api/utils/e2e-target-header';
+import {
+  archiveBlockers,
+  conflictingCycles,
+  existingInvitation,
+  invalidEvents,
+  outsideEvents,
+  templateCollisions,
+  validationField,
+  validationReason,
+} from '@/modules/core/api/utils/error-messages';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import {
+  redactUrl,
+  serializeError,
+  serializeRequest,
+} from '@/modules/core/infrastructure/privacy/privacy';
+import { AuthBackendUnavailableError } from '@/modules/core/infrastructure/services/auth-backend-unavailable-error';
+import {
+  flaggedBlocks,
+  headcountFloors,
+  publishedShiftIds,
+  remindAvailableAt,
+  shiftResponses,
+  upcomingAssignments,
+} from '@/modules/scheduling/api/utils/scheduling-error-messages';
+import { HardConstraintError } from '@/modules/scheduling/domain/conflict/errors/hard-constraint-error';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import {
+  originErrorResponses,
+  requestValidationErrorResponses,
+} from '@/shared/api/dtos/error-response.dto';
+import { connectionErrorCode } from '@/shared/api/utils/connection-error';
+import { debugEndpointsEnabled } from '@/shared/api/utils/debug-endpoints';
+import { declareRefusals } from '@/shared/api/utils/declare-refusals';
+import { RefusalError } from '@/shared/api/utils/refusal-error';
+import { refuse } from '@/shared/api/utils/refuse';
+import { requestLocale } from '@/shared/api/utils/request-locale';
 
 // moduleResolution:bundler cannot expose call signatures for CJS export= packages.
 // Cast to a concrete factory type so TypeScript knows the return value is a FastifyInstance.

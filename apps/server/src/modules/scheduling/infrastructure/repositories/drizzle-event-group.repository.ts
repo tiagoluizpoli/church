@@ -15,9 +15,13 @@ import type {
   ReplaceEventGroupSetupInput,
 } from '../../domain/contracts/infrastructure/event-group.repository';
 import type { MinistrySchedulingSettingsRepository } from '../../domain/contracts/infrastructure/ministry-scheduling-settings.repository';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import type { DrizzleEventGroupRepositoryInput } from './drizzle-event-group.repository.types';
-import { getClient, isValidUuid, withChurchIsolation } from './helpers';
+import {
+  getClient,
+  isValidUuid,
+  withChurchIsolation,
+} from '@/modules/core/infrastructure/repositories/helpers';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 /** A Ministry's Event groups: group rows, template links and the catch-all name. */
 export class DrizzleEventGroupRepository implements EventGroupRepository {

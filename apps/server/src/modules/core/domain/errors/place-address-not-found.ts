@@ -1,4 +1,4 @@
-import { ValidationRuleError } from './validation-rule-error';
+import { ValidationRuleError } from '@/shared/domain/errors/validation-rule-error';
 
 /** A time block's place names a Church Address the Church does not have. */
 export class PlaceAddressNotFoundError extends ValidationRuleError {

@@ -1,13 +1,13 @@
 import { parseTimeOfDay } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import { EventTemplate } from '@/domain/entities/event-template';
+import { EventTemplate } from '@/modules/core/domain/entities/event-template';
 import {
   TemplateTimeBlock,
   type TemplateTimeBlockProps,
-} from '@/domain/entities/template-time-block';
-import { DuplicateTemplateBlockLabelError } from '@/domain/errors/duplicate-template-block-label';
-import { InvalidRecurrenceError } from '@/domain/errors/invalid-recurrence';
-import { InvalidTimeRangeError } from '@/domain/errors/invalid-time-range';
+} from '@/modules/core/domain/entities/template-time-block';
+import { DuplicateTemplateBlockLabelError } from '@/modules/core/domain/errors/duplicate-template-block-label';
+import { InvalidRecurrenceError } from '@/modules/core/domain/errors/invalid-recurrence';
+import { InvalidTimeRangeError } from '@/modules/core/domain/errors/invalid-time-range';
 
 interface CreateTemplateTimeBlockInput {
   props?: Partial<TemplateTimeBlockProps>;

@@ -40,7 +40,6 @@ import type {
 import type { PersonDetailRole } from '../../domain/entities/people-list-item';
 import { VolunteersInAnotherChurchError } from '../../domain/errors/volunteers-in-another-church';
 import type { MembershipAuditFacts } from '../../domain/membership-change-facts';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import type {
   DrizzleMinistryMembershipRepositoryInput,
   HoldsAnyMembershipInput,
@@ -52,6 +51,7 @@ import {
   insertMinistryMembership,
 } from './ministry-grant';
 import { isUniqueViolation } from './unique-violation';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 /** The one-active-Volunteer-profile partial unique index: the backstop of a cross-Church race. */
 const ONE_ACTIVE_PROFILE = 'volunteer_user_id_active_idx';

@@ -1,21 +1,21 @@
 import { isCalendarDay, isInstant, parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
+import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import { Event } from '@/modules/core/domain/entities/event';
+import { EventTimeBlock } from '@/modules/core/domain/entities/event-time-block';
 import {
   participationMapper,
   shiftResponseSchema,
-} from '@/api/dtos/participation.dto';
-import { CycleId } from '@/domain/branded-ids/cycle-id';
+} from '@/modules/scheduling/api/dtos/participation.dto';
 import type {
   CycleParticipationView,
   ParticipationEventTimeBlockView,
   ParticipationEventView,
-} from '@/domain/contracts/application/prepare-manager';
-import type { ScheduleSummaryView } from '@/domain/contracts/application/schedule-read-model';
-import { Event } from '@/domain/entities/event';
-import { EventTimeBlock } from '@/domain/entities/event-time-block';
-import { MinistryParticipation } from '@/domain/entities/ministry-participation';
-import { Shift } from '@/domain/entities/shift';
-import { ShiftRequirement } from '@/domain/entities/shift-requirement';
+} from '@/modules/scheduling/domain/contracts/application/prepare-manager';
+import type { ScheduleSummaryView } from '@/modules/scheduling/domain/contracts/application/schedule-read-model';
+import { MinistryParticipation } from '@/modules/scheduling/domain/entities/ministry-participation';
+import { Shift } from '@/modules/scheduling/domain/entities/shift';
+import { ShiftRequirement } from '@/modules/scheduling/domain/entities/shift-requirement';
 
 function buildParticipation(): MinistryParticipation {
   return new MinistryParticipation({

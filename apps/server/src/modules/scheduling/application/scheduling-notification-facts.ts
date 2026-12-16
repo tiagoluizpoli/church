@@ -1,7 +1,5 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { compareCalendarDays, now, today } from '@lunalabs/time';
-import { CycleId } from '../domain/branded-ids/cycle-id';
-import { MinistryId } from '../domain/branded-ids/ministry-id';
 import type {
   ISchedulingNotificationFacts,
   ResolveAvailabilityInput,
@@ -10,12 +8,6 @@ import type {
   WordedForHiddenChoiceInput,
 } from '../domain/contracts/application/scheduling-notification-facts';
 import type { AvailabilityCheckRepository } from '../domain/contracts/infrastructure/availability-check.repository';
-import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
-import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.repository';
-import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
-import type { PlanningEventRepository } from '../domain/contracts/infrastructure/planning-event.repository';
-import type { Notification } from '../domain/entities/notification';
-import type { ResolvedDeliveryFacts } from '../domain/notification-kinds';
 import type {
   AvailabilityDeliveryFacts,
   CycleReadyToPrepareDeliveryFacts,
@@ -24,7 +16,15 @@ import {
   noticeScope,
   wordedForHiddenChoice,
 } from '../domain/services/notifications/hidden-notice';
-import { webLink } from '../domain/services/notifications/web-link';
+import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { PlanningEventRepository } from '@/modules/core/domain/contracts/infrastructure/planning-event.repository';
+import type { Notification } from '@/modules/core/domain/entities/notification';
+import type { ResolvedDeliveryFacts } from '@/modules/core/domain/notification-kinds';
+import { webLink } from '@/modules/core/domain/services/notifications/web-link';
 
 /**
  * The display facts of the retained scheduling kinds, read at delivery from

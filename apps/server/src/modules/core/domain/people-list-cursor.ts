@@ -1,4 +1,7 @@
-import { decodeListCursor, encodeListCursor } from './list-cursor';
+import {
+  decodeListCursor,
+  encodeListCursor,
+} from '@/shared/domain/list-cursor';
 
 export interface PeopleListCursorPosition {
   name: string;

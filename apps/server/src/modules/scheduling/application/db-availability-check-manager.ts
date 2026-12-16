@@ -41,16 +41,11 @@ import type {
   SetDeadlineInput,
 } from '../domain/contracts/application/availability-check-manager';
 import type { IAvailabilityOpener } from '../domain/contracts/application/availability-opener';
-import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
 import type {
   AvailabilityCheckRepository,
   ListCheckShiftsByChecksInput,
 } from '../domain/contracts/infrastructure/availability-check.repository';
-import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
-import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.repository';
-import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
-import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import { deriveScheduleStage } from '../domain/entities/ministry-participation';
 import { AnswerByPastError } from '../domain/errors/answer-by-past';
 import {
@@ -59,10 +54,15 @@ import {
 } from '../domain/errors/ask-blocked-flagged-shifts';
 import { AskNoEligibleVolunteersError } from '../domain/errors/ask-no-eligible-volunteers';
 import { AskNoLiveShiftsError } from '../domain/errors/ask-no-live-shifts';
-import { IllegalStateTransitionError } from '../domain/errors/illegal-state-transition';
 import { RemindOnCooldownError } from '../domain/errors/remind-on-cooldown';
 import type { SchedulingNotificationRequestSchemas } from '../domain/scheduling-notification-kinds';
 import { cycleAskRefusal } from '../domain/services/scheduling/schedule-asking';
+import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import { IllegalStateTransitionError } from '@/modules/core/domain/errors/illegal-state-transition';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 const ASK_TRANSITION = 'ask_availability';
 const DEADLINE_TRANSITION = 'set_deadline';

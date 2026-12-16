@@ -1,7 +1,7 @@
 import type {
   EmailDuration,
   EmailLocale,
-} from '@/domain/contracts/infrastructure/email-sender';
+} from '@/modules/core/domain/contracts/infrastructure/email-sender';
 
 /** One button; the layout also prints `url` as visible text. Callers compose
  * `url` from the configured web origin (escaping is not URL construction). */

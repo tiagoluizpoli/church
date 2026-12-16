@@ -1,5 +1,5 @@
 import type { CalendarDay } from '@lunalabs/time';
-import type { NotificationFilters } from '@/features/notifications/lib/notification-filters.types';
+import type { NotificationFilters } from '@/features/core/notifications/lib/notification-filters.types';
 import type { GetNotifications200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
 
 export interface UseNotificationInboxInput {

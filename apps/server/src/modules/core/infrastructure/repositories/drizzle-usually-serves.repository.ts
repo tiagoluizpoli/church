@@ -3,9 +3,9 @@ import type {
   SetUsuallyServesInput,
   UsuallyServesRepository,
 } from '../../domain/contracts/infrastructure/usually-serves.repository';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import type { DrizzleUsuallyServesRepositoryInput } from './drizzle-usually-serves.repository.types';
 import { getClient } from './helpers';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 export class DrizzleUsuallyServesRepository implements UsuallyServesRepository {
   private readonly db: AnyDrizzleDb;

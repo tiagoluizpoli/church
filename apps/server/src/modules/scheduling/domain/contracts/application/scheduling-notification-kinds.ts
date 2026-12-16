@@ -2,9 +2,9 @@ import type {
   AvailabilityDeliveryFacts,
   SchedulingNotificationRequestDataOf,
 } from '../../scheduling-notification-kinds';
-import type { ChurchRecipient } from './church-notifications';
-import type { NotificationKindHandler } from './notification-kind-registry';
 import type { ISchedulingNotificationFacts } from './scheduling-notification-facts';
+import type { ChurchRecipient } from '@/modules/core/domain/contracts/application/church-notifications';
+import type { NotificationKindHandler } from '@/modules/core/domain/contracts/application/notification-kind-registry';
 
 /** Scheduling's 11 kinds: availability, Cycles, Schedules, Events and Swap requests. */
 export interface ISchedulingNotificationKinds {

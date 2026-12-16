@@ -16,9 +16,9 @@ import type {
 } from '../../domain/entities/event';
 import { mapEvent } from '../mappers/event.mapper';
 import { mapEventTimeBlock } from '../mappers/event-time-block.mapper';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import type { DrizzleEventRepositoryInput } from './drizzle-event.repository.types';
 import { getClient, isValidUuid, withChurchIsolation } from './helpers';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 export class DrizzleEventRepository implements EventRepository {
   constructor({ db }: DrizzleEventRepositoryInput) {

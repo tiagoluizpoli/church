@@ -4,17 +4,17 @@ import { describe, expect, it } from 'vitest';
 import {
   hashVerificationCode,
   InvitationVerificationCodeManager,
-} from '@/application/invitation-verification-code-manager';
-import type { ChurchId } from '@/domain/branded-ids/church-id';
-import { ChurchInvitationId } from '@/domain/branded-ids/church-invitation-id';
-import type { ChurchIdentitySnapshotter } from '@/domain/contracts/application/church-identity-snapshotter';
+} from '@/modules/core/application/invitation-verification-code-manager';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { ChurchInvitationId } from '@/modules/core/domain/branded-ids/church-invitation-id';
+import type { ChurchIdentitySnapshotter } from '@/modules/core/domain/contracts/application/church-identity-snapshotter';
 import type {
   EmailSender,
   SendEmailInput,
-} from '@/domain/contracts/infrastructure/email-sender';
-import type { InvitationVerificationCodeRepository } from '@/domain/contracts/infrastructure/invitation-verification-code.repository';
-import type { VerificationCodeState } from '@/domain/entities/invitation-verification-code';
-import { VerificationCodeError } from '@/domain/errors/verification-code-error';
+} from '@/modules/core/domain/contracts/infrastructure/email-sender';
+import type { InvitationVerificationCodeRepository } from '@/modules/core/domain/contracts/infrastructure/invitation-verification-code.repository';
+import type { VerificationCodeState } from '@/modules/core/domain/entities/invitation-verification-code';
+import { VerificationCodeError } from '@/modules/core/domain/errors/verification-code-error';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 
 interface TestHarness {

@@ -6,13 +6,7 @@ import type { IPlanningEventManager } from '../../domain/contracts/application/p
 import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import { createChurchAdminHook } from '../auth/authority-access';
-import type { FastifyController } from '../contracts/fastify-controller';
-import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
 import { cycleParamsSchema } from '../dtos/cycle.dto';
-import {
-  authErrorResponses,
-  errorResponseSchema,
-} from '../dtos/error-response.dto';
 import {
   applyTemplatesBodySchema,
   eventTemplateMapper,
@@ -39,10 +33,16 @@ import {
   updatePlanningEventBodySchema,
   updatePlanningEventDetailsBodySchema,
 } from '../dtos/planning-event.dto';
-import { validationErrorResponseSchema } from '../dtos/validation-error.dto';
 import { assertCancelConfirmation } from '../utils/cancel-confirmation';
-import { dateFromInstantString } from '../utils/request-time';
 import type { PlanningEventAdminControllerDependencies } from './planning-event-admin-controller.types';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import {
+  authErrorResponses,
+  errorResponseSchema,
+} from '@/shared/api/dtos/error-response.dto';
+import { validationErrorResponseSchema } from '@/shared/api/dtos/validation-error.dto';
+import { dateFromInstantString } from '@/shared/api/utils/request-time';
 
 /** Church-admin routes for a Cycle's planning Events: apply, create, edit, move, cancel and hide. */
 export class PlanningEventAdminController implements FastifyController {

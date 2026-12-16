@@ -4,10 +4,10 @@ import type {
   ChurchAddress,
 } from '../../domain/church-address';
 import type { ChurchLegalProfile } from '../../domain/church-legal-profile';
-import type { TransactionContext } from '../../domain/contracts/infrastructure/transaction-context';
 import type { SocialLinkChange } from '../../domain/social-link';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import type { getClient } from './helpers';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 export interface FreezeStartedBlockPlacesInput {
   client: AnyDrizzleDb;

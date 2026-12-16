@@ -3,14 +3,14 @@ import type { IActiveChurchResolver } from '../../domain/contracts/application/a
 import type { IVolunteerHomeManager } from '../../domain/contracts/application/volunteer-home-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
-import type { FastifyController } from '../contracts/fastify-controller';
-import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
-import { authErrorResponses } from '../dtos/error-response.dto';
 import {
   type VolunteerDashboardSchemas,
   volunteerDashboardSchemas,
 } from '../dtos/volunteer.dto';
 import type { VolunteerControllerDependencies } from './volunteer-controller.types';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { authErrorResponses } from '@/shared/api/dtos/error-response.dto';
 
 export class VolunteerController implements FastifyController {
   readonly prefix = '/volunteer';

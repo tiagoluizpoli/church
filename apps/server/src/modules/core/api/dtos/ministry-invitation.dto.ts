@@ -6,7 +6,7 @@ import type { MinistryInvitation } from '../../domain/entities/ministry-invitati
 import { MINISTRY_INVITATION_STATUS_OPTIONS } from '../../domain/entities/ministry-invitation';
 import { MINISTRY_ACCESS_LEVEL_OPTIONS } from '../../domain/entities/ministry-membership';
 import { redemptionPathFor } from '../../domain/services/invitations/ministry-invitation-redemption-path';
-import { validationErrorResponseSchema } from './validation-error.dto';
+import { validationErrorResponseSchema } from '@/shared/api/dtos/validation-error.dto';
 
 export const mintMinistryInvitationBodySchema = z.object({
   email: z.string().trim().email(),

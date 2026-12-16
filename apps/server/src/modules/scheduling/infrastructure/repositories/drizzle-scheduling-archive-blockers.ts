@@ -10,15 +10,18 @@ import {
 } from '@church/db';
 import { toDate } from '@lunalabs/time';
 import { and, asc, eq, gt, sql } from 'drizzle-orm';
-import type { ArchiveBlocker } from '../../domain/archive-blockers';
+import type { DrizzleSchedulingArchiveBlockersInput } from './drizzle-scheduling-archive-blockers.types';
+import type { ArchiveBlocker } from '@/modules/core/domain/archive-blockers';
 import type {
   ArchiveBlockerAnswer,
   ListRoleArchiveBlockersInput,
   ListSectorArchiveBlockersInput,
-} from '../../domain/contracts/infrastructure/archive-blocker-answer';
-import type { AnyDrizzleDb } from './drizzle-db.types';
-import type { DrizzleSchedulingArchiveBlockersInput } from './drizzle-scheduling-archive-blockers.types';
-import { getClient, withChurchIsolation } from './helpers';
+} from '@/modules/core/domain/contracts/infrastructure/archive-blocker-answer';
+import {
+  getClient,
+  withChurchIsolation,
+} from '@/modules/core/infrastructure/repositories/helpers';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 /** Scheduling's answer: upcoming ShiftRequirements, then UsualSetup headcounts. */
 export class DrizzleSchedulingArchiveBlockers implements ArchiveBlockerAnswer {

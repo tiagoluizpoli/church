@@ -8,13 +8,13 @@ import type {
 } from '../../domain/entities/cycle';
 import type { EventWithEventTimeBlocks } from '../../domain/entities/event';
 import { isEventTimeBlockHidden } from '../../domain/event-time-block-cancellation';
-import { errorResponseSchema } from './error-response.dto';
 import { eventMapper, eventResponseSchema } from './event.dto';
 import {
   eventTimeBlockMapper,
   eventTimeBlockResponseSchema,
 } from './event-time-block.dto';
 import { cycleIdSchema } from './id.dto';
+import { errorResponseSchema } from '@/shared/api/dtos/error-response.dto';
 
 /** Matches the `cycle.name` column length. */
 const CYCLE_NAME_MAX_LENGTH = 255;

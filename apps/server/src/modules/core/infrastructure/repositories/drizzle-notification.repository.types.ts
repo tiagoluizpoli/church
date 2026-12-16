@@ -1,6 +1,6 @@
 import type { SQL } from 'drizzle-orm';
 import type { InboxKinds } from '../../domain/notification-kinds';
-import type { AnyDrizzleDb } from './drizzle-db.types';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 export interface DrizzleNotificationRepositoryInput {
   db: AnyDrizzleDb;

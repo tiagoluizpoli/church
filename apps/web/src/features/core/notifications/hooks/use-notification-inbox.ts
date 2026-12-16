@@ -21,13 +21,13 @@ import type {
   MergeKeptInput,
   NotificationInboxItem,
   UseNotificationInboxInput,
-} from '@/features/notifications/hooks/use-notification-inbox.types';
-import type { CachedNotificationInbox } from '@/features/notifications/lib/notification-cache.types';
+} from '@/features/core/notifications/hooks/use-notification-inbox.types';
+import type { CachedNotificationInbox } from '@/features/core/notifications/lib/notification-cache.types';
 import {
   isNotificationFiltered,
   notificationFilterParams,
-} from '@/features/notifications/lib/notification-filters';
-import { newestFirst } from '@/features/notifications/lib/notification-order';
+} from '@/features/core/notifications/lib/notification-filters';
+import { newestFirst } from '@/features/core/notifications/lib/notification-order';
 import type {
   GetNotifications200,
   GetNotifications200ItemsItem,

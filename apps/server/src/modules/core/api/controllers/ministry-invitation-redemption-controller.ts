@@ -2,8 +2,6 @@ import type { AppConfig } from '@church/app-config';
 import type { IRedemptionManager } from '../../domain/contracts/application/redemption-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { requireRedeemer } from '../auth/require-redeemer';
-import type { FastifyController } from '../contracts/fastify-controller';
-import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
 import {
   acceptExistingMemberBodySchema,
   authenticatedInvitationStatusResponseSchema,
@@ -14,9 +12,11 @@ import {
   redemptionMapper,
   unauthorizedResponseSchema,
 } from '../dtos/redemption.dto';
-import { serviceUnavailableResponseSchema } from '../dtos/service-unavailable.dto';
-import { assertNotRateLimited } from '../utils/rate-limit';
 import type { MinistryInvitationRedemptionControllerDependencies } from './ministry-invitation-redemption-controller.types';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { serviceUnavailableResponseSchema } from '@/shared/api/dtos/service-unavailable.dto';
+import { assertNotRateLimited } from '@/shared/api/utils/rate-limit';
 
 /**
  * Ministry Invitation redemption by its authenticated recipient: status,

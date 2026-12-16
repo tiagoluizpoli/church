@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PublicEventsSection } from '@/features/public-church/components/public-events-section';
+import { PublicEventsSection } from '@/features/core/public-church/components/public-events-section';
 import { renderWithProviders } from '@/tests/setup/render';
 
 const listPublicChurchEvents = vi.fn();

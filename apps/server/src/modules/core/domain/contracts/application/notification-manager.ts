@@ -9,8 +9,8 @@ import type {
 } from '../../entities/notification';
 import type { InboxKinds, NotificationPayload } from '../../notification-kinds';
 import type { IInboxPageRewording } from './notification-kind-registry';
-import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
-import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
 
 /** Narrows the list; each filter left out keeps every row. */
 export interface NotificationListFilters {

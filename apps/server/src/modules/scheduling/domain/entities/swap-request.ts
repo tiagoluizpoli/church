@@ -1,22 +1,22 @@
 import { Entity } from '@lunalabs/building-blocks';
 import { compareInstants, type Instant, now } from '@lunalabs/time';
 import type { AssignmentId } from '../branded-ids/assignment-id';
-import type { ChurchId } from '../branded-ids/church-id';
 import type { MinistryParticipationId } from '../branded-ids/ministry-participation-id';
-import type { RoleId } from '../branded-ids/role-id';
 import type { ShiftId } from '../branded-ids/shift-id';
 import type { ShiftRequirementId } from '../branded-ids/shift-requirement-id';
 import type { SwapRequestId } from '../branded-ids/swap-request-id';
-import type { UserId } from '../branded-ids/user-id';
-import type { VolunteerId } from '../branded-ids/volunteer-id';
 import {
   SwapRequestNoteTooLongError,
   SwapRequestNotOpenError,
   SwapRequestReasonTooShortError,
 } from '../errors/swap-request';
 import type { ScheduleAssignmentSnapshot } from '../schedule-last-told';
-import type { UndoWindow } from '@/domain/contracts/application/undo-window';
-import type { SwapRequestSpot } from '@/domain/contracts/infrastructure/swap-request.repository';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { UndoWindow } from '@/modules/core/domain/contracts/application/undo-window';
+import type { SwapRequestSpot } from '@/modules/scheduling/domain/contracts/infrastructure/swap-request.repository';
 
 export const SWAP_REQUEST_STATUS_OPTIONS = [
   'open',

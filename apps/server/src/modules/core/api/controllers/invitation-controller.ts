@@ -9,8 +9,6 @@ import {
   createChurchAdminHook,
   resolveLeadershipScope,
 } from '../auth/authority-access';
-import type { FastifyController } from '../contracts/fastify-controller';
-import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
 import {
   adminInvitationMapper,
   adminInvitationResponseSchema,
@@ -22,20 +20,22 @@ import {
   churchInvitationResendResponseSchema,
 } from '../dtos/church-invitation-resend.dto';
 import {
-  authErrorResponses,
-  errorResponseSchema,
-} from '../dtos/error-response.dto';
-import {
   invitationDetailResponseSchema,
   invitationListMapper,
   invitationListQuerystringSchema,
   invitationListResponseSchema,
   invitationReadParamsSchema,
 } from '../dtos/invitation-list.dto';
-import { withPageLimit } from '../dtos/page-limit.dto';
-import { RefusalError } from '../utils/refusal-error';
 import { requestCaller } from '../utils/request-caller';
 import type { InvitationControllerDependencies } from './invitation-controller.types';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import {
+  authErrorResponses,
+  errorResponseSchema,
+} from '@/shared/api/dtos/error-response.dto';
+import { withPageLimit } from '@/shared/api/dtos/page-limit.dto';
+import { RefusalError } from '@/shared/api/utils/refusal-error';
 
 /** The Invitations management page: the Active Church's offers within the caller's authority. */
 export class InvitationController implements FastifyController {

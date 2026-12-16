@@ -1,19 +1,19 @@
 import { fromDate } from '@lunalabs/time';
 import type { AssignmentId } from '../../domain/branded-ids/assignment-id';
-import type { ChurchId } from '../../domain/branded-ids/church-id';
-import type { RoleId } from '../../domain/branded-ids/role-id';
-import type { SectorId } from '../../domain/branded-ids/sector-id';
 import type { ShiftId } from '../../domain/branded-ids/shift-id';
 import type { SwapRequestId } from '../../domain/branded-ids/swap-request-id';
-import type { UndoKey } from '../../domain/branded-ids/undo-key';
-import type { UserId } from '../../domain/branded-ids/user-id';
-import type { VolunteerId } from '../../domain/branded-ids/volunteer-id';
 import {
   SwapRequest,
   type SwapRequestCoverRestore,
   type SwapRequestStatus,
 } from '../../domain/entities/swap-request';
 import type { MapSwapRequestInput } from './swap-request.mapper.types';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import type { SectorId } from '@/modules/core/domain/branded-ids/sector-id';
+import type { UndoKey } from '@/modules/core/domain/branded-ids/undo-key';
+import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
 
 export function mapSwapRequest({ row }: MapSwapRequestInput): SwapRequest {
   return new SwapRequest({

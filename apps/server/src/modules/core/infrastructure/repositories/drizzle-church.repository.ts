@@ -94,10 +94,10 @@ import type {
   ReplaceLegalProfileInput,
   ReplaceSocialLinksInput,
 } from './drizzle-church.repository.types';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import { getClient, isValidUuid } from './helpers';
 import { resolvedPlace } from './time-block-place';
 import { isChurchSlugConflict, isUniqueViolation } from './unique-violation';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 // Church identity lives on the `organization` row and the rest on the `church`
 // extension row keyed by the same id, so every read joins the two.

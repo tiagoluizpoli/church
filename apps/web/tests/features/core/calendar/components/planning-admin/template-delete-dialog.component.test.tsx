@@ -3,12 +3,12 @@ import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { TemplateDeleteDialog } from '@/features/scheduling/components/planning-admin/template-delete-dialog';
+import { TemplateDeleteDialog } from '@/features/core/calendar/components/planning-admin/template-delete-dialog';
 import {
   TEMPLATE_LIST_QUERY_KEY,
   templateDetailQueryKey,
   templateUsageQueryKey,
-} from '@/features/scheduling/components/planning-admin/template-query-keys';
+} from '@/features/core/calendar/components/planning-admin/template-query-keys';
 import { USUAL_SETUP_QUERY_KEY } from '@/features/scheduling/components/usual-setup/usual-setup-queries';
 import {
   eventGroupsQueryKey,

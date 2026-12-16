@@ -1,12 +1,12 @@
 import type { AppConfig } from '@church/app-config';
-import type { ISchedulingNotificationFacts } from '../../domain/contracts/application/scheduling-notification-facts';
-import type { ChurchRepository } from '../../domain/contracts/infrastructure/church.repository';
-import type { EmailPreparer } from '../../domain/contracts/infrastructure/email-sender';
-import type { MinistryRepository } from '../../domain/contracts/infrastructure/ministry.repository';
-import type { MinistryInvitationRepository } from '../../domain/contracts/infrastructure/ministry-invitation.repository';
-import type { MinistryMembershipRepository } from '../../domain/contracts/infrastructure/ministry-membership.repository';
-import type { RoleRepository } from '../../domain/contracts/infrastructure/role.repository';
-import type { VolunteerTransferRepository } from '../../domain/contracts/infrastructure/volunteer-transfer.repository';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { EmailPreparer } from '@/modules/core/domain/contracts/infrastructure/email-sender';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { MinistryInvitationRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-invitation.repository';
+import type { MinistryMembershipRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-membership.repository';
+import type { RoleRepository } from '@/modules/core/domain/contracts/infrastructure/role.repository';
+import type { VolunteerTransferRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer-transfer.repository';
+import type { ISchedulingNotificationFacts } from '@/modules/scheduling/domain/contracts/application/scheduling-notification-facts';
 
 export interface BuildNotificationKindsInput {
   config: AppConfig;

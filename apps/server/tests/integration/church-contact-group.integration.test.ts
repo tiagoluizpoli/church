@@ -1,6 +1,6 @@
 import { churchContactGroup } from '@church/db';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { isUniqueViolation } from '@/infrastructure/repositories/unique-violation';
+import { isUniqueViolation } from '@/modules/core/infrastructure/repositories/unique-violation';
 import { buildChurch } from '@/seeds/builders/church';
 import {
   testDb as db,

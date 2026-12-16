@@ -13,11 +13,11 @@ import type { ResendThrottleState } from '../../services/invitations/resend-thro
 import type { IAuthorityManager } from './authority-manager';
 import type { ChurchIdentitySnapshotter } from './church-identity-snapshotter';
 import type { IChurchNotifications } from './church-notifications';
-import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
-import type { MinistryInvitationRepository } from '@/domain/contracts/infrastructure/ministry-invitation.repository';
-import type { RoleRepository } from '@/domain/contracts/infrastructure/role.repository';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
-import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { MinistryInvitationRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-invitation.repository';
+import type { RoleRepository } from '@/modules/core/domain/contracts/infrastructure/role.repository';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 /**
  * The minting API's own delivery-status vocabulary (spec #56 §6.4) — kept

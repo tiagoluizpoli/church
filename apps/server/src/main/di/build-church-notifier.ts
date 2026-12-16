@@ -3,12 +3,12 @@ import {
   InboxNotificationSink,
   Notifier,
 } from '@lunalabs/notifications';
-import { registerChurchSinks } from '../../application/church-notifier';
+import { notificationMinistryIds } from './notification-kinds';
+import { registerChurchSinks } from '@/modules/core/application/church-notifier';
 import type {
   BuildChurchNotifierInput,
   ChurchNotifier,
-} from '../../domain/contracts/application/church-notifier';
-import { notificationMinistryIds } from './notification-kinds';
+} from '@/modules/core/domain/contracts/application/church-notifier';
 
 /** The Church's Notifier over its email and inbox sinks. */
 export function buildChurchNotifier({

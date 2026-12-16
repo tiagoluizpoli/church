@@ -1,13 +1,13 @@
 import { DeliveryModeEmailTransport } from '@lunalabs/email';
 import { describe, expect, it, vi } from 'vitest';
-import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
+import { emailTemplates } from '@/main/di/email-templates';
+import { CaptureEmailSender } from '@/modules/core/infrastructure/services/capture-email-sender';
 import {
   createPasswordResetMailer,
   resetLifetime,
-} from '@/infrastructure/services/password-reset-mailer';
-import { PreparingEmailSender } from '@/infrastructure/services/preparing-email-sender';
-import { TemplateEmailPreparer } from '@/infrastructure/services/template-email-preparer';
-import { emailTemplates } from '@/main/di/email-templates';
+} from '@/modules/core/infrastructure/services/password-reset-mailer';
+import { PreparingEmailSender } from '@/modules/core/infrastructure/services/preparing-email-sender';
+import { TemplateEmailPreparer } from '@/modules/core/infrastructure/services/template-email-preparer';
 
 describe('resetLifetime', () => {
   it.each([

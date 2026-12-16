@@ -1,13 +1,13 @@
 import { parseInstant, parseTimeOfDay } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import type { RoleId } from '@/domain/branded-ids/role-id';
-import type { SectorId } from '@/domain/branded-ids/sector-id';
+import type { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import type { SectorId } from '@/modules/core/domain/branded-ids/sector-id';
 import {
   planUsualSetupShifts,
   splitFitsBlock,
   usualSetupNeedsReview,
   wallClockUtcBounds,
-} from '@/domain/services/scheduling/usual-setup-planner';
+} from '@/modules/scheduling/domain/services/scheduling/usual-setup-planner';
 
 const sectorA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' as SectorId;
 const sectorB = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' as SectorId;

@@ -13,13 +13,7 @@ import {
   createChurchAdminHook,
   resolveLeadershipScope,
 } from '../auth/authority-access';
-import type { FastifyController } from '../contracts/fastify-controller';
-import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
 import { archiveBlockedResponseSchema } from '../dtos/archive-blocker.dto';
-import {
-  authErrorResponses,
-  errorResponseSchema,
-} from '../dtos/error-response.dto';
 import { ministryParamsSchema } from '../dtos/id.dto';
 import {
   ministryInvitationParamsSchema,
@@ -37,9 +31,15 @@ import {
   mintMinistryInvitationConflictSchema,
   mintMinistryInvitationUnprocessableSchema,
 } from '../dtos/ministry-invitation.dto';
-import { withDefaultPageLimit } from '../dtos/page-limit.dto';
 import { requestCaller } from '../utils/request-caller';
 import type { MinistryControllerDependencies } from './ministry-controller.types';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import {
+  authErrorResponses,
+  errorResponseSchema,
+} from '@/shared/api/dtos/error-response.dto';
+import { withDefaultPageLimit } from '@/shared/api/dtos/page-limit.dto';
 
 export class MinistryController implements FastifyController {
   readonly prefix = '/ministries';

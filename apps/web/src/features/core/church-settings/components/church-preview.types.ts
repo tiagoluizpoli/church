@@ -2,7 +2,7 @@ import type {
   ChurchSettingsForm,
   ContactForm,
   SocialLinkDraft,
-} from '@/features/church-settings/church-settings-form.types';
+} from '@/features/core/church-settings/church-settings-form.types';
 
 export interface ChurchPreviewProps {
   form: ChurchSettingsForm;

@@ -4,9 +4,9 @@ import type {
   ScheduleExportPartStep,
   ScheduleExportRange,
   ScheduleExportSplit,
-} from '@/domain/contracts/application/schedule-export-reader';
-import type { EventGroupSetup } from '@/domain/contracts/infrastructure/event-group.repository';
-import type { ScheduleExportRow } from '@/domain/contracts/infrastructure/schedule-export.repository';
+} from '@/modules/scheduling/domain/contracts/application/schedule-export-reader';
+import type { EventGroupSetup } from '@/modules/scheduling/domain/contracts/infrastructure/event-group.repository';
+import type { ScheduleExportRow } from '@/modules/scheduling/domain/contracts/infrastructure/schedule-export.repository';
 
 export interface BuildScheduleExportEventsInput {
   rows: ScheduleExportRow[];

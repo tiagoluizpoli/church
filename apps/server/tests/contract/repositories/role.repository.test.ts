@@ -1,12 +1,12 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
-import type { ChurchId } from '@/domain/branded-ids/church-id';
-import type { MinistryId } from '@/domain/branded-ids/ministry-id';
-import type { RoleId } from '@/domain/branded-ids/role-id';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { RoleId } from '@/modules/core/domain/branded-ids/role-id';
 import type {
   GetRoleByIdInput,
   ListRolesByMinistryInput,
-} from '@/domain/contracts/infrastructure/role.repository';
-import { Role } from '@/domain/entities/role';
+} from '@/modules/core/domain/contracts/infrastructure/role.repository';
+import { Role } from '@/modules/core/domain/entities/role';
 import {
   type RoleReadRepository,
   runRoleRepositoryContractTests,

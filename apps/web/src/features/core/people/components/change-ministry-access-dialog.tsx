@@ -12,8 +12,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
-import type { SelfAwareMembershipDialogProps } from '@/features/people/components/membership-dialog.types';
-import { UpcomingAssignmentsAlert } from '@/features/people/components/upcoming-assignments-alert';
+import type { SelfAwareMembershipDialogProps } from '@/features/core/people/components/membership-dialog.types';
+import { UpcomingAssignmentsAlert } from '@/features/core/people/components/upcoming-assignments-alert';
 import { MinistryPlaceFields } from '@/shared/ministry-membership/ministry-place-fields';
 import {
   readMembershipRefusal,

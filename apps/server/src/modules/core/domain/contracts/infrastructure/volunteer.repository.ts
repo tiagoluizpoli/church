@@ -5,7 +5,7 @@ import type { UserId } from '../../branded-ids/user-id';
 import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import type { MinistryAccessLevel } from '../../entities/ministry-membership';
 import type { Volunteer, VolunteerStatus } from '../../entities/volunteer';
-import type { TransactionContext } from './transaction-context';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 export interface VolunteerLeadership {
   ministryId: MinistryId;

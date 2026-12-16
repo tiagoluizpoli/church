@@ -5,8 +5,8 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import type { TemplateRecurrence } from '@/features/scheduling/components/planning-admin/planning-admin.types';
-import { RecurrenceEditor } from '@/features/scheduling/components/planning-admin/recurrence-editor';
+import type { TemplateRecurrence } from '@/features/core/calendar/components/planning-admin/planning-admin.types';
+import { RecurrenceEditor } from '@/features/core/calendar/components/planning-admin/recurrence-editor';
 import { renderWithProviders } from '@/tests/setup/render';
 
 function Harness({

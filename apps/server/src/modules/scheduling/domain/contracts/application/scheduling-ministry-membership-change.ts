@@ -1,11 +1,11 @@
 import type { SchedulingNotificationRequestSchemas } from '../../scheduling-notification-kinds';
 import type { IAvailabilityOpener } from './availability-opener';
-import type { IChurchNotifications } from './church-notifications';
+import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
 import type {
   ApplyMembershipChangeInput,
   MembershipChange,
-} from './ministry-membership-change';
-import type { MembershipSchedulingRepository } from '@/domain/contracts/infrastructure/membership-scheduling.repository';
+} from '@/modules/core/domain/contracts/application/ministry-membership-change';
+import type { MembershipSchedulingRepository } from '@/modules/scheduling/domain/contracts/infrastructure/membership-scheduling.repository';
 
 export interface SchedulingMinistryMembershipChangeDependencies {
   availabilityOpener: IAvailabilityOpener;

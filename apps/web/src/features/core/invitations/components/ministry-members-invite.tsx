@@ -1,4 +1,4 @@
-import { InviteDialog } from '@/features/invitations/components/invite-dialog';
+import { InviteDialog } from '@/features/core/invitations/components/invite-dialog';
 
 interface MinistryMembersInviteProps {
   ministryId: string;

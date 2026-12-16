@@ -2,9 +2,9 @@ import type { ChurchId } from '../../branded-ids/church-id';
 import type { UserId } from '../../branded-ids/user-id';
 import type { EnqueueData, RequestSchemas } from '../../notification-kinds';
 import type { UndoWindow } from './undo-window';
-import type { ChurchIdentitySnapshotter } from '@/domain/contracts/application/church-identity-snapshotter';
-import type { OutboxRepository } from '@/domain/contracts/infrastructure/outbox.repository';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
+import type { ChurchIdentitySnapshotter } from '@/modules/core/domain/contracts/application/church-identity-snapshotter';
+import type { OutboxRepository } from '@/modules/core/domain/contracts/infrastructure/outbox.repository';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 /** A Notification's addressee: a User within one Church. Later fields stay optional. */
 export interface ChurchRecipient {

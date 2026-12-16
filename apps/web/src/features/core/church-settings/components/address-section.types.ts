@@ -1,12 +1,12 @@
-import type { CepAddress } from '@/features/church-settings/cep-client';
+import type { CepAddress } from '@/features/core/church-settings/cep-client';
 import type {
   AddressDraft,
   AddressReplacement,
-} from '@/features/church-settings/church-settings-form.types';
+} from '@/features/core/church-settings/church-settings-form.types';
 import type {
   LatLng,
   PickedPlace,
-} from '@/features/church-settings/google-maps';
+} from '@/features/core/church-settings/google-maps';
 import type { GetChurchAddressUsage200 } from '@/infrastructure/api/churchAPI.schemas';
 
 export type FieldErrors = Record<string, string>;

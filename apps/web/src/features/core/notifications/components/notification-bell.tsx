@@ -11,19 +11,19 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
-import { AllReadLine } from '@/features/notifications/components/all-read-line';
+import { AllReadLine } from '@/features/core/notifications/components/all-read-line';
 import type {
   BellListProps,
   UnreadBadgeProps,
-} from '@/features/notifications/components/notification-bell.types';
-import { NotificationRow } from '@/features/notifications/components/notification-row';
+} from '@/features/core/notifications/components/notification-bell.types';
+import { NotificationRow } from '@/features/core/notifications/components/notification-row';
 import {
   useShownNotifications,
   useUnreadNotifications,
-} from '@/features/notifications/hooks/use-unread-notifications';
-import type { ShownNotification } from '@/features/notifications/hooks/use-unread-notifications.types';
-import { openNotification } from '@/features/notifications/lib/notification-navigation';
-import { notificationUnreadLabel } from '@/features/notifications/lib/notification-unread-label';
+} from '@/features/core/notifications/hooks/use-unread-notifications';
+import type { ShownNotification } from '@/features/core/notifications/hooks/use-unread-notifications.types';
+import { openNotification } from '@/features/core/notifications/lib/notification-navigation';
+import { notificationUnreadLabel } from '@/features/core/notifications/lib/notification-unread-label';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useNotificationCatalog } from '@/shared/components/notification-catalog';

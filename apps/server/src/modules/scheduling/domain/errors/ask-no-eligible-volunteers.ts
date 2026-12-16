@@ -1,4 +1,4 @@
-import { ValidationRuleError } from './validation-rule-error';
+import { ValidationRuleError } from '@/shared/domain/errors/validation-rule-error';
 
 /** No active Ministry Membership holds a Role the Schedule's Shifts need. */
 export class AskNoEligibleVolunteersError extends ValidationRuleError {

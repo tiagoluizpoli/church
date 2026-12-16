@@ -1,7 +1,10 @@
-import type { ChurchId } from '../../branded-ids/church-id';
-import type { MinistryId } from '../../branded-ids/ministry-id';
-import type { DefaultDirection, Ministry } from '../../entities/ministry';
-import type { TransactionContext } from './transaction-context';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type {
+  DefaultDirection,
+  Ministry,
+} from '@/modules/core/domain/entities/ministry';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 /** The Scheduling settings a save changes; a value left out keeps its saved one. */
 export interface MinistrySchedulingSettingsChanges {

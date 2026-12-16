@@ -1,4 +1,4 @@
-import type { ChurchPriority } from '@/features/home/lib/priority.types';
+import type { ChurchPriority } from '@/features/core/home/lib/priority.types';
 import type { PrioritySource } from '@/shared/components/home-priority.types';
 import type { HomeSectionProps } from '@/shared/components/home-section-props.types';
 import type { HomeRole } from '@/shared/components/home-widget-registry.types';

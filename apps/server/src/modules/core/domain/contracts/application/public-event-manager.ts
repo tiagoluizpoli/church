@@ -4,8 +4,8 @@ import type {
   PublicEventCursor,
   PublicEventPage,
 } from '../../entities/public-event';
-import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
-import type { PublicEventRepository } from '@/domain/contracts/infrastructure/public-event.repository';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { PublicEventRepository } from '@/modules/core/domain/contracts/infrastructure/public-event.repository';
 
 export interface ListPublicEventsInput {
   churchId: ChurchId;

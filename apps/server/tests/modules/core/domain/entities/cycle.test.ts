@@ -1,8 +1,8 @@
 import { parseCalendarDay, parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import { Cycle } from '@/domain/entities/cycle';
-import { IllegalStateTransitionError } from '@/domain/errors/illegal-state-transition';
-import { InvalidDateRangeError } from '@/domain/errors/invalid-date-range';
+import { Cycle } from '@/modules/core/domain/entities/cycle';
+import { IllegalStateTransitionError } from '@/modules/core/domain/errors/illegal-state-transition';
+import { InvalidDateRangeError } from '@/modules/core/domain/errors/invalid-date-range';
 
 function createCycle() {
   return new Cycle({

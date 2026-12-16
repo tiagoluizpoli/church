@@ -9,7 +9,7 @@ import {
   it,
   vi,
 } from 'vitest';
-import { MyScheduleOfflineBanner } from '@/features/volunteers/components/my-schedule-offline-banner';
+import { MyScheduleOfflineBanner } from '@/features/scheduling/volunteers/components/my-schedule-offline-banner';
 import { renderWithProviders } from '@/tests/setup/render';
 
 /**

@@ -1,12 +1,12 @@
 import { parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
 import {
   assignMapper,
   createParticipationAssignmentResponseSchema,
-} from '@/api/dtos/assign.dto';
-import { MinistryParticipationId } from '@/domain/branded-ids/ministry-participation-id';
-import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
-import { Assignment } from '@/domain/entities/assignment';
+} from '@/modules/scheduling/api/dtos/assign.dto';
+import { MinistryParticipationId } from '@/modules/scheduling/domain/branded-ids/ministry-participation-id';
+import { Assignment } from '@/modules/scheduling/domain/entities/assignment';
 
 describe('assignMapper', () => {
   describe('eligibleVolunteerToResponse', () => {

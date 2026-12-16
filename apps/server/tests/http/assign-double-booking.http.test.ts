@@ -22,12 +22,11 @@ import {
   it,
   vi,
 } from 'vitest';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
-import { VolunteerSchedulingController } from '@/api/controllers/volunteer-schedule-controller';
-import type { CycleBuilderResponse } from '@/api/dtos/cycle-builder.dto';
-import { proposalReviewTokenFor } from '@/domain/services/scheduling/assignment-proposal';
-import type { ReviewedAddition } from '@/domain/services/scheduling/assignment-proposal.types';
 import { createFastify } from '@/main/fastify/setup';
+import { VolunteerSchedulingController } from '@/modules/scheduling/api/controllers/volunteer-schedule-controller';
+import type { CycleBuilderResponse } from '@/modules/scheduling/api/dtos/cycle-builder.dto';
+import { proposalReviewTokenFor } from '@/modules/scheduling/domain/services/scheduling/assignment-proposal';
+import type { ReviewedAddition } from '@/modules/scheduling/domain/services/scheduling/assignment-proposal.types';
 import { buildMinistry, buildSector } from '@/seeds/builders/ministry';
 import { buildAssignment } from '@/seeds/builders/scheduling';
 import {
@@ -35,6 +34,7 @@ import {
   buildUnavailableShift,
 } from '@/seeds/builders/unavailable-shift';
 import { buildMinistryMembership } from '@/seeds/builders/volunteer';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import {
   createSchedulingManagers,
   seedRequirement,

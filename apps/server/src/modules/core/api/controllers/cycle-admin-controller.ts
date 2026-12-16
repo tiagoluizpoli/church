@@ -6,8 +6,6 @@ import type { ISetupProgressManager } from '../../domain/contracts/application/s
 import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import { createChurchAdminHook } from '../auth/authority-access';
-import type { FastifyController } from '../contracts/fastify-controller';
-import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
 import {
   createCycleBodySchema,
   createCycleConflictResponseSchema,
@@ -24,15 +22,17 @@ import {
   updateCycleConflictResponseSchema,
 } from '../dtos/cycle.dto';
 import {
-  authErrorResponses,
-  errorResponseSchema,
-} from '../dtos/error-response.dto';
-import {
   setupProgressMapper,
   setupProgressResponseSchema,
 } from '../dtos/setup-progress.dto';
-import { dateFromCalendarDayString } from '../utils/request-time';
 import type { CycleAdminControllerDependencies } from './cycle-admin-controller.types';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import {
+  authErrorResponses,
+  errorResponseSchema,
+} from '@/shared/api/dtos/error-response.dto';
+import { dateFromCalendarDayString } from '@/shared/api/utils/request-time';
 
 /** Church-admin routes for Cycles and the Active Church setup progress. */
 export class CycleAdminController implements FastifyController {

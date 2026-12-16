@@ -30,8 +30,8 @@ import {
   type ArchiveBlocker,
   ArchiveBlockerList,
   archiveBlockersOf,
-} from '@/features/ministries/components/archive-blockers';
-import { MinistryNameForm } from '@/features/ministries/components/ministry-name-form';
+} from '@/features/core/ministries/components/archive-blockers';
+import { MinistryNameForm } from '@/features/core/ministries/components/ministry-name-form';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import {
   invalidateRoleReads,

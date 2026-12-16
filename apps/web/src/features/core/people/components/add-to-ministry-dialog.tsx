@@ -6,7 +6,7 @@ import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
-import type { AddToMinistryDialogProps } from '@/features/people/components/add-to-ministry-dialog.types';
+import type { AddToMinistryDialogProps } from '@/features/core/people/components/add-to-ministry-dialog.types';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { refusalMessage } from '@/shared/ministry-membership/add-member-refusal';

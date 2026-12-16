@@ -13,8 +13,8 @@ import {
   assignmentMapper,
   assignmentResponseSchema,
 } from './assignment.dto';
-import { idSchema, ministryIdSchema } from './id.dto';
 import { availabilityCheckIdSchema } from './scheduling-id.dto';
+import { idSchema, ministryIdSchema } from '@/modules/core/api/dtos/id.dto';
 
 export type { AssignmentResponse };
 export { assignmentResponseSchema };

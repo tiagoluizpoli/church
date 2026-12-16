@@ -1,10 +1,10 @@
 import { parseCalendarDay, parseInstant } from '@lunalabs/time';
-import type { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
-import { Cycle } from '@/domain/entities/cycle';
-import { Event } from '@/domain/entities/event';
-import { EventTimeBlock } from '@/domain/entities/event-time-block';
-import { proposeEdit } from '@/domain/services/planning/event-edit';
-import type { EditProposal } from '@/domain/services/planning/event-edit.types';
+import type { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import { Cycle } from '@/modules/core/domain/entities/cycle';
+import { Event } from '@/modules/core/domain/entities/event';
+import { EventTimeBlock } from '@/modules/core/domain/entities/event-time-block';
+import { proposeEdit } from '@/modules/core/domain/services/planning/event-edit';
+import type { EditProposal } from '@/modules/core/domain/services/planning/event-edit.types';
 
 /** The Sunday the edit tests propose against: Welcome 12–13 and Service 13–15. */
 const CHURCH_ID = '11111111-1111-4111-8111-111111111111';

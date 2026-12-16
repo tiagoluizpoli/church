@@ -1,7 +1,7 @@
 import type { ChurchInvitationId } from '../../branded-ids/church-invitation-id';
 import type { VerificationCodeState } from '../../entities/invitation-verification-code';
 import type { StoredRedemption } from '../../stored-redemption';
-import type { TransactionContext } from './transaction-context';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 export interface ClaimVerificationCodeDeliveryInput {
   churchInvitationId: ChurchInvitationId;
   codeHash: string;

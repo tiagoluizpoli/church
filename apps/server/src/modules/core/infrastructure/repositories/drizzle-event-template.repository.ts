@@ -24,7 +24,6 @@ import type {
 import { DuplicateTemplateBlockLabelError } from '../../domain/errors/duplicate-template-block-label';
 import { DuplicateTemplateNameError } from '../../domain/errors/duplicate-template-name';
 import { mapEventTemplate } from '../mappers/event-template.mapper';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import type {
   DrizzleEventTemplateRepositoryInput,
   MapTemplateGraphsInput,
@@ -36,6 +35,7 @@ import {
   withChurchIsolation,
 } from './helpers';
 import { isUniqueViolation } from './unique-violation';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 const NAME_UNIQUE_CONSTRAINT = 'event_template_church_name_idx';
 const BLOCK_LABEL_UNIQUE_CONSTRAINT = 'template_time_block_template_label_idx';

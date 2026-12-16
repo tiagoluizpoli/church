@@ -1,15 +1,13 @@
 import { appConfig } from '@church/app-config';
 import { parseInstant } from '@lunalabs/time';
-import { DbAvailabilityCheckManager } from '@/application/db-availability-check-manager';
-import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
-import type { SchedulingNotificationRequestSchemas } from '@/domain/scheduling-notification-kinds';
-import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
-import type { AnyDrizzleDb } from '@/infrastructure/repositories/drizzle-db.types';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
+import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DbAvailabilityCheckManager } from '@/modules/scheduling/application/db-availability-check-manager';
+import type { SchedulingNotificationRequestSchemas } from '@/modules/scheduling/domain/scheduling-notification-kinds';
+import { DrizzleAvailabilityCheckRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-availability-check.repository';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
 import { buildSector } from '@/seeds/builders/ministry';
 import {
   buildCycle,
@@ -24,6 +22,8 @@ import {
   buildVolunteer,
 } from '@/seeds/builders/volunteer';
 import type { SeedWriter } from '@/seeds/recipe';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
 
 export interface BuildAvailabilityCheckManagerInput {

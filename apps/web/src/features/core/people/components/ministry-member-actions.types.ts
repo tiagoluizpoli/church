@@ -1,4 +1,4 @@
-import type { MinistryCardAction } from '@/features/people/components/ministry-card.types';
+import type { MinistryCardAction } from '@/features/core/people/components/ministry-card.types';
 import type {
   GetPerson200MinistriesItem,
   ListMinistryMembers200ItemsItem,

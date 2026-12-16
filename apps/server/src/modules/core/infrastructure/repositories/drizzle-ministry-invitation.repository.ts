@@ -84,7 +84,6 @@ import { PendingChurchInvitationExistsError } from '../../domain/errors/pending-
 import { PendingMinistryInvitationExistsError } from '../../domain/errors/pending-ministry-invitation-exists';
 import { resolveInvitationEmail } from '../../domain/services/invitations/resolve-invitation-email';
 import { mapMinistryInvitation } from '../mappers/ministry-invitation.mapper';
-import type { AnyDrizzleDb } from './drizzle-db.types';
 import type {
   ChurchAccessLevelOfInput,
   DrizzleMinistryInvitationRepositoryInput,
@@ -93,6 +92,7 @@ import type {
 import { currentEmailDeliveryMode } from './drizzle-runtime-configuration.repository';
 import { getClient, isValidUuid, withChurchIsolation } from './helpers';
 import { isUniqueViolation } from './unique-violation';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 const inviter = alias(user, 'inviter');
 

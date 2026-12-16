@@ -38,7 +38,7 @@ import {
 import {
   PEOPLE_SEARCH_MAX_LENGTH,
   usePeopleList,
-} from '@/features/people/people-queries';
+} from '@/features/core/people/people-queries';
 import { MinistrySelect } from '@/shared/components/ministry-select';
 import type { MinistrySelectOption } from '@/shared/components/ministry-select.types';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';

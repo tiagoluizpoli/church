@@ -1,11 +1,11 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import type { LightMyRequestResponse } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
-import type { RefusalCode } from '@/api/utils/error-table.types';
-import { RefusalError } from '@/api/utils/refusal-error';
-import { refuse } from '@/api/utils/refuse';
 import { createFastify } from '@/main/fastify/setup';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import type { RefusalCode } from '@/shared/api/utils/error-table.types';
+import { RefusalError } from '@/shared/api/utils/refusal-error';
+import { refuse } from '@/shared/api/utils/refuse';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 

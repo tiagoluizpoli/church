@@ -1,22 +1,22 @@
 import { parseTimeOfDay } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import type { ChurchId } from '@/domain/branded-ids/church-id';
-import type { MinistryId } from '@/domain/branded-ids/ministry-id';
-import type { RoleId } from '@/domain/branded-ids/role-id';
-import type { SectorId } from '@/domain/branded-ids/sector-id';
-import type { TemplateTimeBlockId } from '@/domain/branded-ids/template-time-block-id';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import type { SectorId } from '@/modules/core/domain/branded-ids/sector-id';
+import type { TemplateTimeBlockId } from '@/modules/core/domain/branded-ids/template-time-block-id';
 import {
   assertValidUsualSetupProps,
   toSaveableUsualSetupEntry,
   UsualSetup,
   type UsualSetupEntryInput,
   type UsualSetupProps,
-} from '@/domain/entities/usual-setup';
-import { DuplicateHeadcountError } from '@/domain/errors/duplicate-headcount';
-import { InvalidRequiredCountError } from '@/domain/errors/invalid-required-count';
-import { InvalidShiftIndexError } from '@/domain/errors/invalid-shift-index';
-import { InvalidShiftSplitError } from '@/domain/errors/invalid-shift-split';
-import { UsualSetupEmptyError } from '@/domain/errors/usual-setup-empty';
+} from '@/modules/scheduling/domain/entities/usual-setup';
+import { DuplicateHeadcountError } from '@/modules/scheduling/domain/errors/duplicate-headcount';
+import { InvalidRequiredCountError } from '@/modules/scheduling/domain/errors/invalid-required-count';
+import { InvalidShiftIndexError } from '@/modules/scheduling/domain/errors/invalid-shift-index';
+import { InvalidShiftSplitError } from '@/modules/scheduling/domain/errors/invalid-shift-split';
+import { UsualSetupEmptyError } from '@/modules/scheduling/domain/errors/usual-setup-empty';
 
 const churchId = '11111111-1111-4111-8111-111111111111' as ChurchId;
 const ministryId = '22222222-2222-4222-8222-222222222222' as MinistryId;

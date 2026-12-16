@@ -1,12 +1,10 @@
 import { ChurchSection } from '@/features/home/components/church-section';
 import { PriorityLine } from '@/features/home/components/priority-line';
-import { RecentUpdatesWidget } from '@/features/home/components/recent-updates';
-import {
-  AdminSummary,
-  NotificationSummary,
-} from '@/features/home/components/summary-widgets';
+import { AdminSummary } from '@/features/home/components/summary-widgets';
 import { useChurchPriority } from '@/features/home/hooks/use-church-priority';
 import { useSectionPriority } from '@/features/home/hooks/use-priority';
+import { NotificationSummary } from '@/features/notifications/components/notification-summary';
+import { RecentUpdatesWidget } from '@/features/notifications/components/recent-updates';
 import { schedulingHomeWidgets } from '@/features/scheduling/components/home/home-widgets';
 import { SchedulingFocus } from '@/features/scheduling/components/home/leadership-section';
 import { ServingActionsWidget } from '@/features/scheduling/components/home/my-serving-section';

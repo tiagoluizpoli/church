@@ -119,12 +119,6 @@
       "apps/server/src/domain/errors/upcoming-assignments.ts",
       "apps/server/src/domain/upcoming-membership-assignments.ts"
     ],
-    "apps/server/src/domain/services/church-identity/profile-seeder.ts": [
-      "apps/server/src/domain/services/scheduling/usual-setup-planner.ts"
-    ],
-    "apps/server/src/domain/services/church-identity/profile-seeder.types.ts": [
-      "apps/server/src/domain/entities/usual-setup.ts"
-    ],
     "apps/server/src/infrastructure/services/email-templates.ts": [
       "apps/server/src/infrastructure/services/email-shift-line.ts"
     ],

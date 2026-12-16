@@ -458,7 +458,7 @@
     "apps/server/src/domain/programme-order.ts": "core",
     "apps/server/src/domain/public-event-cursor.ts": "core",
     "apps/server/src/domain/recurrence.ts": "core",
-    "apps/server/src/domain/services/church-identity/**": "core",
+    "apps/server/src/domain/services/church-identity/**": "scheduling",
     "apps/server/src/domain/services/invitations/**": "core",
     "apps/server/src/domain/services/planning/**": "core",
     "apps/server/src/domain/social-link.ts": "core",

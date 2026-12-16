@@ -1,4 +1,4 @@
-import type { MinistryId } from '../branded-ids';
+import type { MinistryId } from '../branded-ids/ministry-id';
 import type { MinistryAccessLevel } from './ministry-membership';
 
 /** Row identity is the pair `(kind, id)`: a Ministry offer and a Church grant never share one. */

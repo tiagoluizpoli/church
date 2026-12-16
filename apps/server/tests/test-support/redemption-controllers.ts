@@ -1,4 +1,5 @@
 import type { FastifyController } from '@/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import { ChurchInvitationRedemptionController } from '@/api/controllers/church-invitation-redemption-controller';
 import type { ChurchInvitationRedemptionControllerDependencies } from '@/api/controllers/church-invitation-redemption-controller.types';
 import { MinistryInvitationRedemptionController } from '@/api/controllers/ministry-invitation-redemption-controller';
@@ -7,7 +8,6 @@ import { RedemptionDebugController } from '@/api/controllers/redemption-debug-co
 import type { RedemptionDebugControllerDependencies } from '@/api/controllers/redemption-debug-controller.types';
 import { VolunteerTransferController } from '@/api/controllers/volunteer-transfer-controller';
 import type { VolunteerTransferControllerDependencies } from '@/api/controllers/volunteer-transfer-controller.types';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
 
 type RedemptionControllersDependencies =
   ChurchInvitationRedemptionControllerDependencies &

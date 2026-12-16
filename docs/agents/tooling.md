@@ -547,8 +547,9 @@ that every Module uses, so using it is not a tangle: the unit of work and
 transaction context (contracts and Drizzle implementations), the tracing
 contract and its OpenTelemetry implementation, the error-reporter and
 error-tunnel contracts, the `AnyDrizzleDb` type, the generic list cursor, the
-HTTP refusal and request helpers of `api/utils`, and the error-response DTOs
-with `ValidationRuleError`. Like a library it imports no Module; it may also
+typed Fastify instance and the base controller of `api/contracts`, the HTTP
+refusal and request helpers of `api/utils`, and the error-response DTOs with
+`ValidationRuleError`. Like a library it imports no Module; it may also
 import the database. A file belongs there only if it imports no Module: one
 that does stays in its Module, even when it looks generic (the Drizzle
 `helpers` read a Core table; the Sentry reporter and tunnel scrub with

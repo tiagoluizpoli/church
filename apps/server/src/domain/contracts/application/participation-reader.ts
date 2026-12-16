@@ -1,10 +1,8 @@
-import type {
-  ChurchId,
-  MinistryId,
-  RoleId,
-  SectorId,
-  VolunteerId,
-} from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { MinistryId } from '../../branded-ids/ministry-id';
+import type { RoleId } from '../../branded-ids/role-id';
+import type { SectorId } from '../../branded-ids/sector-id';
+import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import type { Assignment } from '../../entities/assignment';
 import type { Cycle } from '../../entities/cycle';
 import type { EventWithEventTimeBlocks } from '../../entities/event';

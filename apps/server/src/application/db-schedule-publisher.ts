@@ -20,12 +20,13 @@ import type { PlanningEventRepository } from '../domain/contracts/infrastructure
 import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.repository';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import type { VolunteerRepository } from '../domain/contracts/infrastructure/volunteer.repository';
-import { IllegalStateTransitionError } from '../domain/errors';
+import { IllegalStateTransitionError } from '../domain/errors/illegal-state-transition';
 import {
   NoUnsentChangesError,
   ScheduleAlreadyPublishedError,
   ScheduleHasNoAssignmentsError,
 } from '../domain/errors/schedule-publish';
+import type { SchedulingNotificationRequestSchemas } from '../domain/scheduling-notification-kinds';
 
 function toPublishCycleOutcome(
   candidate: PublishCandidate,
@@ -43,7 +44,7 @@ export class DbSchedulePublisher implements ISchedulePublisher {
   private readonly cycleRepository: CycleRepository;
   private readonly eventRepository: PlanningEventRepository;
   private readonly ministryRepository: MinistryRepository;
-  private readonly notifications: IChurchNotifications;
+  private readonly notifications: IChurchNotifications<SchedulingNotificationRequestSchemas>;
   private readonly participationRepository: MinistryParticipationRepository;
   private readonly shiftRepository: ShiftRepository;
   private readonly unitOfWork: UnitOfWork;

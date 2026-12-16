@@ -24,29 +24,26 @@ import { hashPassword, makeSignature } from 'better-auth/crypto';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import pg from 'pg';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import { DbRedemptionManager } from '@/application/db-redemption-manager';
 import { DbVolunteerTransferManager } from '@/application/db-volunteer-transfer-manager';
 import { InvitationVerificationCodeManager } from '@/application/invitation-verification-code-manager';
-import {
-  ChurchId,
-  CycleId,
-  MinistryId,
-  RoleId,
-  UserId,
-} from '@/domain/branded-ids';
-import {
-  DrizzleInvitationVerificationCodeRepository,
-  DrizzleRedemptionRepository,
-  DrizzleSecurityLogRepository,
-  DrizzleUnitOfWork,
-  DrizzleVolunteerRepository,
-  DrizzleVolunteerTransferRepository,
-} from '@/infrastructure/repositories';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { CycleId } from '@/domain/branded-ids/cycle-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { RoleId } from '@/domain/branded-ids/role-id';
+import { UserId } from '@/domain/branded-ids/user-id';
+import { DrizzleInvitationVerificationCodeRepository } from '@/infrastructure/repositories/drizzle-invitation-verification-code.repository';
+import { DrizzleRedemptionRepository } from '@/infrastructure/repositories/drizzle-redemption.repository';
+import { DrizzleSecurityLogRepository } from '@/infrastructure/repositories/drizzle-security-log.repository';
+import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
+import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
+import { DrizzleVolunteerTransferRepository } from '@/infrastructure/repositories/drizzle-volunteer-transfer.repository';
 import { BetterAuthRedemptionIdentityGateway } from '@/infrastructure/services/better-auth-redemption-identity-gateway';
 import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
+import { emailTemplates } from '@/main/di/email-templates';
 import { auth, createServerAuth } from '@/main/di/server-auth';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildRole } from '@/seeds/builders/ministry';
 import { buildAssignment } from '@/seeds/builders/scheduling';
 import { buildVolunteer } from '@/seeds/builders/volunteer';
@@ -101,6 +98,7 @@ const {
   ministryInvitationRepository,
   churchRepository,
   notifications,
+  schedulingNotifications,
 } = createMinistryInvitationTestHarness({ db: testDb });
 
 let app: FastifyTypedInstance;
@@ -112,7 +110,10 @@ beforeEach(async () => {
   const verificationCodeManager = new InvitationVerificationCodeManager({
     churchIdentity: nullChurchIdentity,
     repository: verificationCodeRepository,
-    emailSender: new CaptureEmailSender({ appName: 'Church' }),
+    emailSender: new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    }),
     generateCode: () => '123456',
     verificationCodeSecret: 'test-secret',
     config: appConfig,
@@ -916,7 +917,7 @@ describe('accepting a Ministry Invitation while its Ministry asks for availabili
   const ASKED_AT = '2026-12-01T12:00:00.000Z';
   const checkManager = buildAvailabilityCheckManager({
     db: testDb,
-    notifications,
+    notifications: schedulingNotifications,
   });
   const churchId = () => ChurchId.from(fixture.churchA.id);
   const ministryId = () => MinistryId.from(fixture.ministryOneA);

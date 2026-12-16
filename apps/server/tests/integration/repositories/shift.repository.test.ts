@@ -3,15 +3,13 @@ import { NotFoundError } from '@lunalabs/building-blocks';
 import { fromDate, parseInstant, toDate } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  ChurchId,
-  EventId,
-  EventTimeBlockId,
-  MinistryParticipationId,
-  RoleId,
-  SectorId,
-  ShiftId,
-} from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { EventId } from '@/domain/branded-ids/event-id';
+import { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
+import { MinistryParticipationId } from '@/domain/branded-ids/ministry-participation-id';
+import { RoleId } from '@/domain/branded-ids/role-id';
+import { SectorId } from '@/domain/branded-ids/sector-id';
+import { ShiftId } from '@/domain/branded-ids/shift-id';
 import { Shift } from '@/domain/entities/shift';
 import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
 import { DrizzleShiftRepository } from '@/infrastructure/repositories/drizzle-shift.repository';

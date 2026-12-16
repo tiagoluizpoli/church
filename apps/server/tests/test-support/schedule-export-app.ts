@@ -6,16 +6,14 @@ import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbScheduleChangeReader } from '@/application/db-schedule-change-reader';
 import { DbScheduleExportReader } from '@/application/db-schedule-export-reader';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import {
-  DrizzleAssignmentRepository,
-  DrizzleMinistryParticipationRepository,
-  DrizzleRoleRepository,
-  DrizzleShiftRepository,
-} from '@/infrastructure/repositories';
+import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizzle-assignment.repository';
 import { DrizzleEventGroupRepository } from '@/infrastructure/repositories/drizzle-event-group.repository';
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
 import { DrizzleMinistrySchedulingSettingsRepository } from '@/infrastructure/repositories/drizzle-ministry-scheduling-settings.repository';
+import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
 import { DrizzleScheduleExportRepository } from '@/infrastructure/repositories/drizzle-schedule-export.repository';
+import { DrizzleShiftRepository } from '@/infrastructure/repositories/drizzle-shift.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import {
   TYPST_BINARY,

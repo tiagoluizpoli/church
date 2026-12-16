@@ -3,11 +3,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   ChainedInvitationEmail,
   ChurchBootstrapInvitationEmail,
+  PasswordResetEmail,
   TransferLeaderlessMinistryEmail,
   TransferMinistryDigestEmail,
+  VerificationCodeEmail,
 } from '@/domain/contracts/infrastructure/email-sender';
 import { PreparingEmailSender } from '@/infrastructure/services/preparing-email-sender';
 import { TemplateEmailPreparer } from '@/infrastructure/services/template-email-preparer';
+import { emailTemplates } from '@/main/di/email-templates';
 
 const sendMock = vi.fn();
 
@@ -99,6 +102,7 @@ describe('PreparingEmailSender over Resend', () => {
       preparer: new TemplateEmailPreparer({
         from: 'Church <hi@church.test>',
         appName: 'Church',
+        templates: emailTemplates,
       }),
       transport: new ResendEmailTransport({ apiKey: 'test-key' }),
     });
@@ -127,13 +131,14 @@ describe('PreparingEmailSender over Resend', () => {
     sendMock.mockResolvedValue({ data: { id: 'email-pr' }, error: null });
     const sender = makeSender();
 
+    const payload: PasswordResetEmail = {
+      kind: 'auth.password-reset',
+      to: 'user@example.com',
+      resetUrl: 'https://app.church.test/reset?token=t',
+      linkLifetime: { minutes: 60 },
+    };
     await sender.send({
-      payload: {
-        kind: 'auth.password-reset',
-        to: 'user@example.com',
-        resetUrl: 'https://app.church.test/reset?token=t',
-        linkLifetime: { minutes: 60 },
-      },
+      payload,
       locale: 'en',
     });
 
@@ -197,16 +202,17 @@ describe('PreparingEmailSender over Resend', () => {
   it('sends a layout email with its plain text and Church sender exactly as prepared', async () => {
     sendMock.mockResolvedValue({ data: { id: 'email-6' }, error: null });
     const sender = makeSender();
+    const payload: VerificationCodeEmail = {
+      kind: 'invitation.verification-code',
+      to: 'invitee@example.com',
+      churchName: 'Grace, "Truth" <Church>',
+      churchLogoUrl: null,
+      churchAccent: null,
+      code: '123456',
+      codeLifetime: { minutes: 10 },
+    };
     const email = sender.prepare({
-      payload: {
-        kind: 'invitation.verification-code',
-        to: 'invitee@example.com',
-        churchName: 'Grace, "Truth" <Church>',
-        churchLogoUrl: null,
-        churchAccent: null,
-        code: '123456',
-        codeLifetime: { minutes: 10 },
-      },
+      payload,
       locale: 'pt-BR',
     });
 

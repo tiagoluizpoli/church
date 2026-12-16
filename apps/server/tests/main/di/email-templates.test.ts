@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import type { CoreEmailPayload } from '@/domain/contracts/infrastructure/email-sender';
+import type { EmailTemplates } from '@/domain/contracts/infrastructure/email-templates';
+import { coreEmailTemplates } from '@/infrastructure/services/core-email-templates';
+import { schedulingEmailTemplates } from '@/infrastructure/services/scheduling-email-templates';
+import { TemplateEmailPreparer } from '@/infrastructure/services/template-email-preparer';
+import { emailTemplates } from '@/main/di/email-templates';
+
+/** The 21 kinds of spec #1542, by owning Module. */
+const schedulingKinds = [
+  'availability.opened',
+  'availability.reminder',
+  'schedule.published',
+  'schedule.updated',
+  'cycle.ready-to-prepare',
+  'event.changed',
+  'event.cancelled',
+  'swap.request',
+  'swap-request.answered',
+  'swap-request.covered',
+  'swap-request.placed',
+];
+const coreKinds = [
+  'invitation.chained',
+  'invitation.church-bootstrap',
+  'invitation.ministry',
+  'invitation.verification-code',
+  'auth.password-reset',
+  'ministry.added',
+  'ministry.removed',
+  'ministry.leader-level-changed',
+  'transfer.ministry-digest',
+  'transfer.leaderless-ministry',
+];
+
+describe('email templates', () => {
+  it('has a template for every registered email kind, in its own Module', () => {
+    expect(Object.keys(schedulingEmailTemplates).sort()).toEqual(
+      [...schedulingKinds].sort(),
+    );
+    expect(Object.keys(coreEmailTemplates).sort()).toEqual(
+      [...coreKinds].sort(),
+    );
+    expect(
+      emailTemplates.flatMap((templates) => Object.keys(templates)).sort(),
+    ).toEqual([...coreKinds, ...schedulingKinds].sort());
+  });
+
+  it('fails typecheck when a Module leaves a kind without a template', () => {
+    const { 'auth.password-reset': _left, ...rest } = coreEmailTemplates;
+    // @ts-expect-error a Module's list names every kind it sends
+    const missing: EmailTemplates<CoreEmailPayload> = rest;
+    expect(Object.keys(missing)).not.toContain('auth.password-reset');
+  });
+
+  it('refuses an unknown kind instead of sending it blank', () => {
+    const preparer = new TemplateEmailPreparer({
+      from: 'church@example.com',
+      appName: 'Church',
+      templates: emailTemplates,
+    });
+    const prepareUnknown = () =>
+      preparer.prepare({
+        payload: { kind: 'unknown.kind', to: 'member@example.com' },
+        locale: 'en',
+      });
+    expect(prepareUnknown).toThrow('No email template for');
+    // ADR-0014: the message reaches logs, so it never carries the address.
+    expect(prepareUnknown).not.toThrow('member@example.com');
+  });
+});

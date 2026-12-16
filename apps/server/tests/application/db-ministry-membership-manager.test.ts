@@ -1,14 +1,12 @@
 import { DomainError } from '@lunalabs/building-blocks';
 import { describe, expect, it, vi } from 'vitest';
 import { DbMinistryMembershipManager } from '@/application/db-ministry-membership-manager';
-import {
-  ChurchId,
-  MinistryId,
-  RoleId,
-  UndoKey,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { RoleId } from '@/domain/branded-ids/role-id';
+import { UndoKey } from '@/domain/branded-ids/undo-key';
+import { UserId } from '@/domain/branded-ids/user-id';
+import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import type { IMinistryMembershipChange } from '@/domain/contracts/application/ministry-membership-change';
 
 const CHURCH_ID = ChurchId.from('00000000-0000-4000-8000-000000000001');

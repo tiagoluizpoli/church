@@ -1,0 +1,130 @@
+import type { z } from 'zod';
+import {
+  coreNotificationKindCategories,
+  coreNotificationKindDataSchemas,
+  coreNotificationMinistryIdReaders,
+  type InboxCategoryInput,
+  type InboxDataInput,
+  type InboxKindInput,
+  type InboxKinds,
+  type InboxPayloadInput,
+} from '../../domain/notification-kinds';
+import {
+  schedulingNotificationKindCategories,
+  schedulingNotificationKindDataSchemas,
+  schedulingNotificationMinistryIdReaders,
+} from '../../domain/scheduling-notification-kinds';
+import type {
+  NotificationCategory,
+  NotificationKind,
+  NotificationKindCategories,
+  NotificationMinistryIdReaders,
+} from './notification-kinds.types';
+
+const core = coreNotificationKindDataSchemas;
+const scheduling = schedulingNotificationKindDataSchemas;
+
+/**
+ * Every Module's inbox kinds, in the order the API publishes them: the
+ * Ministry invitation, Scheduling's 11, then Core's other three. A kind a
+ * Module registers but this order leaves out fails type-checking.
+ */
+export const notificationKindDataSchemas = {
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ministry_invitation: core.ministry_invitation,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  availability_opened: scheduling.availability_opened,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  availability_reminder: scheduling.availability_reminder,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  schedule_published: scheduling.schedule_published,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  schedule_updated: scheduling.schedule_updated,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  cycle_ready_to_prepare: scheduling.cycle_ready_to_prepare,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  event_changed: scheduling.event_changed,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  event_cancelled: scheduling.event_cancelled,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  swap_request: scheduling.swap_request,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  swap_request_answered: scheduling.swap_request_answered,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  swap_request_covered: scheduling.swap_request_covered,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  swap_request_placed: scheduling.swap_request_placed,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ministry_added: core.ministry_added,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ministry_removed: core.ministry_removed,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ministry_leader_level_changed: core.ministry_leader_level_changed,
+} as const satisfies Record<
+  keyof typeof core | keyof typeof scheduling,
+  z.ZodType
+>;
+
+export const NOTIFICATION_KIND_OPTIONS = Object.keys(
+  notificationKindDataSchemas,
+) as [NotificationKind, ...NotificationKind[]];
+
+/**
+ * The five groups the inbox files its kinds under, in the order the API
+ * publishes them: Scheduling's first three, Core's, then Scheduling's last.
+ */
+export const NOTIFICATION_CATEGORY_OPTIONS = [
+  'schedules',
+  'availability',
+  'swaps',
+  'ministries',
+  'events',
+] as const satisfies readonly NotificationCategory[];
+
+/** Each inbox kind's category (spec #1425); derived when read, never stored. */
+export const notificationKindCategories: NotificationKindCategories = {
+  ...coreNotificationKindCategories,
+  ...schedulingNotificationKindCategories,
+};
+
+export const notificationMinistryIdReaders: NotificationMinistryIdReaders = {
+  ...coreNotificationMinistryIdReaders,
+  ...schedulingNotificationMinistryIdReaders,
+};
+
+export function notificationCategoryOf({
+  kind,
+}: InboxKindInput): NotificationCategory {
+  return notificationKindCategories[kind as NotificationKind];
+}
+
+/** The kinds a category files, for filtering the inbox by it. */
+export function notificationKindsIn({
+  category,
+}: InboxCategoryInput): NotificationKind[] {
+  return (Object.keys(notificationKindCategories) as NotificationKind[]).filter(
+    (kind) => notificationKindCategories[kind] === category,
+  );
+}
+
+/**
+ * The Ministries a Notification names, each once, in the order its data names
+ * them; empty when it names none. Filled into the inbox row at first delivery.
+ */
+export function notificationMinistryIds({
+  payload,
+}: InboxPayloadInput): string[] {
+  const read = notificationMinistryIdReaders[
+    payload.kind as NotificationKind
+  ] as (input: InboxDataInput<unknown>) => string[];
+  return [...new Set(read({ data: payload.data }))];
+}
+
+/** Every Module's inbox kinds, as Core reads them. */
+export const inboxKinds: InboxKinds = {
+  dataSchemas: notificationKindDataSchemas,
+  categories: NOTIFICATION_CATEGORY_OPTIONS,
+  categoryOf: notificationCategoryOf,
+  kindsIn: notificationKindsIn,
+  ministryIds: notificationMinistryIds,
+};

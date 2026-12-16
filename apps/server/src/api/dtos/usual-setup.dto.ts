@@ -1,10 +1,8 @@
 import { parseTimeOfDay, timeOfDaySchema } from '@lunalabs/time';
 import { z } from 'zod';
-import {
-  RoleId,
-  SectorId,
-  type TemplateTimeBlockId,
-} from '../../domain/branded-ids';
+import { RoleId } from '../../domain/branded-ids/role-id';
+import { SectorId } from '../../domain/branded-ids/sector-id';
+import type { TemplateTimeBlockId } from '../../domain/branded-ids/template-time-block-id';
 import type {
   MinistryDirection,
   UsualSetupBlockView,

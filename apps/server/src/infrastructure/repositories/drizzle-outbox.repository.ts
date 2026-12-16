@@ -32,7 +32,7 @@ import {
   or,
   sql,
 } from 'drizzle-orm';
-import type { ChurchId } from '../../domain/branded-ids';
+import type { ChurchId } from '../../domain/branded-ids/church-id';
 import type { PreparedEmail } from '../../domain/contracts/infrastructure/email-sender';
 import type {
   ChainedInvitationOutboxMessage,

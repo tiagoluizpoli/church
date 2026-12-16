@@ -1,6 +1,6 @@
 import { parseCalendarDay, parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import type { EventTimeBlockId } from '@/domain/branded-ids';
+import type { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
 import { Cycle } from '@/domain/entities/cycle';
 import { Event } from '@/domain/entities/event';
 import { EventTimeBlock } from '@/domain/entities/event-time-block';

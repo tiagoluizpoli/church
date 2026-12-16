@@ -5,56 +5,54 @@ import {
 } from '@lunalabs/notifications';
 import { debugEndpointsEnabled } from '../../api/utils/debug-endpoints';
 import {
-  DbActiveChurchSelectionManager,
-  DbAssignmentManager,
-  DbAssignmentProposalManager,
-  DbAvailabilityCheckManager,
-  DbAvailabilityOpener,
-  DbChurchAccessManager,
-  DbChurchSettingsManager,
-  DbCycleManager,
-  DbElapsedCycleResolver,
-  DbEventGroupManager,
-  DbEventTemplateManager,
-  DbInvitationListManager,
-  DbMinistryInvitationManager,
-  DbMinistryManager,
-  DbMinistryMembershipManager,
-  DbMinistryMembersListManager,
-  DbMinistryRoleManager,
-  DbNotificationManager,
-  DbParticipationReader,
-  DbPeopleListManager,
-  DbPlanningEventManager,
-  DbPrepareManager,
-  DbPublicChurchProfileManager,
-  DbPublicEventManager,
-  DbRedemptionManager,
-  DbScheduleBuilderReader,
-  DbScheduleChangeReader,
-  DbScheduleExportReader,
-  DbSchedulePublisher,
-  DbScheduleReadModel,
-  DbSchedulingAuthority,
-  DbSectorManager,
-  DbSetupProgressManager,
-  DbSwapRequestListManager,
-  DbSwapRequestManager,
-  DbUsualSetupManager,
-  DbVolunteerHomeManager,
-  DbVolunteerManager,
-  DbVolunteerTransferManager,
-  InvitationVerificationCodeManager,
-  SchedulePublishedNotices,
-} from '../../application';
-import {
   AssignmentFactsReader,
   AssignmentLifecycle,
 } from '../../application/assignment-lifecycle';
 import { ChurchNotifications } from '../../application/church-notifications';
 import { ChurchRecipients } from '../../application/church-recipients';
+import { DbActiveChurchSelectionManager } from '../../application/db-active-church-selection-manager';
+import { DbAssignmentManager } from '../../application/db-assignment-manager';
+import { DbAssignmentProposalManager } from '../../application/db-assignment-proposal-manager';
+import { DbAvailabilityCheckManager } from '../../application/db-availability-check-manager';
+import { DbAvailabilityOpener } from '../../application/db-availability-opener';
+import { DbChurchAccessManager } from '../../application/db-church-access-manager';
 import { DbChurchIdentitySnapshotter } from '../../application/db-church-identity-snapshotter';
+import { DbChurchSettingsManager } from '../../application/db-church-settings-manager';
+import { DbCycleManager } from '../../application/db-cycle-manager';
+import { DbElapsedCycleResolver } from '../../application/db-elapsed-cycle-resolver';
+import { DbEventGroupManager } from '../../application/db-event-group-manager';
+import { DbEventTemplateManager } from '../../application/db-event-template-manager';
+import { DbInvitationListManager } from '../../application/db-invitation-list-manager';
+import { DbMinistryInvitationManager } from '../../application/db-ministry-invitation-manager';
+import { DbMinistryManager } from '../../application/db-ministry-manager';
+import { DbMinistryMembersListManager } from '../../application/db-ministry-members-list-manager';
+import { DbMinistryMembershipManager } from '../../application/db-ministry-membership-manager';
+import { DbMinistryRoleManager } from '../../application/db-ministry-role-manager';
+import { DbNotificationManager } from '../../application/db-notification-manager';
+import { DbParticipationReader } from '../../application/db-participation-reader';
+import { DbPeopleListManager } from '../../application/db-people-list-manager';
+import { DbPlanningEventManager } from '../../application/db-planning-event-manager';
+import { DbPrepareManager } from '../../application/db-prepare-manager';
+import { DbPublicChurchProfileManager } from '../../application/db-public-church-profile-manager';
+import { DbPublicEventManager } from '../../application/db-public-event-manager';
+import { DbRedemptionManager } from '../../application/db-redemption-manager';
+import { DbScheduleBuilderReader } from '../../application/db-schedule-builder-reader';
+import { DbScheduleChangeReader } from '../../application/db-schedule-change-reader';
+import { DbScheduleExportReader } from '../../application/db-schedule-export-reader';
+import { DbSchedulePublisher } from '../../application/db-schedule-publisher';
+import { DbScheduleReadModel } from '../../application/db-schedule-read-model';
+import { DbSchedulingAuthority } from '../../application/db-scheduling-authority';
+import { DbSectorManager } from '../../application/db-sector-manager';
+import { DbSetupProgressManager } from '../../application/db-setup-progress-manager';
+import { DbSwapRequestListManager } from '../../application/db-swap-request-list-manager';
+import { DbSwapRequestManager } from '../../application/db-swap-request-manager';
+import { DbUsualSetupManager } from '../../application/db-usual-setup-manager';
+import { DbVolunteerHomeManager } from '../../application/db-volunteer-home-manager';
+import { DbVolunteerManager } from '../../application/db-volunteer-manager';
+import { DbVolunteerTransferManager } from '../../application/db-volunteer-transfer-manager';
+import { InvitationVerificationCodeManager } from '../../application/invitation-verification-code-manager';
 import { ScheduleBaseline } from '../../application/schedule-baseline';
+import { SchedulePublishedNotices } from '../../application/schedule-published-notices';
 import { SchedulingCalendarChange } from '../../application/scheduling-calendar-change';
 import { SchedulingMinistryMembershipChange } from '../../application/scheduling-ministry-membership-change';
 import { SchedulingNotificationFacts } from '../../application/scheduling-notification-facts';
@@ -62,6 +60,8 @@ import { SchedulingVolunteerHomeAnswer } from '../../application/scheduling-volu
 import { SwapRequestCoverNotices } from '../../application/swap-request-cover-notices';
 import { UndoWindows } from '../../application/undo-windows';
 import { UsualSetupStaffingSeeder } from '../../application/usual-setup-staffing-seeder';
+import { coreNotificationRequestDataSchemas } from '../../domain/notification-kinds';
+import { schedulingNotificationRequestDataSchemas } from '../../domain/scheduling-notification-kinds';
 import { ProfileSeeder } from '../../domain/services/church-identity/profile-seeder';
 import { CycleEventGenerator } from '../../domain/services/planning/cycle-event-generator';
 import { ShiftSplitter } from '../../domain/services/scheduling/shift-splitter';
@@ -69,6 +69,7 @@ import { ConsoleRedemptionFailureLog } from '../../infrastructure/services/conso
 import { buildChurchNotifier } from './build-church-notifier';
 import type { BuildManagersInput, Managers } from './build-managers.types';
 import { buildNotificationKinds } from './build-notification-kinds';
+import { inboxKinds } from './notification-kinds';
 
 export function buildManagers({
   config,
@@ -149,9 +150,16 @@ export function buildManagers({
     churchRepository,
     objectStorage,
   });
-  const notifications = new ChurchNotifications({
+  // One enqueue per Module, each built from that Module's stored schemas.
+  const coreNotifications = new ChurchNotifications({
     outboxRepository,
     churchIdentity,
+    schemas: coreNotificationRequestDataSchemas,
+  });
+  const schedulingNotifications = new ChurchNotifications({
+    outboxRepository,
+    churchIdentity,
+    schemas: schedulingNotificationRequestDataSchemas,
   });
   // Undoable actions hold their Notifications under it (`notifications`'
   // `hold`), answer with its window and cancel it in their undo.
@@ -168,7 +176,7 @@ export function buildManagers({
     ministryRepository,
     swapRequestRepository,
     volunteerRepository,
-    notifications,
+    notifications: schedulingNotifications,
     scheduleBaseline,
   });
   const scheduleChangeReader = new DbScheduleChangeReader({
@@ -182,7 +190,7 @@ export function buildManagers({
     cycleRepository,
     eventRepository: planningEventRepository,
     ministryRepository,
-    notifications,
+    notifications: schedulingNotifications,
     participationRepository: ministryParticipationRepository,
     volunteerRepository,
     scheduleChangeReader,
@@ -242,7 +250,7 @@ export function buildManagers({
       ministryRepository,
       authorityManager,
       unitOfWork,
-      notifications,
+      notifications: coreNotifications,
       churchIdentity,
       config,
     });
@@ -266,7 +274,7 @@ export function buildManagers({
   const membershipChanges = [
     new SchedulingMinistryMembershipChange({
       availabilityOpener,
-      notifications,
+      notifications: schedulingNotifications,
       repository: membershipSchedulingRepository,
     }),
   ];
@@ -293,7 +301,7 @@ export function buildManagers({
       churchRepository,
       identityGateway: redemptionIdentityGateway,
       invitationRepository: ministryInvitationRepository,
-      notifications,
+      notifications: coreNotifications,
       securityLogRepository,
       unitOfWork,
       volunteerRepository,
@@ -362,7 +370,7 @@ export function buildManagers({
       participationRepository: ministryParticipationRepository,
       staffingSeeder,
       volunteerRepository,
-      notifications,
+      notifications: schedulingNotifications,
       shiftRepository,
       churchRepository,
       recipients,
@@ -453,7 +461,7 @@ export function buildManagers({
         churchRepository,
         volunteerRepository,
       }),
-      notifications,
+      notifications: schedulingNotifications,
       undoWindows,
       auditRepo: assignmentAuditRepository,
       assignmentLifecycle,
@@ -568,7 +576,7 @@ export function buildManagers({
       cycleRepository,
       eventRepository: planningEventRepository,
       ministryRepository,
-      notifications,
+      notifications: schedulingNotifications,
       participationRepository: ministryParticipationRepository,
       shiftRepository,
       unitOfWork,
@@ -585,7 +593,7 @@ export function buildManagers({
       ministryRepository,
       churchRepository,
       availabilityOpener,
-      notifications,
+      notifications: schedulingNotifications,
       unitOfWork,
       config,
     });
@@ -607,6 +615,7 @@ export function buildManagers({
         defaultPageSize: config.notifications.pageSize,
       }),
       notificationKinds,
+      inboxKinds,
       churchRepository,
       ministryRepository,
     });
@@ -671,7 +680,7 @@ export function buildManagers({
       membershipRepository: ministryMembershipRepository,
       roleRepository,
       membershipChanges,
-      notifications,
+      notifications: coreNotifications,
       undoWindows,
       unitOfWork,
     });

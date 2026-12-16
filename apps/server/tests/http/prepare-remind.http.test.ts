@@ -22,10 +22,12 @@ import {
   vi,
 } from 'vitest';
 import { AuthorityGuard } from '@/api/auth/authority-guard';
+import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import { ChurchNotifications } from '@/application/church-notifications';
 import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbAvailabilityCheckManager } from '@/application/db-availability-check-manager';
+import { schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
 import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
@@ -36,7 +38,6 @@ import { DrizzleMinistryParticipationRepository } from '@/infrastructure/reposit
 import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildMinistry } from '@/seeds/builders/ministry';
@@ -118,6 +119,7 @@ beforeAll(async () => {
       churchRepository: new DrizzleChurchRepository({ db }),
       availabilityOpener: buildDrizzleAvailabilityOpener({ db }),
       notifications: new ChurchNotifications({
+        schemas: schedulingNotificationRequestDataSchemas,
         churchIdentity: nullChurchIdentity,
         outboxRepository: new DrizzleOutboxRepository({ db }),
       }),

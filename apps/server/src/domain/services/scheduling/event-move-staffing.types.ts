@@ -1,11 +1,9 @@
 import type { Instant } from '@lunalabs/time';
-import type {
-  AssignmentId,
-  EventTimeBlockId,
-  MinistryId,
-  ShiftId,
-  VolunteerId,
-} from '../../branded-ids';
+import type { AssignmentId } from '../../branded-ids/assignment-id';
+import type { EventTimeBlockId } from '../../branded-ids/event-time-block-id';
+import type { MinistryId } from '../../branded-ids/ministry-id';
+import type { ShiftId } from '../../branded-ids/shift-id';
+import type { VolunteerId } from '../../branded-ids/volunteer-id';
 
 /** One active Assignment on the moved scope, with the identities a clash row shows. */
 export interface MoveScopeAssignment {

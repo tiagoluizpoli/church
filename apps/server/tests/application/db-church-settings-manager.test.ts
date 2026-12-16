@@ -1,7 +1,7 @@
 import sharp from 'sharp';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DbChurchSettingsManager } from '@/application/db-church-settings-manager';
-import { ChurchId } from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
 import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
 import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
 

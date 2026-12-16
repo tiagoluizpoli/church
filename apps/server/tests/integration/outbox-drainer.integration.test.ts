@@ -34,13 +34,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testDb, truncateAll } from './repositories/setup';
 import { DbVolunteerTransferManager } from '@/application/db-volunteer-transfer-manager';
 import { UndoWindows } from '@/application/undo-windows';
-import {
-  ChurchId,
-  MinistryId,
-  MinistryInvitationId,
-  RoleId,
-  UserId,
-} from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { MinistryInvitationId } from '@/domain/branded-ids/ministry-invitation-id';
+import { RoleId } from '@/domain/branded-ids/role-id';
+import { UserId } from '@/domain/branded-ids/user-id';
 import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
 import type { UndoWindow } from '@/domain/contracts/application/undo-window';
 import type {
@@ -53,15 +51,16 @@ import type {
 } from '@/domain/contracts/infrastructure/notification.repository';
 import type { RedemptionIdentityGateway } from '@/domain/contracts/infrastructure/redemption-identity-gateway';
 import { UndoWindowClosedError } from '@/domain/errors/undo-window-closed';
-import {
-  DrizzleNotificationRepository,
-  DrizzleRuntimeConfigurationRepository,
-  DrizzleSecurityLogRepository,
-} from '@/infrastructure/repositories';
+import type { CoreNotificationRequestSchemas } from '@/domain/notification-kinds';
+import { DrizzleNotificationRepository } from '@/infrastructure/repositories/drizzle-notification.repository';
+import { DrizzleRuntimeConfigurationRepository } from '@/infrastructure/repositories/drizzle-runtime-configuration.repository';
+import { DrizzleSecurityLogRepository } from '@/infrastructure/repositories/drizzle-security-log.repository';
 import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
 import { OtelTracing } from '@/infrastructure/services/otel-tracing';
 import { PreparingEmailSender } from '@/infrastructure/services/preparing-email-sender';
 import { TemplateEmailPreparer } from '@/infrastructure/services/template-email-preparer';
+import { emailTemplates } from '@/main/di/email-templates';
+import { inboxKinds } from '@/main/di/notification-kinds';
 import { provisionChurch } from '@/scripts/provision-church';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
@@ -92,6 +91,7 @@ const {
   volunteerTransferRepository,
   unitOfWork,
   notifications,
+  schedulingNotifications,
   buildKinds,
   buildNotifier,
   churchIdentity,
@@ -168,7 +168,10 @@ describe('OutboxDrainer (integration)', () => {
       roleIds: [RoleId.from(fixture.roleInMinistryOneA)],
     });
 
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     const result = await buildDrainer({ emailSender }).drainOnce({ limit: 10 });
 
     expect(result).toEqual({ claimed: 1, sent: 1, failed: 0 });
@@ -186,7 +189,10 @@ describe('OutboxDrainer (integration)', () => {
       .delete(churchMember)
       .where(eq(churchMember.userId, fixture.adminA));
 
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     const result = await buildDrainer({ emailSender }).drainOnce({ limit: 10 });
 
     expect(result).toEqual({ claimed: 1, sent: 1, failed: 0 });
@@ -209,7 +215,10 @@ describe('OutboxDrainer (integration)', () => {
       .set({ name: '   ' })
       .where(eq(userTable.id, fixture.adminA));
 
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     const result = await buildDrainer({ emailSender }).drainOnce({ limit: 10 });
 
     expect(result).toEqual({ claimed: 1, sent: 0, failed: 1 });
@@ -228,8 +237,14 @@ describe('OutboxDrainer (integration)', () => {
       roleIds: [RoleId.from(fixture.roleInMinistryOneA)],
     });
 
-    const emailSenderA = new CaptureEmailSender({ appName: 'Church' });
-    const emailSenderB = new CaptureEmailSender({ appName: 'Church' });
+    const emailSenderA = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
+    const emailSenderB = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     const [resultA, resultB] = await Promise.all([
       buildDrainer({ emailSender: emailSenderA }).drainOnce({ limit: 1 }),
@@ -355,7 +370,10 @@ describe('OutboxDrainer — sent row retention (#1487 P21, integration)', () => 
     });
 
     await buildDrainer({
-      emailSender: new CaptureEmailSender({ appName: 'Church' }),
+      emailSender: new CaptureEmailSender({
+        appName: 'Church',
+        templates: emailTemplates,
+      }),
     }).drainOnce({
       limit: 10,
     });
@@ -368,7 +386,10 @@ describe('OutboxDrainer — sent row retention (#1487 P21, integration)', () => 
 
   it('prunes at most once an hour, not on every poll', async () => {
     const drainer = buildDrainer({
-      emailSender: new CaptureEmailSender({ appName: 'Church' }),
+      emailSender: new CaptureEmailSender({
+        appName: 'Church',
+        templates: emailTemplates,
+      }),
     });
     await drainer.drainOnce({ limit: 10 });
     const expired = await seedRow({
@@ -428,7 +449,10 @@ describe('OutboxDrainer — invitation email retry safety (issue #619, integrati
 
   it('persists the exact prepared request, stable key and first-attempt Instant before the first attempt', async () => {
     await mintFor({ email: memberEmail() });
-    const emailSender = new FlakyEmailSender({ appName: 'Church' });
+    const emailSender = new FlakyEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     emailSender.queueFailure({ mode: 'before-provider', retryable: true });
 
     await buildDrainer({ emailSender }).drainOnce({ limit: 10 });
@@ -449,7 +473,10 @@ describe('OutboxDrainer — invitation email retry safety (issue #619, integrati
 
   it('resends the stored content after a Ministry rename, under the same key', async () => {
     await mintFor({ email: memberEmail() });
-    const emailSender = new FlakyEmailSender({ appName: 'Church' });
+    const emailSender = new FlakyEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     emailSender.queueFailure({ mode: 'before-provider', retryable: true });
     const drainer = buildDrainer({ emailSender });
     await drainer.drainOnce({ limit: 10 });
@@ -479,7 +506,10 @@ describe('OutboxDrainer — invitation email retry safety (issue #619, integrati
 
   it('captures one email when an ambiguous attempt is replayed', async () => {
     await mintFor({ email: memberEmail() });
-    const emailSender = new FlakyEmailSender({ appName: 'Church' });
+    const emailSender = new FlakyEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     emailSender.queueFailure({ mode: 'after-provider', retryable: true });
     const drainer = buildDrainer({ emailSender });
     await drainer.drainOnce({ limit: 10 });
@@ -495,7 +525,10 @@ describe('OutboxDrainer — invitation email retry safety (issue #619, integrati
   it('suppresses a replay of an email the provider already confirmed', async () => {
     await mintFor({ email: memberEmail() });
     await buildDrainer({
-      emailSender: new CaptureEmailSender({ appName: 'Church' }),
+      emailSender: new CaptureEmailSender({
+        appName: 'Church',
+        templates: emailTemplates,
+      }),
     }).drainOnce({
       limit: 10,
     });
@@ -508,7 +541,10 @@ describe('OutboxDrainer — invitation email retry safety (issue #619, integrati
       .where(eq(outboxMessage.id, delivered.id));
 
     // A fresh adapter cannot deduplicate on its own: only the receipt can.
-    const replaySender = new CaptureEmailSender({ appName: 'Church' });
+    const replaySender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     const result = await buildDrainer({ emailSender: replaySender }).drainOnce({
       limit: 10,
     });
@@ -520,7 +556,10 @@ describe('OutboxDrainer — invitation email retry safety (issue #619, integrati
 
   it('fails terminally once retryable failures exhaust the configured attempts', async () => {
     await mintFor({ email: memberEmail() });
-    const emailSender = new FlakyEmailSender({ appName: 'Church' });
+    const emailSender = new FlakyEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     const drainer = buildDrainer({ emailSender });
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
       emailSender.queueFailure({ mode: 'before-provider', retryable: true });
@@ -539,7 +578,10 @@ describe('OutboxDrainer — invitation email retry safety (issue #619, integrati
 
   it('fails terminally on a non-retryable provider error, such as a payload mismatch', async () => {
     await mintFor({ email: memberEmail() });
-    const emailSender = new FlakyEmailSender({ appName: 'Church' });
+    const emailSender = new FlakyEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     emailSender.queueFailure({ mode: 'before-provider', retryable: false });
 
     await buildDrainer({ emailSender }).drainOnce({ limit: 10 });
@@ -549,7 +591,10 @@ describe('OutboxDrainer — invitation email retry safety (issue #619, integrati
 
   it('retries an ambiguous attempt just inside the retention window', async () => {
     await mintFor({ email: memberEmail() });
-    const emailSender = new FlakyEmailSender({ appName: 'Church' });
+    const emailSender = new FlakyEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     emailSender.queueFailure({ mode: 'after-provider', retryable: true });
     const drainer = buildDrainer({ emailSender });
     await drainer.drainOnce({ limit: 10 });
@@ -563,7 +608,10 @@ describe('OutboxDrainer — invitation email retry safety (issue #619, integrati
 
   it('refuses an ambiguous attempt at the retention boundary, without a new key', async () => {
     await mintFor({ email: memberEmail() });
-    const emailSender = new FlakyEmailSender({ appName: 'Church' });
+    const emailSender = new FlakyEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     emailSender.queueFailure({ mode: 'after-provider', retryable: true });
     const drainer = buildDrainer({ emailSender });
     await drainer.drainOnce({ limit: 10 });
@@ -582,7 +630,10 @@ describe('OutboxDrainer — invitation email retry safety (issue #619, integrati
 
   it('reclaims a row stranded in processing past the lease and replays it under the same key', async () => {
     await mintFor({ email: memberEmail() });
-    const emailSender = new FlakyEmailSender({ appName: 'Church' });
+    const emailSender = new FlakyEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     const drainer = buildDrainer({ emailSender });
     await drainer.drainOnce({ limit: 10 });
     // Crash between send and record: the provider has the email, the row
@@ -610,7 +661,10 @@ describe('OutboxDrainer — invitation email retry safety (issue #619, integrati
   it('keeps delivering the other claimed rows when one delivery fails', async () => {
     await mintFor({ email: memberEmail() });
     await mintFor({ email: 'outsider@example.com' });
-    const emailSender = new FlakyEmailSender({ appName: 'Church' });
+    const emailSender = new FlakyEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     emailSender.queueFailure({ mode: 'before-provider', retryable: false });
 
     const result = await buildDrainer({ emailSender }).drainOnce({ limit: 10 });
@@ -660,12 +714,19 @@ describe('OutboxDrainer — development/staging email delivery mode (ticket #884
 
   /** A freshly built sender, as after a restart. */
   function destinations(): Destinations {
-    const mailpit = new FlakyEmailSender({ appName: 'Church' });
-    const resend = new FlakyEmailSender({ appName: 'Church' });
+    const mailpit = new FlakyEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
+    const resend = new FlakyEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     const emailSender = new PreparingEmailSender({
       preparer: new TemplateEmailPreparer({
         from: 'Church <hi@church.test>',
         appName: 'Church',
+        templates: emailTemplates,
       }),
       transport: new DeliveryModeEmailTransport({
         mailpit,
@@ -862,7 +923,7 @@ describe('Volunteer Transfer digests through the Notifier (ticket #623, integrat
   } as unknown as RedemptionIdentityGateway;
 
   function transferManager(
-    transferNotifications: IChurchNotifications = notifications,
+    transferNotifications: IChurchNotifications<CoreNotificationRequestSchemas> = notifications,
   ): DbVolunteerTransferManager {
     return new DbVolunteerTransferManager({
       churchRepository,
@@ -1067,7 +1128,10 @@ describe('Volunteer Transfer digests through the Notifier (ticket #623, integrat
       ]),
     );
 
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     expect(await drain(emailSender)).toEqual({
       claimed: 2,
       sent: 2,
@@ -1148,7 +1212,10 @@ describe('Volunteer Transfer digests through the Notifier (ticket #623, integrat
       .where(eq(ministryMembership.id, fixture.dualMemberABMembershipInB));
 
     await confirmTransfer();
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     await drain(emailSender);
 
     const [row] = await outboxRows();
@@ -1181,7 +1248,10 @@ describe('Volunteer Transfer digests through the Notifier (ticket #623, integrat
 
   it('does not escalate a routine departure — a plain member leaving an already-leaderless Ministry notifies no one', async () => {
     await confirmTransfer();
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     await drain(emailSender);
 
     expect(await outboxRows()).toHaveLength(0);
@@ -1200,7 +1270,10 @@ describe('Volunteer Transfer digests through the Notifier (ticket #623, integrat
         ),
       );
 
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     await drain(emailSender);
 
     expect(emailSender.delivered).toHaveLength(0);
@@ -1231,7 +1304,10 @@ describe('Volunteer Transfer digests through the Notifier (ticket #623, integrat
         .where(eq(outboxMessage.id, row.id));
     }
 
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     const result = await drain(emailSender);
 
     expect(result.failed).toBe(0);
@@ -1249,7 +1325,10 @@ describe('Volunteer Transfer digests through the Notifier (ticket #623, integrat
     await confirmTransfer();
     await addChurchBLeader('fixture-late-leader-b');
 
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     await drain(emailSender);
 
     expect(emailSender.delivered.map(({ request }) => request.to)).toEqual([
@@ -1268,7 +1347,10 @@ describe('Volunteer Transfer digests through the Notifier (ticket #623, integrat
       idempotencyKey: CORRELATION_ID,
       now: COMMIT,
     });
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     await drain(emailSender);
 
     expect(emailSender.delivered).toHaveLength(1);
@@ -1281,7 +1363,10 @@ describe('Volunteer Transfer digests through the Notifier (ticket #623, integrat
   it('resends the frozen digest after the Church and Shift change, under the same key', async () => {
     await leadMinistryInB(fixture.adminB);
     await confirmTransfer();
-    const emailSender = new FlakyEmailSender({ appName: 'Church' });
+    const emailSender = new FlakyEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     emailSender.queueFailure({ mode: 'before-provider', retryable: true });
     const drainer = buildDrainer({ emailSender });
     await drainer.drainOnce({ limit: 10 });
@@ -1310,12 +1395,13 @@ describe('Volunteer Transfer digests through the Notifier (ticket #623, integrat
 
   it('rolls the digests back with the transfer when the transaction fails', async () => {
     await leadMinistryInB(fixture.adminB);
-    const failingNotifications: IChurchNotifications = {
-      async enqueue(input) {
-        await notifications.enqueue(input);
-        throw new Error('fail after enqueue');
-      },
-    };
+    const failingNotifications: IChurchNotifications<CoreNotificationRequestSchemas> =
+      {
+        async enqueue(input) {
+          await notifications.enqueue(input);
+          throw new Error('fail after enqueue');
+        },
+      };
 
     await expect(
       confirmTransfer(transferManager(failingNotifications)),
@@ -1421,7 +1507,10 @@ describe('Ministry Invitation Notification through email and inbox (ticket #621,
 
   it('delivers one email and one inbox row from the committed mint, in the recipient locale', async () => {
     const ministryInvitationId = await inviteMember();
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     const result = await drainerFor({ emailSender }).drainOnce({ limit: 10 });
 
@@ -1510,7 +1599,10 @@ describe('Ministry Invitation Notification through email and inbox (ticket #621,
       .from(role)
       .where(eq(role.id, fixture.roleInMinistryOneA));
     const roleName = roleRow?.name ?? '';
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     await drainerFor({ emailSender }).drainOnce({ limit: 10 });
 
@@ -1568,7 +1660,10 @@ describe('Ministry Invitation Notification through email and inbox (ticket #621,
       ministryAccessLevel: 'leader',
       roleIds: [],
     });
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     await drainerFor({ emailSender }).drainOnce({ limit: 10 });
 
@@ -1612,7 +1707,10 @@ describe('Ministry Invitation Notification through email and inbox (ticket #621,
       .update(outboxMessage)
       .set({ payload: { ...(row.payload as object), facts: oldFacts } })
       .where(eq(outboxMessage.id, row.id));
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     const result = await drainerFor({ emailSender }).drainOnce({ limit: 10 });
 
@@ -1629,7 +1727,10 @@ describe('Ministry Invitation Notification through email and inbox (ticket #621,
 
   it('replays an already-prepared N1 email byte-for-byte after the inviter, Ministry and locale change', async () => {
     await inviteMember();
-    const emailSender = new FlakyEmailSender({ appName: 'Church' });
+    const emailSender = new FlakyEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     emailSender.queueFailure({ mode: 'after-provider', retryable: true });
     await drainerFor({ emailSender }).drainOnce({ limit: 10 });
     const [prepared] = await outboxRows();
@@ -1659,7 +1760,10 @@ describe('Ministry Invitation Notification through email and inbox (ticket #621,
 
   it('a resend is a new Notification: a second row, email and inbox entry', async () => {
     const ministryInvitationId = await inviteMember();
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     const drainer = drainerFor({ emailSender });
     await drainer.drainOnce({ limit: 10 });
     advanceToRetry();
@@ -1702,7 +1806,10 @@ describe('Ministry Invitation Notification through email and inbox (ticket #621,
 
     expect(await testDb.select().from(ministryInvitation)).toHaveLength(0);
     expect(await outboxRows()).toHaveLength(0);
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     expect(await drainerFor({ emailSender }).drainOnce({ limit: 10 })).toEqual({
       claimed: 0,
       sent: 0,
@@ -1764,8 +1871,14 @@ describe('Ministry Invitation Notification through email and inbox (ticket #621,
 
   it('inbox fails, email succeeds: the retry writes the inbox row and never resends the email', async () => {
     await inviteMember();
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
-    const inboxRepository = new FlakyInboxRepository({ db: testDb });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
+    const inboxRepository = new FlakyInboxRepository({
+      db: testDb,
+      inboxKinds,
+    });
     inboxRepository.failuresLeft = 1;
     const drainer = drainerFor({ emailSender, inboxRepository });
 
@@ -1785,7 +1898,10 @@ describe('Ministry Invitation Notification through email and inbox (ticket #621,
 
   it('email fails, inbox succeeds: the retry sends one email and keeps the one inbox row and its read state', async () => {
     await inviteMember();
-    const emailSender = new FlakyEmailSender({ appName: 'Church' });
+    const emailSender = new FlakyEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     emailSender.queueFailure({ mode: 'after-provider', retryable: true });
     const drainer = drainerFor({ emailSender });
 
@@ -1812,7 +1928,10 @@ describe('Ministry Invitation Notification through email and inbox (ticket #621,
 
   it('a terminal email failure fails the row without undoing the inbox delivery', async () => {
     const ministryInvitationId = await inviteMember();
-    const emailSender = new FlakyEmailSender({ appName: 'Church' });
+    const emailSender = new FlakyEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     emailSender.queueFailure({ mode: 'before-provider', retryable: false });
 
     const result = await drainerFor({ emailSender }).drainOnce({ limit: 10 });
@@ -1836,7 +1955,10 @@ describe('Ministry Invitation Notification through email and inbox (ticket #621,
   it('a recipient who left the Church before the drain receives nothing on either channel', async () => {
     await inviteMember();
     await removeMembership();
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     const result = await drainerFor({ emailSender }).drainOnce({ limit: 10 });
 
@@ -1853,7 +1975,10 @@ describe('Ministry Invitation Notification through email and inbox (ticket #621,
 
   it('a recipient who left before a retry gets no remaining delivery, even with a saved email', async () => {
     await inviteMember();
-    const emailSender = new FlakyEmailSender({ appName: 'Church' });
+    const emailSender = new FlakyEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     emailSender.queueFailure({ mode: 'before-provider', retryable: true });
     const drainer = drainerFor({ emailSender });
     await drainer.drainOnce({ limit: 10 });
@@ -1884,7 +2009,10 @@ describe('Ministry Invitation Notification through email and inbox (ticket #621,
       .set({ leftAt: new Date(start) })
       .where(eq(volunteerTable.id, volunteer.id));
     await inviteMember();
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     await drainerFor({ emailSender }).drainOnce({ limit: 10 });
 
@@ -1908,7 +2036,10 @@ describe('Ministry Invitation Notification through email and inbox (ticket #621,
         [channel]: { enabled: false },
       },
     };
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     await drainerFor({ emailSender, config }).drainOnce({ limit: 10 });
     // Re-enabling the channel later never backfills this row.
@@ -1924,8 +2055,14 @@ describe('Ministry Invitation Notification through email and inbox (ticket #621,
 
   it('two concurrent drains deliver one email and one inbox row', async () => {
     await inviteMember();
-    const senderA = new CaptureEmailSender({ appName: 'Church' });
-    const senderB = new CaptureEmailSender({ appName: 'Church' });
+    const senderA = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
+    const senderB = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     await Promise.all([
       drainerFor({ emailSender: senderA }).drainOnce({ limit: 1 }),
@@ -1949,7 +2086,10 @@ describe('Ministry Invitation Notification through email and inbox (ticket #621,
       ministryAccessLevel: 'leader',
       roleIds: [],
     });
-    const emailSender = new FlakyEmailSender({ appName: 'Church' });
+    const emailSender = new FlakyEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     emailSender.queueFailure({ mode: 'before-provider', retryable: false });
 
     const result = await drainerFor({ emailSender }).drainOnce({ limit: 10 });
@@ -1987,7 +2127,10 @@ describe('Admin Church Invitation T1 (Spec 15, integration)', () => {
       .set({ name: 'A & <B> Church' })
       .where(eq(organization.id, fixture.churchA.id));
 
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     const result = await buildDrainer({ emailSender }).drainOnce({ limit: 10 });
 
     expect(result).toEqual({ claimed: 1, sent: 1, failed: 0 });
@@ -2031,12 +2174,18 @@ describe('Admin Church Invitation T1 (Spec 15, integration)', () => {
     });
     // The pair's member-level T1s went out before the upgrade.
     await buildDrainer({
-      emailSender: new CaptureEmailSender({ appName: 'Church' }),
+      emailSender: new CaptureEmailSender({
+        appName: 'Church',
+        templates: emailTemplates,
+      }),
     }).drainOnce({ limit: 10 });
     const { churchInvitationId, outcome } = await inviteAdmin(email);
     expect(outcome).toBe('upgraded');
 
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     const result = await buildDrainer({ emailSender }).drainOnce({ limit: 10 });
 
     expect(result).toEqual({ claimed: 1, sent: 1, failed: 0 });
@@ -2105,7 +2254,10 @@ describe('Admin Church Invitation T1 (Spec 15, integration)', () => {
     }
     await inviteAdmin(email);
 
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     const result = await buildDrainer({ emailSender }).drainOnce({ limit: 10 });
 
     expect(result).toEqual({ claimed: 1, sent: 1, failed: 0 });
@@ -2126,7 +2278,10 @@ describe('Admin Church Invitation T1 (Spec 15, integration)', () => {
       .set({ status: 'canceled' })
       .where(eq(churchInvitation.id, churchInvitationId));
 
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     const result = await buildDrainer({ emailSender }).drainOnce({ limit: 10 });
 
     expect(result).toEqual({ claimed: 1, sent: 0, failed: 1 });
@@ -2143,7 +2298,10 @@ describe('Admin Church Invitation T1 (Spec 15, integration)', () => {
       reportRedemptionPath: false,
     });
 
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     const result = await buildDrainer({ emailSender }).drainOnce({ limit: 10 });
 
     expect(result).toEqual({ claimed: 0, sent: 0, failed: 0 });
@@ -2152,7 +2310,10 @@ describe('Admin Church Invitation T1 (Spec 15, integration)', () => {
 
   it('replays the saved admin T1 unchanged after the Church is renamed', async () => {
     await inviteAdmin('retry.admin@fixture.test');
-    const emailSender = new FlakyEmailSender({ appName: 'Church' });
+    const emailSender = new FlakyEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     emailSender.queueFailure({ mode: 'before-provider', retryable: true });
     const drainer = buildDrainer({ emailSender });
     await drainer.drainOnce({ limit: 10 });
@@ -2204,7 +2365,10 @@ describe('Church identity snapshot at queue time (ticket #1030, integration)', (
       logoKey: 'public/churches/a/logo/second.png',
       accentColor: '#ff0000',
     });
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     await buildDrainer({ emailSender }).drainOnce({ limit: 10 });
 
     expect(emailSender.sent[0]).toMatchObject({
@@ -2222,7 +2386,10 @@ describe('Church identity snapshot at queue time (ticket #1030, integration)', (
       churchAccent: null,
     });
 
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     await buildDrainer({ emailSender }).drainOnce({ limit: 10 });
     expect(emailSender.sent[0]).toMatchObject({
       churchLogoUrl: null,
@@ -2239,7 +2406,10 @@ describe('Church identity snapshot at queue time (ticket #1030, integration)', (
     });
     await setIdentity({ logoKey: null, accentColor: null });
 
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     await buildDrainer({ emailSender }).drainOnce({ limit: 10 });
 
     expect(emailSender.sent[0]).toMatchObject({
@@ -2263,7 +2433,10 @@ describe('Church identity snapshot at queue time (ticket #1030, integration)', (
     });
     await setIdentity({ logoKey: null, accentColor: null });
 
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     await buildDrainer({ emailSender }).drainOnce({ limit: 10 });
 
     expect(emailSender.sent[0]).toMatchObject({
@@ -2285,7 +2458,7 @@ describe('Church identity snapshot at queue time (ticket #1030, integration)', (
       endsAt: parseInstant({ value: '2026-12-24T23:00:00.000Z' }),
     };
     await unitOfWork.run((tx) =>
-      notifications.enqueue({
+      schedulingNotifications.enqueue({
         tx,
         kind: 'event_cancelled',
         to: [
@@ -2312,7 +2485,10 @@ describe('Church identity snapshot at queue time (ticket #1030, integration)', (
       kind: 'event_cancelled',
       data: { churchLogoUrl: LOGO_URL, churchAccent: ACCENT },
     });
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     await buildDrainer({ emailSender }).drainOnce({ limit: 10 });
     expect(emailSender.sent[0]).toMatchObject({
       kind: 'event.cancelled',
@@ -2392,7 +2568,10 @@ describe('Held Notifications and the undo window (ticket #1440, integration)', (
 
   const drain = () =>
     buildDrainer({
-      emailSender: new CaptureEmailSender({ appName: 'Church' }),
+      emailSender: new CaptureEmailSender({
+        appName: 'Church',
+        templates: emailTemplates,
+      }),
     }).drainOnce({ limit: 10 });
 
   it('opens a window of the configured length from now', () => {

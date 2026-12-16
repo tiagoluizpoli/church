@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { UndoKey, VolunteerId } from '../../domain/branded-ids';
+import { UndoKey } from '../../domain/branded-ids/undo-key';
+import { VolunteerId } from '../../domain/branded-ids/volunteer-id';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { ISwapRequestListManager } from '../../domain/contracts/application/swap-request-list-manager';
@@ -7,16 +8,17 @@ import type {
   ISwapRequestManager,
   UnmarkSwapRequestCommand,
 } from '../../domain/contracts/application/swap-request-manager';
-import type { SessionGateway } from '../../domain/contracts/infrastructure';
-import type { FastifyTypedInstance } from '../../main/fastify/types';
+import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import { assertManagedMinistry } from '../auth/authority-access';
 import type { FastifyController } from '../contracts/fastify-controller';
+import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
 import {
   authErrorResponses,
   errorResponseSchema,
 } from '../dtos/error-response.dto';
-import { ministryIdSchema, swapRequestIdSchema } from '../dtos/id.dto';
+import { ministryIdSchema } from '../dtos/id.dto';
+import { swapRequestIdSchema } from '../dtos/scheduling-id.dto';
 import {
   coverSwapRequestBodySchema,
   coverSwapRequestConflictSchema,

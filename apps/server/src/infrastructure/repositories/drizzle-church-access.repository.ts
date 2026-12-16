@@ -1,7 +1,7 @@
 import { church, identityAudit, member } from '@church/db';
 import { and, count, eq } from 'drizzle-orm';
 import type { ChurchAccessLevel } from '../../domain/authority/types';
-import { UserId } from '../../domain/branded-ids';
+import { UserId } from '../../domain/branded-ids/user-id';
 import type {
   ChurchAccessRepository,
   ChurchAccessTarget,

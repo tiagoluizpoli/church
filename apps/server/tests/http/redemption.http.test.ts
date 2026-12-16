@@ -17,17 +17,16 @@ import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { and, eq } from 'drizzle-orm';
 import pg from 'pg';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import { DbRedemptionManager } from '@/application/db-redemption-manager';
 import { DbVolunteerTransferManager } from '@/application/db-volunteer-transfer-manager';
 import { revokeMinistryHalf } from '@/application/invitation-revocation';
 import { InvitationVerificationCodeManager } from '@/application/invitation-verification-code-manager';
-import {
-  ChurchId,
-  CycleId,
-  MinistryId,
-  RoleId,
-  UserId,
-} from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { CycleId } from '@/domain/branded-ids/cycle-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { RoleId } from '@/domain/branded-ids/role-id';
+import { UserId } from '@/domain/branded-ids/user-id';
 import type {
   AcceptedMinistryGrant,
   AcceptMinistryInvitationInput,
@@ -49,19 +48,17 @@ import type {
   CreateRedemptionAccountInput,
   CreateRedemptionAccountOutput,
 } from '@/domain/contracts/infrastructure/redemption-identity-gateway';
-import {
-  DrizzleInvitationVerificationCodeRepository,
-  DrizzleRedemptionRepository,
-  DrizzleSecurityLogRepository,
-  DrizzleUnitOfWork,
-  DrizzleVolunteerRepository,
-  DrizzleVolunteerTransferRepository,
-} from '@/infrastructure/repositories';
+import { DrizzleInvitationVerificationCodeRepository } from '@/infrastructure/repositories/drizzle-invitation-verification-code.repository';
+import { DrizzleRedemptionRepository } from '@/infrastructure/repositories/drizzle-redemption.repository';
+import { DrizzleSecurityLogRepository } from '@/infrastructure/repositories/drizzle-security-log.repository';
+import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
+import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
+import { DrizzleVolunteerTransferRepository } from '@/infrastructure/repositories/drizzle-volunteer-transfer.repository';
 import { BetterAuthRedemptionIdentityGateway } from '@/infrastructure/services/better-auth-redemption-identity-gateway';
 import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
+import { emailTemplates } from '@/main/di/email-templates';
 import { auth, createServerAuth } from '@/main/di/server-auth';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { runOperatorCommand } from '@/scripts/operator';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
@@ -239,6 +236,7 @@ const {
   ministryInvitationRepository,
   churchRepository,
   notifications,
+  schedulingNotifications,
 } = createMinistryInvitationTestHarness({ db: testDb });
 
 /** Users and Volunteers `seedTwoChurchIdentityFixture` creates. */
@@ -266,7 +264,10 @@ async function createHarness({
   const verificationCodeManager = new InvitationVerificationCodeManager({
     churchIdentity: nullChurchIdentity,
     repository: verificationCodeRepository,
-    emailSender: new CaptureEmailSender({ appName: 'Church' }),
+    emailSender: new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    }),
     generateCode: () => '123456',
     verificationCodeSecret: 'test-secret',
     config: appConfig,
@@ -651,7 +652,7 @@ describe('Church invitation redemption HTTP boundary', () => {
     });
     const checkManager = buildAvailabilityCheckManager({
       db: testDb,
-      notifications,
+      notifications: schedulingNotifications,
     });
     await checkManager.askSchedule({
       churchId: ChurchId.from(fixture.churchA.id),

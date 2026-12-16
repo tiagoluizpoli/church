@@ -4,7 +4,9 @@ import {
   type LooseProps,
 } from '@lunalabs/building-blocks';
 import { type Instant, now } from '@lunalabs/time';
-import type { AssignmentId, ChurchId, UserId } from '../branded-ids';
+import type { AssignmentId } from '../branded-ids/assignment-id';
+import type { ChurchId } from '../branded-ids/church-id';
+import type { UserId } from '../branded-ids/user-id';
 import type { SoftConflictType } from '../conflict/types';
 
 export type AssignmentAuditId = BrandedId<'AssignmentAuditId'>;

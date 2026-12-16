@@ -1,4 +1,4 @@
-import type { MinistryId } from './branded-ids';
+import type { MinistryId } from './branded-ids/ministry-id';
 import type { NotificationEnqueueDataOf } from './notification-kinds';
 
 /** Facts Core writes into the change's identity audit details as given, never reading them. */

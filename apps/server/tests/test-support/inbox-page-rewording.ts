@@ -3,14 +3,12 @@ import { SchedulingNotificationFacts } from '@/application/scheduling-notificati
 import { SchedulingNotificationKinds } from '@/application/scheduling-notification-kinds';
 import type { IInboxPageRewording } from '@/domain/contracts/application/notification-kind-registry';
 import type { NotificationOwner } from '@/domain/entities/notification';
-import {
-  DrizzleAvailabilityCheckRepository,
-  DrizzleChurchRepository,
-  DrizzleCycleRepository,
-  DrizzleMinistryRepository,
-  DrizzlePlanningEventRepository,
-} from '@/infrastructure/repositories';
+import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
+import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
 import type { AnyDrizzleDb } from '@/infrastructure/repositories/drizzle-db.types';
+import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
 
 /** For suites over a fake inbox: every notice reads as stored. */
 export const passThroughInboxPage: IInboxPageRewording<NotificationOwner> = {

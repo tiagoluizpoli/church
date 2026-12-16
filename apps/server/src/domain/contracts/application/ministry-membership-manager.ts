@@ -1,14 +1,13 @@
 import type { Instant } from '@lunalabs/time';
 import type { MinistryMembershipOperation } from '../../authority/types';
-import type {
-  ChurchId,
-  MinistryId,
-  RoleId,
-  UndoKey,
-  UserId,
-} from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { MinistryId } from '../../branded-ids/ministry-id';
+import type { RoleId } from '../../branded-ids/role-id';
+import type { UndoKey } from '../../branded-ids/undo-key';
+import type { UserId } from '../../branded-ids/user-id';
 import type { MinistryAccessLevel } from '../../entities/ministry-membership';
 import type { PersonDetailRole } from '../../entities/people-list-item';
+import type { CoreNotificationRequestSchemas } from '../../notification-kinds';
 import type { IAuthorityManager } from './authority-manager';
 import type { IChurchNotifications } from './church-notifications';
 import type { IMinistryMembershipChange } from './ministry-membership-change';
@@ -181,7 +180,7 @@ export interface DbMinistryMembershipManagerDependencies {
   roleRepository: RoleRepository;
   /** Every Module's answer to a membership change, asked in this order. */
   membershipChanges: IMinistryMembershipChange[];
-  notifications: IChurchNotifications;
+  notifications: IChurchNotifications<CoreNotificationRequestSchemas>;
   undoWindows: IUndoWindows;
   unitOfWork: UnitOfWork;
 }

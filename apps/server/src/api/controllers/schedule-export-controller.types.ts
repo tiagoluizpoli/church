@@ -7,7 +7,7 @@ import type {
   IScheduleExportReader,
   ScheduleExportData,
 } from '../../domain/contracts/application/schedule-export-reader';
-import type { SessionGateway } from '../../domain/contracts/infrastructure';
+import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import type {
   ScheduleExportParams,
   ScheduleExportRangeQuery,

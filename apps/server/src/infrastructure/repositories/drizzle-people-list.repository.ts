@@ -25,7 +25,7 @@ import {
   sql,
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { UserId } from '../../domain/branded-ids';
+import { UserId } from '../../domain/branded-ids/user-id';
 import type {
   GetPersonInput,
   ListPeopleInput,

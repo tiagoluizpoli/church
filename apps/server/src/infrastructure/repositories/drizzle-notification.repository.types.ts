@@ -1,8 +1,11 @@
 import type { SQL } from 'drizzle-orm';
+import type { InboxKinds } from '../../domain/notification-kinds';
 import type { AnyDrizzleDb } from './drizzle-db.types';
 
 export interface DrizzleNotificationRepositoryInput {
   db: AnyDrizzleDb;
+  /** Every Module's inbox kinds, to re-validate each stored row by its own. */
+  inboxKinds: InboxKinds;
 }
 
 export interface ScopeMidnightInput {

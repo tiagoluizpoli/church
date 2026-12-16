@@ -5,7 +5,7 @@
  * lacks the function, then 404 for an object they may not reach,
  * indistinguishable from a missing one.
  */
-import type { MinistryId } from '../../domain/branded-ids';
+import type { MinistryId } from '../../domain/branded-ids/ministry-id';
 import { RefusalError } from '../utils/refusal-error';
 import { requestCaller } from '../utils/request-caller';
 import type {

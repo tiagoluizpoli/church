@@ -1,11 +1,9 @@
-import type {
-  AssignmentId,
-  ChurchId,
-  ShiftId,
-  ShiftRequirementId,
-  UserId,
-  VolunteerId,
-} from '../../branded-ids';
+import type { AssignmentId } from '../../branded-ids/assignment-id';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { ShiftId } from '../../branded-ids/shift-id';
+import type { ShiftRequirementId } from '../../branded-ids/shift-requirement-id';
+import type { UserId } from '../../branded-ids/user-id';
+import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import type { Assignment } from '../../entities/assignment';
 import type { MinistryParticipation } from '../../entities/ministry-participation';
 import type { Shift } from '../../entities/shift';

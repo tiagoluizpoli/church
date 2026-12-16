@@ -1,6 +1,7 @@
 import type { Auth } from '@church/auth';
 import { isAPIError } from 'better-auth/api';
-import { ChurchId, UserId } from '../../domain/branded-ids';
+import { ChurchId } from '../../domain/branded-ids/church-id';
+import { UserId } from '../../domain/branded-ids/user-id';
 import type {
   CallerSession,
   LookupSessionInput,

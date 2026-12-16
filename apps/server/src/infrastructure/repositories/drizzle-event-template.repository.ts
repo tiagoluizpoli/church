@@ -2,10 +2,8 @@ import { eventTemplate, templateTimeBlock, usuallyServes } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { nowAsDate } from '@lunalabs/time';
 import { and, asc, eq, inArray, notInArray, sql } from 'drizzle-orm';
-import {
-  type EventTemplateId,
-  TemplateTimeBlockId,
-} from '../../domain/branded-ids';
+import type { EventTemplateId } from '../../domain/branded-ids/event-template-id';
+import { TemplateTimeBlockId } from '../../domain/branded-ids/template-time-block-id';
 import type {
   CreateEventTemplateInput,
   DeleteEventTemplateInput,

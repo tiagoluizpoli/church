@@ -2,14 +2,12 @@ import { shiftRequirement } from '@church/db';
 import { fromDate } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  ChurchId,
-  EventId,
-  EventTimeBlockId,
-  ShiftId,
-  ShiftRequirementId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { EventId } from '@/domain/branded-ids/event-id';
+import { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
+import { ShiftId } from '@/domain/branded-ids/shift-id';
+import { ShiftRequirementId } from '@/domain/branded-ids/shift-requirement-id';
+import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizzle-assignment.repository';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildRole } from '@/seeds/builders/ministry';

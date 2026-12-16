@@ -1,7 +1,10 @@
 import { parseInstant } from '@lunalabs/time';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DbScheduleChangeReader } from '@/application/db-schedule-change-reader';
-import { ChurchId, CycleId, ShiftId, VolunteerId } from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { CycleId } from '@/domain/branded-ids/cycle-id';
+import { ShiftId } from '@/domain/branded-ids/shift-id';
+import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import { ASSIGNMENT_STATUS_OPTIONS } from '@/domain/entities/assignment';
 import { isEventTimeBlockCancelled } from '@/domain/event-time-block-cancellation';
 import type { ScheduleAssignmentSnapshot } from '@/domain/schedule-last-told';

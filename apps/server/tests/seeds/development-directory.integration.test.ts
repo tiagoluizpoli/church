@@ -54,7 +54,7 @@ import {
 } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { expectAssignmentRequirementsToAgree } from './assignment-requirement-contract';
-import { NOTIFICATION_KIND_OPTIONS } from '@/domain/notification-kinds';
+import { NOTIFICATION_KIND_OPTIONS } from '@/main/di/notification-kinds';
 import { createFastify } from '@/main/fastify/setup';
 import {
   SEED_PERSONA_PASSWORD,

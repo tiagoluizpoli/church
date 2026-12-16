@@ -1,7 +1,5 @@
-import type {
-  ChurchInvitationId,
-  MinistryInvitationId,
-} from '../../branded-ids';
+import type { ChurchInvitationId } from '../../branded-ids/church-invitation-id';
+import type { MinistryInvitationId } from '../../branded-ids/ministry-invitation-id';
 
 /** Only identifiers and the failure class: never credentials, codes or cookies. */
 export interface RedemptionFailureEntry {

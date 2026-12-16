@@ -29,8 +29,8 @@ import {
   weekdayIndex,
 } from '@lunalabs/time';
 import { sql } from 'drizzle-orm';
-import { NOTIFICATION_KIND_OPTIONS } from '../../src/domain/notification-kinds';
 import { recurrenceNamesDay } from '../../src/domain/recurrence';
+import { NOTIFICATION_KIND_OPTIONS } from '../../src/main/di/notification-kinds';
 import type { DevelopmentBlueprint } from '../blueprints/development';
 import type { ChurchDirectoryBlueprint } from '../blueprints/directory/types';
 import { losingGatheringBlocks } from '../blueprints/gathering-precedence';

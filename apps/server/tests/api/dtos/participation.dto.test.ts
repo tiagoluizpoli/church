@@ -4,7 +4,7 @@ import {
   participationMapper,
   shiftResponseSchema,
 } from '@/api/dtos/participation.dto';
-import { CycleId } from '@/domain/branded-ids';
+import { CycleId } from '@/domain/branded-ids/cycle-id';
 import type {
   CycleParticipationView,
   ParticipationEventTimeBlockView,

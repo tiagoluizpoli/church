@@ -3,7 +3,9 @@ import { NotFoundError } from '@lunalabs/building-blocks';
 import { fromDate } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ChurchId, EventId, EventTimeBlockId } from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { EventId } from '@/domain/branded-ids/event-id';
+import { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
 import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
 import { buildEvent } from '@/seeds/builders/scheduling';
 import {

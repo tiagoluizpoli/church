@@ -25,7 +25,10 @@ import {
 } from 'drizzle-orm';
 import type { NotificationRepository } from '../../domain/contracts/infrastructure/notification.repository';
 import type { TransactionContext } from '../../domain/contracts/infrastructure/transaction-context';
-import type { NotificationPayload } from '../../domain/notification-kinds';
+import type {
+  InboxKinds,
+  NotificationPayload,
+} from '../../domain/notification-kinds';
 import { mapNotification } from '../mappers/notification.mapper';
 import type { AnyDrizzleDb } from './drizzle-db.types';
 import type {
@@ -49,9 +52,11 @@ function ownedBy({ recipientId, scopeId }: NotificationOwner) {
 
 export class DrizzleNotificationRepository implements NotificationRepository {
   private readonly db: AnyDrizzleDb;
+  private readonly inboxKinds: InboxKinds;
 
-  constructor({ db }: DrizzleNotificationRepositoryInput) {
+  constructor({ db, inboxKinds }: DrizzleNotificationRepositoryInput) {
     this.db = db;
+    this.inboxKinds = inboxKinds;
   }
 
   async create({
@@ -88,7 +93,7 @@ export class DrizzleNotificationRepository implements NotificationRepository {
           .where(eq(notification.sourceOutboxId, sourceOutboxId))
       )[0];
     if (!row) throw new Error('Notification insert failed');
-    return mapNotification(row);
+    return mapNotification({ row, inboxKinds: this.inboxKinds });
   }
 
   async list({
@@ -139,7 +144,9 @@ export class DrizzleNotificationRepository implements NotificationRepository {
       .limit(limit + 1);
 
     const pageRows = rows.slice(0, limit);
-    const items = pageRows.map((row) => mapNotification(row));
+    const items = pageRows.map((row) =>
+      mapNotification({ row, inboxKinds: this.inboxKinds }),
+    );
     const last = pageRows.at(-1);
     return {
       items,

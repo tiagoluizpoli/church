@@ -28,13 +28,16 @@ import {
   vi,
 } from 'vitest';
 import { AuthorityGuard } from '@/api/auth/authority-guard';
+import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import { MinistryController } from '@/api/controllers/ministry-controller';
 import { DbMinistryInvitationManager } from '@/application/db-ministry-invitation-manager';
-import { ChurchId, MinistryId, UserId } from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { UserId } from '@/domain/branded-ids/user-id';
 import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
-import { DrizzleRedemptionRepository } from '@/infrastructure/repositories';
+import type { CoreNotificationRequestSchemas } from '@/domain/notification-kinds';
+import { DrizzleRedemptionRepository } from '@/infrastructure/repositories/drizzle-redemption.repository';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
@@ -75,7 +78,7 @@ type Persona = ManagementPersona;
 
 interface BuildAppInput {
   config?: AppConfig;
-  notifications?: IChurchNotifications;
+  notifications?: IChurchNotifications<CoreNotificationRequestSchemas>;
 }
 
 /** Real managers, repositories and AuthorityService; only session and Active Church are seams. */

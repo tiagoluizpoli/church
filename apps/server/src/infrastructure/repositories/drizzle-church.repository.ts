@@ -30,7 +30,8 @@ import {
   or,
 } from 'drizzle-orm';
 import { union } from 'drizzle-orm/pg-core';
-import { ChurchId, type UserId } from '../../domain/branded-ids';
+import { ChurchId } from '../../domain/branded-ids/church-id';
+import type { UserId } from '../../domain/branded-ids/user-id';
 import {
   type ChurchAddress,
   ChurchAddressesRefused,

@@ -1,6 +1,6 @@
 import { templatePrecedence } from '@church/db';
 import { parseTimeOfDay } from '@lunalabs/time';
-import type { EventTemplateId } from '../../src/domain/branded-ids';
+import type { EventTemplateId } from '../../src/domain/branded-ids/event-template-id';
 import { toStoredPrecedence } from '../../src/domain/template-precedence';
 import type { ChurchAddressBlueprint } from '../blueprints/directory/types';
 import type {

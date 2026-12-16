@@ -1,4 +1,4 @@
-import type { ContactForm } from '@/features/church-settings/church-settings-form';
+import type { ContactForm } from '@/features/church-settings/church-settings-form.types';
 
 export interface UpdateInput {
   key: string;

@@ -1,4 +1,6 @@
-import type { ChurchId, MinistryId, RoleId } from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { MinistryId } from '../../branded-ids/ministry-id';
+import type { RoleId } from '../../branded-ids/role-id';
 import type { Role } from '../../entities/role';
 import type { ArchiveBlockerAnswer } from '@/domain/contracts/infrastructure/archive-blocker-answer';
 import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';

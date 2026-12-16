@@ -1,12 +1,10 @@
 import type { OutboxMessageStatus } from '@lunalabs/notifications';
 import type { Instant } from '@lunalabs/time';
-import type {
-  ChurchId,
-  ChurchInvitationId,
-  MinistryId,
-  RoleId,
-  UserId,
-} from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { ChurchInvitationId } from '../../branded-ids/church-invitation-id';
+import type { MinistryId } from '../../branded-ids/ministry-id';
+import type { RoleId } from '../../branded-ids/role-id';
+import type { UserId } from '../../branded-ids/user-id';
 import type { ChurchIdentitySnapshot } from '../../church-identity-snapshot';
 import type { MinistryInvitation } from '../../entities/ministry-invitation';
 import type { MinistryAccessLevel } from '../../entities/ministry-membership';

@@ -2,7 +2,13 @@
 // biome-ignore-all lint/suspicious/noExplicitAny: needed for type tests
 
 import { describe, it } from 'vitest';
-import type { AssignmentId, EventId, EventTimeBlockId, MinistryId, RoleId, UnavailableShiftId, VolunteerId } from '@/domain/branded-ids';
+import type { AssignmentId } from '@/domain/branded-ids/assignment-id';
+import type { EventId } from '@/domain/branded-ids/event-id';
+import type { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
+import type { MinistryId } from '@/domain/branded-ids/ministry-id';
+import type { RoleId } from '@/domain/branded-ids/role-id';
+import type { UnavailableShiftId } from '@/domain/branded-ids/unavailable-shift-id';
+import type { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import type { AssignmentRepository } from '@/domain/contracts/infrastructure/assignment.repository';
 import type { AssignmentAuditRepository } from '@/domain/contracts/infrastructure/assignment-audit.repository';
 import type { EventRepository } from '@/domain/contracts/infrastructure/event.repository';

@@ -1,17 +1,5 @@
 import type { NotificationFilters } from '@/features/notifications/lib/notification-filters.types';
-import type {
-  GetNotificationsCategory,
-  GetNotificationsParams,
-} from '@/infrastructure/api/churchAPI.schemas';
-
-/** The five categories in the order the Tipo filter offers them. */
-export const NOTIFICATION_CATEGORIES = [
-  'schedules',
-  'availability',
-  'swaps',
-  'ministries',
-  'events',
-] as const satisfies readonly GetNotificationsCategory[];
+import type { GetNotificationsParams } from '@/infrastructure/api/churchAPI.schemas';
 
 /** The list endpoint's query params for these filters; nothing when none is set. */
 export function notificationFilterParams(

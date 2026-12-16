@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { DbCycleManager } from '@/application/db-cycle-manager';
 import { DbEventTemplateManager } from '@/application/db-event-template-manager';
 import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
-import { ChurchId } from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
 import { OverlappingCycleError } from '@/domain/errors/overlapping-cycle';
 import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
 import { DrizzleActuallyServesRepository } from '@/infrastructure/repositories/drizzle-actually-serves.repository';

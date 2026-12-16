@@ -1,6 +1,7 @@
 import { parseTimeOfDay } from '@lunalabs/time';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ChurchId, MinistryId } from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
 import type { UpsertUsualSetupBlockInput } from '@/domain/contracts/infrastructure/usual-setup.repository';
 import { DrizzleUsualSetupRepository } from '@/infrastructure/repositories/drizzle-usual-setup.repository';
 import { DrizzleUsuallyServesRepository } from '@/infrastructure/repositories/drizzle-usually-serves.repository';

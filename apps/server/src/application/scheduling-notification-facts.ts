@@ -1,6 +1,7 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { compareCalendarDays, now, today } from '@lunalabs/time';
-import { CycleId, MinistryId } from '../domain/branded-ids';
+import { CycleId } from '../domain/branded-ids/cycle-id';
+import { MinistryId } from '../domain/branded-ids/ministry-id';
 import type {
   ISchedulingNotificationFacts,
   ResolveAvailabilityInput,
@@ -14,11 +15,11 @@ import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.r
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { PlanningEventRepository } from '../domain/contracts/infrastructure/planning-event.repository';
 import type { Notification } from '../domain/entities/notification';
+import type { ResolvedDeliveryFacts } from '../domain/notification-kinds';
 import type {
   AvailabilityDeliveryFacts,
   CycleReadyToPrepareDeliveryFacts,
-  ResolvedDeliveryFacts,
-} from '../domain/notification-kinds';
+} from '../domain/scheduling-notification-kinds';
 import {
   noticeScope,
   wordedForHiddenChoice,

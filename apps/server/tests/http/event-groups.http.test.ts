@@ -18,25 +18,25 @@ import {
   vi,
 } from 'vitest';
 import { AuthorityGuard } from '@/api/auth/authority-guard';
+import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import { EventGroupController } from '@/api/controllers/event-group-controller';
 import { ScheduleExportController } from '@/api/controllers/schedule-export-controller';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbEventGroupManager } from '@/application/db-event-group-manager';
 import { DbScheduleChangeReader } from '@/application/db-schedule-change-reader';
 import { DbScheduleExportReader } from '@/application/db-schedule-export-reader';
-import { ChurchId, EventTemplateId } from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { EventTemplateId } from '@/domain/branded-ids/event-template-id';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import {
-  DrizzleAssignmentRepository,
-  DrizzleMinistryParticipationRepository,
-  DrizzleRoleRepository,
-  DrizzleShiftRepository,
-} from '@/infrastructure/repositories';
+import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizzle-assignment.repository';
 import { DrizzleEventGroupRepository } from '@/infrastructure/repositories/drizzle-event-group.repository';
 import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
 import { DrizzleMinistrySchedulingSettingsRepository } from '@/infrastructure/repositories/drizzle-ministry-scheduling-settings.repository';
+import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
 import { DrizzleScheduleExportRepository } from '@/infrastructure/repositories/drizzle-schedule-export.repository';
+import { DrizzleShiftRepository } from '@/infrastructure/repositories/drizzle-shift.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import {
   TYPST_BINARY,
@@ -45,7 +45,6 @@ import {
   TYPST_VERSION,
 } from '@/infrastructure/typst/typst-paths';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildEventTemplate } from '@/seeds/builders/planning';
 import {
   resetSchedulingPhase3Db,

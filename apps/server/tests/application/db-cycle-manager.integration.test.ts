@@ -4,7 +4,9 @@ import { parseCalendarDay, parseInstant, parseTimeOfDay } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DbCycleManager } from '@/application/db-cycle-manager';
-import { ChurchId, CycleId, MinistryId } from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { CycleId } from '@/domain/branded-ids/cycle-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
 import type {
   CycleSendInput,
   ICalendarChange,

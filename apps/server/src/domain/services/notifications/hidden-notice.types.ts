@@ -1,8 +1,8 @@
 import type { Notification } from '@/domain/entities/notification';
-import type { NotificationPayload } from '@/domain/notification-kinds';
+import type { SchedulingNotificationPayload } from '@/domain/scheduling-notification-kinds';
 
 export type HideablePayload = Extract<
-  NotificationPayload,
+  SchedulingNotificationPayload,
   { kind: 'event_cancelled' | 'event_changed' }
 >;
 

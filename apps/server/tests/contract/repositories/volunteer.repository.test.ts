@@ -1,11 +1,9 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { parseInstant } from '@lunalabs/time';
-import type {
-  ChurchId,
-  MinistryId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import type { ChurchId } from '@/domain/branded-ids/church-id';
+import type { MinistryId } from '@/domain/branded-ids/ministry-id';
+import type { UserId } from '@/domain/branded-ids/user-id';
+import type { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import type {
   FindVolunteerByUserIdGloballyInput,
   FindVolunteerByUserIdInput,

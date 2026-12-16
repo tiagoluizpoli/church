@@ -4,7 +4,9 @@ import type {
   TypstRenderInput,
 } from '@lunalabs/document-rendering';
 import type { CalendarDay } from '@lunalabs/time';
-import type { ChurchId, CycleId, MinistryId } from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { CycleId } from '../../branded-ids/cycle-id';
+import type { MinistryId } from '../../branded-ids/ministry-id';
 import type { IScheduleChangeReader } from './schedule-change-reader';
 import type { EventGroupRepository } from '@/domain/contracts/infrastructure/event-group.repository';
 import type { ScheduleExportRepository } from '@/domain/contracts/infrastructure/schedule-export.repository';

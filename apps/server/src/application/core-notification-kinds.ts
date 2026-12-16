@@ -1,7 +1,8 @@
 import type { AppConfig } from '@church/app-config';
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { fromDate } from '@lunalabs/time';
-import { MinistryId, UserId } from '../domain/branded-ids';
+import { MinistryId } from '../domain/branded-ids/ministry-id';
+import { UserId } from '../domain/branded-ids/user-id';
 import type { ChurchRecipient } from '../domain/contracts/application/church-notifications';
 import type {
   CoreKindFactsInput,
@@ -37,6 +38,9 @@ import type {
 import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
 import type { VolunteerTransferRepository } from '../domain/contracts/infrastructure/volunteer-transfer.repository';
 import {
+  type CoreNotificationRequestDataOf,
+  coreNotificationDeliveryFactsSchemas,
+  coreNotificationRequestDataSchemas,
   type MinistryAddedDeliveryFacts,
   type MinistryInvitationDeliveryFacts,
   type MinistryLeaderLevelChangedDeliveryFacts,
@@ -45,9 +49,6 @@ import {
   ministryInvitationNotificationDataSchema,
   ministryLeaderLevelChangedNotificationDataSchema,
   ministryRemovedNotificationDataSchema,
-  type NotificationRequestDataOf,
-  notificationDeliveryFactsSchemas,
-  notificationRequestDataSchemas,
   type ResolvedDeliveryFacts,
   type TransferDigestDeliveryFacts,
 } from '../domain/notification-kinds';
@@ -100,12 +101,12 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
   notificationKinds(): NotificationKindHandler<ChurchRecipient>[] {
     const ministryInvitation: NotificationKindHandler<
       ChurchRecipient,
-      NotificationRequestDataOf<'ministry_invitation'>,
+      CoreNotificationRequestDataOf<'ministry_invitation'>,
       MinistryInvitationDeliveryFacts
     > = {
       kind: 'ministry_invitation',
-      dataSchema: notificationRequestDataSchemas.ministry_invitation,
-      factsSchema: notificationDeliveryFactsSchemas.ministry_invitation,
+      dataSchema: coreNotificationRequestDataSchemas.ministry_invitation,
+      factsSchema: coreNotificationDeliveryFactsSchemas.ministry_invitation,
       loadFacts: async ({ to, data }) => {
         const resolved = await this.loadPendingInvitationFacts({
           churchId: to.churchId,
@@ -149,12 +150,12 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
 
     const ministryAdded: NotificationKindHandler<
       ChurchRecipient,
-      NotificationRequestDataOf<'ministry_added'>,
+      CoreNotificationRequestDataOf<'ministry_added'>,
       MinistryAddedDeliveryFacts
     > = {
       kind: 'ministry_added',
-      dataSchema: notificationRequestDataSchemas.ministry_added,
-      factsSchema: notificationDeliveryFactsSchemas.ministry_added,
+      dataSchema: coreNotificationRequestDataSchemas.ministry_added,
+      factsSchema: coreNotificationDeliveryFactsSchemas.ministry_added,
       loadFacts: async ({ to, data }) =>
         loadedWithQueuedIdentity({
           resolved: await this.loadMinistryAddedFacts({
@@ -186,12 +187,12 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
 
     const ministryRemoved: NotificationKindHandler<
       ChurchRecipient,
-      NotificationRequestDataOf<'ministry_removed'>,
+      CoreNotificationRequestDataOf<'ministry_removed'>,
       MinistryRemovedDeliveryFacts
     > = {
       kind: 'ministry_removed',
-      dataSchema: notificationRequestDataSchemas.ministry_removed,
-      factsSchema: notificationDeliveryFactsSchemas.ministry_removed,
+      dataSchema: coreNotificationRequestDataSchemas.ministry_removed,
+      factsSchema: coreNotificationDeliveryFactsSchemas.ministry_removed,
       loadFacts: async ({ to, data }) =>
         loadedWithQueuedIdentity({
           resolved: await this.loadMinistryRemovedFacts({
@@ -220,13 +221,14 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
 
     const ministryLeaderLevelChanged: NotificationKindHandler<
       ChurchRecipient,
-      NotificationRequestDataOf<'ministry_leader_level_changed'>,
+      CoreNotificationRequestDataOf<'ministry_leader_level_changed'>,
       MinistryLeaderLevelChangedDeliveryFacts
     > = {
       kind: 'ministry_leader_level_changed',
-      dataSchema: notificationRequestDataSchemas.ministry_leader_level_changed,
+      dataSchema:
+        coreNotificationRequestDataSchemas.ministry_leader_level_changed,
       factsSchema:
-        notificationDeliveryFactsSchemas.ministry_leader_level_changed,
+        coreNotificationDeliveryFactsSchemas.ministry_leader_level_changed,
       loadFacts: async ({ to, data }) =>
         loadedWithQueuedIdentity({
           resolved: await this.loadMinistryLeaderLevelChangedFacts({
@@ -255,12 +257,13 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
     // Transfer kinds are email-only: no inbox template, so the inbox skips them.
     const transferMinistryDigest: NotificationKindHandler<
       ChurchRecipient,
-      NotificationRequestDataOf<'transfer_ministry_digest'>,
+      CoreNotificationRequestDataOf<'transfer_ministry_digest'>,
       TransferDigestDeliveryFacts
     > = {
       kind: 'transfer_ministry_digest',
-      dataSchema: notificationRequestDataSchemas.transfer_ministry_digest,
-      factsSchema: notificationDeliveryFactsSchemas.transfer_ministry_digest,
+      dataSchema: coreNotificationRequestDataSchemas.transfer_ministry_digest,
+      factsSchema:
+        coreNotificationDeliveryFactsSchemas.transfer_ministry_digest,
       loadFacts: async ({ to, data }) =>
         loadedWithQueuedIdentity({
           resolved: await this.loadTransferDigestFacts({ to, data }),
@@ -276,14 +279,15 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
 
     const transferLeaderlessMinistry: NotificationKindHandler<
       ChurchRecipient,
-      NotificationRequestDataOf<'transfer_leaderless_ministry'>,
+      CoreNotificationRequestDataOf<'transfer_leaderless_ministry'>,
       TransferDigestDeliveryFacts
     > = {
       ...transferMinistryDigest,
       kind: 'transfer_leaderless_ministry',
-      dataSchema: notificationRequestDataSchemas.transfer_leaderless_ministry,
+      dataSchema:
+        coreNotificationRequestDataSchemas.transfer_leaderless_ministry,
       factsSchema:
-        notificationDeliveryFactsSchemas.transfer_leaderless_ministry,
+        coreNotificationDeliveryFactsSchemas.transfer_leaderless_ministry,
       email: ({ data, address }) =>
         transferDigestEmail({
           kind: 'transfer.leaderless-ministry',

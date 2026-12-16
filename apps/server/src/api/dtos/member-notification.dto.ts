@@ -3,176 +3,96 @@ import { calendarDaySchema, fromDate, instantSchema } from '@lunalabs/time';
 import { z } from 'zod';
 import type { MemberNotificationPage } from '../../domain/contracts/application/notification-manager';
 import type { Notification } from '../../domain/entities/notification';
-import {
-  availabilityNotificationDataSchema,
-  cycleReadyToPrepareNotificationDataSchema,
-  eventCancelledNotificationDataSchema,
-  eventChangedNotificationDataSchema,
-  ministryAddedNotificationDataSchema,
-  ministryInvitationNotificationDataSchema,
-  ministryLeaderLevelChangedNotificationDataSchema,
-  ministryRemovedNotificationDataSchema,
-  NOTIFICATION_CATEGORY_OPTIONS,
-  notificationCategoryOf,
-  schedulePublishedNotificationDataSchema,
-  scheduleUpdatedNotificationDataSchema,
-  swapRequestAnsweredNotificationDataSchema,
-  swapRequestCoveredNotificationDataSchema,
-  swapRequestNotificationDataSchema,
-  swapRequestPlacedNotificationDataSchema,
-} from '../../domain/notification-kinds';
+import type { InboxKinds } from '../../domain/notification-kinds';
 import { idSchema, ministryIdSchema, notificationIdSchema } from './id.dto';
 
-/** The inbox group a kind is filed under, derived from it when read. */
-const notificationCategorySchema = z.enum(NOTIFICATION_CATEGORY_OPTIONS);
+export interface MemberNotificationSchemasInput {
+  /** Every Module's inbox kinds and categories, in the API's order. */
+  inboxKinds: InboxKinds;
+}
 
-/** One member Notification: typed kind/data, its category and Instants, never rendered text. */
-export const memberNotificationResponseSchema = z.discriminatedUnion('kind', [
-  z.object({
-    id: idSchema,
-    kind: z.literal('ministry_invitation'),
-    category: notificationCategorySchema,
-    data: ministryInvitationNotificationDataSchema,
-    createdAt: instantSchema,
-    readAt: instantSchema.optional(),
-  }),
-  z.object({
-    id: idSchema,
-    kind: z.literal('availability_opened'),
-    category: notificationCategorySchema,
-    data: availabilityNotificationDataSchema,
-    createdAt: instantSchema,
-    readAt: instantSchema.optional(),
-  }),
-  z.object({
-    id: idSchema,
-    kind: z.literal('availability_reminder'),
-    category: notificationCategorySchema,
-    data: availabilityNotificationDataSchema,
-    createdAt: instantSchema,
-    readAt: instantSchema.optional(),
-  }),
-  z.object({
-    id: idSchema,
-    kind: z.literal('schedule_published'),
-    category: notificationCategorySchema,
-    data: schedulePublishedNotificationDataSchema,
-    createdAt: instantSchema,
-    readAt: instantSchema.optional(),
-  }),
-  z.object({
-    id: idSchema,
-    kind: z.literal('schedule_updated'),
-    category: notificationCategorySchema,
-    data: scheduleUpdatedNotificationDataSchema,
-    createdAt: instantSchema,
-    readAt: instantSchema.optional(),
-  }),
-  z.object({
-    id: idSchema,
-    kind: z.literal('cycle_ready_to_prepare'),
-    category: notificationCategorySchema,
-    data: cycleReadyToPrepareNotificationDataSchema,
-    createdAt: instantSchema,
-    readAt: instantSchema.optional(),
-  }),
-  z.object({
-    id: idSchema,
-    kind: z.literal('event_changed'),
-    category: notificationCategorySchema,
-    data: eventChangedNotificationDataSchema,
-    createdAt: instantSchema,
-    readAt: instantSchema.optional(),
-  }),
-  z.object({
-    id: idSchema,
-    kind: z.literal('event_cancelled'),
-    category: notificationCategorySchema,
-    data: eventCancelledNotificationDataSchema,
-    createdAt: instantSchema,
-    readAt: instantSchema.optional(),
-  }),
-  z.object({
-    id: idSchema,
-    kind: z.literal('swap_request'),
-    category: notificationCategorySchema,
-    data: swapRequestNotificationDataSchema,
-    createdAt: instantSchema,
-    readAt: instantSchema.optional(),
-  }),
-  z.object({
-    id: idSchema,
-    kind: z.literal('swap_request_answered'),
-    category: notificationCategorySchema,
-    data: swapRequestAnsweredNotificationDataSchema,
-    createdAt: instantSchema,
-    readAt: instantSchema.optional(),
-  }),
-  z.object({
-    id: idSchema,
-    kind: z.literal('swap_request_covered'),
-    category: notificationCategorySchema,
-    data: swapRequestCoveredNotificationDataSchema,
-    createdAt: instantSchema,
-    readAt: instantSchema.optional(),
-  }),
-  z.object({
-    id: idSchema,
-    kind: z.literal('swap_request_placed'),
-    category: notificationCategorySchema,
-    data: swapRequestPlacedNotificationDataSchema,
-    createdAt: instantSchema,
-    readAt: instantSchema.optional(),
-  }),
-  z.object({
-    id: idSchema,
-    kind: z.literal('ministry_added'),
-    category: notificationCategorySchema,
-    data: ministryAddedNotificationDataSchema,
-    createdAt: instantSchema,
-    readAt: instantSchema.optional(),
-  }),
-  z.object({
-    id: idSchema,
-    kind: z.literal('ministry_removed'),
-    category: notificationCategorySchema,
-    data: ministryRemovedNotificationDataSchema,
-    createdAt: instantSchema,
-    readAt: instantSchema.optional(),
-  }),
-  z.object({
-    id: idSchema,
-    kind: z.literal('ministry_leader_level_changed'),
-    category: notificationCategorySchema,
-    data: ministryLeaderLevelChangedNotificationDataSchema,
-    createdAt: instantSchema,
-    readAt: instantSchema.optional(),
-  }),
-]);
-export type MemberNotificationResponse = z.infer<
-  typeof memberNotificationResponseSchema
+/**
+ * The inbox's response and filter schemas, built from every Module's kinds in
+ * the order the composition root writes out.
+ */
+export function memberNotificationSchemas({
+  inboxKinds,
+}: MemberNotificationSchemasInput) {
+  const { dataSchemas, categories, categoryOf } = inboxKinds;
+  /** The inbox group a kind is filed under, derived from it when read. */
+  const notificationCategorySchema = z.enum(categories);
+  const [first, ...rest] = Object.entries(dataSchemas).map(([kind, data]) =>
+    z.object({
+      id: idSchema,
+      kind: z.literal(kind),
+      category: notificationCategorySchema,
+      data,
+      createdAt: instantSchema,
+      readAt: instantSchema.optional(),
+    }),
+  );
+  if (!first) throw new Error('No inbox kinds to publish');
+  /** One member Notification: typed kind/data, its category and Instants, never rendered text. */
+  const memberNotificationResponseSchema = z.discriminatedUnion('kind', [
+    first,
+    ...rest,
+  ]);
+  type MemberNotificationResponse = z.infer<
+    typeof memberNotificationResponseSchema
+  >;
+
+  const memberNotificationListResponseSchema = z.object({
+    items: z.array(memberNotificationResponseSchema),
+    nextCursor: z.string().optional(),
+    unreadCount: z.number().int().nonnegative(),
+  });
+
+  const memberNotificationsQuerystringSchema = z.object({
+    cursor: z
+      .string()
+      .refine((cursor) => decodeNotificationCursor({ cursor }) !== undefined, {
+        message: 'Invalid cursor',
+      })
+      .optional(),
+    unread: z.stringbool().optional(),
+    category: notificationCategorySchema.optional(),
+    ministryId: ministryIdSchema.optional(),
+    /** Church-local calendar days, inclusive. */
+    from: calendarDaySchema.optional(),
+    to: calendarDaySchema.optional(),
+  });
+
+  function toResponse(n: Notification): MemberNotificationResponse {
+    return {
+      id: n.id as string,
+      ...n.payload,
+      category: categoryOf({ kind: n.payload.kind }),
+      createdAt: fromDate({ date: n.createdAt }),
+      readAt: n.readAt,
+    };
+  }
+
+  return {
+    memberNotificationResponseSchema,
+    memberNotificationListResponseSchema,
+    memberNotificationsQuerystringSchema,
+    memberNotificationMapper: {
+      toResponse,
+      listToResponse(page: MemberNotificationPage) {
+        return {
+          items: page.items.map(toResponse),
+          nextCursor: page.nextCursor,
+          unreadCount: page.unreadCount,
+        };
+      },
+    },
+  };
+}
+
+/** The inbox schemas the composition root builds once for every controller that returns notices. */
+export type MemberNotificationSchemas = ReturnType<
+  typeof memberNotificationSchemas
 >;
-
-export const memberNotificationListResponseSchema = z.object({
-  items: z.array(memberNotificationResponseSchema),
-  nextCursor: z.string().optional(),
-  unreadCount: z.number().int().nonnegative(),
-});
-
-export const memberNotificationsQuerystringSchema = z.object({
-  cursor: z
-    .string()
-    .refine((cursor) => decodeNotificationCursor({ cursor }) !== undefined, {
-      message: 'Invalid cursor',
-    })
-    .optional(),
-  unread: z.stringbool().optional(),
-  category: notificationCategorySchema.optional(),
-  ministryId: ministryIdSchema.optional(),
-  /** Church-local calendar days, inclusive. */
-  from: calendarDaySchema.optional(),
-  to: calendarDaySchema.optional(),
-});
 
 export const notificationMinistryOptionsResponseSchema = z.object({
   items: z.array(z.object({ id: idSchema, name: z.string() })),
@@ -183,24 +103,3 @@ export const memberNotificationParamsSchema = z.object({
 });
 
 export const markedResponseSchema = z.object({ marked: z.literal(true) });
-
-function toResponse(n: Notification): MemberNotificationResponse {
-  return {
-    id: n.id as string,
-    ...n.payload,
-    category: notificationCategoryOf({ kind: n.payload.kind }),
-    createdAt: fromDate({ date: n.createdAt }),
-    readAt: n.readAt,
-  };
-}
-
-export const memberNotificationMapper = {
-  toResponse,
-  listToResponse(page: MemberNotificationPage) {
-    return {
-      items: page.items.map(toResponse),
-      nextCursor: page.nextCursor,
-      unreadCount: page.unreadCount,
-    };
-  },
-};

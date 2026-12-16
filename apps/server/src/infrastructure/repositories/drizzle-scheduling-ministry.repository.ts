@@ -1,6 +1,6 @@
 import { ministryParticipation, shift } from '@church/db';
 import { and, eq } from 'drizzle-orm';
-import type { MinistryId } from '../../domain/branded-ids';
+import type { MinistryId } from '../../domain/branded-ids/ministry-id';
 import type {
   ResolveParticipationMinistryInput,
   ResolveShiftMinistryInput,

@@ -1,5 +1,7 @@
 import type { AppConfig } from '@church/app-config';
-import type { ChurchId, MinistryId, UserId } from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { MinistryId } from '../../branded-ids/ministry-id';
+import type { UserId } from '../../branded-ids/user-id';
 import type {
   MinistryCandidatesPage,
   MinistryMembersFilters,

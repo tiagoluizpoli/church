@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DbChurchProgrammeManager } from '@/application/db-church-programme-manager';
 import { DbEventTemplateManager } from '@/application/db-event-template-manager';
-import { ChurchId } from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
 import { DrizzleChurchProgrammeRepository } from '@/infrastructure/repositories/drizzle-church-programme.repository';
 import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';
 import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositories/drizzle-template-precedence.repository';

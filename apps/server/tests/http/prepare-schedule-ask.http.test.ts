@@ -26,23 +26,23 @@ import {
   vi,
 } from 'vitest';
 import { AuthorityGuard } from '@/api/auth/authority-guard';
+import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import { ChurchNotifications } from '@/application/church-notifications';
 import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbAvailabilityCheckManager } from '@/application/db-availability-check-manager';
-import {
-  ChurchId,
-  CycleId,
-  EventTimeBlockId,
-  MinistryId,
-  MinistryParticipationId,
-  RoleId,
-  SectorId,
-  ShiftId,
-  ShiftRequirementId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { CycleId } from '@/domain/branded-ids/cycle-id';
+import { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { MinistryParticipationId } from '@/domain/branded-ids/ministry-participation-id';
+import { RoleId } from '@/domain/branded-ids/role-id';
+import { SectorId } from '@/domain/branded-ids/sector-id';
+import { ShiftId } from '@/domain/branded-ids/shift-id';
+import { ShiftRequirementId } from '@/domain/branded-ids/shift-requirement-id';
+import { UserId } from '@/domain/branded-ids/user-id';
+import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
+import { schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
 import { DrizzleAssignmentAuditRepository } from '@/infrastructure/repositories/drizzle-assignment-audit.repository';
@@ -54,7 +54,6 @@ import { DrizzleMinistryParticipationRepository } from '@/infrastructure/reposit
 import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildMinistry } from '@/seeds/builders/ministry';
@@ -139,6 +138,7 @@ beforeAll(async () => {
       churchRepository: new DrizzleChurchRepository({ db }),
       availabilityOpener: buildDrizzleAvailabilityOpener({ db }),
       notifications: new ChurchNotifications({
+        schemas: schedulingNotificationRequestDataSchemas,
         churchIdentity: nullChurchIdentity,
         outboxRepository: new DrizzleOutboxRepository({ db }),
       }),

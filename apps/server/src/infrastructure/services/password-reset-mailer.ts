@@ -1,6 +1,7 @@
 import type { AppConfig } from '@church/app-config';
 import type {
   EmailDuration,
+  PasswordResetEmail,
   PasswordResetMailInput,
 } from '../../domain/contracts/infrastructure/email-sender';
 import { recipientLocale } from '../../domain/services/notifications/recipient-locale';
@@ -40,16 +41,12 @@ export function createPasswordResetMailer({
     resetUrl.searchParams.set('token', token);
     const { email } = user;
     const locale = recipientLocale({ recipient: { email }, defaultLocale });
-    emailSender
-      .send({
-        payload: {
-          kind: 'auth.password-reset',
-          to: email,
-          resetUrl: resetUrl.toString(),
-          linkLifetime,
-        },
-        locale,
-      })
-      .catch(onSendError);
+    const payload: PasswordResetEmail = {
+      kind: 'auth.password-reset',
+      to: email,
+      resetUrl: resetUrl.toString(),
+      linkLifetime,
+    };
+    emailSender.send({ payload, locale }).catch(onSendError);
   };
 }

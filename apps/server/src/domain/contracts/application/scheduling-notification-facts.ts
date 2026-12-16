@@ -1,10 +1,10 @@
 import type { Notification } from '../../entities/notification';
+import type { ResolvedDeliveryFacts } from '../../notification-kinds';
 import type {
   AvailabilityDeliveryFacts,
   CycleReadyToPrepareDeliveryFacts,
-  NotificationRequestDataOf,
-  ResolvedDeliveryFacts,
-} from '../../notification-kinds';
+  SchedulingNotificationRequestDataOf,
+} from '../../scheduling-notification-kinds';
 import type { ChurchRecipient } from './church-notifications';
 import type { AvailabilityCheckRepository } from '@/domain/contracts/infrastructure/availability-check.repository';
 import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
@@ -25,12 +25,12 @@ export interface SchedulingNotificationFactsDependencies {
 export interface ResolveAvailabilityInput {
   churchId: ChurchRecipient['churchId'];
   userId: ChurchRecipient['userId'];
-  data: NotificationRequestDataOf<'availability_opened'>;
+  data: SchedulingNotificationRequestDataOf<'availability_opened'>;
 }
 
 export interface ResolveCycleReadyToPrepareInput {
   churchId: ChurchRecipient['churchId'];
-  data: NotificationRequestDataOf<'cycle_ready_to_prepare'>;
+  data: SchedulingNotificationRequestDataOf<'cycle_ready_to_prepare'>;
 }
 
 export interface WordedForHiddenChoiceInput {

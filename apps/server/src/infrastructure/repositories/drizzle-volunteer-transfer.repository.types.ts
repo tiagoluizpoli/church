@@ -1,4 +1,4 @@
-import type { ChurchId } from '@/domain/branded-ids';
+import type { ChurchId } from '@/domain/branded-ids/church-id';
 import type { ExecuteVolunteerTransferInput } from '@/domain/contracts/infrastructure/volunteer-transfer.repository';
 import type { AnyDrizzleDb } from '@/infrastructure/repositories/drizzle-db.types';
 

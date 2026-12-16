@@ -1,4 +1,4 @@
-import type { ChurchId } from '../../domain/branded-ids';
+import type { ChurchId } from '../../domain/branded-ids/church-id';
 import type {
   AddressReplacement,
   ChurchAddress,

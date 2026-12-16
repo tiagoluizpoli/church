@@ -1,12 +1,10 @@
 import { Entity, type LooseProps } from '@lunalabs/building-blocks';
 import { compareInstants, type Instant } from '@lunalabs/time';
-import type {
-  AvailabilityCheckId,
-  ChurchId,
-  ShiftId,
-  UnavailableShiftId,
-  VolunteerId,
-} from '../branded-ids';
+import type { AvailabilityCheckId } from '../branded-ids/availability-check-id';
+import type { ChurchId } from '../branded-ids/church-id';
+import type { ShiftId } from '../branded-ids/shift-id';
+import type { UnavailableShiftId } from '../branded-ids/unavailable-shift-id';
+import type { VolunteerId } from '../branded-ids/volunteer-id';
 import { InvalidTimeRangeError } from '../errors/invalid-time-range';
 
 /**

@@ -18,22 +18,22 @@ import {
   type EventChangedDeliveryFacts,
   eventCancelledNotificationDataSchema,
   eventChangedNotificationDataSchema,
-  type NotificationRequestDataOf,
-  notificationDeliveryFactsSchemas,
-  notificationRequestDataSchemas,
   type SchedulePublishedDeliveryFacts,
   type ScheduleUpdatedDeliveryFacts,
+  type SchedulingNotificationRequestDataOf,
   type SwapRequestAnsweredDeliveryFacts,
   type SwapRequestCoveredDeliveryFacts,
   type SwapRequestDeliveryFacts,
   type SwapRequestPlacedDeliveryFacts,
   schedulePublishedNotificationDataSchema,
   scheduleUpdatedNotificationDataSchema,
+  schedulingNotificationDeliveryFactsSchemas,
+  schedulingNotificationRequestDataSchemas,
   swapRequestAnsweredNotificationDataSchema,
   swapRequestCoveredNotificationDataSchema,
   swapRequestNotificationDataSchema,
   swapRequestPlacedNotificationDataSchema,
-} from '../domain/notification-kinds';
+} from '../domain/scheduling-notification-kinds';
 import { webLink } from '../domain/services/notifications/web-link';
 import {
   loadedWithQueuedIdentity,
@@ -61,12 +61,14 @@ export class SchedulingNotificationKinds
   notificationKinds(): NotificationKindHandler<ChurchRecipient>[] {
     const cycleReadyToPrepare: NotificationKindHandler<
       ChurchRecipient,
-      NotificationRequestDataOf<'cycle_ready_to_prepare'>,
+      SchedulingNotificationRequestDataOf<'cycle_ready_to_prepare'>,
       CycleReadyToPrepareDeliveryFacts
     > = {
       kind: 'cycle_ready_to_prepare',
-      dataSchema: notificationRequestDataSchemas.cycle_ready_to_prepare,
-      factsSchema: notificationDeliveryFactsSchemas.cycle_ready_to_prepare,
+      dataSchema:
+        schedulingNotificationRequestDataSchemas.cycle_ready_to_prepare,
+      factsSchema:
+        schedulingNotificationDeliveryFactsSchemas.cycle_ready_to_prepare,
       loadFacts: async ({ to, data }) =>
         loadedWithQueuedIdentity({
           resolved: await this.schedulingFacts.cycleReadyToPrepare({
@@ -97,12 +99,13 @@ export class SchedulingNotificationKinds
 
     const schedulePublished: NotificationKindHandler<
       ChurchRecipient,
-      NotificationRequestDataOf<'schedule_published'>,
+      SchedulingNotificationRequestDataOf<'schedule_published'>,
       SchedulePublishedDeliveryFacts
     > = {
       kind: 'schedule_published',
-      dataSchema: notificationRequestDataSchemas.schedule_published,
-      factsSchema: notificationDeliveryFactsSchemas.schedule_published,
+      dataSchema: schedulingNotificationRequestDataSchemas.schedule_published,
+      factsSchema:
+        schedulingNotificationDeliveryFactsSchemas.schedule_published,
       loadFacts: async ({ data }) =>
         withQueuedIdentity({
           resolved: {
@@ -132,12 +135,12 @@ export class SchedulingNotificationKinds
 
     const scheduleUpdated: NotificationKindHandler<
       ChurchRecipient,
-      NotificationRequestDataOf<'schedule_updated'>,
+      SchedulingNotificationRequestDataOf<'schedule_updated'>,
       ScheduleUpdatedDeliveryFacts
     > = {
       kind: 'schedule_updated',
-      dataSchema: notificationRequestDataSchemas.schedule_updated,
-      factsSchema: notificationDeliveryFactsSchemas.schedule_updated,
+      dataSchema: schedulingNotificationRequestDataSchemas.schedule_updated,
+      factsSchema: schedulingNotificationDeliveryFactsSchemas.schedule_updated,
       loadFacts: async ({ data }) =>
         withQueuedIdentity({
           resolved: {
@@ -167,12 +170,12 @@ export class SchedulingNotificationKinds
 
     const eventChanged: NotificationKindHandler<
       ChurchRecipient,
-      NotificationRequestDataOf<'event_changed'>,
+      SchedulingNotificationRequestDataOf<'event_changed'>,
       EventChangedDeliveryFacts
     > = {
       kind: 'event_changed',
-      dataSchema: notificationRequestDataSchemas.event_changed,
-      factsSchema: notificationDeliveryFactsSchemas.event_changed,
+      dataSchema: schedulingNotificationRequestDataSchemas.event_changed,
+      factsSchema: schedulingNotificationDeliveryFactsSchemas.event_changed,
       loadFacts: async ({ data }) =>
         withQueuedIdentity({
           resolved: {
@@ -211,12 +214,12 @@ export class SchedulingNotificationKinds
 
     const eventCancelled: NotificationKindHandler<
       ChurchRecipient,
-      NotificationRequestDataOf<'event_cancelled'>,
+      SchedulingNotificationRequestDataOf<'event_cancelled'>,
       EventCancelledDeliveryFacts
     > = {
       kind: 'event_cancelled',
-      dataSchema: notificationRequestDataSchemas.event_cancelled,
-      factsSchema: notificationDeliveryFactsSchemas.event_cancelled,
+      dataSchema: schedulingNotificationRequestDataSchemas.event_cancelled,
+      factsSchema: schedulingNotificationDeliveryFactsSchemas.event_cancelled,
       loadFacts: async ({ data }) =>
         withQueuedIdentity({
           resolved: {
@@ -253,12 +256,12 @@ export class SchedulingNotificationKinds
 
     const swapRequest: NotificationKindHandler<
       ChurchRecipient,
-      NotificationRequestDataOf<'swap_request'>,
+      SchedulingNotificationRequestDataOf<'swap_request'>,
       SwapRequestDeliveryFacts
     > = {
       kind: 'swap_request',
-      dataSchema: notificationRequestDataSchemas.swap_request,
-      factsSchema: notificationDeliveryFactsSchemas.swap_request,
+      dataSchema: schedulingNotificationRequestDataSchemas.swap_request,
+      factsSchema: schedulingNotificationDeliveryFactsSchemas.swap_request,
       loadFacts: async ({ data }) =>
         withQueuedIdentity({
           resolved: {
@@ -291,12 +294,14 @@ export class SchedulingNotificationKinds
 
     const swapRequestAnswered: NotificationKindHandler<
       ChurchRecipient,
-      NotificationRequestDataOf<'swap_request_answered'>,
+      SchedulingNotificationRequestDataOf<'swap_request_answered'>,
       SwapRequestAnsweredDeliveryFacts
     > = {
       kind: 'swap_request_answered',
-      dataSchema: notificationRequestDataSchemas.swap_request_answered,
-      factsSchema: notificationDeliveryFactsSchemas.swap_request_answered,
+      dataSchema:
+        schedulingNotificationRequestDataSchemas.swap_request_answered,
+      factsSchema:
+        schedulingNotificationDeliveryFactsSchemas.swap_request_answered,
       loadFacts: async ({ data }) =>
         withQueuedIdentity({
           resolved: {
@@ -329,12 +334,13 @@ export class SchedulingNotificationKinds
 
     const swapRequestCovered: NotificationKindHandler<
       ChurchRecipient,
-      NotificationRequestDataOf<'swap_request_covered'>,
+      SchedulingNotificationRequestDataOf<'swap_request_covered'>,
       SwapRequestCoveredDeliveryFacts
     > = {
       kind: 'swap_request_covered',
-      dataSchema: notificationRequestDataSchemas.swap_request_covered,
-      factsSchema: notificationDeliveryFactsSchemas.swap_request_covered,
+      dataSchema: schedulingNotificationRequestDataSchemas.swap_request_covered,
+      factsSchema:
+        schedulingNotificationDeliveryFactsSchemas.swap_request_covered,
       loadFacts: async ({ data }) =>
         withQueuedIdentity({
           resolved: {
@@ -365,12 +371,13 @@ export class SchedulingNotificationKinds
 
     const swapRequestPlaced: NotificationKindHandler<
       ChurchRecipient,
-      NotificationRequestDataOf<'swap_request_placed'>,
+      SchedulingNotificationRequestDataOf<'swap_request_placed'>,
       SwapRequestPlacedDeliveryFacts
     > = {
       kind: 'swap_request_placed',
-      dataSchema: notificationRequestDataSchemas.swap_request_placed,
-      factsSchema: notificationDeliveryFactsSchemas.swap_request_placed,
+      dataSchema: schedulingNotificationRequestDataSchemas.swap_request_placed,
+      factsSchema:
+        schedulingNotificationDeliveryFactsSchemas.swap_request_placed,
       loadFacts: async ({ data }) =>
         withQueuedIdentity({
           resolved: {
@@ -427,13 +434,13 @@ export class SchedulingNotificationKinds
     emailKind,
   }: AvailabilityKindInput): NotificationKindHandler<
     ChurchRecipient,
-    NotificationRequestDataOf<'availability_opened'>,
+    SchedulingNotificationRequestDataOf<'availability_opened'>,
     AvailabilityDeliveryFacts
   > {
     return {
       kind,
-      dataSchema: notificationRequestDataSchemas[kind],
-      factsSchema: notificationDeliveryFactsSchemas[kind],
+      dataSchema: schedulingNotificationRequestDataSchemas[kind],
+      factsSchema: schedulingNotificationDeliveryFactsSchemas[kind],
       loadFacts: async ({ to, data }) =>
         loadedWithQueuedIdentity({
           resolved: await this.schedulingFacts.availability({

@@ -4,7 +4,7 @@ import type { IAuthorityGuard } from '../../domain/contracts/application/authori
 import type { IChurchAccessManager } from '../../domain/contracts/application/church-access-manager';
 import type { IMinistryMembershipManager } from '../../domain/contracts/application/ministry-membership-manager';
 import type { IPeopleListManager } from '../../domain/contracts/application/people-list-manager';
-import type { SessionGateway } from '../../domain/contracts/infrastructure';
+import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 
 export interface PeopleControllerDependencies {
   peopleListManager: IPeopleListManager;

@@ -1,6 +1,6 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { ChurchId } from '@/domain/branded-ids';
+import type { ChurchId } from '@/domain/branded-ids/church-id';
 import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
 import type { ChurchSlug } from '@/domain/entities/church';
 

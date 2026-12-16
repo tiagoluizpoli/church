@@ -1,6 +1,8 @@
 import type { Instant } from '@lunalabs/time';
 import type { ArchiveBlocker } from '../../archive-blockers';
-import type { ChurchId, RoleId, SectorId } from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { RoleId } from '../../branded-ids/role-id';
+import type { SectorId } from '../../branded-ids/sector-id';
 import type { TransactionContext } from './transaction-context';
 
 export interface ListRoleArchiveBlockersInput {

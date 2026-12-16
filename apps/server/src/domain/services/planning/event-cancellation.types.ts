@@ -1,5 +1,7 @@
 import type { Instant } from '@lunalabs/time';
-import type { EventId, EventTimeBlockId, MinistryId } from '../../branded-ids';
+import type { EventId } from '../../branded-ids/event-id';
+import type { EventTimeBlockId } from '../../branded-ids/event-time-block-id';
+import type { MinistryId } from '../../branded-ids/ministry-id';
 import type { Event } from '../../entities/event';
 import type { EventTimeBlock } from '../../entities/event-time-block';
 import type { MoveScope } from './event-move.types';

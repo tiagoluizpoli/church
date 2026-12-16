@@ -1,7 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { isAxiosError } from 'axios';
 import { Ban, Check, Search, UserPlus } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import './add-ministry-member-dialog.css';
@@ -24,14 +23,14 @@ import { Pending } from '@/components/ui/pending';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
-import { showAddedToast } from '@/features/ministries/show-added-toast';
-import { MinistryPlaceFields } from '@/features/people/components/ministry-place-fields';
-import type { MinistryPlaceLevel } from '@/features/people/components/ministry-place-fields.types';
-import { useMembershipChange } from '@/features/people/use-membership-change';
 import { useMediaQuery } from '@/hooks/use-media-query';
-import type { AddMinistryMember409 } from '@/infrastructure/api/churchAPI.schemas';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
+import { refusalMessage } from '@/shared/ministry-membership/add-member-refusal';
+import { MinistryPlaceFields } from '@/shared/ministry-membership/ministry-place-fields';
+import type { MinistryPlaceLevel } from '@/shared/ministry-membership/ministry-place-fields.types';
+import { showAddedToast } from '@/shared/ministry-membership/show-added-toast';
+import { useMembershipChange } from '@/shared/ministry-membership/use-membership-change';
 import {
   MINISTRY_MEMBERS_SEARCH_MAX_LENGTH,
   ministryMembersQueryKey,
@@ -44,15 +43,6 @@ const SEARCH_DEBOUNCE_MS = 300;
 
 function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] ?? name;
-}
-
-/** The server's localized refusal (a 4xx), else a plain retry message. */
-export function refusalMessage(error: unknown): string {
-  const response = isAxiosError<Partial<AddMinistryMember409>>(error)
-    ? error.response
-    : undefined;
-  const refused = response && response.status >= 400 && response.status < 500;
-  return (refused && response.data?.message) || m.ministry_add_member_failed();
 }
 
 function Initials({ name }: InitialsProps) {

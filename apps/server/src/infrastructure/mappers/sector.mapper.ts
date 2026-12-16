@@ -1,4 +1,5 @@
-import type { ChurchId, MinistryId } from '../../domain/branded-ids';
+import type { ChurchId } from '../../domain/branded-ids/church-id';
+import type { MinistryId } from '../../domain/branded-ids/ministry-id';
 import { Sector } from '../../domain/entities/sector';
 import type { SectorRow } from './sector.mapper.types';
 

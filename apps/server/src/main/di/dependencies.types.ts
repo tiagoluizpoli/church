@@ -3,105 +3,101 @@ import type { db } from '@church/db';
 import type { TypstRenderer } from '@lunalabs/document-rendering';
 import type { ObjectStorage } from '@lunalabs/file-storage';
 import type { IOutboxDrainer } from '@lunalabs/notifications';
-import type {
-  IActiveChurchResolver,
-  IActiveChurchSelectionManager,
-  IAssignmentManager,
-  IAssignmentProposalManager,
-  IAuthorityManager,
-  IAvailabilityCheckManager,
-  IChurchAccessManager,
-  IChurchSettingsManager,
-  ICycleManager,
-  IElapsedCycleResolver,
-  IEventGroupManager,
-  IEventTemplateManager,
-  IInvitationListManager,
-  IInvitationVerificationCodeManager,
-  IMinistryInvitationManager,
-  IMinistryManager,
-  IMinistryMembershipManager,
-  IMinistryMembersListManager,
-  IMinistryRoleManager,
-  INotificationManager,
-  IPeopleListManager,
-  IPlanningEventManager,
-  IPrepareManager,
-  IPublicChurchProfileManager,
-  IPublicEventManager,
-  IRedemptionManager,
-  IScheduleBuilderReader,
-  IScheduleExportReader,
-  ISchedulePublisher,
-  IScheduleReadModel,
-  ISectorManager,
-  ISetupProgressManager,
-  ISwapRequestListManager,
-  ISwapRequestManager,
-  IUndoWindows,
-  IUsualSetupManager,
-  IVolunteerHomeManager,
-  IVolunteerManager,
-  IVolunteerTransferManager,
-} from '../../domain/contracts/application';
+import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
+import type { IActiveChurchSelectionManager } from '../../domain/contracts/application/active-church-selection-manager';
+import type { IAssignmentManager } from '../../domain/contracts/application/assignment-manager';
+import type { IAssignmentProposalManager } from '../../domain/contracts/application/assignment-proposal-manager';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
+import type { IAuthorityManager } from '../../domain/contracts/application/authority-manager';
+import type { IAvailabilityCheckManager } from '../../domain/contracts/application/availability-check-manager';
+import type { IChurchAccessManager } from '../../domain/contracts/application/church-access-manager';
+import type { IChurchSettingsManager } from '../../domain/contracts/application/church-settings-manager';
+import type { ICycleManager } from '../../domain/contracts/application/cycle-manager';
+import type { IElapsedCycleResolver } from '../../domain/contracts/application/elapsed-cycle-resolver';
+import type { IEventGroupManager } from '../../domain/contracts/application/event-group-manager';
+import type { IEventTemplateManager } from '../../domain/contracts/application/event-template-manager';
+import type { IInvitationListManager } from '../../domain/contracts/application/invitation-list-manager';
+import type { IInvitationVerificationCodeManager } from '../../domain/contracts/application/invitation-verification-code-manager';
+import type { IMinistryInvitationManager } from '../../domain/contracts/application/ministry-invitation-manager';
+import type { IMinistryManager } from '../../domain/contracts/application/ministry-manager';
+import type { IMinistryMembersListManager } from '../../domain/contracts/application/ministry-members-list-manager';
+import type { IMinistryMembershipManager } from '../../domain/contracts/application/ministry-membership-manager';
+import type { IMinistryRoleManager } from '../../domain/contracts/application/ministry-role-manager';
+import type { INotificationManager } from '../../domain/contracts/application/notification-manager';
+import type { IPeopleListManager } from '../../domain/contracts/application/people-list-manager';
+import type { IPlanningEventManager } from '../../domain/contracts/application/planning-event-manager';
+import type { IPrepareManager } from '../../domain/contracts/application/prepare-manager';
+import type { IPublicChurchProfileManager } from '../../domain/contracts/application/public-church-profile-manager';
+import type { IPublicEventManager } from '../../domain/contracts/application/public-event-manager';
+import type { IRedemptionManager } from '../../domain/contracts/application/redemption-manager';
+import type { IScheduleBuilderReader } from '../../domain/contracts/application/schedule-builder-reader';
+import type { IScheduleExportReader } from '../../domain/contracts/application/schedule-export-reader';
+import type { ISchedulePublisher } from '../../domain/contracts/application/schedule-publisher';
+import type { IScheduleReadModel } from '../../domain/contracts/application/schedule-read-model';
 import type { ISchedulingAuthority } from '../../domain/contracts/application/scheduling-authority';
-import type {
-  ActuallyServesRepository,
-  AssignmentAuditRepository,
-  AssignmentProposalApplicationRepository,
-  AssignmentRepository,
-  AuthorityActorRepository,
-  AvailabilityCheckRepository,
-  ChurchAccessRepository,
-  ChurchMembershipRepository,
-  ChurchProgrammeRepository,
-  ChurchRepository,
-  CycleRepository,
-  EmailSender,
-  ErrorReporter,
-  EventGroupRepository,
-  EventRepository,
-  EventTemplateRepository,
-  EventTimeBlockRepository,
-  InvitationListRepository,
-  InvitationVerificationCodeRepository,
-  MinistryInvitationRepository,
-  MinistryMembershipRepository,
-  MinistryMembersRepository,
-  MinistryParticipationRepository,
-  MinistryRepository,
-  MinistrySchedulingSettingsRepository,
-  NotificationRepository,
-  OutboxRepository,
-  PeopleListRepository,
-  PlanningEventRepository,
-  PublicEventRepository,
-  RedemptionIdentityGateway,
-  RedemptionRepository,
-  RoleRepository,
-  ScheduleExportRepository,
-  SchedulingScopeRepository,
-  SectorRepository,
-  SecurityLogRepository,
-  SessionGateway,
-  SetupProgressRepository,
-  ShiftRepository,
-  SwapRequestRepository,
-  TemplatePrecedenceRepository,
-  Tracing,
-  UnavailableShiftRepository,
-  UnitOfWork,
-  UsuallyServesRepository,
-  UsualSetupRepository,
-  VerificationCodeInspector,
-  VolunteerRepository,
-  VolunteerTransferRepository,
-  WebShell,
-} from '../../domain/contracts/infrastructure';
+import type { ISectorManager } from '../../domain/contracts/application/sector-manager';
+import type { ISetupProgressManager } from '../../domain/contracts/application/setup-progress-manager';
+import type { ISwapRequestListManager } from '../../domain/contracts/application/swap-request-list-manager';
+import type { ISwapRequestManager } from '../../domain/contracts/application/swap-request-manager';
+import type { IUndoWindows } from '../../domain/contracts/application/undo-window';
+import type { IUsualSetupManager } from '../../domain/contracts/application/usual-setup-manager';
+import type { IVolunteerHomeManager } from '../../domain/contracts/application/volunteer-home-manager';
+import type { IVolunteerManager } from '../../domain/contracts/application/volunteer-manager';
+import type { IVolunteerTransferManager } from '../../domain/contracts/application/volunteer-transfer-manager';
+import type { ActuallyServesRepository } from '../../domain/contracts/infrastructure/actually-serves.repository';
 import type { ArchiveBlockerAnswer } from '../../domain/contracts/infrastructure/archive-blocker-answer';
+import type { AssignmentRepository } from '../../domain/contracts/infrastructure/assignment.repository';
+import type { AssignmentAuditRepository } from '../../domain/contracts/infrastructure/assignment-audit.repository';
+import type { AssignmentProposalApplicationRepository } from '../../domain/contracts/infrastructure/assignment-proposal-application.repository';
+import type { AuthorityActorRepository } from '../../domain/contracts/infrastructure/authority-actor.repository';
+import type { AvailabilityCheckRepository } from '../../domain/contracts/infrastructure/availability-check.repository';
+import type { ChurchRepository } from '../../domain/contracts/infrastructure/church.repository';
+import type { ChurchAccessRepository } from '../../domain/contracts/infrastructure/church-access.repository';
+import type { ChurchMembershipRepository } from '../../domain/contracts/infrastructure/church-membership.repository';
+import type { ChurchProgrammeRepository } from '../../domain/contracts/infrastructure/church-programme.repository';
+import type { CycleRepository } from '../../domain/contracts/infrastructure/cycle.repository';
+import type { EmailSender } from '../../domain/contracts/infrastructure/email-sender';
+import type { ErrorReporter } from '../../domain/contracts/infrastructure/error-reporter';
+import type { EventRepository } from '../../domain/contracts/infrastructure/event.repository';
+import type { EventGroupRepository } from '../../domain/contracts/infrastructure/event-group.repository';
+import type { EventTemplateRepository } from '../../domain/contracts/infrastructure/event-template.repository';
+import type { EventTimeBlockRepository } from '../../domain/contracts/infrastructure/event-time-block.repository';
+import type { InvitationListRepository } from '../../domain/contracts/infrastructure/invitation-list.repository';
+import type { InvitationVerificationCodeRepository } from '../../domain/contracts/infrastructure/invitation-verification-code.repository';
 import type { MembershipSchedulingRepository } from '../../domain/contracts/infrastructure/membership-scheduling.repository';
+import type { MinistryRepository } from '../../domain/contracts/infrastructure/ministry.repository';
+import type { MinistryInvitationRepository } from '../../domain/contracts/infrastructure/ministry-invitation.repository';
+import type { MinistryMembersRepository } from '../../domain/contracts/infrastructure/ministry-members.repository';
+import type { MinistryMembershipRepository } from '../../domain/contracts/infrastructure/ministry-membership.repository';
+import type { MinistryParticipationRepository } from '../../domain/contracts/infrastructure/ministry-participation.repository';
+import type { MinistrySchedulingSettingsRepository } from '../../domain/contracts/infrastructure/ministry-scheduling-settings.repository';
+import type { NotificationRepository } from '../../domain/contracts/infrastructure/notification.repository';
+import type { OutboxRepository } from '../../domain/contracts/infrastructure/outbox.repository';
+import type { PeopleListRepository } from '../../domain/contracts/infrastructure/people-list.repository';
+import type { PlanningEventRepository } from '../../domain/contracts/infrastructure/planning-event.repository';
+import type { PublicEventRepository } from '../../domain/contracts/infrastructure/public-event.repository';
+import type { RedemptionRepository } from '../../domain/contracts/infrastructure/redemption.repository';
+import type { RedemptionIdentityGateway } from '../../domain/contracts/infrastructure/redemption-identity-gateway';
+import type { RoleRepository } from '../../domain/contracts/infrastructure/role.repository';
+import type { ScheduleExportRepository } from '../../domain/contracts/infrastructure/schedule-export.repository';
 import type { SchedulingMinistryRepository } from '../../domain/contracts/infrastructure/scheduling-ministry.repository';
+import type { SchedulingScopeRepository } from '../../domain/contracts/infrastructure/scheduling-scope.repository';
+import type { SectorRepository } from '../../domain/contracts/infrastructure/sector.repository';
+import type { SecurityLogRepository } from '../../domain/contracts/infrastructure/security-log.repository';
+import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
+import type { SetupProgressRepository } from '../../domain/contracts/infrastructure/setup-progress.repository';
+import type { ShiftRepository } from '../../domain/contracts/infrastructure/shift.repository';
+import type { SwapRequestRepository } from '../../domain/contracts/infrastructure/swap-request.repository';
+import type { TemplatePrecedenceRepository } from '../../domain/contracts/infrastructure/template-precedence.repository';
+import type { Tracing } from '../../domain/contracts/infrastructure/tracing';
+import type { UnavailableShiftRepository } from '../../domain/contracts/infrastructure/unavailable-shift.repository';
+import type { UnitOfWork } from '../../domain/contracts/infrastructure/unit-of-work';
+import type { UsualSetupRepository } from '../../domain/contracts/infrastructure/usual-setup.repository';
+import type { UsuallyServesRepository } from '../../domain/contracts/infrastructure/usually-serves.repository';
+import type { VerificationCodeInspector } from '../../domain/contracts/infrastructure/verification-code-inspector';
+import type { VolunteerRepository } from '../../domain/contracts/infrastructure/volunteer.repository';
+import type { VolunteerTransferRepository } from '../../domain/contracts/infrastructure/volunteer-transfer.repository';
+import type { WebShell } from '../../domain/contracts/infrastructure/web-shell';
 
 export interface CompositionRootDependencies {
   config: AppConfig;

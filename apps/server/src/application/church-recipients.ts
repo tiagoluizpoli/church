@@ -1,4 +1,5 @@
-import type { MinistryId, UserId } from '../domain/branded-ids';
+import type { MinistryId } from '../domain/branded-ids/ministry-id';
+import type { UserId } from '../domain/branded-ids/user-id';
 import type { ChurchRecipient } from '../domain/contracts/application/church-notifications';
 import type {
   ChurchRecipientsDependencies,

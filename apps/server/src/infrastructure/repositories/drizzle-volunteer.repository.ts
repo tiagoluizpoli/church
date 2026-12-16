@@ -8,7 +8,9 @@ import {
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { nowAsDate } from '@lunalabs/time';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
-import type { MinistryId, UserId, VolunteerId } from '../../domain/branded-ids';
+import type { MinistryId } from '../../domain/branded-ids/ministry-id';
+import type { UserId } from '../../domain/branded-ids/user-id';
+import type { VolunteerId } from '../../domain/branded-ids/volunteer-id';
 import type {
   ActiveMinistryLeadership,
   FindVolunteerByUserIdGloballyInput,

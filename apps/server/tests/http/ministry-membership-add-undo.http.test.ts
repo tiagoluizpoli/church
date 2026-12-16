@@ -28,12 +28,15 @@ import {
   vi,
 } from 'vitest';
 import { AuthorityGuard } from '@/api/auth/authority-guard';
+import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import { MinistryMembersController } from '@/api/controllers/ministry-members-controller';
 import { ChurchNotifications } from '@/application/church-notifications';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbMinistryMembersListManager } from '@/application/db-ministry-members-list-manager';
 import { DbMinistryMembershipManager } from '@/application/db-ministry-membership-manager';
 import { UndoWindows } from '@/application/undo-windows';
+import { coreNotificationRequestDataSchemas } from '@/domain/notification-kinds';
+import { schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleChurchAccessRepository } from '@/infrastructure/repositories/drizzle-church-access.repository';
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
@@ -43,7 +46,6 @@ import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-o
 import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import {
@@ -111,6 +113,12 @@ beforeAll(async () => {
   const outboxRepository = new DrizzleOutboxRepository({ db });
   // Real managers, outbox, undo window, AuthorityService and PostgreSQL; only session and Active Church are seams.
   const notifications = new ChurchNotifications({
+    schemas: schedulingNotificationRequestDataSchemas,
+    churchIdentity: nullChurchIdentity,
+    outboxRepository,
+  });
+  const coreNotifications = new ChurchNotifications({
+    schemas: coreNotificationRequestDataSchemas,
     churchIdentity: nullChurchIdentity,
     outboxRepository,
   });
@@ -126,7 +134,7 @@ beforeAll(async () => {
       membershipRepository: new DrizzleMinistryMembershipRepository({ db }),
       roleRepository: new DrizzleRoleRepository({ db }),
       membershipChanges: buildDrizzleMembershipChanges({ db, notifications }),
-      notifications,
+      notifications: coreNotifications,
       undoWindows: new UndoWindows({ outboxRepository, config: appConfig }),
       unitOfWork: new DrizzleUnitOfWork({ db }),
     }),

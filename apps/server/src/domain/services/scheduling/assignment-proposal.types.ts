@@ -1,11 +1,9 @@
 import type { Instant } from '@lunalabs/time';
-import type {
-  AssignmentId,
-  RoleId,
-  ShiftId,
-  ShiftRequirementId,
-  VolunteerId,
-} from '../../branded-ids';
+import type { AssignmentId } from '../../branded-ids/assignment-id';
+import type { RoleId } from '../../branded-ids/role-id';
+import type { ShiftId } from '../../branded-ids/shift-id';
+import type { ShiftRequirementId } from '../../branded-ids/shift-requirement-id';
+import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import type { Assignment } from '../../entities/assignment';
 import type { Shift } from '../../entities/shift';
 import type { ShiftRequirement } from '../../entities/shift-requirement';

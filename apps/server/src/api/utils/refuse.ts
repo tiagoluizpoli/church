@@ -1,5 +1,5 @@
 import type { FastifyReply } from 'fastify';
-import { ERROR_TABLE, errorMessage } from './error-table';
+import { CORE_ERROR_TABLE } from './error-table';
 import type { RefuseInput } from './refuse.types';
 
 /**
@@ -7,6 +7,7 @@ import type { RefuseInput } from './refuse.types';
  * throw a `RefusalError` instead; the global error handler answers it here.
  */
 export function refuse({ reply, request, code }: RefuseInput): FastifyReply {
-  const message = errorMessage({ code, locale: request.locale });
-  return reply.status(ERROR_TABLE[code].status).send({ error: code, message });
+  const { status, message: localized } = CORE_ERROR_TABLE[code];
+  const message = localized({}, { locale: request.locale });
+  return reply.status(status).send({ error: code, message });
 }

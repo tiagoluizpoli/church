@@ -30,41 +30,41 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChurchNotifications } from '@/application/church-notifications';
 import { DbAvailabilityCheckManager } from '@/application/db-availability-check-manager';
 import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
-import {
-  AssignmentId,
-  ChurchId,
-  CycleId,
-  EventId,
-  EventTimeBlockId,
-  MinistryId,
-  MinistryParticipationId,
-  RoleId,
-  SectorId,
-  ShiftId,
-  ShiftRequirementId,
-  SwapRequestId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
-import type { AvailabilityEmail } from '@/domain/contracts/infrastructure/email-sender';
+import { AssignmentId } from '@/domain/branded-ids/assignment-id';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { CycleId } from '@/domain/branded-ids/cycle-id';
+import { EventId } from '@/domain/branded-ids/event-id';
+import { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { MinistryParticipationId } from '@/domain/branded-ids/ministry-participation-id';
+import { RoleId } from '@/domain/branded-ids/role-id';
+import { SectorId } from '@/domain/branded-ids/sector-id';
+import { ShiftId } from '@/domain/branded-ids/shift-id';
+import { ShiftRequirementId } from '@/domain/branded-ids/shift-requirement-id';
+import { SwapRequestId } from '@/domain/branded-ids/swap-request-id';
+import { UserId } from '@/domain/branded-ids/user-id';
+import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import type { CreateNotificationInput } from '@/domain/contracts/infrastructure/notification.repository';
+import type { AvailabilityEmail } from '@/domain/contracts/infrastructure/scheduling-email-sender';
 import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
+import { coreNotificationRequestDataSchemas } from '@/domain/notification-kinds';
+import { schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
 import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
-import {
-  DrizzleAvailabilityCheckRepository,
-  DrizzleChurchRepository,
-  DrizzleCycleRepository,
-  DrizzleEventTemplateRepository,
-  DrizzleEventTimeBlockRepository,
-  DrizzleMinistryParticipationRepository,
-  DrizzleMinistryRepository,
-  DrizzleNotificationRepository,
-  DrizzlePlanningEventRepository,
-  DrizzleUnitOfWork,
-} from '@/infrastructure/repositories';
+import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
+import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';
+import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
+import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { DrizzleNotificationRepository } from '@/infrastructure/repositories/drizzle-notification.repository';
+import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
 import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositories/drizzle-template-precedence.repository';
+import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
 import { OtelTracing } from '@/infrastructure/services/otel-tracing';
+import { emailTemplates } from '@/main/di/email-templates';
+import { inboxKinds } from '@/main/di/notification-kinds';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import {
   buildMinistry,
@@ -102,6 +102,12 @@ import { buildDrizzleSwapRequestManager } from '@/tests/test-support/swap-reques
 const harness = createMinistryInvitationTestHarness({ db: schedulingTestDb });
 const { outboxRepository, unitOfWork } = harness;
 const notifications = new ChurchNotifications({
+  schemas: schedulingNotificationRequestDataSchemas,
+  outboxRepository,
+  churchIdentity: nullChurchIdentity,
+});
+const coreNotifications = new ChurchNotifications({
+  schemas: coreNotificationRequestDataSchemas,
   outboxRepository,
   churchIdentity: nullChurchIdentity,
 });
@@ -348,8 +354,14 @@ describe('scheduling Notifications through enqueue and the drainer', () => {
 
   it('freezes the facts at first resolution: a retry writes the inbox row after the Cycle is gone', async () => {
     await askOneMember();
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
-    const inbox = new FlakyInboxRepository({ db: schedulingTestDb });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
+    const inbox = new FlakyInboxRepository({
+      db: schedulingTestDb,
+      inboxKinds,
+    });
     inbox.failuresLeft = 100;
     const drainer = buildDrainer(emailSender, inbox);
 
@@ -374,7 +386,10 @@ describe('scheduling Notifications through enqueue and the drainer', () => {
 
   it('carries the Church name and a single-word first name to the email', async () => {
     await askOneMember();
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     await buildDrainer(emailSender).drainOnce({ limit: 10 });
 
@@ -387,7 +402,10 @@ describe('scheduling Notifications through enqueue and the drainer', () => {
   it('settles every sink as skipped, not failed, when the Cycle is gone before first resolution', async () => {
     await askOneMember();
     await dropCycle();
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
 
@@ -443,7 +461,10 @@ describe('scheduling Notifications through enqueue and the drainer', () => {
       }),
     );
 
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     const drainer = buildDrainer(emailSender);
     expect(await drainer.drainOnce({ limit: 10 })).toEqual({
       claimed: 2,
@@ -557,7 +578,10 @@ describe('scheduling Notifications through enqueue and the drainer', () => {
       ),
     );
 
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     await buildDrainer(emailSender).drainOnce({ limit: 10 });
     expect(emailSender.sent.map((email) => email.kind)).toEqual([
       'availability.reminder',
@@ -618,7 +642,10 @@ describe('scheduling Notifications through enqueue and the drainer', () => {
         },
       }),
     );
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     await buildDrainer(emailSender).drainOnce({ limit: 10 });
     expect(
       emailSender.sent.find((email) => email.to === 'late@test.com'),
@@ -1171,7 +1198,10 @@ describe('scheduling Notifications through enqueue and the drainer', () => {
     ).toBe(0);
 
     setTestClock({ instant: '2026-12-26T09:00:00.000Z' as Instant });
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     await buildDrainer(emailSender).drainOnce({ limit: 10 });
     expect(emailSender.sent).toHaveLength(4);
     expect(
@@ -2708,7 +2738,10 @@ describe('scheduling Notifications through enqueue and the drainer', () => {
 
     await buildAvailabilityManager().askSchedule(scheduleKey());
 
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     await buildDrainer(emailSender).drainOnce({ limit: 10 });
 
     expect(emailSender.sent.map((email) => email.to)).toEqual(['ana@test.com']);
@@ -2757,7 +2790,10 @@ describe('N8 swap_request_answered through the outbox', () => {
 
   it('renders the pt-BR email and bell row with the reply and the Assignment-page link, freezing the facts', async () => {
     await enqueueAnswered({ reply: 'Fica com a gente <b>domingo</b>' });
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
 
@@ -2806,7 +2842,10 @@ describe('N8 swap_request_answered through the outbox', () => {
 
   it('omits the reply line when the leader left none', async () => {
     await enqueueAnswered({});
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     await buildDrainer(emailSender).drainOnce({ limit: 10 });
 
@@ -2924,7 +2963,10 @@ describe('N10 event_changed (add) through the outbox', () => {
 
   it('renders the pt-BR email with an escaped title, Church-Timezone time and an absolute link, and stores the bell row', async () => {
     await enqueueAdded({ eventTitle: 'Vigília <b>especial</b>' });
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
 
@@ -3004,7 +3046,10 @@ describe('N10 event_changed (add) through the outbox', () => {
         },
       }),
     );
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
 
@@ -3051,7 +3096,10 @@ describe('N10 event_changed (add) through the outbox', () => {
         })
         .where(eq(outboxMessage.id, row.id));
     }
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
 
@@ -3108,7 +3156,10 @@ describe('N9 event_cancelled and the N10 cancel variant through the outbox', () 
         },
       }),
     );
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
 
@@ -3181,7 +3232,10 @@ describe('N9 event_cancelled and the N10 cancel variant through the outbox', () 
         },
       }),
     );
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
 
@@ -3253,7 +3307,10 @@ describe('N9 event_cancelled and the N10 cancel variant through the outbox', () 
         })
         .where(eq(outboxMessage.id, row.id));
     }
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
 
@@ -3301,7 +3358,10 @@ describe('N2 cycle_ready_to_prepare through the outbox', () => {
       userId: ids.adminUserId,
       ministryIds: [ids.ministryId, kids.id],
     });
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
 
@@ -3374,7 +3434,10 @@ describe('N2 cycle_ready_to_prepare through the outbox', () => {
       userId: ids.adminUserId,
       ministryIds: [ids.ministryId],
     });
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     await buildDrainer(emailSender).drainOnce({ limit: 10 });
 
@@ -3403,7 +3466,10 @@ describe('N2 cycle_ready_to_prepare through the outbox', () => {
           eq(member.organizationId, ids.churchId),
         ),
       );
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
 
@@ -3431,7 +3497,10 @@ describe('N2 cycle_ready_to_prepare through the outbox', () => {
         .set({ payload: { ...(row.payload as object), facts: oldFacts } })
         .where(eq(outboxMessage.id, row.id));
     }
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
 
@@ -3451,8 +3520,14 @@ describe('N2 cycle_ready_to_prepare through the outbox', () => {
       userId: ids.adminUserId,
       ministryIds: [ids.ministryId],
     });
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
-    const inbox = new FlakyInboxRepository({ db: schedulingTestDb });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
+    const inbox = new FlakyInboxRepository({
+      db: schedulingTestDb,
+      inboxKinds,
+    });
     inbox.failuresLeft = 1;
     const drainer = buildDrainer(emailSender, inbox);
 
@@ -3527,7 +3602,10 @@ describe('availability delivery facts resolved per recipient', () => {
     await seedAsk(null);
     await enqueue('availability_opened', guitarist);
     await enqueue('availability_opened', singer);
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     await buildDrainer(emailSender).drainOnce({ limit: 10 });
 
@@ -3558,7 +3636,10 @@ describe('availability delivery facts resolved per recipient', () => {
     const userId = await seedRoleHolder('ana', guitar.id);
     await seedAsk('2999-01-10');
     await enqueue('availability_opened', userId);
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     const drainer = buildDrainer(emailSender);
     await drainer.drainOnce({ limit: 10 });
 
@@ -3594,7 +3675,10 @@ describe('availability delivery facts resolved per recipient', () => {
       ...scheduleKey(),
       answerBy: parseCalendarDay({ value: '2026-11-10' }),
     });
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     const drainer = buildDrainer(emailSender);
     await drainer.drainOnce({ limit: 10 });
     await manager.setDeadline({
@@ -3640,7 +3724,10 @@ describe('availability delivery facts resolved per recipient', () => {
     await seedNeededShift([guitar.id]);
     const userId = await seedRoleHolder('ana', guitar.id);
     await seedAsk('2026-11-20');
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     const drainer = buildDrainer(emailSender);
 
     // 02:30 UTC on the 21st is still 23:30 on the 20th in America/Sao_Paulo.
@@ -3669,7 +3756,10 @@ describe('availability delivery facts resolved per recipient', () => {
       ).id,
     );
     await enqueue('availability_opened', userId);
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     const drainer = buildDrainer(emailSender);
     await drainer.drainOnce({ limit: 10 });
     await seedAsk(null);
@@ -3718,7 +3808,10 @@ describe('N7 swap_request through the outbox', () => {
         },
       }),
     );
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
 
@@ -3765,7 +3858,7 @@ describe('ministry_removed through the outbox', () => {
 
   function enqueueRemoved({ actorId, message }: EnqueueRemovedInput) {
     return unitOfWork.run((tx) =>
-      notifications.enqueue({
+      coreNotifications.enqueue({
         tx,
         kind: 'ministry_removed',
         to: [
@@ -3786,7 +3879,10 @@ describe('ministry_removed through the outbox', () => {
 
   it('resolves the Ministry and remover at delivery: one pt-BR email and one bell row with the message, opening Início', async () => {
     await enqueueRemoved({ message: 'Obrigado por <b>tudo</b>' });
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
 
@@ -3833,7 +3929,10 @@ describe('ministry_removed through the outbox', () => {
 
   it('leaves the message line out of both channels when none was written', async () => {
     await enqueueRemoved({});
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     await buildDrainer(emailSender).drainOnce({ limit: 10 });
 
@@ -3855,7 +3954,10 @@ describe('ministry_removed through the outbox', () => {
 
   it('skips both channels, not fails, when the remover can no longer be named', async () => {
     await enqueueRemoved({ actorId: 'gone-user' });
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
 
@@ -3880,7 +3982,7 @@ describe('ministry_leader_level_changed through the outbox', () => {
 
   function enqueueLevelChanged(ministryAccessLevel: 'leader' | 'volunteer') {
     return unitOfWork.run((tx) =>
-      notifications.enqueue({
+      coreNotifications.enqueue({
         tx,
         kind: 'ministry_leader_level_changed',
         to: [
@@ -3897,7 +3999,10 @@ describe('ministry_leader_level_changed through the outbox', () => {
   it('names the Ministry at delivery for a new leader: one pt-BR email and one bell row, opening Início', async () => {
     const pt = { locale: 'pt-BR' } as const;
     await enqueueLevelChanged('leader');
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
 
@@ -3934,7 +4039,10 @@ describe('ministry_leader_level_changed through the outbox', () => {
   it('tells a leader made volunteer in their own words, by email and bell', async () => {
     const pt = { locale: 'pt-BR' } as const;
     await enqueueLevelChanged('volunteer');
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
 
@@ -3958,7 +4066,7 @@ describe('ministry_leader_level_changed through the outbox', () => {
 
   it('skips both channels, not fails, when the Ministry is gone', async () => {
     await unitOfWork.run((tx) =>
-      notifications.enqueue({
+      coreNotifications.enqueue({
         tx,
         kind: 'ministry_leader_level_changed',
         to: [
@@ -3974,7 +4082,10 @@ describe('ministry_leader_level_changed through the outbox', () => {
         },
       }),
     );
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
 
@@ -4011,7 +4122,7 @@ describe('ministry_added through the outbox', () => {
 
   function enqueueAdded({ actorId, membership, open }: EnqueueAddedInput = {}) {
     return unitOfWork.run((tx) =>
-      notifications.enqueue({
+      coreNotifications.enqueue({
         tx,
         kind: 'ministry_added',
         to: [
@@ -4047,7 +4158,10 @@ describe('ministry_added through the outbox', () => {
     await enqueueAdded({
       open: { openChecks: [march], publishedSchedules: [april] },
     });
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
 
@@ -4065,7 +4179,10 @@ describe('ministry_added through the outbox', () => {
   it('lists nothing open for empty lists or a row stored before them', async () => {
     await enqueueAdded({ open: { openChecks: [], publishedSchedules: [] } });
     await enqueueAdded();
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
 
@@ -4113,7 +4230,10 @@ describe('ministry_added through the outbox', () => {
   it('names the Ministry, the adder and the Roles at delivery: one pt-BR email and one bell row, opening Início', async () => {
     await makeVolunteerWithRoles();
     await enqueueAdded();
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
 
@@ -4148,7 +4268,10 @@ describe('ministry_added through the outbox', () => {
 
   it('tells someone added as Ministry leader that they lead it, Roles aside', async () => {
     await enqueueAdded();
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     await buildDrainer(emailSender).drainOnce({ limit: 10 });
 
@@ -4170,7 +4293,10 @@ describe('ministry_added through the outbox', () => {
     await enqueueAdded({ actorId: 'gone-user' });
     await enqueueAdded({ membership: '55555555-5555-4555-8555-555555555555' });
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
 
@@ -4208,7 +4334,10 @@ describe('ministry_added through the outbox', () => {
         .where(eq(outboxMessage.id, row.id));
     }
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
 
     const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
 
@@ -4397,7 +4526,10 @@ describe('a first Assignment after publishing (#1469)', () => {
     ]);
 
     setTestClock({ instant: '2026-12-20T09:00:00.000Z' as Instant });
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     await buildDrainer(emailSender).drainOnce({ limit: 10 });
     expect(
       emailSender.sent.filter(

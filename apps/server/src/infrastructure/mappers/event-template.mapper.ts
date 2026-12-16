@@ -1,9 +1,7 @@
 import { fromTimeColumn } from '@lunalabs/time';
-import type {
-  ChurchId,
-  EventTemplateId,
-  TemplateTimeBlockId,
-} from '../../domain/branded-ids';
+import type { ChurchId } from '../../domain/branded-ids/church-id';
+import type { EventTemplateId } from '../../domain/branded-ids/event-template-id';
+import type { TemplateTimeBlockId } from '../../domain/branded-ids/template-time-block-id';
 import type { EventTemplateProps } from '../../domain/entities/event-template';
 import { EventTemplate } from '../../domain/entities/event-template';
 import type { TemplateTimeBlockProps } from '../../domain/entities/template-time-block';

@@ -1,11 +1,9 @@
 import { Entity, type LooseProps } from '@lunalabs/building-blocks';
 import { type Instant, now, toDate } from '@lunalabs/time';
-import type {
-  ChurchId,
-  EventId,
-  MinistryId,
-  MinistryParticipationId,
-} from '../branded-ids';
+import type { ChurchId } from '../branded-ids/church-id';
+import type { EventId } from '../branded-ids/event-id';
+import type { MinistryId } from '../branded-ids/ministry-id';
+import type { MinistryParticipationId } from '../branded-ids/ministry-participation-id';
 import { BelowFullPublishError } from '../errors/below-full-publish';
 import { IllegalStateTransitionError } from '../errors/illegal-state-transition';
 

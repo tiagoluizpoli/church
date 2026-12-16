@@ -4,7 +4,9 @@ import {
   type LooseProps,
 } from '@lunalabs/building-blocks';
 import { type Instant, now, toDate } from '@lunalabs/time';
-import type { ChurchId, MinistryId, VolunteerId } from '../branded-ids';
+import type { ChurchId } from '../branded-ids/church-id';
+import type { MinistryId } from '../branded-ids/ministry-id';
+import type { VolunteerId } from '../branded-ids/volunteer-id';
 
 export type MinistryMembershipId = BrandedId<'MinistryMembershipId'>;
 

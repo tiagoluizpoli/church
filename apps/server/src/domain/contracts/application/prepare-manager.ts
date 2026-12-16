@@ -1,13 +1,11 @@
 import type { CalendarDay, TimeOfDay } from '@lunalabs/time';
-import type {
-  ChurchId,
-  CycleId,
-  EventTimeBlockId,
-  MinistryId,
-  MinistryParticipationId,
-  RoleId,
-  SectorId,
-} from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { CycleId } from '../../branded-ids/cycle-id';
+import type { EventTimeBlockId } from '../../branded-ids/event-time-block-id';
+import type { MinistryId } from '../../branded-ids/ministry-id';
+import type { MinistryParticipationId } from '../../branded-ids/ministry-participation-id';
+import type { RoleId } from '../../branded-ids/role-id';
+import type { SectorId } from '../../branded-ids/sector-id';
 import type { Assignment } from '../../entities/assignment';
 import type { Cycle } from '../../entities/cycle';
 import type { Event, EventWithEventTimeBlocks } from '../../entities/event';

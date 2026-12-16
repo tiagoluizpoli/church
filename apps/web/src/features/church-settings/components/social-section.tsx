@@ -36,7 +36,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import type { SocialLinkDraft } from '@/features/church-settings/church-settings-form';
+import type { SocialLinkDraft } from '@/features/church-settings/church-settings-form.types';
 import { GroupField } from '@/features/church-settings/components/group-field';
 import { useControlSizes } from '@/features/church-settings/use-control-sizes';
 

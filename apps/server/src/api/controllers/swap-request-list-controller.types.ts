@@ -1,10 +1,11 @@
 import type { FastifyRequest } from 'fastify';
-import type { MinistryId, SwapRequestId } from '../../domain/branded-ids';
+import type { MinistryId } from '../../domain/branded-ids/ministry-id';
+import type { SwapRequestId } from '../../domain/branded-ids/swap-request-id';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { ISwapRequestListManager } from '../../domain/contracts/application/swap-request-list-manager';
 import type { ISwapRequestManager } from '../../domain/contracts/application/swap-request-manager';
-import type { SessionGateway } from '../../domain/contracts/infrastructure';
+import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 
 export interface SwapRequestListControllerDependencies {
   swapRequestListManager: ISwapRequestListManager;

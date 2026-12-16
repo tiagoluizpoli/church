@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { kidsFebruary2027Input } from './kids-february-2027-input';
-import type { ShiftId } from '@/domain/branded-ids';
+import type { ShiftId } from '@/domain/branded-ids/shift-id';
 import type { Shift } from '@/domain/entities/shift';
 import {
   findAssignmentRefusal,

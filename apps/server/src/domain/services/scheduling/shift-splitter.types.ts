@@ -1,9 +1,7 @@
 import type { Instant } from '@lunalabs/time';
-import type {
-  ChurchId,
-  EventTimeBlockId,
-  MinistryParticipationId,
-} from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { EventTimeBlockId } from '../../branded-ids/event-time-block-id';
+import type { MinistryParticipationId } from '../../branded-ids/ministry-participation-id';
 import type { Shift } from '../../entities/shift';
 
 export interface EqualNSplitStrategy {

@@ -1,4 +1,4 @@
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import type { FastifyTypedInstance } from './fastify-typed-instance.types';
 
 export abstract class FastifyController {
   abstract readonly prefix: string;

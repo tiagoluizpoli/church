@@ -8,12 +8,10 @@ import {
 import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { asc, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import {
-  AvailabilityCheckId,
-  ChurchId,
-  CycleId,
-  MinistryId,
-} from '@/domain/branded-ids';
+import { AvailabilityCheckId } from '@/domain/branded-ids/availability-check-id';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { CycleId } from '@/domain/branded-ids/cycle-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
 import type {
   OpenAvailabilityInput,
   OpenAvailabilityResult,

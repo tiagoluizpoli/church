@@ -1,6 +1,8 @@
-import type { ChurchId, VolunteerId } from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import type { EventWithEventTimeBlocks } from '../../entities/event';
 import type { MinistryParticipation } from '../../entities/ministry-participation';
+import type { SchedulingNotificationRequestSchemas } from '../../scheduling-notification-kinds';
 import type { IChurchNotifications } from './church-notifications';
 import type {
   IScheduleChangeReader,
@@ -51,7 +53,7 @@ export interface SchedulePublishedNoticesDependencies {
   cycleRepository: CycleRepository;
   eventRepository: PlanningEventRepository;
   ministryRepository: MinistryRepository;
-  notifications: IChurchNotifications;
+  notifications: IChurchNotifications<SchedulingNotificationRequestSchemas>;
   participationRepository: MinistryParticipationRepository;
   volunteerRepository: VolunteerRepository;
   scheduleChangeReader: IScheduleChangeReader;

@@ -1,5 +1,7 @@
 import type { ChurchAccessLevel } from '../authority/types';
-import type { MinistryId, MinistryInvitationId, RoleId } from '../branded-ids';
+import type { MinistryId } from '../branded-ids/ministry-id';
+import type { MinistryInvitationId } from '../branded-ids/ministry-invitation-id';
+import type { RoleId } from '../branded-ids/role-id';
 import type { MinistryAccessLevel } from './ministry-membership';
 
 /** One Ministry grant a signed-in acceptance would make. */

@@ -1,18 +1,15 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { z } from 'zod';
-import {
-  type ShiftId,
-  ShiftRequirementId,
-  VolunteerId,
-} from '../../domain/branded-ids';
+import type { ShiftId } from '../../domain/branded-ids/shift-id';
+import { ShiftRequirementId } from '../../domain/branded-ids/shift-requirement-id';
+import { VolunteerId } from '../../domain/branded-ids/volunteer-id';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAssignmentManager } from '../../domain/contracts/application/assignment-manager';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IScheduleBuilderReader } from '../../domain/contracts/application/schedule-builder-reader';
 import type { IScheduleReadModel } from '../../domain/contracts/application/schedule-read-model';
 import type { ISchedulingAuthority } from '../../domain/contracts/application/scheduling-authority';
-import type { SessionGateway } from '../../domain/contracts/infrastructure';
-import type { FastifyTypedInstance } from '../../main/fastify/types';
+import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import { assertAllowedDecision } from '../auth/authority-access';
 import {
@@ -20,6 +17,7 @@ import {
   assertShiftScope,
 } from '../auth/scheduling-authority-access';
 import type { FastifyController } from '../contracts/fastify-controller';
+import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
 import {
   assignMapper,
   createParticipationAssignmentBodySchema,
@@ -37,8 +35,11 @@ import {
   authErrorResponses,
   errorResponseSchema,
 } from '../dtos/error-response.dto';
-import { assignmentParamsSchema, shiftIdSchema } from '../dtos/id.dto';
 import { ministryParticipationIdSchema } from '../dtos/participation.dto';
+import {
+  assignmentParamsSchema,
+  shiftIdSchema,
+} from '../dtos/scheduling-id.dto';
 import type {
   AssertAssignmentScopeInput,
   AssignStaffingControllerDependencies,

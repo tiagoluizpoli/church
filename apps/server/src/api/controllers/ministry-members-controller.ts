@@ -1,17 +1,17 @@
 import { z } from 'zod';
-import { UndoKey } from '../../domain/branded-ids';
+import { UndoKey } from '../../domain/branded-ids/undo-key';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IMinistryMembersListManager } from '../../domain/contracts/application/ministry-members-list-manager';
 import type { IMinistryMembershipManager } from '../../domain/contracts/application/ministry-membership-manager';
-import type { SessionGateway } from '../../domain/contracts/infrastructure';
-import type { FastifyTypedInstance } from '../../main/fastify/types';
+import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import {
   assertMinistryFunction,
   assertMinistryManagement,
 } from '../auth/authority-access';
 import type { FastifyController } from '../contracts/fastify-controller';
+import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
 import {
   authErrorResponses,
   errorResponseSchema,

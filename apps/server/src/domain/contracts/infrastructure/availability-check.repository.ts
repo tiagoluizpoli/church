@@ -1,16 +1,14 @@
 import type { CalendarDay, Instant } from '@lunalabs/time';
-import type {
-  AvailabilityCheckId,
-  ChurchId,
-  CycleId,
-  EventId,
-  EventTimeBlockId,
-  MinistryId,
-  RoleId,
-  ShiftId,
-  UserId,
-  VolunteerId,
-} from '../../branded-ids';
+import type { AvailabilityCheckId } from '../../branded-ids/availability-check-id';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { CycleId } from '../../branded-ids/cycle-id';
+import type { EventId } from '../../branded-ids/event-id';
+import type { EventTimeBlockId } from '../../branded-ids/event-time-block-id';
+import type { MinistryId } from '../../branded-ids/ministry-id';
+import type { RoleId } from '../../branded-ids/role-id';
+import type { ShiftId } from '../../branded-ids/shift-id';
+import type { UserId } from '../../branded-ids/user-id';
+import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import type {
   AvailabilityCheck,
   AvailabilityCheckState,

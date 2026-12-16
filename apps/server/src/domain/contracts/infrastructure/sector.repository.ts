@@ -1,4 +1,6 @@
-import type { ChurchId, MinistryId, SectorId } from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { MinistryId } from '../../branded-ids/ministry-id';
+import type { SectorId } from '../../branded-ids/sector-id';
 import type { Sector } from '../../entities/sector';
 import type { TransactionContext } from './transaction-context';
 

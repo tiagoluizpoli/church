@@ -1,14 +1,12 @@
-import type {
-  ChurchId,
-  CycleId,
-  EventId,
-  EventTimeBlockId,
-  MinistryParticipationId,
-  RoleId,
-  SectorId,
-  ShiftId,
-  ShiftRequirementId,
-} from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { CycleId } from '../../branded-ids/cycle-id';
+import type { EventId } from '../../branded-ids/event-id';
+import type { EventTimeBlockId } from '../../branded-ids/event-time-block-id';
+import type { MinistryParticipationId } from '../../branded-ids/ministry-participation-id';
+import type { RoleId } from '../../branded-ids/role-id';
+import type { SectorId } from '../../branded-ids/sector-id';
+import type { ShiftId } from '../../branded-ids/shift-id';
+import type { ShiftRequirementId } from '../../branded-ids/shift-requirement-id';
 import type { EventTimeBlock } from '../../entities/event-time-block';
 import type { Shift } from '../../entities/shift';
 import type { ShiftRequirement } from '../../entities/shift-requirement';

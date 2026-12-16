@@ -2,15 +2,13 @@ import { eventGroupTemplate } from '@church/db';
 import { parseInstant, parseTimeOfDay } from '@lunalabs/time';
 import { inArray } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  ChurchId,
-  CycleId,
-  EventTemplateId,
-  MinistryId,
-  MinistryParticipationId,
-  RoleId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { CycleId } from '@/domain/branded-ids/cycle-id';
+import { EventTemplateId } from '@/domain/branded-ids/event-template-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { MinistryParticipationId } from '@/domain/branded-ids/ministry-participation-id';
+import { RoleId } from '@/domain/branded-ids/role-id';
+import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleEventGroupRepository } from '@/infrastructure/repositories/drizzle-event-group.repository';

@@ -26,6 +26,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { AuthorityGuard } from '@/api/auth/authority-guard';
+import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import { ChurchNotifications } from '@/application/church-notifications';
 import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
@@ -35,21 +36,21 @@ import { DbMinistryMembershipManager } from '@/application/db-ministry-membershi
 import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
 import { DbSchedulingAuthority } from '@/application/db-scheduling-authority';
 import { UndoWindows } from '@/application/undo-windows';
-import {
-  AvailabilityCheckId,
-  ChurchId,
-  CycleId,
-  EventTimeBlockId,
-  MinistryId,
-  MinistryParticipationId,
-  RoleId,
-  SectorId,
-  ShiftId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import { AvailabilityCheckId } from '@/domain/branded-ids/availability-check-id';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { CycleId } from '@/domain/branded-ids/cycle-id';
+import { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { MinistryParticipationId } from '@/domain/branded-ids/ministry-participation-id';
+import { RoleId } from '@/domain/branded-ids/role-id';
+import { SectorId } from '@/domain/branded-ids/sector-id';
+import { ShiftId } from '@/domain/branded-ids/shift-id';
+import { UserId } from '@/domain/branded-ids/user-id';
+import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import { MinistryInUseError } from '@/domain/errors/ministry-in-use';
 import { UpcomingAssignmentsError } from '@/domain/errors/upcoming-assignments';
+import { coreNotificationRequestDataSchemas } from '@/domain/notification-kinds';
+import { schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
 import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
@@ -70,7 +71,6 @@ import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositori
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildSector } from '@/seeds/builders/ministry';
 import {
@@ -119,6 +119,12 @@ beforeAll(async () => {
     reviewAnswers: [],
   });
   const notifications = new ChurchNotifications({
+    schemas: schedulingNotificationRequestDataSchemas,
+    churchIdentity: nullChurchIdentity,
+    outboxRepository: new DrizzleOutboxRepository({ db }),
+  });
+  const coreNotifications = new ChurchNotifications({
+    schemas: coreNotificationRequestDataSchemas,
     churchIdentity: nullChurchIdentity,
     outboxRepository: new DrizzleOutboxRepository({ db }),
   });
@@ -140,7 +146,7 @@ beforeAll(async () => {
     membershipRepository: new DrizzleMinistryMembershipRepository({ db }),
     roleRepository: new DrizzleRoleRepository({ db }),
     membershipChanges: buildDrizzleMembershipChanges({ db, notifications }),
-    notifications,
+    notifications: coreNotifications,
     undoWindows: new UndoWindows({
       outboxRepository: new DrizzleOutboxRepository({ db }),
       config: appConfig,

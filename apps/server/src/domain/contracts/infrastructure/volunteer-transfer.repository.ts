@@ -1,11 +1,9 @@
-import type {
-  ChurchId,
-  MinistryId,
-  MinistryInvitationId,
-  UserId,
-  VolunteerId,
-  VolunteerTransferId,
-} from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { MinistryId } from '../../branded-ids/ministry-id';
+import type { MinistryInvitationId } from '../../branded-ids/ministry-invitation-id';
+import type { UserId } from '../../branded-ids/user-id';
+import type { VolunteerId } from '../../branded-ids/volunteer-id';
+import type { VolunteerTransferId } from '../../branded-ids/volunteer-transfer-id';
 import type { WithdrawnMinistryAssignments } from '../../membership-change-facts';
 import type { TransactionContext } from './transaction-context';
 

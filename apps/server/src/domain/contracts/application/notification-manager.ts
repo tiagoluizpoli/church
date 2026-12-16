@@ -1,14 +1,13 @@
-import type { IInboxNotificationManager } from '@lunalabs/notifications';
+import type {
+  IInboxNotificationManager,
+  NotificationId,
+} from '@lunalabs/notifications';
 import type { CalendarDay } from '@lunalabs/time';
-import type { NotificationId } from '../../branded-ids';
 import type {
   Notification,
   NotificationOwner,
 } from '../../entities/notification';
-import type {
-  NotificationCategory,
-  NotificationPayload,
-} from '../../notification-kinds';
+import type { InboxKinds, NotificationPayload } from '../../notification-kinds';
 import type { IInboxPageRewording } from './notification-kind-registry';
 import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
 import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
@@ -18,7 +17,7 @@ export interface NotificationListFilters {
   /** Only rows with no read Instant. */
   unread?: boolean;
   /** Only the kinds filed under this category. */
-  category?: NotificationCategory;
+  category?: string;
   /** Only rows naming this Ministry, among others or alone. */
   ministryId?: string;
   /** Church-local calendar days, inclusive, matched against when the row was created. */
@@ -69,6 +68,8 @@ export interface DbNotificationManagerDependencies {
   inbox: IInboxNotificationManager<NotificationPayload>;
   /** Each Module's rewording of its stored notices, applied to every loaded page. */
   notificationKinds: IInboxPageRewording<NotificationOwner>;
+  /** Every Module's inbox kinds, to filter by the category they are filed under. */
+  inboxKinds: InboxKinds;
   /** Reads the Church Timezone the `from`/`to` days are in. */
   churchRepository: ChurchRepository;
   /** The Ministry filter's options ("ministries with notices"). */

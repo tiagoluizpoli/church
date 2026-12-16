@@ -1,13 +1,11 @@
 import type { Instant } from '@lunalabs/time';
-import type {
-  ChurchId,
-  CycleId,
-  MinistryId,
-  RoleId,
-  ShiftId,
-  UserId,
-  VolunteerId,
-} from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { CycleId } from '../../branded-ids/cycle-id';
+import type { MinistryId } from '../../branded-ids/ministry-id';
+import type { RoleId } from '../../branded-ids/role-id';
+import type { ShiftId } from '../../branded-ids/shift-id';
+import type { UserId } from '../../branded-ids/user-id';
+import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import type { Assignment } from '../../entities/assignment';
 import type { Cycle } from '../../entities/cycle';
 import type { Event, EventWithEventTimeBlocks } from '../../entities/event';

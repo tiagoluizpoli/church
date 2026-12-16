@@ -74,9 +74,9 @@ export const cycleSendSummaryResponseSchema = z.object({
 });
 
 /**
- * A 409 to Send: `EMPTY_CYCLE`, `DRAFT_STAFFING_RECONCILIATION_REQUIRED`,
- * `ILLEGAL_STATE_TRANSITION`, or `INVALID_CYCLE_EVENTS` naming every Event
- * of this Cycle to repair.
+ * A 409 to Send: `EMPTY_CYCLE`, `ILLEGAL_STATE_TRANSITION`, draft staffing
+ * still to be reconciled, or `INVALID_CYCLE_EVENTS` naming every Event of this
+ * Cycle to repair.
  */
 export const sendCycleConflictResponseSchema = errorResponseSchema.extend({
   invalidEvents: z

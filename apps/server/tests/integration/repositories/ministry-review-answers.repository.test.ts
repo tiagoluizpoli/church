@@ -1,7 +1,8 @@
 import { ministry } from '@church/db';
 import { inArray, type SQL } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { ChurchId, MinistryId } from '@/domain/branded-ids';
+import type { ChurchId } from '@/domain/branded-ids/church-id';
+import type { MinistryId } from '@/domain/branded-ids/ministry-id';
 import type {
   MinistryReviewAnswer,
   MinistryRowCondition,

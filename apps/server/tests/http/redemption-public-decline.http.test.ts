@@ -10,24 +10,26 @@ import {
 } from '@church/db';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import { DbRedemptionManager } from '@/application/db-redemption-manager';
 import { DbVolunteerTransferManager } from '@/application/db-volunteer-transfer-manager';
 import { InvitationVerificationCodeManager } from '@/application/invitation-verification-code-manager';
-import { ChurchId, MinistryId, RoleId, UserId } from '@/domain/branded-ids';
-import {
-  DrizzleInvitationVerificationCodeRepository,
-  DrizzleRedemptionRepository,
-  DrizzleSecurityLogRepository,
-  DrizzleUnitOfWork,
-  DrizzleVolunteerRepository,
-  DrizzleVolunteerTransferRepository,
-} from '@/infrastructure/repositories';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { RoleId } from '@/domain/branded-ids/role-id';
+import { UserId } from '@/domain/branded-ids/user-id';
+import { DrizzleInvitationVerificationCodeRepository } from '@/infrastructure/repositories/drizzle-invitation-verification-code.repository';
+import { DrizzleRedemptionRepository } from '@/infrastructure/repositories/drizzle-redemption.repository';
+import { DrizzleSecurityLogRepository } from '@/infrastructure/repositories/drizzle-security-log.repository';
+import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
+import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
+import { DrizzleVolunteerTransferRepository } from '@/infrastructure/repositories/drizzle-volunteer-transfer.repository';
 import { BetterAuthRedemptionIdentityGateway } from '@/infrastructure/services/better-auth-redemption-identity-gateway';
 import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
 import { ConsoleRedemptionFailureLog } from '@/infrastructure/services/console-redemption-failure-log';
+import { emailTemplates } from '@/main/di/email-templates';
 import { auth, createServerAuth } from '@/main/di/server-auth';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { provisionChurch } from '@/scripts/provision-church';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
@@ -92,7 +94,10 @@ beforeEach(async () => {
     invitationVerificationCodeManager: new InvitationVerificationCodeManager({
       churchIdentity: nullChurchIdentity,
       repository: verificationCodeRepository,
-      emailSender: new CaptureEmailSender({ appName: 'Church' }),
+      emailSender: new CaptureEmailSender({
+        appName: 'Church',
+        templates: emailTemplates,
+      }),
       generateCode: () => '123456',
       verificationCodeSecret: 'test-secret',
       config: appConfig,

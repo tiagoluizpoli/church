@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ChurchId } from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
 import {
   churchLogoKey,
   detectLogoFormat,

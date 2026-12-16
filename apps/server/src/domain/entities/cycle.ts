@@ -7,7 +7,8 @@ import {
   toDate,
   today,
 } from '@lunalabs/time';
-import type { ChurchId, CycleId } from '../branded-ids';
+import type { ChurchId } from '../branded-ids/church-id';
+import type { CycleId } from '../branded-ids/cycle-id';
 import { IllegalStateTransitionError } from '../errors/illegal-state-transition';
 import { InvalidDateRangeError } from '../errors/invalid-date-range';
 

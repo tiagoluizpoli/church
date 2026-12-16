@@ -1,17 +1,15 @@
 import type { Instant } from '@lunalabs/time';
-import type {
-  AssignmentId,
-  ChurchId,
-  CycleId,
-  MinistryId,
-  RoleId,
-  SectorId,
-  ShiftId,
-  SwapRequestId,
-  UndoKey,
-  UserId,
-  VolunteerId,
-} from '../../branded-ids';
+import type { AssignmentId } from '../../branded-ids/assignment-id';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { CycleId } from '../../branded-ids/cycle-id';
+import type { MinistryId } from '../../branded-ids/ministry-id';
+import type { RoleId } from '../../branded-ids/role-id';
+import type { SectorId } from '../../branded-ids/sector-id';
+import type { ShiftId } from '../../branded-ids/shift-id';
+import type { SwapRequestId } from '../../branded-ids/swap-request-id';
+import type { UndoKey } from '../../branded-ids/undo-key';
+import type { UserId } from '../../branded-ids/user-id';
+import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import type {
   ClosedSwapRequestStatus,
   LeaderSwapRequestStatus,

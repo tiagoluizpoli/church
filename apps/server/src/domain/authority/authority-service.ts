@@ -1,4 +1,5 @@
-import type { MinistryId, VolunteerId } from '../branded-ids';
+import type { MinistryId } from '../branded-ids/ministry-id';
+import type { VolunteerId } from '../branded-ids/volunteer-id';
 import type {
   AuthorityAction,
   AuthorityActor,

@@ -1,5 +1,5 @@
 import { nowAsDate } from '@lunalabs/time';
-import type { MinistryId } from '../domain/branded-ids';
+import type { MinistryId } from '../domain/branded-ids/ministry-id';
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
 import type {
   ActionableRow,

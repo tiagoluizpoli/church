@@ -1,6 +1,6 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { now, toDate } from '@lunalabs/time';
-import type { ShiftId } from '../domain/branded-ids';
+import type { ShiftId } from '../domain/branded-ids/shift-id';
 import { HardConstraintError } from '../domain/conflict/errors/hard-constraint-error';
 import type {
   AddAssignmentInput,

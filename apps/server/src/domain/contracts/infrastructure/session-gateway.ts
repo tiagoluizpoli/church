@@ -1,4 +1,5 @@
-import type { ChurchId, UserId } from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { UserId } from '../../branded-ids/user-id';
 
 export interface LookupSessionInput {
   /** The request's headers, cookie included, as the auth backend reads them. */

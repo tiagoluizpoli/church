@@ -1,5 +1,7 @@
 import { fromDate } from '@lunalabs/time';
-import type { ChurchId, UserId, VolunteerId } from '../../domain/branded-ids';
+import type { ChurchId } from '../../domain/branded-ids/church-id';
+import type { UserId } from '../../domain/branded-ids/user-id';
+import type { VolunteerId } from '../../domain/branded-ids/volunteer-id';
 import type { VolunteerProps } from '../../domain/entities/volunteer';
 import { Volunteer } from '../../domain/entities/volunteer';
 import type { MapVolunteerInput } from './volunteer.mapper.types';

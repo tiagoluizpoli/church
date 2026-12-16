@@ -1,8 +1,8 @@
 import { addMilliseconds, compareInstants, now } from '@lunalabs/time';
-import type { WebShell } from '../../domain/contracts/infrastructure';
 import type {
   CachedIndex,
   HttpWebShellInput,
+  WebShell,
 } from '../../domain/contracts/infrastructure/web-shell';
 
 /** A hung web container must not hold the API's `/{slug}` handlers. */

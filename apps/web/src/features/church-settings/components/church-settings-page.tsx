@@ -47,16 +47,15 @@ import {
   WorkspacePage,
 } from '@/components/workspace-page';
 import {
-  type ChurchSettingsForm,
   clearEditedErrors,
   paintableAccent,
   toChurchSettingsForm,
   toSaveBody,
 } from '@/features/church-settings/church-settings-form';
+import type { ChurchSettingsForm } from '@/features/church-settings/church-settings-form.types';
 import {
   checkChurchSlug,
   fieldErrorsOf,
-  useChurchSettings,
   useSaveChurchSettings,
 } from '@/features/church-settings/church-settings-queries';
 import { AccentPicker } from '@/features/church-settings/components/accent-picker';
@@ -80,6 +79,7 @@ import { SocialSection } from '@/features/church-settings/components/social-sect
 import { groupOrder } from '@/features/church-settings/contact-groups';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
+import { useChurchSettings } from '@/shared/church-settings/church-settings-read';
 import { LeaveGuard } from '@/shared/components/leave-guard';
 
 const SECTIONS: readonly SectionKey[] = [

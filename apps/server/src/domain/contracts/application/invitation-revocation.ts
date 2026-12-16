@@ -1,4 +1,4 @@
-import type { ChurchId } from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
 import type {
   InvitationRevocation,
   MinistryInvitationRepository,

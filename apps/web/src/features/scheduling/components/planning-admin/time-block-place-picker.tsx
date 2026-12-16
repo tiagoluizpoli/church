@@ -9,8 +9,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { addressSummary } from '@/features/church-settings/church-settings-form';
-import { useChurchSettings } from '@/features/church-settings/church-settings-queries';
+import { addressSummary } from '@/shared/church-settings/church-settings-format';
+import { useChurchSettings } from '@/shared/church-settings/church-settings-read';
 
 /** A time block's place: a Church Address, free text, or nothing (both empty). */
 export interface TimeBlockPlace {

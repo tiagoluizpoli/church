@@ -1,11 +1,9 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { now } from '@lunalabs/time';
-import type {
-  CycleId,
-  MinistryId,
-  MinistryParticipationId,
-  VolunteerId,
-} from '../domain/branded-ids';
+import type { CycleId } from '../domain/branded-ids/cycle-id';
+import type { MinistryId } from '../domain/branded-ids/ministry-id';
+import type { MinistryParticipationId } from '../domain/branded-ids/ministry-participation-id';
+import type { VolunteerId } from '../domain/branded-ids/volunteer-id';
 import type {
   CollectAssignmentSnapshotsInput,
   CollectScheduleAssignmentsInput,

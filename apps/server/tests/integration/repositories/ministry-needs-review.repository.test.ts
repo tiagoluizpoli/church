@@ -1,7 +1,8 @@
 import { ministry, usualSetup } from '@church/db';
 import { parseTimeOfDay } from '@lunalabs/time';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { ChurchId, MinistryId } from '@/domain/branded-ids';
+import type { ChurchId } from '@/domain/branded-ids/church-id';
+import type { MinistryId } from '@/domain/branded-ids/ministry-id';
 import { usualSetupNeedsReview } from '@/domain/services/scheduling/usual-setup-planner';
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
 import { SchedulingMinistryReview } from '@/infrastructure/repositories/ministry-needs-review.sql';

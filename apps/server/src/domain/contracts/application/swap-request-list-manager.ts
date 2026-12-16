@@ -1,11 +1,9 @@
 import type { Instant } from '@lunalabs/time';
-import type {
-  ChurchId,
-  CycleId,
-  MinistryId,
-  SwapRequestId,
-  UserId,
-} from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { CycleId } from '../../branded-ids/cycle-id';
+import type { MinistryId } from '../../branded-ids/ministry-id';
+import type { SwapRequestId } from '../../branded-ids/swap-request-id';
+import type { UserId } from '../../branded-ids/user-id';
 import type {
   LeaderSwapRequestStatus,
   SwapRequestStatus,

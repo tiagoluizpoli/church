@@ -2,7 +2,8 @@ import type {
   AuthorityActor,
   MinistryMembershipFact,
 } from '../../authority/types';
-import type { ChurchId, UserId } from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { UserId } from '../../branded-ids/user-id';
 import type { TransactionContext } from './transaction-context';
 
 export interface ResolveAuthorityActorInput {

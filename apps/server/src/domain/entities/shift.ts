@@ -1,11 +1,9 @@
 import { Entity, type LooseProps } from '@lunalabs/building-blocks';
 import { compareInstants, type Instant, now, toDate } from '@lunalabs/time';
-import type {
-  ChurchId,
-  EventTimeBlockId,
-  MinistryParticipationId,
-  ShiftId,
-} from '../branded-ids';
+import type { ChurchId } from '../branded-ids/church-id';
+import type { EventTimeBlockId } from '../branded-ids/event-time-block-id';
+import type { MinistryParticipationId } from '../branded-ids/ministry-participation-id';
+import type { ShiftId } from '../branded-ids/shift-id';
 import { InvalidTimeRangeError } from '../errors/invalid-time-range';
 import { ShiftOutOfBoundsError } from '../errors/shift-out-of-bounds';
 

@@ -1,11 +1,10 @@
-import type {
-  ChurchId,
-  CycleId,
-  MinistryId,
-  MinistryParticipationId,
-  UserId,
-} from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { CycleId } from '../../branded-ids/cycle-id';
+import type { MinistryId } from '../../branded-ids/ministry-id';
+import type { MinistryParticipationId } from '../../branded-ids/ministry-participation-id';
+import type { UserId } from '../../branded-ids/user-id';
 import type { MinistryParticipation } from '../../entities/ministry-participation';
+import type { SchedulingNotificationRequestSchemas } from '../../scheduling-notification-kinds';
 import type { IChurchNotifications } from './church-notifications';
 import type {
   IScheduleChangeReader,
@@ -58,7 +57,7 @@ export interface DbSchedulePublisherDependencies {
   cycleRepository: CycleRepository;
   eventRepository: PlanningEventRepository;
   ministryRepository: MinistryRepository;
-  notifications: IChurchNotifications;
+  notifications: IChurchNotifications<SchedulingNotificationRequestSchemas>;
   participationRepository: MinistryParticipationRepository;
   shiftRepository: ShiftRepository;
   unitOfWork: UnitOfWork;

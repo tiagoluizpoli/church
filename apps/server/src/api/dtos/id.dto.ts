@@ -1,21 +1,15 @@
+import { NotificationId } from '@lunalabs/notifications';
 import { z } from 'zod';
-import {
-  AssignmentId,
-  AvailabilityCheckId,
-  ChurchInvitationId,
-  CycleId,
-  EventId,
-  EventTemplateId,
-  EventTimeBlockId,
-  MinistryId,
-  MinistryInvitationId,
-  NotificationId,
-  RoleId,
-  SectorId,
-  ShiftId,
-  SwapRequestId,
-  TemplateTimeBlockId,
-} from '../../domain/branded-ids';
+import { ChurchInvitationId } from '../../domain/branded-ids/church-invitation-id';
+import { CycleId } from '../../domain/branded-ids/cycle-id';
+import { EventId } from '../../domain/branded-ids/event-id';
+import { EventTemplateId } from '../../domain/branded-ids/event-template-id';
+import { EventTimeBlockId } from '../../domain/branded-ids/event-time-block-id';
+import { MinistryId } from '../../domain/branded-ids/ministry-id';
+import { MinistryInvitationId } from '../../domain/branded-ids/ministry-invitation-id';
+import { RoleId } from '../../domain/branded-ids/role-id';
+import { SectorId } from '../../domain/branded-ids/sector-id';
+import { TemplateTimeBlockId } from '../../domain/branded-ids/template-time-block-id';
 
 /**
  * The one UUID rule for every id the API reads or returns (#1262, #1263): an
@@ -30,10 +24,6 @@ export const idSchema = z.uuid();
  * One schema per id type a path or query names: the strict rule above, then
  * the branded domain id, so handlers receive typed ids and never wrap them.
  */
-export const assignmentIdSchema = idSchema.transform(AssignmentId.from);
-export const availabilityCheckIdSchema = idSchema.transform(
-  AvailabilityCheckId.from,
-);
 export const churchInvitationIdSchema = idSchema.transform(
   ChurchInvitationId.from,
 );
@@ -48,16 +38,9 @@ export const ministryInvitationIdSchema = idSchema.transform(
 export const notificationIdSchema = idSchema.transform(NotificationId.from);
 export const roleIdSchema = idSchema.transform(RoleId.from);
 export const sectorIdSchema = idSchema.transform(SectorId.from);
-export const shiftIdSchema = idSchema.transform(ShiftId.from);
-export const swapRequestIdSchema = idSchema.transform(SwapRequestId.from);
 export const templateTimeBlockIdSchema = idSchema.transform(
   TemplateTimeBlockId.from,
 );
 
 /** Every route under `/ministries/:ministryId`. */
 export const ministryParamsSchema = z.object({ ministryId: ministryIdSchema });
-
-/** Every route under `.../assignments/:assignmentId`. */
-export const assignmentParamsSchema = z.object({
-  assignmentId: assignmentIdSchema,
-});

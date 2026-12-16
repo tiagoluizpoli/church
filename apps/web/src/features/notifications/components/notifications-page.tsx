@@ -43,11 +43,15 @@ import {
   resolveNotificationLinks,
 } from '@/features/notifications/lib/notification-navigation';
 import { renderNotification } from '@/features/notifications/lib/notification-render';
-import type { NotificationDetailLabel } from '@/features/notifications/lib/notification-render.types';
 import { notificationUnreadLabel } from '@/features/notifications/lib/notification-unread-label';
 import { notificationDayHeading } from '@/features/notifications/lib/notification-when';
 import { cn } from '@/lib/utils';
 import { KindChip } from '@/shared/components/kind-chip';
+import { useNotificationCatalog } from '@/shared/components/notification-catalog';
+import type {
+  NotificationDetailLabel,
+  NotificationWords,
+} from '@/shared/components/notification-catalog.types';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatTimeOf } from '@/shared/utils/church-time';
 
@@ -78,15 +82,18 @@ function tableRows({
   ]);
 }
 
-function hasDetail(item: NotificationInboxItem): boolean {
-  const { details, message } = renderNotification(item.source);
+function hasDetail({ details, message }: NotificationWords): boolean {
   return details.length > 0 || message != null;
 }
 
 /** The full text, one line per Shift or change, never cut short, then any message. */
 function NotificationDetail({ item }: NotificationItemProps) {
-  const { details, message } = renderNotification(item.source);
-  const links = resolveNotificationLinks(item.source);
+  const catalog = useNotificationCatalog();
+  const { details, message } = renderNotification({
+    item: item.source,
+    catalog,
+  });
+  const links = resolveNotificationLinks({ item: item.source, catalog });
   const labelled = details.some(({ change }) => change);
   return (
     <div className="grid gap-1.5 text-sm">
@@ -172,10 +179,12 @@ function RowButtons({
   onMarkRead,
 }: NotificationRowButtonsProps) {
   const actions = useRef<HTMLSpanElement>(null);
-  const title = renderNotification(item.source).title;
+  const catalog = useNotificationCatalog();
+  const words = renderNotification({ item: item.source, catalog });
+  const { title } = words;
   return (
     <span ref={actions} className="flex items-center justify-end gap-1">
-      {hasDetail(item) ? (
+      {hasDetail(words) ? (
         <Button
           type="button"
           variant="ghost"
@@ -325,6 +334,7 @@ export function NotificationsPage() {
     [navigateSearch],
   );
   const navigate = useNavigate();
+  const catalog = useNotificationCatalog();
   const { churchTimezone: timeZone } = useTimezone();
   const inbox = useNotificationInbox({ filters });
   // Under "Só não lidas", a row read here stays until the filters change: dimmed.
@@ -335,6 +345,7 @@ export function NotificationsPage() {
   const open = (item: NotificationInboxItem) =>
     openNotification({
       item: item.source,
+      catalog,
       markRead: inbox.markRead,
       navigate: (target) => navigate(target),
     });
@@ -459,7 +470,10 @@ export function NotificationsPage() {
                       </div>
                     );
                   }
-                  const words = renderNotification(item.source);
+                  const words = renderNotification({
+                    item: item.source,
+                    catalog,
+                  });
                   if (column.id === 'kind') {
                     return (
                       <KindChip
@@ -505,7 +519,10 @@ export function NotificationsPage() {
                     );
                   }
                   const { item } = row;
-                  const words = renderNotification(item.source);
+                  const words = renderNotification({
+                    item: item.source,
+                    catalog,
+                  });
                   const isExpanded = expanded.has(item.id);
                   return (
                     <div

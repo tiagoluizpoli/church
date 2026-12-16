@@ -1,6 +1,8 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { ChurchId, MinistryId, RoleId } from '@/domain/branded-ids';
+import type { ChurchId } from '@/domain/branded-ids/church-id';
+import type { MinistryId } from '@/domain/branded-ids/ministry-id';
+import type { RoleId } from '@/domain/branded-ids/role-id';
 import type { RoleRepository } from '@/domain/contracts/infrastructure/role.repository';
 
 /** The historical reads every Role repository double must honor. */

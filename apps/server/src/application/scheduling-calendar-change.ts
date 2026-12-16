@@ -1,6 +1,7 @@
 import type { DomainError } from '@lunalabs/building-blocks';
 import { toDate } from '@lunalabs/time';
-import type { MinistryId, UserId } from '../domain/branded-ids';
+import type { MinistryId } from '../domain/branded-ids/ministry-id';
+import type { UserId } from '../domain/branded-ids/user-id';
 import type { IAssignmentLifecycle } from '../domain/contracts/application/assignment-lifecycle';
 import type {
   CycleSendInput,
@@ -34,7 +35,8 @@ import type { MinistryParticipationRepository } from '../domain/contracts/infras
 import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.repository';
 import type { UnavailableShiftRepository } from '../domain/contracts/infrastructure/unavailable-shift.repository';
 import type { VolunteerRepository } from '../domain/contracts/infrastructure/volunteer.repository';
-import { DraftStaffingReconciliationRequiredError } from '../domain/errors';
+import { DraftStaffingReconciliationRequiredError } from '../domain/errors/draft-staffing-reconciliation-required';
+import type { SchedulingNotificationRequestSchemas } from '../domain/scheduling-notification-kinds';
 import { summarizeCancellationImpact } from '../domain/services/scheduling/event-cancellation-staffing';
 import type { CancellationScopeAssignment } from '../domain/services/scheduling/event-cancellation-staffing.types';
 import {
@@ -49,7 +51,7 @@ export class SchedulingCalendarChange implements ICalendarChange {
   private readonly participationRepository: MinistryParticipationRepository;
   private readonly staffingSeeder: IUsualSetupStaffingSeeder;
   private readonly volunteerRepository: VolunteerRepository;
-  private readonly notifications: IChurchNotifications;
+  private readonly notifications: IChurchNotifications<SchedulingNotificationRequestSchemas>;
   private readonly shiftRepository: ShiftRepository;
   private readonly churchRepository: ChurchRepository;
   private readonly recipients: IChurchRecipients;

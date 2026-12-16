@@ -1,9 +1,7 @@
 import type { ChurchAccessLevel } from '../authority/types';
-import type {
-  ChurchId,
-  ChurchInvitationId,
-  MinistryInvitationId,
-} from '../branded-ids';
+import type { ChurchId } from '../branded-ids/church-id';
+import type { ChurchInvitationId } from '../branded-ids/church-invitation-id';
+import type { MinistryInvitationId } from '../branded-ids/ministry-invitation-id';
 import type { MinistryAccessLevel } from './ministry-membership';
 
 /** One Ministry half of a paired Church Invitation. */

@@ -1,20 +1,18 @@
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { INotificationManager } from '../../domain/contracts/application/notification-manager';
-import type { SessionGateway } from '../../domain/contracts/infrastructure';
-import type { FastifyTypedInstance } from '../../main/fastify/types';
+import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import type { FastifyController } from '../contracts/fastify-controller';
+import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
 import {
   authErrorResponses,
   errorResponseSchema,
 } from '../dtos/error-response.dto';
 import {
+  type MemberNotificationSchemas,
   markedResponseSchema,
-  memberNotificationListResponseSchema,
-  memberNotificationMapper,
   memberNotificationParamsSchema,
-  memberNotificationsQuerystringSchema,
   notificationMinistryOptionsResponseSchema,
 } from '../dtos/member-notification.dto';
 import { withPageLimit } from '../dtos/page-limit.dto';
@@ -34,6 +32,7 @@ export class NotificationController implements FastifyController {
   private readonly sessionGateway: SessionGateway;
   private readonly authorityGuard: IAuthorityGuard;
   private readonly maxPageSize: number;
+  private readonly memberNotifications: MemberNotificationSchemas;
 
   constructor({
     notificationManager,
@@ -41,12 +40,14 @@ export class NotificationController implements FastifyController {
     sessionGateway,
     authorityGuard,
     maxPageSize,
+    memberNotifications,
   }: NotificationControllerDependencies) {
     this.notificationManager = notificationManager;
     this.activeChurchResolver = activeChurchResolver;
     this.sessionGateway = sessionGateway;
     this.authorityGuard = authorityGuard;
     this.maxPageSize = maxPageSize;
+    this.memberNotifications = memberNotifications;
   }
 
   // named-parameters-ignore: Fastify plugin signature (instance, opts); registered through app.register
@@ -54,6 +55,11 @@ export class NotificationController implements FastifyController {
     app: FastifyTypedInstance,
     _opts: Record<string, unknown>,
   ): void {
+    const {
+      memberNotificationListResponseSchema,
+      memberNotificationMapper,
+      memberNotificationsQuerystringSchema,
+    } = this.memberNotifications;
     registerActiveChurchPreValidation({
       app,
       resolver: this.activeChurchResolver,

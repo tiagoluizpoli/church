@@ -1,6 +1,6 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { now, toDate } from '@lunalabs/time';
-import { RoleId } from '../domain/branded-ids';
+import { RoleId } from '../domain/branded-ids/role-id';
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
 import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
 import type {
@@ -41,6 +41,7 @@ import { MinistryRoleRequiredError } from '../domain/errors/ministry-role-requir
 import { UndoWindowClosedError } from '../domain/errors/undo-window-closed';
 import { VolunteersInAnotherChurchError } from '../domain/errors/volunteers-in-another-church';
 import type { MembershipAuditFacts } from '../domain/membership-change-facts';
+import type { CoreNotificationRequestSchemas } from '../domain/notification-kinds';
 
 /** Compares sets: order and duplicate ids never make a change. */
 function roleDifference({ held, requested }: RoleDifferenceInput) {
@@ -76,7 +77,7 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
   private readonly membershipRepository: MinistryMembershipRepository;
   private readonly roleRepository: RoleRepository;
   private readonly membershipChanges: IMinistryMembershipChange[];
-  private readonly notifications: IChurchNotifications;
+  private readonly notifications: IChurchNotifications<CoreNotificationRequestSchemas>;
   private readonly undoWindows: IUndoWindows;
   private readonly unitOfWork: UnitOfWork;
 

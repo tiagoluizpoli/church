@@ -16,29 +16,28 @@ import {
   vi,
 } from 'vitest';
 import { AuthorityGuard } from '@/api/auth/authority-guard';
+import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import { NotificationController } from '@/api/controllers/notification-controller';
+import { memberNotificationSchemas } from '@/api/dtos/member-notification.dto';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbNotificationManager } from '@/application/db-notification-manager';
 import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
-import {
-  ChurchId,
-  CycleId,
-  EventId,
-  EventTimeBlockId,
-  UserId,
-} from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { CycleId } from '@/domain/branded-ids/cycle-id';
+import { EventId } from '@/domain/branded-ids/event-id';
+import { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
+import { UserId } from '@/domain/branded-ids/user-id';
 import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
-import {
-  DrizzleCycleRepository,
-  DrizzleEventTemplateRepository,
-  DrizzleEventTimeBlockRepository,
-  DrizzlePlanningEventRepository,
-} from '@/infrastructure/repositories';
+import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';
+import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
+import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
 import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositories/drizzle-template-precedence.repository';
 import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
 import { OtelTracing } from '@/infrastructure/services/otel-tracing';
+import { emailTemplates } from '@/main/di/email-templates';
+import { inboxKinds } from '@/main/di/notification-kinds';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import {
   resetSchedulingPhase3Db,
@@ -72,7 +71,7 @@ const planningEventManager = new DbPlanningEventManager({
   cycleEventGenerator: new CycleEventGenerator(),
   calendarChanges: buildDrizzleCalendarChanges({
     db,
-    notifications: harness.notifications,
+    notifications: harness.schedulingNotifications,
   }),
   cycleRepository: new DrizzleCycleRepository({ db }),
   eventRepository: new DrizzlePlanningEventRepository({ db }),
@@ -101,6 +100,7 @@ beforeAll(async () => {
         defaultPageSize: appConfig.notifications.pageSize,
       }),
       notificationKinds: schedulingInboxPage({ db }),
+      inboxKinds,
       churchRepository,
       ministryRepository: harness.ministryRepository,
     }),
@@ -113,6 +113,7 @@ beforeAll(async () => {
       }),
     }),
     maxPageSize: appConfig.notifications.pageSize,
+    memberNotifications: memberNotificationSchemas({ inboxKinds }),
   });
   await app.register(
     async (instance) => {
@@ -189,7 +190,10 @@ async function drain(locale: EmailLocale = 'en') {
     ...appConfig,
     defaultLocale: locale,
   };
-  const emailSender = new CaptureEmailSender({ appName: 'Church' });
+  const emailSender = new CaptureEmailSender({
+    appName: 'Church',
+    templates: emailTemplates,
+  });
   const result = await new OutboxDrainer({
     outboxRepository: harness.outboxRepository,
     kinds: harness.buildKinds({ emailSender, config }),
@@ -370,7 +374,7 @@ describe('notices about a hidden cancelled Event', () => {
     const { churchId, eventId, cycleId, seed } = sunday;
     const times = { start: at('09:00'), end: at('12:00') };
     await unitOfWork.run((tx) =>
-      harness.notifications.enqueue({
+      harness.schedulingNotifications.enqueue({
         tx,
         kind: 'event_changed',
         to: [

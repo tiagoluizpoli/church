@@ -1,8 +1,13 @@
 import { type Instant, resetClock, setTestClock } from '@lunalabs/time';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { ChurchNotifications } from '@/application/church-notifications';
-import { ChurchId, UndoKey, UserId } from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { UndoKey } from '@/domain/branded-ids/undo-key';
+import { UserId } from '@/domain/branded-ids/user-id';
 import type { UndoWindow } from '@/domain/contracts/application/undo-window';
+import { coreNotificationRequestDataSchemas } from '@/domain/notification-kinds';
+import { schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
 
 const churchId = ChurchId.from('11111111-1111-4111-8111-111111111111');
 const userId = UserId.from('user-1');
@@ -11,6 +16,7 @@ const ministryInvitationId = '22222222-2222-4222-8222-222222222222';
 async function queuedPayload(identity: Record<string, unknown>) {
   const enqueueNotification = vi.fn();
   const notifications = new ChurchNotifications({
+    schemas: coreNotificationRequestDataSchemas,
     outboxRepository: { enqueueNotification } as never,
     churchIdentity: { snapshot: vi.fn().mockResolvedValue(identity) },
   });
@@ -61,6 +67,7 @@ describe('ChurchNotifications held enqueue', () => {
   async function queuedRows(hold?: UndoWindow) {
     const enqueueNotification = vi.fn();
     const notifications = new ChurchNotifications({
+      schemas: coreNotificationRequestDataSchemas,
       outboxRepository: { enqueueNotification } as never,
       churchIdentity: {
         snapshot: vi
@@ -99,5 +106,100 @@ describe('ChurchNotifications held enqueue', () => {
       expect(row.scheduledFor).toEqual(new Date('2026-12-05T12:00:00.000Z'));
       expect(row.undoKey).toBeUndefined();
     }
+  });
+});
+
+describe('the enqueue each Module is given (type-checked)', () => {
+  const dependencies = {
+    outboxRepository: { enqueueNotification: vi.fn() } as never,
+    churchIdentity: { snapshot: vi.fn() },
+  };
+  const core = new ChurchNotifications({
+    ...dependencies,
+    schemas: coreNotificationRequestDataSchemas,
+  });
+  const scheduling = new ChurchNotifications({
+    ...dependencies,
+    schemas: schedulingNotificationRequestDataSchemas,
+  });
+  const base = { tx: undefined as never, to: [{ userId, churchId }] };
+  const ids = {
+    checkId: '33333333-3333-4333-8333-333333333333',
+    cycleId: '44444444-4444-4444-8444-444444444444',
+    ministryId: '55555555-5555-4555-8555-555555555555',
+  };
+
+  it("refuses a kind or data that is not the Module's own", () => {
+    const refused = [
+      () =>
+        core.enqueue({
+          ...base,
+          // @ts-expect-error: an unknown kind.
+          kind: 'assignment_added',
+          data: {},
+        }),
+      () =>
+        core.enqueue({
+          ...base,
+          // @ts-expect-error: Core queuing a Scheduling kind.
+          kind: 'availability_opened',
+          data: ids,
+        }),
+      () =>
+        scheduling.enqueue({
+          ...base,
+          // @ts-expect-error: Scheduling queuing a Core kind.
+          kind: 'ministry_invitation',
+          data: { ministryInvitationId },
+        }),
+      () =>
+        scheduling.enqueue({
+          ...base,
+          kind: 'availability_opened',
+          // @ts-expect-error: a missing field (the check).
+          data: { cycleId: ids.cycleId, ministryId: ids.ministryId },
+        }),
+      () =>
+        core.enqueue({
+          ...base,
+          kind: 'ministry_invitation',
+          data: {
+            ministryInvitationId,
+            // @ts-expect-error: an extra field.
+            ministryName: 'Kids',
+          },
+        }),
+      () =>
+        core.enqueue({
+          ...base,
+          kind: 'ministry_leader_level_changed',
+          data: {
+            membershipId: ids.checkId,
+            ministryId: ids.ministryId,
+            // @ts-expect-error: a field of the wrong type.
+            ministryAccessLevel: 1,
+          },
+        }),
+      () =>
+        scheduling.enqueue({
+          ...base,
+          kind: 'cycle_ready_to_prepare',
+          // @ts-expect-error: another kind's data (an availability notice's).
+          data: ids,
+        }),
+    ];
+
+    expect(refused).toHaveLength(7);
+  });
+
+  it('refuses a stored schema without the Church identity', () => {
+    const build = () =>
+      new ChurchNotifications({
+        ...dependencies,
+        // @ts-expect-error: the logo URL and accent are required on every kind.
+        schemas: { opened: z.object({ checkId: z.uuid() }) },
+      });
+
+    expect(build).toBeTypeOf('function');
   });
 });

@@ -3,15 +3,14 @@ import { resetClock, setTestClock } from '@lunalabs/time';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ChurchNotifications } from '@/application/church-notifications';
-import {
-  AssignmentId,
-  ChurchId,
-  MinistryId,
-  SwapRequestId,
-  UndoKey,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import { AssignmentId } from '@/domain/branded-ids/assignment-id';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { SwapRequestId } from '@/domain/branded-ids/swap-request-id';
+import { UndoKey } from '@/domain/branded-ids/undo-key';
+import { UserId } from '@/domain/branded-ids/user-id';
+import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
+import { schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
 import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzleSwapRequestRepository } from '@/infrastructure/repositories/drizzle-swap-request.repository';
 import { buildSector } from '@/seeds/builders/ministry';
@@ -117,6 +116,7 @@ async function seedOpenRequest() {
 const outboxManagers = () =>
   createSchedulingManagers({
     notifications: new ChurchNotifications({
+      schemas: schedulingNotificationRequestDataSchemas,
       outboxRepository: new DrizzleOutboxRepository({ db }),
       churchIdentity: nullChurchIdentity,
     }),

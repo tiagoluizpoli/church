@@ -2,6 +2,7 @@ import { appConfig } from '@church/app-config';
 import { parseInstant } from '@lunalabs/time';
 import { DbAvailabilityCheckManager } from '@/application/db-availability-check-manager';
 import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
+import type { SchedulingNotificationRequestSchemas } from '@/domain/scheduling-notification-kinds';
 import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
@@ -27,7 +28,7 @@ import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availabilit
 
 export interface BuildAvailabilityCheckManagerInput {
   db: AnyDrizzleDb;
-  notifications: IChurchNotifications;
+  notifications: IChurchNotifications<SchedulingNotificationRequestSchemas>;
 }
 
 /** The real availability check manager (Ask, Remind, answers list), wired as the root does. */

@@ -3,7 +3,7 @@ import type {
   NotificationOutboxMessage as PackageNotificationOutboxMessage,
   OutboxRepository as PackageOutboxRepository,
 } from '@lunalabs/notifications';
-import type { ChurchId } from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
 import type {
   NotificationDeliveryData,
   NotificationRequest,

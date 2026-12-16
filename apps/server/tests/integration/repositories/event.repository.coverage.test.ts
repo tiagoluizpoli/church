@@ -1,6 +1,7 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ChurchId, EventId } from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { EventId } from '@/domain/branded-ids/event-id';
 import { DrizzleEventRepository } from '@/infrastructure/repositories/drizzle-event.repository';
 import {
   resetSchedulingPhase3Db,

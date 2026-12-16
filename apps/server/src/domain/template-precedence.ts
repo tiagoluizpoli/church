@@ -1,4 +1,4 @@
-import type { EventTemplateId } from './branded-ids';
+import type { EventTemplateId } from './branded-ids/event-template-id';
 
 /** A stored Template Precedence outcome for the pair (A, B). */
 export type StoredPrecedenceOutcome = 'both' | 'a_wins' | 'b_wins';

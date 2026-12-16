@@ -5,12 +5,12 @@ import type { IAvailabilityCheckManager } from '../../domain/contracts/applicati
 import type { IPrepareManager } from '../../domain/contracts/application/prepare-manager';
 import type { IScheduleReadModel } from '../../domain/contracts/application/schedule-read-model';
 import type { ISchedulingAuthority } from '../../domain/contracts/application/scheduling-authority';
-import type { SessionGateway } from '../../domain/contracts/infrastructure';
-import type { FastifyTypedInstance } from '../../main/fastify/types';
+import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import { assertAllowedDecision } from '../auth/authority-access';
 import { assertParticipationScope } from '../auth/scheduling-authority-access';
 import type { FastifyController } from '../contracts/fastify-controller';
+import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
 import { cycleParamsSchema } from '../dtos/cycle.dto';
 import {
   authErrorResponses,

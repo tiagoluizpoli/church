@@ -1,10 +1,8 @@
-import type {
-  AssignmentId,
-  ChurchId,
-  CycleId,
-  MinistryId,
-  VolunteerId,
-} from '../../branded-ids';
+import type { AssignmentId } from '../../branded-ids/assignment-id';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { CycleId } from '../../branded-ids/cycle-id';
+import type { MinistryId } from '../../branded-ids/ministry-id';
+import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import type { Assignment } from '../../entities/assignment';
 import type { ScheduleAssignmentSnapshot } from '../../schedule-last-told';
 import type { EventRepository } from '@/domain/contracts/infrastructure/event.repository';

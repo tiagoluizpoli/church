@@ -9,13 +9,13 @@ import {
   it,
   vi,
 } from 'vitest';
+import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import { VolunteerController } from '@/api/controllers/volunteer-controller';
-import {
-  ChurchId,
-  MinistryId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import { memberNotificationSchemas } from '@/api/dtos/member-notification.dto';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { UserId } from '@/domain/branded-ids/user-id';
+import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import { Assignment } from '@/domain/entities/assignment';
 import { Church } from '@/domain/entities/church';
 import { Event } from '@/domain/entities/event';
@@ -24,8 +24,8 @@ import { MinistryParticipation } from '@/domain/entities/ministry-participation'
 import { Role } from '@/domain/entities/role';
 import { Shift } from '@/domain/entities/shift';
 import { ShiftRequirement } from '@/domain/entities/shift-requirement';
+import { inboxKinds } from '@/main/di/notification-kinds';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { passThroughInboxPage } from '@/tests/test-support/inbox-page-rewording';
@@ -100,6 +100,7 @@ beforeAll(async () => {
   });
   const controller = new VolunteerController({
     sessionGateway: testSessionGateway(),
+    memberNotifications: memberNotificationSchemas({ inboxKinds }),
     volunteerHomeManager: manager,
     activeChurchResolver: {
       resolve: vi.fn().mockResolvedValue({

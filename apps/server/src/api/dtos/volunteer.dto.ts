@@ -5,10 +5,7 @@ import type {
   DashboardUpcomingAssignment,
   VolunteerDashboard,
 } from '../../domain/contracts/application/volunteer-home-manager';
-import {
-  memberNotificationMapper,
-  memberNotificationResponseSchema,
-} from './member-notification.dto';
+import type { MemberNotificationSchemas } from './member-notification.dto';
 
 const dashboardAssignmentItemSchema = z.object({
   assignmentId: z.string(),
@@ -53,29 +50,6 @@ const dashboardMinistryOptionSchema = z.object({
   name: z.string(),
 });
 
-export const dashboardResponseSchema = z.object({
-  upcomingAssignments: z.array(dashboardUpcomingAssignmentSchema),
-  nextAssignment: dashboardUpcomingAssignmentSchema.nullable(),
-  unreadNotificationCount: z.number(),
-  notificationPreview: z.array(memberNotificationResponseSchema),
-  defaultMinistryId: z.string().optional(),
-  ministryOptions: z.array(dashboardMinistryOptionSchema),
-  servingHistory: z.array(
-    z.object({
-      month: calendarDaySchema,
-      served: z.number(),
-      shifts: z.array(dashboardMonthShiftSchema),
-    }),
-  ),
-  scheduledByMonth: z.array(
-    z.object({
-      month: calendarDaySchema,
-      shifts: z.array(dashboardMonthShiftSchema),
-    }),
-  ),
-});
-export type DashboardResponse = z.infer<typeof dashboardResponseSchema>;
-
 function dashboardAssignmentItemToResponse(
   item: DashboardAssignmentItem,
 ): DashboardAssignmentItemResponse {
@@ -108,25 +82,69 @@ function dashboardUpcomingAssignmentToResponse(
   };
 }
 
-function dashboardToResponse(dashboard: VolunteerDashboard): DashboardResponse {
+export interface VolunteerDashboardSchemasInput {
+  /** The inbox schemas, for the dashboard's notification preview. */
+  memberNotifications: MemberNotificationSchemas;
+}
+
+/** The dashboard response schema and its mapper, around the inbox's notice schema. */
+export function volunteerDashboardSchemas({
+  memberNotifications,
+}: VolunteerDashboardSchemasInput) {
+  const { memberNotificationResponseSchema, memberNotificationMapper } =
+    memberNotifications;
+
+  const dashboardResponseSchema = z.object({
+    upcomingAssignments: z.array(dashboardUpcomingAssignmentSchema),
+    nextAssignment: dashboardUpcomingAssignmentSchema.nullable(),
+    unreadNotificationCount: z.number(),
+    notificationPreview: z.array(memberNotificationResponseSchema),
+    defaultMinistryId: z.string().optional(),
+    ministryOptions: z.array(dashboardMinistryOptionSchema),
+    servingHistory: z.array(
+      z.object({
+        month: calendarDaySchema,
+        served: z.number(),
+        shifts: z.array(dashboardMonthShiftSchema),
+      }),
+    ),
+    scheduledByMonth: z.array(
+      z.object({
+        month: calendarDaySchema,
+        shifts: z.array(dashboardMonthShiftSchema),
+      }),
+    ),
+  });
+  type DashboardResponse = z.infer<typeof dashboardResponseSchema>;
+
+  function dashboardToResponse(
+    dashboard: VolunteerDashboard,
+  ): DashboardResponse {
+    return {
+      upcomingAssignments: dashboard.upcomingAssignments.map(
+        dashboardUpcomingAssignmentToResponse,
+      ),
+      nextAssignment: dashboard.nextAssignment
+        ? dashboardUpcomingAssignmentToResponse(dashboard.nextAssignment)
+        : null,
+      unreadNotificationCount: dashboard.unreadNotificationCount,
+      notificationPreview: dashboard.notificationPreview.map(
+        memberNotificationMapper.toResponse,
+      ),
+      defaultMinistryId: dashboard.defaultMinistryId,
+      ministryOptions: dashboard.ministryOptions,
+      servingHistory: dashboard.servingHistory,
+      scheduledByMonth: dashboard.scheduledByMonth,
+    };
+  }
+
   return {
-    upcomingAssignments: dashboard.upcomingAssignments.map(
-      dashboardUpcomingAssignmentToResponse,
-    ),
-    nextAssignment: dashboard.nextAssignment
-      ? dashboardUpcomingAssignmentToResponse(dashboard.nextAssignment)
-      : null,
-    unreadNotificationCount: dashboard.unreadNotificationCount,
-    notificationPreview: dashboard.notificationPreview.map(
-      memberNotificationMapper.toResponse,
-    ),
-    defaultMinistryId: dashboard.defaultMinistryId,
-    ministryOptions: dashboard.ministryOptions,
-    servingHistory: dashboard.servingHistory,
-    scheduledByMonth: dashboard.scheduledByMonth,
+    dashboardResponseSchema,
+    volunteerMapper: { dashboardToResponse },
   };
 }
 
-export const volunteerMapper = {
-  dashboardToResponse,
-};
+/** The dashboard schemas the volunteer controller builds once, in its constructor. */
+export type VolunteerDashboardSchemas = ReturnType<
+  typeof volunteerDashboardSchemas
+>;

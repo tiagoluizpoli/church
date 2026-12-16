@@ -1,23 +1,21 @@
 import { z } from 'zod';
-import { ShiftId, type VolunteerId } from '../../domain/branded-ids';
+import { ShiftId } from '../../domain/branded-ids/shift-id';
+import type { VolunteerId } from '../../domain/branded-ids/volunteer-id';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IVolunteerManager } from '../../domain/contracts/application/volunteer-manager';
-import type { SessionGateway } from '../../domain/contracts/infrastructure';
+import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { AssignmentAccessDeniedError } from '../../domain/errors/assignment-access-denied';
 import { CheckAccessDeniedError } from '../../domain/errors/check-access-denied';
 import { IsolationBreachError } from '../../domain/errors/isolation-breach-error';
-import type { FastifyTypedInstance } from '../../main/fastify/types';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import type { FastifyController } from '../contracts/fastify-controller';
+import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
 import {
   authErrorResponses,
   errorResponseSchema,
 } from '../dtos/error-response.dto';
-import {
-  assignmentParamsSchema,
-  cycleIdSchema,
-  ministryParamsSchema,
-} from '../dtos/id.dto';
+import { cycleIdSchema, ministryParamsSchema } from '../dtos/id.dto';
+import { assignmentParamsSchema } from '../dtos/scheduling-id.dto';
 import {
   answerAvailabilityCheckBodySchema,
   answerConflictResponseSchema,

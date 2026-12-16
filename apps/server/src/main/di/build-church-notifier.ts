@@ -8,7 +8,7 @@ import type {
   BuildChurchNotifierInput,
   ChurchNotifier,
 } from '../../domain/contracts/application/church-notifier';
-import { notificationMinistryIds } from '../../domain/notification-kinds';
+import { notificationMinistryIds } from './notification-kinds';
 
 /** The Church's Notifier over its email and inbox sinks. */
 export function buildChurchNotifier({

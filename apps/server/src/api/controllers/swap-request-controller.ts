@@ -1,16 +1,16 @@
 import { z } from 'zod';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { ISwapRequestManager } from '../../domain/contracts/application/swap-request-manager';
-import type { SessionGateway } from '../../domain/contracts/infrastructure';
+import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { AssignmentAccessDeniedError } from '../../domain/errors/assignment-access-denied';
-import type { FastifyTypedInstance } from '../../main/fastify/types';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import type { FastifyController } from '../contracts/fastify-controller';
+import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
 import {
   authErrorResponses,
   errorResponseSchema,
 } from '../dtos/error-response.dto';
-import { assignmentParamsSchema } from '../dtos/id.dto';
+import { assignmentParamsSchema } from '../dtos/scheduling-id.dto';
 import {
   raiseSwapRequestBodySchema,
   swapRequestResponseSchema,

@@ -39,6 +39,7 @@ import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work'
 import type { UsualSetupRepository } from '@/domain/contracts/infrastructure/usual-setup.repository';
 import type { UsuallyServesRepository } from '@/domain/contracts/infrastructure/usually-serves.repository';
 import type { VolunteerRepository } from '@/domain/contracts/infrastructure/volunteer.repository';
+import type { SchedulingNotificationRequestSchemas } from '@/domain/scheduling-notification-kinds';
 import { ShiftSplitter } from '@/domain/services/scheduling/shift-splitter';
 
 /**
@@ -71,7 +72,7 @@ export interface ParticipationModuleRepositories {
   unitOfWork: UnitOfWork;
   assignmentLifecycle: IAssignmentLifecycle;
   staffingSeeder: IUsualSetupStaffingSeeder;
-  notifications: IChurchNotifications;
+  notifications: IChurchNotifications<SchedulingNotificationRequestSchemas>;
 }
 
 export interface ParticipationModules {

@@ -1,6 +1,7 @@
 import type { AppConfig } from '@church/app-config';
 import type { fromDate } from '@lunalabs/time';
-import type { ChurchId, ChurchInvitationId } from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { ChurchInvitationId } from '../../branded-ids/church-invitation-id';
 import type {
   VerificationCodeState,
   validateVerificationCode,

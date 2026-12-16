@@ -1,10 +1,8 @@
 import type { CalendarDay } from '@lunalabs/time';
-import type {
-  ChurchId,
-  CycleId,
-  MinistryId,
-  MinistryParticipationId,
-} from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { CycleId } from '../../branded-ids/cycle-id';
+import type { MinistryId } from '../../branded-ids/ministry-id';
+import type { MinistryParticipationId } from '../../branded-ids/ministry-participation-id';
 import type { Cycle } from '../../entities/cycle';
 import type { Ministry } from '../../entities/ministry';
 import type { ScheduleStage } from '../../entities/ministry-participation';

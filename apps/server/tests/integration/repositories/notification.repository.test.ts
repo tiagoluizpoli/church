@@ -1,11 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { ministry, notification } from '@church/db';
+import { NotificationId } from '@lunalabs/notifications';
 import { parseInstant } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ChurchId, NotificationId, UserId } from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { UserId } from '@/domain/branded-ids/user-id';
 import type { NotificationPayload } from '@/domain/notification-kinds';
 import { DrizzleNotificationRepository } from '@/infrastructure/repositories/drizzle-notification.repository';
+import { inboxKinds } from '@/main/di/notification-kinds';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildNotification } from '@/seeds/builders/notification';
 import {
@@ -15,7 +18,7 @@ import {
 } from '@/tests/scheduling-reshape/setup';
 
 const db = schedulingTestDb;
-const repo = new DrizzleNotificationRepository({ db });
+const repo = new DrizzleNotificationRepository({ db, inboxKinds });
 
 function invitation({
   ministryId,

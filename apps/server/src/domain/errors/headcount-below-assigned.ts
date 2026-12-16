@@ -1,5 +1,7 @@
 import { DomainError } from '@lunalabs/building-blocks';
-import type { RoleId, SectorId, ShiftId } from '../branded-ids';
+import type { RoleId } from '../branded-ids/role-id';
+import type { SectorId } from '../branded-ids/sector-id';
+import type { ShiftId } from '../branded-ids/shift-id';
 
 /** A ShiftRequirement whose desired headcount drops below its active Assignments. */
 export interface HeadcountFloor {

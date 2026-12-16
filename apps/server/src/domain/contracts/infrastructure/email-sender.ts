@@ -5,13 +5,13 @@ import type {
   EmailTransport,
   SendEmailResult,
 } from '@lunalabs/email';
-import type { CalendarDay, Instant } from '@lunalabs/time';
+import type { Instant } from '@lunalabs/time';
 import type { MinistryAccessLevel } from '../../entities/ministry-membership';
+import type { TransferDigestDeliveryFacts } from '../../notification-kinds';
 import type {
-  NotificationDataOf,
-  TransferDigestDeliveryFacts,
-} from '../../notification-kinds';
-import type { PlatformBranding } from '@/domain/contracts/infrastructure/email-templates';
+  ModuleEmailTemplates,
+  PlatformBranding,
+} from '@/domain/contracts/infrastructure/email-templates';
 
 /**
  * Typed per-kind email payloads for invitation delivery (issue #56) and
@@ -155,204 +155,6 @@ export type TransferDigestEmail =
   | TransferMinistryDigestEmail
   | TransferLeaderlessMinistryEmail;
 
-/** Availability opened (initial Ask) and its reminder: same facts, own words. */
-export interface AvailabilityEmail {
-  kind: 'availability.opened' | 'availability.reminder';
-  to: string;
-  churchName: string;
-  /** Absolute URL; null when the Church has no logo. */
-  churchLogoUrl: string | null;
-  /** `#rrggbb`; null means the app's default brand colour. */
-  churchAccent: string | null;
-  recipientFirstName: string;
-  ministryName: string;
-  cycleName: string;
-  cycleStartDate: CalendarDay;
-  cycleEndDate: CalendarDay;
-  actionUrl: string;
-  /** Absent once the recipient left the Ministry. */
-  shiftCount?: number;
-  /** Absent when the ask has no Deadline. */
-  answerBy?: CalendarDay;
-  deadlinePassed?: boolean;
-}
-
-export interface SchedulePublishedEmailShift {
-  eventTitle: string;
-  roleName: string;
-  sectorName: string;
-  startsAt: Instant;
-  endsAt: Instant;
-}
-
-export interface SchedulePublishedEmail {
-  kind: 'schedule.published';
-  to: string;
-  churchName: string;
-  /** Absolute URL; null when the Church has no logo. */
-  churchLogoUrl: string | null;
-  /** `#rrggbb`; null means the app's default brand colour. */
-  churchAccent: string | null;
-  recipientFirstName: string;
-  ministryName: string;
-  cycleName: string;
-  /** The Church Timezone the Instants are read in. */
-  churchTimezone: string;
-  shifts: SchedulePublishedEmailShift[];
-  actionUrl: string;
-}
-
-export type ScheduleUpdatedEmailChange =
-  | {
-      kind: 'added' | 'removed';
-      assignment: SchedulePublishedEmailShift;
-    }
-  | {
-      kind: 'moved';
-      before: SchedulePublishedEmailShift;
-      after: SchedulePublishedEmailShift;
-    };
-
-export interface ScheduleUpdatedEmail
-  extends Omit<SchedulePublishedEmail, 'kind' | 'shifts'> {
-  kind: 'schedule.updated';
-  changes: ScheduleUpdatedEmailChange[];
-}
-
-/** N2: a sent Cycle the recipient's Ministries now prepare. */
-export interface CycleReadyToPrepareEmail {
-  kind: 'cycle.ready-to-prepare';
-  to: string;
-  churchName: string;
-  /** Absolute URL; null when the Church has no logo. */
-  churchLogoUrl: string | null;
-  /** `#rrggbb`; null means the app's default brand colour. */
-  churchAccent: string | null;
-  recipientFirstName: string;
-  cycleName: string;
-  cycleStartDate: CalendarDay;
-  cycleEndDate: CalendarDay;
-  eventCount: number;
-  ministryNames: string[];
-  actionUrl: string;
-}
-
-/** N10: an admin changed an Event of a Sent Cycle. */
-export interface EventChangedEmail {
-  kind: 'event.changed';
-  to: string;
-  churchName: string;
-  /** Absolute URL; null when the Church has no logo. */
-  churchLogoUrl: string | null;
-  /** `#rrggbb`; null means the app's default brand colour. */
-  churchAccent: string | null;
-  recipientFirstName: string;
-  cycleName: string;
-  eventTitle: string;
-  adminName: string;
-  churchTimezone: string;
-  ministryNames: string[];
-  change: NotificationDataOf<'event_changed'>['change'];
-  /** Queued while hidden: the title is never written. */
-  hidden?: boolean;
-  eventTimeBlockId?: string;
-  actionUrl: string;
-}
-
-/** N9: an admin cancelled the recipient's published Shifts. */
-export interface EventCancelledEmail {
-  kind: 'event.cancelled';
-  to: string;
-  churchName: string;
-  /** Absolute URL; null when the Church has no logo. */
-  churchLogoUrl: string | null;
-  /** `#rrggbb`; null means the app's default brand colour. */
-  churchAccent: string | null;
-  recipientFirstName: string;
-  eventTitle: string;
-  /** The cancelled scope's start; its day names the message. */
-  start: Instant;
-  churchTimezone: string;
-  shifts: NotificationDataOf<'event_cancelled'>['shifts'];
-  /** Queued while hidden: the title is never written. */
-  hidden?: boolean;
-  eventTimeBlockId?: string;
-  actionUrl: string;
-}
-
-/** N7: a Volunteer raised a Swap request; the note is leader-facing. */
-export interface SwapRequestEmail {
-  kind: 'swap.request';
-  to: string;
-  churchName: string;
-  /** Absolute URL; null when the Church has no logo. */
-  churchLogoUrl: string | null;
-  /** `#rrggbb`; null means the app's default brand colour. */
-  churchAccent: string | null;
-  recipientFirstName: string;
-  ministryName: string;
-  churchTimezone: string;
-  volunteerName: string;
-  shift: SchedulePublishedEmailShift;
-  note?: string;
-  actionUrl: string;
-}
-
-/** N8: the leader kept the Volunteer on an Assignment and answered. */
-export interface SwapRequestAnsweredEmail {
-  kind: 'swap-request.answered';
-  to: string;
-  churchName: string;
-  /** Absolute URL; null when the Church has no logo. */
-  churchLogoUrl: string | null;
-  /** `#rrggbb`; null means the app's default brand colour. */
-  churchAccent: string | null;
-  recipientFirstName: string;
-  ministryName: string;
-  leaderName: string;
-  churchTimezone: string;
-  shift: SchedulePublishedEmailShift;
-  reply?: string;
-  actionUrl: string;
-}
-
-/** A leader covered the recipient's Swap request and took them off the Shift. */
-export interface SwapRequestCoveredEmail {
-  kind: 'swap-request.covered';
-  to: string;
-  churchName: string;
-  /** Absolute URL; null when the Church has no logo. */
-  churchLogoUrl: string | null;
-  /** `#rrggbb`; null means the app's default brand colour. */
-  churchAccent: string | null;
-  recipientFirstName: string;
-  ministryName: string;
-  leaderName: string;
-  churchTimezone: string;
-  shift: SchedulePublishedEmailShift;
-  message?: string;
-  /** My schedule. */
-  actionUrl: string;
-}
-
-/** A cover placed the recipient on a Shift; never names who they replace. */
-export interface SwapRequestPlacedEmail {
-  kind: 'swap-request.placed';
-  to: string;
-  churchName: string;
-  /** Absolute URL; null when the Church has no logo. */
-  churchLogoUrl: string | null;
-  /** `#rrggbb`; null means the app's default brand colour. */
-  churchAccent: string | null;
-  recipientFirstName: string;
-  ministryName: string;
-  churchTimezone: string;
-  shift: SchedulePublishedEmailShift;
-  message?: string;
-  /** The new Assignment's page. */
-  actionUrl: string;
-}
-
 /** A ChurchAdmin or leader added the recipient to a Ministry. */
 export interface MinistryAddedEmail {
   kind: 'ministry.added';
@@ -410,20 +212,27 @@ export interface MinistryLeaderLevelChangedEmail {
   actionUrl: string;
 }
 
-export type EmailPayload =
-  | EventCancelledEmail
-  | EventChangedEmail
-  | SwapRequestAnsweredEmail
-  | SwapRequestCoveredEmail
-  | SwapRequestPlacedEmail
+/**
+ * What every Module's email payload carries; each Module narrows `kind` to its
+ * own kinds. The Church identity is absent only on app-branded, church-less kinds.
+ */
+export interface EmailPayload {
+  kind: string;
+  to: string | string[];
+  churchName?: string;
+  churchLogoUrl?: string | null;
+  churchAccent?: string | null;
+}
+
+/** A payload sent in a Church's name. */
+export interface ChurchEmailPayload extends EmailPayload {
+  churchName: string;
+}
+
+export type CoreEmailPayload =
   | MinistryAddedEmail
   | MinistryRemovedEmail
   | MinistryLeaderLevelChangedEmail
-  | SwapRequestEmail
-  | AvailabilityEmail
-  | CycleReadyToPrepareEmail
-  | SchedulePublishedEmail
-  | ScheduleUpdatedEmail
   | ChainedInvitationEmail
   | MinistryInvitationEmail
   | VerificationCodeEmail
@@ -478,6 +287,8 @@ export interface TemplateEmailPreparerOptions {
   from: string;
   appName: string;
   platform?: PlatformBranding;
+  /** Every Module's template list, given by the composition root. */
+  templates: readonly ModuleEmailTemplates[];
 }
 
 export interface PreparingEmailSenderInput {
@@ -491,6 +302,7 @@ export type PreparedEmailDelivery = DeliverEmailInput<PreparedEmail>;
 export interface CaptureEmailSenderOptions {
   appName: string;
   platform?: PlatformBranding;
+  templates: readonly ModuleEmailTemplates[];
 }
 
 export interface PasswordResetMailInput {

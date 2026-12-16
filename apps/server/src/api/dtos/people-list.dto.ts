@@ -179,7 +179,7 @@ export const upcomingAssignmentSchema = z.object({
   cycleId: z.string(),
 });
 
-/** A 409 `UPCOMING_ASSIGNMENTS`: the localized envelope plus every blocking Assignment. */
+/** A 409 for upcoming Assignments: the localized envelope plus every blocking one. */
 export const upcomingAssignmentsResponseSchema = errorResponseSchema.extend({
   assignments: z.array(upcomingAssignmentSchema),
 });

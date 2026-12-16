@@ -1,12 +1,10 @@
 import type { DomainError } from '@lunalabs/building-blocks';
 import type { Instant } from '@lunalabs/time';
-import type {
-  ChurchId,
-  MinistryId,
-  RoleId,
-  UserId,
-  VolunteerId,
-} from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { MinistryId } from '../../branded-ids/ministry-id';
+import type { RoleId } from '../../branded-ids/role-id';
+import type { UserId } from '../../branded-ids/user-id';
+import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import type {
   MembershipAuditFacts,
   TransferredEndPreviewAssignment,

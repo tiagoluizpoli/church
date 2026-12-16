@@ -1,23 +1,21 @@
 import { parseCalendarDay, parseInstant, parseTimeOfDay } from '@lunalabs/time';
 import { expect, it, vi } from 'vitest';
-import {
-  AssignmentId,
-  ChurchId,
-  CycleId,
-  EventId,
-  EventTemplateId,
-  EventTimeBlockId,
-  MinistryId,
-  MinistryParticipationId,
-  RoleId,
-  SectorId,
-  ShiftId,
-  ShiftRequirementId,
-  TemplateTimeBlockId,
-  UserId,
-  UsualSetupId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import { AssignmentId } from '@/domain/branded-ids/assignment-id';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { CycleId } from '@/domain/branded-ids/cycle-id';
+import { EventId } from '@/domain/branded-ids/event-id';
+import { EventTemplateId } from '@/domain/branded-ids/event-template-id';
+import { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { MinistryParticipationId } from '@/domain/branded-ids/ministry-participation-id';
+import { RoleId } from '@/domain/branded-ids/role-id';
+import { SectorId } from '@/domain/branded-ids/sector-id';
+import { ShiftId } from '@/domain/branded-ids/shift-id';
+import { ShiftRequirementId } from '@/domain/branded-ids/shift-requirement-id';
+import { TemplateTimeBlockId } from '@/domain/branded-ids/template-time-block-id';
+import { UserId } from '@/domain/branded-ids/user-id';
+import { UsualSetupId } from '@/domain/branded-ids/usual-setup-id';
+import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import { Assignment } from '@/domain/entities/assignment';
 import { Church } from '@/domain/entities/church';
 import { Cycle } from '@/domain/entities/cycle';
@@ -35,10 +33,8 @@ import { ShiftRequirement } from '@/domain/entities/shift-requirement';
 import { TemplateTimeBlock } from '@/domain/entities/template-time-block';
 import { UsualSetup } from '@/domain/entities/usual-setup';
 import { Volunteer } from '@/domain/entities/volunteer';
-import {
-  InvalidRequiredCountError,
-  InvalidShiftSplitError,
-} from '@/domain/errors';
+import { InvalidRequiredCountError } from '@/domain/errors/invalid-required-count';
+import { InvalidShiftSplitError } from '@/domain/errors/invalid-shift-split';
 import { createChurchNotificationsSpy } from '@/tests/test-support/church-notifications-spy';
 import { buildParticipationModules } from '@/tests/test-support/participation-modules';
 import {

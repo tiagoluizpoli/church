@@ -13,7 +13,9 @@ import {
   vi,
 } from 'vitest';
 import { AuthorityGuard } from '@/api/auth/authority-guard';
+import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import { NotificationController } from '@/api/controllers/notification-controller';
+import { memberNotificationSchemas } from '@/api/dtos/member-notification.dto';
 import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbNotificationManager } from '@/application/db-notification-manager';
@@ -23,8 +25,8 @@ import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-c
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleNotificationRepository } from '@/infrastructure/repositories/drizzle-notification.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
+import { inboxKinds } from '@/main/di/notification-kinds';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildMinistry } from '@/seeds/builders/ministry';
@@ -69,10 +71,14 @@ beforeAll(async () => {
     sessionGateway: testSessionGateway(),
     notificationManager: new DbNotificationManager({
       inbox: new InboxNotificationManager({
-        notificationRepository: new DrizzleNotificationRepository({ db }),
+        notificationRepository: new DrizzleNotificationRepository({
+          db,
+          inboxKinds,
+        }),
         defaultPageSize: PAGE_SIZE,
       }),
       notificationKinds: schedulingInboxPage({ db }),
+      inboxKinds,
       churchRepository: new DrizzleChurchRepository({ db }),
       ministryRepository: new DrizzleMinistryRepository({
         db,
@@ -93,6 +99,7 @@ beforeAll(async () => {
       }),
     }),
     maxPageSize: PAGE_SIZE,
+    memberNotifications: memberNotificationSchemas({ inboxKinds }),
   });
   await app.register(
     async (instance) => {

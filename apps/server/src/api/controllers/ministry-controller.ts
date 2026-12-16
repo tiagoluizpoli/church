@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import { RoleId, type VolunteerId } from '../../domain/branded-ids';
+import { RoleId } from '../../domain/branded-ids/role-id';
+import type { VolunteerId } from '../../domain/branded-ids/volunteer-id';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IMinistryInvitationManager } from '../../domain/contracts/application/ministry-invitation-manager';
 import type { IMinistryManager } from '../../domain/contracts/application/ministry-manager';
-import type { SessionGateway } from '../../domain/contracts/infrastructure';
-import type { FastifyTypedInstance } from '../../main/fastify/types';
+import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import {
   assertMinistryFunction,
@@ -14,6 +14,7 @@ import {
   resolveLeadershipScope,
 } from '../auth/authority-access';
 import type { FastifyController } from '../contracts/fastify-controller';
+import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
 import { archiveBlockedResponseSchema } from '../dtos/archive-blocker.dto';
 import {
   authErrorResponses,

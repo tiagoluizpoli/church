@@ -1,5 +1,6 @@
 import { fromDate } from '@lunalabs/time';
-import type { ChurchId, RoleId } from '../../domain/branded-ids';
+import type { ChurchId } from '../../domain/branded-ids/church-id';
+import type { RoleId } from '../../domain/branded-ids/role-id';
 import type { RoleProps } from '../../domain/entities/role';
 import { Role } from '../../domain/entities/role';
 import type { RoleRow } from './role.mapper.types';

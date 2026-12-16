@@ -1,5 +1,6 @@
 import type { Instant } from '@lunalabs/time';
-import type { EventTimeBlockId, TemplateTimeBlockId } from '../../branded-ids';
+import type { EventTimeBlockId } from '../../branded-ids/event-time-block-id';
+import type { TemplateTimeBlockId } from '../../branded-ids/template-time-block-id';
 import type { DefaultDirection } from '../../entities/ministry';
 import type {
   UsualSetupHeadcount,

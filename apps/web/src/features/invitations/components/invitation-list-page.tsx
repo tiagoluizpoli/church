@@ -58,12 +58,12 @@ import {
   parseInvitationStatuses,
 } from '@/features/invitations/invitation-status';
 import type { InvitationStatus } from '@/features/invitations/invitation-status.types';
-import { PeopleTabs } from '@/features/people/components/people-tabs';
-import { useDropUnknownMinistry } from '@/features/people/use-drop-unknown-ministry';
 import type { ListInvitations200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
 import { MinistrySelect } from '@/shared/components/ministry-select';
 import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
 import { useTimezone } from '@/shared/hooks/use-timezone';
+import { PeopleTabs } from '@/shared/people/people-tabs';
+import { useDropUnknownMinistry } from '@/shared/people/use-drop-unknown-ministry';
 import { formatInstantOf } from '@/shared/utils/church-time';
 
 function statusLabel(status: InvitationStatus): string {

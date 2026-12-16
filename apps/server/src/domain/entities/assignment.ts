@@ -1,16 +1,14 @@
 import { Entity, type LooseProps } from '@lunalabs/building-blocks';
 import { type Instant, now, toDate } from '@lunalabs/time';
-import type {
-  AssignmentId,
-  ChurchId,
-  EventTimeBlockId,
-  MinistryParticipationId,
-  RoleId,
-  ShiftId,
-  ShiftRequirementId,
-  UserId,
-  VolunteerId,
-} from '../branded-ids';
+import type { AssignmentId } from '../branded-ids/assignment-id';
+import type { ChurchId } from '../branded-ids/church-id';
+import type { EventTimeBlockId } from '../branded-ids/event-time-block-id';
+import type { MinistryParticipationId } from '../branded-ids/ministry-participation-id';
+import type { RoleId } from '../branded-ids/role-id';
+import type { ShiftId } from '../branded-ids/shift-id';
+import type { ShiftRequirementId } from '../branded-ids/shift-requirement-id';
+import type { UserId } from '../branded-ids/user-id';
+import type { VolunteerId } from '../branded-ids/volunteer-id';
 
 export const ASSIGNMENT_STATUS_OPTIONS = [
   'draft',

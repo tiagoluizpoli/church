@@ -4,11 +4,12 @@ import { fromDate, today } from '@lunalabs/time';
 import { sql } from 'drizzle-orm';
 import type pg from 'pg';
 import { type PersonaSessions, signInPersonas } from './personas';
+import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
 import { createCompositionRoot } from '@/main/di/composition-root';
+import { emailTemplates } from '@/main/di/email-templates';
 import { registerControllers } from '@/main/fastify/register-controllers';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { DEVELOPMENT_CHURCH_TIMEZONE } from '@/seeds/blueprints/development';
 import { createDevelopmentReseedPhases } from '@/seeds/development/phases';
 import type { DevelopmentRecipeResult } from '@/seeds/recipes/development';
@@ -52,7 +53,10 @@ export async function buildMatrixWorld(): Promise<MatrixWorld> {
 
   const root = createCompositionRoot({
     objectStorage,
-    emailSender: new CaptureEmailSender({ appName: 'Church' }),
+    emailSender: new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    }),
     webShell: {
       publicOrigin: env.CORS_ORIGIN,
       readIndexHtml: async () => WEB_SHELL_HTML,

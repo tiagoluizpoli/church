@@ -1,7 +1,7 @@
 import { member, ministry, ministryMembership, volunteer } from '@church/db';
 import { and, asc, eq, exists, inArray, isNull, sql } from 'drizzle-orm';
 import type { ChurchAccessLevel } from '../../domain/authority/types';
-import type { ChurchId } from '../../domain/branded-ids';
+import type { ChurchId } from '../../domain/branded-ids/church-id';
 import type {
   ListSchedulingScopesInput,
   SchedulingScope,

@@ -1,4 +1,4 @@
-import { TemplateTimeBlockId } from '../domain/branded-ids';
+import { TemplateTimeBlockId } from '../domain/branded-ids/template-time-block-id';
 import type {
   ChangeTemplatePrecedenceManagerInput,
   CreateEventTemplateManagerInput,

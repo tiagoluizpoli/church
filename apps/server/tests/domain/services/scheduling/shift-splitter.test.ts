@@ -1,12 +1,11 @@
 import { millisecondsBetween, parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import type {
-  ChurchId,
-  EventTimeBlockId,
-  MinistryParticipationId,
-} from '@/domain/branded-ids';
+import type { ChurchId } from '@/domain/branded-ids/church-id';
+import type { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
+import type { MinistryParticipationId } from '@/domain/branded-ids/ministry-participation-id';
 import type { Shift } from '@/domain/entities/shift';
-import { InvalidShiftSplitError, ShiftOutOfBoundsError } from '@/domain/errors';
+import { InvalidShiftSplitError } from '@/domain/errors/invalid-shift-split';
+import { ShiftOutOfBoundsError } from '@/domain/errors/shift-out-of-bounds';
 import { ShiftSplitter } from '@/domain/services/scheduling/shift-splitter';
 import type { ShiftSplitStrategy } from '@/domain/services/scheduling/shift-splitter.types';
 

@@ -8,14 +8,12 @@ import pg from 'pg';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AuthorityService } from '@/domain/authority/authority-service';
 import type { AuthorityResource } from '@/domain/authority/types';
-import {
-  ChurchId,
-  MinistryId,
-  RoleId,
-  TeamId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { RoleId } from '@/domain/branded-ids/role-id';
+import { TeamId } from '@/domain/branded-ids/team-id';
+import { UserId } from '@/domain/branded-ids/user-id';
+import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';

@@ -24,6 +24,7 @@ import type {
   TransferredEndPreviewAssignment,
   WithdrawnMinistryAssignments,
 } from '../domain/membership-change-facts';
+import type { CoreNotificationRequestSchemas } from '../domain/notification-kinds';
 
 /**
  * Volunteer Transfer (spec §8), reachable only from invitation redemption.
@@ -43,7 +44,7 @@ export class DbVolunteerTransferManager implements IVolunteerTransferManager {
   private readonly churchRepository: ChurchRepository;
   private readonly identityGateway: RedemptionIdentityGateway;
   private readonly invitationRepository: MinistryInvitationRepository;
-  private readonly notifications: IChurchNotifications;
+  private readonly notifications: IChurchNotifications<CoreNotificationRequestSchemas>;
   private readonly securityLogRepository: SecurityLogRepository;
   private readonly unitOfWork: UnitOfWork;
   private readonly volunteerRepository: VolunteerRepository;

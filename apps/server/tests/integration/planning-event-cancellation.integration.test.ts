@@ -18,12 +18,10 @@ import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
 import { DbSwapRequestManager } from '@/application/db-swap-request-manager';
 import { UndoWindows } from '@/application/undo-windows';
-import {
-  AssignmentId,
-  ChurchId,
-  EventTimeBlockId,
-  UserId,
-} from '@/domain/branded-ids';
+import { AssignmentId } from '@/domain/branded-ids/assignment-id';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
+import { UserId } from '@/domain/branded-ids/user-id';
 import type {
   CloseOpenSwapRequestInput,
   CreateSwapRequestInput,
@@ -31,6 +29,7 @@ import type {
 import { AdminCancellationWindowClosedError } from '@/domain/errors/admin-cancellation-window-closed';
 import { IllegalStateTransitionError } from '@/domain/errors/illegal-state-transition';
 import { SwapRequestUnpublishedError } from '@/domain/errors/swap-request';
+import { schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
 import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';
@@ -482,6 +481,7 @@ function swapRequestManager(swapRequestRepo: DrizzleSwapRequestRepository) {
       volunteerRepository: new DrizzleVolunteerRepository({ db }),
     }),
     notifications: new ChurchNotifications({
+      schemas: schedulingNotificationRequestDataSchemas,
       churchIdentity: nullChurchIdentity,
       outboxRepository: new DrizzleOutboxRepository({ db }),
     }),
@@ -493,6 +493,7 @@ function swapRequestManager(swapRequestRepo: DrizzleSwapRequestRepository) {
     ...buildDrizzleSwapRequestCoverDependencies({
       db: db,
       notifications: new ChurchNotifications({
+        schemas: schedulingNotificationRequestDataSchemas,
         churchIdentity: nullChurchIdentity,
         outboxRepository: new DrizzleOutboxRepository({ db: db }),
       }),

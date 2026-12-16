@@ -1,0 +1,181 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CORE_NOTIFICATION_CATEGORY_OPTIONS,
+  coreNotificationKindDataSchemas,
+} from '@/domain/notification-kinds';
+import {
+  SCHEDULING_NOTIFICATION_CATEGORY_OPTIONS,
+  schedulingNotificationKindDataSchemas,
+} from '@/domain/scheduling-notification-kinds';
+import {
+  NOTIFICATION_CATEGORY_OPTIONS,
+  NOTIFICATION_KIND_OPTIONS,
+  notificationCategoryOf,
+  notificationKindCategories,
+  notificationKindDataSchemas,
+  notificationMinistryIdReaders,
+  notificationMinistryIds,
+} from '@/main/di/notification-kinds';
+import type {
+  NotificationKindCategories,
+  NotificationMinistryIdReaders,
+} from '@/main/di/notification-kinds.types';
+import { notificationKindCases } from '@/tests/domain/notification-kind-cases';
+
+describe('notification kinds', () => {
+  it('keeps the retained scheduling kinds and N2, and none of the dropped ones', () => {
+    expect([...NOTIFICATION_KIND_OPTIONS].sort()).toEqual([
+      'availability_opened',
+      'availability_reminder',
+      'cycle_ready_to_prepare',
+      'event_cancelled',
+      'event_changed',
+      'ministry_added',
+      'ministry_invitation',
+      'ministry_leader_level_changed',
+      'ministry_removed',
+      'schedule_published',
+      'schedule_updated',
+      'swap_request',
+      'swap_request_answered',
+      'swap_request_covered',
+      'swap_request_placed',
+    ]);
+    for (const dropped of [
+      'assignment_added',
+      'assignment_changed',
+      'assignment_removed',
+      'availability_conflict',
+      'assignment_reminder',
+    ]) {
+      expect(NOTIFICATION_KIND_OPTIONS).not.toContain(dropped);
+    }
+  });
+});
+
+describe('the category and Ministries each inbox kind names', () => {
+  it.each(
+    Object.entries(notificationKindCases).map(([kind, kindCase]) => ({
+      kind,
+      ...kindCase,
+    })),
+  )('$kind is filed under $category and names $ministryIds', ({
+    payload,
+    category,
+    ministryIds,
+  }) => {
+    expect(notificationCategoryOf({ kind: payload.kind })).toBe(category);
+    expect(notificationMinistryIds({ payload })).toEqual(ministryIds);
+  });
+});
+
+describe('inbox data stored before a field existed (owner decided in #1537)', () => {
+  const offer = {
+    ministryInvitationId: '51000000-0000-4000-8000-000000000001',
+    ministryId: '22222222-2222-4222-8222-222222222222',
+    ministryName: 'Kids',
+  };
+  const availability = {
+    cycleId: '11111111-1111-4111-8111-111111111111',
+    ministryId: '22222222-2222-4222-8222-222222222222',
+    ministryName: 'Louvor',
+    cycleName: 'Dezembro',
+    cycleStartDate: '2026-12-01',
+    cycleEndDate: '2026-12-31',
+  };
+  const cancelledShift = {
+    eventTitle: 'Culto',
+    roleName: 'Violão',
+    sectorName: 'Palco',
+    startsAt: '2026-12-13T13:30:00.000Z',
+    endsAt: '2026-12-13T15:00:00.000Z',
+  };
+
+  it.each([
+    ['an invitation without its offer facts', 'ministry_invitation', offer],
+    [
+      'an availability notice without its check',
+      'availability_opened',
+      availability,
+    ],
+    [
+      'an Event cancellation whose Shift names no Ministry',
+      'event_cancelled',
+      {
+        cycleId: '11111111-1111-4111-8111-111111111111',
+        eventId: '33333333-3333-4333-8333-333333333333',
+        eventTitle: 'Culto',
+        start: '2026-12-13T13:00:00.000Z',
+        churchTimezone: 'America/Sao_Paulo',
+        shifts: [cancelledShift],
+      },
+    ],
+  ] as const)('refuses %s', (_name, kind, data) => {
+    expect(notificationKindDataSchemas[kind].safeParse(data).success).toBe(
+      false,
+    );
+  });
+});
+
+describe('category and Ministry ids on every inbox kind (type-checked)', () => {
+  it('refuses a kind left without a category', () => {
+    const { event_cancelled: _cancelled, ...withoutCancelled } =
+      notificationKindCategories;
+    // @ts-expect-error: every inbox kind needs its category.
+    const categories: NotificationKindCategories = withoutCancelled;
+
+    expect(Object.keys(categories)).toHaveLength(
+      NOTIFICATION_KIND_OPTIONS.length - 1,
+    );
+  });
+
+  it('refuses a kind left without a Ministry id reader', () => {
+    const { swap_request: _swapRequest, ...withoutSwapRequest } =
+      notificationMinistryIdReaders;
+    // @ts-expect-error: every inbox kind needs its Ministry id reader.
+    const readers: NotificationMinistryIdReaders = withoutSwapRequest;
+
+    expect(Object.keys(readers)).toHaveLength(
+      NOTIFICATION_KIND_OPTIONS.length - 1,
+    );
+  });
+});
+
+describe('the API order the composition root writes out', () => {
+  const coreKinds = Object.keys(coreNotificationKindDataSchemas);
+  const schedulingKinds = Object.keys(schedulingNotificationKindDataSchemas);
+
+  it('lists every registered inbox kind once', () => {
+    expect([...NOTIFICATION_KIND_OPTIONS].sort()).toEqual(
+      [...coreKinds, ...schedulingKinds].sort(),
+    );
+  });
+
+  it('publishes the Ministry invitation, Scheduling 11, then Core other three', () => {
+    const [invitation, ...rest] = NOTIFICATION_KIND_OPTIONS;
+
+    expect(invitation).toBe('ministry_invitation');
+    expect(rest.slice(0, 11).sort()).toEqual([...schedulingKinds].sort());
+    expect(rest.slice(11)).toEqual([
+      'ministry_added',
+      'ministry_removed',
+      'ministry_leader_level_changed',
+    ]);
+  });
+
+  it('files the five category names in the API order, every Module one listed', () => {
+    expect(NOTIFICATION_CATEGORY_OPTIONS).toEqual([
+      'schedules',
+      'availability',
+      'swaps',
+      'ministries',
+      'events',
+    ]);
+    expect([...NOTIFICATION_CATEGORY_OPTIONS].sort()).toEqual(
+      [
+        ...CORE_NOTIFICATION_CATEGORY_OPTIONS,
+        ...SCHEDULING_NOTIFICATION_CATEGORY_OPTIONS,
+      ].sort(),
+    );
+  });
+});

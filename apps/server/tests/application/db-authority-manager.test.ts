@@ -5,7 +5,9 @@ import type {
   AuthorityActor,
   MinistryMembershipFact,
 } from '@/domain/authority/types';
-import type { ChurchId, MinistryId, UserId } from '@/domain/branded-ids';
+import type { ChurchId } from '@/domain/branded-ids/church-id';
+import type { MinistryId } from '@/domain/branded-ids/ministry-id';
+import type { UserId } from '@/domain/branded-ids/user-id';
 
 const churchId = 'chu_home' as ChurchId;
 const otherChurchId = 'chu_other' as ChurchId;

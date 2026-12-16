@@ -2,7 +2,6 @@ import { m } from '@church/i18n/messages';
 import { Link } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { AddMinistryMemberDialog } from './add-ministry-member-dialog';
-import { MinistryMemberActions } from './ministry-member-actions';
 import type {
   MinistryMemberProps,
   MinistryMemberRolesProps,
@@ -27,9 +26,8 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
-import { MinistryMembersInvite } from '@/features/ministries/components/ministry-members-invite';
-import { RoleBadges } from '@/features/people/components/role-badges';
 import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
+import { RoleBadges } from '@/shared/ministry-membership/role-badges';
 import {
   MINISTRY_MEMBERS_SEARCH_MAX_LENGTH,
   useMinistryMembers,
@@ -79,7 +77,7 @@ function MemberRoles({ member, oneLine = false }: MinistryMemberRolesProps) {
   );
 }
 
-function MemberCard({ ministryId, member }: MinistryMemberRowProps) {
+function MemberCard({ member, renderActions }: MinistryMemberRowProps) {
   return (
     <div className="surface-subtle workspace-panel flex min-h-11 items-start gap-2">
       {/* The card body opens the person; the actions sit beside it, never inside the link. */}
@@ -95,11 +93,7 @@ function MemberCard({ ministryId, member }: MinistryMemberRowProps) {
         <p className="text-sm">{levelLabel(member.ministryAccessLevel)}</p>
         <MemberRoles member={member} />
       </Link>
-      <MinistryMemberActions
-        ministryId={ministryId}
-        member={member}
-        view={false}
-      />
+      {renderActions({ member, view: false })}
     </div>
   );
 }
@@ -214,6 +208,8 @@ export function MinistryMembersTab({
   ministryId,
   filters,
   onFiltersChange,
+  invite,
+  renderMemberActions,
 }: MinistryMembersTabProps) {
   const ministryName = useMinistry({ ministryId }).data?.name ?? '';
   const rolesQuery = useMinistryRoles({ ministryId });
@@ -240,7 +236,7 @@ export function MinistryMembersTab({
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-3">
         {/* In the body, never in the intro panel (which carries the counts): invite someone new, or add a Church Member. */}
         <div className="ms-auto flex flex-wrap items-center gap-2">
-          <MinistryMembersInvite ministryId={ministryId} />
+          {invite}
           <AddMinistryMemberDialog
             ministryId={ministryId}
             ministryName={ministryName}
@@ -319,16 +315,11 @@ export function MinistryMembersTab({
                     </span>
                   );
                 if (column.id === 'actions')
-                  return (
-                    <MinistryMemberActions
-                      ministryId={ministryId}
-                      member={item}
-                    />
-                  );
+                  return renderMemberActions({ member: item });
                 return null;
               }}
               renderMobileCard={({ item }) => (
-                <MemberCard ministryId={ministryId} member={item} />
+                <MemberCard member={item} renderActions={renderMemberActions} />
               )}
             />
             {query.isFetchNextPageError ? (

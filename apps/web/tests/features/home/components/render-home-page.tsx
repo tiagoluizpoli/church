@@ -5,9 +5,11 @@ import {
   homePrioritySources,
   homeWidgets,
 } from '@/routes/app/_active-church/-home-widgets';
+import { notificationCatalog } from '@/routes/app/-notification-catalog';
 import { CallerCapabilitiesScopeProvider } from '@/shared/components/caller-capabilities-scope';
 import type { PrioritySource } from '@/shared/components/home-priority.types';
 import type { WidgetDefinition } from '@/shared/components/home-widget-registry.types';
+import { NotificationCatalogProvider } from '@/shared/components/notification-catalog';
 import { TimezoneProvider } from '@/shared/components/timezone-provider';
 import type { HomeNotice } from '@/shared/utils/home-notice';
 import { DEFAULT_CHURCH_ID } from '@/tests/setup/active-church';
@@ -45,11 +47,13 @@ export function renderHomePage({
         userId={HOME_USER_ID}
       >
         <TimezoneProvider churchTimezone="America/Sao_Paulo">
-          <HomePage
-            notice={nextNotice}
-            widgets={widgets}
-            prioritySources={prioritySources}
-          />
+          <NotificationCatalogProvider catalog={notificationCatalog}>
+            <HomePage
+              notice={nextNotice}
+              widgets={widgets}
+              prioritySources={prioritySources}
+            />
+          </NotificationCatalogProvider>
         </TimezoneProvider>
       </CallerCapabilitiesScopeProvider>
     </QueryClientProvider>

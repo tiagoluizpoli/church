@@ -5,13 +5,13 @@ import { ChurchLogoTile } from '@/components/church-logo-tile';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type {
-  ContactForm,
-  SocialLinkDraft,
-} from '@/features/church-settings/church-settings-form';
-import {
-  type ChurchSettingsForm,
-  formatCnpj,
-} from '@/features/church-settings/church-settings-form';
+  ChurchPreviewProps,
+  GroupHeadingProps,
+  LogoTileProps,
+  PreviewContactsProps,
+  PreviewLinkProps,
+  PreviewPublicProps,
+} from '@/features/church-settings/components/church-preview.types';
 import { EmailHeaderPreview } from '@/features/church-settings/components/email-header-preview';
 import { detectedNetwork } from '@/features/church-settings/components/social-section';
 import {
@@ -22,18 +22,9 @@ import {
 } from '@/features/church-settings/contact-groups';
 import { useControlSizes } from '@/features/church-settings/use-control-sizes';
 import { cn } from '@/lib/utils';
+import { formatCnpj } from '@/shared/church-settings/church-settings-format';
 import { AddressActions } from '@/shared/components/address-actions';
 import { formatAddress } from '@/shared/utils/directions';
-
-interface ChurchPreviewProps {
-  form: ChurchSettingsForm;
-  /** Applied at once, so it comes from the saved settings, not the form. */
-  logoUrl: string | null;
-  /** Set when the preview names itself (beside the sections); the drawer names it instead. */
-  titleId?: string;
-  /** Renaming or reordering a Contact Group edits the form from here. */
-  onChange: (changes: Partial<ChurchSettingsForm>) => void;
-}
 
 /** "Como sua igreja aparece": the public face as the form stands, empty fields left out. */
 export function ChurchPreview({
@@ -119,12 +110,6 @@ export function ChurchPreview({
   );
 }
 
-interface LogoTileProps {
-  name: string;
-  logoUrl: string;
-  dark: boolean;
-}
-
 /** The app's own logo tile (near-white in both themes) on a light or a dark surface. */
 function LogoTile({ name, logoUrl, dark }: LogoTileProps) {
   const label = dark
@@ -151,12 +136,6 @@ function LogoTile({ name, logoUrl, dark }: LogoTileProps) {
   );
 }
 
-interface PreviewContactsProps {
-  title: string;
-  contacts: ContactForm[];
-  testId: string;
-}
-
 /** One list of contacts in the preview; nothing renders while it is empty. */
 function PreviewContacts({ title, contacts, testId }: PreviewContactsProps) {
   const filled = contacts.filter(({ value }) => value.trim() !== '');
@@ -176,11 +155,6 @@ function PreviewContacts({ title, contacts, testId }: PreviewContactsProps) {
       </ul>
     </div>
   );
-}
-
-interface PreviewPublicProps {
-  form: ChurchSettingsForm;
-  onChange: ChurchPreviewProps['onChange'];
 }
 
 /** What the public sees: contacts and links together per group, "Da igreja" (ungrouped) first. */
@@ -248,10 +222,6 @@ function PreviewPublic({ form, onChange }: PreviewPublicProps) {
   );
 }
 
-interface PreviewLinkProps {
-  link: SocialLinkDraft;
-}
-
 function PreviewLink({ link }: PreviewLinkProps) {
   const network = detectedNetwork({ url: link.url });
   const description = link.description.trim();
@@ -268,15 +238,6 @@ function PreviewLink({ link }: PreviewLinkProps) {
       ) : null}
     </li>
   );
-}
-
-interface GroupHeadingProps {
-  form: ChurchSettingsForm;
-  name: string;
-  /** Among every named group. */
-  position: number;
-  count: number;
-  onChange: ChurchPreviewProps['onChange'];
 }
 
 /** A group's name, renamed on blur or Enter, with move controls. */

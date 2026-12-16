@@ -4,13 +4,12 @@ import { ChurchNotifications } from '@/application/church-notifications';
 import type { ChurchIdentitySnapshotter } from '@/domain/contracts/application/church-identity-snapshotter';
 import type { MintMinistryInvitationInput } from '@/domain/contracts/application/ministry-invitation-manager';
 import type { MinistryInvitation } from '@/domain/entities/ministry-invitation';
+import { coreNotificationRequestDataSchemas } from '@/domain/notification-kinds';
 import { normalizeInvitationEmail } from '@/domain/services/invitations/normalize-invitation-email';
-import {
-  DrizzleMinistryInvitationRepository,
-  DrizzleOutboxRepository,
-  DrizzleUnitOfWork,
-} from '@/infrastructure/repositories';
 import type { AnyDrizzleDb } from '@/infrastructure/repositories/drizzle-db.types';
+import { DrizzleMinistryInvitationRepository } from '@/infrastructure/repositories/drizzle-ministry-invitation.repository';
+import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
+import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 
 export interface StoreMemberInvitationInput
@@ -41,6 +40,7 @@ export async function storeMemberInvitation({
   const repo = new DrizzleMinistryInvitationRepository({ db, config });
   const outboxRepository = new DrizzleOutboxRepository({ db });
   const notifications = new ChurchNotifications({
+    schemas: coreNotificationRequestDataSchemas,
     outboxRepository,
     churchIdentity,
   });

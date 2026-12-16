@@ -9,9 +9,9 @@ import {
 import type { AddressInfo } from 'node:net';
 import { appConfig } from '@church/app-config';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import { registerErrorReportTunnel } from '@/main/fastify/error-report-tunnel';
 import { createFastify, DESKTOP_ORIGIN } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 

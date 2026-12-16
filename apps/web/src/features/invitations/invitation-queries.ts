@@ -14,10 +14,8 @@ import type {
 } from './invitation-queries.types';
 import type { BreadcrumbSegmentOverride } from '@/components/app-shell';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
+import { INVITATIONS_QUERY_KEY } from '@/shared/invitations/invitations-query-key';
 import { invitationsApi } from '@/utils/api-instances';
-
-/** Root of every Invitations read, scoped to the Active Church below it. */
-export const INVITATIONS_QUERY_KEY = ['invitations'] as const;
 
 /** Church, then filters: a switch of either reads another key and restarts at the first page. */
 export function invitationListQueryKey({ churchId, filters }: ListKeyInput) {

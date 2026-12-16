@@ -55,8 +55,8 @@ import {
   assertUniqueHeadcounts,
   assertValidHeadcounts,
 } from '../domain/entities/usual-setup';
-import { IllegalStateTransitionError } from '../domain/errors';
 import { HeadcountBelowAssignedError } from '../domain/errors/headcount-below-assigned';
+import { IllegalStateTransitionError } from '../domain/errors/illegal-state-transition';
 import { InvalidShiftIndexError } from '../domain/errors/invalid-shift-index';
 import { InvalidShiftSplitError } from '../domain/errors/invalid-shift-split';
 import { PreparationEmptyError } from '../domain/errors/preparation-empty';

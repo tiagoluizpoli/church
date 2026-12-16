@@ -28,17 +28,21 @@ import {
   vi,
 } from 'vitest';
 import { AuthorityGuard } from '@/api/auth/authority-guard';
+import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import { ChurchNotifications } from '@/application/church-notifications';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
-import {
-  ChurchId,
-  MinistryId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { UserId } from '@/domain/branded-ids/user-id';
+import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import type { EnqueueNotificationInput } from '@/domain/contracts/application/church-notifications';
 import type { NotificationRequestKind } from '@/domain/notification-kinds';
+import {
+  type SchedulingNotificationKind,
+  type SchedulingNotificationRequestSchemas,
+  schedulingNotificationRequestDataSchemas,
+} from '@/domain/scheduling-notification-kinds';
 import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
@@ -49,7 +53,6 @@ import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/dr
 import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositories/drizzle-template-precedence.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import {
@@ -88,11 +91,11 @@ const actorRepository = { resolveActor: vi.fn() };
 const db = schedulingTestDb;
 
 /** The outbox, failing every enqueue of one kind while armed. */
-class FlakyNotifications extends ChurchNotifications {
+class FlakyNotifications extends ChurchNotifications<SchedulingNotificationRequestSchemas> {
   failKind: NotificationRequestKind | null = null;
 
-  override async enqueue<K extends NotificationRequestKind>(
-    input: EnqueueNotificationInput<K>,
+  override async enqueue<K extends SchedulingNotificationKind>(
+    input: EnqueueNotificationInput<SchedulingNotificationRequestSchemas, K>,
   ): Promise<void> {
     if (input.kind === this.failKind) throw new Error('injected outbox fault');
     return super.enqueue(input);
@@ -100,6 +103,7 @@ class FlakyNotifications extends ChurchNotifications {
 }
 
 const notifications = new FlakyNotifications({
+  schemas: schedulingNotificationRequestDataSchemas,
   churchIdentity: nullChurchIdentity,
   outboxRepository: new DrizzleOutboxRepository({ db }),
 });

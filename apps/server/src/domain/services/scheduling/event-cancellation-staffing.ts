@@ -1,4 +1,4 @@
-import type { MinistryId } from '../../branded-ids';
+import type { MinistryId } from '../../branded-ids/ministry-id';
 import type { EventCancellationImpact } from '../planning/event-cancellation.types';
 import type { SummarizeCancellationImpactInput } from './event-cancellation-staffing.types';
 

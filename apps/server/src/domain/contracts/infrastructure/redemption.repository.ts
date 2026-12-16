@@ -1,11 +1,9 @@
-import type {
-  ChurchId,
-  ChurchInvitationId,
-  MinistryId,
-  MinistryInvitationId,
-  UserId,
-  VolunteerId,
-} from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { ChurchInvitationId } from '../../branded-ids/church-invitation-id';
+import type { MinistryId } from '../../branded-ids/ministry-id';
+import type { MinistryInvitationId } from '../../branded-ids/ministry-invitation-id';
+import type { UserId } from '../../branded-ids/user-id';
+import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import type { TransactionContext } from './transaction-context';
 
 /** Which audit act this checkpoint-three grant represents (spec §7.6). */

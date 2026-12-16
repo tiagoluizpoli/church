@@ -1,14 +1,12 @@
 // biome-ignore-all lint/suspicious/noExplicitAny: needed for test mocks
 
 import { NotFoundError } from '@lunalabs/building-blocks';
-import type {
-  AssignmentId,
-  ChurchId,
-  EventId,
-  EventTimeBlockId,
-  RoleId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import type { AssignmentId } from '@/domain/branded-ids/assignment-id';
+import type { ChurchId } from '@/domain/branded-ids/church-id';
+import type { EventId } from '@/domain/branded-ids/event-id';
+import type { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
+import type { RoleId } from '@/domain/branded-ids/role-id';
+import type { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import type {
   AssignmentRepository,
   AssignmentsByEventInput,

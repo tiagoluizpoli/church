@@ -1,11 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DbVolunteerHomeManager } from '@/application/db-volunteer-home-manager';
-import {
-  ChurchId,
-  MinistryId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { UserId } from '@/domain/branded-ids/user-id';
+import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import type { IVolunteerHomeAnswer } from '@/domain/contracts/application/volunteer-home-answer';
 import type { DashboardUpcomingAssignment } from '@/domain/contracts/application/volunteer-home-manager';
 

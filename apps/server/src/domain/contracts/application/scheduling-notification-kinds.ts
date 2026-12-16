@@ -1,7 +1,7 @@
 import type {
   AvailabilityDeliveryFacts,
-  NotificationRequestDataOf,
-} from '../../notification-kinds';
+  SchedulingNotificationRequestDataOf,
+} from '../../scheduling-notification-kinds';
 import type { ChurchRecipient } from './church-notifications';
 import type { NotificationKindHandler } from './notification-kind-registry';
 import type { ISchedulingNotificationFacts } from './scheduling-notification-facts';
@@ -23,7 +23,7 @@ export interface SchedulingActionUrlInput {
 }
 
 export interface EventChangedPathInput {
-  data: NotificationRequestDataOf<'event_changed'>;
+  data: SchedulingNotificationRequestDataOf<'event_changed'>;
 }
 
 /** The availability kinds share their facts, emails and inbox data. */

@@ -1,16 +1,14 @@
 import { Entity } from '@lunalabs/building-blocks';
 import { compareInstants, type Instant, now } from '@lunalabs/time';
-import type {
-  AssignmentId,
-  ChurchId,
-  MinistryParticipationId,
-  RoleId,
-  ShiftId,
-  ShiftRequirementId,
-  SwapRequestId,
-  UserId,
-  VolunteerId,
-} from '../branded-ids';
+import type { AssignmentId } from '../branded-ids/assignment-id';
+import type { ChurchId } from '../branded-ids/church-id';
+import type { MinistryParticipationId } from '../branded-ids/ministry-participation-id';
+import type { RoleId } from '../branded-ids/role-id';
+import type { ShiftId } from '../branded-ids/shift-id';
+import type { ShiftRequirementId } from '../branded-ids/shift-requirement-id';
+import type { SwapRequestId } from '../branded-ids/swap-request-id';
+import type { UserId } from '../branded-ids/user-id';
+import type { VolunteerId } from '../branded-ids/volunteer-id';
 import {
   SwapRequestNoteTooLongError,
   SwapRequestNotOpenError,

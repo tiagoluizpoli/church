@@ -1,10 +1,8 @@
 import { fromDate } from '@lunalabs/time';
-import type {
-  ChurchId,
-  EventId,
-  EventTimeBlockId,
-  TemplateTimeBlockId,
-} from '../../domain/branded-ids';
+import type { ChurchId } from '../../domain/branded-ids/church-id';
+import type { EventId } from '../../domain/branded-ids/event-id';
+import type { EventTimeBlockId } from '../../domain/branded-ids/event-time-block-id';
+import type { TemplateTimeBlockId } from '../../domain/branded-ids/template-time-block-id';
 import type { EventTimeBlockProps } from '../../domain/entities/event-time-block';
 import { EventTimeBlock } from '../../domain/entities/event-time-block';
 import type { MapEventTimeBlockInput } from './event-time-block.mapper.types';

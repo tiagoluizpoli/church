@@ -8,7 +8,7 @@ import {
   now,
   today,
 } from '@lunalabs/time';
-import type { MinistryId } from '../domain/branded-ids';
+import type { MinistryId } from '../domain/branded-ids/ministry-id';
 import type {
   CycleSendInput,
   ICalendarChange,
@@ -44,14 +44,12 @@ import {
   type CycleState,
   type NextCycleSuggestion,
 } from '../domain/entities/cycle';
-import {
-  CycleAlreadyEndedError,
-  EmptyCycleError,
-  EventOutsideCycleError,
-  IllegalStateTransitionError,
-  InvalidCycleEventsError,
-  OverlappingCycleError,
-} from '../domain/errors';
+import { CycleAlreadyEndedError } from '../domain/errors/cycle-already-ended';
+import { EmptyCycleError } from '../domain/errors/empty-cycle';
+import { EventOutsideCycleError } from '../domain/errors/event-outside-cycle';
+import { IllegalStateTransitionError } from '../domain/errors/illegal-state-transition';
+import { InvalidCycleEventsError } from '../domain/errors/invalid-cycle-events';
+import { OverlappingCycleError } from '../domain/errors/overlapping-cycle';
 import { assertEventGraph } from '../domain/services/planning/event-graph';
 
 /** The day after the latest Cycle, never before this month, to its month's end. */

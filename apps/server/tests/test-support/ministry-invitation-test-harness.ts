@@ -10,26 +10,27 @@ import type {
 } from '@/domain/contracts/application/church-notifier';
 import type { EmailSender } from '@/domain/contracts/infrastructure/email-sender';
 import type { NotificationRepository } from '@/domain/contracts/infrastructure/notification.repository';
+import { coreNotificationRequestDataSchemas } from '@/domain/notification-kinds';
+import { schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';
-import {
-  DrizzleAvailabilityCheckRepository,
-  DrizzleChurchRepository,
-  DrizzleCycleRepository,
-  DrizzleMinistryInvitationRepository,
-  DrizzleMinistryMembershipRepository,
-  DrizzleMinistryRepository,
-  DrizzleNotificationRepository,
-  DrizzleOutboxRepository,
-  DrizzlePlanningEventRepository,
-  DrizzleRoleRepository,
-  DrizzleUnitOfWork,
-  DrizzleVolunteerRepository,
-  DrizzleVolunteerTransferRepository,
-} from '@/infrastructure/repositories';
+import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
+import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
 import type { AnyDrizzleDb } from '@/infrastructure/repositories/drizzle-db.types';
+import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleMinistryInvitationRepository } from '@/infrastructure/repositories/drizzle-ministry-invitation.repository';
+import { DrizzleMinistryMembershipRepository } from '@/infrastructure/repositories/drizzle-ministry-membership.repository';
+import { DrizzleNotificationRepository } from '@/infrastructure/repositories/drizzle-notification.repository';
+import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
+import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
+import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
+import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
+import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
+import { DrizzleVolunteerTransferRepository } from '@/infrastructure/repositories/drizzle-volunteer-transfer.repository';
 import { buildChurchNotifier } from '@/main/di/build-church-notifier';
 import { buildNotificationKinds } from '@/main/di/build-notification-kinds';
+import { inboxKinds } from '@/main/di/notification-kinds';
 import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
 
 export interface MinistryInvitationTestHarnessOptions {
@@ -81,12 +82,21 @@ export function createMinistryInvitationTestHarness({
     ministryRepository: ministryRepository,
   });
   const unitOfWork = new DrizzleUnitOfWork({ db });
-  const notificationRepository = new DrizzleNotificationRepository({ db });
+  const notificationRepository = new DrizzleNotificationRepository({
+    db,
+    inboxKinds,
+  });
   const churchIdentity = new DbChurchIdentitySnapshotter({
     churchRepository,
     objectStorage: new InMemoryObjectStorage(),
   });
   const notifications = new ChurchNotifications({
+    schemas: coreNotificationRequestDataSchemas,
+    outboxRepository,
+    churchIdentity,
+  });
+  const schedulingNotifications = new ChurchNotifications({
+    schemas: schedulingNotificationRequestDataSchemas,
     outboxRepository,
     churchIdentity,
   });
@@ -158,6 +168,7 @@ export function createMinistryInvitationTestHarness({
     unitOfWork,
     notificationRepository,
     notifications,
+    schedulingNotifications,
     schedulingFacts,
     buildKinds,
     buildNotifier,

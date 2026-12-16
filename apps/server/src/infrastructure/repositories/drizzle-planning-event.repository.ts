@@ -2,7 +2,7 @@ import { event, eventTimeBlock, eventTimeBlockMove } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { compareInstants, fromDate, nowAsDate, toDate } from '@lunalabs/time';
 import { and, asc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
-import type { EventTimeBlockId } from '../../domain/branded-ids';
+import type { EventTimeBlockId } from '../../domain/branded-ids/event-time-block-id';
 import type {
   CancelEventTimeBlockInput,
   CreatePlanningEventInput,

@@ -1,15 +1,14 @@
 import type { AppConfig } from '@church/app-config';
 import type { Instant } from '@lunalabs/time';
 import type { AuthorityActor } from '../../authority/types';
-import type {
-  ChurchId,
-  MinistryId,
-  MinistryInvitationId,
-  RoleId,
-  UserId,
-} from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { MinistryId } from '../../branded-ids/ministry-id';
+import type { MinistryInvitationId } from '../../branded-ids/ministry-invitation-id';
+import type { RoleId } from '../../branded-ids/role-id';
+import type { UserId } from '../../branded-ids/user-id';
 import type { MinistryInvitation } from '../../entities/ministry-invitation';
 import type { MinistryAccessLevel } from '../../entities/ministry-membership';
+import type { CoreNotificationRequestSchemas } from '../../notification-kinds';
 import type { ResendThrottleState } from '../../services/invitations/resend-throttle.types';
 import type { IAuthorityManager } from './authority-manager';
 import type { ChurchIdentitySnapshotter } from './church-identity-snapshotter';
@@ -190,7 +189,7 @@ export interface DbMinistryInvitationManagerDependencies {
   ministryRepository: MinistryRepository;
   authorityManager: IAuthorityManager;
   unitOfWork: UnitOfWork;
-  notifications: IChurchNotifications;
+  notifications: IChurchNotifications<CoreNotificationRequestSchemas>;
   churchIdentity: ChurchIdentitySnapshotter;
   config: AppConfig;
 }

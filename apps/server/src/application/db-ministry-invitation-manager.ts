@@ -58,6 +58,7 @@ import { PendingChurchInvitationExistsError } from '../domain/errors/pending-chu
 import { PendingMinistryInvitationExistsError } from '../domain/errors/pending-ministry-invitation-exists';
 import { ResendCooldownActiveError } from '../domain/errors/resend-cooldown-active';
 import { ResendDailyCapExceededError } from '../domain/errors/resend-daily-cap-exceeded';
+import type { CoreNotificationRequestSchemas } from '../domain/notification-kinds';
 import { normalizeInvitationEmail } from '../domain/services/invitations/normalize-invitation-email';
 import {
   hasResendDailyCapExceeded,
@@ -73,7 +74,7 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
   private readonly ministryRepository: MinistryRepository;
   private readonly authorityManager: IAuthorityManager;
   private readonly unitOfWork: UnitOfWork;
-  private readonly notifications: IChurchNotifications;
+  private readonly notifications: IChurchNotifications<CoreNotificationRequestSchemas>;
   private readonly churchIdentity: ChurchIdentitySnapshotter;
 
   private readonly invitationTtlMs: number;

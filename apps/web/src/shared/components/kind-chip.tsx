@@ -1,31 +1,18 @@
 import './kind-chip.css';
-import {
-  ArrowLeftRight,
-  Bell,
-  CalendarCheck2,
-  CalendarClock,
-  CalendarX2,
-  Users,
-} from 'lucide-react';
+import { Bell } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type {
   ChipLook,
   KindChipProps,
-  NotificationCategory,
 } from '@/shared/components/kind-chip.types';
+import { useNotificationCatalog } from '@/shared/components/notification-catalog';
 
-const LOOK: Record<NotificationCategory, ChipLook> = {
-  schedules: { Icon: CalendarCheck2, tone: 'agenda' },
-  availability: { Icon: CalendarClock, tone: 'answer' },
-  swaps: { Icon: ArrowLeftRight, tone: 'time' },
-  ministries: { Icon: Users, tone: 'serve' },
-  events: { Icon: CalendarX2, tone: 'notice' },
-};
 const UNKNOWN: ChipLook = { Icon: Bell, tone: 'notice' };
 
 /** A Notification category's coloured chip, the same on every screen. */
 export function KindChip({ category, icon, unread, className }: KindChipProps) {
-  const look = (category && LOOK[category]) || UNKNOWN;
+  const { categories } = useNotificationCatalog();
+  const look = (category && categories[category]) || UNKNOWN;
   const Icon = icon ?? look.Icon;
   return (
     <span

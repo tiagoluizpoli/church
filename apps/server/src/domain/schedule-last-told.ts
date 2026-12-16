@@ -1,12 +1,10 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import type { Instant } from '@lunalabs/time';
-import type {
-  AssignmentId,
-  EventId,
-  RoleId,
-  SectorId,
-  ShiftId,
-} from './branded-ids';
+import type { AssignmentId } from './branded-ids/assignment-id';
+import type { EventId } from './branded-ids/event-id';
+import type { RoleId } from './branded-ids/role-id';
+import type { SectorId } from './branded-ids/sector-id';
+import type { ShiftId } from './branded-ids/shift-id';
 import type { Assignment } from './entities/assignment';
 import type { Event } from './entities/event';
 import type { Role } from './entities/role';

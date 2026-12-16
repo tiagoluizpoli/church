@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type {
-  AssignmentId,
-  EventTimeBlockId,
-  MinistryId,
-  ShiftId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import type { AssignmentId } from '@/domain/branded-ids/assignment-id';
+import type { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
+import type { MinistryId } from '@/domain/branded-ids/ministry-id';
+import type { ShiftId } from '@/domain/branded-ids/shift-id';
+import type { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import { StaffedEventTimeBlockDropError } from '@/domain/errors/staffed-event-time-block-drop';
 import type { EditProposal } from '@/domain/services/planning/event-edit.types';
 import {

@@ -1,13 +1,11 @@
 import { parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import type {
-  AssignmentId,
-  EventTimeBlockId,
-  MinistryId,
-  ShiftId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import type { AssignmentId } from '@/domain/branded-ids/assignment-id';
+import type { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
+import type { MinistryId } from '@/domain/branded-ids/ministry-id';
+import type { ShiftId } from '@/domain/branded-ids/shift-id';
+import type { UserId } from '@/domain/branded-ids/user-id';
+import type { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import { summarizeCancellationImpact } from '@/domain/services/scheduling/event-cancellation-staffing';
 import type { CancellationScopeAssignment } from '@/domain/services/scheduling/event-cancellation-staffing.types';
 

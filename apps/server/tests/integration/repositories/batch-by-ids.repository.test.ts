@@ -1,13 +1,11 @@
 import { fromDate } from '@lunalabs/time';
 import pg from 'pg';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  ChurchId,
-  CycleId,
-  EventId,
-  RoleId,
-  ShiftId,
-} from '@/domain/branded-ids';
+import { ChurchId } from '@/domain/branded-ids/church-id';
+import { CycleId } from '@/domain/branded-ids/cycle-id';
+import { EventId } from '@/domain/branded-ids/event-id';
+import { RoleId } from '@/domain/branded-ids/role-id';
+import { ShiftId } from '@/domain/branded-ids/shift-id';
 import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
 import { DrizzleEventRepository } from '@/infrastructure/repositories/drizzle-event.repository';
 import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';

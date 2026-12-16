@@ -1,14 +1,15 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { useCallback } from 'react';
 import { z } from 'zod';
+import { InviteDialog } from '@/features/invitations/components/invite-dialog';
+import { useInvitationList } from '@/features/invitations/invitation-queries';
 import { PeopleDirectoryPage } from '@/features/people/components/people-directory-page';
-import {
-  NO_MINISTRY,
-  PEOPLE_SEARCH_MAX_LENGTH,
-} from '@/features/people/people-queries';
-import type { PeopleFilters } from '@/features/people/people-queries.types';
+import type { PeopleDirectoryPageProps } from '@/features/people/components/people-directory-page.types';
+import { PEOPLE_SEARCH_MAX_LENGTH } from '@/features/people/people-queries';
 import { CapabilityGate } from '@/shared/components/capability-gate';
 import { isAdminOrLeader } from '@/shared/hooks/use-caller-capabilities';
+import { NO_MINISTRY } from '@/shared/people/people-query-keys';
+import type { PeopleFilters } from '@/shared/people/people-query-keys.types';
 
 /** The directory's filters live in the URL so a return from a person restores them; a malformed value is dropped, not an error. */
 const peopleSearchSchema = z.object({
@@ -56,10 +57,24 @@ function PeoplePage() {
   );
   return (
     <CapabilityGate allow={isAdminOrLeader} refusal="no-access">
-      <PeopleDirectoryPage
-        filters={filters}
-        onFiltersChange={onFiltersChange}
-      />
+      <PeopleDirectory filters={filters} onFiltersChange={onFiltersChange} />
     </CapabilityGate>
+  );
+}
+
+/** Inside the gate, so the pending count is read only where the directory is allowed, as before. */
+function PeopleDirectory({
+  filters,
+  onFiltersChange,
+}: Pick<PeopleDirectoryPageProps, 'filters' | 'onFiltersChange'>) {
+  // Default filters share the Convites tab's cache; the pending count is scope-wide either way.
+  const invitations = useInvitationList({ filters: {} });
+  return (
+    <PeopleDirectoryPage
+      filters={filters}
+      onFiltersChange={onFiltersChange}
+      pendingInvitations={invitations.data?.pages[0]?.counts.pending}
+      invite={<InviteDialog />}
+    />
   );
 }

@@ -2,7 +2,7 @@ import type { IActiveChurchResolver } from '../../domain/contracts/application/a
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IInvitationListManager } from '../../domain/contracts/application/invitation-list-manager';
 import type { IMinistryInvitationManager } from '../../domain/contracts/application/ministry-invitation-manager';
-import type { SessionGateway } from '../../domain/contracts/infrastructure';
+import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 
 export interface InvitationControllerDependencies {
   invitationListManager: IInvitationListManager;

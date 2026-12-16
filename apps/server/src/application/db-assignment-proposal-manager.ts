@@ -1,5 +1,5 @@
 import { now } from '@lunalabs/time';
-import type { RoleId } from '../domain/branded-ids';
+import type { RoleId } from '../domain/branded-ids/role-id';
 import type { IAssignmentLifecycle } from '../domain/contracts/application/assignment-lifecycle';
 import type {
   ApplyAssignmentProposalInput,
@@ -26,7 +26,7 @@ import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work
 import { isActiveAssignmentStatus } from '../domain/entities/assignment';
 import type { MinistryParticipation } from '../domain/entities/ministry-participation';
 import type { Shift } from '../domain/entities/shift';
-import { IllegalStateTransitionError } from '../domain/errors';
+import { IllegalStateTransitionError } from '../domain/errors/illegal-state-transition';
 import {
   AssignmentProposalChangedError,
   AssignmentProposalExclusionInvalidError,

@@ -1,6 +1,7 @@
 import type { ObjectStorage } from '@lunalabs/file-storage';
 import type { ChurchAccessLevel } from '../../authority/types';
-import type { ChurchId, UserId } from '../../branded-ids';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { UserId } from '../../branded-ids/user-id';
 import type { ActiveChurchResolution } from './active-church-resolver';
 import type { IActiveChurchResolver } from '@/domain/contracts/application/active-church-resolver';
 import type { IAuthorityManager } from '@/domain/contracts/application/authority-manager';

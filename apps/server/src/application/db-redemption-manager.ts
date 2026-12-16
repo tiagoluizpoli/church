@@ -1,5 +1,6 @@
 import { compareInstants, fromDate, nowAsDate, toDate } from '@lunalabs/time';
-import { ChurchInvitationId, type VolunteerId } from '../domain/branded-ids';
+import { ChurchInvitationId } from '../domain/branded-ids/church-invitation-id';
+import type { VolunteerId } from '../domain/branded-ids/volunteer-id';
 import type { IInvitationVerificationCodeManager } from '../domain/contracts/application/invitation-verification-code-manager';
 import type { IMinistryMembershipChange } from '../domain/contracts/application/ministry-membership-change';
 import type {

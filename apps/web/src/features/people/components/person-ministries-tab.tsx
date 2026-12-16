@@ -5,7 +5,7 @@ import { AddToMinistryDialog } from '@/features/people/components/add-to-ministr
 import type { MemberDetailProps } from '@/features/people/components/member-detail-page.types';
 import type { PersonMinistryProps } from '@/features/people/components/person-ministries-tab.types';
 import { PersonMinistryActions } from '@/features/people/components/person-ministry-actions';
-import { RoleBadges } from '@/features/people/components/role-badges';
+import { RoleBadges } from '@/shared/ministry-membership/role-badges';
 
 function levelLabel({ card }: Pick<PersonMinistryProps, 'card'>): string {
   return card.ministryAccessLevel === 'leader'

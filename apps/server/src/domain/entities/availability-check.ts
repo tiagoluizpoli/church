@@ -1,6 +1,8 @@
 import { Entity, type LooseProps } from '@lunalabs/building-blocks';
 import { type Instant, now, toDate } from '@lunalabs/time';
-import type { AvailabilityCheckId, ChurchId, CycleId } from '../branded-ids';
+import type { AvailabilityCheckId } from '../branded-ids/availability-check-id';
+import type { ChurchId } from '../branded-ids/church-id';
+import type { CycleId } from '../branded-ids/cycle-id';
 import { IllegalStateTransitionError } from '../errors/illegal-state-transition';
 
 export const AVAILABILITY_CHECK_STATE_OPTIONS = [

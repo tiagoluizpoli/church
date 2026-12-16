@@ -17,6 +17,7 @@ import {
 } from 'fastify-type-provider-zod';
 import pino from 'pino';
 import PinoPretty from 'pino-pretty';
+import type { FastifyTypedInstance } from '../../api/contracts/fastify-typed-instance.types';
 import {
   originErrorResponses,
   requestValidationErrorResponses,
@@ -28,25 +29,27 @@ import { registerE2eTargetHeader } from '../../api/utils/e2e-target-header';
 import {
   archiveBlockers,
   conflictingCycles,
-  domainErrorMessage,
   existingInvitation,
-  flaggedBlocks,
-  headcountFloors,
   invalidEvents,
   outsideEvents,
-  publishedShiftIds,
-  remindAvailableAt,
-  shiftResponses,
   templateCollisions,
-  upcomingAssignments,
   validationField,
   validationReason,
 } from '../../api/utils/error-messages';
-import { errorStatus } from '../../api/utils/error-table';
 import { RefusalError } from '../../api/utils/refusal-error';
 import { refuse } from '../../api/utils/refuse';
 import { requestLocale } from '../../api/utils/request-locale';
-import { ChurchId, UserId, VolunteerId } from '../../domain/branded-ids';
+import {
+  flaggedBlocks,
+  headcountFloors,
+  publishedShiftIds,
+  remindAvailableAt,
+  shiftResponses,
+  upcomingAssignments,
+} from '../../api/utils/scheduling-error-messages';
+import { ChurchId } from '../../domain/branded-ids/church-id';
+import { UserId } from '../../domain/branded-ids/user-id';
+import { VolunteerId } from '../../domain/branded-ids/volunteer-id';
 import { HardConstraintError } from '../../domain/conflict/errors/hard-constraint-error';
 import {
   redactUrl,
@@ -56,6 +59,7 @@ import {
 import { AuthBackendUnavailableError } from '../../infrastructure/services/auth-backend-unavailable-error';
 import { auth } from '../di/server-auth';
 import { fastifyOtel } from '../instrumentation';
+import { domainErrorMessage, errorStatus } from './error-catalog';
 import { requestId } from './request-id';
 import type {
   CreateFastifyInput,
@@ -129,7 +133,7 @@ export async function createFastify({
   locale: localeSettings,
   errorReporter,
   logStream,
-}: CreateFastifyInput) {
+}: CreateFastifyInput): Promise<FastifyTypedInstance> {
   const isTest = env.NODE_ENV === 'test';
   const isProd = env.NODE_ENV === 'production';
 

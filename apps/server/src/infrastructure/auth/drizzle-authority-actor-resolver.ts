@@ -12,7 +12,9 @@ import type {
   ChurchMembershipFact,
   MinistryMembershipFact,
 } from '../../domain/authority/types';
-import type { MinistryId, RoleId, VolunteerId } from '../../domain/branded-ids';
+import type { MinistryId } from '../../domain/branded-ids/ministry-id';
+import type { RoleId } from '../../domain/branded-ids/role-id';
+import type { VolunteerId } from '../../domain/branded-ids/volunteer-id';
 import type {
   AuthorityActorRepository,
   MembershipFacts,

@@ -445,6 +445,7 @@ export class DrizzleShiftRepository implements ShiftRepository {
   }
 
   async listRequirementsByEventTimeBlocks({
+    churchId,
     eventTimeBlockIds,
     tx,
   }: ListRequirementsByEventTimeBlocksInput): Promise<ShiftRequirement[]> {
@@ -459,7 +460,12 @@ export class DrizzleShiftRepository implements ShiftRepository {
       .innerJoin(shift, eq(shift.id, shiftRequirement.shiftId))
       .innerJoin(sector, eq(sector.id, shiftRequirement.sectorId))
       .innerJoin(role, eq(role.id, shiftRequirement.roleId))
-      .where(inArray(shift.eventTimeBlockId, eventTimeBlockIds))
+      .where(
+        and(
+          inArray(shift.eventTimeBlockId, eventTimeBlockIds),
+          withChurchIsolation({ table: shiftRequirement, churchId }),
+        ),
+      )
       .orderBy(
         asc(sql`lower(${sector.name})`),
         asc(sql`lower(${role.name})`),

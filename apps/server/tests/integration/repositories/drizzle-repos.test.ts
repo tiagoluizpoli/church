@@ -16,8 +16,8 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { seed, testDb, truncateAll } from './setup';
-import { EventTimeBlockId } from '@/domain/branded-ids';
+import { seed, testDb, truncateAll, volunteerDashboardSeed } from './setup';
+import { ChurchId, EventTimeBlockId } from '@/domain/branded-ids';
 import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizzle-assignment.repository';
 import { DrizzleAssignmentAuditRepository } from '@/infrastructure/repositories/drizzle-assignment-audit.repository';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
@@ -121,6 +121,7 @@ describe('DrizzleShiftRepository.listRequirementsByEventTimeBlocks', () => {
     const requirements = await new DrizzleShiftRepository({
       db: testDb,
     }).listRequirementsByEventTimeBlocks({
+      churchId: ChurchId.from(volunteerDashboardSeed.churchId),
       eventTimeBlockIds: [eventTimeBlockId],
     });
     expect(requirements.length).toBe(1);
@@ -128,6 +129,18 @@ describe('DrizzleShiftRepository.listRequirementsByEventTimeBlocks', () => {
     expect(requirements[0]?.roleId).toBe(
       '55555555-5555-5555-5555-555555555551',
     );
+  });
+
+  it("returns nothing for another Church's id", async () => {
+    const requirements = await new DrizzleShiftRepository({
+      db: testDb,
+    }).listRequirementsByEventTimeBlocks({
+      churchId: ChurchId.from(crypto.randomUUID()),
+      eventTimeBlockIds: [
+        EventTimeBlockId.from('77777777-7777-7777-7777-777777777771'),
+      ],
+    });
+    expect(requirements).toEqual([]);
   });
 });
 

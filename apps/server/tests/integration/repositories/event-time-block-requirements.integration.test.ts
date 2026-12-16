@@ -99,15 +99,17 @@ function view({ blocks, requirements }: ViewInput): BlockView[] {
 }
 
 interface ReadRequirementsInput {
+  churchId: string;
   blocks: EventTimeBlock[];
 }
 
 /** Scheduling's read of the blocks' requirements: one statement. */
-async function readRequirements({ blocks }: ReadRequirementsInput) {
+async function readRequirements({ churchId, blocks }: ReadRequirementsInput) {
   statements = 0;
   const requirements = await new DrizzleShiftRepository({
     db: countedDb,
   }).listRequirementsByEventTimeBlocks({
+    churchId: ChurchId.from(churchId),
     eventTimeBlockIds: blocks.map(({ id }) => id),
   });
   expect(statements).toBe(1);
@@ -223,6 +225,7 @@ describe('EventTimeBlock requirements, read by Scheduling in one batch (#1487 P1
     });
     expect(statements).toBe(2);
     const cycleRequirements = await readRequirements({
+      churchId,
       blocks: cycleEvents.flatMap(({ eventTimeBlocks }) => eventTimeBlocks),
     });
     expect(
@@ -248,7 +251,10 @@ describe('EventTimeBlock requirements, read by Scheduling in one batch (#1487 P1
     expect(statements).toBe(2);
     const { eventTimeBlocks: blocks } = withBlocks;
     expect(
-      view({ blocks, requirements: await readRequirements({ blocks }) }),
+      view({
+        blocks,
+        requirements: await readRequirements({ churchId, blocks }),
+      }),
     ).toEqual(morningBlocks);
 
     statements = 0;
@@ -262,7 +268,7 @@ describe('EventTimeBlock requirements, read by Scheduling in one batch (#1487 P1
     expect(
       view({
         blocks: byEvent,
-        requirements: await readRequirements({ blocks: byEvent }),
+        requirements: await readRequirements({ churchId, blocks: byEvent }),
       }),
     ).toEqual(morningBlocks);
   });

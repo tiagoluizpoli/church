@@ -242,6 +242,7 @@ export class DbSchedulePublisher implements ISchedulePublisher {
       });
       const blockRequirements =
         await this.shiftRepository.listRequirementsByEventTimeBlocks({
+          churchId: input.churchId,
           eventTimeBlockIds: events.flatMap(({ eventTimeBlocks }) =>
             eventTimeBlocks.map(({ id }) => id),
           ),

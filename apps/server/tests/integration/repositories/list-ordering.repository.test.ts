@@ -1113,9 +1113,10 @@ describe('repository list ordering', () => {
     });
 
     it('listRequirementsByEventTimeBlocks returns requirements by sector, role, then id', async () => {
-      const { block } = await seedBlockRequirements();
+      const { churchId, block } = await seedBlockRequirements();
       const repo = new DrizzleShiftRepository({ db });
       const requirements = await repo.listRequirementsByEventTimeBlocks({
+        churchId,
         eventTimeBlockIds: [EventTimeBlockId.from(block.id)],
       });
       expect(requirements.map((r) => r.id)).toEqual(requirementIds);
@@ -1143,6 +1144,7 @@ describe('repository list ordering', () => {
         cycleEvent?.eventTimeBlocks ?? [],
       ]) {
         const requirements = await repo.listRequirementsByEventTimeBlocks({
+          churchId,
           eventTimeBlockIds: blocks.map(({ id }) => id),
         });
         expect(requirements.map((r) => r.id)).toEqual(requirementIds);
@@ -1155,10 +1157,11 @@ describe('repository list ordering', () => {
     });
 
     it('characterization: the requirements read returns every row it returned before #1231', async () => {
-      const { block } = await seedBlockRequirements();
+      const { churchId, block } = await seedBlockRequirements();
       const requirements = await new DrizzleShiftRepository({
         db,
       }).listRequirementsByEventTimeBlocks({
+        churchId,
         eventTimeBlockIds: [EventTimeBlockId.from(block.id)],
       });
       expect(requirements.map((r) => r.id).toSorted()).toEqual(requirementIds);

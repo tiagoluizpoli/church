@@ -388,6 +388,7 @@ export class DbPrepareManager implements IPrepareManager {
       });
       const blockRequirements =
         await this.shiftRepository.listRequirementsByEventTimeBlocks({
+          churchId: input.churchId,
           eventTimeBlockIds: eventGroups.flatMap(({ eventTimeBlocks }) =>
             eventTimeBlocks.map(({ id }) => id),
           ),
@@ -535,6 +536,7 @@ export class DbPrepareManager implements IPrepareManager {
       // Read before the save: the answer's block carries them as they were.
       const blockRequirements =
         await this.shiftRepository.listRequirementsByEventTimeBlocks({
+          churchId,
           eventTimeBlockIds: [eventTimeBlock.id],
           tx,
         });

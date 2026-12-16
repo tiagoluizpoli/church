@@ -129,7 +129,7 @@ export interface ListRequirementsByParticipationsInput
 }
 
 export interface ListRequirementsByEventTimeBlocksInput {
-  /** Blocks of one Church, as a Church-scoped read returned them. */
+  churchId: ChurchId;
   eventTimeBlockIds: EventTimeBlockId[];
   tx?: TransactionContext;
 }

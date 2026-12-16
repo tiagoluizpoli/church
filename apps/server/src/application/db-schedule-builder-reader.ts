@@ -336,6 +336,7 @@ export class DbScheduleBuilderReader implements IScheduleBuilderReader {
       });
       const blockRequirements =
         await this.shiftRepository.listRequirementsByEventTimeBlocks({
+          churchId: input.churchId,
           eventTimeBlockIds: eventGroups.flatMap(({ eventTimeBlocks }) =>
             eventTimeBlocks.map(({ id }) => id),
           ),

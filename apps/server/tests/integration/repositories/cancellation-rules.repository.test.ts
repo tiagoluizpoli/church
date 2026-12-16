@@ -188,6 +188,7 @@ describe('cancellation rules written both in SQL and in TypeScript', () => {
 
     const blockRequirements =
       await shiftRepository.listRequirementsByEventTimeBlocks({
+        churchId,
         eventTimeBlockIds: events.flatMap(({ eventTimeBlocks }) =>
           eventTimeBlocks.map(({ id }) => id),
         ),

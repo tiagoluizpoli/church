@@ -8,7 +8,6 @@ import type {
   MinistryId,
   ShiftId,
   TemplateTimeBlockId,
-  VolunteerId,
 } from '../../branded-ids';
 import type {
   Event,
@@ -16,11 +15,7 @@ import type {
   EventWithEventTimeBlocks,
 } from '../../entities/event';
 import type { CancellationScopeAssignment } from '../../services/planning/event-cancellation.types';
-import type {
-  InstantBounds,
-  MoveClashCandidate,
-  MoveScopeAssignment,
-} from '../../services/planning/event-move.types';
+import type { InstantBounds } from '../../services/planning/event-move.types';
 import type { TransactionContext } from './transaction-context';
 
 export interface CreatePlanningEventInput {
@@ -97,26 +92,6 @@ export interface CreatePlanningEventTimeBlockInput {
   tx?: TransactionContext;
 }
 
-/** A Ministry that received a participation scaffold. */
-export interface ListMoveScopeAssignmentsInput {
-  churchId: ChurchId;
-  eventId: EventId;
-  /** Only this EventTimeBlock's Assignments; absent for the whole Event. */
-  eventTimeBlockId?: EventTimeBlockId;
-  tx?: TransactionContext;
-}
-
-export interface ListMoveClashCandidatesInput {
-  churchId: ChurchId;
-  volunteerIds: VolunteerId[];
-  /** The whole moved scope: its Assignments are never their own candidates. */
-  excludedEventTimeBlockIds: EventTimeBlockId[];
-  /** Only Shifts strictly overlapping `[startTime, endTime)` are returned. */
-  startTime: Date;
-  endTime: Date;
-  tx?: TransactionContext;
-}
-
 export interface LockEventParticipationsInput {
   churchId: ChurchId;
   eventId: EventId;
@@ -147,44 +122,14 @@ export interface MoveEventTimeBlocksInput {
   tx: TransactionContext;
 }
 
-export interface MoveEventShiftsInput {
-  churchId: ChurchId;
-  eventTimeBlockIds: EventTimeBlockId[];
-  /** Added to each of the blocks' Shifts' start and end. */
-  deltaMs: number;
-  tx: TransactionContext;
-}
-
-export interface ListEventShiftsInput {
-  churchId: ChurchId;
-  eventTimeBlockIds: EventTimeBlockId[];
-  tx: TransactionContext;
-}
-
-export interface EventShiftBounds extends InstantBounds {
-  shiftId: ShiftId;
-  eventTimeBlockId: EventTimeBlockId;
-}
-
 export interface RetimedEventTimeBlock extends InstantBounds {
   eventTimeBlockId: EventTimeBlockId;
   label: string;
 }
 
-export interface RetimedShift extends InstantBounds {
-  shiftId: ShiftId;
-}
-
 export interface RetimeEventTimeBlocksInput {
   churchId: ChurchId;
   eventTimeBlocks: RetimedEventTimeBlock[];
-  tx: TransactionContext;
-}
-
-export interface RetimeShiftsInput {
-  churchId: ChurchId;
-  /** The new bounds of the Shifts, computed by the caller. */
-  shifts: RetimedShift[];
   tx: TransactionContext;
 }
 
@@ -259,14 +204,6 @@ export interface PlanningEventRepository {
   createEventTimeBlock(
     input: CreatePlanningEventTimeBlockInput,
   ): Promise<EventTimeBlockId>;
-  /** The active Assignments (draft, pending) on the move scope. */
-  listMoveScopeAssignments(
-    input: ListMoveScopeAssignmentsInput,
-  ): Promise<MoveScopeAssignment[]>;
-  /** Active Church Assignments of `volunteerIds` outside the scope, overlapping the window. */
-  listMoveClashCandidates(
-    input: ListMoveClashCandidatesInput,
-  ): Promise<MoveClashCandidate[]>;
   /**
    * Row-locks (`FOR NO KEY UPDATE`, ascending id) the Event's
    * MinistryParticipations, the lock Assignment removal and preparation
@@ -279,17 +216,11 @@ export interface PlanningEventRepository {
   ): Promise<ScopeParticipatingMinistry[]>;
   /** Shifts the blocks by one delta, recording each move. */
   moveEventTimeBlocks(input: MoveEventTimeBlocksInput): Promise<void>;
-  /** Shifts every Shift of the blocks by one delta. */
-  moveEventShifts(input: MoveEventShiftsInput): Promise<void>;
-  /** The Shifts of the blocks, every one of them. */
-  listEventShifts(input: ListEventShiftsInput): Promise<EventShiftBounds[]>;
   /**
    * Sets each block's label and bounds, recording a move of every block
    * whose bounds change, as `moveEventTimeBlocks` does.
    */
   retimeEventTimeBlocks(input: RetimeEventTimeBlocksInput): Promise<void>;
-  /** Sets each Shift's bounds. */
-  retimeShifts(input: RetimeShiftsInput): Promise<void>;
   /**
    * The active Assignments (draft, pending) on the cancellation
    * scope, flagged published (pending in a published Schedule) and

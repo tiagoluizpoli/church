@@ -15,7 +15,6 @@ import {
   shiftRequirement,
   swapRequest,
   unavailableShift,
-  user,
   volunteer,
 } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
@@ -26,11 +25,8 @@ import {
   eq,
   exists,
   getTableColumns,
-  gt,
   inArray,
   isNull,
-  lt,
-  notInArray,
   or,
   type SQL,
   sql,
@@ -50,24 +46,18 @@ import type {
   CycleCancellations,
   DeletePlanningEventInput,
   DeleteScopeUnavailableShiftsInput,
-  EventShiftBounds,
   GetPlanningEventInput,
   HiddenEventScopes,
   ListCancellationScopeAssignmentsInput,
   ListCycleCancellationsInput,
   ListCycleEventsInput,
-  ListEventShiftsInput,
   ListHiddenEventScopesInput,
-  ListMoveClashCandidatesInput,
-  ListMoveScopeAssignmentsInput,
   ListScopeParticipatingMinistriesInput,
   LockEventParticipationsInput,
-  MoveEventShiftsInput,
   MoveEventTimeBlocksInput,
   PlanningEventRepository,
   RemoveLastToldAssignmentsInput,
   RetimeEventTimeBlocksInput,
-  RetimeShiftsInput,
   ScopeParticipatingMinistry,
   UpdatePlanningEventInput,
 } from '../../domain/contracts/infrastructure/planning-event.repository';
@@ -80,10 +70,6 @@ import type {
   EventWithEventTimeBlocks,
 } from '../../domain/entities/event';
 import type { CancellationScopeAssignment } from '../../domain/services/planning/event-cancellation.types';
-import type {
-  MoveClashCandidate,
-  MoveScopeAssignment,
-} from '../../domain/services/planning/event-move.types';
 import { mapEvent } from '../mappers/event.mapper';
 import { mapEventTimeBlock } from '../mappers/event-time-block.mapper';
 import type { AnyDrizzleDb } from './drizzle-db.types';
@@ -380,98 +366,6 @@ export class DrizzlePlanningEventRepository implements PlanningEventRepository {
     return eventTimeBlockRow.id as EventTimeBlockId;
   }
 
-  async listMoveScopeAssignments({
-    churchId,
-    eventId,
-    eventTimeBlockId,
-    tx,
-  }: ListMoveScopeAssignmentsInput): Promise<MoveScopeAssignment[]> {
-    const conditions: SQL[] = [
-      withChurchIsolation({ table: assignment, churchId }),
-      eq(eventTimeBlock.eventId, eventId),
-      inArray(assignment.status, ACTIVE_ASSIGNMENT_STATUSES),
-    ];
-    if (eventTimeBlockId) {
-      conditions.push(eq(eventTimeBlock.id, eventTimeBlockId));
-    }
-    const rows = await getClient({ db: this.db, tx })
-      .select({
-        assignmentId: assignment.id,
-        eventTimeBlockId: shift.eventTimeBlockId,
-        shiftId: shift.id,
-        volunteerId: assignment.volunteerId,
-        volunteerName: user.name,
-        ministryId: ministry.id,
-        ministryName: ministry.name,
-        shiftStart: shift.startTime,
-        shiftEnd: shift.endTime,
-      })
-      .from(assignment)
-      .innerJoin(shift, eq(shift.id, assignment.shiftId))
-      .innerJoin(eventTimeBlock, eq(eventTimeBlock.id, shift.eventTimeBlockId))
-      .innerJoin(volunteer, eq(volunteer.id, assignment.volunteerId))
-      .innerJoin(user, eq(user.id, volunteer.userId))
-      .innerJoin(
-        ministryParticipation,
-        eq(ministryParticipation.id, assignment.participationId),
-      )
-      .innerJoin(ministry, eq(ministry.id, ministryParticipation.ministryId))
-      .where(and(...conditions))
-      .orderBy(asc(shift.startTime), asc(assignment.id));
-
-    return rows.map((row) => ({
-      assignmentId: AssignmentId.from(row.assignmentId),
-      eventTimeBlockId: EventTimeBlockId.from(row.eventTimeBlockId),
-      shiftId: ShiftId.from(row.shiftId),
-      volunteerId: VolunteerId.from(row.volunteerId),
-      volunteerName: row.volunteerName,
-      ministryId: MinistryId.from(row.ministryId),
-      ministryName: row.ministryName,
-      shiftStart: fromDate({ date: row.shiftStart }),
-      shiftEnd: fromDate({ date: row.shiftEnd }),
-    }));
-  }
-
-  async listMoveClashCandidates({
-    churchId,
-    volunteerIds,
-    excludedEventTimeBlockIds,
-    startTime,
-    endTime,
-    tx,
-  }: ListMoveClashCandidatesInput): Promise<MoveClashCandidate[]> {
-    if (volunteerIds.length === 0) return [];
-    const conditions: SQL[] = [
-      withChurchIsolation({ table: assignment, churchId }),
-      inArray(assignment.volunteerId, volunteerIds),
-      inArray(assignment.status, ACTIVE_ASSIGNMENT_STATUSES),
-      // Strict overlap: back-to-back Shifts are compatible.
-      lt(shift.startTime, endTime),
-      gt(shift.endTime, startTime),
-    ];
-    if (excludedEventTimeBlockIds.length > 0) {
-      conditions.push(
-        notInArray(shift.eventTimeBlockId, excludedEventTimeBlockIds),
-      );
-    }
-    const rows = await getClient({ db: this.db, tx })
-      .select({
-        volunteerId: assignment.volunteerId,
-        shiftStart: shift.startTime,
-        shiftEnd: shift.endTime,
-      })
-      .from(assignment)
-      .innerJoin(shift, eq(shift.id, assignment.shiftId))
-      .where(and(...conditions))
-      .orderBy(asc(shift.startTime), asc(assignment.id));
-
-    return rows.map((row) => ({
-      volunteerId: VolunteerId.from(row.volunteerId),
-      shiftStart: fromDate({ date: row.shiftStart }),
-      shiftEnd: fromDate({ date: row.shiftEnd }),
-    }));
-  }
-
   async lockParticipations({
     churchId,
     eventId,
@@ -609,58 +503,6 @@ export class DrizzlePlanningEventRepository implements PlanningEventRepository {
       );
   }
 
-  async moveEventShifts({
-    churchId,
-    eventTimeBlockIds,
-    deltaMs,
-    tx,
-  }: MoveEventShiftsInput): Promise<void> {
-    if (eventTimeBlockIds.length === 0) return;
-    const client = getClient({ db: this.db, tx });
-    const delta = sql`(${deltaMs} * interval '1 millisecond')`;
-    await client
-      .update(shift)
-      .set({
-        startTime: sql`${shift.startTime} + ${delta}`,
-        endTime: sql`${shift.endTime} + ${delta}`,
-      })
-      .where(
-        and(
-          withChurchIsolation({ table: shift, churchId }),
-          inArray(shift.eventTimeBlockId, eventTimeBlockIds),
-        ),
-      );
-  }
-
-  async listEventShifts({
-    churchId,
-    eventTimeBlockIds,
-    tx,
-  }: ListEventShiftsInput): Promise<EventShiftBounds[]> {
-    if (eventTimeBlockIds.length === 0) return [];
-    const rows = await getClient({ db: this.db, tx })
-      .select({
-        shiftId: shift.id,
-        eventTimeBlockId: shift.eventTimeBlockId,
-        start: shift.startTime,
-        end: shift.endTime,
-      })
-      .from(shift)
-      .where(
-        and(
-          withChurchIsolation({ table: shift, churchId }),
-          inArray(shift.eventTimeBlockId, eventTimeBlockIds),
-        ),
-      )
-      .orderBy(asc(shift.startTime), asc(shift.id));
-    return rows.map((row) => ({
-      shiftId: ShiftId.from(row.shiftId),
-      eventTimeBlockId: EventTimeBlockId.from(row.eventTimeBlockId),
-      start: fromDate({ date: row.start }),
-      end: fromDate({ date: row.end }),
-    }));
-  }
-
   async retimeEventTimeBlocks({
     churchId,
     eventTimeBlocks,
@@ -709,28 +551,6 @@ export class DrizzlePlanningEventRepository implements PlanningEventRepository {
         .update(eventTimeBlock)
         .set({ label, startTime, endTime })
         .where(isolated);
-    }
-  }
-
-  async retimeShifts({
-    churchId,
-    shifts,
-    tx,
-  }: RetimeShiftsInput): Promise<void> {
-    const client = getClient({ db: this.db, tx });
-    for (const { shiftId, start, end } of shifts) {
-      await client
-        .update(shift)
-        .set({
-          startTime: toDate({ instant: start }),
-          endTime: toDate({ instant: end }),
-        })
-        .where(
-          and(
-            withChurchIsolation({ table: shift, churchId }),
-            eq(shift.id, shiftId),
-          ),
-        );
     }
   }
 

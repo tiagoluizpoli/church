@@ -48,6 +48,9 @@ function fakeAnswer() {
     applyEventTimeBlockAdded: vi
       .fn<ICalendarChange['applyEventTimeBlockAdded']>()
       .mockResolvedValue(undefined),
+    lockEventChange: vi.fn<ICalendarChange['lockEventChange']>(),
+    answerEventMove: vi.fn<ICalendarChange['answerEventMove']>(),
+    answerEventEdit: vi.fn<ICalendarChange['answerEventEdit']>(),
   } satisfies ICalendarChange;
 }
 

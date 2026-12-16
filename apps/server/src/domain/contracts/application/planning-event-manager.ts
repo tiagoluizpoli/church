@@ -1,4 +1,3 @@
-import type { Instant } from '@lunalabs/time';
 import type {
   ChurchId,
   CycleId,
@@ -22,15 +21,17 @@ import type {
 import type { EditProposal } from '../../services/planning/event-edit.types';
 import type { EventGraphTimeBlock } from '../../services/planning/event-graph.types';
 import type {
-  InstantBounds,
   MoveClash,
   MoveProposal,
   MoveScope,
-  MoveScopeAssignment,
 } from '../../services/planning/event-move.types';
 import type { LosingEventTimeBlock } from '../../services/planning/template-precedence-application.types';
 import type { IAssignmentLifecycle } from './assignment-lifecycle';
-import type { ICalendarChange } from './calendar-change';
+import type {
+  EventEditAnswer,
+  EventMoveAnswer,
+  ICalendarChange,
+} from './calendar-change';
 import type { IChurchNotifications } from './church-notifications';
 import type { IChurchRecipients } from './church-recipients';
 import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
@@ -321,11 +322,9 @@ export interface ComputeMoveInput {
   tx: TransactionContext;
 }
 
-/** The move computation with the facts confirm and N10 also need. */
+/** The move computation with every answer confirm applies. */
 export interface ComputedMove extends PlanningMovePreview {
-  cycle: Cycle;
-  event: Event;
-  scopeAssignments: MoveScopeAssignment[];
+  answers: EventMoveAnswer[];
 }
 
 export interface ComputeEditInput {
@@ -335,12 +334,8 @@ export interface ComputeEditInput {
 }
 
 export interface ComputedEdit extends PlanningEditPreview {
-  cycle: Cycle;
-  event: Event;
   eventTimeBlocks: EventTimeBlock[];
-  scopeAssignments: MoveScopeAssignment[];
-  /** The one instant preview and apply judge started Shifts by. */
-  now: Instant;
+  answers: EventEditAnswer[];
 }
 
 export interface ComputeCancellationInput {
@@ -364,20 +359,6 @@ export interface EnqueueEventCancelledInput {
   computed: ComputedCancellation;
   scope: ConfirmPlanningCancellationManagerInput['scope'];
   hidden: boolean;
-  tx: TransactionContext;
-}
-
-export interface EnqueueEventMovedInput {
-  actingUserId: UserId;
-  church: Church;
-  cycle: Cycle;
-  event: Event;
-  /** The scope's active Assignments before any withdrawal. */
-  scopeAssignments: MoveScopeAssignment[];
-  /** The changed blocks: their Ministries are told. */
-  eventTimeBlockIds: EventTimeBlockId[];
-  previous: InstantBounds;
-  proposed: InstantBounds;
   tx: TransactionContext;
 }
 

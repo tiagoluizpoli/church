@@ -142,9 +142,6 @@
       "apps/server/src/domain/branded-ids/assignment-id.ts",
       "apps/server/src/domain/branded-ids/shift-id.ts"
     ],
-    "apps/server/src/domain/services/planning/event-edit.ts": [
-      "apps/server/src/domain/errors/staffed-event-time-block-drop.ts"
-    ],
     "apps/server/src/domain/services/planning/event-move.types.ts": [
       "apps/server/src/domain/branded-ids/assignment-id.ts",
       "apps/server/src/domain/branded-ids/shift-id.ts"

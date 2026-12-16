@@ -13,7 +13,6 @@ import { Event } from '@/domain/entities/event';
 import { EventTimeBlock } from '@/domain/entities/event-time-block';
 import { EditWindowClosedError } from '@/domain/errors/edit-window-closed';
 import { EventGraphRuleError } from '@/domain/errors/event-graph-rule';
-import { StaffedEventTimeBlockDropError } from '@/domain/errors/staffed-event-time-block-drop';
 import { TimeInPastError } from '@/domain/errors/time-in-past';
 import {
   findEditClashes,
@@ -76,7 +75,6 @@ const stored = [
 
 interface ProposeInput {
   now?: ReturnType<typeof at>;
-  staffedBlockIds?: EventTimeBlockId[];
   start?: number;
   end?: number;
   blocks?: {
@@ -89,7 +87,6 @@ interface ProposeInput {
 
 function propose({
   now = BEFORE,
-  staffedBlockIds = [],
   start = 12,
   end = 17,
   blocks = [
@@ -110,7 +107,6 @@ function propose({
         endTime: at(blockEnd),
       })),
     },
-    staffedBlockIds,
     now,
     cycle,
     timeZone: TIME_ZONE,
@@ -223,15 +219,6 @@ describe('proposeEdit', () => {
         ],
       }),
     ).toThrow(NotFoundError);
-  });
-
-  it('refuses dropping a staffed block', () => {
-    expect(() =>
-      propose({
-        staffedBlockIds: [welcomeId],
-        blocks: [{ id: serviceId, label: 'Service', start: 13, end: 17 }],
-      }),
-    ).toThrow(StaffedEventTimeBlockDropError);
   });
 });
 

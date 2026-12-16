@@ -9,16 +9,19 @@ import {
   shiftRequirement,
 } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
-import { nowAsDate, toDate } from '@lunalabs/time';
+import { fromDate, nowAsDate, toDate } from '@lunalabs/time';
 import { and, asc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
+import { EventTimeBlockId, ShiftId } from '../../domain/branded-ids';
 import type {
   CreateEventTimeBlockShiftsInput,
   CreateShiftsInput,
   DeleteShiftInput,
   DeleteShiftRequirementsInput,
   DeleteShiftsByEventTimeBlockInput,
+  EventShiftBounds,
   GetRequirementForShiftInput,
   GetShiftInput,
+  ListEventShiftsInput,
   ListRequirementsByEventTimeBlocksInput,
   ListRequirementsByIdsInput,
   ListRequirementsByParticipationInput,
@@ -28,6 +31,8 @@ import type {
   ListShiftsByIdsInput,
   ListShiftsByParticipationInput,
   ListShiftsByParticipationsInput,
+  MoveEventShiftsInput,
+  RetimeShiftsInput,
   SaveShiftRequirementInput,
   ShiftConflictFacts,
   ShiftRepository,
@@ -137,6 +142,80 @@ export class DrizzleShiftRepository implements ShiftRepository {
           label: block.label ?? null,
         })),
       );
+    }
+  }
+
+  async moveEventShifts({
+    churchId,
+    eventTimeBlockIds,
+    deltaMs,
+    tx,
+  }: MoveEventShiftsInput): Promise<void> {
+    if (eventTimeBlockIds.length === 0) return;
+    const client = getClient({ db: this.db, tx });
+    const delta = sql`(${deltaMs} * interval '1 millisecond')`;
+    await client
+      .update(shift)
+      .set({
+        startTime: sql`${shift.startTime} + ${delta}`,
+        endTime: sql`${shift.endTime} + ${delta}`,
+      })
+      .where(
+        and(
+          withChurchIsolation({ table: shift, churchId }),
+          inArray(shift.eventTimeBlockId, eventTimeBlockIds),
+        ),
+      );
+  }
+
+  async listEventShifts({
+    churchId,
+    eventTimeBlockIds,
+    tx,
+  }: ListEventShiftsInput): Promise<EventShiftBounds[]> {
+    if (eventTimeBlockIds.length === 0) return [];
+    const rows = await getClient({ db: this.db, tx })
+      .select({
+        shiftId: shift.id,
+        eventTimeBlockId: shift.eventTimeBlockId,
+        start: shift.startTime,
+        end: shift.endTime,
+      })
+      .from(shift)
+      .where(
+        and(
+          withChurchIsolation({ table: shift, churchId }),
+          inArray(shift.eventTimeBlockId, eventTimeBlockIds),
+        ),
+      )
+      .orderBy(asc(shift.startTime), asc(shift.id));
+    return rows.map((row) => ({
+      shiftId: ShiftId.from(row.shiftId),
+      eventTimeBlockId: EventTimeBlockId.from(row.eventTimeBlockId),
+      start: fromDate({ date: row.start }),
+      end: fromDate({ date: row.end }),
+    }));
+  }
+
+  async retimeShifts({
+    churchId,
+    shifts,
+    tx,
+  }: RetimeShiftsInput): Promise<void> {
+    const client = getClient({ db: this.db, tx });
+    for (const { shiftId, start, end } of shifts) {
+      await client
+        .update(shift)
+        .set({
+          startTime: toDate({ instant: start }),
+          endTime: toDate({ instant: end }),
+        })
+        .where(
+          and(
+            withChurchIsolation({ table: shift, churchId }),
+            eq(shift.id, shiftId),
+          ),
+        );
     }
   }
 

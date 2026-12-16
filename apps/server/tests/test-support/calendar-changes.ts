@@ -6,15 +6,18 @@ import type { ICalendarChange } from '@/domain/contracts/application/calendar-ch
 import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
 import { ProfileSeeder } from '@/domain/services/church-identity/profile-seeder';
 import { DrizzleActuallyServesRepository } from '@/infrastructure/repositories/drizzle-actually-serves.repository';
+import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizzle-assignment.repository';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
 import type { AnyDrizzleDb } from '@/infrastructure/repositories/drizzle-db.types';
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
 import { DrizzleMinistrySchedulingSettingsRepository } from '@/infrastructure/repositories/drizzle-ministry-scheduling-settings.repository';
 import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
+import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
 import { DrizzleShiftRepository } from '@/infrastructure/repositories/drizzle-shift.repository';
 import { DrizzleUsualSetupRepository } from '@/infrastructure/repositories/drizzle-usual-setup.repository';
 import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
+import { buildDrizzleAssignmentLifecycle } from '@/tests/test-support/assignment-lifecycle';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 
 export interface BuildDrizzleCalendarChangesInput {
@@ -61,6 +64,10 @@ export function buildDrizzleCalendarChanges({
         churchRepository,
         volunteerRepository,
       }),
+      assignmentRepository: new DrizzleAssignmentRepository({ db }),
+      eventRepository: new DrizzlePlanningEventRepository({ db }),
+      assignmentLifecycle: buildDrizzleAssignmentLifecycle({ db })
+        .assignmentLifecycle,
     }),
   ];
 }

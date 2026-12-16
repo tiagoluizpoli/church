@@ -6,7 +6,6 @@ import {
 } from '@lunalabs/time';
 import type { EventTimeBlock } from '../../entities/event-time-block';
 import { EditWindowClosedError } from '../../errors/edit-window-closed';
-import { StaffedEventTimeBlockDropError } from '../../errors/staffed-event-time-block-drop';
 import { TimeInPastError } from '../../errors/time-in-past';
 import type {
   ChangedInstant,
@@ -25,15 +24,13 @@ import type { InstantBounds, InstantPair, MoveClash } from './event-move.types';
 /**
  * Computes an edit of a sent Event: allowed until the Event ends (a running
  * Event included), every new or changed time is in the future (a past one
- * may only stay as stored), the proposal passes the final-graph rules, every named
- * block is one of the Event's active blocks and no staffed block is left out
- * (removing one is a cancel). Pure: reads nothing persisted.
+ * may only stay as stored), the proposal passes the final-graph rules and every
+ * named block is one of the Event's active blocks. Pure: reads nothing persisted.
  */
 export function proposeEdit({
   event,
   eventTimeBlocks,
   proposed,
-  staffedBlockIds,
   now,
   cycle,
   timeZone,
@@ -70,12 +67,6 @@ export function proposeEdit({
 
   const keptIds = new Set(proposed.eventTimeBlocks.map(({ id }) => id));
   const dropped = active.filter(({ id }) => !keptIds.has(id));
-  const staffedDrop = dropped.find(({ id }) => staffedBlockIds.includes(id));
-  if (staffedDrop) {
-    throw new StaffedEventTimeBlockDropError({
-      eventTimeBlockId: staffedDrop.id,
-    });
-  }
 
   const boundsOf = ({ startTime, endTime }: EventTimeBlock) => ({
     start: startTime,

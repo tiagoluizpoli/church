@@ -367,6 +367,9 @@ export function buildManagers({
       shiftRepository,
       churchRepository,
       recipients,
+      assignmentRepository,
+      eventRepository: planningEventRepository,
+      assignmentLifecycle,
     }),
   ];
   const cycleManager =

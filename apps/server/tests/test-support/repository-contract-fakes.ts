@@ -73,6 +73,10 @@ export function createAssignmentRepositoryFake() {
     deleteById: vi.fn<AssignmentRepository['deleteById']>(),
     countActiveAssignments:
       vi.fn<AssignmentRepository['countActiveAssignments']>(),
+    listMoveScopeAssignments:
+      vi.fn<AssignmentRepository['listMoveScopeAssignments']>(),
+    listMoveClashCandidates:
+      vi.fn<AssignmentRepository['listMoveClashCandidates']>(),
   } satisfies AssignmentRepository;
 }
 
@@ -328,20 +332,13 @@ export function createPlanningEventRepositoryFake() {
       vi.fn<PlanningEventRepository['listCycleCancellations']>(),
     createEventTimeBlock:
       vi.fn<PlanningEventRepository['createEventTimeBlock']>(),
-    listMoveScopeAssignments:
-      vi.fn<PlanningEventRepository['listMoveScopeAssignments']>(),
-    listMoveClashCandidates:
-      vi.fn<PlanningEventRepository['listMoveClashCandidates']>(),
     lockParticipations: vi.fn<PlanningEventRepository['lockParticipations']>(),
     listScopeParticipatingMinistries:
       vi.fn<PlanningEventRepository['listScopeParticipatingMinistries']>(),
     moveEventTimeBlocks:
       vi.fn<PlanningEventRepository['moveEventTimeBlocks']>(),
-    moveEventShifts: vi.fn<PlanningEventRepository['moveEventShifts']>(),
-    listEventShifts: vi.fn<PlanningEventRepository['listEventShifts']>(),
     retimeEventTimeBlocks:
       vi.fn<PlanningEventRepository['retimeEventTimeBlocks']>(),
-    retimeShifts: vi.fn<PlanningEventRepository['retimeShifts']>(),
     listCancellationScopeAssignments:
       vi.fn<PlanningEventRepository['listCancellationScopeAssignments']>(),
     cancelEventTimeBlock:
@@ -390,6 +387,9 @@ export function createShiftRepositoryFake() {
     createMany: vi.fn<ShiftRepository['createMany']>(),
     createForEventTimeBlock:
       vi.fn<ShiftRepository['createForEventTimeBlock']>(),
+    moveEventShifts: vi.fn<ShiftRepository['moveEventShifts']>(),
+    listEventShifts: vi.fn<ShiftRepository['listEventShifts']>(),
+    retimeShifts: vi.fn<ShiftRepository['retimeShifts']>(),
     getById: vi.fn<ShiftRepository['getById']>(),
     listByParticipation: vi.fn<ShiftRepository['listByParticipation']>(),
     listByParticipations: vi.fn<ShiftRepository['listByParticipations']>(),

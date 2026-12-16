@@ -37,8 +37,6 @@ export interface ProposeEditInput {
   eventTimeBlocks: EventTimeBlock[];
   /** The complete proposed Event: a block with `id` keeps that block. */
   proposed: EventGraph;
-  /** Blocks holding an active Assignment: they cannot be dropped. */
-  staffedBlockIds: EventTimeBlockId[];
   now: Instant;
   cycle: Cycle;
   /** The Church Timezone that reads the Event's start CalendarDay. */

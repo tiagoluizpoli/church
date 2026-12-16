@@ -1,24 +1,52 @@
-import { event, eventTimeBlock, shift } from '@church/db';
+import {
+  assignment,
+  assignmentAudit,
+  event,
+  eventTimeBlock,
+  eventTimeBlockMove,
+  outboxMessage,
+  sector,
+  shift,
+  swapRequest,
+} from '@church/db';
 import {
   parseCalendarDay,
   parseInstant,
   parseTimeOfDay,
+  setTestClock,
   toDate,
 } from '@lunalabs/time';
-import { eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChurchNotifications } from '@/application/church-notifications';
 import { ChurchRecipients } from '@/application/church-recipients';
 import { DbCycleManager } from '@/application/db-cycle-manager';
 import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
 import {
+  AssignmentId,
   ChurchId,
   CycleId,
+  EventId,
   EventTemplateId,
+  EventTimeBlockId,
+  MinistryId,
+  ShiftId,
   UserId,
+  VolunteerId,
 } from '@/domain/branded-ids';
-import type { ICalendarChange } from '@/domain/contracts/application/calendar-change';
+import type {
+  EventEditAnswer,
+  EventEditedInput,
+  EventEditInput,
+  EventMoveAnswer,
+  EventMovedInput,
+  EventMoveInput,
+  ICalendarChange,
+} from '@/domain/contracts/application/calendar-change';
+import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
+import { StaffedEventTimeBlockDropError } from '@/domain/errors/staffed-event-time-block-drop';
 import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
+import type { MoveClash } from '@/domain/services/planning/event-move.types';
 import { DrizzleActuallyServesRepository } from '@/infrastructure/repositories/drizzle-actually-serves.repository';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
@@ -29,8 +57,21 @@ import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/dr
 import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositories/drizzle-template-precedence.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
+import { getClient } from '@/infrastructure/repositories/helpers';
+import { buildUser } from '@/seeds/builders/identity';
+import { buildRole } from '@/seeds/builders/ministry';
 import { buildEventTemplate } from '@/seeds/builders/planning';
-import { buildCycle } from '@/seeds/builders/scheduling';
+import {
+  buildAssignedShift,
+  buildAssignment,
+  buildCycle,
+  buildEvent,
+  buildEventTimeBlock,
+  buildMinistryParticipation,
+  buildShift,
+  buildShiftRequirement,
+} from '@/seeds/builders/scheduling';
+import { buildVolunteer } from '@/seeds/builders/volunteer';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
@@ -57,7 +98,36 @@ function fakeAnswer() {
     applyEventTimeBlockAdded: vi
       .fn<ICalendarChange['applyEventTimeBlockAdded']>()
       .mockResolvedValue(undefined),
+    lockEventChange: vi
+      .fn<ICalendarChange['lockEventChange']>()
+      .mockResolvedValue(undefined),
+    answerEventMove: vi
+      .fn<ICalendarChange['answerEventMove']>()
+      .mockImplementation(async () => moveAnswer()),
+    answerEventEdit: vi
+      .fn<ICalendarChange['answerEventEdit']>()
+      .mockImplementation(async () => editAnswer()),
   } satisfies ICalendarChange;
+}
+
+function moveAnswer(clashes: MoveClash[] = []) {
+  return {
+    clashes,
+    withdraw: vi.fn<EventMoveAnswer['withdraw']>().mockResolvedValue(undefined),
+    applyMove: vi
+      .fn<EventMoveAnswer['applyMove']>()
+      .mockResolvedValue(undefined),
+  } satisfies EventMoveAnswer;
+}
+
+function editAnswer(clashes: MoveClash[] = []) {
+  return {
+    clashes,
+    withdraw: vi.fn<EventEditAnswer['withdraw']>().mockResolvedValue(undefined),
+    applyEdit: vi
+      .fn<EventEditAnswer['applyEdit']>()
+      .mockResolvedValue(undefined),
+  } satisfies EventEditAnswer;
 }
 
 function managerAsking(calendarChanges: ICalendarChange[]) {
@@ -298,5 +368,595 @@ describe("Scheduling's answer to a block added to a Draft Event (#1655, kept as 
         cycleId: fixture.draftId,
       }),
     ).rejects.toMatchObject({ code: 'DRAFT_STAFFING_RECONCILIATION_REQUIRED' });
+  });
+});
+
+const NOW = '2026-12-20T12:00:00.000Z';
+const iso = (time: string) => `2027-01-03T${time}:00.000Z`;
+const inst = (time: string) => parseInstant({ value: iso(time) });
+
+/** A sent January Cycle whose Sunday runs 13–15 with Welcome 13–14 and Service 14–15. */
+async function seedSentSunday() {
+  setTestClock({ instant: parseInstant({ value: NOW }) });
+  const base = await seedSchedulingPhase3Base();
+  const churchId = ChurchId.from(base.churchAId);
+  const sent = await buildCycle({
+    db,
+    churchId,
+    name: 'January',
+    startDate: parseCalendarDay({ value: '2027-01-02' }),
+    endDate: parseCalendarDay({ value: '2027-01-08' }),
+    state: 'sent',
+  });
+  const stored = await buildEvent({
+    db,
+    churchId,
+    cycleId: sent.id,
+    title: 'Sunday',
+    start: inst('13:00'),
+    end: inst('15:00'),
+    status: 'scheduled',
+  });
+  const welcome = await buildEventTimeBlock({
+    db,
+    churchId,
+    eventId: stored.id,
+    start: inst('13:00'),
+    end: inst('14:00'),
+    label: 'Welcome',
+  });
+  const service = await buildEventTimeBlock({
+    db,
+    churchId,
+    eventId: stored.id,
+    start: inst('14:00'),
+    end: inst('15:00'),
+    label: 'Service',
+  });
+  return {
+    base,
+    churchId,
+    actingUserId: UserId.from(base.adminUserId),
+    cycleId: CycleId.from(sent.id),
+    eventId: EventId.from(stored.id),
+    welcomeId: EventTimeBlockId.from(welcome.id),
+    serviceId: EventTimeBlockId.from(service.id),
+  };
+}
+
+type SentSunday = Awaited<ReturnType<typeof seedSentSunday>>;
+
+function aClash({ eventId: _eventId, serviceId, base }: SentSunday): MoveClash {
+  return {
+    assignmentId: AssignmentId.from(crypto.randomUUID()),
+    eventTimeBlockId: serviceId,
+    shiftId: ShiftId.from(crypto.randomUUID()),
+    volunteerId: VolunteerId.from(base.adminVolunteerId),
+    volunteerName: 'Scheduling Admin',
+    ministryId: MinistryId.from(base.ministryAId),
+    ministryName: 'Scheduling Ministry A',
+    proposedStart: inst('14:30'),
+    proposedEnd: inst('15:30'),
+  };
+}
+
+/** The stored Event and block bounds, read in the answer's transaction. */
+async function storedBounds(tx: TransactionContext, eventId: string) {
+  const client = getClient({ db, tx });
+  const [row] = await client
+    .select({ start: event.start, end: event.end })
+    .from(event)
+    .where(eq(event.id, eventId));
+  const blocks = await client
+    .select({
+      label: eventTimeBlock.label,
+      start: eventTimeBlock.startTime,
+      status: eventTimeBlock.status,
+    })
+    .from(eventTimeBlock)
+    .where(eq(eventTimeBlock.eventId, eventId))
+    .orderBy(asc(eventTimeBlock.startTime), asc(eventTimeBlock.label));
+  return {
+    start: row?.start.toISOString(),
+    end: row?.end.toISOString(),
+    blocks: blocks.map(
+      ({ label, start, status }) => `${label} ${start.toISOString()} ${status}`,
+    ),
+  };
+}
+
+/** Every row a move or edit can write. */
+async function writeSnapshot() {
+  return {
+    events: await db.select().from(event).orderBy(asc(event.id)),
+    blocks: await db
+      .select()
+      .from(eventTimeBlock)
+      .orderBy(asc(eventTimeBlock.id)),
+    moves: await db.select().from(eventTimeBlockMove),
+    shifts: await db.select().from(shift).orderBy(asc(shift.id)),
+    assignments: await db.select().from(assignment).orderBy(asc(assignment.id)),
+    audits: await db.select().from(assignmentAudit),
+    swaps: await db.select().from(swapRequest),
+    outbox: await db.select().from(outboxMessage),
+  };
+}
+
+describe('DbPlanningEventManager asks every calendar change answer when an Event or block moves', () => {
+  it('previews with every answer’s clashes, taking no lock and writing nothing', async () => {
+    const fixture = await seedSentSunday();
+    const clash = aClash(fixture);
+    const first = fakeAnswer();
+    const second = fakeAnswer();
+    const firstMove = moveAnswer([clash]);
+    first.answerEventMove.mockResolvedValue(firstMove);
+    const before = await writeSnapshot();
+
+    const preview = await managerAsking([first, second]).previewMove({
+      churchId: fixture.churchId,
+      cycleId: fixture.cycleId,
+      eventId: fixture.eventId,
+      scope: { kind: 'event' },
+      start: toDate({ instant: inst('13:30') }),
+    });
+
+    expect(preview.clashes).toEqual([clash]);
+    for (const answer of [first, second]) {
+      expect(answer.lockEventChange).not.toHaveBeenCalled();
+      expect(answer.answerEventMove).toHaveBeenCalledWith(
+        expect.objectContaining({
+          churchId: fixture.churchId,
+          cycle: expect.objectContaining({ id: fixture.cycleId }),
+          event: expect.objectContaining({ id: fixture.eventId }),
+          proposal: expect.objectContaining({ deltaMs: 1_800_000 }),
+        }),
+      );
+    }
+    expect(firstMove.withdraw).not.toHaveBeenCalled();
+    expect(firstMove.applyMove).not.toHaveBeenCalled();
+    expect(await writeSnapshot()).toEqual(before);
+  });
+
+  it('confirms under the locks: asks again, withdraws before Core writes and applies after', async () => {
+    const fixture = await seedSentSunday();
+    const answer = fakeAnswer();
+    const steps: string[] = [];
+    const fresh = moveAnswer([aClash(fixture)]);
+    answer.lockEventChange.mockImplementation(async () => {
+      steps.push('lock');
+    });
+    answer.answerEventMove.mockImplementation(async ({ tx }) => {
+      steps.push('answer');
+      fresh.withdraw.mockImplementation(async () => {
+        const { start } = await storedBounds(tx, fixture.eventId);
+        steps.push(`withdraw ${start}`);
+      });
+      fresh.applyMove.mockImplementation(async () => {
+        const { start, blocks } = await storedBounds(tx, fixture.eventId);
+        steps.push(`apply ${start} ${blocks.join(', ')}`);
+      });
+      return fresh;
+    });
+
+    const result = await managerAsking([answer]).confirmMove({
+      churchId: fixture.churchId,
+      cycleId: fixture.cycleId,
+      eventId: fixture.eventId,
+      scope: { kind: 'event' },
+      start: toDate({ instant: inst('13:30') }),
+      actingUserId: fixture.actingUserId,
+    });
+
+    expect(steps).toEqual([
+      'lock',
+      'answer',
+      `withdraw ${iso('13:00')}`,
+      `apply ${iso('13:30')} Welcome ${iso('13:30')} active, Service ${iso('14:30')} active`,
+    ]);
+    expect(answer.lockEventChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        churchId: fixture.churchId,
+        eventId: fixture.eventId,
+      }),
+    );
+    expect(fresh.withdraw).toHaveBeenCalledWith({
+      actingUserId: fixture.actingUserId,
+    });
+    expect(fresh.applyMove).toHaveBeenCalledWith({
+      actingUserId: fixture.actingUserId,
+      eventTimeBlockIds: [fixture.welcomeId, fixture.serviceId],
+      previous: { start: inst('13:00'), end: inst('15:00') },
+      proposed: { start: inst('13:30'), end: inst('15:30') },
+    });
+    expect(result.withdrawn).toEqual(fresh.clashes);
+  });
+
+  it('tells a block move with the moved block’s bounds', async () => {
+    const fixture = await seedSentSunday();
+    const answer = fakeAnswer();
+    const fresh = moveAnswer();
+    answer.answerEventMove.mockResolvedValue(fresh);
+
+    await managerAsking([answer]).confirmMove({
+      churchId: fixture.churchId,
+      cycleId: fixture.cycleId,
+      eventId: fixture.eventId,
+      scope: { kind: 'eventTimeBlock', eventTimeBlockId: fixture.serviceId },
+      start: toDate({ instant: inst('14:30') }),
+      actingUserId: fixture.actingUserId,
+    });
+
+    expect(fresh.applyMove).toHaveBeenCalledWith({
+      actingUserId: fixture.actingUserId,
+      eventTimeBlockIds: [fixture.serviceId],
+      previous: { start: inst('14:00'), end: inst('15:00') },
+      proposed: { start: inst('14:30'), end: inst('15:30') },
+    });
+  });
+
+  it('leaves the Event and its blocks as they were when an answer fails', async () => {
+    const fixture = await seedSentSunday();
+    const answer = fakeAnswer();
+    const failing = moveAnswer();
+    failing.applyMove.mockRejectedValue(new Error('scheduling down'));
+    answer.answerEventMove.mockResolvedValue(failing);
+    const before = await writeSnapshot();
+
+    await expect(
+      managerAsking([answer]).confirmMove({
+        churchId: fixture.churchId,
+        cycleId: fixture.cycleId,
+        eventId: fixture.eventId,
+        scope: { kind: 'event' },
+        start: toDate({ instant: inst('13:30') }),
+        actingUserId: fixture.actingUserId,
+      }),
+    ).rejects.toThrow('scheduling down');
+
+    expect(await writeSnapshot()).toEqual(before);
+  });
+});
+
+describe('DbPlanningEventManager asks every calendar change answer when an Event is edited', () => {
+  /** Welcome dropped, Service 14–15:30, Closing added 15:30–16. */
+  const editOf = (fixture: SentSunday) => ({
+    churchId: fixture.churchId,
+    cycleId: fixture.cycleId,
+    eventId: fixture.eventId,
+    start: toDate({ instant: inst('14:00') }),
+    end: toDate({ instant: inst('16:00') }),
+    eventTimeBlocks: [
+      {
+        id: fixture.serviceId,
+        label: 'Service',
+        startTime: toDate({ instant: inst('14:00') }),
+        endTime: toDate({ instant: inst('15:30') }),
+      },
+      {
+        label: 'Closing',
+        startTime: toDate({ instant: inst('15:30') }),
+        endTime: toDate({ instant: inst('16:00') }),
+      },
+    ],
+  });
+
+  it('previews with every answer’s clashes, taking no lock and writing nothing', async () => {
+    const fixture = await seedSentSunday();
+    const clash = aClash(fixture);
+    const answer = fakeAnswer();
+    const previewed = editAnswer([clash]);
+    answer.answerEventEdit.mockResolvedValue(previewed);
+    const before = await writeSnapshot();
+
+    const preview = await managerAsking([answer]).previewEdit(editOf(fixture));
+
+    expect(preview.clashes).toEqual([clash]);
+    expect(answer.lockEventChange).not.toHaveBeenCalled();
+    expect(answer.answerEventEdit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        churchId: fixture.churchId,
+        event: expect.objectContaining({ id: fixture.eventId }),
+        now: parseInstant({ value: NOW }),
+        proposal: expect.objectContaining({
+          proposedEvent: { start: inst('14:00'), end: inst('16:00') },
+        }),
+      }),
+    );
+    expect(previewed.withdraw).not.toHaveBeenCalled();
+    expect(previewed.applyEdit).not.toHaveBeenCalled();
+    expect(await writeSnapshot()).toEqual(before);
+  });
+
+  it('refuses with the answer’s refusal and writes nothing', async () => {
+    const fixture = await seedSentSunday();
+    const answer = fakeAnswer();
+    answer.answerEventEdit.mockRejectedValue(
+      new StaffedEventTimeBlockDropError({
+        eventTimeBlockId: fixture.welcomeId,
+      }),
+    );
+    const before = await writeSnapshot();
+
+    await expect(
+      managerAsking([answer]).confirmEdit({
+        ...editOf(fixture),
+        actingUserId: fixture.actingUserId,
+      }),
+    ).rejects.toBeInstanceOf(StaffedEventTimeBlockDropError);
+
+    expect(await writeSnapshot()).toEqual(before);
+  });
+
+  it('confirms under the locks: asks again, withdraws before Core writes and applies after', async () => {
+    const fixture = await seedSentSunday();
+    const answer = fakeAnswer();
+    const steps: string[] = [];
+    const fresh = editAnswer([aClash(fixture)]);
+    answer.lockEventChange.mockImplementation(async () => {
+      steps.push('lock');
+    });
+    answer.answerEventEdit.mockImplementation(async ({ tx }) => {
+      steps.push('answer');
+      fresh.withdraw.mockImplementation(async () => {
+        const { start, end } = await storedBounds(tx, fixture.eventId);
+        steps.push(`withdraw ${start} ${end}`);
+      });
+      fresh.applyEdit.mockImplementation(async () => {
+        const { end, blocks } = await storedBounds(tx, fixture.eventId);
+        steps.push(`apply ${end} ${blocks.join(', ')}`);
+      });
+      return fresh;
+    });
+
+    const result = await managerAsking([answer]).confirmEdit({
+      ...editOf(fixture),
+      actingUserId: fixture.actingUserId,
+    });
+
+    expect(steps).toEqual([
+      'lock',
+      'answer',
+      `withdraw ${iso('13:00')} ${iso('15:00')}`,
+      `apply ${iso('16:00')} Welcome ${iso('13:00')} cancelled, Service ${iso('14:00')} active, Closing ${iso('15:30')} active`,
+    ]);
+    const closing = result.graph.eventTimeBlocks.find(
+      ({ label }) => label === 'Closing',
+    );
+    expect(fresh.withdraw).toHaveBeenCalledWith({
+      actingUserId: fixture.actingUserId,
+    });
+    expect(fresh.applyEdit).toHaveBeenCalledWith({
+      actingUserId: fixture.actingUserId,
+      retimedEventTimeBlocks: [
+        {
+          eventTimeBlockId: fixture.serviceId,
+          previous: { start: inst('14:00'), end: inst('15:00') },
+          proposed: { start: inst('14:00'), end: inst('15:30') },
+        },
+      ],
+      droppedEventTimeBlockIds: [fixture.welcomeId],
+      // New Event bounds: every active block, then the changed ones.
+      notifiedEventTimeBlockIds: [
+        fixture.welcomeId,
+        fixture.serviceId,
+        fixture.serviceId,
+        closing?.id,
+        fixture.welcomeId,
+      ],
+      previous: { start: inst('13:00'), end: inst('15:00') },
+      proposed: { start: inst('14:00'), end: inst('16:00') },
+    });
+    expect(result.withdrawn).toEqual(fresh.clashes);
+  });
+
+  it('leaves the Event and its blocks as they were when an answer fails', async () => {
+    const fixture = await seedSentSunday();
+    const answer = fakeAnswer();
+    const failing = editAnswer();
+    failing.applyEdit.mockRejectedValue(new Error('scheduling down'));
+    answer.answerEventEdit.mockResolvedValue(failing);
+    const before = await writeSnapshot();
+
+    await expect(
+      managerAsking([answer]).confirmEdit({
+        ...editOf(fixture),
+        actingUserId: fixture.actingUserId,
+      }),
+    ).rejects.toThrow('scheduling down');
+
+    expect(await writeSnapshot()).toEqual(before);
+  });
+});
+
+/**
+ * The Sunday's Service Shift, where Ana serves, and her Shift at the Other
+ * Event 15:00–16:00 on the same day, both through Ministry A.
+ */
+async function seedStaffedSunday() {
+  const fixture = await seedSentSunday();
+  const { churchId, base } = fixture;
+  const role = await buildRole({
+    db,
+    churchId,
+    ministryId: base.ministryAId,
+    name: 'Usher',
+  });
+  const other = await buildEvent({
+    db,
+    churchId,
+    cycleId: fixture.cycleId,
+    title: 'Other',
+    start: inst('15:00'),
+    end: inst('16:00'),
+    status: 'scheduled',
+  });
+  const participationOf = (eventId: string) =>
+    buildMinistryParticipation({
+      db,
+      churchId,
+      ministryId: base.ministryAId,
+      eventId,
+      state: 'preparing',
+      eventTimeBlockIds: [],
+    });
+  const sundayParticipation = await participationOf(fixture.eventId);
+  const otherParticipation = await participationOf(other.id);
+  await buildUser({ db, id: 'user-ana', name: 'Ana', email: 'ana@test.com' });
+  const ana = await buildVolunteer({ db, churchId, userId: 'user-ana' });
+  const serviceShift = await buildShift({
+    db,
+    churchId,
+    participationId: sundayParticipation.id,
+    eventTimeBlockId: fixture.serviceId,
+    start: inst('14:00'),
+    end: inst('15:00'),
+  });
+  await buildAssignedShift({
+    db,
+    churchId,
+    eventId: other.id,
+    participationId: otherParticipation.id,
+    volunteerId: ana.id,
+    roleId: role.id,
+    start: inst('15:00'),
+    end: inst('16:00'),
+    status: 'pending',
+  });
+  // The Other booking made the Ministry's first Sector.
+  const requirement = await buildShiftRequirement({
+    db,
+    churchId,
+    participationId: sundayParticipation.id,
+    shiftId: serviceShift.id,
+    roleId: role.id,
+    sectorId: (await db.select({ id: sector.id }).from(sector))[0]?.id ?? '',
+    peopleNeeded: 1,
+  });
+  const serviceAssignment = await buildAssignment({
+    db,
+    churchId,
+    participationId: sundayParticipation.id,
+    shiftId: serviceShift.id,
+    volunteerId: ana.id,
+    roleId: role.id,
+    shiftRequirementId: requirement.id,
+    status: 'pending',
+  });
+  await db.insert(swapRequest).values({
+    churchId,
+    assignmentId: serviceAssignment.id,
+    status: 'open',
+    raisedBy: 'user-ana',
+  });
+  return { ...fixture, serviceAssignmentId: serviceAssignment.id };
+}
+
+/** Scheduling's own answer, failing once its whole confirm has run. */
+function schedulingFailingAfterItsWork() {
+  const [scheduling] = buildDrizzleCalendarChanges({ db });
+  if (!scheduling) throw new Error('Scheduling answer');
+  const withdrawnInTx: string[][] = [];
+  // The real answer for every other moment, through its prototype.
+  const failing: ICalendarChange = Object.assign(Object.create(scheduling), {
+    answerEventMove: async (input: EventMoveInput) => {
+      const answer = await scheduling.answerEventMove(input);
+      return {
+        ...answer,
+        applyMove: async (applied: EventMovedInput) => {
+          await answer.applyMove(applied);
+          withdrawnInTx.push(await activeAssignmentIds(input.tx));
+          throw new Error('scheduling down');
+        },
+      };
+    },
+    answerEventEdit: async (input: EventEditInput) => {
+      const answer = await scheduling.answerEventEdit(input);
+      return {
+        ...answer,
+        applyEdit: async (applied: EventEditedInput) => {
+          await answer.applyEdit(applied);
+          withdrawnInTx.push(await activeAssignmentIds(input.tx));
+          throw new Error('scheduling down');
+        },
+      };
+    },
+  } satisfies Partial<ICalendarChange>);
+  return { failing, withdrawnInTx };
+}
+
+async function activeAssignmentIds(tx: TransactionContext) {
+  const rows = await getClient({ db, tx })
+    .select({ id: assignment.id })
+    .from(assignment)
+    .orderBy(asc(assignment.id));
+  return rows.map(({ id }) => id);
+}
+
+describe("Scheduling's answer failing after it withdrew an Assignment", () => {
+  it('rolls the whole move back: Event, blocks, Shifts, Assignments, audits, swaps and notices', async () => {
+    const fixture = await seedStaffedSunday();
+    const { failing, withdrawnInTx } = schedulingFailingAfterItsWork();
+    const move = {
+      churchId: fixture.churchId,
+      cycleId: fixture.cycleId,
+      eventId: fixture.eventId,
+      scope: { kind: 'event' as const },
+      start: toDate({ instant: inst('13:30') }),
+    };
+    const manager = managerAsking([failing]);
+    const preview = await manager.previewMove(move);
+    expect(preview.clashes.map(({ assignmentId }) => assignmentId)).toEqual([
+      fixture.serviceAssignmentId,
+    ]);
+    const before = await writeSnapshot();
+
+    await expect(
+      manager.confirmMove({ ...move, actingUserId: fixture.actingUserId }),
+    ).rejects.toThrow('scheduling down');
+
+    // The answer had withdrawn Ana's Service Assignment before failing.
+    expect(withdrawnInTx).toHaveLength(1);
+    expect(withdrawnInTx[0]).not.toContain(fixture.serviceAssignmentId);
+    expect(await writeSnapshot()).toEqual(before);
+  });
+
+  it('rolls the whole edit back: Event, blocks, Shifts, Assignments, audits, swaps and notices', async () => {
+    const fixture = await seedStaffedSunday();
+    const { failing, withdrawnInTx } = schedulingFailingAfterItsWork();
+    const manager = managerAsking([failing]);
+    // Service 14–15:30 meets Ana's Other Shift; Welcome dropped; Closing added.
+    const edit = {
+      churchId: fixture.churchId,
+      cycleId: fixture.cycleId,
+      eventId: fixture.eventId,
+      start: toDate({ instant: inst('14:00') }),
+      end: toDate({ instant: inst('16:00') }),
+      eventTimeBlocks: [
+        {
+          id: fixture.serviceId,
+          label: 'Service',
+          startTime: toDate({ instant: inst('14:00') }),
+          endTime: toDate({ instant: inst('15:30') }),
+        },
+        {
+          label: 'Closing',
+          startTime: toDate({ instant: inst('15:30') }),
+          endTime: toDate({ instant: inst('16:00') }),
+        },
+      ],
+    };
+    const preview = await manager.previewEdit(edit);
+    expect(preview.clashes.map(({ assignmentId }) => assignmentId)).toEqual([
+      fixture.serviceAssignmentId,
+    ]);
+    const before = await writeSnapshot();
+
+    await expect(
+      manager.confirmEdit({ ...edit, actingUserId: fixture.actingUserId }),
+    ).rejects.toThrow('scheduling down');
+
+    expect(withdrawnInTx).toHaveLength(1);
+    expect(withdrawnInTx[0]).not.toContain(fixture.serviceAssignmentId);
+    expect(await writeSnapshot()).toEqual(before);
   });
 });

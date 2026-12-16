@@ -12,6 +12,10 @@ import type {
   VolunteerId,
 } from '../../branded-ids';
 import type { Assignment, AssignmentStatus } from '../../entities/assignment';
+import type {
+  MoveClashCandidate,
+  MoveScopeAssignment,
+} from '../../services/planning/event-move.types';
 import type { TransactionContext } from './transaction-context';
 
 export interface CreateAssignmentInput {
@@ -160,6 +164,26 @@ export interface CountActiveAssignmentsInput {
   tx?: TransactionContext;
 }
 
+/** A Ministry that received a participation scaffold. */
+export interface ListMoveScopeAssignmentsInput {
+  churchId: ChurchId;
+  eventId: EventId;
+  /** Only this EventTimeBlock's Assignments; absent for the whole Event. */
+  eventTimeBlockId?: EventTimeBlockId;
+  tx?: TransactionContext;
+}
+
+export interface ListMoveClashCandidatesInput {
+  churchId: ChurchId;
+  volunteerIds: VolunteerId[];
+  /** The whole moved scope: its Assignments are never their own candidates. */
+  excludedEventTimeBlockIds: EventTimeBlockId[];
+  /** Only Shifts strictly overlapping `[startTime, endTime)` are returned. */
+  startTime: Date;
+  endTime: Date;
+  tx?: TransactionContext;
+}
+
 export interface AssignmentRepository {
   create(input: CreateAssignmentRepositoryInput): Promise<Assignment>;
   getById(input: GetAssignmentInput): Promise<Assignment>;
@@ -207,4 +231,12 @@ export interface AssignmentRepository {
   deleteById(input: GetAssignmentInput): Promise<void>;
   /** Count active assignments for a given event time block/role pair. */
   countActiveAssignments(input: CountActiveAssignmentsInput): Promise<number>;
+  /** The active Assignments (draft, pending) on the move scope. */
+  listMoveScopeAssignments(
+    input: ListMoveScopeAssignmentsInput,
+  ): Promise<MoveScopeAssignment[]>;
+  /** Active Church Assignments of `volunteerIds` outside the scope, overlapping the window. */
+  listMoveClashCandidates(
+    input: ListMoveClashCandidatesInput,
+  ): Promise<MoveClashCandidate[]>;
 }

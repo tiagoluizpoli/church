@@ -15,6 +15,9 @@ import type {
 } from '../domain/branded-ids';
 import type { IAssignmentLifecycle } from '../domain/contracts/application/assignment-lifecycle';
 import type {
+  EventChangeLockInput,
+  EventEditAnswer,
+  EventMoveAnswer,
   EventTimeBlockAddedInput,
   ICalendarChange,
 } from '../domain/contracts/application/calendar-change';
@@ -38,7 +41,6 @@ import type {
   DeletePlanningEventManagerInput,
   DeletePlanningEventTimeBlockManagerInput,
   EnqueueEventCancelledInput,
-  EnqueueEventMovedInput,
   EnsureCycleWritableInput,
   EnsureWritableEventInput,
   GeneratedPlanningCounts,
@@ -95,20 +97,13 @@ import type {
   CancellationImpact,
   CancellationScopeAssignment,
 } from '../domain/services/planning/event-cancellation.types';
-import {
-  findEditClashes,
-  proposeEdit,
-  proposeShiftBounds,
-} from '../domain/services/planning/event-edit';
+import { proposeEdit } from '../domain/services/planning/event-edit';
 import { assertEventGraph } from '../domain/services/planning/event-graph';
 import type {
   EventGraph,
   EventGraphTimeBlock,
 } from '../domain/services/planning/event-graph.types';
-import {
-  findMoveClashes,
-  proposeMove,
-} from '../domain/services/planning/event-move';
+import { proposeMove } from '../domain/services/planning/event-move';
 import type { BoundsPair } from '../domain/services/planning/event-move.types';
 import { listLosingEventTimeBlocks } from '../domain/services/planning/template-precedence-application';
 import type { PrecedencePair } from '../domain/services/planning/template-precedence-application.types';
@@ -979,23 +974,17 @@ export class DbPlanningEventManager implements IPlanningEventManager {
       // against the bounds being rewritten, and the recalculated clashes
       // below see every committed Assignment.
       await this.cycleRepository.acquireChurchLock({ churchId, tx });
-      // The removal lock: a racing leader removal or preparation save of
-      // this Event commits before the recalculation reads.
-      await this.eventRepository.lockParticipations({ churchId, eventId, tx });
-      const computed = await this.computeMove({ input, church, tx });
-      const { proposal, clashes } = computed;
+      await this.lockEventChange({ churchId, eventId, tx });
+      const { proposal, clashes, answers } = await this.computeMove({
+        input,
+        church,
+        tx,
+      });
       // Confirming the current start would tell leaders of a move that never happened.
       if (proposal.deltaMs === 0) throw new MoveUnchangedError();
 
-      // Kept Assignments stay on their Shifts, so their identity,
-      // UnavailableShifts and open SwapRequests move with them.
-      for (const { assignmentId } of clashes) {
-        await this.assignmentLifecycle.remove({
-          churchId,
-          assignmentId,
-          actorId: actingUserId,
-          tx,
-        });
+      for (const answer of answers) {
+        await answer.withdraw({ actingUserId });
       }
       const { start, end } = proposal.proposedEvent;
       const startDate = toDate({ instant: start });
@@ -1016,17 +1005,6 @@ export class DbPlanningEventManager implements IPlanningEventManager {
         deltaMs: proposal.deltaMs,
         tx,
       });
-      await this.eventRepository.moveEventShifts({
-        churchId,
-        eventTimeBlockIds: movedBlockIds,
-        deltaMs: proposal.deltaMs,
-        tx,
-      });
-      const eventTimeBlocks = await this.eventTimeBlockRepository.listByEvent({
-        churchId,
-        eventId,
-        tx,
-      });
       const [movedBlock] = proposal.eventTimeBlocks.filter(
         ({ moved }) => moved,
       );
@@ -1037,103 +1015,35 @@ export class DbPlanningEventManager implements IPlanningEventManager {
               proposed: proposal.proposedEvent,
             }
           : movedBlock;
-      await this.enqueueEventMoved({
-        actingUserId,
-        church,
-        cycle: computed.cycle,
-        event: computed.event,
-        scopeAssignments: computed.scopeAssignments,
-        eventTimeBlockIds: movedBlockIds,
-        previous,
-        proposed,
+      for (const answer of answers) {
+        await answer.applyMove({
+          actingUserId,
+          eventTimeBlockIds: movedBlockIds,
+          previous,
+          proposed,
+        });
+      }
+      const eventTimeBlocks = await this.eventTimeBlockRepository.listByEvent({
+        churchId,
+        eventId,
         tx,
       });
       return { graph: { event, eventTimeBlocks }, withdrawn: clashes };
     });
   }
 
-  /**
-   * N10 move: one outbox row per leader of the affected Ministries (or
-   * fallback admin), in the move transaction. The old bounds and the
-   * pre-withdrawal Volunteers are facts only this transaction still knows.
-   */
-  private async enqueueEventMoved({
-    actingUserId,
-    church,
-    cycle,
-    event,
-    scopeAssignments,
-    eventTimeBlockIds,
-    previous,
-    proposed,
-    tx,
-  }: EnqueueEventMovedInput): Promise<void> {
-    const churchId = church.id;
-    const ministries =
-      await this.eventRepository.listScopeParticipatingMinistries({
-        churchId,
-        cycleId: cycle.id,
-        eventId: event.id,
-        eventTimeBlockIds,
-        tx,
-      });
-    if (ministries.length === 0) return;
-    const adminName =
-      (await this.churchRepository.findUserName({
-        userId: actingUserId,
-        tx,
-      })) ?? '';
-    const recipients = await this.recipients.eventChangedRecipients({
-      tx,
-      churchId,
-      ministryIds: ministries.map(({ id }) => id),
-      actingUserId,
-    });
-    const volunteersOf = (ministryIds: string[]) =>
-      new Set(
-        scopeAssignments
-          .filter(({ ministryId }) => ministryIds.includes(ministryId))
-          .map(({ volunteerId }) => volunteerId),
-      ).size;
-    for (const { ministryIds, ...recipient } of recipients) {
-      const told = ministries.filter(({ id }) => ministryIds.includes(id));
-      await this.notifications.enqueue({
-        tx,
-        kind: 'event_changed',
-        to: [recipient],
-        data: {
-          cycleId: cycle.id,
-          cycleName: cycle.name,
-          eventId: event.id,
-          eventTitle: event.title,
-          adminName,
-          churchName: church.name,
-          churchTimezone: church.timezone,
-          ministries: told.map(({ id, name }) => ({ id, name })),
-          change: {
-            kind: 'move',
-            previousStart: previous.start,
-            previousEnd: previous.end,
-            start: proposed.start,
-            end: proposed.end,
-            volunteerCount: volunteersOf(ministryIds),
-            impacts: told.map(({ id, name, answersGiven }) => ({
-              ministryId: id,
-              ministryName: name,
-              volunteerCount: volunteersOf([id]),
-              answersGiven,
-            })),
-          },
-        },
-      });
+  /** Each answer's locks on the Event, right after the Church lock. */
+  private async lockEventChange(input: EventChangeLockInput): Promise<void> {
+    for (const calendarChange of this.calendarChanges) {
+      await calendarChange.lockEventChange(input);
     }
   }
 
   /**
    * The shared move computation for one scope: lifecycle and window refusals,
-   * the proposed bounds and the active-Assignment clashes against the rest of
-   * the Church. Reads only; the confirm path calls it again in its own
-   * transaction, after taking the Church lock, to get the fresh result.
+   * the proposed bounds and every answer with its clashes. Reads only; the
+   * confirm path calls it again in its own transaction, after taking the
+   * locks, to get the fresh result.
    */
   private async computeMove({
     input,
@@ -1183,45 +1093,23 @@ export class DbPlanningEventManager implements IPlanningEventManager {
       timeZone,
     });
 
-    const eventTimeBlockId =
-      scope.kind === 'eventTimeBlock' ? scope.eventTimeBlockId : undefined;
-    const scopeAssignments =
-      await this.eventRepository.listMoveScopeAssignments({
-        churchId,
-        eventId,
-        eventTimeBlockId,
-        tx,
-      });
-    const movedBlocks = proposal.eventTimeBlocks.filter(({ moved }) => moved);
-    const scopeVolunteerIds = scopeAssignments.map(
-      ({ volunteerId }) => volunteerId,
-    );
-    const { start: boundsStart, end: boundsEnd } = proposal.proposedEvent;
-    // Every moved Shift lies inside the proposed Event bounds.
-    const startTime = toDate({ instant: boundsStart });
-    const endTime = toDate({ instant: boundsEnd });
-    const excludedEventTimeBlockIds = movedBlocks.map(
-      ({ eventTimeBlockId: movedId }) => movedId,
-    );
-    const candidates = await this.eventRepository.listMoveClashCandidates({
-      churchId,
-      volunteerIds: [...new Set(scopeVolunteerIds)],
-      excludedEventTimeBlockIds,
-      startTime,
-      endTime,
-      tx,
-    });
-
+    const answers: EventMoveAnswer[] = [];
+    for (const calendarChange of this.calendarChanges) {
+      answers.push(
+        await calendarChange.answerEventMove({
+          churchId,
+          church,
+          cycle,
+          event,
+          proposal,
+          tx,
+        }),
+      );
+    }
     return {
-      cycle,
-      event,
-      scopeAssignments,
       proposal,
-      clashes: findMoveClashes({
-        deltaMs: proposal.deltaMs,
-        scopeAssignments,
-        candidates,
-      }),
+      clashes: answers.flatMap(({ clashes }) => clashes),
+      answers,
     };
   }
 
@@ -1246,19 +1134,12 @@ export class DbPlanningEventManager implements IPlanningEventManager {
     return this.unitOfWork.run(async (tx) => {
       // Move's lock order, so the recalculation sees every committed Assignment.
       await this.cycleRepository.acquireChurchLock({ churchId, tx });
-      await this.eventRepository.lockParticipations({ churchId, eventId, tx });
-      const computed = await this.computeEdit({ input, church, tx });
-      const { proposal, clashes, eventTimeBlocks } = computed;
+      await this.lockEventChange({ churchId, eventId, tx });
+      const { proposal, clashes, eventTimeBlocks, answers } =
+        await this.computeEdit({ input, church, tx });
 
-      // Kept Assignments stay on their Shifts, so their identity,
-      // UnavailableShifts and open SwapRequests stay with them.
-      for (const { assignmentId } of clashes) {
-        await this.assignmentLifecycle.remove({
-          churchId,
-          assignmentId,
-          actorId: actingUserId,
-          tx,
-        });
+      for (const answer of answers) {
+        await answer.withdraw({ actingUserId });
       }
       const { previousEvent, proposedEvent } = proposal;
       const event = await this.eventRepository.updateEvent({
@@ -1286,14 +1167,6 @@ export class DbPlanningEventManager implements IPlanningEventManager {
             : [{ eventTimeBlockId: stored.id, label, previous, proposed }];
         },
       );
-      const shifts = await this.eventRepository.listEventShifts({
-        churchId,
-        eventTimeBlockIds: kept.map(({ eventTimeBlockId }) => eventTimeBlockId),
-        tx,
-      });
-      const keptById = new Map(
-        kept.map((block) => [block.eventTimeBlockId, block]),
-      );
       await this.eventRepository.retimeEventTimeBlocks({
         churchId,
         eventTimeBlocks: kept.map(({ eventTimeBlockId, label, proposed }) => ({
@@ -1301,25 +1174,6 @@ export class DbPlanningEventManager implements IPlanningEventManager {
           label,
           ...proposed,
         })),
-        tx,
-      });
-      await this.eventRepository.retimeShifts({
-        churchId,
-        shifts: shifts.flatMap(({ shiftId, eventTimeBlockId, start, end }) => {
-          const block = keptById.get(eventTimeBlockId);
-          if (!block) return [];
-          return [
-            {
-              shiftId,
-              ...proposeShiftBounds({
-                previousBlock: block.previous,
-                proposedBlock: block.proposed,
-                shift: { start, end },
-                now: computed.now,
-              }),
-            },
-          ];
-        }),
         tx,
       });
 
@@ -1352,11 +1206,6 @@ export class DbPlanningEventManager implements IPlanningEventManager {
         ({ change, eventTimeBlockId }) =>
           change === 'dropped' && eventTimeBlockId ? [eventTimeBlockId] : [],
       );
-      await this.eventRepository.deleteScopeUnavailableShifts({
-        churchId,
-        eventTimeBlockIds: droppedIds,
-        tx,
-      });
       for (const eventTimeBlockId of droppedIds) {
         await this.eventRepository.cancelEventTimeBlock({
           churchId,
@@ -1371,22 +1220,27 @@ export class DbPlanningEventManager implements IPlanningEventManager {
       const activeIds = eventTimeBlocks.flatMap(({ id, status }) =>
         status === 'active' ? [id] : [],
       );
-      await this.enqueueEventMoved({
-        actingUserId,
-        church,
-        cycle: computed.cycle,
-        event: computed.event,
-        scopeAssignments: computed.scopeAssignments,
-        eventTimeBlockIds: sameBounds({
-          left: previousEvent,
-          right: proposedEvent,
-        })
-          ? changedBlockIds
-          : [...activeIds, ...changedBlockIds],
-        previous: previousEvent,
-        proposed: proposedEvent,
-        tx,
-      });
+      for (const answer of answers) {
+        await answer.applyEdit({
+          actingUserId,
+          retimedEventTimeBlocks: kept.map(
+            ({ eventTimeBlockId, previous, proposed }) => ({
+              eventTimeBlockId,
+              previous,
+              proposed,
+            }),
+          ),
+          droppedEventTimeBlockIds: droppedIds,
+          notifiedEventTimeBlockIds: sameBounds({
+            left: previousEvent,
+            right: proposedEvent,
+          })
+            ? changedBlockIds
+            : [...activeIds, ...changedBlockIds],
+          previous: previousEvent,
+          proposed: proposedEvent,
+        });
+      }
       const graph = await this.eventTimeBlockRepository.listByEvent({
         churchId,
         eventId,
@@ -1398,8 +1252,9 @@ export class DbPlanningEventManager implements IPlanningEventManager {
 
   /**
    * The shared edit computation: lifecycle and window refusals, the
-   * final-graph rules, the staffed-drop refusal, the proposed bounds and the
-   * active-Assignment clashes once each Shift follows its block. Reads only.
+   * final-graph rules, the proposed bounds and every answer, which refuses a
+   * staffed drop and lists its clashes once each Shift follows its block.
+   * Reads only.
    */
   private async computeEdit({
     input,
@@ -1426,12 +1281,6 @@ export class DbPlanningEventManager implements IPlanningEventManager {
       eventId,
       tx,
     });
-    const scopeAssignments =
-      await this.eventRepository.listMoveScopeAssignments({
-        churchId,
-        eventId,
-        tx,
-      });
     const editNow = now();
     const proposal = proposeEdit({
       event,
@@ -1448,38 +1297,31 @@ export class DbPlanningEventManager implements IPlanningEventManager {
           }),
         ),
       },
-      staffedBlockIds: scopeAssignments.map(
-        ({ eventTimeBlockId }) => eventTimeBlockId,
-      ),
       now: editNow,
       cycle,
       timeZone: church.timezone,
     });
 
-    // Every retimed Shift lies inside the proposed Event bounds.
-    const candidates = await this.eventRepository.listMoveClashCandidates({
-      churchId,
-      volunteerIds: [
-        ...new Set(scopeAssignments.map(({ volunteerId }) => volunteerId)),
-      ],
-      excludedEventTimeBlockIds: eventTimeBlocks.map(({ id }) => id),
-      startTime: toDate({ instant: proposal.proposedEvent.start }),
-      endTime: toDate({ instant: proposal.proposedEvent.end }),
-      tx,
-    });
+    const answers: EventEditAnswer[] = [];
+    for (const calendarChange of this.calendarChanges) {
+      answers.push(
+        await calendarChange.answerEventEdit({
+          churchId,
+          church,
+          cycle,
+          event,
+          eventTimeBlocks,
+          proposal,
+          now: editNow,
+          tx,
+        }),
+      );
+    }
     return {
-      cycle,
-      event,
       eventTimeBlocks,
-      scopeAssignments,
       proposal,
-      now: editNow,
-      clashes: findEditClashes({
-        proposal,
-        scopeAssignments,
-        candidates,
-        now: editNow,
-      }),
+      clashes: answers.flatMap(({ clashes }) => clashes),
+      answers,
     };
   }
 

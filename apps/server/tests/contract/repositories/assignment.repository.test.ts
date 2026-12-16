@@ -24,6 +24,8 @@ import type {
   ListAssignmentsByShiftInput,
   ListAssignmentsByVolunteerInRangeInput,
   ListAssignmentsByVolunteersInput,
+  ListMoveClashCandidatesInput,
+  ListMoveScopeAssignmentsInput,
   MoveAssignmentRepositoryInput,
   PublishedAssignment,
   UpdateAssignmentStatusRepositoryInput,
@@ -32,6 +34,10 @@ import {
   Assignment,
   isActiveAssignmentStatus,
 } from '@/domain/entities/assignment';
+import type {
+  MoveClashCandidate,
+  MoveScopeAssignment,
+} from '@/domain/services/planning/event-move.types';
 import { runAssignmentRepositoryContractTests } from '@/tests/domain/contracts/contract-tests/assignment.contract-spec';
 
 class MockAssignmentRepository implements AssignmentRepository {
@@ -292,6 +298,18 @@ class MockAssignmentRepository implements AssignmentRepository {
     _input: CountActiveAssignmentsInput,
   ): Promise<number> {
     return 0;
+  }
+
+  async listMoveScopeAssignments(
+    _input: ListMoveScopeAssignmentsInput,
+  ): Promise<MoveScopeAssignment[]> {
+    return [];
+  }
+
+  async listMoveClashCandidates(
+    _input: ListMoveClashCandidatesInput,
+  ): Promise<MoveClashCandidate[]> {
+    return [];
   }
 }
 

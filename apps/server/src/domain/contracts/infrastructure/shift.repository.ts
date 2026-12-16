@@ -10,6 +10,7 @@ import type {
 import type { EventTimeBlock } from '../../entities/event-time-block';
 import type { Shift } from '../../entities/shift';
 import type { ShiftRequirement } from '../../entities/shift-requirement';
+import type { InstantBounds } from '../../services/planning/event-move.types';
 import type { TransactionContext } from './transaction-context';
 
 export interface CreateShiftsInput {
@@ -150,6 +151,36 @@ export interface ListShiftsByIdsInput {
   tx?: TransactionContext;
 }
 
+export interface MoveEventShiftsInput {
+  churchId: ChurchId;
+  eventTimeBlockIds: EventTimeBlockId[];
+  /** Added to each of the blocks' Shifts' start and end. */
+  deltaMs: number;
+  tx: TransactionContext;
+}
+
+export interface ListEventShiftsInput {
+  churchId: ChurchId;
+  eventTimeBlockIds: EventTimeBlockId[];
+  tx: TransactionContext;
+}
+
+export interface EventShiftBounds extends InstantBounds {
+  shiftId: ShiftId;
+  eventTimeBlockId: EventTimeBlockId;
+}
+
+export interface RetimedShift extends InstantBounds {
+  shiftId: ShiftId;
+}
+
+export interface RetimeShiftsInput {
+  churchId: ChurchId;
+  /** The new bounds of the Shifts, computed by the caller. */
+  shifts: RetimedShift[];
+  tx: TransactionContext;
+}
+
 export interface ShiftRepository {
   /** The Church's Shifts among the ids, in one read, earliest start first. */
   listByIds(input: ListShiftsByIdsInput): Promise<Shift[]>;
@@ -161,6 +192,12 @@ export interface ShiftRepository {
   createForEventTimeBlock(
     input: CreateEventTimeBlockShiftsInput,
   ): Promise<void>;
+  /** Shifts every Shift of the blocks by one delta. */
+  moveEventShifts(input: MoveEventShiftsInput): Promise<void>;
+  /** The Shifts of the blocks, every one of them. */
+  listEventShifts(input: ListEventShiftsInput): Promise<EventShiftBounds[]>;
+  /** Sets each Shift's bounds. */
+  retimeShifts(input: RetimeShiftsInput): Promise<void>;
   getById(input: GetShiftInput): Promise<Shift>;
   listByParticipation(input: ListShiftsByParticipationInput): Promise<Shift[]>;
   /** Every listed participation's Shifts in one read, in `listByParticipation`'s order. */

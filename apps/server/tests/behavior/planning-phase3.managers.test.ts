@@ -37,6 +37,7 @@ import { ProfileSeeder } from '@/domain/services/church-identity/profile-seeder'
 import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
 import {
   createActuallyServesRepositoryFake,
+  createAssignmentRepositoryFake,
   createChurchRepositoryFake,
   createCycleRepositoryFake,
   createEventTemplateRepositoryFake,
@@ -119,6 +120,9 @@ function createPlanningDependencies() {
           ministryLeadersOrAdmins: vi.fn(),
           eventChangedRecipients: vi.fn().mockResolvedValue([]),
         },
+        assignmentRepository: createAssignmentRepositoryFake(),
+        eventRepository,
+        assignmentLifecycle: {} as never,
       }),
     ],
   };

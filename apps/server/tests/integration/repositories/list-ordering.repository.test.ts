@@ -507,7 +507,7 @@ describe('repository list ordering', () => {
           status: 'pending',
         });
       }
-      const repo = new DrizzlePlanningEventRepository({ db });
+      const repo = new DrizzleAssignmentRepository({ db });
       const rows = await repo.listMoveClashCandidates({
         churchId: base.churchId,
         volunteerIds: [VolunteerId.from(base.seed.adminVolunteerId)],

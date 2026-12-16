@@ -64,12 +64,18 @@ const ALLOWED: Record<string, string> = {
     "import { appConfig } from '@church/other';\nexport const x = appConfig;\n",
 };
 
-const LAYERS = ['api', 'application', 'infrastructure', 'domain', 'main'];
+const LAYERS = [
+  'modules/core/api',
+  'modules/core/application',
+  'modules/core/infrastructure',
+  'shared/domain',
+  'main',
+];
 const VALUE_ROOTS = [
   'apps/server/src/main/di',
   'apps/server/src/scripts',
   'apps/server/seeds',
-  'apps/server/tests/api',
+  'apps/server/tests/modules/core/api',
   'apps/web/src/features/x',
   'libs/building-blocks/src',
 ];

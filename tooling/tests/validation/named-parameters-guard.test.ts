@@ -188,7 +188,7 @@ export const blank = (request: Request, reply: Reply) => [request, reply];
     const files = [
       'apps/web/src/routeTree.gen.ts',
       'packages/i18n/src/paraglide/messages.js',
-      'apps/server/src/api/contracts/fastify-request.d.ts',
+      'apps/server/src/modules/core/api/contracts/fastify-request.d.ts',
       'apps/server/tests/helpers/pair.ts',
       'apps/web/src/features/x/tests/pair.ts',
     ].map((path) => ({ path, source }));

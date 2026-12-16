@@ -28,7 +28,7 @@ function channelLuminance(channel: number): number {
 
 /**
  * White or near-black text on the accent, whichever contrasts more. Mirrors the
- * server's `accentTextColor` (apps/server/src/domain/church-settings.ts) for the live preview.
+ * server's `accentTextColor` (apps/server/src/modules/core/domain/church-settings.ts) for the live preview.
  */
 export function accentTextColor({
   accentColor,

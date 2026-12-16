@@ -9,7 +9,7 @@ const SOURCE_ROOT = join(import.meta.dirname, '../../../src');
 const TOUCH_SIZES = new Set(['touch', 'icon-touch']);
 /** Volunteer-facing screens, built for a phone first, may fix the 44px size. */
 const VOLUNTEER_FACING = [
-  /^features\/volunteers\//,
+  /^features\/scheduling\/volunteers\//,
   /^shared\/components\/church-opening-screen\.tsx$/,
 ];
 /** A fixed touch size is fine when the desktop sizes it down for a mouse. */

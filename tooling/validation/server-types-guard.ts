@@ -8,15 +8,16 @@ const FAIL_FLAG = '--fail';
 // Server implementation folders (#1179). Domain contracts, entities, errors
 // and the rest of domain/ stay outside, so they are never checked.
 const CHECKED_PATH_PATTERN =
-  /^apps\/server\/src\/(?:application|infrastructure|api|domain\/services|main)\//;
+  /^apps\/server\/src\/(?:main|(?:modules\/[^/]+|shared)\/(?:application|infrastructure|api|domain\/services))\//;
 const EXEMPT_PATH_PATTERN =
-  /\.types\.ts$|\.d\.ts$|^apps\/server\/src\/api\/dtos\//;
+  /\.types\.ts$|\.d\.ts$|^apps\/server\/src\/(?:modules\/[^/]+|shared)\/api\/dtos\//;
 
 // Domain rules are grouped by domain concept (docs/agents/backend.md); a new
 // concept is added here on purpose, never by a stray folder.
-const DOMAIN_SERVICES_PATTERN = /^apps\/server\/src\/domain\/services\//;
+const DOMAIN_SERVICES_PATTERN =
+  /^apps\/server\/src\/(?:modules\/[^/]+|shared)\/domain\/services\//;
 const DOMAIN_CONCEPT_PATTERN =
-  /^apps\/server\/src\/domain\/services\/(?:church-identity|invitations|notifications|planning|scheduling)\//;
+  /^apps\/server\/src\/modules\/[^/]+\/domain\/services\/(?:church-identity|invitations|notifications|planning|scheduling)\//;
 
 const isChecked = ({ path }: SourceFile) =>
   CHECKED_PATH_PATTERN.test(path) && !EXEMPT_PATH_PATTERN.test(path);

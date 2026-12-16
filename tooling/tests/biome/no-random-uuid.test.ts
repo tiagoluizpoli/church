@@ -51,7 +51,7 @@ const ALLOWED: Record<string, string> = {
 const WEB_ROOTS = ['apps/web/src/features/x', 'apps/web/src/shared/utils'];
 const OUTSIDE_ROOTS = [
   'apps/web/tests/features/x',
-  'apps/server/src/domain',
+  'apps/server/src/modules/core/domain',
   'packages/db/src',
 ];
 

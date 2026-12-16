@@ -172,7 +172,7 @@ beforeEach(() => {
   commitFile({
     content: 'export const x = 1;\n',
     message: 'feat: a\n\nSeed-Impact: none - test',
-    path: 'apps/server/src/infrastructure/repositories/drizzle-a.ts',
+    path: 'apps/server/src/modules/core/infrastructure/repositories/drizzle-a.ts',
   });
 });
 

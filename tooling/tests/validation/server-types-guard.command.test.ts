@@ -5,20 +5,22 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 
 const REPO_ROOT = resolve(import.meta.dir, '../../..');
 const SCRIPT_PATH = join(REPO_ROOT, 'tooling/validation/server-types-guard.ts');
-const CHURCH = 'apps/server/src/application/church/create-church.ts';
-const SETTINGS = 'apps/server/src/application/settings/update-settings.ts';
+const CHURCH =
+  'apps/server/src/modules/core/application/church/create-church.ts';
+const SETTINGS =
+  'apps/server/src/modules/core/application/settings/update-settings.ts';
 const REPOSITORY =
-  'apps/server/src/infrastructure/repositories/drizzle-church.repository.ts';
+  'apps/server/src/modules/core/infrastructure/repositories/drizzle-church.repository.ts';
 const CONTRACT =
-  'apps/server/src/domain/contracts/application/create-church.ts';
+  'apps/server/src/modules/core/domain/contracts/application/create-church.ts';
 
 const REPORT = [
-  'apps/server/src/application/church: 2',
+  'apps/server/src/modules/core/application/church: 2',
   `  ${CHURCH}:1: interface CreateInput`,
   `  ${CHURCH}:2: type CreateResult`,
-  'apps/server/src/application/settings: 1',
+  'apps/server/src/modules/core/application/settings: 1',
   `  ${SETTINGS}:1: interface CreateInput`,
-  'apps/server/src/infrastructure/repositories: 1',
+  'apps/server/src/modules/core/infrastructure/repositories: 1',
   `  ${REPOSITORY}:1: interface CreateInput`,
   '4 type declarations in server implementation files (#1179: move them to contracts)',
 ];
@@ -99,7 +101,7 @@ describe('server types guard command', () => {
 
 // The script `bun run lint` and the affected gate run, on the real tree.
 describe('server types lint step', () => {
-  const planted = 'apps/server/src/application/zz-planted-type.ts';
+  const planted = 'apps/server/src/modules/core/application/zz-planted-type.ts';
 
   const runScript = () => {
     const result = Bun.spawnSync(['bun', 'run', 'validate:server-types'], {

@@ -70,8 +70,8 @@ const config = JSON.parse(
 
 const RAW_DATE = 'export const value = new Date();\n';
 const FIXTURES: Record<string, string> = {
-  'apps/server/src/domain/entity.ts': RAW_DATE,
-  'apps/server/src/application/iso.ts':
+  'apps/server/src/modules/core/domain/entity.ts': RAW_DATE,
+  'apps/server/src/modules/core/application/iso.ts':
     'export const iso = (d: Date) => d.toISOString();\n',
   'apps/web/src/features/x/label.ts':
     'export const label = (d: Date) => d.toLocaleDateString();\n',
@@ -90,7 +90,7 @@ const FIXTURES: Record<string, string> = {
     "import { format } from 'date-fns';\nexport const f = [format, new Date()];\n",
   'packages/db/src/schema/core.ts': RAW_DATE,
   'libs/building-blocks/src/entity.ts': RAW_DATE,
-  'apps/server/tests/domain/entity.test.ts': RAW_DATE,
+  'apps/server/tests/modules/core/domain/entity.test.ts': RAW_DATE,
 };
 
 let workDir = '';
@@ -145,8 +145,8 @@ describe('date-time seam lint rule', () => {
   it('flags raw date APIs and date-fns imports outside the seam, and nothing else', () => {
     expect(flagged).toEqual(
       [
-        'apps/server/src/application/iso.ts plugin',
-        'apps/server/src/domain/entity.ts plugin',
+        'apps/server/src/modules/core/application/iso.ts plugin',
+        'apps/server/src/modules/core/domain/entity.ts plugin',
         'apps/web/src/components/ui/button.tsx plugin',
         'apps/web/src/features/x/hours.ts plugin',
         'apps/web/src/features/x/imports-fns.ts lint/style/noRestrictedImports',

@@ -27,7 +27,9 @@ const SCHEDULE_LIST = [INDEX, GUARD, PREPARE];
 
 const unique = (...names: string[]) => specs(...new Set(names));
 
-const SERVER = 'apps/server/src/';
+const SERVER = 'apps/server/src/modules/scheduling/';
+const CORE_REPOSITORIES =
+  'apps/server/src/modules/core/infrastructure/repositories/';
 const WEB_UTILS = 'apps/web/src/features/scheduling/utils/';
 const APPLICATION = `${SERVER}application/`;
 const CONTRACTS = `${SERVER}domain/contracts/application/`;
@@ -71,7 +73,7 @@ const CASES: [paths: string[], expected: string[]][] = [
     unique(...ASSIGNMENT, ...BUILDER),
   ],
   [
-    [`${SERVER}domain/event-time-block-cancellation.ts`],
+    ['apps/server/src/modules/core/domain/event-time-block-cancellation.ts'],
     unique(...ASSIGNMENT, ...BUILDER, J10),
   ],
   [[`${SERVER}domain/errors/shift-started.ts`], unique(...ASSIGNMENT)],
@@ -123,7 +125,10 @@ const CASES: [paths: string[], expected: string[]][] = [
     ]),
     specs(J6),
   ],
-  [[`${REPOSITORIES}live-event-time-block.ts`], unique(...PREPARE_SET, J6)],
+  [
+    [`${CORE_REPOSITORIES}live-event-time-block.ts`],
+    unique(...PREPARE_SET, J6),
+  ],
   [
     [`${REPOSITORIES}drizzle-availability-check.repository.types.ts`],
     specs(J6),
@@ -132,9 +137,12 @@ const CASES: [paths: string[], expected: string[]][] = [
     [`${REPOSITORIES}drizzle-ministry-participation.repository.types.ts`],
     [...CRITICAL_AND_LISTS].sort(),
   ],
-  [[`${REPOSITORIES}drizzle-planning-event.repository.types.ts`], specs(J10)],
   [
-    [`${REPOSITORIES}drizzle-public-event.repository.types.ts`],
+    [`${CORE_REPOSITORIES}drizzle-planning-event.repository.types.ts`],
+    specs(J10),
+  ],
+  [
+    [`${CORE_REPOSITORIES}drizzle-public-event.repository.types.ts`],
     [PUBLIC_PROFILE],
   ],
   [

@@ -39,9 +39,9 @@ const EMAIL_FIELDS = new Set([
   'text',
 ]);
 const EMAIL_LIST_FIELDS = new Set(['facts', 'list']);
-// A notification's words: an object literal with both `title` and `body`
-// (core-notification-kinds.ts and scheduling-notification-kinds.ts in the web
-// app); these of its fields hold copy.
+// A rendered notification: an object literal with both `title` and `body`;
+// these of its fields hold copy. The web's notice words use `summary`, so this
+// matches none of them today (#1655).
 const NOTIFICATION_FIELDS = new Set([
   'title',
   'body',

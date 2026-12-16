@@ -269,8 +269,9 @@ export interface IPlanningEventManager {
   ): Promise<PlanningMovePreview>;
   /**
    * Recalculates the move under the Church lock (shared with Assignment
-   * creation), moves the scope and withdraws the clashing Assignments, all in
-   * one transaction.
+   * creation) and each answer's lock, has every answer withdraw its clashes,
+   * moves the scope, then has every answer follow the move, all in one
+   * transaction.
    */
   confirmMove(
     input: ConfirmPlanningMoveManagerInput,
@@ -283,9 +284,10 @@ export interface IPlanningEventManager {
     input: PreviewPlanningEditManagerInput,
   ): Promise<PlanningEditPreview>;
   /**
-   * Recalculates under the Church lock (never trusting a preview), withdraws
-   * only the actual clashes, retimes the Event, its kept blocks and their
-   * Shifts, adds the new blocks and cancels the dropped unstaffed ones.
+   * Recalculates under the Church lock and each answer's lock (never trusting
+   * a preview), has every answer withdraw only its actual clashes, retimes the
+   * Event and its kept blocks, adds the new blocks and cancels the dropped
+   * unstaffed ones, then has every answer follow the edit.
    */
   confirmEdit(
     input: ConfirmPlanningEditManagerInput,

@@ -157,7 +157,6 @@ export interface CountAssignmentsByVolunteerInRangeInput {
   tx?: TransactionContext;
 }
 
-/** A Ministry that received a participation scaffold. */
 export interface ListMoveScopeAssignmentsInput {
   churchId: ChurchId;
   eventId: EventId;

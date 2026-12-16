@@ -428,7 +428,7 @@ export class DbPlanningEventManager implements IPlanningEventManager {
         tx,
       });
 
-      // A plain insert: no Shift is seeded for a Draft block.
+      // A plain insert: Core writes only the blocks; each answer below adds its own data.
       const blockIds: EventTimeBlockId[] = [];
       // Sequential: concurrent queries on one transaction connection warn in pg.
       for (const block of input.eventTimeBlocks) {

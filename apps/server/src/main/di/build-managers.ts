@@ -352,11 +352,11 @@ export function buildManagers({
     ministryRepository,
     ministrySchedulingSettingsRepository,
   });
-  // Every Module that answers a calendar change; Scheduling only, today.
   const recipients = new ChurchRecipients({
     churchRepository,
     volunteerRepository,
   });
+  // Every Module that answers a calendar change; Scheduling only, today.
   const calendarChanges = [
     new SchedulingCalendarChange({
       participationRepository: ministryParticipationRepository,

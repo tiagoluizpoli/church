@@ -60,10 +60,9 @@ export interface BuildMinistryPrepareSummaryInput {
 }
 
 /** Aggregates per-ministry event/time block counts for the ministry-list landing
- * page. Pure function over already-fetched data — the fetch orchestration
- * (listMinistries + listCycles({state:'sent'}) + per-ministry
- * listEvents + per-(ministry, sent cycle) getCycleParticipation) lives in
- * the route, per research.md R10. "Cycle set" = union of every cycle
+ * page. Pure function over already-fetched data: the caller fetches the
+ * Ministries, the sent Cycles, each Ministry's Events and its participation
+ * per sent Cycle (research.md R10). "Cycle set" = union of every cycle
  * currently in `sent` state, not a single "most recent" cycle. */
 export function buildMinistryPrepareSummary({
   ministries,

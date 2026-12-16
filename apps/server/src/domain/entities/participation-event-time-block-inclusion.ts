@@ -4,7 +4,10 @@ import type {
   MinistryParticipationId,
 } from '../branded-ids';
 
-/** Presence of a row means the ministry serves this event time block (R3). */
+/**
+ * A block of its Event that the participation's Ministry serves: a row of
+ * Core's `actually_serves`, not stored by the participation (R3).
+ */
 export interface ParticipationEventTimeBlockInclusion {
   churchId: ChurchId;
   participationId: MinistryParticipationId;

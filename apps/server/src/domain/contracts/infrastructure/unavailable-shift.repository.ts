@@ -54,7 +54,6 @@ export interface ListUnavailableShiftsByVolunteersInput {
   tx?: TransactionContext;
 }
 
-/** Unavailable shifts: existence of a row = volunteer unavailable for that shift. */
 export interface DeleteScopeUnavailableShiftsInput {
   churchId: ChurchId;
   /** The cancelled blocks: every mark on one of their Shifts goes. */
@@ -62,6 +61,7 @@ export interface DeleteScopeUnavailableShiftsInput {
   tx: TransactionContext;
 }
 
+/** Unavailable shifts: existence of a row = volunteer unavailable for that shift. */
 export interface UnavailableShiftRepository {
   listByVolunteerForEvent(
     input: ListUnavailableShiftsByVolunteerForEventInput,

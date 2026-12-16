@@ -23,6 +23,7 @@ import type { ScheduleAssignmentSnapshot } from '../../schedule-last-told';
 import type { ScheduleListPosition } from '../../schedule-list-cursor';
 import type { TransactionContext } from './transaction-context';
 
+/** A Ministry that received a participation scaffold. */
 export interface SeededMinistry {
   id: MinistryId;
   name: string;

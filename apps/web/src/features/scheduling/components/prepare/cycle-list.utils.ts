@@ -67,7 +67,7 @@ function isDateWithinRange({ date, filter }: IsDateWithinRangeInput): boolean {
  * screen — sorts the batch endpoint's rows chronologically by start date
  * (not alphabetically by formatted label, per the earlier T060a fix) and
  * derives the display-ready window string. Replaces the old client-side
- * join across `listEvents`/`listCycles` outright (post-analyze
+ * join of Events and Cycles outright (post-analyze
  * findings I1/I2) — every sent cycle church-wide is included here,
  * including ones this ministry has zero events in (`isPartOf: false`). */
 export interface BuildScheduleSummariesInput {

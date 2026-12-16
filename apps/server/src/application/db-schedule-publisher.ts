@@ -26,6 +26,7 @@ import {
   ScheduleAlreadyPublishedError,
   ScheduleHasNoAssignmentsError,
 } from '../domain/errors/schedule-publish';
+import type { SchedulingNotificationRequestSchemas } from '../domain/scheduling-notification-kinds';
 
 function toPublishCycleOutcome(
   candidate: PublishCandidate,
@@ -43,7 +44,7 @@ export class DbSchedulePublisher implements ISchedulePublisher {
   private readonly cycleRepository: CycleRepository;
   private readonly eventRepository: PlanningEventRepository;
   private readonly ministryRepository: MinistryRepository;
-  private readonly notifications: IChurchNotifications;
+  private readonly notifications: IChurchNotifications<SchedulingNotificationRequestSchemas>;
   private readonly participationRepository: MinistryParticipationRepository;
   private readonly shiftRepository: ShiftRepository;
   private readonly unitOfWork: UnitOfWork;

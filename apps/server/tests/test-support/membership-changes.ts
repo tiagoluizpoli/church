@@ -6,6 +6,7 @@ import type { IMinistryMembershipChange } from '@/domain/contracts/application/m
 import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
 import type { ExecuteVolunteerTransferInput } from '@/domain/contracts/infrastructure/volunteer-transfer.repository';
 import type { WithdrawnMinistryAssignments } from '@/domain/membership-change-facts';
+import type { SchedulingNotificationRequestSchemas } from '@/domain/scheduling-notification-kinds';
 import type { AnyDrizzleDb } from '@/infrastructure/repositories/drizzle-db.types';
 import { DrizzleMembershipSchedulingRepository } from '@/infrastructure/repositories/drizzle-membership-scheduling.repository';
 import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
@@ -13,10 +14,10 @@ import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availabilit
 export interface BuildDrizzleMembershipChangesInput {
   db: AnyDrizzleDb;
   /** Omitted where no answer may enqueue (a join): any enqueue then throws. */
-  notifications?: IChurchNotifications;
+  notifications?: IChurchNotifications<SchedulingNotificationRequestSchemas>;
 }
 
-const noNotices: IChurchNotifications = {
+const noNotices: IChurchNotifications<SchedulingNotificationRequestSchemas> = {
   enqueue: () => {
     throw new Error('No membership change answer enqueues here');
   },

@@ -1,10 +1,10 @@
 import type { Notification } from '../../entities/notification';
+import type { ResolvedDeliveryFacts } from '../../notification-kinds';
 import type {
   AvailabilityDeliveryFacts,
   CycleReadyToPrepareDeliveryFacts,
   NotificationRequestDataOf,
-  ResolvedDeliveryFacts,
-} from '../../notification-kinds';
+} from '../../scheduling-notification-kinds';
 import type { ChurchRecipient } from './church-notifications';
 import type { AvailabilityCheckRepository } from '@/domain/contracts/infrastructure/availability-check.repository';
 import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';

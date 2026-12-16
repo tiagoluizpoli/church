@@ -23,6 +23,7 @@ import type {
   MembershipAuditFacts,
   TransferredEndPreviewAssignment,
 } from '../domain/membership-change-facts';
+import type { SchedulingNotificationRequestSchemas } from '../domain/scheduling-notification-kinds';
 
 /**
  * Scheduling's answer to a Ministry Membership change: its Schedule locks,
@@ -32,7 +33,7 @@ export class SchedulingMinistryMembershipChange
   implements IMinistryMembershipChange
 {
   private readonly availabilityOpener: IAvailabilityOpener;
-  private readonly notifications: IChurchNotifications;
+  private readonly notifications: IChurchNotifications<SchedulingNotificationRequestSchemas>;
   private readonly repository: MembershipSchedulingRepository;
 
   constructor({

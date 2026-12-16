@@ -49,6 +49,7 @@ import type {
   BuildRepositoriesInput,
   Repositories,
 } from './build-repositories.types';
+import { inboxKinds } from './notification-kinds';
 
 export function buildRepositories({
   config,
@@ -159,7 +160,7 @@ export function buildRepositories({
     new DrizzleEventTimeBlockRepository({ db: database });
   const notificationRepository =
     overrides.notificationRepository ??
-    new DrizzleNotificationRepository({ db: database });
+    new DrizzleNotificationRepository({ db: database, inboxKinds });
   const invitationListRepository =
     overrides.invitationListRepository ??
     new DrizzleInvitationListRepository({ db: database });

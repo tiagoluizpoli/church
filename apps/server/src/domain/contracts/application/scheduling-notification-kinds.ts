@@ -1,7 +1,7 @@
 import type {
   AvailabilityDeliveryFacts,
   NotificationRequestDataOf,
-} from '../../notification-kinds';
+} from '../../scheduling-notification-kinds';
 import type { ChurchRecipient } from './church-notifications';
 import type { NotificationKindHandler } from './notification-kind-registry';
 import type { ISchedulingNotificationFacts } from './scheduling-notification-facts';

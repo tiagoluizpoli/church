@@ -7,8 +7,8 @@ import type { FastifyController } from '../contracts/fastify-controller';
 import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
 import { authErrorResponses } from '../dtos/error-response.dto';
 import {
-  dashboardResponseSchema,
-  volunteerMapper,
+  type VolunteerDashboardSchemas,
+  volunteerDashboardSchemas,
 } from '../dtos/volunteer.dto';
 import type { VolunteerControllerDependencies } from './volunteer-controller.types';
 
@@ -22,15 +22,18 @@ export class VolunteerController implements FastifyController {
   private readonly volunteerHomeManager: IVolunteerHomeManager;
   private readonly activeChurchResolver: IActiveChurchResolver;
   private readonly sessionGateway: SessionGateway;
+  private readonly dashboard: VolunteerDashboardSchemas;
 
   constructor({
     volunteerHomeManager,
     activeChurchResolver,
     sessionGateway,
+    memberNotifications,
   }: VolunteerControllerDependencies) {
     this.volunteerHomeManager = volunteerHomeManager;
     this.activeChurchResolver = activeChurchResolver;
     this.sessionGateway = sessionGateway;
+    this.dashboard = volunteerDashboardSchemas({ memberNotifications });
   }
 
   // named-parameters-ignore: Fastify plugin signature (instance, opts); registered through app.register
@@ -38,6 +41,7 @@ export class VolunteerController implements FastifyController {
     app: FastifyTypedInstance,
     _opts: Record<string, unknown>,
   ): void {
+    const { dashboardResponseSchema, volunteerMapper } = this.dashboard;
     registerActiveChurchPreValidation({
       app,
       resolver: this.activeChurchResolver,

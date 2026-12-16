@@ -5,6 +5,7 @@ import type { ChurchId, CycleId, MinistryId, RoleId } from '../../branded-ids';
 import type { AvailabilityCheckState } from '../../entities/availability-check';
 import type { Cycle } from '../../entities/cycle';
 import type { FlaggedBlock } from '../../errors/ask-blocked-flagged-shifts';
+import type { SchedulingNotificationRequestSchemas } from '../../scheduling-notification-kinds';
 import type {
   IAvailabilityOpener,
   LockAskingScheduleInput,
@@ -139,7 +140,7 @@ export interface DbAvailabilityCheckManagerDependencies {
   ministryRepository: MinistryRepository;
   churchRepository: ChurchRepository;
   availabilityOpener: IAvailabilityOpener;
-  notifications: IChurchNotifications;
+  notifications: IChurchNotifications<SchedulingNotificationRequestSchemas>;
   unitOfWork: UnitOfWork;
   config: AppConfig;
 }

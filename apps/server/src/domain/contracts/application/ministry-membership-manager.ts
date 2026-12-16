@@ -9,6 +9,7 @@ import type {
 } from '../../branded-ids';
 import type { MinistryAccessLevel } from '../../entities/ministry-membership';
 import type { PersonDetailRole } from '../../entities/people-list-item';
+import type { CoreNotificationRequestSchemas } from '../../notification-kinds';
 import type { IAuthorityManager } from './authority-manager';
 import type { IChurchNotifications } from './church-notifications';
 import type { IMinistryMembershipChange } from './ministry-membership-change';
@@ -181,7 +182,7 @@ export interface DbMinistryMembershipManagerDependencies {
   roleRepository: RoleRepository;
   /** Every Module's answer to a membership change, asked in this order. */
   membershipChanges: IMinistryMembershipChange[];
-  notifications: IChurchNotifications;
+  notifications: IChurchNotifications<CoreNotificationRequestSchemas>;
   undoWindows: IUndoWindows;
   unitOfWork: UnitOfWork;
 }

@@ -1,12 +1,13 @@
 import { addCalendarMonths, fromDate, today } from '@lunalabs/time';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { NotificationPayload } from '@/domain/notification-kinds';
+import { createCompositionRoot } from '@/main/di/composition-root';
 import {
   NOTIFICATION_KIND_OPTIONS,
-  type NotificationPayload,
   notificationMinistryIds,
-} from '@/domain/notification-kinds';
-import { createCompositionRoot } from '@/main/di/composition-root';
+} from '@/main/di/notification-kinds';
+import type { NotificationKind } from '@/main/di/notification-kinds.types';
 import { registerControllers } from '@/main/fastify/register-controllers';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
@@ -47,7 +48,7 @@ type LeaderInboxRow = {
 
 type InboxRow = {
   id: string;
-  kind: NotificationPayload['kind'];
+  kind: NotificationKind;
   data: Record<string, unknown>;
   ministryIds: string[];
   unread: boolean;

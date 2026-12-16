@@ -1,3 +1,4 @@
+import type { SchedulingNotificationRequestSchemas } from '../../scheduling-notification-kinds';
 import type { IAssignmentLifecycle } from './assignment-lifecycle';
 import type {
   EventAddedInput,
@@ -34,7 +35,7 @@ export interface SchedulingCalendarChangeDependencies {
   participationRepository: MinistryParticipationRepository;
   staffingSeeder: IUsualSetupStaffingSeeder;
   volunteerRepository: VolunteerRepository;
-  notifications: IChurchNotifications;
+  notifications: IChurchNotifications<SchedulingNotificationRequestSchemas>;
   shiftRepository: ShiftRepository;
   churchRepository: ChurchRepository;
   recipients: IChurchRecipients;

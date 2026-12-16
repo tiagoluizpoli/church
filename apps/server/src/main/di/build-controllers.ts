@@ -34,7 +34,9 @@ import {
   VolunteerSchedulingController,
   VolunteerTransferController,
 } from '../../api/controllers';
+import { memberNotificationSchemas } from '../../api/dtos/member-notification.dto';
 import type { BuildControllersInput } from './build-controllers.types';
+import { inboxKinds } from './notification-kinds';
 
 export function buildControllers({
   config,
@@ -78,6 +80,7 @@ export function buildControllers({
   services: { webShell, sessionGateway },
   auth: { authorityGuard, activeChurchResolver },
 }: BuildControllersInput): FastifyController[] {
+  const memberNotifications = memberNotificationSchemas({ inboxKinds });
   return [
     new ActiveChurchController({
       activeChurchResolver,
@@ -222,6 +225,7 @@ export function buildControllers({
       sessionGateway,
       authorityGuard,
       maxPageSize: config.notifications.maxPageSize,
+      memberNotifications,
     }),
     new InvitationController({
       invitationListManager,
@@ -266,6 +270,7 @@ export function buildControllers({
       volunteerHomeManager,
       activeChurchResolver,
       sessionGateway,
+      memberNotifications,
     }),
     new VolunteerSchedulingController({
       volunteerManager,

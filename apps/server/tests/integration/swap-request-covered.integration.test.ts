@@ -12,6 +12,7 @@ import {
   UserId,
   VolunteerId,
 } from '@/domain/branded-ids';
+import { notificationRequestDataSchemas as schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
 import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzleSwapRequestRepository } from '@/infrastructure/repositories/drizzle-swap-request.repository';
 import { buildSector } from '@/seeds/builders/ministry';
@@ -117,6 +118,7 @@ async function seedOpenRequest() {
 const outboxManagers = () =>
   createSchedulingManagers({
     notifications: new ChurchNotifications({
+      schemas: schedulingNotificationRequestDataSchemas,
       outboxRepository: new DrizzleOutboxRepository({ db }),
       churchIdentity: nullChurchIdentity,
     }),

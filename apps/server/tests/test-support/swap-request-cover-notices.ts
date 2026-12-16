@@ -5,6 +5,7 @@ import type { IChurchNotifications } from '@/domain/contracts/application/church
 import type { ISchedulePublishedNotices } from '@/domain/contracts/application/schedule-published-notices';
 import type { ISwapRequestCoverNotices } from '@/domain/contracts/application/swap-request-cover-notices';
 import type { DbSwapRequestManagerDependencies } from '@/domain/contracts/application/swap-request-manager';
+import type { SchedulingNotificationRequestSchemas } from '@/domain/scheduling-notification-kinds';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
 import type { AnyDrizzleDb } from '@/infrastructure/repositories/drizzle-db.types';
@@ -19,7 +20,7 @@ import { buildDrizzleAssignmentLifecycle } from '@/tests/test-support/assignment
 
 export interface DrizzleSwapRequestCoverNoticesInput {
   db: AnyDrizzleDb;
-  notifications: IChurchNotifications;
+  notifications: IChurchNotifications<SchedulingNotificationRequestSchemas>;
 }
 
 const buildScheduleBaseline = ({

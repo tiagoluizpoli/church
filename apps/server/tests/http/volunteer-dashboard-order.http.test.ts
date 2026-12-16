@@ -10,6 +10,7 @@ import {
   vi,
 } from 'vitest';
 import { VolunteerController } from '@/api/controllers/volunteer-controller';
+import { memberNotificationSchemas } from '@/api/dtos/member-notification.dto';
 import {
   ChurchId,
   MinistryId,
@@ -24,6 +25,7 @@ import { MinistryParticipation } from '@/domain/entities/ministry-participation'
 import { Role } from '@/domain/entities/role';
 import { Shift } from '@/domain/entities/shift';
 import { ShiftRequirement } from '@/domain/entities/shift-requirement';
+import { inboxKinds } from '@/main/di/notification-kinds';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
@@ -100,6 +102,7 @@ beforeAll(async () => {
   });
   const controller = new VolunteerController({
     sessionGateway: testSessionGateway(),
+    memberNotifications: memberNotificationSchemas({ inboxKinds }),
     volunteerHomeManager: manager,
     activeChurchResolver: {
       resolve: vi.fn().mockResolvedValue({

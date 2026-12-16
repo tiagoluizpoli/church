@@ -39,6 +39,11 @@ import {
 } from '@/domain/branded-ids';
 import type { EnqueueNotificationInput } from '@/domain/contracts/application/church-notifications';
 import type { NotificationRequestKind } from '@/domain/notification-kinds';
+import {
+  notificationRequestDataSchemas,
+  type SchedulingNotificationKind,
+  type SchedulingNotificationRequestSchemas,
+} from '@/domain/scheduling-notification-kinds';
 import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
@@ -88,11 +93,11 @@ const actorRepository = { resolveActor: vi.fn() };
 const db = schedulingTestDb;
 
 /** The outbox, failing every enqueue of one kind while armed. */
-class FlakyNotifications extends ChurchNotifications {
+class FlakyNotifications extends ChurchNotifications<SchedulingNotificationRequestSchemas> {
   failKind: NotificationRequestKind | null = null;
 
-  override async enqueue<K extends NotificationRequestKind>(
-    input: EnqueueNotificationInput<K>,
+  override async enqueue<K extends SchedulingNotificationKind>(
+    input: EnqueueNotificationInput<SchedulingNotificationRequestSchemas, K>,
   ): Promise<void> {
     if (input.kind === this.failKind) throw new Error('injected outbox fault');
     return super.enqueue(input);
@@ -100,6 +105,7 @@ class FlakyNotifications extends ChurchNotifications {
 }
 
 const notifications = new FlakyNotifications({
+  schemas: notificationRequestDataSchemas,
   churchIdentity: nullChurchIdentity,
   outboxRepository: new DrizzleOutboxRepository({ db }),
 });

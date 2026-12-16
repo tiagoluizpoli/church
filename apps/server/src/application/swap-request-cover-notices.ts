@@ -12,6 +12,7 @@ import type { MinistryRepository } from '../domain/contracts/infrastructure/mini
 import type { SwapRequestRepository } from '../domain/contracts/infrastructure/swap-request.repository';
 import type { VolunteerRepository } from '../domain/contracts/infrastructure/volunteer.repository';
 import type { ScheduleAssignmentSnapshot } from '../domain/schedule-last-told';
+import type { SchedulingNotificationRequestSchemas } from '../domain/scheduling-notification-kinds';
 
 /** The Shift line a Swap request Notification freezes. */
 function shiftLine({
@@ -29,7 +30,7 @@ export class SwapRequestCoverNotices implements ISwapRequestCoverNotices {
   private readonly ministryRepository: MinistryRepository;
   private readonly swapRequestRepository: SwapRequestRepository;
   private readonly volunteerRepository: VolunteerRepository;
-  private readonly notifications: IChurchNotifications;
+  private readonly notifications: IChurchNotifications<SchedulingNotificationRequestSchemas>;
   private readonly scheduleBaseline: IScheduleBaseline;
 
   constructor({

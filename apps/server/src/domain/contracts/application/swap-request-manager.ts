@@ -18,6 +18,7 @@ import type {
   SwapRequestCoverRestore,
   SwapRequestStatus,
 } from '../../entities/swap-request';
+import type { SchedulingNotificationRequestSchemas } from '../../scheduling-notification-kinds';
 import type {
   IAssignmentFactsReader,
   IAssignmentLifecycle,
@@ -209,7 +210,7 @@ export interface DbSwapRequestManagerDependencies {
   churchRepo: ChurchRepository;
   volunteerRepo: VolunteerRepository;
   recipients: IChurchRecipients;
-  notifications: IChurchNotifications;
+  notifications: IChurchNotifications<SchedulingNotificationRequestSchemas>;
   undoWindows: IUndoWindows;
   auditRepo: AssignmentAuditRepository;
   /** Covering goes through the board's own Assignment rules and writes. */

@@ -11,9 +11,9 @@ import type {
 import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { NotificationOwner } from '../domain/entities/notification';
-import {
-  type NotificationPayload,
-  notificationKindsIn,
+import type {
+  InboxKinds,
+  NotificationPayload,
 } from '../domain/notification-kinds';
 
 /**
@@ -23,17 +23,20 @@ import {
 export class DbNotificationManager implements INotificationManager {
   private readonly inbox: IInboxNotificationManager<NotificationPayload>;
   private readonly notificationKinds: IInboxPageRewording<NotificationOwner>;
+  private readonly inboxKinds: InboxKinds;
   private readonly churchRepository: ChurchRepository;
   private readonly ministryRepository: MinistryRepository;
 
   constructor({
     inbox,
     notificationKinds,
+    inboxKinds,
     churchRepository,
     ministryRepository,
   }: DbNotificationManagerDependencies) {
     this.inbox = inbox;
     this.notificationKinds = notificationKinds;
+    this.inboxKinds = inboxKinds;
     this.churchRepository = churchRepository;
     this.ministryRepository = ministryRepository;
   }
@@ -56,7 +59,7 @@ export class DbNotificationManager implements INotificationManager {
       ...input,
       recipientId: userId,
       scopeId: churchId,
-      kinds: category ? notificationKindsIn({ category }) : undefined,
+      kinds: category ? this.inboxKinds.kindsIn({ category }) : undefined,
       tag: ministryId,
       from,
       to,

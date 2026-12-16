@@ -1,5 +1,5 @@
 import type { CalendarDay, Instant } from '@lunalabs/time';
-import type { NotificationDataOf } from '../../notification-kinds';
+import type { NotificationDataOf } from '../../scheduling-notification-kinds';
 
 /** Scheduling's email payloads: the facts its kind handlers freeze for each kind. */
 

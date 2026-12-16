@@ -8,7 +8,7 @@ import {
   toInstant,
 } from '@lunalabs/time';
 import { hashPassword } from 'better-auth/crypto';
-import type { NotificationKind } from '../../src/domain/notification-kinds';
+import type { NotificationKind } from '../../src/main/di/notification-kinds.types';
 import { SEED_PERSONA_PASSWORD } from '../blueprints/credentials';
 import { DEVELOPMENT_BLUEPRINT } from '../blueprints/development';
 import type {

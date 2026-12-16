@@ -29,6 +29,7 @@ import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbSwapRequestManager } from '@/application/db-swap-request-manager';
 import { UndoWindows } from '@/application/undo-windows';
 import { AssignmentId, ChurchId, UserId } from '@/domain/branded-ids';
+import { notificationRequestDataSchemas as schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
 import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';
@@ -105,6 +106,7 @@ function makeManager(
       volunteerRepository: new DrizzleVolunteerRepository({ db: database }),
     }),
     notifications: new ChurchNotifications({
+      schemas: schedulingNotificationRequestDataSchemas,
       churchIdentity: nullChurchIdentity,
       outboxRepository: new DrizzleOutboxRepository({ db: database }),
     }),
@@ -116,6 +118,7 @@ function makeManager(
     ...buildDrizzleSwapRequestCoverDependencies({
       db: database,
       notifications: new ChurchNotifications({
+        schemas: schedulingNotificationRequestDataSchemas,
         churchIdentity: nullChurchIdentity,
         outboxRepository: new DrizzleOutboxRepository({ db: database }),
       }),

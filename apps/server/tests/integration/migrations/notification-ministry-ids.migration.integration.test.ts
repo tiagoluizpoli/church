@@ -4,7 +4,7 @@ import { notification } from '@church/db';
 import { parseInstant } from '@lunalabs/time';
 import { asc, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { notificationMinistryIds } from '@/domain/notification-kinds';
+import { notificationMinistryIds } from '@/main/di/notification-kinds';
 import { buildChurch } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildNotification } from '@/seeds/builders/notification';

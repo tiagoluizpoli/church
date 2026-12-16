@@ -13,13 +13,14 @@ import type { MinistryRepository } from '../domain/contracts/infrastructure/mini
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
 import type { PlanningEventRepository } from '../domain/contracts/infrastructure/planning-event.repository';
 import type { VolunteerRepository } from '../domain/contracts/infrastructure/volunteer.repository';
+import type { SchedulingNotificationRequestSchemas } from '../domain/scheduling-notification-kinds';
 
 export class SchedulePublishedNotices implements ISchedulePublishedNotices {
   private readonly churchRepository: ChurchRepository;
   private readonly cycleRepository: CycleRepository;
   private readonly eventRepository: PlanningEventRepository;
   private readonly ministryRepository: MinistryRepository;
-  private readonly notifications: IChurchNotifications;
+  private readonly notifications: IChurchNotifications<SchedulingNotificationRequestSchemas>;
   private readonly participationRepository: MinistryParticipationRepository;
   private readonly volunteerRepository: VolunteerRepository;
   private readonly scheduleChangeReader: IScheduleChangeReader;

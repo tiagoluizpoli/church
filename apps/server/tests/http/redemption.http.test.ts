@@ -240,6 +240,7 @@ const {
   ministryInvitationRepository,
   churchRepository,
   notifications,
+  schedulingNotifications,
 } = createMinistryInvitationTestHarness({ db: testDb });
 
 /** Users and Volunteers `seedTwoChurchIdentityFixture` creates. */
@@ -655,7 +656,7 @@ describe('Church invitation redemption HTTP boundary', () => {
     });
     const checkManager = buildAvailabilityCheckManager({
       db: testDb,
-      notifications,
+      notifications: schedulingNotifications,
     });
     await checkManager.askSchedule({
       churchId: ChurchId.from(fixture.churchA.id),

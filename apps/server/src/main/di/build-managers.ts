@@ -62,6 +62,8 @@ import { SchedulingVolunteerHomeAnswer } from '../../application/scheduling-volu
 import { SwapRequestCoverNotices } from '../../application/swap-request-cover-notices';
 import { UndoWindows } from '../../application/undo-windows';
 import { UsualSetupStaffingSeeder } from '../../application/usual-setup-staffing-seeder';
+import { notificationRequestDataSchemas as coreNotificationRequestDataSchemas } from '../../domain/notification-kinds';
+import { notificationRequestDataSchemas as schedulingNotificationRequestDataSchemas } from '../../domain/scheduling-notification-kinds';
 import { ProfileSeeder } from '../../domain/services/church-identity/profile-seeder';
 import { CycleEventGenerator } from '../../domain/services/planning/cycle-event-generator';
 import { ShiftSplitter } from '../../domain/services/scheduling/shift-splitter';
@@ -69,6 +71,7 @@ import { ConsoleRedemptionFailureLog } from '../../infrastructure/services/conso
 import { buildChurchNotifier } from './build-church-notifier';
 import type { BuildManagersInput, Managers } from './build-managers.types';
 import { buildNotificationKinds } from './build-notification-kinds';
+import { inboxKinds } from './notification-kinds';
 
 export function buildManagers({
   config,
@@ -149,9 +152,16 @@ export function buildManagers({
     churchRepository,
     objectStorage,
   });
-  const notifications = new ChurchNotifications({
+  // One enqueue per Module, each built from that Module's stored schemas.
+  const coreNotifications = new ChurchNotifications({
     outboxRepository,
     churchIdentity,
+    schemas: coreNotificationRequestDataSchemas,
+  });
+  const schedulingNotifications = new ChurchNotifications({
+    outboxRepository,
+    churchIdentity,
+    schemas: schedulingNotificationRequestDataSchemas,
   });
   // Undoable actions hold their Notifications under it (`notifications`'
   // `hold`), answer with its window and cancel it in their undo.
@@ -168,7 +178,7 @@ export function buildManagers({
     ministryRepository,
     swapRequestRepository,
     volunteerRepository,
-    notifications,
+    notifications: schedulingNotifications,
     scheduleBaseline,
   });
   const scheduleChangeReader = new DbScheduleChangeReader({
@@ -182,7 +192,7 @@ export function buildManagers({
     cycleRepository,
     eventRepository: planningEventRepository,
     ministryRepository,
-    notifications,
+    notifications: schedulingNotifications,
     participationRepository: ministryParticipationRepository,
     volunteerRepository,
     scheduleChangeReader,
@@ -242,7 +252,7 @@ export function buildManagers({
       ministryRepository,
       authorityManager,
       unitOfWork,
-      notifications,
+      notifications: coreNotifications,
       churchIdentity,
       config,
     });
@@ -266,7 +276,7 @@ export function buildManagers({
   const membershipChanges = [
     new SchedulingMinistryMembershipChange({
       availabilityOpener,
-      notifications,
+      notifications: schedulingNotifications,
       repository: membershipSchedulingRepository,
     }),
   ];
@@ -293,7 +303,7 @@ export function buildManagers({
       churchRepository,
       identityGateway: redemptionIdentityGateway,
       invitationRepository: ministryInvitationRepository,
-      notifications,
+      notifications: coreNotifications,
       securityLogRepository,
       unitOfWork,
       volunteerRepository,
@@ -362,7 +372,7 @@ export function buildManagers({
       participationRepository: ministryParticipationRepository,
       staffingSeeder,
       volunteerRepository,
-      notifications,
+      notifications: schedulingNotifications,
       shiftRepository,
       churchRepository,
       recipients,
@@ -453,7 +463,7 @@ export function buildManagers({
         churchRepository,
         volunteerRepository,
       }),
-      notifications,
+      notifications: schedulingNotifications,
       undoWindows,
       auditRepo: assignmentAuditRepository,
       assignmentLifecycle,
@@ -568,7 +578,7 @@ export function buildManagers({
       cycleRepository,
       eventRepository: planningEventRepository,
       ministryRepository,
-      notifications,
+      notifications: schedulingNotifications,
       participationRepository: ministryParticipationRepository,
       shiftRepository,
       unitOfWork,
@@ -585,7 +595,7 @@ export function buildManagers({
       ministryRepository,
       churchRepository,
       availabilityOpener,
-      notifications,
+      notifications: schedulingNotifications,
       unitOfWork,
       config,
     });
@@ -607,6 +617,7 @@ export function buildManagers({
         defaultPageSize: config.notifications.pageSize,
       }),
       notificationKinds,
+      inboxKinds,
       churchRepository,
       ministryRepository,
     });
@@ -671,7 +682,7 @@ export function buildManagers({
       membershipRepository: ministryMembershipRepository,
       roleRepository,
       membershipChanges,
-      notifications,
+      notifications: coreNotifications,
       undoWindows,
       unitOfWork,
     });

@@ -50,6 +50,8 @@ import {
 } from '@/domain/branded-ids';
 import { MinistryInUseError } from '@/domain/errors/ministry-in-use';
 import { UpcomingAssignmentsError } from '@/domain/errors/upcoming-assignments';
+import { notificationRequestDataSchemas as coreNotificationRequestDataSchemas } from '@/domain/notification-kinds';
+import { notificationRequestDataSchemas as schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
 import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
@@ -119,6 +121,12 @@ beforeAll(async () => {
     reviewAnswers: [],
   });
   const notifications = new ChurchNotifications({
+    schemas: schedulingNotificationRequestDataSchemas,
+    churchIdentity: nullChurchIdentity,
+    outboxRepository: new DrizzleOutboxRepository({ db }),
+  });
+  const coreNotifications = new ChurchNotifications({
+    schemas: coreNotificationRequestDataSchemas,
     churchIdentity: nullChurchIdentity,
     outboxRepository: new DrizzleOutboxRepository({ db }),
   });
@@ -140,7 +148,7 @@ beforeAll(async () => {
     membershipRepository: new DrizzleMinistryMembershipRepository({ db }),
     roleRepository: new DrizzleRoleRepository({ db }),
     membershipChanges: buildDrizzleMembershipChanges({ db, notifications }),
-    notifications,
+    notifications: coreNotifications,
     undoWindows: new UndoWindows({
       outboxRepository: new DrizzleOutboxRepository({ db }),
       config: appConfig,

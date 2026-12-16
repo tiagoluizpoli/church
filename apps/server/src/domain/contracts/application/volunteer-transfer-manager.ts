@@ -5,6 +5,7 @@ import type {
   VolunteerId,
 } from '../../branded-ids';
 import type { MinistryInvitation } from '../../entities/ministry-invitation';
+import type { CoreNotificationRequestSchemas } from '../../notification-kinds';
 import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
 import type { IMinistryMembershipChange } from '@/domain/contracts/application/ministry-membership-change';
 import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
@@ -89,7 +90,7 @@ export interface DbVolunteerTransferManagerDependencies {
   churchRepository: ChurchRepository;
   identityGateway: RedemptionIdentityGateway;
   invitationRepository: MinistryInvitationRepository;
-  notifications: IChurchNotifications;
+  notifications: IChurchNotifications<CoreNotificationRequestSchemas>;
   securityLogRepository: SecurityLogRepository;
   unitOfWork: UnitOfWork;
   volunteerRepository: VolunteerRepository;

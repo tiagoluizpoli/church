@@ -53,6 +53,7 @@ import type {
 } from '@/domain/contracts/infrastructure/notification.repository';
 import type { RedemptionIdentityGateway } from '@/domain/contracts/infrastructure/redemption-identity-gateway';
 import { UndoWindowClosedError } from '@/domain/errors/undo-window-closed';
+import type { CoreNotificationRequestSchemas } from '@/domain/notification-kinds';
 import {
   DrizzleNotificationRepository,
   DrizzleRuntimeConfigurationRepository,
@@ -63,6 +64,7 @@ import { OtelTracing } from '@/infrastructure/services/otel-tracing';
 import { PreparingEmailSender } from '@/infrastructure/services/preparing-email-sender';
 import { TemplateEmailPreparer } from '@/infrastructure/services/template-email-preparer';
 import { emailTemplates } from '@/main/di/email-templates';
+import { inboxKinds } from '@/main/di/notification-kinds';
 import { provisionChurch } from '@/scripts/provision-church';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
@@ -93,6 +95,7 @@ const {
   volunteerTransferRepository,
   unitOfWork,
   notifications,
+  schedulingNotifications,
   buildKinds,
   buildNotifier,
   churchIdentity,
@@ -924,7 +927,7 @@ describe('Volunteer Transfer digests through the Notifier (ticket #623, integrat
   } as unknown as RedemptionIdentityGateway;
 
   function transferManager(
-    transferNotifications: IChurchNotifications = notifications,
+    transferNotifications: IChurchNotifications<CoreNotificationRequestSchemas> = notifications,
   ): DbVolunteerTransferManager {
     return new DbVolunteerTransferManager({
       churchRepository,
@@ -1396,12 +1399,13 @@ describe('Volunteer Transfer digests through the Notifier (ticket #623, integrat
 
   it('rolls the digests back with the transfer when the transaction fails', async () => {
     await leadMinistryInB(fixture.adminB);
-    const failingNotifications: IChurchNotifications = {
-      async enqueue(input) {
-        await notifications.enqueue(input);
-        throw new Error('fail after enqueue');
-      },
-    };
+    const failingNotifications: IChurchNotifications<CoreNotificationRequestSchemas> =
+      {
+        async enqueue(input) {
+          await notifications.enqueue(input);
+          throw new Error('fail after enqueue');
+        },
+      };
 
     await expect(
       confirmTransfer(transferManager(failingNotifications)),
@@ -1875,7 +1879,10 @@ describe('Ministry Invitation Notification through email and inbox (ticket #621,
       appName: 'Church',
       templates: emailTemplates,
     });
-    const inboxRepository = new FlakyInboxRepository({ db: testDb });
+    const inboxRepository = new FlakyInboxRepository({
+      db: testDb,
+      inboxKinds,
+    });
     inboxRepository.failuresLeft = 1;
     const drainer = drainerFor({ emailSender, inboxRepository });
 
@@ -2455,7 +2462,7 @@ describe('Church identity snapshot at queue time (ticket #1030, integration)', (
       endsAt: parseInstant({ value: '2026-12-24T23:00:00.000Z' }),
     };
     await unitOfWork.run((tx) =>
-      notifications.enqueue({
+      schedulingNotifications.enqueue({
         tx,
         kind: 'event_cancelled',
         to: [

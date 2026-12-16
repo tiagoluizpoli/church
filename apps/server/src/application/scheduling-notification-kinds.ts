@@ -33,7 +33,7 @@ import {
   swapRequestCoveredNotificationDataSchema,
   swapRequestNotificationDataSchema,
   swapRequestPlacedNotificationDataSchema,
-} from '../domain/notification-kinds';
+} from '../domain/scheduling-notification-kinds';
 import { webLink } from '../domain/services/notifications/web-link';
 import {
   loadedWithQueuedIdentity,

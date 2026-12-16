@@ -41,6 +41,7 @@ import { MinistryRoleRequiredError } from '../domain/errors/ministry-role-requir
 import { UndoWindowClosedError } from '../domain/errors/undo-window-closed';
 import { VolunteersInAnotherChurchError } from '../domain/errors/volunteers-in-another-church';
 import type { MembershipAuditFacts } from '../domain/membership-change-facts';
+import type { CoreNotificationRequestSchemas } from '../domain/notification-kinds';
 
 /** Compares sets: order and duplicate ids never make a change. */
 function roleDifference({ held, requested }: RoleDifferenceInput) {
@@ -76,7 +77,7 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
   private readonly membershipRepository: MinistryMembershipRepository;
   private readonly roleRepository: RoleRepository;
   private readonly membershipChanges: IMinistryMembershipChange[];
-  private readonly notifications: IChurchNotifications;
+  private readonly notifications: IChurchNotifications<CoreNotificationRequestSchemas>;
   private readonly undoWindows: IUndoWindows;
   private readonly unitOfWork: UnitOfWork;
 

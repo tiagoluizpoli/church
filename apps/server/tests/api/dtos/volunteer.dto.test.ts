@@ -1,8 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { isInstant, parseCalendarDay, parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import { volunteerMapper } from '@/api/dtos/volunteer.dto';
+import { memberNotificationSchemas } from '@/api/dtos/member-notification.dto';
+import { volunteerDashboardSchemas } from '@/api/dtos/volunteer.dto';
 import { Notification } from '@/domain/entities/notification';
+import { inboxKinds } from '@/main/di/notification-kinds';
+
+const { volunteerMapper } = volunteerDashboardSchemas({
+  memberNotifications: memberNotificationSchemas({ inboxKinds }),
+});
 
 describe('volunteerMapper', () => {
   describe('dashboardToResponse', () => {

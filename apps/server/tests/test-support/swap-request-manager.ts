@@ -5,6 +5,8 @@ import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbSwapRequestManager } from '@/application/db-swap-request-manager';
 import { UndoWindows } from '@/application/undo-windows';
 import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
+import type { SchedulingNotificationRequestSchemas } from '@/domain/scheduling-notification-kinds';
+import { notificationRequestDataSchemas as schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';
 import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizzle-assignment.repository';
@@ -26,7 +28,7 @@ import { buildDrizzleSwapRequestCoverDependencies } from '@/tests/test-support/s
 export interface DrizzleSwapRequestManagerInput {
   db: AnyDrizzleDb;
   /** Real outbox rows by default. */
-  notifications?: IChurchNotifications;
+  notifications?: IChurchNotifications<SchedulingNotificationRequestSchemas>;
 }
 
 /** The Swap request manager on Drizzle repositories, as the composition root builds it. */
@@ -42,6 +44,7 @@ export function buildDrizzleSwapRequestManager({
   const notifications =
     given ??
     new ChurchNotifications({
+      schemas: schedulingNotificationRequestDataSchemas,
       churchIdentity: nullChurchIdentity,
       outboxRepository,
     });

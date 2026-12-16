@@ -9,6 +9,7 @@ import type { DbVolunteerManager } from '@/application/db-volunteer-manager';
 import { UsualSetupStaffingSeeder } from '@/application/usual-setup-staffing-seeder';
 import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
 import type { RoleRepository } from '@/domain/contracts/infrastructure/role.repository';
+import type { SchedulingNotificationRequestSchemas } from '@/domain/scheduling-notification-kinds';
 import { ProfileSeeder } from '@/domain/services/church-identity/profile-seeder';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';
@@ -36,6 +37,7 @@ import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of
 import { DrizzleUsualSetupRepository } from '@/infrastructure/repositories/drizzle-usual-setup.repository';
 import { DrizzleUsuallyServesRepository } from '@/infrastructure/repositories/drizzle-usually-serves.repository';
 import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
+import { inboxKinds } from '@/main/di/notification-kinds';
 import { buildRole, buildSector } from '@/seeds/builders/ministry';
 import {
   buildParticipationInclusions,
@@ -74,7 +76,7 @@ export interface SchedulingManagers {
 
 export interface CreateSchedulingManagersInput {
   /** Replaces the recording spy, e.g. to write real outbox rows. */
-  notifications?: IChurchNotifications;
+  notifications?: IChurchNotifications<SchedulingNotificationRequestSchemas>;
   /** Replaces the Role repository, e.g. to pause a write mid-transaction. */
   roleRepository?: RoleRepository;
 }
@@ -201,6 +203,7 @@ export function createSchedulingManagers({
       unavailableShiftRepo,
       notificationRepo: new DrizzleNotificationRepository({
         db: schedulingTestDb,
+        inboxKinds,
       }),
       notificationKinds: schedulingInboxPage({ db: schedulingTestDb }),
       eventRepo: plainEventRepo,

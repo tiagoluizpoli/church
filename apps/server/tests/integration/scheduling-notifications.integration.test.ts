@@ -49,6 +49,8 @@ import {
 import type { CreateNotificationInput } from '@/domain/contracts/infrastructure/notification.repository';
 import type { AvailabilityEmail } from '@/domain/contracts/infrastructure/scheduling-email-sender';
 import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
+import { notificationRequestDataSchemas as coreNotificationRequestDataSchemas } from '@/domain/notification-kinds';
+import { notificationRequestDataSchemas as schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
 import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
 import {
   DrizzleAvailabilityCheckRepository,
@@ -66,6 +68,7 @@ import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositori
 import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
 import { OtelTracing } from '@/infrastructure/services/otel-tracing';
 import { emailTemplates } from '@/main/di/email-templates';
+import { inboxKinds } from '@/main/di/notification-kinds';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import {
   buildMinistry,
@@ -103,6 +106,12 @@ import { buildDrizzleSwapRequestManager } from '@/tests/test-support/swap-reques
 const harness = createMinistryInvitationTestHarness({ db: schedulingTestDb });
 const { outboxRepository, unitOfWork } = harness;
 const notifications = new ChurchNotifications({
+  schemas: schedulingNotificationRequestDataSchemas,
+  outboxRepository,
+  churchIdentity: nullChurchIdentity,
+});
+const coreNotifications = new ChurchNotifications({
+  schemas: coreNotificationRequestDataSchemas,
   outboxRepository,
   churchIdentity: nullChurchIdentity,
 });
@@ -353,7 +362,10 @@ describe('scheduling Notifications through enqueue and the drainer', () => {
       appName: 'Church',
       templates: emailTemplates,
     });
-    const inbox = new FlakyInboxRepository({ db: schedulingTestDb });
+    const inbox = new FlakyInboxRepository({
+      db: schedulingTestDb,
+      inboxKinds,
+    });
     inbox.failuresLeft = 100;
     const drainer = buildDrainer(emailSender, inbox);
 
@@ -3516,7 +3528,10 @@ describe('N2 cycle_ready_to_prepare through the outbox', () => {
       appName: 'Church',
       templates: emailTemplates,
     });
-    const inbox = new FlakyInboxRepository({ db: schedulingTestDb });
+    const inbox = new FlakyInboxRepository({
+      db: schedulingTestDb,
+      inboxKinds,
+    });
     inbox.failuresLeft = 1;
     const drainer = buildDrainer(emailSender, inbox);
 
@@ -3847,7 +3862,7 @@ describe('ministry_removed through the outbox', () => {
 
   function enqueueRemoved({ actorId, message }: EnqueueRemovedInput) {
     return unitOfWork.run((tx) =>
-      notifications.enqueue({
+      coreNotifications.enqueue({
         tx,
         kind: 'ministry_removed',
         to: [
@@ -3971,7 +3986,7 @@ describe('ministry_leader_level_changed through the outbox', () => {
 
   function enqueueLevelChanged(ministryAccessLevel: 'leader' | 'volunteer') {
     return unitOfWork.run((tx) =>
-      notifications.enqueue({
+      coreNotifications.enqueue({
         tx,
         kind: 'ministry_leader_level_changed',
         to: [
@@ -4055,7 +4070,7 @@ describe('ministry_leader_level_changed through the outbox', () => {
 
   it('skips both channels, not fails, when the Ministry is gone', async () => {
     await unitOfWork.run((tx) =>
-      notifications.enqueue({
+      coreNotifications.enqueue({
         tx,
         kind: 'ministry_leader_level_changed',
         to: [
@@ -4111,7 +4126,7 @@ describe('ministry_added through the outbox', () => {
 
   function enqueueAdded({ actorId, membership, open }: EnqueueAddedInput = {}) {
     return unitOfWork.run((tx) =>
-      notifications.enqueue({
+      coreNotifications.enqueue({
         tx,
         kind: 'ministry_added',
         to: [

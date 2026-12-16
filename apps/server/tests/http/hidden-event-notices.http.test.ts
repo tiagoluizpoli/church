@@ -17,6 +17,7 @@ import {
 } from 'vitest';
 import { AuthorityGuard } from '@/api/auth/authority-guard';
 import { NotificationController } from '@/api/controllers/notification-controller';
+import { memberNotificationSchemas } from '@/api/dtos/member-notification.dto';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbNotificationManager } from '@/application/db-notification-manager';
 import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
@@ -38,6 +39,7 @@ import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositori
 import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
 import { OtelTracing } from '@/infrastructure/services/otel-tracing';
 import { emailTemplates } from '@/main/di/email-templates';
+import { inboxKinds } from '@/main/di/notification-kinds';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildChurchMembership } from '@/seeds/builders/church';
@@ -73,7 +75,7 @@ const planningEventManager = new DbPlanningEventManager({
   cycleEventGenerator: new CycleEventGenerator(),
   calendarChanges: buildDrizzleCalendarChanges({
     db,
-    notifications: harness.notifications,
+    notifications: harness.schedulingNotifications,
   }),
   cycleRepository: new DrizzleCycleRepository({ db }),
   eventRepository: new DrizzlePlanningEventRepository({ db }),
@@ -102,6 +104,7 @@ beforeAll(async () => {
         defaultPageSize: appConfig.notifications.pageSize,
       }),
       notificationKinds: schedulingInboxPage({ db }),
+      inboxKinds,
       churchRepository,
       ministryRepository: harness.ministryRepository,
     }),
@@ -114,6 +117,7 @@ beforeAll(async () => {
       }),
     }),
     maxPageSize: appConfig.notifications.pageSize,
+    memberNotifications: memberNotificationSchemas({ inboxKinds }),
   });
   await app.register(
     async (instance) => {
@@ -374,7 +378,7 @@ describe('notices about a hidden cancelled Event', () => {
     const { churchId, eventId, cycleId, seed } = sunday;
     const times = { start: at('09:00'), end: at('12:00') };
     await unitOfWork.run((tx) =>
-      harness.notifications.enqueue({
+      harness.schedulingNotifications.enqueue({
         tx,
         kind: 'event_changed',
         to: [

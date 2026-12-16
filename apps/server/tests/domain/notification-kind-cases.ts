@@ -1,9 +1,9 @@
 import { parseCalendarDay, parseInstant } from '@lunalabs/time';
+import type { NotificationPayload } from '@/domain/notification-kinds';
 import type {
   NotificationCategory,
   NotificationKind,
-  NotificationPayload,
-} from '@/domain/notification-kinds';
+} from '@/main/di/notification-kinds.types';
 
 /** One inbox row of a kind, with the category and Ministry ids it should carry. */
 export interface NotificationKindCase {

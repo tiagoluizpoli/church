@@ -32,6 +32,7 @@ import { MinistryController } from '@/api/controllers/ministry-controller';
 import { DbMinistryInvitationManager } from '@/application/db-ministry-invitation-manager';
 import { ChurchId, MinistryId, UserId } from '@/domain/branded-ids';
 import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
+import type { CoreNotificationRequestSchemas } from '@/domain/notification-kinds';
 import { DrizzleRedemptionRepository } from '@/infrastructure/repositories';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
@@ -75,7 +76,7 @@ type Persona = ManagementPersona;
 
 interface BuildAppInput {
   config?: AppConfig;
-  notifications?: IChurchNotifications;
+  notifications?: IChurchNotifications<CoreNotificationRequestSchemas>;
 }
 
 /** Real managers, repositories and AuthorityService; only session and Active Church are seams. */

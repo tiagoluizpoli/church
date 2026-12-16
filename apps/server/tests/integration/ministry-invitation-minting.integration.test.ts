@@ -28,6 +28,7 @@ import { InsufficientInvitationAuthorityError } from '@/domain/errors/insufficie
 import { InvalidInvitationRoleError } from '@/domain/errors/invalid-invitation-role';
 import { InviteeAlreadyMinistryMemberError } from '@/domain/errors/invitee-already-ministry-member';
 import { MinistryInvitationNotFoundError } from '@/domain/errors/ministry-invitation-not-found';
+import { notificationRequestDataSchemas as coreNotificationRequestDataSchemas } from '@/domain/notification-kinds';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';
 import {
@@ -69,6 +70,7 @@ const manager = new DbMinistryInvitationManager({
   authorityManager,
   unitOfWork,
   notifications: new ChurchNotifications({
+    schemas: coreNotificationRequestDataSchemas,
     outboxRepository,
     churchIdentity: nullChurchIdentity,
   }),
@@ -97,6 +99,7 @@ function createOneConnectionManager() {
     }),
     unitOfWork: new DrizzleUnitOfWork({ db }),
     notifications: new ChurchNotifications({
+      schemas: coreNotificationRequestDataSchemas,
       outboxRepository: outbox,
       churchIdentity: nullChurchIdentity,
     }),
@@ -414,6 +417,7 @@ function createManagerWithChurchTtl({
     authorityManager,
     unitOfWork,
     notifications: new ChurchNotifications({
+      schemas: coreNotificationRequestDataSchemas,
       outboxRepository,
       churchIdentity: nullChurchIdentity,
     }),

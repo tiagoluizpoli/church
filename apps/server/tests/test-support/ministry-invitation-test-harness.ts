@@ -10,6 +10,8 @@ import type {
 } from '@/domain/contracts/application/church-notifier';
 import type { EmailSender } from '@/domain/contracts/infrastructure/email-sender';
 import type { NotificationRepository } from '@/domain/contracts/infrastructure/notification.repository';
+import { notificationRequestDataSchemas as coreNotificationRequestDataSchemas } from '@/domain/notification-kinds';
+import { notificationRequestDataSchemas as schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';
 import {
@@ -30,6 +32,7 @@ import {
 import type { AnyDrizzleDb } from '@/infrastructure/repositories/drizzle-db.types';
 import { buildChurchNotifier } from '@/main/di/build-church-notifier';
 import { buildNotificationKinds } from '@/main/di/build-notification-kinds';
+import { inboxKinds } from '@/main/di/notification-kinds';
 import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
 
 export interface MinistryInvitationTestHarnessOptions {
@@ -81,12 +84,21 @@ export function createMinistryInvitationTestHarness({
     ministryRepository: ministryRepository,
   });
   const unitOfWork = new DrizzleUnitOfWork({ db });
-  const notificationRepository = new DrizzleNotificationRepository({ db });
+  const notificationRepository = new DrizzleNotificationRepository({
+    db,
+    inboxKinds,
+  });
   const churchIdentity = new DbChurchIdentitySnapshotter({
     churchRepository,
     objectStorage: new InMemoryObjectStorage(),
   });
   const notifications = new ChurchNotifications({
+    schemas: coreNotificationRequestDataSchemas,
+    outboxRepository,
+    churchIdentity,
+  });
+  const schedulingNotifications = new ChurchNotifications({
+    schemas: schedulingNotificationRequestDataSchemas,
     outboxRepository,
     churchIdentity,
   });
@@ -158,6 +170,7 @@ export function createMinistryInvitationTestHarness({
     unitOfWork,
     notificationRepository,
     notifications,
+    schedulingNotifications,
     schedulingFacts,
     buildKinds,
     buildNotifier,

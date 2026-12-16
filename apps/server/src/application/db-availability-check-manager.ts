@@ -61,6 +61,7 @@ import {
 import { AskNoEligibleVolunteersError } from '../domain/errors/ask-no-eligible-volunteers';
 import { AskNoLiveShiftsError } from '../domain/errors/ask-no-live-shifts';
 import { RemindOnCooldownError } from '../domain/errors/remind-on-cooldown';
+import type { SchedulingNotificationRequestSchemas } from '../domain/scheduling-notification-kinds';
 import { cycleAskRefusal } from '../domain/services/scheduling/schedule-asking';
 
 const ASK_TRANSITION = 'ask_availability';
@@ -166,7 +167,7 @@ export class DbAvailabilityCheckManager implements IAvailabilityCheckManager {
   private readonly ministryRepository: MinistryRepository;
   private readonly churchRepository: ChurchRepository;
   private readonly availabilityOpener: IAvailabilityOpener;
-  private readonly notifications: IChurchNotifications;
+  private readonly notifications: IChurchNotifications<SchedulingNotificationRequestSchemas>;
   private readonly unitOfWork: UnitOfWork;
   private readonly reminderCooldownMs: number;
 

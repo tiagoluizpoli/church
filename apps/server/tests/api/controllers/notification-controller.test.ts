@@ -12,7 +12,9 @@ import {
   vi,
 } from 'vitest';
 import { NotificationController } from '@/api/controllers/notification-controller';
+import { memberNotificationSchemas } from '@/api/dtos/member-notification.dto';
 import { Notification } from '@/domain/entities/notification';
+import { inboxKinds } from '@/main/di/notification-kinds';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
@@ -53,6 +55,7 @@ beforeAll(async () => {
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: authorityGuard as never,
     maxPageSize: MAX_PAGE_SIZE,
+    memberNotifications: memberNotificationSchemas({ inboxKinds }),
   });
   await app.register(
     async (instance) => {

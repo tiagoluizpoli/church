@@ -35,6 +35,7 @@ import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.r
 import type { UnavailableShiftRepository } from '../domain/contracts/infrastructure/unavailable-shift.repository';
 import type { VolunteerRepository } from '../domain/contracts/infrastructure/volunteer.repository';
 import { DraftStaffingReconciliationRequiredError } from '../domain/errors';
+import type { SchedulingNotificationRequestSchemas } from '../domain/scheduling-notification-kinds';
 import { summarizeCancellationImpact } from '../domain/services/scheduling/event-cancellation-staffing';
 import type { CancellationScopeAssignment } from '../domain/services/scheduling/event-cancellation-staffing.types';
 import {
@@ -49,7 +50,7 @@ export class SchedulingCalendarChange implements ICalendarChange {
   private readonly participationRepository: MinistryParticipationRepository;
   private readonly staffingSeeder: IUsualSetupStaffingSeeder;
   private readonly volunteerRepository: VolunteerRepository;
-  private readonly notifications: IChurchNotifications;
+  private readonly notifications: IChurchNotifications<SchedulingNotificationRequestSchemas>;
   private readonly shiftRepository: ShiftRepository;
   private readonly churchRepository: ChurchRepository;
   private readonly recipients: IChurchRecipients;

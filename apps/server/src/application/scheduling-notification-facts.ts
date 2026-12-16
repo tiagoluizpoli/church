@@ -14,11 +14,11 @@ import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.r
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { PlanningEventRepository } from '../domain/contracts/infrastructure/planning-event.repository';
 import type { Notification } from '../domain/entities/notification';
+import type { ResolvedDeliveryFacts } from '../domain/notification-kinds';
 import type {
   AvailabilityDeliveryFacts,
   CycleReadyToPrepareDeliveryFacts,
-  ResolvedDeliveryFacts,
-} from '../domain/notification-kinds';
+} from '../domain/scheduling-notification-kinds';
 import {
   noticeScope,
   wordedForHiddenChoice,

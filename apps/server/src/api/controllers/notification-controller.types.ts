@@ -2,6 +2,7 @@ import type { IActiveChurchResolver } from '../../domain/contracts/application/a
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { INotificationManager } from '../../domain/contracts/application/notification-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
+import type { MemberNotificationSchemas } from '../dtos/member-notification.dto';
 
 export interface NotificationControllerDependencies {
   notificationManager: INotificationManager;
@@ -10,4 +11,6 @@ export interface NotificationControllerDependencies {
   authorityGuard: IAuthorityGuard;
   /** Most notifications one page may ask for (validated central config). */
   maxPageSize: number;
+  /** The inbox schemas, built from every Module's kinds. */
+  memberNotifications: MemberNotificationSchemas;
 }

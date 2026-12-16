@@ -11,8 +11,10 @@ import {
 } from 'vitest';
 import { VolunteerController } from '@/api/controllers/volunteer-controller';
 import { VolunteerSchedulingController } from '@/api/controllers/volunteer-schedule-controller';
+import { memberNotificationSchemas } from '@/api/dtos/member-notification.dto';
 import { CheckAccessDeniedError } from '@/domain/errors/check-access-denied';
 import { IsolationBreachError } from '@/domain/errors/isolation-breach-error';
+import { inboxKinds } from '@/main/di/notification-kinds';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
@@ -62,6 +64,7 @@ beforeAll(async () => {
   const controllers = [
     new VolunteerController({
       sessionGateway: testSessionGateway(),
+      memberNotifications: memberNotificationSchemas({ inboxKinds }),
       volunteerHomeManager: volunteerHomeManager as never,
       activeChurchResolver: activeChurchResolver as never,
     }),

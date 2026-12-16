@@ -1,6 +1,7 @@
 import type { ChurchId, UserId } from '../../branded-ids';
 import type { Assignment } from '../../entities/assignment';
 import type { SwapRequest } from '../../entities/swap-request';
+import type { SchedulingNotificationRequestSchemas } from '../../scheduling-notification-kinds';
 import type { IChurchNotifications } from './church-notifications';
 import type {
   IScheduleBaseline,
@@ -64,6 +65,6 @@ export interface SwapRequestCoverNoticesDependencies {
   ministryRepository: MinistryRepository;
   swapRequestRepository: SwapRequestRepository;
   volunteerRepository: VolunteerRepository;
-  notifications: IChurchNotifications;
+  notifications: IChurchNotifications<SchedulingNotificationRequestSchemas>;
   scheduleBaseline: IScheduleBaseline;
 }

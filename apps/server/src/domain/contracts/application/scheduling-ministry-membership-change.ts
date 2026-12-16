@@ -1,3 +1,4 @@
+import type { SchedulingNotificationRequestSchemas } from '../../scheduling-notification-kinds';
 import type { IAvailabilityOpener } from './availability-opener';
 import type { IChurchNotifications } from './church-notifications';
 import type {
@@ -8,7 +9,7 @@ import type { MembershipSchedulingRepository } from '@/domain/contracts/infrastr
 
 export interface SchedulingMinistryMembershipChangeDependencies {
   availabilityOpener: IAvailabilityOpener;
-  notifications: IChurchNotifications;
+  notifications: IChurchNotifications<SchedulingNotificationRequestSchemas>;
   repository: MembershipSchedulingRepository;
 }
 

@@ -9,31 +9,35 @@ import type {
   IChurchNotifications,
 } from '../domain/contracts/application/church-notifications';
 import type { OutboxRepository } from '../domain/contracts/infrastructure/outbox.repository';
-import {
-  type NotificationRequest,
-  type NotificationRequestKind,
-  notificationRequestDataSchemas,
+import type {
+  NotificationRequest,
+  RequestSchemas,
 } from '../domain/notification-kinds';
 
-export class ChurchNotifications implements IChurchNotifications {
+export class ChurchNotifications<S extends RequestSchemas>
+  implements IChurchNotifications<S>
+{
   private readonly outboxRepository: OutboxRepository;
   private readonly churchIdentity: ChurchIdentitySnapshotter;
+  private readonly schemas: S;
 
   constructor({
     outboxRepository,
     churchIdentity,
-  }: ChurchNotificationsDependencies) {
+    schemas,
+  }: ChurchNotificationsDependencies<S>) {
     this.outboxRepository = outboxRepository;
     this.churchIdentity = churchIdentity;
+    this.schemas = schemas;
   }
 
-  async enqueue<K extends NotificationRequestKind>({
+  async enqueue<K extends keyof S & string>({
     tx,
     kind,
     to,
     data,
     hold,
-  }: EnqueueNotificationInput<K>): Promise<void> {
+  }: EnqueueNotificationInput<S, K>): Promise<void> {
     const recipients = new Map(
       to.map((recipient) => [
         `${recipient.churchId}/${recipient.userId}`,
@@ -49,13 +53,11 @@ export class ChurchNotifications implements IChurchNotifications {
         (await this.churchIdentity.snapshot({ churchId, tx }));
       identities.set(churchId, identity);
       // Parsed by the kind's own schema, so kind and data agree.
-      const request = {
+      const schema = this.schemas[kind] as S[K];
+      const request: NotificationRequest = {
         kind,
-        data: notificationRequestDataSchemas[kind].parse({
-          ...data,
-          ...identity,
-        }),
-      } as NotificationRequest;
+        data: schema.parse({ ...data, ...identity }),
+      };
       await this.outboxRepository.enqueueNotification({
         scopeId: churchId,
         payload: { to: { userId, churchId }, ...request },

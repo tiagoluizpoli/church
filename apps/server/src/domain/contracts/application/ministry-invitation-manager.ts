@@ -10,6 +10,7 @@ import type {
 } from '../../branded-ids';
 import type { MinistryInvitation } from '../../entities/ministry-invitation';
 import type { MinistryAccessLevel } from '../../entities/ministry-membership';
+import type { CoreNotificationRequestSchemas } from '../../notification-kinds';
 import type { ResendThrottleState } from '../../services/invitations/resend-throttle.types';
 import type { IAuthorityManager } from './authority-manager';
 import type { ChurchIdentitySnapshotter } from './church-identity-snapshotter';
@@ -190,7 +191,7 @@ export interface DbMinistryInvitationManagerDependencies {
   ministryRepository: MinistryRepository;
   authorityManager: IAuthorityManager;
   unitOfWork: UnitOfWork;
-  notifications: IChurchNotifications;
+  notifications: IChurchNotifications<CoreNotificationRequestSchemas>;
   churchIdentity: ChurchIdentitySnapshotter;
   config: AppConfig;
 }

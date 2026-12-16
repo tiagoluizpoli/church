@@ -4,6 +4,7 @@ import { ChurchNotifications } from '@/application/church-notifications';
 import type { ChurchIdentitySnapshotter } from '@/domain/contracts/application/church-identity-snapshotter';
 import type { MintMinistryInvitationInput } from '@/domain/contracts/application/ministry-invitation-manager';
 import type { MinistryInvitation } from '@/domain/entities/ministry-invitation';
+import { notificationRequestDataSchemas as coreNotificationRequestDataSchemas } from '@/domain/notification-kinds';
 import { normalizeInvitationEmail } from '@/domain/services/invitations/normalize-invitation-email';
 import {
   DrizzleMinistryInvitationRepository,
@@ -41,6 +42,7 @@ export async function storeMemberInvitation({
   const repo = new DrizzleMinistryInvitationRepository({ db, config });
   const outboxRepository = new DrizzleOutboxRepository({ db });
   const notifications = new ChurchNotifications({
+    schemas: coreNotificationRequestDataSchemas,
     outboxRepository,
     churchIdentity,
   });

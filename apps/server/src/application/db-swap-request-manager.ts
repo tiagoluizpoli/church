@@ -59,6 +59,7 @@ import {
   SwapRequestUnpublishedError,
 } from '../domain/errors/swap-request';
 import { UndoWindowClosedError } from '../domain/errors/undo-window-closed';
+import type { SchedulingNotificationRequestSchemas } from '../domain/scheduling-notification-kinds';
 
 export class DbSwapRequestManager implements ISwapRequestManager {
   private readonly swapRequestRepo: SwapRequestRepository;
@@ -71,7 +72,7 @@ export class DbSwapRequestManager implements ISwapRequestManager {
   private readonly churchRepo: ChurchRepository;
   private readonly volunteerRepo: VolunteerRepository;
   private readonly recipients: IChurchRecipients;
-  private readonly notifications: IChurchNotifications;
+  private readonly notifications: IChurchNotifications<SchedulingNotificationRequestSchemas>;
   private readonly undoWindows: IUndoWindows;
   private readonly auditRepo: AssignmentAuditRepository;
   private readonly lifecycle: IAssignmentLifecycle;

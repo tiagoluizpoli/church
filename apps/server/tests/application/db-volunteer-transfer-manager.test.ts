@@ -29,6 +29,7 @@ import type {
 import type { Church } from '@/domain/entities/church';
 import { MinistryInvitation } from '@/domain/entities/ministry-invitation';
 import type { Volunteer } from '@/domain/entities/volunteer';
+import type { CoreNotificationRequestSchemas } from '@/domain/notification-kinds';
 
 const DESTINATION_CHURCH_ID = ChurchId.from(
   '11111111-1111-4111-8111-111111111111',
@@ -235,7 +236,7 @@ function createHarness(overrides: HarnessOverrides = {}) {
     },
   };
 
-  const notifications: IChurchNotifications = {
+  const notifications: IChurchNotifications<CoreNotificationRequestSchemas> = {
     enqueue: vi.fn().mockResolvedValue(undefined),
   };
 

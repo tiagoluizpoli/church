@@ -102,6 +102,7 @@ const {
   ministryInvitationRepository,
   churchRepository,
   notifications,
+  schedulingNotifications,
 } = createMinistryInvitationTestHarness({ db: testDb });
 
 let app: FastifyTypedInstance;
@@ -920,7 +921,7 @@ describe('accepting a Ministry Invitation while its Ministry asks for availabili
   const ASKED_AT = '2026-12-01T12:00:00.000Z';
   const checkManager = buildAvailabilityCheckManager({
     db: testDb,
-    notifications,
+    notifications: schedulingNotifications,
   });
   const churchId = () => ChurchId.from(fixture.churchA.id);
   const ministryId = () => MinistryId.from(fixture.ministryOneA);

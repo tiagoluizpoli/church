@@ -1,6 +1,8 @@
 import type { IAssignmentLifecycle } from './assignment-lifecycle';
 import type {
   EventAddedInput,
+  EventCancellationInput,
+  EventCancelledInput,
   EventChangeWithdrawInput,
 } from './calendar-change';
 import type { IChurchNotifications } from './church-notifications';
@@ -13,18 +15,20 @@ import type {
   MinistryParticipationRepository,
   SeededMinistry,
 } from '@/domain/contracts/infrastructure/ministry-participation.repository';
-import type { PlanningEventRepository } from '@/domain/contracts/infrastructure/planning-event.repository';
 import type { ShiftRepository } from '@/domain/contracts/infrastructure/shift.repository';
 import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
+import type { UnavailableShiftRepository } from '@/domain/contracts/infrastructure/unavailable-shift.repository';
 import type { VolunteerRepository } from '@/domain/contracts/infrastructure/volunteer.repository';
 import type { Church } from '@/domain/entities/church';
 import type { Cycle } from '@/domain/entities/cycle';
 import type { Event } from '@/domain/entities/event';
+import type { CancellationImpact } from '@/domain/services/planning/event-cancellation.types';
+import type { InstantBounds } from '@/domain/services/planning/event-move.types';
+import type { CancellationScopeAssignment } from '@/domain/services/scheduling/event-cancellation-staffing.types';
 import type {
-  InstantBounds,
   MoveClash,
   MoveScopeAssignment,
-} from '@/domain/services/planning/event-move.types';
+} from '@/domain/services/scheduling/event-move-staffing.types';
 
 export interface SchedulingCalendarChangeDependencies {
   participationRepository: MinistryParticipationRepository;
@@ -35,7 +39,7 @@ export interface SchedulingCalendarChangeDependencies {
   churchRepository: ChurchRepository;
   recipients: IChurchRecipients;
   assignmentRepository: AssignmentRepository;
-  eventRepository: PlanningEventRepository;
+  unavailableShiftRepository: UnavailableShiftRepository;
   assignmentLifecycle: IAssignmentLifecycle;
 }
 
@@ -62,4 +66,13 @@ export interface EnqueueEventMovedInput {
   previous: InstantBounds;
   proposed: InstantBounds;
   tx: TransactionContext;
+}
+
+export interface EnqueueEventCancelledInput
+  extends EventCancellationInput,
+    EventCancelledInput {
+  /** The impact the leaders are told, as read under the confirm's locks. */
+  impact: CancellationImpact;
+  /** The scope's active Assignments before any cancellation. */
+  scopeAssignments: CancellationScopeAssignment[];
 }

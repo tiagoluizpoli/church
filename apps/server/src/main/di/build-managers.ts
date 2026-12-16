@@ -173,7 +173,6 @@ export function buildManagers({
   });
   const scheduleChangeReader = new DbScheduleChangeReader({
     assignmentRepository,
-    eventRepository: planningEventRepository,
     participationRepository: ministryParticipationRepository,
     roleRepository,
     shiftRepository,
@@ -368,7 +367,7 @@ export function buildManagers({
       churchRepository,
       recipients,
       assignmentRepository,
-      eventRepository: planningEventRepository,
+      unavailableShiftRepository,
       assignmentLifecycle,
     }),
   ];
@@ -393,9 +392,6 @@ export function buildManagers({
       churchRepository,
       unitOfWork,
       eventTimeBlockRepository,
-      assignmentLifecycle,
-      recipients,
-      notifications,
       calendarChanges,
     });
   // Every Module that answers the Volunteer's Home; Scheduling only, today.

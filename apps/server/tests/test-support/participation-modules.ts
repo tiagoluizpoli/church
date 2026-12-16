@@ -90,7 +90,6 @@ export function buildParticipationModules(
 ): ParticipationModules {
   const scheduleChangeReader = new DbScheduleChangeReader({
     assignmentRepository: repositories.assignmentRepository,
-    eventRepository: repositories.eventRepository,
     participationRepository: repositories.participationRepository,
     roleRepository: repositories.roleRepository,
     shiftRepository: repositories.shiftRepository,

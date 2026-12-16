@@ -4,8 +4,11 @@ import {
   eventTimeBlock,
   ministry,
   ministryParticipation,
+  role,
+  sector,
   shift,
   shiftRequirement,
+  swapRequest,
   user,
   volunteer,
 } from '@church/db';
@@ -17,6 +20,7 @@ import {
   between,
   count,
   eq,
+  exists,
   gt,
   inArray,
   isNull,
@@ -32,6 +36,7 @@ import {
   EventTimeBlockId,
   MinistryId,
   ShiftId,
+  UserId,
   VolunteerId,
 } from '../../domain/branded-ids';
 import type {
@@ -49,6 +54,7 @@ import type {
   ListAssignmentsByShiftInput,
   ListAssignmentsByVolunteerInRangeInput,
   ListAssignmentsByVolunteersInput,
+  ListCancellationScopeAssignmentsInput,
   ListMoveClashCandidatesInput,
   ListMoveScopeAssignmentsInput,
   ListPublishedAssignmentsByVolunteerInput,
@@ -61,10 +67,11 @@ import {
   type Assignment,
   PUBLISHED_ASSIGNMENT_STATUSES,
 } from '../../domain/entities/assignment';
+import type { CancellationScopeAssignment } from '../../domain/services/scheduling/event-cancellation-staffing.types';
 import type {
   MoveClashCandidate,
   MoveScopeAssignment,
-} from '../../domain/services/planning/event-move.types';
+} from '../../domain/services/scheduling/event-move-staffing.types';
 import { mapAssignment } from '../mappers/assignment.mapper';
 import type {
   DrizzleAssignmentRepositoryInput,
@@ -646,6 +653,87 @@ export class DrizzleAssignmentRepository implements AssignmentRepository {
       volunteerId: VolunteerId.from(row.volunteerId),
       shiftStart: fromDate({ date: row.shiftStart }),
       shiftEnd: fromDate({ date: row.shiftEnd }),
+    }));
+  }
+
+  async listCancellationScopeAssignments({
+    churchId,
+    eventId,
+    eventTimeBlockId,
+    tx,
+  }: ListCancellationScopeAssignmentsInput): Promise<
+    CancellationScopeAssignment[]
+  > {
+    const client = getClient({ db: this.db, tx });
+    const conditions: SQL[] = [
+      withChurchIsolation({ table: assignment, churchId }),
+      eq(eventTimeBlock.eventId, eventId),
+      inArray(assignment.status, ACTIVE_ASSIGNMENT_STATUSES),
+    ];
+    if (eventTimeBlockId) {
+      conditions.push(eq(eventTimeBlock.id, eventTimeBlockId));
+    }
+    const openRequest = client
+      .select({ id: swapRequest.id })
+      .from(swapRequest)
+      .where(
+        and(
+          eq(swapRequest.assignmentId, assignment.id),
+          eq(swapRequest.status, 'open'),
+        ),
+      );
+    const published = and(
+      eq(ministryParticipation.state, 'published'),
+      inArray(assignment.status, [...PUBLISHED_ASSIGNMENT_STATUSES]),
+    );
+    const rows = await client
+      .select({
+        assignmentId: assignment.id,
+        eventTimeBlockId: shift.eventTimeBlockId,
+        shiftId: shift.id,
+        volunteerId: assignment.volunteerId,
+        userId: volunteer.userId,
+        ministryId: ministry.id,
+        ministryName: ministry.name,
+        roleName: role.name,
+        sectorName: sector.name,
+        shiftStart: shift.startTime,
+        shiftEnd: shift.endTime,
+        published: sql<boolean>`${published}`,
+        openSwapRequest: sql<boolean>`${exists(openRequest)}`,
+      })
+      .from(assignment)
+      .innerJoin(shift, eq(shift.id, assignment.shiftId))
+      .innerJoin(eventTimeBlock, eq(eventTimeBlock.id, shift.eventTimeBlockId))
+      .innerJoin(volunteer, eq(volunteer.id, assignment.volunteerId))
+      .innerJoin(role, eq(role.id, assignment.roleId))
+      .innerJoin(
+        shiftRequirement,
+        eq(shiftRequirement.id, assignment.shiftRequirementId),
+      )
+      .innerJoin(sector, eq(sector.id, shiftRequirement.sectorId))
+      .innerJoin(
+        ministryParticipation,
+        eq(ministryParticipation.id, assignment.participationId),
+      )
+      .innerJoin(ministry, eq(ministry.id, ministryParticipation.ministryId))
+      .where(and(...conditions))
+      .orderBy(asc(shift.startTime), asc(assignment.id));
+
+    return rows.map((row) => ({
+      assignmentId: AssignmentId.from(row.assignmentId),
+      eventTimeBlockId: EventTimeBlockId.from(row.eventTimeBlockId),
+      shiftId: ShiftId.from(row.shiftId),
+      volunteerId: VolunteerId.from(row.volunteerId),
+      userId: UserId.from(row.userId),
+      ministryId: MinistryId.from(row.ministryId),
+      ministryName: row.ministryName,
+      roleName: row.roleName,
+      sectorName: row.sectorName,
+      shiftStart: fromDate({ date: row.shiftStart }),
+      shiftEnd: fromDate({ date: row.shiftEnd }),
+      published: row.published,
+      openSwapRequest: row.openSwapRequest,
     }));
   }
 }

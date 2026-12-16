@@ -23,7 +23,6 @@ import type {
   MinistryParticipationRepository,
   ScheduleLastToldRow,
 } from '@/domain/contracts/infrastructure/ministry-participation.repository';
-import type { PlanningEventRepository } from '@/domain/contracts/infrastructure/planning-event.repository';
 import type { RoleRepository } from '@/domain/contracts/infrastructure/role.repository';
 import type { ShiftRepository } from '@/domain/contracts/infrastructure/shift.repository';
 import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
@@ -127,7 +126,6 @@ export interface CompareLiveScheduleAssignmentsInput {
 
 export interface DbScheduleChangeReaderDependencies {
   assignmentRepository: AssignmentRepository;
-  eventRepository: PlanningEventRepository;
   participationRepository: MinistryParticipationRepository;
   roleRepository: RoleRepository;
   shiftRepository: ShiftRepository;

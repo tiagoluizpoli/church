@@ -17,7 +17,6 @@ import {
 } from 'vitest';
 import { AuthorityGuard } from '@/api/auth/authority-guard';
 import { NotificationController } from '@/api/controllers/notification-controller';
-import { ChurchRecipients } from '@/application/church-recipients';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbNotificationManager } from '@/application/db-notification-manager';
 import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
@@ -45,7 +44,6 @@ import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
 } from '@/tests/scheduling-reshape/setup';
-import { buildDrizzleAssignmentLifecycle } from '@/tests/test-support/assignment-lifecycle';
 import { buildDrizzleCalendarChanges } from '@/tests/test-support/calendar-changes';
 import {
   at,
@@ -83,13 +81,6 @@ const planningEventManager = new DbPlanningEventManager({
   churchRepository,
   unitOfWork,
   eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({ db }),
-  assignmentLifecycle: buildDrizzleAssignmentLifecycle({ db })
-    .assignmentLifecycle,
-  recipients: new ChurchRecipients({
-    churchRepository,
-    volunteerRepository: harness.volunteerRepository,
-  }),
-  notifications: harness.notifications,
 });
 
 const activeChurchResolver = { resolve: vi.fn() };

@@ -12,11 +12,9 @@ import { Event } from '@/domain/entities/event';
 import { EventTimeBlock } from '@/domain/entities/event-time-block';
 import { EventOutsideCycleError } from '@/domain/errors/event-outside-cycle';
 import { MoveWindowClosedError } from '@/domain/errors/move-window-closed';
-import {
-  findMoveClashes,
-  proposeMove,
-} from '@/domain/services/planning/event-move';
+import { proposeMove } from '@/domain/services/planning/event-move';
 import type { MoveScope } from '@/domain/services/planning/event-move.types';
+import { findMoveClashes } from '@/domain/services/scheduling/event-move-staffing';
 
 const CHURCH_ID = '11111111-1111-4111-8111-111111111111';
 const TIME_ZONE = 'America/Sao_Paulo';

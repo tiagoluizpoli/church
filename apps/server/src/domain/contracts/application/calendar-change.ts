@@ -7,15 +7,20 @@ import type {
   EventTimeBlockId,
   MinistryId,
   UserId,
+  VolunteerId,
 } from '../../branded-ids';
 import type { Church } from '../../entities/church';
 import type { Cycle } from '../../entities/cycle';
 import type { Event, EventWithEventTimeBlocks } from '../../entities/event';
 import type { EventTimeBlock } from '../../entities/event-time-block';
+import type {
+  CancellationImpact,
+  CancellationScope,
+  ResolvedCancellationScope,
+} from '../../services/planning/event-cancellation.types';
 import type { EditProposal } from '../../services/planning/event-edit.types';
 import type {
   InstantBounds,
-  MoveClash,
   MoveProposal,
 } from '../../services/planning/event-move.types';
 import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
@@ -111,10 +116,27 @@ export interface EventEditedInput {
   proposed: InstantBounds;
 }
 
+/**
+ * A Module's row that a move or edit would double-book, which confirm
+ * withdraws: the move and edit previews list it. The ids are the Module's own.
+ */
+export interface EventChangeClash {
+  assignmentId: string;
+  eventTimeBlockId: EventTimeBlockId;
+  shiftId: string;
+  volunteerId: VolunteerId;
+  volunteerName: string;
+  ministryId: MinistryId;
+  ministryName: string;
+  /** The Shift bounds after the change. */
+  proposedStart: Instant;
+  proposedEnd: Instant;
+}
+
 /** A Module's answer to one move or edit, read after the caller's locks. */
 export interface EventChangeAnswer {
   /** The active Assignments the change would double-book. */
-  clashes: MoveClash[];
+  clashes: EventChangeClash[];
   /** Confirm, before Core writes: withdraws the clashes. */
   withdraw(input: EventChangeWithdrawInput): Promise<void>;
 }
@@ -127,6 +149,43 @@ export interface EventMoveAnswer extends EventChangeAnswer {
 export interface EventEditAnswer extends EventChangeAnswer {
   /** Confirm, once Core changed the Event and added and cancelled blocks. */
   applyEdit(input: EventEditedInput): Promise<void>;
+}
+
+/** A cancellation of a scheduled Event or one of its blocks, as Core resolves it. */
+export interface EventCancellationInput {
+  churchId: ChurchId;
+  church: Church;
+  cycle: Cycle;
+  event: Event;
+  scope: CancellationScope;
+  /** The scope's own bounds and its active blocks. */
+  resolved: ResolvedCancellationScope;
+  tx: TransactionContext;
+}
+
+/** A Module's part of what a cancellation affects: who it tells and closes. */
+export type EventCancellationImpact = Pick<
+  CancellationImpact,
+  'volunteerCount' | 'ministryCount' | 'ministries' | 'openSwapRequestCount'
+>;
+
+export interface EventCancelledInput {
+  /** The ChurchAdmin who confirms; audits the cancellations. */
+  actingUserId: UserId;
+  /** The scope is hidden as it is cancelled. */
+  hidden: boolean;
+}
+
+export interface EventCancelledResult {
+  /** The open SwapRequests the cancellation closed. */
+  openSwapRequestCount: number;
+}
+
+/** A Module's answer to one cancellation, read after the caller's locks. */
+export interface EventCancellationAnswer {
+  impact: EventCancellationImpact;
+  /** Confirm, before Core marks the scope cancelled: tells people, ends this Module's data. */
+  cancel(input: EventCancelledInput): Promise<EventCancelledResult>;
 }
 
 /**
@@ -147,7 +206,7 @@ export interface ICalendarChange {
   applyEventAdded(input: EventAddedInput): Promise<void>;
   /** A block was added to an existing Event. */
   applyEventTimeBlockAdded(input: EventTimeBlockAddedInput): Promise<void>;
-  /** Move or edit confirm, right after Core's Church lock: this Module's locks. */
+  /** Move, edit or cancel confirm, right after Core's Church lock: this Module's locks. */
   lockEventChange(input: EventChangeLockInput): Promise<void>;
   /** Move preview and confirm, after Core's refusals; reads only. */
   answerEventMove(input: EventMoveInput): Promise<EventMoveAnswer>;
@@ -156,4 +215,8 @@ export interface ICalendarChange {
    * Module's refusal of the edit (a dropped block it staffs).
    */
   answerEventEdit(input: EventEditInput): Promise<EventEditAnswer>;
+  /** Cancel preview and confirm, after Core's refusals; reads only. */
+  answerEventCancellation(
+    input: EventCancellationInput,
+  ): Promise<EventCancellationAnswer>;
 }

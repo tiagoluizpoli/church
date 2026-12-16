@@ -5,9 +5,11 @@ import {
   eventTimeBlock,
   eventTimeBlockMove,
   outboxMessage,
+  scheduleLastTold,
   sector,
   shift,
   swapRequest,
+  unavailableShift,
 } from '@church/db';
 import {
   parseCalendarDay,
@@ -16,10 +18,8 @@ import {
   setTestClock,
   toDate,
 } from '@lunalabs/time';
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, inArray } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ChurchNotifications } from '@/application/church-notifications';
-import { ChurchRecipients } from '@/application/church-recipients';
 import { DbCycleManager } from '@/application/db-cycle-manager';
 import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
 import {
@@ -35,6 +35,10 @@ import {
   VolunteerId,
 } from '@/domain/branded-ids';
 import type {
+  EventCancellationAnswer,
+  EventCancellationImpact,
+  EventCancellationInput,
+  EventCancelledInput,
   EventEditAnswer,
   EventEditedInput,
   EventEditInput,
@@ -46,17 +50,15 @@ import type {
 import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
 import { StaffedEventTimeBlockDropError } from '@/domain/errors/staffed-event-time-block-drop';
 import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
-import type { MoveClash } from '@/domain/services/planning/event-move.types';
+import type { MoveClash } from '@/domain/services/scheduling/event-move-staffing.types';
 import { DrizzleActuallyServesRepository } from '@/infrastructure/repositories/drizzle-actually-serves.repository';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
 import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';
 import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
-import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
 import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositories/drizzle-template-precedence.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
-import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
 import { getClient } from '@/infrastructure/repositories/helpers';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildRole } from '@/seeds/builders/ministry';
@@ -71,15 +73,17 @@ import {
   buildShift,
   buildShiftRequirement,
 } from '@/seeds/builders/scheduling';
+import {
+  buildAvailabilityCheck,
+  buildUnavailableShift,
+} from '@/seeds/builders/unavailable-shift';
 import { buildVolunteer } from '@/seeds/builders/volunteer';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
-import { buildDrizzleAssignmentLifecycle } from '@/tests/test-support/assignment-lifecycle';
 import { buildDrizzleCalendarChanges } from '@/tests/test-support/calendar-changes';
-import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 
 const db = schedulingTestDb;
 
@@ -107,7 +111,26 @@ function fakeAnswer() {
     answerEventEdit: vi
       .fn<ICalendarChange['answerEventEdit']>()
       .mockImplementation(async () => editAnswer()),
+    answerEventCancellation: vi
+      .fn<ICalendarChange['answerEventCancellation']>()
+      .mockImplementation(async () => cancellationAnswer()),
   } satisfies ICalendarChange;
+}
+
+const NO_IMPACT: EventCancellationImpact = {
+  volunteerCount: 0,
+  ministryCount: 0,
+  ministries: [],
+  openSwapRequestCount: 0,
+};
+
+function cancellationAnswer(impact = NO_IMPACT) {
+  return {
+    impact,
+    cancel: vi
+      .fn<EventCancellationAnswer['cancel']>()
+      .mockResolvedValue({ openSwapRequestCount: 0 }),
+  } satisfies EventCancellationAnswer;
 }
 
 function moveAnswer(clashes: MoveClash[] = []) {
@@ -141,16 +164,6 @@ function managerAsking(calendarChanges: ICalendarChange[]) {
     churchRepository,
     unitOfWork: new DrizzleUnitOfWork({ db }),
     eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({ db }),
-    assignmentLifecycle: buildDrizzleAssignmentLifecycle({ db })
-      .assignmentLifecycle,
-    recipients: new ChurchRecipients({
-      churchRepository,
-      volunteerRepository: new DrizzleVolunteerRepository({ db }),
-    }),
-    notifications: new ChurchNotifications({
-      churchIdentity: nullChurchIdentity,
-      outboxRepository: new DrizzleOutboxRepository({ db }),
-    }),
     calendarChanges,
   });
 }
@@ -768,6 +781,166 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
   });
 });
 
+/** Every row a cancellation can write. */
+async function cancelSnapshot() {
+  return {
+    ...(await writeSnapshot()),
+    unavailable: await db.select().from(unavailableShift),
+    lastTold: await db.select().from(scheduleLastTold),
+  };
+}
+
+describe('DbPlanningEventManager asks every calendar change answer when an Event or block is cancelled', () => {
+  const partOf = ({ base }: SentSunday): EventCancellationImpact => ({
+    volunteerCount: 2,
+    ministryCount: 1,
+    ministries: [
+      {
+        ministryId: MinistryId.from(base.ministryAId),
+        ministryName: 'Scheduling Ministry A',
+        volunteerCount: 2,
+      },
+    ],
+    openSwapRequestCount: 1,
+  });
+
+  it('previews the scope with every answer’s impact, taking no lock and writing nothing', async () => {
+    const fixture = await seedSentSunday();
+    const first = fakeAnswer();
+    const second = fakeAnswer();
+    const previewed = cancellationAnswer(partOf(fixture));
+    first.answerEventCancellation.mockResolvedValue(previewed);
+    const before = await cancelSnapshot();
+
+    const impact = await managerAsking([first, second]).previewCancellation({
+      churchId: fixture.churchId,
+      cycleId: fixture.cycleId,
+      eventId: fixture.eventId,
+      scope: { kind: 'event' },
+    });
+
+    expect(impact).toEqual({
+      scope: { kind: 'event' },
+      eventId: fixture.eventId,
+      eventTitle: 'Sunday',
+      start: inst('13:00'),
+      end: inst('15:00'),
+      ...partOf(fixture),
+    });
+    for (const answer of [first, second]) {
+      expect(answer.lockEventChange).not.toHaveBeenCalled();
+      expect(answer.answerEventCancellation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          churchId: fixture.churchId,
+          cycle: expect.objectContaining({ id: fixture.cycleId }),
+          event: expect.objectContaining({ id: fixture.eventId }),
+          scope: { kind: 'event' },
+          resolved: {
+            start: inst('13:00'),
+            end: inst('15:00'),
+            eventTimeBlockIds: [fixture.welcomeId, fixture.serviceId],
+          },
+        }),
+      );
+    }
+    expect(previewed.cancel).not.toHaveBeenCalled();
+    expect(await cancelSnapshot()).toEqual(before);
+  });
+
+  it('confirms under the locks: asks again, the answer cancels before Core marks the block cancelled', async () => {
+    const fixture = await seedSentSunday();
+    const answer = fakeAnswer();
+    const steps: string[] = [];
+    // The preview's impact differs: confirm must use what it reads under the locks.
+    const fresh = cancellationAnswer(partOf(fixture));
+    answer.lockEventChange.mockImplementation(async () => {
+      steps.push('lock');
+    });
+    answer.answerEventCancellation.mockImplementation(
+      async ({ tx, resolved }: EventCancellationInput) => {
+        steps.push(`answer ${resolved.eventTimeBlockIds.join(', ')}`);
+        fresh.cancel.mockImplementation(async () => {
+          const { blocks } = await storedBounds(tx, fixture.eventId);
+          steps.push(`cancel ${blocks.join(', ')}`);
+          return { openSwapRequestCount: 3 };
+        });
+        return fresh;
+      },
+    );
+    const scope = {
+      kind: 'eventTimeBlock' as const,
+      eventTimeBlockId: fixture.serviceId,
+    };
+
+    const impact = await managerAsking([answer]).confirmCancellation({
+      churchId: fixture.churchId,
+      cycleId: fixture.cycleId,
+      eventId: fixture.eventId,
+      scope,
+      actingUserId: fixture.actingUserId,
+      hidden: true,
+    });
+
+    expect(steps).toEqual([
+      'lock',
+      `answer ${fixture.serviceId}`,
+      `cancel Welcome ${iso('13:00')} active, Service ${iso('14:00')} active`,
+    ]);
+    expect(answer.lockEventChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        churchId: fixture.churchId,
+        eventId: fixture.eventId,
+      }),
+    );
+    expect(fresh.cancel).toHaveBeenCalledWith({
+      actingUserId: fixture.actingUserId,
+      hidden: true,
+    });
+    expect(impact).toEqual({
+      scope,
+      eventId: fixture.eventId,
+      eventTitle: 'Sunday',
+      start: inst('14:00'),
+      end: inst('15:00'),
+      ...partOf(fixture),
+      openSwapRequestCount: 3,
+    });
+    const blocks = await db
+      .select({
+        label: eventTimeBlock.label,
+        status: eventTimeBlock.status,
+        isHidden: eventTimeBlock.isHidden,
+      })
+      .from(eventTimeBlock)
+      .orderBy(asc(eventTimeBlock.startTime));
+    expect(blocks).toEqual([
+      { label: 'Welcome', status: 'active', isHidden: false },
+      { label: 'Service', status: 'cancelled', isHidden: true },
+    ]);
+  });
+
+  it('cancels nothing when an answer fails', async () => {
+    const fixture = await seedSentSunday();
+    const answer = fakeAnswer();
+    const failing = cancellationAnswer();
+    failing.cancel.mockRejectedValue(new Error('scheduling down'));
+    answer.answerEventCancellation.mockResolvedValue(failing);
+    const before = await cancelSnapshot();
+
+    await expect(
+      managerAsking([answer]).confirmCancellation({
+        churchId: fixture.churchId,
+        cycleId: fixture.cycleId,
+        eventId: fixture.eventId,
+        scope: { kind: 'event' },
+        actingUserId: fixture.actingUserId,
+      }),
+    ).rejects.toThrow('scheduling down');
+
+    expect(await cancelSnapshot()).toEqual(before);
+  });
+});
+
 /**
  * The Sunday's Service Shift, where Ana serves, and her Shift at the Other
  * Event 15:00–16:00 on the same day, both through Ministry A.
@@ -848,7 +1021,12 @@ async function seedStaffedSunday() {
     status: 'open',
     raisedBy: 'user-ana',
   });
-  return { ...fixture, serviceAssignmentId: serviceAssignment.id };
+  return {
+    ...fixture,
+    anaId: ana.id,
+    serviceShiftId: serviceShift.id,
+    serviceAssignmentId: serviceAssignment.id,
+  };
 }
 
 /** Scheduling's own answer, failing once its whole confirm has run. */
@@ -880,6 +1058,17 @@ function schedulingFailingAfterItsWork() {
         },
       };
     },
+    answerEventCancellation: async (input: EventCancellationInput) => {
+      const answer = await scheduling.answerEventCancellation(input);
+      return {
+        ...answer,
+        cancel: async (cancelled: EventCancelledInput) => {
+          await answer.cancel(cancelled);
+          withdrawnInTx.push(await activeAssignmentIds(input.tx));
+          throw new Error('scheduling down');
+        },
+      };
+    },
   } satisfies Partial<ICalendarChange>);
   return { failing, withdrawnInTx };
 }
@@ -888,6 +1077,7 @@ async function activeAssignmentIds(tx: TransactionContext) {
   const rows = await getClient({ db, tx })
     .select({ id: assignment.id })
     .from(assignment)
+    .where(inArray(assignment.status, ['draft', 'pending']))
     .orderBy(asc(assignment.id));
   return rows.map(({ id }) => id);
 }
@@ -958,5 +1148,55 @@ describe("Scheduling's answer failing after it withdrew an Assignment", () => {
     expect(withdrawnInTx).toHaveLength(1);
     expect(withdrawnInTx[0]).not.toContain(fixture.serviceAssignmentId);
     expect(await writeSnapshot()).toEqual(before);
+  });
+
+  it('rolls the whole cancellation back: Event, Assignments, audits, swaps, availability, last told and notices', async () => {
+    const fixture = await seedStaffedSunday();
+    const { churchId, cycleId, base } = fixture;
+    // An availability answer on the Service Shift, and the Schedule Ana was last told.
+    const ministryMembershipId = '44444444-4444-4444-8444-4444444444a1';
+    const check = await buildAvailabilityCheck({
+      db,
+      churchId,
+      cycleId,
+      ministryMembershipId,
+      state: 'confirmed',
+    });
+    await buildUnavailableShift({
+      db,
+      churchId,
+      availabilityCheckId: check.id,
+      shiftId: fixture.serviceShiftId,
+    });
+    await db.insert(scheduleLastTold).values({
+      churchId,
+      ministryId: base.ministryAId,
+      cycleId,
+      volunteerId: fixture.anaId,
+      assignments: [{ assignmentId: fixture.serviceAssignmentId }],
+    });
+    const { failing, withdrawnInTx } = schedulingFailingAfterItsWork();
+    const manager = managerAsking([failing]);
+    const cancellation = {
+      churchId,
+      cycleId,
+      eventId: fixture.eventId,
+      scope: { kind: 'event' as const },
+    };
+    const preview = await manager.previewCancellation(cancellation);
+    expect(preview.openSwapRequestCount).toBe(1);
+    const before = await cancelSnapshot();
+
+    await expect(
+      manager.confirmCancellation({
+        ...cancellation,
+        actingUserId: fixture.actingUserId,
+      }),
+    ).rejects.toThrow('scheduling down');
+
+    // The answer had cancelled Ana's Service Assignment before failing.
+    expect(withdrawnInTx).toHaveLength(1);
+    expect(withdrawnInTx[0]).not.toContain(fixture.serviceAssignmentId);
+    expect(await cancelSnapshot()).toEqual(before);
   });
 });

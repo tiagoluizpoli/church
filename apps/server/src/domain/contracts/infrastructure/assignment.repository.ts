@@ -12,10 +12,11 @@ import type {
   VolunteerId,
 } from '../../branded-ids';
 import type { Assignment, AssignmentStatus } from '../../entities/assignment';
+import type { CancellationScopeAssignment } from '../../services/scheduling/event-cancellation-staffing.types';
 import type {
   MoveClashCandidate,
   MoveScopeAssignment,
-} from '../../services/planning/event-move.types';
+} from '../../services/scheduling/event-move-staffing.types';
 import type { TransactionContext } from './transaction-context';
 
 export interface CreateAssignmentInput {
@@ -184,6 +185,14 @@ export interface ListMoveClashCandidatesInput {
   tx?: TransactionContext;
 }
 
+export interface ListCancellationScopeAssignmentsInput {
+  churchId: ChurchId;
+  eventId: EventId;
+  /** Only this EventTimeBlock's Assignments; absent for the whole Event. */
+  eventTimeBlockId?: EventTimeBlockId;
+  tx?: TransactionContext;
+}
+
 export interface AssignmentRepository {
   create(input: CreateAssignmentRepositoryInput): Promise<Assignment>;
   getById(input: GetAssignmentInput): Promise<Assignment>;
@@ -239,4 +248,12 @@ export interface AssignmentRepository {
   listMoveClashCandidates(
     input: ListMoveClashCandidatesInput,
   ): Promise<MoveClashCandidate[]>;
+  /**
+   * The active Assignments (draft, pending) on the cancellation
+   * scope, flagged published (pending in a published Schedule) and
+   * with an open SwapRequest, with the Shift-line facts N9 freezes.
+   */
+  listCancellationScopeAssignments(
+    input: ListCancellationScopeAssignmentsInput,
+  ): Promise<CancellationScopeAssignment[]>;
 }

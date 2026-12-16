@@ -15,25 +15,21 @@ import type { ICycleEventGenerator } from '../../services/planning/cycle-event-g
 import type {
   CancellationImpact,
   CancellationScope,
-  CancellationScopeAssignment,
-  ResolvedCancellationScope,
 } from '../../services/planning/event-cancellation.types';
 import type { EditProposal } from '../../services/planning/event-edit.types';
 import type { EventGraphTimeBlock } from '../../services/planning/event-graph.types';
 import type {
-  MoveClash,
   MoveProposal,
   MoveScope,
 } from '../../services/planning/event-move.types';
 import type { LosingEventTimeBlock } from '../../services/planning/template-precedence-application.types';
-import type { IAssignmentLifecycle } from './assignment-lifecycle';
 import type {
+  EventCancellationAnswer,
+  EventChangeClash,
   EventEditAnswer,
   EventMoveAnswer,
   ICalendarChange,
 } from './calendar-change';
-import type { IChurchNotifications } from './church-notifications';
-import type { IChurchRecipients } from './church-recipients';
 import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
 import type { CycleRepository } from '@/domain/contracts/infrastructure/cycle.repository';
 import type { EventTemplateRepository } from '@/domain/contracts/infrastructure/event-template.repository';
@@ -175,7 +171,7 @@ export type PreviewPlanningMoveManagerInput = PlanningMoveManagerInput;
 /** The proposed bounds and the Assignments that would clash; nothing is written. */
 export interface PlanningMovePreview {
   proposal: MoveProposal;
-  clashes: MoveClash[];
+  clashes: EventChangeClash[];
 }
 
 export interface ConfirmPlanningMoveManagerInput
@@ -187,7 +183,7 @@ export interface ConfirmPlanningMoveManagerInput
 /** The moved graph and the clashing Assignments confirm actually withdrew. */
 export interface PlanningMoveResult {
   graph: PlanningEventGraph;
-  withdrawn: MoveClash[];
+  withdrawn: EventChangeClash[];
 }
 
 /** One block of an edit; `id` keeps that active block, none adds one. */
@@ -217,7 +213,7 @@ export interface ConfirmPlanningEditManagerInput
 /** The proposed bounds and the Assignments a clash would withdraw; nothing is written. */
 export interface PlanningEditPreview {
   proposal: EditProposal;
-  clashes: MoveClash[];
+  clashes: EventChangeClash[];
 }
 
 /** A cancellation request for one scope: the whole Event or one EventTimeBlock. */
@@ -299,11 +295,9 @@ export interface IPlanningEventManager {
     input: PreviewPlanningCancellationManagerInput,
   ): Promise<CancellationImpact>;
   /**
-   * Recalculates the impact under the Church and Event Participation locks,
-   * then cancels the scope in one transaction: soft-cancels and audits its
-   * active Assignments, closes their open SwapRequests as covered, deletes
-   * its UnavailableShifts and drops its last-told entries. Returns the actual
-   * impact.
+   * Recalculates the impact under the Church lock and each answer's locks,
+   * then in one transaction each answer cancels its part and the scope is
+   * marked cancelled. Returns the actual impact.
    */
   confirmCancellation(
     input: ConfirmPlanningCancellationManagerInput,
@@ -344,22 +338,10 @@ export interface ComputeCancellationInput {
   tx: TransactionContext;
 }
 
-/** The cancellation computation with the facts confirm (and N9/N10) need. */
+/** The cancellation computation: the impact and every answer that confirm asks to cancel. */
 export interface ComputedCancellation {
   impact: CancellationImpact;
-  cycle: Cycle;
-  event: Event;
-  resolved: ResolvedCancellationScope;
-  scopeAssignments: CancellationScopeAssignment[];
-}
-
-export interface EnqueueEventCancelledInput {
-  actingUserId: UserId;
-  church: Church;
-  computed: ComputedCancellation;
-  scope: ConfirmPlanningCancellationManagerInput['scope'];
-  hidden: boolean;
-  tx: TransactionContext;
+  answers: EventCancellationAnswer[];
 }
 
 export interface EnsureCycleWritableInput {
@@ -437,11 +419,8 @@ export interface DbPlanningEventManagerDependencies {
   churchRepository: ChurchRepository;
   unitOfWork: UnitOfWork;
   eventTimeBlockRepository: EventTimeBlockRepository;
-  assignmentLifecycle: IAssignmentLifecycle;
-  recipients: IChurchRecipients;
-  notifications: IChurchNotifications;
   cycleEventGenerator: ICycleEventGenerator;
-  /** Each Module's answer when an Event or block is added (ADR-0022). */
+  /** Each Module's answer when an Event or block changes (ADR-0022). */
   calendarChanges: ICalendarChange[];
 }
 

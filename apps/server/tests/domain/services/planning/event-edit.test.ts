@@ -14,13 +14,13 @@ import { EventTimeBlock } from '@/domain/entities/event-time-block';
 import { EditWindowClosedError } from '@/domain/errors/edit-window-closed';
 import { EventGraphRuleError } from '@/domain/errors/event-graph-rule';
 import { TimeInPastError } from '@/domain/errors/time-in-past';
+import { proposeEdit } from '@/domain/services/planning/event-edit';
+import type { EditProposal } from '@/domain/services/planning/event-edit.types';
 import {
   findEditClashes,
-  proposeEdit,
   proposeShiftBounds,
-} from '@/domain/services/planning/event-edit';
-import type { EditProposal } from '@/domain/services/planning/event-edit.types';
-import type { MoveScopeAssignment } from '@/domain/services/planning/event-move.types';
+} from '@/domain/services/scheduling/event-edit-staffing';
+import type { MoveScopeAssignment } from '@/domain/services/scheduling/event-move-staffing.types';
 
 const CHURCH_ID = '11111111-1111-4111-8111-111111111111';
 const TIME_ZONE = 'America/Sao_Paulo';

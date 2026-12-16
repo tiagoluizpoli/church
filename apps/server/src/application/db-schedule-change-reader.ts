@@ -25,7 +25,6 @@ import type {
 } from '../domain/contracts/application/schedule-change-reader';
 import type { AssignmentRepository } from '../domain/contracts/infrastructure/assignment.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
-import type { PlanningEventRepository } from '../domain/contracts/infrastructure/planning-event.repository';
 import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
 import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.repository';
 import { isActiveAssignmentStatus } from '../domain/entities/assignment';
@@ -39,20 +38,17 @@ import {
 
 export class DbScheduleChangeReader implements IScheduleChangeReader {
   private readonly assignmentRepository: AssignmentRepository;
-  private readonly eventRepository: PlanningEventRepository;
   private readonly participationRepository: MinistryParticipationRepository;
   private readonly roleRepository: RoleRepository;
   private readonly shiftRepository: ShiftRepository;
 
   constructor({
     assignmentRepository,
-    eventRepository,
     participationRepository,
     roleRepository,
     shiftRepository,
   }: DbScheduleChangeReaderDependencies) {
     this.assignmentRepository = assignmentRepository;
-    this.eventRepository = eventRepository;
     this.participationRepository = participationRepository;
     this.roleRepository = roleRepository;
     this.shiftRepository = shiftRepository;
@@ -171,7 +167,7 @@ export class DbScheduleChangeReader implements IScheduleChangeReader {
         schedules: toldSchedules,
         tx,
       }),
-      this.eventRepository.listCycleCancellations({
+      this.shiftRepository.listCycleCancellations({
         churchId,
         cycleIds,
         tx,
@@ -262,7 +258,7 @@ export class DbScheduleChangeReader implements IScheduleChangeReader {
     };
   }
 
-  // SQL twin: `listCycleCancellations` (drizzle-planning-event.repository.ts).
+  // SQL twin: `listCycleCancellations` (drizzle-shift.repository.ts).
   compareScheduleAssignments({
     events,
     blockRequirements,

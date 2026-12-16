@@ -1,8 +1,10 @@
 import type { Instant } from '@lunalabs/time';
 import type {
+  AssignmentId,
   ChurchId,
   CycleId,
   EventId,
+  EventTimeBlockId,
   MinistryId,
   MinistryParticipationId,
   VolunteerId,
@@ -343,6 +345,36 @@ export interface PublishedScheduleParticipation {
   event: Event;
 }
 
+export interface LockEventParticipationsInput {
+  churchId: ChurchId;
+  eventId: EventId;
+  tx: TransactionContext;
+}
+
+export interface ListScopeParticipatingMinistriesInput {
+  churchId: ChurchId;
+  cycleId: CycleId;
+  eventId: EventId;
+  /** The scope's blocks; a Ministry participates when it opted into or staffs one. */
+  eventTimeBlockIds: EventTimeBlockId[];
+  tx: TransactionContext;
+}
+
+export interface ScopeParticipatingMinistry {
+  id: MinistryId;
+  name: string;
+  /** A confirmed availability answer of the Ministry exists in the Cycle. */
+  answersGiven: boolean;
+}
+
+export interface RemoveLastToldAssignmentsInput {
+  churchId: ChurchId;
+  cycleId: CycleId;
+  /** The cancelled Assignments; every other last-told entry stays. */
+  assignmentIds: AssignmentId[];
+  tx: TransactionContext;
+}
+
 export interface MinistryParticipationRepository {
   listScheduleLastTold(
     input: ListScheduleLastToldInput,
@@ -462,6 +494,24 @@ export interface MinistryParticipationRepository {
   listMinistryStaffing(
     input: ListMinistryStaffingInput,
   ): Promise<MinistryStaffingRow[]>;
+  /**
+   * Row-locks (`FOR NO KEY UPDATE`, ascending id) the Event's
+   * MinistryParticipations, the lock Assignment removal and preparation
+   * saves take; needs `tx`.
+   */
+  lockByEvent(input: LockEventParticipationsInput): Promise<void>;
+  /** Active Ministries opted into (or staffing) the scope's blocks, by name: move and cancellation impact. */
+  listScopeParticipatingMinistries(
+    input: ListScopeParticipatingMinistriesInput,
+  ): Promise<ScopeParticipatingMinistry[]>;
+  /**
+   * Drops only these Assignments' entries from every last-told snapshot of
+   * the Cycle, keeping each row (even emptied) and its `toldAt`, so Send
+   * updates neither reports them as removals nor loses a genuine change.
+   */
+  removeLastToldAssignments(
+    input: RemoveLastToldAssignmentsInput,
+  ): Promise<void>;
 }
 
 export interface ScheduleStagesInput {

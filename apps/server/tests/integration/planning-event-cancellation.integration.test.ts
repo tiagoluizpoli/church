@@ -49,6 +49,7 @@ import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-rol
 import { DrizzleShiftRepository } from '@/infrastructure/repositories/drizzle-shift.repository';
 import { DrizzleSwapRequestRepository } from '@/infrastructure/repositories/drizzle-swap-request.repository';
 import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositories/drizzle-template-precedence.repository';
+import { DrizzleUnavailableShiftRepository } from '@/infrastructure/repositories/drizzle-unavailable-shift.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
 import { buildChurchMembership } from '@/seeds/builders/church';
@@ -68,6 +69,13 @@ import { buildDrizzleSwapRequestCoverDependencies } from '@/tests/test-support/s
 
 const db = schedulingTestDb;
 const eventRepository = new DrizzlePlanningEventRepository({ db });
+const assignmentRepository = new DrizzleAssignmentRepository({ db });
+const unavailableShiftRepository = new DrizzleUnavailableShiftRepository({
+  db,
+});
+const participationRepository = new DrizzleMinistryParticipationRepository({
+  db,
+});
 const churchRepository = new DrizzleChurchRepository({ db });
 const unitOfWork = new DrizzleUnitOfWork({ db });
 const managerDependencies = {
@@ -80,16 +88,6 @@ const managerDependencies = {
   churchRepository,
   unitOfWork,
   eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({ db }),
-  assignmentLifecycle: buildDrizzleAssignmentLifecycle({ db })
-    .assignmentLifecycle,
-  recipients: new ChurchRecipients({
-    churchRepository,
-    volunteerRepository: new DrizzleVolunteerRepository({ db }),
-  }),
-  notifications: new ChurchNotifications({
-    churchIdentity: nullChurchIdentity,
-    outboxRepository: new DrizzleOutboxRepository({ db }),
-  }),
 };
 const manager = new DbPlanningEventManager(managerDependencies);
 
@@ -123,19 +121,21 @@ describe('cancellation repository operations', () => {
     const sunday = await seedSentSunday();
     const { churchId, eventId, welcomeId } = sunday;
 
-    const whole = await eventRepository.listCancellationScopeAssignments({
+    const whole = await assignmentRepository.listCancellationScopeAssignments({
       churchId,
       eventId,
     });
-    const block = await eventRepository.listCancellationScopeAssignments({
+    const block = await assignmentRepository.listCancellationScopeAssignments({
       churchId,
       eventId,
       eventTimeBlockId: welcomeId,
     });
-    const foreign = await eventRepository.listCancellationScopeAssignments({
-      churchId: ChurchId.from(sunday.seed.churchBId),
-      eventId,
-    });
+    const foreign = await assignmentRepository.listCancellationScopeAssignments(
+      {
+        churchId: ChurchId.from(sunday.seed.churchBId),
+        eventId,
+      },
+    );
 
     const brief = whole.map(({ assignmentId, published, openSwapRequest }) => ({
       assignmentId,
@@ -181,14 +181,14 @@ describe('cancellation repository operations', () => {
     const { churchId, welcomeId, seed, biaService } = await seedSentSunday();
 
     const foreign = await unitOfWork.run((tx) =>
-      eventRepository.deleteScopeUnavailableShifts({
+      unavailableShiftRepository.deleteScopeUnavailableShifts({
         churchId: ChurchId.from(seed.churchBId),
         eventTimeBlockIds: [welcomeId],
         tx,
       }),
     );
     const deleted = await unitOfWork.run((tx) =>
-      eventRepository.deleteScopeUnavailableShifts({
+      unavailableShiftRepository.deleteScopeUnavailableShifts({
         churchId,
         eventTimeBlockIds: [welcomeId],
         tx,
@@ -210,7 +210,7 @@ describe('cancellation repository operations', () => {
     ];
 
     await unitOfWork.run((tx) =>
-      eventRepository.removeLastToldAssignments({
+      participationRepository.removeLastToldAssignments({
         churchId: ChurchId.from(sunday.seed.churchBId),
         cycleId,
         assignmentIds: cancelled,
@@ -220,7 +220,7 @@ describe('cancellation repository operations', () => {
     expect((await lastToldOf(bia.volunteer.id))?.assignments).toHaveLength(1);
 
     await unitOfWork.run((tx) =>
-      eventRepository.removeLastToldAssignments({
+      participationRepository.removeLastToldAssignments({
         churchId,
         cycleId,
         assignmentIds: cancelled,
@@ -590,10 +590,13 @@ describe('a SwapRequest raised while confirm runs', () => {
     }
     const pausedManager = new DbPlanningEventManager({
       ...managerDependencies,
-      assignmentLifecycle: buildDrizzleAssignmentLifecycle({
+      calendarChanges: buildDrizzleCalendarChanges({
         db,
-        overrides: { swapRequestRepository: new PausedClose({ db }) },
-      }).assignmentLifecycle,
+        assignmentLifecycle: buildDrizzleAssignmentLifecycle({
+          db,
+          overrides: { swapRequestRepository: new PausedClose({ db }) },
+        }).assignmentLifecycle,
+      }),
     });
     const confirming = pausedManager.confirmCancellation(confirm);
     await reached.opened;

@@ -2,6 +2,7 @@ import { ChurchNotifications } from '@/application/church-notifications';
 import { ChurchRecipients } from '@/application/church-recipients';
 import { SchedulingCalendarChange } from '@/application/scheduling-calendar-change';
 import { UsualSetupStaffingSeeder } from '@/application/usual-setup-staffing-seeder';
+import type { IAssignmentLifecycle } from '@/domain/contracts/application/assignment-lifecycle';
 import type { ICalendarChange } from '@/domain/contracts/application/calendar-change';
 import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
 import { ProfileSeeder } from '@/domain/services/church-identity/profile-seeder';
@@ -13,8 +14,8 @@ import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle
 import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
 import { DrizzleMinistrySchedulingSettingsRepository } from '@/infrastructure/repositories/drizzle-ministry-scheduling-settings.repository';
 import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
-import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
 import { DrizzleShiftRepository } from '@/infrastructure/repositories/drizzle-shift.repository';
+import { DrizzleUnavailableShiftRepository } from '@/infrastructure/repositories/drizzle-unavailable-shift.repository';
 import { DrizzleUsualSetupRepository } from '@/infrastructure/repositories/drizzle-usual-setup.repository';
 import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
 import { buildDrizzleAssignmentLifecycle } from '@/tests/test-support/assignment-lifecycle';
@@ -24,6 +25,8 @@ export interface BuildDrizzleCalendarChangesInput {
   db: AnyDrizzleDb;
   /** Omitted: notices go to the outbox, as the composition root sends them. */
   notifications?: IChurchNotifications;
+  /** Omitted: the Drizzle lifecycle the composition root builds. */
+  assignmentLifecycle?: IAssignmentLifecycle;
 }
 
 /** The calendar change answers the composition root injects, built the same way for tests. */
@@ -33,6 +36,9 @@ export function buildDrizzleCalendarChanges({
     churchIdentity: nullChurchIdentity,
     outboxRepository: new DrizzleOutboxRepository({ db }),
   }),
+  assignmentLifecycle = buildDrizzleAssignmentLifecycle({
+    db,
+  }).assignmentLifecycle,
 }: BuildDrizzleCalendarChangesInput): ICalendarChange[] {
   const participationRepository = new DrizzleMinistryParticipationRepository({
     db,
@@ -65,9 +71,8 @@ export function buildDrizzleCalendarChanges({
         volunteerRepository,
       }),
       assignmentRepository: new DrizzleAssignmentRepository({ db }),
-      eventRepository: new DrizzlePlanningEventRepository({ db }),
-      assignmentLifecycle: buildDrizzleAssignmentLifecycle({ db })
-        .assignmentLifecycle,
+      unavailableShiftRepository: new DrizzleUnavailableShiftRepository({ db }),
+      assignmentLifecycle,
     }),
   ];
 }

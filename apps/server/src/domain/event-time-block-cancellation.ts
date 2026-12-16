@@ -4,7 +4,9 @@ import {
   EventCancelledError,
   EventTimeBlockCancelledError,
 } from './errors/event-cancelled';
-import type { ShiftCancellation } from './services/scheduling/assignment-eligibility.types';
+
+/** What cancelled a block: its Event or the block itself. */
+export type EventTimeBlockCancelledBy = 'event' | 'event_time_block';
 
 interface EventTimeBlockCancellationInput {
   event: { status: EventStatus };
@@ -40,7 +42,7 @@ export function isEventTimeBlockHidden({
 export function eventTimeBlockCancellation({
   event,
   eventTimeBlock,
-}: EventTimeBlockCancellationInput): ShiftCancellation | null {
+}: EventTimeBlockCancellationInput): EventTimeBlockCancelledBy | null {
   if (event.status === 'cancelled') return 'event';
   if (eventTimeBlock.status === 'cancelled') return 'event_time_block';
   return null;

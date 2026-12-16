@@ -77,6 +77,8 @@ export function createAssignmentRepositoryFake() {
       vi.fn<AssignmentRepository['listMoveScopeAssignments']>(),
     listMoveClashCandidates:
       vi.fn<AssignmentRepository['listMoveClashCandidates']>(),
+    listCancellationScopeAssignments:
+      vi.fn<AssignmentRepository['listCancellationScopeAssignments']>(),
   } satisfies AssignmentRepository;
 }
 
@@ -307,6 +309,13 @@ export function createMinistryParticipationRepositoryFake() {
       vi.fn<MinistryParticipationRepository['listCycleStaffing']>(),
     listMinistryStaffing:
       vi.fn<MinistryParticipationRepository['listMinistryStaffing']>(),
+    lockByEvent: vi.fn<MinistryParticipationRepository['lockByEvent']>(),
+    listScopeParticipatingMinistries:
+      vi.fn<
+        MinistryParticipationRepository['listScopeParticipatingMinistries']
+      >(),
+    removeLastToldAssignments:
+      vi.fn<MinistryParticipationRepository['removeLastToldAssignments']>(),
   } satisfies MinistryParticipationRepository;
 }
 
@@ -328,25 +337,14 @@ export function createPlanningEventRepositoryFake() {
     deleteEvent: vi.fn<PlanningEventRepository['deleteEvent']>(),
     listHiddenScopes: vi.fn<PlanningEventRepository['listHiddenScopes']>(),
     listCycleEvents: vi.fn<PlanningEventRepository['listCycleEvents']>(),
-    listCycleCancellations:
-      vi.fn<PlanningEventRepository['listCycleCancellations']>(),
     createEventTimeBlock:
       vi.fn<PlanningEventRepository['createEventTimeBlock']>(),
-    lockParticipations: vi.fn<PlanningEventRepository['lockParticipations']>(),
-    listScopeParticipatingMinistries:
-      vi.fn<PlanningEventRepository['listScopeParticipatingMinistries']>(),
     moveEventTimeBlocks:
       vi.fn<PlanningEventRepository['moveEventTimeBlocks']>(),
     retimeEventTimeBlocks:
       vi.fn<PlanningEventRepository['retimeEventTimeBlocks']>(),
-    listCancellationScopeAssignments:
-      vi.fn<PlanningEventRepository['listCancellationScopeAssignments']>(),
     cancelEventTimeBlock:
       vi.fn<PlanningEventRepository['cancelEventTimeBlock']>(),
-    deleteScopeUnavailableShifts:
-      vi.fn<PlanningEventRepository['deleteScopeUnavailableShifts']>(),
-    removeLastToldAssignments:
-      vi.fn<PlanningEventRepository['removeLastToldAssignments']>(),
   } satisfies PlanningEventRepository;
 }
 
@@ -410,6 +408,7 @@ export function createShiftRepositoryFake() {
       .fn<ShiftRepository['listRequirementsByIds']>()
       .mockResolvedValue([]),
     getRequirementForShift: vi.fn<ShiftRepository['getRequirementForShift']>(),
+    listCycleCancellations: vi.fn<ShiftRepository['listCycleCancellations']>(),
   } satisfies ShiftRepository;
 }
 
@@ -467,6 +466,8 @@ export function createUnavailableShiftRepositoryFake() {
       vi.fn<UnavailableShiftRepository['listUnavailableShiftsByChecks']>(),
     replaceUnavailableShiftsForCheck:
       vi.fn<UnavailableShiftRepository['replaceUnavailableShiftsForCheck']>(),
+    deleteScopeUnavailableShifts:
+      vi.fn<UnavailableShiftRepository['deleteScopeUnavailableShifts']>(),
   } satisfies UnavailableShiftRepository;
 }
 

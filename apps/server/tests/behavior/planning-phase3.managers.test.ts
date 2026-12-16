@@ -48,6 +48,7 @@ import {
   createPlanningEventRepositoryFake,
   createShiftRepositoryFake,
   createTransactionContextFake,
+  createUnavailableShiftRepositoryFake,
   createUnitOfWorkFake,
   createUsualSetupRepositoryFake,
   createVolunteerRepositoryFake,
@@ -121,7 +122,7 @@ function createPlanningDependencies() {
           eventChangedRecipients: vi.fn().mockResolvedValue([]),
         },
         assignmentRepository: createAssignmentRepositoryFake(),
-        eventRepository,
+        unavailableShiftRepository: createUnavailableShiftRepositoryFake(),
         assignmentLifecycle: {} as never,
       }),
     ],
@@ -218,12 +219,6 @@ function createPlanningEventHarness() {
     } as never,
     eventTimeBlockRepository,
     // Move confirmation is covered by the HTTP suite on real PostgreSQL.
-    assignmentLifecycle: {} as never,
-    recipients: {
-      ministryLeadersOrAdmins: vi.fn(),
-      eventChangedRecipients: vi.fn().mockResolvedValue([]),
-    },
-    notifications: { enqueue: vi.fn() },
   });
   return {
     manager,

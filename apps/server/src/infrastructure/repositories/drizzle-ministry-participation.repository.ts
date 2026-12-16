@@ -38,7 +38,7 @@ import {
   type SQLWrapper,
   sql,
 } from 'drizzle-orm';
-import type { CycleId, MinistryId } from '../../domain/branded-ids';
+import { type CycleId, MinistryId } from '../../domain/branded-ids';
 import type {
   AssignmentCountInput,
   CountSchedulesByStageInput,
@@ -63,6 +63,8 @@ import type {
   ListScheduleRowsInput,
   ListScheduleSummariesInput,
   ListSchedulesFactsInput,
+  ListScopeParticipatingMinistriesInput,
+  LockEventParticipationsInput,
   LockMinistrySchedulesInput,
   LockParticipationInput,
   LockScheduleParticipationsInput,
@@ -71,6 +73,7 @@ import type {
   OpenSwapRequestCountsInput,
   PublishedScheduleCycleRow,
   PublishedScheduleParticipation,
+  RemoveLastToldAssignmentsInput,
   RequirementStaffingScopeInput,
   SaveScheduleLastToldInput,
   ScheduleCheckCountRow,
@@ -82,6 +85,7 @@ import type {
   ScheduleStageCountRow,
   ScheduleStagesInput,
   ScheduleSummaryRow,
+  ScopeParticipatingMinistry,
   SeededMinistry,
   SeedPlanningParticipationsInput,
   TouchParticipationInput,
@@ -1637,5 +1641,132 @@ export class DrizzleMinistryParticipationRepository
         ? inArray(ministryParticipation.ministryId, ministryIds)
         : undefined,
     );
+  }
+
+  async lockByEvent({
+    churchId,
+    eventId,
+    tx,
+  }: LockEventParticipationsInput): Promise<void> {
+    await getClient({ db: this.db, tx })
+      .select({ id: ministryParticipation.id })
+      .from(ministryParticipation)
+      .where(
+        and(
+          withChurchIsolation({ table: ministryParticipation, churchId }),
+          eq(ministryParticipation.eventId, eventId),
+        ),
+      )
+      .orderBy(asc(ministryParticipation.id))
+      .for('no key update');
+  }
+
+  async listScopeParticipatingMinistries({
+    churchId,
+    cycleId,
+    eventId,
+    eventTimeBlockIds,
+    tx,
+  }: ListScopeParticipatingMinistriesInput): Promise<
+    ScopeParticipatingMinistry[]
+  > {
+    if (eventTimeBlockIds.length === 0) return [];
+    const client = getClient({ db: this.db, tx });
+    const optedIn = client
+      .select({ id: eventTimeBlock.id })
+      .from(actuallyServes)
+      .innerJoin(
+        eventTimeBlock,
+        eq(eventTimeBlock.id, actuallyServes.eventTimeBlockId),
+      )
+      .where(
+        and(
+          eq(actuallyServes.ministryId, ministryParticipation.ministryId),
+          eq(eventTimeBlock.eventId, ministryParticipation.eventId),
+          inArray(actuallyServes.eventTimeBlockId, eventTimeBlockIds),
+        ),
+      );
+    const staffing = client
+      .select({ id: shift.id })
+      .from(shift)
+      .where(
+        and(
+          eq(shift.participationId, ministryParticipation.id),
+          inArray(shift.eventTimeBlockId, eventTimeBlockIds),
+        ),
+      );
+    const answered = client
+      .select({ id: availabilityCheck.id })
+      .from(availabilityCheck)
+      .innerJoin(
+        ministryMembership,
+        eq(ministryMembership.id, availabilityCheck.ministryMembershipId),
+      )
+      .where(
+        and(
+          eq(availabilityCheck.cycleId, cycleId),
+          eq(availabilityCheck.state, 'confirmed'),
+          eq(ministryMembership.ministryId, ministry.id),
+        ),
+      );
+    const rows = await client
+      .select({
+        id: ministry.id,
+        name: ministry.name,
+        answersGiven: sql<boolean>`${exists(answered)}`,
+      })
+      .from(ministryParticipation)
+      .innerJoin(ministry, eq(ministry.id, ministryParticipation.ministryId))
+      .where(
+        and(
+          withChurchIsolation({ table: ministryParticipation, churchId }),
+          eq(ministryParticipation.eventId, eventId),
+          isNull(ministry.deletedAt),
+          sql`(${exists(optedIn)} or ${exists(staffing)})`,
+        ),
+      )
+      .orderBy(asc(ministry.name), asc(ministry.id));
+
+    return rows.map((row) => ({
+      id: MinistryId.from(row.id),
+      name: row.name,
+      answersGiven: row.answersGiven,
+    }));
+  }
+
+  async removeLastToldAssignments({
+    churchId,
+    cycleId,
+    assignmentIds,
+    tx,
+  }: RemoveLastToldAssignmentsInput): Promise<void> {
+    if (assignmentIds.length === 0) return;
+    const ids = sql.join(
+      assignmentIds.map((id) => sql`${id}`),
+      sql`, `,
+    );
+    const cancelled = sql`entry.value ->> 'assignmentId' in (${ids})`;
+    // toldAt stays: a cover closed since the last send is still news to it.
+    await getClient({ db: this.db, tx })
+      .update(scheduleLastTold)
+      .set({
+        assignments: sql`coalesce((
+          select jsonb_agg(entry.value order by entry.position)
+          from jsonb_array_elements(${scheduleLastTold.assignments})
+            with ordinality as entry(value, position)
+          where not (${cancelled})
+        ), '[]'::jsonb)`,
+      })
+      .where(
+        and(
+          eq(scheduleLastTold.churchId, churchId),
+          eq(scheduleLastTold.cycleId, cycleId),
+          sql`exists (
+            select 1
+            from jsonb_array_elements(${scheduleLastTold.assignments}) as entry(value)
+            where ${cancelled}
+          )`,
+        ),
+      );
   }
 }

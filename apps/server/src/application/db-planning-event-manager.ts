@@ -11,18 +11,15 @@ import type {
   EventId,
   EventTemplateId,
   EventTimeBlockId,
-  UserId,
 } from '../domain/branded-ids';
-import type { IAssignmentLifecycle } from '../domain/contracts/application/assignment-lifecycle';
 import type {
+  EventCancellationAnswer,
   EventChangeLockInput,
   EventEditAnswer,
   EventMoveAnswer,
   EventTimeBlockAddedInput,
   ICalendarChange,
 } from '../domain/contracts/application/calendar-change';
-import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
-import type { IChurchRecipients } from '../domain/contracts/application/church-recipients';
 import type {
   AssertBlockGraphInput,
   ChangedPublicFieldsInput,
@@ -40,7 +37,6 @@ import type {
   DbPlanningEventManagerDependencies,
   DeletePlanningEventManagerInput,
   DeletePlanningEventTimeBlockManagerInput,
-  EnqueueEventCancelledInput,
   EnsureCycleWritableInput,
   EnsureWritableEventInput,
   GeneratedPlanningCounts,
@@ -89,14 +85,8 @@ import type {
   ExistingGeneratedEventTimeBlockFingerprint,
   ICycleEventGenerator,
 } from '../domain/services/planning/cycle-event-generator.types';
-import {
-  resolveCancellationScope,
-  summarizeCancellationImpact,
-} from '../domain/services/planning/event-cancellation';
-import type {
-  CancellationImpact,
-  CancellationScopeAssignment,
-} from '../domain/services/planning/event-cancellation.types';
+import { resolveCancellationScope } from '../domain/services/planning/event-cancellation';
+import type { CancellationImpact } from '../domain/services/planning/event-cancellation.types';
 import { proposeEdit } from '../domain/services/planning/event-edit';
 import { assertEventGraph } from '../domain/services/planning/event-graph';
 import type {
@@ -126,9 +116,6 @@ export class DbPlanningEventManager implements IPlanningEventManager {
   private readonly churchRepository: ChurchRepository;
   private readonly unitOfWork: UnitOfWork;
   private readonly eventTimeBlockRepository: EventTimeBlockRepository;
-  private readonly assignmentLifecycle: IAssignmentLifecycle;
-  private readonly recipients: IChurchRecipients;
-  private readonly notifications: IChurchNotifications;
   private readonly generator: ICycleEventGenerator;
   private readonly calendarChanges: ICalendarChange[];
 
@@ -140,9 +127,6 @@ export class DbPlanningEventManager implements IPlanningEventManager {
     churchRepository,
     unitOfWork,
     eventTimeBlockRepository,
-    assignmentLifecycle,
-    recipients,
-    notifications,
     cycleEventGenerator,
     calendarChanges,
   }: DbPlanningEventManagerDependencies) {
@@ -155,9 +139,6 @@ export class DbPlanningEventManager implements IPlanningEventManager {
     this.churchRepository = churchRepository;
     this.unitOfWork = unitOfWork;
     this.eventTimeBlockRepository = eventTimeBlockRepository;
-    this.assignmentLifecycle = assignmentLifecycle;
-    this.recipients = recipients;
-    this.notifications = notifications;
   }
 
   async generateFromTemplates(
@@ -1345,50 +1326,21 @@ export class DbPlanningEventManager implements IPlanningEventManager {
 
     return this.unitOfWork.run(async (tx) => {
       // Move's lock order: Assignment creation takes the Church lock, removal
-      // and preparation saves the Participation locks, so the recalculation
-      // below sees every committed Assignment and a racing confirm finds the
-      // scope already cancelled.
+      // and preparation saves the answers' locks, so the recalculation below
+      // sees every committed Assignment and a racing confirm finds the scope
+      // already cancelled.
       await this.cycleRepository.acquireChurchLock({ churchId, tx });
-      await this.eventRepository.lockParticipations({ churchId, eventId, tx });
-      const computed = await this.computeCancellation({ input, church, tx });
-      const { impact, cycle, resolved, scopeAssignments } = computed;
-      // Frozen before any write: the Shifts and counts the rows carry are
-      // exactly what the writes below cancel.
-      await this.enqueueEventCancelled({
-        actingUserId,
+      await this.lockEventChange({ churchId, eventId, tx });
+      const { impact, answers } = await this.computeCancellation({
+        input,
         church,
-        computed,
-        scope,
-        hidden,
         tx,
       });
-
-      // A request raised while confirm waited is closed too: count closures.
       let openSwapRequestCount = 0;
-      for (const { assignmentId } of scopeAssignments) {
-        const closed = await this.assignmentLifecycle.cancel({
-          churchId,
-          assignmentId,
-          actorId: actingUserId,
-          tx,
-        });
-        if (closed) openSwapRequestCount += 1;
+      for (const answer of answers) {
+        const cancelled = await answer.cancel({ actingUserId, hidden });
+        openSwapRequestCount += cancelled.openSwapRequestCount;
       }
-      const { eventTimeBlockIds } = resolved;
-      await this.eventRepository.deleteScopeUnavailableShifts({
-        churchId,
-        eventTimeBlockIds,
-        tx,
-      });
-      const assignmentIds = scopeAssignments.map(
-        ({ assignmentId }) => assignmentId,
-      );
-      await this.eventRepository.removeLastToldAssignments({
-        churchId,
-        cycleId: cycle.id,
-        assignmentIds,
-        tx,
-      });
       if (scope.kind === 'event') {
         await this.eventRepository.updateEvent({
           churchId,
@@ -1453,108 +1405,9 @@ export class DbPlanningEventManager implements IPlanningEventManager {
   }
 
   /**
-   * N9 per published Volunteer with all of their cancelled Shift lines, then
-   * N10 `cancel` per leader (or fallback admin) of the participating
-   * Ministries, counting only the Volunteers N9 tells. One transaction.
-   */
-  private async enqueueEventCancelled({
-    actingUserId,
-    church,
-    computed: { impact, cycle, event, resolved, scopeAssignments },
-    scope,
-    hidden,
-    tx,
-  }: EnqueueEventCancelledInput): Promise<void> {
-    const churchId = church.id;
-    const hideable = {
-      ...(scope.kind === 'eventTimeBlock' && {
-        eventTimeBlockId: scope.eventTimeBlockId,
-      }),
-      ...(hidden && { hidden }),
-    };
-    const shiftsByUser = new Map<UserId, CancellationScopeAssignment[]>();
-    for (const row of scopeAssignments.filter(({ published }) => published)) {
-      shiftsByUser.set(row.userId, [
-        ...(shiftsByUser.get(row.userId) ?? []),
-        row,
-      ]);
-    }
-    for (const [userId, rows] of shiftsByUser) {
-      await this.notifications.enqueue({
-        tx,
-        kind: 'event_cancelled',
-        to: [{ userId, churchId }],
-        data: {
-          cycleId: cycle.id,
-          eventId: event.id,
-          eventTitle: event.title,
-          ...hideable,
-          start: resolved.start,
-          churchName: church.name,
-          churchTimezone: church.timezone,
-          shifts: rows.map((row) => ({
-            eventTitle: event.title,
-            ministryId: row.ministryId,
-            ministryName: row.ministryName,
-            roleName: row.roleName,
-            sectorName: row.sectorName,
-            startsAt: row.shiftStart,
-            endsAt: row.shiftEnd,
-          })),
-        },
-      });
-    }
-
-    const { ministries } = impact;
-    if (ministries.length === 0) return;
-    const adminName =
-      (await this.churchRepository.findUserName({
-        userId: actingUserId,
-        tx,
-      })) ?? '';
-    const recipients = await this.recipients.eventChangedRecipients({
-      tx,
-      churchId,
-      ministryIds: ministries.map(({ ministryId }) => ministryId),
-      actingUserId,
-    });
-    for (const { ministryIds, ...recipient } of recipients) {
-      const impacts = ministries.filter(({ ministryId }) =>
-        ministryIds.includes(ministryId),
-      );
-      await this.notifications.enqueue({
-        tx,
-        kind: 'event_changed',
-        to: [recipient],
-        data: {
-          cycleId: cycle.id,
-          cycleName: cycle.name,
-          eventId: event.id,
-          eventTitle: event.title,
-          ...hideable,
-          adminName,
-          churchName: church.name,
-          churchTimezone: church.timezone,
-          ministries: impacts.map(({ ministryId, ministryName }) => ({
-            id: ministryId,
-            name: ministryName,
-          })),
-          change: {
-            kind: 'cancel',
-            start: resolved.start,
-            end: resolved.end,
-            impacts,
-          },
-        },
-      });
-    }
-  }
-
-  /**
    * The shared cancellation computation for one scope: lifecycle, isolation
-   * and window refusals, the scope's active Assignments and participating
-   * Ministries, and the impact. Reads only; confirm calls it again under its
-   * locks to get the fresh result.
+   * and window refusals, then every answer and the impact they add up to.
+   * Reads only; confirm calls it again under its locks to get the fresh result.
    */
   private async computeCancellation({
     input,
@@ -1589,31 +1442,37 @@ export class DbPlanningEventManager implements IPlanningEventManager {
       eventTimeBlocks,
       now: currentInstant,
     });
-    const eventTimeBlockId =
-      scope.kind === 'eventTimeBlock' ? scope.eventTimeBlockId : undefined;
-    const scopeAssignments =
-      await this.eventRepository.listCancellationScopeAssignments({
-        churchId,
-        eventId,
-        eventTimeBlockId,
-        tx,
-      });
-    const ministries =
-      await this.eventRepository.listScopeParticipatingMinistries({
-        churchId,
-        cycleId: cycle.id,
-        eventId,
-        eventTimeBlockIds: resolved.eventTimeBlockIds,
-        tx,
-      });
-    const impact = summarizeCancellationImpact({
+    const impact: CancellationImpact = {
       scope,
-      event,
-      resolved,
-      assignments: scopeAssignments,
-      ministries,
-    });
-    return { impact, cycle, event, resolved, scopeAssignments };
+      eventId: event.id,
+      eventTitle: event.title,
+      start: resolved.start,
+      end: resolved.end,
+      volunteerCount: 0,
+      ministryCount: 0,
+      ministries: [],
+      openSwapRequestCount: 0,
+    };
+    const answers: EventCancellationAnswer[] = [];
+    for (const calendarChange of this.calendarChanges) {
+      const answer = await calendarChange.answerEventCancellation({
+        churchId,
+        church,
+        cycle,
+        event,
+        scope,
+        resolved,
+        tx,
+      });
+      // Each Module adds the people and Ministries it tells.
+      const { impact: part } = answer;
+      impact.volunteerCount += part.volunteerCount;
+      impact.ministryCount += part.ministryCount;
+      impact.ministries.push(...part.ministries);
+      impact.openSwapRequestCount += part.openSwapRequestCount;
+      answers.push(answer);
+    }
+    return { impact, answers };
   }
 
   private async ensureCycleWritable({

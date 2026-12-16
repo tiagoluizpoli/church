@@ -9,8 +9,8 @@ import type {
 } from '@/domain/branded-ids';
 import { StaffedEventTimeBlockDropError } from '@/domain/errors/staffed-event-time-block-drop';
 import type { EditProposal } from '@/domain/services/planning/event-edit.types';
-import type { MoveScopeAssignment } from '@/domain/services/planning/event-move.types';
 import { assertNoStaffedDrop } from '@/domain/services/scheduling/event-edit-staffing';
+import type { MoveScopeAssignment } from '@/domain/services/scheduling/event-move-staffing.types';
 
 const at = (hour: number) =>
   parseInstant({

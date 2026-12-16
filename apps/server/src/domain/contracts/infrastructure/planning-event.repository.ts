@@ -1,12 +1,9 @@
 import type {
-  AssignmentId,
   ChurchId,
   CycleId,
   EventId,
   EventTemplateId,
   EventTimeBlockId,
-  MinistryId,
-  ShiftId,
   TemplateTimeBlockId,
 } from '../../branded-ids';
 import type {
@@ -14,7 +11,6 @@ import type {
   EventStatus,
   EventWithEventTimeBlocks,
 } from '../../entities/event';
-import type { CancellationScopeAssignment } from '../../services/planning/event-cancellation.types';
 import type { InstantBounds } from '../../services/planning/event-move.types';
 import type { TransactionContext } from './transaction-context';
 
@@ -65,20 +61,6 @@ export interface ListCycleEventsInput {
   tx?: TransactionContext;
 }
 
-export interface ListCycleCancellationsInput {
-  churchId: ChurchId;
-  cycleIds: CycleId[];
-  tx?: TransactionContext;
-}
-
-/** What one Cycle has cancelled: whole Events and the Shifts of cancelled time blocks. */
-export interface CycleCancellations {
-  cycleId: CycleId;
-  eventIds: EventId[];
-  /** Shifts with a requirement whose block, or whose Event, is cancelled. */
-  shiftIds: ShiftId[];
-}
-
 export interface CreatePlanningEventTimeBlockInput {
   churchId: ChurchId;
   eventId: EventId;
@@ -90,28 +72,6 @@ export interface CreatePlanningEventTimeBlockInput {
   place?: string;
   placeAddressId?: string;
   tx?: TransactionContext;
-}
-
-export interface LockEventParticipationsInput {
-  churchId: ChurchId;
-  eventId: EventId;
-  tx: TransactionContext;
-}
-
-export interface ListScopeParticipatingMinistriesInput {
-  churchId: ChurchId;
-  cycleId: CycleId;
-  eventId: EventId;
-  /** The scope's blocks; a Ministry participates when it opted into or staffs one. */
-  eventTimeBlockIds: EventTimeBlockId[];
-  tx: TransactionContext;
-}
-
-export interface ScopeParticipatingMinistry {
-  id: MinistryId;
-  name: string;
-  /** A confirmed availability answer of the Ministry exists in the Cycle. */
-  answersGiven: boolean;
 }
 
 export interface MoveEventTimeBlocksInput {
@@ -133,34 +93,11 @@ export interface RetimeEventTimeBlocksInput {
   tx: TransactionContext;
 }
 
-export interface ListCancellationScopeAssignmentsInput {
-  churchId: ChurchId;
-  eventId: EventId;
-  /** Only this EventTimeBlock's Assignments; absent for the whole Event. */
-  eventTimeBlockId?: EventTimeBlockId;
-  tx?: TransactionContext;
-}
-
 export interface CancelEventTimeBlockInput {
   churchId: ChurchId;
   eventTimeBlockId: EventTimeBlockId;
   /** Absent: shown. */
   isHidden?: boolean;
-  tx: TransactionContext;
-}
-
-export interface DeleteScopeUnavailableShiftsInput {
-  churchId: ChurchId;
-  /** The cancelled blocks: every mark on one of their Shifts goes. */
-  eventTimeBlockIds: EventTimeBlockId[];
-  tx: TransactionContext;
-}
-
-export interface RemoveLastToldAssignmentsInput {
-  churchId: ChurchId;
-  cycleId: CycleId;
-  /** The cancelled Assignments; every other last-told entry stays. */
-  assignmentIds: AssignmentId[];
   tx: TransactionContext;
 }
 
@@ -194,26 +131,9 @@ export interface PlanningEventRepository {
   listCycleEvents(
     input: ListCycleEventsInput,
   ): Promise<EventWithEventTimeBlocks[]>;
-  /**
-   * The cancelled Events and cancelled-block Shifts of the Cycles, in one read;
-   * a Cycle with nothing cancelled is absent. Hidden scopes included.
-   */
-  listCycleCancellations(
-    input: ListCycleCancellationsInput,
-  ): Promise<CycleCancellations[]>;
   createEventTimeBlock(
     input: CreatePlanningEventTimeBlockInput,
   ): Promise<EventTimeBlockId>;
-  /**
-   * Row-locks (`FOR NO KEY UPDATE`, ascending id) the Event's
-   * MinistryParticipations, the lock Assignment removal and preparation
-   * saves take; needs `tx`.
-   */
-  lockParticipations(input: LockEventParticipationsInput): Promise<void>;
-  /** Active Ministries opted into (or staffing) the scope's blocks, by name: move and cancellation impact. */
-  listScopeParticipatingMinistries(
-    input: ListScopeParticipatingMinistriesInput,
-  ): Promise<ScopeParticipatingMinistry[]>;
   /** Shifts the blocks by one delta, recording each move. */
   moveEventTimeBlocks(input: MoveEventTimeBlocksInput): Promise<void>;
   /**
@@ -221,26 +141,6 @@ export interface PlanningEventRepository {
    * whose bounds change, as `moveEventTimeBlocks` does.
    */
   retimeEventTimeBlocks(input: RetimeEventTimeBlocksInput): Promise<void>;
-  /**
-   * The active Assignments (draft, pending) on the cancellation
-   * scope, flagged published (pending in a published Schedule) and
-   * with an open SwapRequest, with the Shift-line facts N9 freezes.
-   */
-  listCancellationScopeAssignments(
-    input: ListCancellationScopeAssignmentsInput,
-  ): Promise<CancellationScopeAssignment[]>;
   /** Sets one EventTimeBlock `cancelled`; its siblings stay as they are. */
   cancelEventTimeBlock(input: CancelEventTimeBlockInput): Promise<void>;
-  /** Deletes the UnavailableShifts on the blocks' Shifts; returns how many. */
-  deleteScopeUnavailableShifts(
-    input: DeleteScopeUnavailableShiftsInput,
-  ): Promise<number>;
-  /**
-   * Drops only these Assignments' entries from every last-told snapshot of
-   * the Cycle, keeping each row (even emptied) and its `toldAt`, so Send
-   * updates neither reports them as removals nor loses a genuine change.
-   */
-  removeLastToldAssignments(
-    input: RemoveLastToldAssignmentsInput,
-  ): Promise<void>;
 }

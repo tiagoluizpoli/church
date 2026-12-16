@@ -199,7 +199,7 @@ describe('cancellation rules written both in SQL and in TypeScript', () => {
       current: new Map(),
       at: at('01T00:00'),
     });
-    const [cancelled] = await eventRepository.listCycleCancellations({
+    const [cancelled] = await shiftRepository.listCycleCancellations({
       churchId,
       cycleIds: [cycleId],
     });

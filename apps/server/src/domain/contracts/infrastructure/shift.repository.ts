@@ -1,5 +1,7 @@
 import type {
   ChurchId,
+  CycleId,
+  EventId,
   EventTimeBlockId,
   MinistryParticipationId,
   RoleId,
@@ -181,6 +183,20 @@ export interface RetimeShiftsInput {
   tx: TransactionContext;
 }
 
+export interface ListCycleCancellationsInput {
+  churchId: ChurchId;
+  cycleIds: CycleId[];
+  tx?: TransactionContext;
+}
+
+/** What one Cycle has cancelled: whole Events and the Shifts of cancelled time blocks. */
+export interface CycleCancellations {
+  cycleId: CycleId;
+  eventIds: EventId[];
+  /** Shifts with a requirement whose block, or whose Event, is cancelled. */
+  shiftIds: ShiftId[];
+}
+
 export interface ShiftRepository {
   /** The Church's Shifts among the ids, in one read, earliest start first. */
   listByIds(input: ListShiftsByIdsInput): Promise<Shift[]>;
@@ -231,4 +247,11 @@ export interface ShiftRepository {
   getRequirementForShift(
     input: GetRequirementForShiftInput,
   ): Promise<ShiftRequirement>;
+  /**
+   * The cancelled Events and cancelled-block Shifts of the Cycles, in one read;
+   * a Cycle with nothing cancelled is absent. Hidden scopes included.
+   */
+  listCycleCancellations(
+    input: ListCycleCancellationsInput,
+  ): Promise<CycleCancellations[]>;
 }

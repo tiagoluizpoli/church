@@ -13,11 +13,9 @@ import { Event } from '@/domain/entities/event';
 import { EventTimeBlock } from '@/domain/entities/event-time-block';
 import { AdminCancellationWindowClosedError } from '@/domain/errors/admin-cancellation-window-closed';
 import { IllegalStateTransitionError } from '@/domain/errors/illegal-state-transition';
-import {
-  resolveCancellationScope,
-  summarizeCancellationImpact,
-} from '@/domain/services/planning/event-cancellation';
-import type { CancellationScopeAssignment } from '@/domain/services/planning/event-cancellation.types';
+import { resolveCancellationScope } from '@/domain/services/planning/event-cancellation';
+import { summarizeCancellationImpact } from '@/domain/services/scheduling/event-cancellation-staffing';
+import type { CancellationScopeAssignment } from '@/domain/services/scheduling/event-cancellation-staffing.types';
 
 const CHURCH_ID = '11111111-1111-4111-8111-111111111111';
 const at = (hour: number) =>

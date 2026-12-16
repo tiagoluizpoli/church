@@ -51,6 +51,8 @@ function fakeAnswer() {
     lockEventChange: vi.fn<ICalendarChange['lockEventChange']>(),
     answerEventMove: vi.fn<ICalendarChange['answerEventMove']>(),
     answerEventEdit: vi.fn<ICalendarChange['answerEventEdit']>(),
+    answerEventCancellation:
+      vi.fn<ICalendarChange['answerEventCancellation']>(),
   } satisfies ICalendarChange;
 }
 

@@ -1,75 +1,26 @@
-import {
-  actuallyServes,
-  assignment,
-  availabilityCheck,
-  event,
-  eventTimeBlock,
-  eventTimeBlockMove,
-  ministry,
-  ministryMembership,
-  ministryParticipation,
-  role,
-  scheduleLastTold,
-  sector,
-  shift,
-  shiftRequirement,
-  swapRequest,
-  unavailableShift,
-  volunteer,
-} from '@church/db';
+import { event, eventTimeBlock, eventTimeBlockMove } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { compareInstants, fromDate, nowAsDate, toDate } from '@lunalabs/time';
-import {
-  and,
-  asc,
-  eq,
-  exists,
-  getTableColumns,
-  inArray,
-  isNull,
-  or,
-  type SQL,
-  sql,
-} from 'drizzle-orm';
-import {
-  AssignmentId,
-  EventTimeBlockId,
-  MinistryId,
-  ShiftId,
-  UserId,
-  VolunteerId,
-} from '../../domain/branded-ids';
+import { and, asc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
+import type { EventTimeBlockId } from '../../domain/branded-ids';
 import type {
   CancelEventTimeBlockInput,
   CreatePlanningEventInput,
   CreatePlanningEventTimeBlockInput,
-  CycleCancellations,
   DeletePlanningEventInput,
-  DeleteScopeUnavailableShiftsInput,
   GetPlanningEventInput,
   HiddenEventScopes,
-  ListCancellationScopeAssignmentsInput,
-  ListCycleCancellationsInput,
   ListCycleEventsInput,
   ListHiddenEventScopesInput,
-  ListScopeParticipatingMinistriesInput,
-  LockEventParticipationsInput,
   MoveEventTimeBlocksInput,
   PlanningEventRepository,
-  RemoveLastToldAssignmentsInput,
   RetimeEventTimeBlocksInput,
-  ScopeParticipatingMinistry,
   UpdatePlanningEventInput,
 } from '../../domain/contracts/infrastructure/planning-event.repository';
-import {
-  ACTIVE_ASSIGNMENT_STATUSES,
-  PUBLISHED_ASSIGNMENT_STATUSES,
-} from '../../domain/entities/assignment';
 import type {
   Event,
   EventWithEventTimeBlocks,
 } from '../../domain/entities/event';
-import type { CancellationScopeAssignment } from '../../domain/services/planning/event-cancellation.types';
 import { mapEvent } from '../mappers/event.mapper';
 import { mapEventTimeBlock } from '../mappers/event-time-block.mapper';
 import type { AnyDrizzleDb } from './drizzle-db.types';
@@ -278,63 +229,6 @@ export class DrizzlePlanningEventRepository implements PlanningEventRepository {
     }));
   }
 
-  // TS twin: `compareScheduleAssignments` (application/db-schedule-change-reader.ts).
-  async listCycleCancellations({
-    churchId,
-    cycleIds,
-    tx,
-  }: ListCycleCancellationsInput): Promise<CycleCancellations[]> {
-    if (cycleIds.length === 0) return [];
-    const eventCancelled = eq(event.status, 'cancelled');
-    const rows = await getClient({ db: this.db, tx })
-      .select({
-        cycleId: event.cycleId,
-        eventId: event.id,
-        eventCancelled: sql<boolean>`${eventCancelled}`,
-        shiftId: shiftRequirement.shiftId,
-      })
-      .from(event)
-      .leftJoin(
-        eventTimeBlock,
-        and(
-          eq(eventTimeBlock.eventId, event.id),
-          or(eventCancelled, eq(eventTimeBlock.status, 'cancelled')),
-        ),
-      )
-      .leftJoin(shift, eq(shift.eventTimeBlockId, eventTimeBlock.id))
-      .leftJoin(shiftRequirement, eq(shiftRequirement.shiftId, shift.id))
-      .where(
-        and(
-          inArray(event.cycleId, cycleIds),
-          withChurchIsolation({ table: event, churchId }),
-          or(eventCancelled, sql`${eventTimeBlock.id} is not null`),
-        ),
-      )
-      .orderBy(
-        asc(event.cycleId),
-        asc(event.id),
-        asc(shiftRequirement.shiftId),
-        asc(shiftRequirement.id),
-      );
-    const byCycle = new Map<string, CycleCancellations>();
-    for (const row of rows) {
-      const cancellations = byCycle.get(row.cycleId) ?? {
-        cycleId: row.cycleId as CycleCancellations['cycleId'],
-        eventIds: [],
-        shiftIds: [],
-      };
-      const eventId = row.eventId as CycleCancellations['eventIds'][number];
-      if (row.eventCancelled && !cancellations.eventIds.includes(eventId))
-        cancellations.eventIds.push(eventId);
-      if (row.shiftId)
-        cancellations.shiftIds.push(
-          row.shiftId as CycleCancellations['shiftIds'][number],
-        );
-      byCycle.set(row.cycleId, cancellations);
-    }
-    return [...byCycle.values()];
-  }
-
   async createEventTimeBlock(
     input: CreatePlanningEventTimeBlockInput,
   ): Promise<EventTimeBlockId> {
@@ -364,97 +258,6 @@ export class DrizzlePlanningEventRepository implements PlanningEventRepository {
     }
 
     return eventTimeBlockRow.id as EventTimeBlockId;
-  }
-
-  async lockParticipations({
-    churchId,
-    eventId,
-    tx,
-  }: LockEventParticipationsInput): Promise<void> {
-    await getClient({ db: this.db, tx })
-      .select({ id: ministryParticipation.id })
-      .from(ministryParticipation)
-      .where(
-        and(
-          withChurchIsolation({ table: ministryParticipation, churchId }),
-          eq(ministryParticipation.eventId, eventId),
-        ),
-      )
-      .orderBy(asc(ministryParticipation.id))
-      .for('no key update');
-  }
-
-  async listScopeParticipatingMinistries({
-    churchId,
-    cycleId,
-    eventId,
-    eventTimeBlockIds,
-    tx,
-  }: ListScopeParticipatingMinistriesInput): Promise<
-    ScopeParticipatingMinistry[]
-  > {
-    if (eventTimeBlockIds.length === 0) return [];
-    const client = getClient({ db: this.db, tx });
-    const optedIn = client
-      .select({ id: eventTimeBlock.id })
-      .from(actuallyServes)
-      .innerJoin(
-        eventTimeBlock,
-        eq(eventTimeBlock.id, actuallyServes.eventTimeBlockId),
-      )
-      .where(
-        and(
-          eq(actuallyServes.ministryId, ministryParticipation.ministryId),
-          eq(eventTimeBlock.eventId, ministryParticipation.eventId),
-          inArray(actuallyServes.eventTimeBlockId, eventTimeBlockIds),
-        ),
-      );
-    const staffing = client
-      .select({ id: shift.id })
-      .from(shift)
-      .where(
-        and(
-          eq(shift.participationId, ministryParticipation.id),
-          inArray(shift.eventTimeBlockId, eventTimeBlockIds),
-        ),
-      );
-    const answered = client
-      .select({ id: availabilityCheck.id })
-      .from(availabilityCheck)
-      .innerJoin(
-        ministryMembership,
-        eq(ministryMembership.id, availabilityCheck.ministryMembershipId),
-      )
-      .where(
-        and(
-          eq(availabilityCheck.cycleId, cycleId),
-          eq(availabilityCheck.state, 'confirmed'),
-          eq(ministryMembership.ministryId, ministry.id),
-        ),
-      );
-    const rows = await client
-      .select({
-        id: ministry.id,
-        name: ministry.name,
-        answersGiven: sql<boolean>`${exists(answered)}`,
-      })
-      .from(ministryParticipation)
-      .innerJoin(ministry, eq(ministry.id, ministryParticipation.ministryId))
-      .where(
-        and(
-          withChurchIsolation({ table: ministryParticipation, churchId }),
-          eq(ministryParticipation.eventId, eventId),
-          isNull(ministry.deletedAt),
-          sql`(${exists(optedIn)} or ${exists(staffing)})`,
-        ),
-      )
-      .orderBy(asc(ministry.name), asc(ministry.id));
-
-    return rows.map((row) => ({
-      id: MinistryId.from(row.id),
-      name: row.name,
-      answersGiven: row.answersGiven,
-    }));
   }
 
   async moveEventTimeBlocks({
@@ -554,87 +357,6 @@ export class DrizzlePlanningEventRepository implements PlanningEventRepository {
     }
   }
 
-  async listCancellationScopeAssignments({
-    churchId,
-    eventId,
-    eventTimeBlockId,
-    tx,
-  }: ListCancellationScopeAssignmentsInput): Promise<
-    CancellationScopeAssignment[]
-  > {
-    const client = getClient({ db: this.db, tx });
-    const conditions: SQL[] = [
-      withChurchIsolation({ table: assignment, churchId }),
-      eq(eventTimeBlock.eventId, eventId),
-      inArray(assignment.status, ACTIVE_ASSIGNMENT_STATUSES),
-    ];
-    if (eventTimeBlockId) {
-      conditions.push(eq(eventTimeBlock.id, eventTimeBlockId));
-    }
-    const openRequest = client
-      .select({ id: swapRequest.id })
-      .from(swapRequest)
-      .where(
-        and(
-          eq(swapRequest.assignmentId, assignment.id),
-          eq(swapRequest.status, 'open'),
-        ),
-      );
-    const published = and(
-      eq(ministryParticipation.state, 'published'),
-      inArray(assignment.status, [...PUBLISHED_ASSIGNMENT_STATUSES]),
-    );
-    const rows = await client
-      .select({
-        assignmentId: assignment.id,
-        eventTimeBlockId: shift.eventTimeBlockId,
-        shiftId: shift.id,
-        volunteerId: assignment.volunteerId,
-        userId: volunteer.userId,
-        ministryId: ministry.id,
-        ministryName: ministry.name,
-        roleName: role.name,
-        sectorName: sector.name,
-        shiftStart: shift.startTime,
-        shiftEnd: shift.endTime,
-        published: sql<boolean>`${published}`,
-        openSwapRequest: sql<boolean>`${exists(openRequest)}`,
-      })
-      .from(assignment)
-      .innerJoin(shift, eq(shift.id, assignment.shiftId))
-      .innerJoin(eventTimeBlock, eq(eventTimeBlock.id, shift.eventTimeBlockId))
-      .innerJoin(volunteer, eq(volunteer.id, assignment.volunteerId))
-      .innerJoin(role, eq(role.id, assignment.roleId))
-      .innerJoin(
-        shiftRequirement,
-        eq(shiftRequirement.id, assignment.shiftRequirementId),
-      )
-      .innerJoin(sector, eq(sector.id, shiftRequirement.sectorId))
-      .innerJoin(
-        ministryParticipation,
-        eq(ministryParticipation.id, assignment.participationId),
-      )
-      .innerJoin(ministry, eq(ministry.id, ministryParticipation.ministryId))
-      .where(and(...conditions))
-      .orderBy(asc(shift.startTime), asc(assignment.id));
-
-    return rows.map((row) => ({
-      assignmentId: AssignmentId.from(row.assignmentId),
-      eventTimeBlockId: EventTimeBlockId.from(row.eventTimeBlockId),
-      shiftId: ShiftId.from(row.shiftId),
-      volunteerId: VolunteerId.from(row.volunteerId),
-      userId: UserId.from(row.userId),
-      ministryId: MinistryId.from(row.ministryId),
-      ministryName: row.ministryName,
-      roleName: row.roleName,
-      sectorName: row.sectorName,
-      shiftStart: fromDate({ date: row.shiftStart }),
-      shiftEnd: fromDate({ date: row.shiftEnd }),
-      published: row.published,
-      openSwapRequest: row.openSwapRequest,
-    }));
-  }
-
   async cancelEventTimeBlock({
     churchId,
     eventTimeBlockId,
@@ -648,70 +370,6 @@ export class DrizzlePlanningEventRepository implements PlanningEventRepository {
         and(
           withChurchIsolation({ table: eventTimeBlock, churchId }),
           eq(eventTimeBlock.id, eventTimeBlockId),
-        ),
-      );
-  }
-
-  async deleteScopeUnavailableShifts({
-    churchId,
-    eventTimeBlockIds,
-    tx,
-  }: DeleteScopeUnavailableShiftsInput): Promise<number> {
-    if (eventTimeBlockIds.length === 0) return 0;
-    const client = getClient({ db: this.db, tx });
-    const scopeShifts = client
-      .select({ id: shift.id })
-      .from(shift)
-      .where(
-        and(
-          withChurchIsolation({ table: shift, churchId }),
-          inArray(shift.eventTimeBlockId, eventTimeBlockIds),
-        ),
-      );
-    const deleted = await client
-      .delete(unavailableShift)
-      .where(
-        and(
-          withChurchIsolation({ table: unavailableShift, churchId }),
-          inArray(unavailableShift.shiftId, scopeShifts),
-        ),
-      )
-      .returning({ id: unavailableShift.id });
-    return deleted.length;
-  }
-
-  async removeLastToldAssignments({
-    churchId,
-    cycleId,
-    assignmentIds,
-    tx,
-  }: RemoveLastToldAssignmentsInput): Promise<void> {
-    if (assignmentIds.length === 0) return;
-    const ids = sql.join(
-      assignmentIds.map((id) => sql`${id}`),
-      sql`, `,
-    );
-    const cancelled = sql`entry.value ->> 'assignmentId' in (${ids})`;
-    // toldAt stays: a cover closed since the last send is still news to it.
-    await getClient({ db: this.db, tx })
-      .update(scheduleLastTold)
-      .set({
-        assignments: sql`coalesce((
-          select jsonb_agg(entry.value order by entry.position)
-          from jsonb_array_elements(${scheduleLastTold.assignments})
-            with ordinality as entry(value, position)
-          where not (${cancelled})
-        ), '[]'::jsonb)`,
-      })
-      .where(
-        and(
-          eq(scheduleLastTold.churchId, churchId),
-          eq(scheduleLastTold.cycleId, cycleId),
-          sql`exists (
-            select 1
-            from jsonb_array_elements(${scheduleLastTold.assignments}) as entry(value)
-            where ${cancelled}
-          )`,
         ),
       );
   }

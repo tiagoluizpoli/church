@@ -268,7 +268,11 @@
       }
     },
     {
-      "includes": ["apps/server/src/api/**"],
+      "includes": [
+        "apps/server/src/api/**",
+        "apps/server/src/modules/*/api/**",
+        "apps/server/src/shared/api/**"
+      ],
       "linter": {
         "rules": {
           "style": {
@@ -304,7 +308,11 @@
       }
     },
     {
-      "includes": ["apps/server/src/domain/**"],
+      "includes": [
+        "apps/server/src/domain/**",
+        "apps/server/src/modules/*/domain/**",
+        "apps/server/src/shared/domain/**"
+      ],
       "linter": {
         "rules": {
           "style": {
@@ -336,7 +344,11 @@
       }
     },
     {
-      "includes": ["apps/server/src/application/**"],
+      "includes": [
+        "apps/server/src/application/**",
+        "apps/server/src/modules/*/application/**",
+        "apps/server/src/shared/application/**"
+      ],
       "linter": {
         "rules": {
           "style": {
@@ -393,7 +405,11 @@
       }
     },
     {
-      "includes": ["apps/server/src/infrastructure/**"],
+      "includes": [
+        "apps/server/src/infrastructure/**",
+        "apps/server/src/modules/*/infrastructure/**",
+        "apps/server/src/shared/infrastructure/**"
+      ],
       "linter": {
         "rules": {
           "style": {

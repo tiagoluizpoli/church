@@ -2,13 +2,11 @@ import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { useCallback } from 'react';
 import { z } from 'zod';
 import { PeopleDirectoryPage } from '@/features/people/components/people-directory-page';
-import {
-  NO_MINISTRY,
-  PEOPLE_SEARCH_MAX_LENGTH,
-} from '@/features/people/people-queries';
-import type { PeopleFilters } from '@/features/people/people-queries.types';
+import { PEOPLE_SEARCH_MAX_LENGTH } from '@/features/people/people-queries';
 import { CapabilityGate } from '@/shared/components/capability-gate';
 import { isAdminOrLeader } from '@/shared/hooks/use-caller-capabilities';
+import { NO_MINISTRY } from '@/shared/people/people-query-keys';
+import type { PeopleFilters } from '@/shared/people/people-query-keys.types';
 
 /** The directory's filters live in the URL so a return from a person restores them; a malformed value is dropped, not an error. */
 const peopleSearchSchema = z.object({

@@ -21,10 +21,10 @@ import {
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { resetAfterSelfDemotion } from '@/features/people/authority-refresh';
-import { peopleQueryKey } from '@/features/people/people-queries';
 import { useAccessReads } from '@/shared/components/access-reads';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { CALLER_CAPABILITIES_QUERY_KEY } from '@/shared/hooks/use-caller-capabilities';
+import { peopleQueryKey } from '@/shared/people/people-query-keys';
 import { peopleApi } from '@/utils/api-instances';
 
 /** Refusals that mean the shown access was stale; each refreshes the detail. */

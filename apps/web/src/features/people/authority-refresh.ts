@@ -3,11 +3,11 @@ import type {
   ResetAfterSelfDemotionInput,
   SelfDemotionReset,
 } from '@/features/people/authority-refresh.types';
+import { CALLER_CAPABILITIES_QUERY_KEY } from '@/shared/hooks/use-caller-capabilities';
 import {
   peopleDetailQueryKey,
   peopleQueryKey,
-} from '@/features/people/people-queries';
-import { CALLER_CAPABILITIES_QUERY_KEY } from '@/shared/hooks/use-caller-capabilities';
+} from '@/shared/people/people-query-keys';
 import { MINISTRIES_QUERY_KEY } from '@/shared/queries/ministry-queries';
 
 /**

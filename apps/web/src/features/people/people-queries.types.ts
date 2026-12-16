@@ -1,21 +1,7 @@
-import type { ListPeopleParams } from '@/infrastructure/api/churchAPI.schemas';
-
-export type PeopleFilters = Omit<ListPeopleParams, 'cursor' | 'limit'>;
-
-export interface ChurchKeyInput {
-  churchId: string | undefined;
-}
-
-export interface ListKeyInput extends ChurchKeyInput {
-  filters?: PeopleFilters;
-}
+import type { PeopleFilters } from '@/shared/people/people-query-keys.types';
 
 export interface UsePeopleListInput {
   filters: PeopleFilters;
-}
-
-export interface DetailKeyInput extends ChurchKeyInput {
-  memberId: string;
 }
 
 export interface UsePersonInput {

@@ -1,8 +1,8 @@
-import type { PeopleFilters } from '@/features/people/people-queries.types';
 import type {
   ListPeople200ItemsItem,
   ListPeople200Options,
 } from '@/infrastructure/api/churchAPI.schemas';
+import type { PeopleFilters } from '@/shared/people/people-query-keys.types';
 
 export interface PersonProps {
   person: ListPeople200ItemsItem;

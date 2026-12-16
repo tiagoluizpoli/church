@@ -6,12 +6,12 @@ import type {
   PriorityLineProps,
 } from './priority-line.types';
 import { usePriority } from '@/features/home/hooks/use-priority';
-import { NO_MINISTRY } from '@/features/people/people-queries';
 import {
   PrioritySpotlight,
   priorityActionClass,
 } from '@/shared/components/priority-spotlight';
 import type { PriorityContent } from '@/shared/components/priority-spotlight.types';
+import { NO_MINISTRY } from '@/shared/people/people-query-keys';
 import { pluralMessage } from '@/shared/utils/plural';
 
 function churchContent({

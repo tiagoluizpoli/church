@@ -8,10 +8,10 @@ import {
   LogoTooLargeError,
   LogoUnsupportedTypeError,
 } from '../../domain/errors/church-logo';
-import type { FastifyTypedInstance } from '../../main/fastify/types';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import { createChurchAdminHook } from '../auth/authority-access';
 import type { FastifyController } from '../contracts/fastify-controller';
+import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
 import {
   type ChurchSettingsValidationIssue,
   churchAddressUsageBodySchema,

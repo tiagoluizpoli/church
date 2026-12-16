@@ -1,8 +1,14 @@
 import { m } from '@church/i18n/messages';
 import { fromDate } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import type { ChainedInvitationEmail } from '@/domain/contracts/infrastructure/email-sender';
+import type {
+  ChainedInvitationEmail,
+  ChurchBootstrapInvitationEmail,
+  PasswordResetEmail,
+  VerificationCodeEmail,
+} from '@/domain/contracts/infrastructure/email-sender';
 import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
+import { emailTemplates } from '@/main/di/email-templates';
 
 function buildPayload(
   overrides: Partial<ChainedInvitationEmail> = {},
@@ -26,7 +32,10 @@ function buildPayload(
 
 describe('CaptureEmailSender', () => {
   it('records a sent payload instead of dispatching mail', async () => {
-    const sender = new CaptureEmailSender({ appName: 'Church' });
+    const sender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     const payload = buildPayload();
 
     const result = await sender.send({ payload, locale: 'en' });
@@ -36,7 +45,10 @@ describe('CaptureEmailSender', () => {
   });
 
   it('accumulates every send in order', async () => {
-    const sender = new CaptureEmailSender({ appName: 'Church' });
+    const sender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     const first = buildPayload({ to: 'first@example.com' });
     const second = buildPayload({ to: 'second@example.com' });
 
@@ -47,7 +59,10 @@ describe('CaptureEmailSender', () => {
   });
 
   it('deduplicates a repeated idempotency key, like the provider', async () => {
-    const sender = new CaptureEmailSender({ appName: 'Church' });
+    const sender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     const email = sender.prepare({ payload: buildPayload() });
 
     await sender.deliver({ email, idempotencyKey: 'outbox-message/row-1' });
@@ -58,29 +73,34 @@ describe('CaptureEmailSender', () => {
   });
 
   it('returns the most recently captured verification code for the recipient', async () => {
-    const sender = new CaptureEmailSender({ appName: 'Church' });
+    const sender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
+    const payload: VerificationCodeEmail = {
+      kind: 'invitation.verification-code',
+      to: 'invitee@example.com',
+      churchName: 'Grace Church',
+      churchLogoUrl: null,
+      churchAccent: null,
+      code: '111111',
+      codeLifetime: { minutes: 10 },
+    };
     await sender.send({
-      payload: {
-        kind: 'invitation.verification-code',
-        to: 'invitee@example.com',
-        churchName: 'Grace Church',
-        churchLogoUrl: null,
-        churchAccent: null,
-        code: '111111',
-        codeLifetime: { minutes: 10 },
-      },
+      payload,
       locale: 'en',
     });
+    const latestPayload: VerificationCodeEmail = {
+      kind: 'invitation.verification-code',
+      to: 'invitee@example.com',
+      churchName: 'Grace Church',
+      churchLogoUrl: null,
+      churchAccent: null,
+      code: '222222',
+      codeLifetime: { minutes: 10 },
+    };
     await sender.send({
-      payload: {
-        kind: 'invitation.verification-code',
-        to: 'invitee@example.com',
-        churchName: 'Grace Church',
-        churchLogoUrl: null,
-        churchAccent: null,
-        code: '222222',
-        codeLifetime: { minutes: 10 },
-      },
+      payload: latestPayload,
       locale: 'en',
     });
 
@@ -90,17 +110,21 @@ describe('CaptureEmailSender', () => {
   });
 
   it('captures the exact prepared verification email: Church sender on the capture mailbox, HTML and text', async () => {
-    const sender = new CaptureEmailSender({ appName: 'Church' });
+    const sender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
+    const payload: VerificationCodeEmail = {
+      kind: 'invitation.verification-code',
+      to: 'invitee@example.com',
+      churchName: 'Grace Church',
+      churchLogoUrl: null,
+      churchAccent: null,
+      code: '333333',
+      codeLifetime: { minutes: 10 },
+    };
     await sender.send({
-      payload: {
-        kind: 'invitation.verification-code',
-        to: 'invitee@example.com',
-        churchName: 'Grace Church',
-        churchLogoUrl: null,
-        churchAccent: null,
-        code: '333333',
-        codeLifetime: { minutes: 10 },
-      },
+      payload,
       locale: 'pt-BR',
     });
 
@@ -119,14 +143,18 @@ describe('CaptureEmailSender', () => {
   });
 
   it('captures the app-branded password reset on the capture mailbox', async () => {
-    const sender = new CaptureEmailSender({ appName: 'Church' });
+    const sender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
+    const payload: PasswordResetEmail = {
+      kind: 'auth.password-reset',
+      to: 'user@example.com',
+      resetUrl: 'https://app.church.test/reset?token=t',
+      linkLifetime: { minutes: 60 },
+    };
     await sender.send({
-      payload: {
-        kind: 'auth.password-reset',
-        to: 'user@example.com',
-        resetUrl: 'https://app.church.test/reset?token=t',
-        linkLifetime: { minutes: 60 },
-      },
+      payload,
       locale: 'en',
     });
 
@@ -142,7 +170,10 @@ describe('CaptureEmailSender', () => {
   });
 
   it('returns undefined when no verification code was captured for the recipient', async () => {
-    const sender = new CaptureEmailSender({ appName: 'Church' });
+    const sender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     await sender.send({
       payload: buildPayload({ to: 'other@example.com' }),
       locale: 'en',
@@ -154,7 +185,10 @@ describe('CaptureEmailSender', () => {
   });
 
   it('returns the joining link of the latest invitation email captured for the recipient', async () => {
-    const sender = new CaptureEmailSender({ appName: 'Church' });
+    const sender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     const older = 'https://app.church.test/invitations/church/old';
     const latest = 'https://app.church.test/invitations/church/new';
     await sender.send({
@@ -165,29 +199,31 @@ describe('CaptureEmailSender', () => {
       payload: buildPayload({ to: 'other@example.com' }),
       locale: 'en',
     });
+    const payload: ChurchBootstrapInvitationEmail = {
+      kind: 'invitation.church-bootstrap',
+      to: 'invitee@example.com',
+      churchName: 'Grace Church',
+      churchLogoUrl: null,
+      churchAccent: null,
+      expiresAt: fromDate({ date: new Date('2026-08-01T00:00:00Z') }),
+      churchTimezone: 'UTC',
+      redemptionUrl: latest,
+    };
     await sender.send({
-      payload: {
-        kind: 'invitation.church-bootstrap',
-        to: 'invitee@example.com',
-        churchName: 'Grace Church',
-        churchLogoUrl: null,
-        churchAccent: null,
-        expiresAt: fromDate({ date: new Date('2026-08-01T00:00:00Z') }),
-        churchTimezone: 'UTC',
-        redemptionUrl: latest,
-      },
+      payload,
       locale: 'en',
     });
+    const latestPayload: VerificationCodeEmail = {
+      kind: 'invitation.verification-code',
+      to: 'invitee@example.com',
+      churchName: 'Grace Church',
+      churchLogoUrl: null,
+      churchAccent: null,
+      code: '444444',
+      codeLifetime: { minutes: 10 },
+    };
     await sender.send({
-      payload: {
-        kind: 'invitation.verification-code',
-        to: 'invitee@example.com',
-        churchName: 'Grace Church',
-        churchLogoUrl: null,
-        churchAccent: null,
-        code: '444444',
-        codeLifetime: { minutes: 10 },
-      },
+      payload: latestPayload,
       locale: 'en',
     });
 

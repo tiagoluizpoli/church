@@ -17,6 +17,7 @@ import {
 } from 'fastify-type-provider-zod';
 import pino from 'pino';
 import PinoPretty from 'pino-pretty';
+import type { FastifyTypedInstance } from '../../api/contracts/fastify-typed-instance.types';
 import {
   originErrorResponses,
   requestValidationErrorResponses,
@@ -129,7 +130,7 @@ export async function createFastify({
   locale: localeSettings,
   errorReporter,
   logStream,
-}: CreateFastifyInput) {
+}: CreateFastifyInput): Promise<FastifyTypedInstance> {
   const isTest = env.NODE_ENV === 'test';
   const isProd = env.NODE_ENV === 'production';
 

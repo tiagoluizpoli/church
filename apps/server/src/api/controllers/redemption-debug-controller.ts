@@ -1,6 +1,6 @@
 import type { IRedemptionManager } from '../../domain/contracts/application/redemption-manager';
-import type { FastifyTypedInstance } from '../../main/fastify/types';
 import type { FastifyController } from '../contracts/fastify-controller';
+import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
 import {
   churchInvitationRedemptionParamsSchema,
   debugInvitationLinkQuerystringSchema,

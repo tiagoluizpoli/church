@@ -18,7 +18,10 @@ import type {
   VerifyInvitationVerificationCodeInput,
   VerifyVerificationCodeHashInput,
 } from '../domain/contracts/application/invitation-verification-code-manager';
-import type { EmailSender } from '../domain/contracts/infrastructure/email-sender';
+import type {
+  EmailSender,
+  VerificationCodeEmail,
+} from '../domain/contracts/infrastructure/email-sender';
 import type { InvitationVerificationCodeRepository } from '../domain/contracts/infrastructure/invitation-verification-code.repository';
 import { validateVerificationCode } from '../domain/entities/invitation-verification-code';
 import { VerificationCodeError } from '../domain/errors/verification-code-error';
@@ -95,17 +98,15 @@ export class InvitationVerificationCodeManager
     });
     try {
       const identity = await this.churchIdentity.snapshot({ churchId });
-      await this.emailSender.send({
-        payload: {
-          kind: 'invitation.verification-code',
-          to: recipientEmail,
-          churchName,
-          ...identity,
-          code,
-          codeLifetime: { minutes: this.codeLifetimeMinutes },
-        },
-        locale,
-      });
+      const payload: VerificationCodeEmail = {
+        kind: 'invitation.verification-code',
+        to: recipientEmail,
+        churchName,
+        ...identity,
+        code,
+        codeLifetime: { minutes: this.codeLifetimeMinutes },
+      };
+      await this.emailSender.send({ payload, locale });
     } catch (error) {
       await this.repository.releaseDeliveryClaim({
         churchInvitationId,

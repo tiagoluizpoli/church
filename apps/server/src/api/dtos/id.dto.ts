@@ -1,7 +1,5 @@
 import { z } from 'zod';
 import {
-  AssignmentId,
-  AvailabilityCheckId,
   ChurchInvitationId,
   CycleId,
   EventId,
@@ -12,8 +10,6 @@ import {
   NotificationId,
   RoleId,
   SectorId,
-  ShiftId,
-  SwapRequestId,
   TemplateTimeBlockId,
 } from '../../domain/branded-ids';
 
@@ -30,10 +26,6 @@ export const idSchema = z.uuid();
  * One schema per id type a path or query names: the strict rule above, then
  * the branded domain id, so handlers receive typed ids and never wrap them.
  */
-export const assignmentIdSchema = idSchema.transform(AssignmentId.from);
-export const availabilityCheckIdSchema = idSchema.transform(
-  AvailabilityCheckId.from,
-);
 export const churchInvitationIdSchema = idSchema.transform(
   ChurchInvitationId.from,
 );
@@ -48,16 +40,9 @@ export const ministryInvitationIdSchema = idSchema.transform(
 export const notificationIdSchema = idSchema.transform(NotificationId.from);
 export const roleIdSchema = idSchema.transform(RoleId.from);
 export const sectorIdSchema = idSchema.transform(SectorId.from);
-export const shiftIdSchema = idSchema.transform(ShiftId.from);
-export const swapRequestIdSchema = idSchema.transform(SwapRequestId.from);
 export const templateTimeBlockIdSchema = idSchema.transform(
   TemplateTimeBlockId.from,
 );
 
 /** Every route under `/ministries/:ministryId`. */
 export const ministryParamsSchema = z.object({ ministryId: ministryIdSchema });
-
-/** Every route under `.../assignments/:assignmentId`. */
-export const assignmentParamsSchema = z.object({
-  assignmentId: assignmentIdSchema,
-});

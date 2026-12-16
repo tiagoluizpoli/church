@@ -2,7 +2,6 @@ import type { Locale } from '@church/i18n/runtime';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { DestinationStream } from 'pino';
 import type { ErrorReporter } from '../../domain/contracts/infrastructure/error-reporter';
-import type { createFastify } from './setup';
 
 export type FastifyFactory = (
   opts?: Record<string, unknown>,
@@ -37,5 +36,3 @@ export interface LoggingOptionsInput {
   isTest: boolean;
   isProd: boolean;
 }
-
-export type FastifyTypedInstance = Awaited<ReturnType<typeof createFastify>>;

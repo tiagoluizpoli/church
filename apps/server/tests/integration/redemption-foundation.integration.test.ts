@@ -32,6 +32,7 @@ import {
 } from '@/infrastructure/repositories';
 import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
 import { OtelTracing } from '@/infrastructure/services/otel-tracing';
+import { emailTemplates } from '@/main/di/email-templates';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import {
   seedTwoChurchIdentityFixture,
@@ -95,7 +96,10 @@ function createHarness(): RedemptionHarness {
   const verificationCodeManager = new InvitationVerificationCodeManager({
     churchIdentity: nullChurchIdentity,
     repository: verificationCodeRepository,
-    emailSender: new CaptureEmailSender({ appName: 'Church' }),
+    emailSender: new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    }),
     generateCode: () => '123456',
     verificationCodeSecret: 'test-secret',
     config: appConfig,
@@ -336,8 +340,14 @@ describe('verification code persistence', () => {
 
   it('allows only one concurrent resend claim and dispatch', async () => {
     const invitation = await mintInvitation();
-    const emailSenderA = new CaptureEmailSender({ appName: 'Church' });
-    const emailSenderB = new CaptureEmailSender({ appName: 'Church' });
+    const emailSenderA = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
+    const emailSenderB = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     const now = new Date('2026-01-01T00:00:00.000Z');
     const managerA = new InvitationVerificationCodeManager({
       churchIdentity: nullChurchIdentity,
@@ -384,7 +394,10 @@ describe('checkpoint-three redemption persistence', () => {
   it('derives Ministry access and roles from the pending invitation in one transaction', async () => {
     const invitation = await mintInvitation();
     await createOutboxDrainer({
-      emailSender: new CaptureEmailSender({ appName: 'Church' }),
+      emailSender: new CaptureEmailSender({
+        appName: 'Church',
+        templates: emailTemplates,
+      }),
     }).drainOnce({ limit: 10 });
     const { redemptionManager } = createHarness();
 

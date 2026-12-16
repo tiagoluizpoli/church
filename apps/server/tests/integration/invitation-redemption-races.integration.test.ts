@@ -46,6 +46,7 @@ import {
 } from '@/infrastructure/repositories';
 import { BetterAuthRedemptionIdentityGateway } from '@/infrastructure/services/better-auth-redemption-identity-gateway';
 import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
+import { emailTemplates } from '@/main/di/email-templates';
 import { auth, createServerAuth } from '@/main/di/server-auth';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
@@ -92,7 +93,10 @@ const redemptionManager = new DbRedemptionManager({
   invitationVerificationCodeManager: new InvitationVerificationCodeManager({
     churchIdentity: nullChurchIdentity,
     repository: verificationCodeRepository,
-    emailSender: new CaptureEmailSender({ appName: 'Church' }),
+    emailSender: new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    }),
     generateCode: () => '123456',
     verificationCodeSecret: 'test-secret',
     config: appConfig,

@@ -1,9 +1,13 @@
 import { CaptureEmailTransport, type SendEmailResult } from '@lunalabs/email';
 import type {
   CaptureEmailSenderOptions,
+  ChainedInvitationEmail,
+  ChurchBootstrapInvitationEmail,
   EmailPayload,
+  MinistryInvitationEmail,
   PreparedEmail,
   PreparedEmailDelivery,
+  VerificationCodeEmail,
 } from '../../domain/contracts/infrastructure/email-sender';
 import type {
   LastInvitationLinkForInput,
@@ -28,13 +32,14 @@ export class CaptureEmailSender
   readonly sent: EmailPayload[] = [];
   private readonly capture: CaptureEmailTransport<PreparedEmail>;
 
-  constructor({ appName, platform }: CaptureEmailSenderOptions) {
+  constructor({ appName, platform, templates }: CaptureEmailSenderOptions) {
     const capture = new CaptureEmailTransport<PreparedEmail>();
     super({
       preparer: new TemplateEmailPreparer({
         from: CAPTURE_FROM,
         appName,
         platform,
+        templates,
       }),
       transport: capture,
     });
@@ -62,13 +67,10 @@ export class CaptureEmailSender
     to,
   }: LastVerificationCodeForInput): string | undefined {
     const matches = this.sent.filter(
-      (payload) =>
+      (payload): payload is VerificationCodeEmail =>
         payload.kind === 'invitation.verification-code' && payload.to === to,
     );
-    const lastMatch = matches.at(-1);
-    return lastMatch?.kind === 'invitation.verification-code'
-      ? lastMatch.code
-      : undefined;
+    return matches.at(-1)?.code;
   }
 
   /** The joining link of the latest invitation email (T1 or N1) sent to `to`, if any. */
@@ -76,15 +78,17 @@ export class CaptureEmailSender
     to,
   }: LastInvitationLinkForInput): string | undefined {
     const invitations = this.sent.filter(
-      (payload) =>
+      (
+        payload,
+      ): payload is
+        | ChainedInvitationEmail
+        | ChurchBootstrapInvitationEmail
+        | MinistryInvitationEmail =>
         (payload.kind === 'invitation.chained' ||
           payload.kind === 'invitation.church-bootstrap' ||
           payload.kind === 'invitation.ministry') &&
         payload.to === to,
     );
-    const latest = invitations.at(-1);
-    return latest && 'redemptionUrl' in latest
-      ? latest.redemptionUrl
-      : undefined;
+    return invitations.at(-1)?.redemptionUrl;
   }
 }

@@ -1,113 +1,5 @@
 {
   "crossings": {
-    "apps/server/src/api/auth/active-church-pre-validation.types.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/contracts/fastify-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/controllers/active-church-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/controllers/assign-cycle-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/controllers/assign-staffing-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/controllers/caller-capabilities-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/controllers/church-invitation-redemption-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/controllers/church-settings-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/controllers/cycle-admin-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/controllers/event-group-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/controllers/event-template-admin-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/controllers/event-time-block-admin-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/controllers/invitation-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/controllers/ministry-admin-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/controllers/ministry-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/controllers/ministry-invitation-redemption-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/controllers/ministry-members-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/controllers/ministry-role-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/controllers/notification-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/controllers/people-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/controllers/planning-event-admin-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/controllers/prepare-availability-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/controllers/prepare-participation-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/controllers/prepare-schedule-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/controllers/public-church-profile-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/controllers/redemption-debug-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/controllers/schedule-export-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/controllers/sector-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/controllers/swap-request-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/controllers/swap-request-list-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/controllers/usual-setup-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/controllers/volunteer-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/controllers/volunteer-schedule-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/controllers/volunteer-transfer-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
-    "apps/server/src/api/dtos/id.dto.ts": [
-      "apps/server/src/domain/branded-ids/assignment-id.ts",
-      "apps/server/src/domain/branded-ids/availability-check-id.ts",
-      "apps/server/src/domain/branded-ids/shift-id.ts",
-      "apps/server/src/domain/branded-ids/swap-request-id.ts"
-    ],
     "apps/server/src/api/utils/error-messages.ts": [
       "apps/server/src/domain/errors/ask-blocked-flagged-shifts.ts",
       "apps/server/src/domain/errors/headcount-below-assigned.ts",
@@ -118,9 +10,6 @@
       "apps/server/src/domain/errors/swap-request.ts",
       "apps/server/src/domain/errors/upcoming-assignments.ts",
       "apps/server/src/domain/upcoming-membership-assignments.ts"
-    ],
-    "apps/server/src/infrastructure/services/email-templates.ts": [
-      "apps/server/src/infrastructure/services/email-shift-line.ts"
     ]
   }
 }

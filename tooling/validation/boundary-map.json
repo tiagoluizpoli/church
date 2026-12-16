@@ -668,6 +668,7 @@
     "apps/server/src/domain/schedule-changes.ts": "scheduling",
     "apps/server/src/domain/schedule-last-told.ts": "scheduling",
     "apps/server/src/domain/schedule-list-cursor.ts": "scheduling",
+    "apps/server/src/domain/scheduling-notification-kinds.ts": "scheduling",
     "apps/server/src/domain/services/scheduling/**": "scheduling",
     "apps/server/src/domain/upcoming-membership-assignments.ts": "scheduling",
     "apps/server/src/infrastructure/mappers/assignment-audit.mapper{,.types}.ts": "scheduling",

@@ -25,7 +25,6 @@ import type {
   ListQualifiedVolunteersForRoleInput,
   ListQualifiedVolunteersForRolesInput,
   ListVolunteersByIdsInput,
-  ListVolunteersByMinistryInput,
   MinistryMembership,
   UpdateVolunteerStatusInput,
   VolunteerLeadership,
@@ -95,31 +94,6 @@ export class DrizzleVolunteerRepository implements VolunteerRepository {
         ),
       );
     return row ? mapVolunteer({ row }) : null;
-  }
-
-  async listByMinistry({
-    churchId,
-    ministryId,
-    tx,
-  }: ListVolunteersByMinistryInput): Promise<Volunteer[]> {
-    const db = getClient({ db: this.db, tx });
-    const rows = await db
-      .select({ volunteer, userName: user.name })
-      .from(volunteer)
-      .innerJoin(
-        ministryMembership,
-        and(
-          eq(ministryMembership.volunteerId, volunteer.id),
-          eq(ministryMembership.ministryId, ministryId),
-          eq(ministryMembership.status, 'active'),
-        ),
-      )
-      .innerJoin(user, eq(user.id, volunteer.userId))
-      .where(withChurchIsolation({ table: volunteer, churchId }))
-      .orderBy(asc(sql`lower(${user.name})`), asc(volunteer.id));
-    return rows.map((r) =>
-      mapVolunteer({ row: r.volunteer, name: r.userName }),
-    );
   }
 
   async hasMembershipInMinistry({

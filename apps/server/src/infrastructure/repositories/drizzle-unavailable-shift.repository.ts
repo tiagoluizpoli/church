@@ -7,6 +7,7 @@ import {
 } from '@church/db';
 import { and, asc, eq, inArray, notInArray } from 'drizzle-orm';
 import type {
+  DeleteScopeUnavailableShiftsInput,
   ListUnavailableShiftsByCheckInput,
   ListUnavailableShiftsByChecksInput,
   ListUnavailableShiftsByParticipationInput,
@@ -201,5 +202,33 @@ export class DrizzleUnavailableShiftRepository
         })),
       )
       .onConflictDoNothing();
+  }
+
+  async deleteScopeUnavailableShifts({
+    churchId,
+    eventTimeBlockIds,
+    tx,
+  }: DeleteScopeUnavailableShiftsInput): Promise<number> {
+    if (eventTimeBlockIds.length === 0) return 0;
+    const client = getClient({ db: this.db, tx });
+    const scopeShifts = client
+      .select({ id: shift.id })
+      .from(shift)
+      .where(
+        and(
+          withChurchIsolation({ table: shift, churchId }),
+          inArray(shift.eventTimeBlockId, eventTimeBlockIds),
+        ),
+      );
+    const deleted = await client
+      .delete(unavailableShift)
+      .where(
+        and(
+          withChurchIsolation({ table: unavailableShift, churchId }),
+          inArray(unavailableShift.shiftId, scopeShifts),
+        ),
+      )
+      .returning({ id: unavailableShift.id });
+    return deleted.length;
   }
 }

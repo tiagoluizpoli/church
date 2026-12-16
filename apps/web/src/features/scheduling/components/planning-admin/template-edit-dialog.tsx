@@ -4,7 +4,6 @@ import { useNavigate } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { RetryAlert } from './retry-alert';
 import { TemplateBlockRemovalDialog } from './template-block-removal-dialog';
 import { TemplateCollisionDialog } from './template-collision-dialog';
 import {
@@ -23,6 +22,7 @@ import type {
   TemplateEditDialogProps,
   TemplateEditFormProps,
 } from '@/features/scheduling/components/planning-admin/template-edit-dialog.types';
+import { RetryAlert } from '@/shared/components/retry-alert';
 import { adminApi } from '@/utils/api-instances';
 
 // Importers keep their path; the types live beside this file.

@@ -19,7 +19,6 @@ import type {
   ListQualifiedVolunteersForRoleInput,
   ListQualifiedVolunteersForRolesInput,
   ListVolunteersByIdsInput,
-  ListVolunteersByMinistryInput,
   MinistryMembership,
   UpdateVolunteerStatusInput,
   VolunteerRepository,
@@ -89,22 +88,6 @@ class MockVolunteerRepository implements VolunteerRepository {
       }
     }
     return null;
-  }
-
-  async listByMinistry({
-    churchId,
-    ministryId,
-  }: ListVolunteersByMinistryInput): Promise<Volunteer[]> {
-    const list: Volunteer[] = [];
-    for (const v of this.volunteers.values()) {
-      if (
-        v.churchId === churchId &&
-        this.memberships.has(`${v.id}:${ministryId}`)
-      ) {
-        list.push(v);
-      }
-    }
-    return list;
   }
 
   async hasMembershipInMinistry({

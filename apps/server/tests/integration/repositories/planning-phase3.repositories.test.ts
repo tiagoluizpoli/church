@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { ChurchId, CycleId } from '@/domain/branded-ids';
 import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
 import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';
+import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
 import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
 import {
   createSchedulingPhase3Cycle,
@@ -263,7 +264,9 @@ describe('Phase 3 planning repositories', () => {
       status: 'draft',
     });
 
-    await repository.seedParticipations({
+    await new DrizzleMinistryParticipationRepository({
+      db: schedulingTestDb,
+    }).seedParticipations({
       churchId: ChurchId.from(seed.churchAId),
       cycleId: createdEvent.cycleId,
       eventId: createdEvent.id,

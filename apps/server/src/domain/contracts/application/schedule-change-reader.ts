@@ -10,6 +10,7 @@ import type {
 } from '../../branded-ids';
 import type { Event, EventWithEventTimeBlocks } from '../../entities/event';
 import type { MinistryParticipation } from '../../entities/ministry-participation';
+import type { ShiftRequirement } from '../../entities/shift-requirement';
 import type { ScheduleChange } from '../../schedule-changes';
 import type { ScheduleAssignmentSnapshot } from '../../schedule-last-told';
 import type { GetCycleBuilderDataInput } from './schedule-builder-reader';
@@ -22,7 +23,6 @@ import type {
   MinistryParticipationRepository,
   ScheduleLastToldRow,
 } from '@/domain/contracts/infrastructure/ministry-participation.repository';
-import type { PlanningEventRepository } from '@/domain/contracts/infrastructure/planning-event.repository';
 import type { RoleRepository } from '@/domain/contracts/infrastructure/role.repository';
 import type { ShiftRepository } from '@/domain/contracts/infrastructure/shift.repository';
 import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
@@ -35,6 +35,8 @@ export interface ScheduleVolunteerChanges {
 
 export interface CompareScheduleAssignmentsInput {
   events: EventWithEventTimeBlocks[];
+  /** Every Ministry's on the Events' blocks. */
+  blockRequirements: ShiftRequirement[];
   baseline: ScheduleLastToldRow[];
   current: Map<VolunteerId, ScheduleAssignmentSnapshot[]>;
   at: Instant;
@@ -124,7 +126,6 @@ export interface CompareLiveScheduleAssignmentsInput {
 
 export interface DbScheduleChangeReaderDependencies {
   assignmentRepository: AssignmentRepository;
-  eventRepository: PlanningEventRepository;
   participationRepository: MinistryParticipationRepository;
   roleRepository: RoleRepository;
   shiftRepository: ShiftRepository;

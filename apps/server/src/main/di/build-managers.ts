@@ -15,7 +15,6 @@ import {
   DbCycleManager,
   DbElapsedCycleResolver,
   DbEventGroupManager,
-  DbEventManager,
   DbEventTemplateManager,
   DbInvitationListManager,
   DbMinistryInvitationManager,
@@ -56,6 +55,7 @@ import { ChurchNotifications } from '../../application/church-notifications';
 import { ChurchRecipients } from '../../application/church-recipients';
 import { DbChurchIdentitySnapshotter } from '../../application/db-church-identity-snapshotter';
 import { ScheduleBaseline } from '../../application/schedule-baseline';
+import { SchedulingCalendarChange } from '../../application/scheduling-calendar-change';
 import { SchedulingMinistryMembershipChange } from '../../application/scheduling-ministry-membership-change';
 import { SchedulingNotificationFacts } from '../../application/scheduling-notification-facts';
 import { SchedulingVolunteerHomeAnswer } from '../../application/scheduling-volunteer-home-answer';
@@ -88,6 +88,8 @@ export function buildManagers({
     availabilityCheckRepository,
     ministryParticipationRepository,
     usualSetupRepository,
+    usuallyServesRepository,
+    actuallyServesRepository,
     shiftRepository,
     churchRepository,
     publicEventRepository,
@@ -171,7 +173,6 @@ export function buildManagers({
   });
   const scheduleChangeReader = new DbScheduleChangeReader({
     assignmentRepository,
-    eventRepository: planningEventRepository,
     participationRepository: ministryParticipationRepository,
     roleRepository,
     shiftRepository,
@@ -199,20 +200,6 @@ export function buildManagers({
       swapRequestCoverNotices,
       schedulePublishedNotices,
       unitOfWork,
-    });
-  const eventManager =
-    overrides.eventManager ??
-    new DbEventManager({
-      eventRepo: eventRepository,
-      eventTimeBlockRepo: eventTimeBlockRepository,
-      assignmentRepo: assignmentRepository,
-      unavailableShiftRepo: unavailableShiftRepository,
-      volunteerRepo: volunteerRepository,
-      roleRepo: roleRepository,
-      sectorRepo: sectorRepository,
-      ministryParticipationRepo: ministryParticipationRepository,
-      authorityManager,
-      shiftRepo: shiftRepository,
     });
   const eventTemplateManager =
     overrides.eventTemplateManager ??
@@ -359,11 +346,31 @@ export function buildManagers({
   const staffingSeeder = new UsualSetupStaffingSeeder({
     profileSeeder: new ProfileSeeder(),
     participationRepository: ministryParticipationRepository,
+    actuallyServesRepository,
     shiftRepository,
     usualSetupRepository,
     ministryRepository,
     ministrySchedulingSettingsRepository,
   });
+  const recipients = new ChurchRecipients({
+    churchRepository,
+    volunteerRepository,
+  });
+  // Every Module that answers a calendar change; Scheduling only, today.
+  const calendarChanges = [
+    new SchedulingCalendarChange({
+      participationRepository: ministryParticipationRepository,
+      staffingSeeder,
+      volunteerRepository,
+      notifications,
+      shiftRepository,
+      churchRepository,
+      recipients,
+      assignmentRepository,
+      unavailableShiftRepository,
+      assignmentLifecycle,
+    }),
+  ];
   const cycleManager =
     overrides.cycleManager ??
     new DbCycleManager({
@@ -371,10 +378,8 @@ export function buildManagers({
       eventRepository: planningEventRepository,
       churchRepository,
       unitOfWork,
-      participationRepository: ministryParticipationRepository,
-      staffingSeeder,
-      volunteerRepository,
-      notifications,
+      actuallyServesRepository,
+      calendarChanges,
     });
   const planningEventManager =
     overrides.planningEventManager ??
@@ -387,12 +392,7 @@ export function buildManagers({
       churchRepository,
       unitOfWork,
       eventTimeBlockRepository,
-      assignmentLifecycle,
-      recipients: new ChurchRecipients({
-        churchRepository,
-        volunteerRepository,
-      }),
-      notifications,
+      calendarChanges,
     });
   // Every Module that answers the Volunteer's Home; Scheduling only, today.
   const homeAnswers = [
@@ -487,6 +487,7 @@ export function buildManagers({
       eventTimeBlockRepository,
       ministryRepository,
       participationRepository: ministryParticipationRepository,
+      actuallyServesRepository,
       shiftRepository,
       staffingSeeder,
       unavailableShiftRepository,
@@ -507,6 +508,7 @@ export function buildManagers({
       ministrySchedulingSettingsRepository,
       unitOfWork,
       usualSetupRepository,
+      usuallyServesRepository,
       participationReader,
     });
   const scheduleBuilderReader =
@@ -568,6 +570,7 @@ export function buildManagers({
       ministryRepository,
       notifications,
       participationRepository: ministryParticipationRepository,
+      shiftRepository,
       unitOfWork,
       volunteerRepository,
       scheduleChangeReader,
@@ -675,7 +678,6 @@ export function buildManagers({
 
   return {
     assignmentManager,
-    eventManager,
     eventTemplateManager,
     ministryManager,
     ministryInvitationManager,

@@ -1,6 +1,7 @@
 import { appConfig } from '@church/app-config';
 import {
   account,
+  actuallyServes,
   assignment,
   availabilityCheck,
   church,
@@ -25,7 +26,6 @@ import {
   ministryParticipation,
   organization,
   outboxMessage,
-  participationEventTimeBlockInclusion,
   role,
   sector,
   shift,
@@ -34,6 +34,7 @@ import {
   team,
   templateTimeBlock,
   user,
+  usuallyServes,
   usualSetup,
   volunteer,
 } from '@church/db';
@@ -978,29 +979,40 @@ describe('development seed recipe', () => {
         ministry: ministry.name,
         template: eventTemplate.name,
         startTime: templateTimeBlock.startTime,
-        serves: usualSetup.serves,
+        serves: usuallyServes.serves,
         shiftSplit: usualSetup.shiftSplit,
         headcounts: usualSetup.headcounts,
       })
-      .from(usualSetup)
-      .innerJoin(ministry, eq(ministry.id, usualSetup.ministryId))
+      .from(usuallyServes)
+      .leftJoin(
+        usualSetup,
+        and(
+          eq(usualSetup.ministryId, usuallyServes.ministryId),
+          eq(
+            usualSetup.sourceTemplateTimeBlockId,
+            usuallyServes.templateTimeBlockId,
+          ),
+        ),
+      )
+      .innerJoin(ministry, eq(ministry.id, usuallyServes.ministryId))
       .innerJoin(
         templateTimeBlock,
-        eq(templateTimeBlock.id, usualSetup.sourceTemplateTimeBlockId),
+        eq(templateTimeBlock.id, usuallyServes.templateTimeBlockId),
       )
       .innerJoin(
         eventTemplate,
         eq(eventTemplate.id, templateTimeBlock.templateId),
       )
-      .where(eq(usualSetup.churchId, seeded.church.id))
+      .where(eq(usuallyServes.churchId, seeded.church.id))
       .orderBy(ministry.name, eventTemplate.name, templateTimeBlock.order);
 
     const readable = profiles.map((profile) => ({
       ministry: profile.ministry,
       block: `${profile.template} ${profile.startTime.slice(0, 5)}`,
       serves: profile.serves,
-      shiftSplit: profile.shiftSplit,
-      headcounts: profile.headcounts.map((headcount) =>
+      // A block not served keeps no staffing row: it reads as one empty Shift.
+      shiftSplit: profile.shiftSplit ?? { kind: 'equal', count: 1 },
+      headcounts: (profile.headcounts ?? []).map((headcount) =>
         [
           headcount.peopleNeeded,
           names.get(headcount.roleId),
@@ -1178,15 +1190,19 @@ describe('development seed recipe', () => {
         ministry: ministry.name,
         state: ministryParticipation.state,
         participations: countDistinct(ministryParticipation.id),
-        inclusions: count(participationEventTimeBlockInclusion.id),
+        inclusions: count(actuallyServes.eventTimeBlockId),
       })
       .from(ministryParticipation)
       .innerJoin(ministry, eq(ministry.id, ministryParticipation.ministryId))
       .leftJoin(
-        participationEventTimeBlockInclusion,
-        eq(
-          participationEventTimeBlockInclusion.participationId,
-          ministryParticipation.id,
+        eventTimeBlock,
+        eq(eventTimeBlock.eventId, ministryParticipation.eventId),
+      )
+      .leftJoin(
+        actuallyServes,
+        and(
+          eq(actuallyServes.eventTimeBlockId, eventTimeBlock.id),
+          eq(actuallyServes.ministryId, ministryParticipation.ministryId),
         ),
       )
       .innerJoin(event, eq(event.id, ministryParticipation.eventId))
@@ -1221,9 +1237,8 @@ describe('development seed recipe', () => {
     ]);
 
     const kidsAtEight = await queryCount({
-      query: sql`select count(*) as value from ${participationEventTimeBlockInclusion} i
-        join ${ministryParticipation} p on p.id = i.participation_id
-        join ${ministry} m on m.id = p.ministry_id
+      query: sql`select count(*) as value from ${actuallyServes} i
+        join ${ministry} m on m.id = i.ministry_id
         join ${eventTimeBlock} s on s.id = i.event_time_block_id
         where m.name = 'Kids'
           and to_char(s.start_time at time zone 'America/Sao_Paulo', 'HH24:MI') = '08:00'`,
@@ -2354,7 +2369,7 @@ describe('development seed recipe', () => {
       problem: 'UsualSetup',
       break: async ({ tx }: SeedTransactionInput) => {
         await tx.execute(
-          sql`update ${usualSetup} set serves = true where serves = false`,
+          sql`update ${usuallyServes} set serves = true where serves = false`,
         );
       },
     },

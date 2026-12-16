@@ -23,7 +23,6 @@ const listSchedules = vi.fn();
 const getCallerCapabilities = vi.fn();
 const listMinistries = vi.fn();
 const listCycles = vi.fn();
-const listEvents = vi.fn();
 const getCycleParticipation = vi.fn();
 const getSession = vi.fn().mockResolvedValue({ data: { user: { id: 'u1' } } });
 
@@ -53,7 +52,6 @@ vi.mock('@/utils/api-instances', async () => ({
       }),
     listMinistries: (...args: unknown[]) => listMinistries(...args),
     listCycles: (...args: unknown[]) => listCycles(...args),
-    listEvents: (...args: unknown[]) => listEvents(...args),
     getCycleParticipation: (...args: unknown[]) =>
       getCycleParticipation(...args),
   },
@@ -652,7 +650,6 @@ describe('Schedules list', () => {
       }),
     ).toHaveAttribute('href', '/app/schedules/ministry-1/cycle-1');
     expect(listCycles).not.toHaveBeenCalled();
-    expect(listEvents).not.toHaveBeenCalled();
   });
 });
 

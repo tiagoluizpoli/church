@@ -1,0 +1,294 @@
+import { actuallyServes, cycle, event } from '@church/db';
+import { DomainError } from '@lunalabs/building-blocks';
+import { parseCalendarDay, parseInstant, parseTimeOfDay } from '@lunalabs/time';
+import { eq } from 'drizzle-orm';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { DbCycleManager } from '@/application/db-cycle-manager';
+import { ChurchId, CycleId, MinistryId } from '@/domain/branded-ids';
+import type {
+  CycleSendInput,
+  ICalendarChange,
+} from '@/domain/contracts/application/calendar-change';
+import { DrizzleActuallyServesRepository } from '@/infrastructure/repositories/drizzle-actually-serves.repository';
+import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
+import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
+import { getClient } from '@/infrastructure/repositories/helpers';
+import { buildEventTemplate, buildUsualSetup } from '@/seeds/builders/planning';
+import {
+  buildCycle,
+  buildEvent,
+  buildEventTimeBlock,
+} from '@/seeds/builders/scheduling';
+import {
+  resetSchedulingPhase3Db,
+  schedulingTestDb,
+  seedSchedulingPhase3Base,
+} from '@/tests/scheduling-reshape/setup';
+
+const db = schedulingTestDb;
+
+class SchedulingRefusal extends DomainError {
+  readonly code = 'SCHEDULING_REFUSAL';
+}
+
+function fakeAnswer() {
+  return {
+    guardSend: vi
+      .fn<ICalendarChange['guardSend']>()
+      .mockResolvedValue(undefined),
+    previewSend: vi.fn<ICalendarChange['previewSend']>().mockResolvedValue([]),
+    applySend: vi
+      .fn<ICalendarChange['applySend']>()
+      .mockResolvedValue(undefined),
+    applyEventAdded: vi
+      .fn<ICalendarChange['applyEventAdded']>()
+      .mockResolvedValue(undefined),
+    applyEventTimeBlockAdded: vi
+      .fn<ICalendarChange['applyEventTimeBlockAdded']>()
+      .mockResolvedValue(undefined),
+    lockEventChange: vi.fn<ICalendarChange['lockEventChange']>(),
+    answerEventMove: vi.fn<ICalendarChange['answerEventMove']>(),
+    answerEventEdit: vi.fn<ICalendarChange['answerEventEdit']>(),
+    answerEventCancellation:
+      vi.fn<ICalendarChange['answerEventCancellation']>(),
+  } satisfies ICalendarChange;
+}
+
+function managerAsking(calendarChanges: ICalendarChange[]) {
+  return new DbCycleManager({
+    cycleRepository: new DrizzleCycleRepository({ db }),
+    eventRepository: new DrizzlePlanningEventRepository({ db }),
+    churchRepository: new DrizzleChurchRepository({ db }),
+    unitOfWork: new DrizzleUnitOfWork({ db }),
+    actuallyServesRepository: new DrizzleActuallyServesRepository({ db }),
+    calendarChanges,
+  });
+}
+
+/**
+ * A Draft Cycle with one Draft Event whose Service block came from a template
+ * block Ministry A usually serves.
+ */
+async function seed() {
+  const base = await seedSchedulingPhase3Base();
+  const churchId = ChurchId.from(base.churchAId);
+  const template = await buildEventTemplate({
+    db,
+    churchId,
+    name: 'Sunday',
+    recurrence: { kind: 'weekly', weekdays: [0] },
+    blocks: [
+      {
+        label: 'Service',
+        startTime: parseTimeOfDay({ value: '10:00' }),
+        endTime: parseTimeOfDay({ value: '12:00' }),
+      },
+    ],
+  });
+  const [templateBlock] = template.blocks;
+  if (!templateBlock) throw new Error('template block');
+  await buildUsualSetup({
+    db,
+    churchId,
+    ministryId: base.ministryAId,
+    sourceTemplateTimeBlockId: templateBlock.id,
+    id: crypto.randomUUID(),
+    serves: true,
+    shiftSplit: { kind: 'equal', count: 1 },
+    headcounts: [],
+  });
+  const draft = await buildCycle({
+    db,
+    churchId,
+    name: 'January',
+    startDate: parseCalendarDay({ value: '2027-01-02' }),
+    endDate: parseCalendarDay({ value: '2027-01-08' }),
+    state: 'draft',
+  });
+  const start = parseInstant({ value: '2027-01-03T13:00:00.000Z' });
+  const end = parseInstant({ value: '2027-01-03T15:00:00.000Z' });
+  const sunday = await buildEvent({
+    db,
+    churchId,
+    cycleId: draft.id,
+    sourceTemplateId: template.template.id,
+    title: 'Sunday',
+    start,
+    end,
+    status: 'draft',
+  });
+  const service = await buildEventTimeBlock({
+    db,
+    churchId,
+    eventId: sunday.id,
+    sourceTemplateTimeBlockId: templateBlock.id,
+    start,
+    end,
+    label: 'Service',
+  });
+  return {
+    churchId,
+    cycleId: CycleId.from(draft.id),
+    ministryAId: MinistryId.from(base.ministryAId),
+    ministryBId: MinistryId.from(base.ministryBId),
+    eventId: sunday.id,
+    serviceId: service.id,
+  };
+}
+
+type Seed = Awaited<ReturnType<typeof seed>>;
+
+/** The Cycle's state, its Events' statuses and every serves row. */
+async function written({ cycleId }: Seed) {
+  const [stored] = await db
+    .select({ state: cycle.state })
+    .from(cycle)
+    .where(eq(cycle.id, cycleId));
+  const events = await db
+    .select({ status: event.status })
+    .from(event)
+    .where(eq(event.cycleId, cycleId));
+  return {
+    state: stored?.state,
+    events: events.map(({ status }) => status),
+    serves: await db
+      .select({
+        ministryId: actuallyServes.ministryId,
+        eventTimeBlockId: actuallyServes.eventTimeBlockId,
+      })
+      .from(actuallyServes),
+  };
+}
+
+beforeEach(async () => {
+  await resetSchedulingPhase3Db();
+});
+
+describe('DbCycleManager asks every calendar change answer at Send', () => {
+  it('counts the distinct Ministries the answers would pre-fill in the Send summary', async () => {
+    const fixture = await seed();
+    const first = fakeAnswer();
+    const second = fakeAnswer();
+    first.previewSend.mockResolvedValue([fixture.ministryAId]);
+    second.previewSend.mockResolvedValue([
+      fixture.ministryAId,
+      fixture.ministryBId,
+    ]);
+
+    const summary = await managerAsking([first, second]).getSendSummary(
+      fixture,
+    );
+
+    expect(summary).toEqual({ eventCount: 1, prefilledMinistryCount: 2 });
+    for (const answer of [first, second]) {
+      expect(answer.previewSend).toHaveBeenCalledWith(
+        expect.objectContaining({
+          churchId: fixture.churchId,
+          cycleId: fixture.cycleId,
+          draftEvents: [
+            expect.objectContaining({
+              event: expect.objectContaining({ id: fixture.eventId }),
+            }),
+          ],
+          timeZone: 'America/Sao_Paulo',
+        }),
+      );
+      expect(answer.guardSend).not.toHaveBeenCalled();
+      expect(answer.applySend).not.toHaveBeenCalled();
+    }
+    expect(await written(fixture)).toEqual({
+      state: 'draft',
+      events: ['draft'],
+      serves: [],
+    });
+  });
+
+  it('guards before writing, then answers once the Cycle is sent and the usual serves are copied', async () => {
+    const fixture = await seed();
+    const calls: string[] = [];
+    const seen: unknown[] = [];
+    const answers = [fakeAnswer(), fakeAnswer()];
+    for (const [index, answer] of answers.entries()) {
+      answer.guardSend.mockImplementation(async ({ tx }: CycleSendInput) => {
+        calls.push(`guard ${index}`);
+        const [stored] = await getClient({ db, tx })
+          .select({ state: cycle.state })
+          .from(cycle)
+          .where(eq(cycle.id, fixture.cycleId));
+        seen.push(`guard ${index}: ${stored?.state}`);
+        return undefined;
+      });
+      answer.applySend.mockImplementation(async ({ tx }: CycleSendInput) => {
+        calls.push(`apply ${index}`);
+        const client = getClient({ db, tx });
+        const [stored] = await client
+          .select({ state: cycle.state })
+          .from(cycle)
+          .where(eq(cycle.id, fixture.cycleId));
+        const serves = await client
+          .select({ ministryId: actuallyServes.ministryId })
+          .from(actuallyServes);
+        seen.push({ state: stored?.state, serves });
+      });
+    }
+
+    await managerAsking(answers).sendCycle(fixture);
+
+    expect(calls).toEqual(['guard 0', 'guard 1', 'apply 0', 'apply 1']);
+    // Guards see the Draft; answers see it sent with Ministry A's usual block.
+    expect(seen).toEqual([
+      'guard 0: draft',
+      'guard 1: draft',
+      { state: 'sent', serves: [{ ministryId: fixture.ministryAId }] },
+      { state: 'sent', serves: [{ ministryId: fixture.ministryAId }] },
+    ]);
+    expect(await written(fixture)).toEqual({
+      state: 'sent',
+      events: ['scheduled'],
+      serves: [
+        {
+          ministryId: fixture.ministryAId,
+          eventTimeBlockId: fixture.serviceId,
+        },
+      ],
+    });
+  });
+
+  it('throws a refusal before Send as given, leaving the Cycle a Draft with nothing written', async () => {
+    const fixture = await seed();
+    const refusing = fakeAnswer();
+    const refusal = new SchedulingRefusal('refused');
+    refusing.guardSend.mockResolvedValue(refusal);
+    const other = fakeAnswer();
+
+    await expect(
+      managerAsking([refusing, other]).sendCycle(fixture),
+    ).rejects.toBe(refusal);
+
+    expect(other.applySend).not.toHaveBeenCalled();
+    expect(refusing.applySend).not.toHaveBeenCalled();
+    expect(await written(fixture)).toEqual({
+      state: 'draft',
+      events: ['draft'],
+      serves: [],
+    });
+  });
+
+  it('rolls the whole Send back when an answer fails at Send', async () => {
+    const fixture = await seed();
+    const failing = fakeAnswer();
+    failing.applySend.mockRejectedValue(new Error('scheduling unavailable'));
+
+    await expect(managerAsking([failing]).sendCycle(fixture)).rejects.toThrow(
+      'scheduling unavailable',
+    );
+
+    expect(await written(fixture)).toEqual({
+      state: 'draft',
+      events: ['draft'],
+      serves: [],
+    });
+  });
+});

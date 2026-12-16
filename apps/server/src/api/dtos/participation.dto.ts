@@ -8,8 +8,13 @@ import {
 } from '@lunalabs/time';
 import { z } from 'zod';
 import { decodeAnswersListCursor } from '../../domain/answers-list-cursor';
-import { RoleId, SectorId } from '../../domain/branded-ids';
+import {
+  MinistryParticipationId,
+  RoleId,
+  SectorId,
+} from '../../domain/branded-ids';
 import { ANSWER_STATUS_OPTIONS } from '../../domain/contracts/application/availability-check-manager';
+import type { StaffedEventTimeBlock } from '../../domain/contracts/application/participation-reader';
 import type {
   CycleParticipationView,
   ParticipationEventTimeBlockView,
@@ -43,9 +48,14 @@ import {
 import {
   cycleIdSchema,
   eventTimeBlockIdSchema,
+  idSchema,
   ministryIdSchema,
-  ministryParticipationIdSchema,
 } from './id.dto';
+
+/** Scheduling's own id schema, as `id.dto.ts` builds Core's. */
+export const ministryParticipationIdSchema = idSchema.transform(
+  MinistryParticipationId.from,
+);
 
 export const participationResponseSchema = z.object({
   id: z.string(),
@@ -85,6 +95,22 @@ export type ShiftRequirementResponse = z.infer<
   typeof shiftRequirementResponseSchema
 >;
 
+const blockRequirementResponseSchema = z.object({
+  id: z.string(),
+  eventTimeBlockId: z.string(),
+  roleId: z.string(),
+  sectorId: z.string(),
+  peopleNeeded: z.number(),
+  notes: z.string().optional(),
+});
+type BlockRequirementResponse = z.infer<typeof blockRequirementResponseSchema>;
+
+/** Core's block with every Ministry's people needed on it, as Prepare and Assign return it. */
+export const staffedEventTimeBlockResponseSchema =
+  eventTimeBlockResponseSchema.extend({
+    requirements: z.array(blockRequirementResponseSchema),
+  });
+
 export const participationRequirementViewSchema =
   shiftRequirementResponseSchema.extend({
     assignedCount: z.number(),
@@ -98,7 +124,7 @@ export const participationShiftViewSchema = shiftResponseSchema.extend({
 });
 
 export const participationEventTimeBlockViewSchema = z.object({
-  eventTimeBlock: eventTimeBlockResponseSchema,
+  eventTimeBlock: staffedEventTimeBlockResponseSchema,
   included: z.boolean(),
   /** The block or its Event was cancelled. */
   cancelled: z.boolean(),
@@ -484,6 +510,29 @@ function toShiftRequirementResponse(
   };
 }
 
+function toBlockRequirementResponse(
+  requirement: ShiftRequirement,
+): BlockRequirementResponse {
+  return {
+    id: requirement.id as string,
+    eventTimeBlockId: requirement.eventTimeBlockId as string,
+    roleId: requirement.roleId as string,
+    sectorId: requirement.sectorId as string,
+    peopleNeeded: requirement.peopleNeeded,
+    notes: requirement.notes,
+  };
+}
+
+function toStaffedEventTimeBlockResponse({
+  eventTimeBlock,
+  blockRequirements,
+}: StaffedEventTimeBlock) {
+  return {
+    ...eventTimeBlockMapper.toResponse(eventTimeBlock),
+    requirements: blockRequirements.map(toBlockRequirementResponse),
+  };
+}
+
 function toRequirementView({
   requirement,
   assignedCount,
@@ -504,7 +553,7 @@ function toShiftView(view: ParticipationShiftView) {
 
 function toEventTimeBlockView(view: ParticipationEventTimeBlockView) {
   return {
-    eventTimeBlock: eventTimeBlockMapper.toResponse(view.eventTimeBlock),
+    eventTimeBlock: toStaffedEventTimeBlockResponse(view),
     included: view.included,
     cancelled: view.cancelled,
     answerCoverage: view.answerCoverage,
@@ -587,6 +636,8 @@ export const participationMapper = {
   toResponse: toParticipationResponse,
   shiftToResponse: toShiftResponse,
   requirementToResponse: toShiftRequirementResponse,
+  blockRequirementToResponse: toBlockRequirementResponse,
+  staffedEventTimeBlockToResponse: toStaffedEventTimeBlockResponse,
   cycleViewToResponse(
     view: CycleParticipationView,
   ): CycleParticipationResponse {

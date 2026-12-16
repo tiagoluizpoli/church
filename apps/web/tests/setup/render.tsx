@@ -1,6 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type RenderResult, render } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
+import { schedulingCalendarChangeReads } from '@/features/scheduling/utils/calendar-change-reads';
+import { CalendarChangeReadsProvider } from '@/shared/components/calendar-change-reads';
 import { TimezoneProvider } from '@/shared/components/timezone-provider';
 
 interface ProviderOptions {
@@ -15,7 +17,8 @@ interface WrapperProps {
 
 /**
  * Renders a component inside the providers builder components depend on:
- * a fresh TanStack QueryClient (retries off) and the TimezoneProvider.
+ * a fresh TanStack QueryClient (retries off), the TimezoneProvider and the
+ * reads the planning layout hands the calendar.
  * Pair with the MSW harness (`setup/msw.ts`) to mock tRPC at the network edge.
  */
 export function renderWithProviders(
@@ -35,7 +38,9 @@ export function renderWithProviders(
     return (
       <QueryClientProvider client={queryClient}>
         <TimezoneProvider churchTimezone={options.churchTimezone ?? 'UTC'}>
-          {children}
+          <CalendarChangeReadsProvider reads={schedulingCalendarChangeReads}>
+            {children}
+          </CalendarChangeReadsProvider>
         </TimezoneProvider>
       </QueryClientProvider>
     );

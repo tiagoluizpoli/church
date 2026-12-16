@@ -35,12 +35,12 @@ import {
 } from './planning-admin.utils';
 import { useCycleReviewCard } from './planning-admin-context';
 import { PlanningEventCard } from './planning-event-card';
-import { RetryAlert } from './retry-alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { DataTable } from '@/components/ui/data-table';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
+import { RetryAlert } from '@/shared/components/retry-alert';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 
 /** Only a scheduled Event of a Sent Cycle can be moved. */

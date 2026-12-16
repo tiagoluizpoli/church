@@ -29,7 +29,6 @@ import {
 } from 'vitest';
 import { AuthorityGuard } from '@/api/auth/authority-guard';
 import { ChurchNotifications } from '@/application/church-notifications';
-import { ChurchRecipients } from '@/application/church-recipients';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
 import {
@@ -49,7 +48,6 @@ import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-o
 import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
 import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositories/drizzle-template-precedence.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
-import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildChurchMembership } from '@/seeds/builders/church';
@@ -63,7 +61,7 @@ import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
 } from '@/tests/scheduling-reshape/setup';
-import { buildDrizzleAssignmentLifecycle } from '@/tests/test-support/assignment-lifecycle';
+import { buildDrizzleCalendarChanges } from '@/tests/test-support/calendar-changes';
 import {
   at,
   CHURCH_OCTOBER_1_NOON,
@@ -119,6 +117,7 @@ beforeAll(async () => {
     cycleManager: {} as never,
     planningEventManager: new DbPlanningEventManager({
       cycleEventGenerator: new CycleEventGenerator(),
+      calendarChanges: buildDrizzleCalendarChanges({ db, notifications }),
       cycleRepository: new DrizzleCycleRepository({ db }),
       eventRepository: new DrizzlePlanningEventRepository({ db }),
       precedenceRepository: new DrizzleTemplatePrecedenceRepository({ db }),
@@ -126,13 +125,6 @@ beforeAll(async () => {
       churchRepository,
       unitOfWork: new DrizzleUnitOfWork({ db }),
       eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({ db }),
-      assignmentLifecycle: buildDrizzleAssignmentLifecycle({ db })
-        .assignmentLifecycle,
-      recipients: new ChurchRecipients({
-        churchRepository,
-        volunteerRepository: new DrizzleVolunteerRepository({ db }),
-      }),
-      notifications,
     }),
     eventTemplateManager: {} as never,
     activeChurchResolver: activeChurchResolver as never,

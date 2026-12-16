@@ -27,7 +27,6 @@ import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { AuthorityGuard } from '@/api/auth/authority-guard';
 import { ChurchNotifications } from '@/application/church-notifications';
-import { ChurchRecipients } from '@/application/church-recipients';
 import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbCycleManager } from '@/application/db-cycle-manager';
@@ -95,7 +94,7 @@ import {
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
 import { AssignControllers } from '@/tests/test-support/assign-controllers';
-import { buildDrizzleAssignmentLifecycle } from '@/tests/test-support/assignment-lifecycle';
+import { buildDrizzleCalendarChanges } from '@/tests/test-support/calendar-changes';
 import { ChurchAdminControllers } from '@/tests/test-support/church-admin-controllers';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
@@ -175,15 +174,14 @@ beforeAll(async () => {
       eventRepository: new DrizzlePlanningEventRepository({ db }),
       churchRepository: new DrizzleChurchRepository({ db }),
       unitOfWork,
-      participationRepository: {} as never,
-      staffingSeeder: {} as never,
-      volunteerRepository: {} as never,
-      notifications,
+      actuallyServesRepository: {} as never,
+      calendarChanges: [],
     }),
     eventTemplateManager: {} as never,
     usualSetupManager: {} as never,
     planningEventManager: new DbPlanningEventManager({
       cycleEventGenerator: new CycleEventGenerator(),
+      calendarChanges: buildDrizzleCalendarChanges({ db, notifications }),
       cycleRepository: new DrizzleCycleRepository({ db }),
       eventRepository: new DrizzlePlanningEventRepository({ db }),
       precedenceRepository: new DrizzleTemplatePrecedenceRepository({ db }),
@@ -191,13 +189,6 @@ beforeAll(async () => {
       churchRepository: new DrizzleChurchRepository({ db }),
       unitOfWork,
       eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({ db }),
-      assignmentLifecycle: buildDrizzleAssignmentLifecycle({ db })
-        .assignmentLifecycle,
-      recipients: new ChurchRecipients({
-        churchRepository: new DrizzleChurchRepository({ db }),
-        volunteerRepository: new DrizzleVolunteerRepository({ db }),
-      }),
-      notifications,
     }),
     activeChurchResolver,
     setupProgressManager: {} as never,
@@ -782,6 +773,123 @@ for (const [scope, first] of [
     }
   });
 }
+
+function confirmEventChange(
+  seed: Awaited<ReturnType<typeof seedLockedAssignment>>,
+  change: 'move' | 'edit',
+  start: string,
+) {
+  const end = new Date(Date.parse(start) + 7_200_000).toISOString();
+  return app
+    .inject({
+      method: 'POST',
+      url: `/api/v1/admin/cycles/${seed.cycle.id}/events/${seed.graph.event.id}/${change}`,
+      headers: seed.headers,
+      payload:
+        change === 'move'
+          ? { start }
+          : {
+              start,
+              end,
+              eventTimeBlocks: [
+                {
+                  id: seed.graph.eventTimeBlock.id,
+                  label: seed.graph.eventTimeBlock.label,
+                  startTime: start,
+                  endTime: end,
+                },
+              ],
+            },
+    })
+    .then((result) => result);
+}
+
+for (const change of ['move', 'edit'] as const) {
+  it(`${change} confirm waits for the Event's participation lock`, async () => {
+    const seed = await seedLockedAssignment();
+    const blocker = new pg.Client({
+      connectionString: getIntegrationDatabaseUrl(),
+    });
+    await blocker.connect();
+    const pending: Promise<unknown>[] = [];
+    try {
+      await blocker.query('BEGIN');
+      const blockerPid = await readBackendPid(blocker);
+      await blocker.query(
+        'SELECT id FROM ministry_participation WHERE id = $1 FOR UPDATE',
+        [seed.graph.participation.id],
+      );
+      let settled = false;
+      const confirm = confirmEventChange(
+        seed,
+        change,
+        '2026-08-02T10:00:00.000Z',
+      ).finally(() => {
+        settled = true;
+      });
+      pending.push(confirm);
+      expect(
+        await waitForBlockedRequest(blocker, blockerPid, () => settled),
+      ).toBeDefined();
+      await blocker.query('COMMIT');
+      expect((await confirm).statusCode).toBe(200);
+    } finally {
+      await blocker.query('ROLLBACK');
+      await Promise.allSettled(pending);
+      await blocker.end();
+    }
+  });
+}
+
+it("a second move confirm of the same Event waits, then moves from the first one's result", async () => {
+  const seed = await seedLockedAssignment();
+  const blocker = new pg.Client({
+    connectionString: getIntegrationDatabaseUrl(),
+  });
+  await blocker.connect();
+  const pending: Promise<unknown>[] = [];
+  try {
+    await blocker.query('BEGIN');
+    const blockerPid = await readBackendPid(blocker);
+    // The first move pauses at its Shift write, holding the Church lock.
+    await blocker.query('SELECT id FROM shift WHERE id = $1 FOR UPDATE', [
+      seed.shift.id,
+    ]);
+    const first = confirmEventChange(seed, 'move', '2026-08-02T10:00:00.000Z');
+    pending.push(first);
+    const firstPid = await waitForBlockedRequest(blocker, blockerPid);
+    if (firstPid === undefined) throw new Error('First move never paused');
+    let secondSettled = false;
+    const second = confirmEventChange(
+      seed,
+      'move',
+      '2026-08-02T12:00:00.000Z',
+    ).finally(() => {
+      secondSettled = true;
+    });
+    pending.push(second);
+    expect(
+      await waitForBlockedRequest(blocker, firstPid, () => secondSettled),
+    ).toBeDefined();
+    await blocker.query('COMMIT');
+    expect((await first).statusCode).toBe(200);
+    expect((await second).statusCode).toBe(200);
+  } finally {
+    await blocker.query('ROLLBACK');
+    await Promise.allSettled(pending);
+    await blocker.end();
+  }
+
+  // Moved by 2h from the first move's 10:00, not by 3h from the original 09:00.
+  const [moved] = await db
+    .select({ start: shift.startTime, end: shift.endTime })
+    .from(shift)
+    .where(eq(shift.id, seed.shift.id));
+  expect(moved).toEqual({
+    start: new Date('2026-08-02T12:00:00.000Z'),
+    end: new Date('2026-08-02T14:00:00.000Z'),
+  });
+});
 
 type CancelScope = 'event' | 'eventTimeBlock';
 

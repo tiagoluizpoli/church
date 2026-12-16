@@ -2,7 +2,6 @@ import { getActiveChurch } from '@/infrastructure/api/active-church';
 import { getAssign } from '@/infrastructure/api/assign';
 import { getCallerCapabilities } from '@/infrastructure/api/caller-capabilities';
 import { getChurchSettings } from '@/infrastructure/api/church-settings';
-import { getEvents } from '@/infrastructure/api/events';
 import { getExport } from '@/infrastructure/api/export';
 import { getInvitations } from '@/infrastructure/api/invitations';
 import { getMinistries } from '@/infrastructure/api/ministries';
@@ -19,7 +18,6 @@ import { getVolunteer } from '@/infrastructure/api/volunteer';
 const generatedVolunteerApi = getVolunteer();
 
 export const adminApi = {
-  ...getEvents(),
   ...getMinistries(),
   ...getPlanning(),
   ...getPrepare(),

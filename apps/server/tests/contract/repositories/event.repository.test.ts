@@ -1,34 +1,26 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
-import { compareInstants, fromDate, parseInstant } from '@lunalabs/time';
+import { fromDate, parseInstant } from '@lunalabs/time';
 import type {
   ChurchId,
   CycleId,
   EventId,
   EventTimeBlockId,
   MinistryId,
-  RoleId,
-  SectorId,
 } from '@/domain/branded-ids';
 import type {
   CreateEventRepositoryInput,
   EventRepository,
   GetEventInput,
-  ListEventsByMinistryInput,
   UpdateEventRepositoryInput,
   UpdateEventStatusRepositoryInput,
 } from '@/domain/contracts/infrastructure/event.repository';
 import { Event, type EventWithEventTimeBlocks } from '@/domain/entities/event';
 import { EventTimeBlock } from '@/domain/entities/event-time-block';
-import {
-  ShiftRequirement,
-  type ShiftRequirementId,
-} from '@/domain/entities/shift-requirement';
 import { runEventRepositoryContractTests } from '@/tests/domain/contracts/contract-tests/event.contract-spec';
 
 class MockEventRepository implements EventRepository {
   private events = new Map<string, Event>();
   private eventTimeBlocks = new Map<string, EventTimeBlock[]>();
-  private ministries = new Map<string, MinistryId>();
   private idCounter = 1;
 
   constructor() {
@@ -57,27 +49,6 @@ class MockEventRepository implements EventRepository {
 
     this.events.set(e1.id, e1);
     this.events.set(e2.id, e2);
-    this.ministries.set(
-      e1.id,
-      '33333333-3333-3333-3333-333333333331' as MinistryId,
-    );
-    this.ministries.set(
-      e2.id,
-      '33333333-3333-3333-3333-333333333331' as MinistryId,
-    );
-
-    const req = new ShiftRequirement({
-      props: {
-        churchId: '11111111-1111-1111-1111-111111111111' as ChurchId,
-        eventTimeBlockId:
-          '77777777-7777-7777-7777-777777777771' as EventTimeBlockId,
-        roleId: '55555555-5555-5555-5555-555555555551' as RoleId,
-        sectorId: '55555555-5555-5555-5555-5555555555a1' as SectorId,
-        sectorName: 'Palco',
-        peopleNeeded: 1,
-      },
-      id: '88888888-8888-8888-8888-888888888881' as ShiftRequirementId,
-    });
 
     const eventTimeBlock = new EventTimeBlock({
       props: {
@@ -86,7 +57,6 @@ class MockEventRepository implements EventRepository {
         startTime: e1.start,
         endTime: e1.end,
         status: 'active',
-        requirements: [req],
       },
       id: '77777777-7777-7777-7777-777777777771' as EventTimeBlockId,
     });
@@ -119,23 +89,6 @@ class MockEventRepository implements EventRepository {
     return { event, eventTimeBlocks };
   }
 
-  async listByMinistry({
-    churchId,
-    ministryId,
-    status,
-  }: ListEventsByMinistryInput): Promise<Event[]> {
-    let list = Array.from(this.events.values()).filter(
-      (e) =>
-        e.churchId === churchId && this.ministries.get(e.id) === ministryId,
-    );
-    if (status) {
-      list = list.filter((e) => e.status === status);
-    }
-    return list.sort((a, b) =>
-      compareInstants({ left: a.start, right: b.start }),
-    );
-  }
-
   async create({
     churchId,
     input,
@@ -156,10 +109,6 @@ class MockEventRepository implements EventRepository {
       id,
     });
     this.events.set(e.id, e);
-    this.ministries.set(
-      e.id,
-      '33333333-3333-3333-3333-333333333331' as MinistryId,
-    );
     return e;
   }
 

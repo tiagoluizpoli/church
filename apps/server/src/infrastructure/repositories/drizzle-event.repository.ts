@@ -1,4 +1,4 @@
-import { event, eventTimeBlock, ministryParticipation } from '@church/db';
+import { event, eventTimeBlock } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { nowAsDate } from '@lunalabs/time';
 import { and, asc, eq, inArray } from 'drizzle-orm';
@@ -7,7 +7,6 @@ import type {
   EventRepository,
   GetEventInput,
   ListEventsByIdsInput,
-  ListEventsByMinistryInput,
   UpdateEventRepositoryInput,
   UpdateEventStatusRepositoryInput,
 } from '../../domain/contracts/infrastructure/event.repository';
@@ -16,9 +15,9 @@ import type {
   EventWithEventTimeBlocks,
 } from '../../domain/entities/event';
 import { mapEvent } from '../mappers/event.mapper';
+import { mapEventTimeBlock } from '../mappers/event-time-block.mapper';
 import type { AnyDrizzleDb } from './drizzle-db.types';
 import type { DrizzleEventRepositoryInput } from './drizzle-event.repository.types';
-import { withRequirements } from './event-time-block-requirements';
 import { getClient, isValidUuid, withChurchIsolation } from './helpers';
 
 export class DrizzleEventRepository implements EventRepository {
@@ -86,10 +85,9 @@ export class DrizzleEventRepository implements EventRepository {
         ),
       )
       .orderBy(asc(eventTimeBlock.startTime), asc(eventTimeBlock.id));
-    const eventTimeBlocks = await withRequirements({
-      db,
-      rows: eventTimeBlockRows,
-    });
+    const eventTimeBlocks = eventTimeBlockRows.map((row) =>
+      mapEventTimeBlock({ row }),
+    );
     return events.map((ev) => ({
       event: ev,
       eventTimeBlocks: eventTimeBlocks.filter(
@@ -117,36 +115,11 @@ export class DrizzleEventRepository implements EventRepository {
       )
       .orderBy(asc(eventTimeBlock.startTime), asc(eventTimeBlock.id));
 
-    const eventTimeBlocks = await withRequirements({
-      db,
-      rows: eventTimeBlockRows,
-    });
+    const eventTimeBlocks = eventTimeBlockRows.map((row) =>
+      mapEventTimeBlock({ row }),
+    );
 
     return { event: ev, eventTimeBlocks };
-  }
-
-  async listByMinistry({
-    churchId,
-    ministryId,
-    status,
-    tx,
-  }: ListEventsByMinistryInput): Promise<Event[]> {
-    const db = getClient({ db: this.db, tx });
-    const conditions = [
-      withChurchIsolation({ table: event, churchId }),
-      eq(ministryParticipation.ministryId, ministryId),
-    ];
-    if (status != null) conditions.push(eq(event.status, status));
-    const rows = await db
-      .select()
-      .from(event)
-      .innerJoin(
-        ministryParticipation,
-        eq(ministryParticipation.eventId, event.id),
-      )
-      .where(and(...conditions))
-      .orderBy(asc(event.start), asc(event.id));
-    return rows.map(({ event: row }) => mapEvent(row));
   }
 
   async create({

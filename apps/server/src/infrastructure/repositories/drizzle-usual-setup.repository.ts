@@ -1,4 +1,4 @@
-import { templateTimeBlock, usualSetup } from '@church/db';
+import { templateTimeBlock, usuallyServes, usualSetup } from '@church/db';
 import { and, asc, eq, getTableColumns } from 'drizzle-orm';
 import type {
   ListUsualSetupByMinistryInput,
@@ -9,7 +9,10 @@ import type {
 import type { UsualSetup } from '../../domain/entities/usual-setup';
 import { mapUsualSetup } from '../mappers/usual-setup.mapper';
 import type { AnyDrizzleDb } from './drizzle-db.types';
-import type { DrizzleUsualSetupRepositoryInput } from './drizzle-usual-setup.repository.types';
+import type {
+  DrizzleUsualSetupRepositoryInput,
+  ListUsualSetupRowsInput,
+} from './drizzle-usual-setup.repository.types';
 import { getClient, withChurchIsolation } from './helpers';
 
 export class DrizzleUsualSetupRepository implements UsualSetupRepository {
@@ -22,47 +25,60 @@ export class DrizzleUsualSetupRepository implements UsualSetupRepository {
   async listByMinistry(
     input: ListUsualSetupByMinistryInput,
   ): Promise<UsualSetup[]> {
-    const db = getClient({ db: this.db, tx: input.tx });
-    const rows = await db
-      .select(getTableColumns(usualSetup))
-      .from(usualSetup)
-      .innerJoin(
-        templateTimeBlock,
-        eq(templateTimeBlock.id, usualSetup.sourceTemplateTimeBlockId),
-      )
-      .where(
-        and(
-          eq(usualSetup.ministryId, input.ministryId),
-          withChurchIsolation({ table: usualSetup, churchId: input.churchId }),
-        ),
-      )
-      .orderBy(
-        asc(templateTimeBlock.templateId),
-        asc(templateTimeBlock.order),
-        asc(usualSetup.id),
-      );
-
-    return rows.map(mapUsualSetup);
+    return this.list({
+      tx: input.tx,
+      where: and(
+        eq(usuallyServes.ministryId, input.ministryId),
+        withChurchIsolation({ table: usuallyServes, churchId: input.churchId }),
+      ),
+    });
   }
 
   async listByChurch(
     input: ListUsualSetupsByChurchInput,
   ): Promise<UsualSetup[]> {
-    const db = getClient({ db: this.db, tx: input.tx });
+    return this.list({
+      tx: input.tx,
+      where: withChurchIsolation({
+        table: usuallyServes,
+        churchId: input.churchId,
+      }),
+    });
+  }
+
+  /** Core's answers, each with Scheduling's staffing where it serves. */
+  private async list({
+    tx,
+    where,
+  }: ListUsualSetupRowsInput): Promise<UsualSetup[]> {
+    const db = getClient({ db: this.db, tx });
+    // list-order: ends in the answer's unique key (Ministry, block); block order leads.
     const rows = await db
-      .select(getTableColumns(usualSetup))
-      .from(usualSetup)
+      .select({
+        answer: getTableColumns(usuallyServes),
+        staffing: getTableColumns(usualSetup),
+      })
+      .from(usuallyServes)
       .innerJoin(
         templateTimeBlock,
-        eq(templateTimeBlock.id, usualSetup.sourceTemplateTimeBlockId),
+        eq(templateTimeBlock.id, usuallyServes.templateTimeBlockId),
       )
-      .where(
-        withChurchIsolation({ table: usualSetup, churchId: input.churchId }),
+      .leftJoin(
+        usualSetup,
+        and(
+          eq(usualSetup.ministryId, usuallyServes.ministryId),
+          eq(
+            usualSetup.sourceTemplateTimeBlockId,
+            usuallyServes.templateTimeBlockId,
+          ),
+        ),
       )
+      .where(where)
       .orderBy(
         asc(templateTimeBlock.templateId),
         asc(templateTimeBlock.order),
-        asc(usualSetup.id),
+        asc(usuallyServes.ministryId),
+        asc(usuallyServes.templateTimeBlockId),
       );
 
     return rows.map(mapUsualSetup);
@@ -75,8 +91,22 @@ export class DrizzleUsualSetupRepository implements UsualSetupRepository {
     tx,
   }: UpsertUsualSetupBlockInput): Promise<UsualSetup> {
     const db = getClient({ db: this.db, tx });
-    const values = {
+    const answer = {
+      churchId,
+      ministryId,
+      templateTimeBlockId: entry.sourceTemplateTimeBlockId,
       serves: entry.serves,
+    };
+    const key = and(
+      eq(usualSetup.ministryId, ministryId),
+      eq(usualSetup.sourceTemplateTimeBlockId, entry.sourceTemplateTimeBlockId),
+    );
+    // A "no" holds no staffing: Core keeps the answer alone.
+    if (!entry.serves) {
+      await db.delete(usualSetup).where(key);
+      return mapUsualSetup({ answer, staffing: null });
+    }
+    const values = {
       shiftSplit: entry.shiftSplit,
       headcounts: entry.headcounts.map((headcount) => ({
         shiftIndex: headcount.shiftIndex,
@@ -102,6 +132,6 @@ export class DrizzleUsualSetupRepository implements UsualSetupRepository {
       .returning();
     if (!row) throw new Error('Usual setup upsert returned no row');
 
-    return mapUsualSetup(row);
+    return mapUsualSetup({ answer, staffing: row });
   }
 }

@@ -1,9 +1,9 @@
 import {
+  actuallyServes,
   cycle,
   event,
   ministry,
   outboxMessage,
-  participationEventTimeBlockInclusion,
   shift,
 } from '@church/db';
 import { m } from '@church/i18n/messages';
@@ -28,31 +28,22 @@ import {
 } from 'vitest';
 import { AuthorityGuard } from '@/api/auth/authority-guard';
 import { ChurchNotifications } from '@/application/church-notifications';
-import { ChurchRecipients } from '@/application/church-recipients';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbCycleManager } from '@/application/db-cycle-manager';
 import { DbEventTemplateManager } from '@/application/db-event-template-manager';
 import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
 import { DbSetupProgressManager } from '@/application/db-setup-progress-manager';
-import { UsualSetupStaffingSeeder } from '@/application/usual-setup-staffing-seeder';
 import { ChurchId, MinistryId, UserId } from '@/domain/branded-ids';
-import { ProfileSeeder } from '@/domain/services/church-identity/profile-seeder';
 import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
+import { DrizzleActuallyServesRepository } from '@/infrastructure/repositories/drizzle-actually-serves.repository';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
 import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';
 import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
-import { DrizzleMinistrySchedulingSettingsRepository } from '@/infrastructure/repositories/drizzle-ministry-scheduling-settings.repository';
-import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
 import { DrizzleSetupProgressRepository } from '@/infrastructure/repositories/drizzle-setup-progress.repository';
-import { DrizzleShiftRepository } from '@/infrastructure/repositories/drizzle-shift.repository';
 import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositories/drizzle-template-precedence.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
-import { DrizzleUsualSetupRepository } from '@/infrastructure/repositories/drizzle-usual-setup.repository';
-import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildChurchMembership } from '@/seeds/builders/church';
@@ -74,9 +65,8 @@ import {
   schedulingTestDb,
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
-import { buildDrizzleAssignmentLifecycle } from '@/tests/test-support/assignment-lifecycle';
+import { buildDrizzleCalendarChanges } from '@/tests/test-support/calendar-changes';
 import { ChurchAdminControllers } from '@/tests/test-support/church-admin-controllers';
-import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
@@ -110,9 +100,6 @@ beforeAll(async () => {
   const cycleRepository = new DrizzleCycleRepository({ db });
   const eventRepository = new DrizzlePlanningEventRepository({ db });
   const unitOfWork = new DrizzleUnitOfWork({ db });
-  const participationRepository = new DrizzleMinistryParticipationRepository({
-    db,
-  });
   const templateRepository = new DrizzleEventTemplateRepository({ db });
   app = await createFastify({
     locale: testLocale,
@@ -125,29 +112,12 @@ beforeAll(async () => {
       eventRepository,
       churchRepository,
       unitOfWork,
-      participationRepository,
-      staffingSeeder: new UsualSetupStaffingSeeder({
-        profileSeeder: new ProfileSeeder(),
-        participationRepository,
-        shiftRepository: new DrizzleShiftRepository({ db }),
-        usualSetupRepository: new DrizzleUsualSetupRepository({ db }),
-        ministryRepository: new DrizzleMinistryRepository({
-          db,
-          reviewAnswers: [],
-        }),
-        ministrySchedulingSettingsRepository:
-          new DrizzleMinistrySchedulingSettingsRepository({
-            db,
-          }),
-      }),
-      volunteerRepository: new DrizzleVolunteerRepository({ db }),
-      notifications: new ChurchNotifications({
-        churchIdentity: nullChurchIdentity,
-        outboxRepository: new DrizzleOutboxRepository({ db }),
-      }),
+      actuallyServesRepository: new DrizzleActuallyServesRepository({ db }),
+      calendarChanges: buildDrizzleCalendarChanges({ db }),
     }),
     planningEventManager: new DbPlanningEventManager({
       cycleEventGenerator: new CycleEventGenerator(),
+      calendarChanges: buildDrizzleCalendarChanges({ db }),
       cycleRepository,
       eventRepository,
       precedenceRepository: new DrizzleTemplatePrecedenceRepository({ db }),
@@ -155,16 +125,6 @@ beforeAll(async () => {
       churchRepository,
       unitOfWork,
       eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({ db }),
-      assignmentLifecycle: buildDrizzleAssignmentLifecycle({ db })
-        .assignmentLifecycle,
-      recipients: new ChurchRecipients({
-        churchRepository,
-        volunteerRepository: new DrizzleVolunteerRepository({ db }),
-      }),
-      notifications: new ChurchNotifications({
-        churchIdentity: nullChurchIdentity,
-        outboxRepository: new DrizzleOutboxRepository({ db }),
-      }),
     }),
     eventTemplateManager: new DbEventTemplateManager({
       templateRepository,
@@ -414,7 +374,7 @@ async function queuedNotifications(): Promise<QueuedNotification[]> {
 
 async function staffingCounts() {
   const [inclusions, shifts] = await Promise.all([
-    db.select().from(participationEventTimeBlockInclusion),
+    db.select().from(actuallyServes),
     db.select().from(shift),
   ]);
   return { inclusions: inclusions.length, shifts: shifts.length };

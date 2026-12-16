@@ -16,6 +16,8 @@ export type Repositories = Pick<
   | 'availabilityCheckRepository'
   | 'ministryParticipationRepository'
   | 'usualSetupRepository'
+  | 'usuallyServesRepository'
+  | 'actuallyServesRepository'
   | 'shiftRepository'
   | 'churchRepository'
   | 'publicEventRepository'

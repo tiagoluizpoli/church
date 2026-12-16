@@ -18,6 +18,7 @@ import type { MinistryRepository } from '@/domain/contracts/infrastructure/minis
 import type { MinistrySchedulingSettingsRepository } from '@/domain/contracts/infrastructure/ministry-scheduling-settings.repository';
 import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
 import type { UsualSetupRepository } from '@/domain/contracts/infrastructure/usual-setup.repository';
+import type { UsuallyServesRepository } from '@/domain/contracts/infrastructure/usually-serves.repository';
 
 export interface ListUsualSetupBlocksInput {
   churchId: ChurchId;
@@ -70,6 +71,8 @@ export interface DbUsualSetupManagerDependencies {
   ministrySchedulingSettingsRepository: MinistrySchedulingSettingsRepository;
   unitOfWork: UnitOfWork;
   usualSetupRepository: UsualSetupRepository;
+  /** Core's usual serves answer, which a save writes before the staffing. */
+  usuallyServesRepository: UsuallyServesRepository;
   participationReader: IParticipationReader;
 }
 

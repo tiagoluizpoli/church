@@ -1,4 +1,5 @@
 import {
+  DrizzleActuallyServesRepository,
   DrizzleAssignmentAuditRepository,
   DrizzleAssignmentProposalApplicationRepository,
   DrizzleAssignmentRepository,
@@ -38,6 +39,7 @@ import {
   DrizzleTemplatePrecedenceRepository,
   DrizzleUnavailableShiftRepository,
   DrizzleUnitOfWork,
+  DrizzleUsuallyServesRepository,
   DrizzleUsualSetupRepository,
   DrizzleVolunteerRepository,
   DrizzleVolunteerTransferRepository,
@@ -93,6 +95,12 @@ export function buildRepositories({
   const usualSetupRepository =
     overrides.usualSetupRepository ??
     new DrizzleUsualSetupRepository({ db: database });
+  const usuallyServesRepository =
+    overrides.usuallyServesRepository ??
+    new DrizzleUsuallyServesRepository({ db: database });
+  const actuallyServesRepository =
+    overrides.actuallyServesRepository ??
+    new DrizzleActuallyServesRepository({ db: database });
   const shiftRepository =
     overrides.shiftRepository ?? new DrizzleShiftRepository({ db: database });
   const churchRepository =
@@ -195,6 +203,8 @@ export function buildRepositories({
     availabilityCheckRepository,
     ministryParticipationRepository,
     usualSetupRepository,
+    usuallyServesRepository,
+    actuallyServesRepository,
     shiftRepository,
     churchRepository,
     publicEventRepository,

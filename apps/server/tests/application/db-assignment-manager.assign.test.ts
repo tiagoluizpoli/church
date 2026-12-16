@@ -40,6 +40,7 @@ import { createChurchNotificationsSpy } from '@/tests/test-support/church-notifi
 import { passThroughInboxPage } from '@/tests/test-support/inbox-page-rewording';
 import { buildParticipationModules } from '@/tests/test-support/participation-modules';
 import {
+  createActuallyServesRepositoryFake,
   createAssignmentAuditRepositoryFake,
   createAssignmentRepositoryFake,
   createAuthorityManagerFake,
@@ -60,6 +61,7 @@ import {
   createTransactionContextFake,
   createUnavailableShiftRepositoryFake,
   createUnitOfWorkFake,
+  createUsuallyServesRepositoryFake,
   createUsualSetupRepositoryFake,
   createVolunteerRepositoryFake,
 } from '@/tests/test-support/repository-contract-fakes';
@@ -197,9 +199,6 @@ function createHarness() {
   ministryParticipationRepository.lockSchedule.mockResolvedValue([
     participation,
   ]);
-  ministryParticipationRepository.findByMinistryEvent.mockResolvedValue(
-    participation,
-  );
   volunteerRepository.hasMembershipInMinistry.mockResolvedValue(true);
   volunteerRepository.hasRoleQualification.mockResolvedValue(true);
   volunteerRepository.listQualifiedForRole.mockResolvedValue([volunteer]);
@@ -241,6 +240,8 @@ function createHarness() {
     volunteerRepository,
     ministryRepository,
     usualSetupRepository,
+    usuallyServesRepository: createUsuallyServesRepositoryFake(),
+    actuallyServesRepository: createActuallyServesRepositoryFake(),
     eventTemplateRepository,
     cycleRepository,
     roleRepository,

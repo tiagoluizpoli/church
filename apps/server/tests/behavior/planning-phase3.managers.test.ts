@@ -9,6 +9,7 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 import { DbCycleManager } from '@/application/db-cycle-manager';
 import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
+import { SchedulingCalendarChange } from '@/application/scheduling-calendar-change';
 import { UsualSetupStaffingSeeder } from '@/application/usual-setup-staffing-seeder';
 import {
   ChurchId,
@@ -35,6 +36,8 @@ import {
 import { ProfileSeeder } from '@/domain/services/church-identity/profile-seeder';
 import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
 import {
+  createActuallyServesRepositoryFake,
+  createAssignmentRepositoryFake,
   createChurchRepositoryFake,
   createCycleRepositoryFake,
   createEventTemplateRepositoryFake,
@@ -45,6 +48,7 @@ import {
   createPlanningEventRepositoryFake,
   createShiftRepositoryFake,
   createTransactionContextFake,
+  createUnavailableShiftRepositoryFake,
   createUnitOfWorkFake,
   createUsualSetupRepositoryFake,
   createVolunteerRepositoryFake,
@@ -74,6 +78,7 @@ function createPlanningDependencies() {
     }),
   );
   const participationRepository = createMinistryParticipationRepositoryFake();
+  participationRepository.seedParticipations.mockResolvedValue([]);
   const shiftRepository = createShiftRepositoryFake();
   const usualSetupRepository = createUsualSetupRepositoryFake();
   const ministryRepository = createMinistryRepositoryFake();
@@ -81,6 +86,7 @@ function createPlanningDependencies() {
   const staffingSeeder = new UsualSetupStaffingSeeder({
     profileSeeder: new ProfileSeeder(),
     participationRepository,
+    actuallyServesRepository: createActuallyServesRepositoryFake(),
     shiftRepository,
     usualSetupRepository,
     ministryRepository,
@@ -89,6 +95,7 @@ function createPlanningDependencies() {
   });
   const volunteerRepository = createVolunteerRepositoryFake();
   volunteerRepository.listActiveMinistryLeaderships.mockResolvedValue([]);
+  const notifications = { enqueue: vi.fn(async () => undefined) };
   return {
     cycleRepository,
     eventRepository,
@@ -100,7 +107,25 @@ function createPlanningDependencies() {
     unitOfWork,
     staffingSeeder,
     volunteerRepository,
-    notifications: { enqueue: vi.fn(async () => undefined) },
+    notifications,
+    actuallyServesRepository: createActuallyServesRepositoryFake(),
+    calendarChanges: [
+      new SchedulingCalendarChange({
+        participationRepository,
+        staffingSeeder,
+        volunteerRepository,
+        notifications,
+        shiftRepository,
+        churchRepository,
+        recipients: {
+          ministryLeadersOrAdmins: vi.fn(),
+          eventChangedRecipients: vi.fn().mockResolvedValue([]),
+        },
+        assignmentRepository: createAssignmentRepositoryFake(),
+        unavailableShiftRepository: createUnavailableShiftRepositoryFake(),
+        assignmentLifecycle: {} as never,
+      }),
+    ],
   };
 }
 
@@ -194,12 +219,6 @@ function createPlanningEventHarness() {
     } as never,
     eventTimeBlockRepository,
     // Move confirmation is covered by the HTTP suite on real PostgreSQL.
-    assignmentLifecycle: {} as never,
-    recipients: {
-      ministryLeadersOrAdmins: vi.fn(),
-      eventChangedRecipients: vi.fn().mockResolvedValue([]),
-    },
-    notifications: { enqueue: vi.fn() },
   });
   return {
     manager,
@@ -462,8 +481,12 @@ describe('DbCycleManager', () => {
 
 describe('DbPlanningEventManager', () => {
   it('applies a template to each matching day', async () => {
-    const { manager, templateRepository, eventRepository } =
-      createPlanningEventHarness();
+    const {
+      manager,
+      templateRepository,
+      eventRepository,
+      participationRepository,
+    } = createPlanningEventHarness();
     const templateId = EventTemplateId.from('template-1');
     const blockId = TemplateTimeBlockId.from('template-block-1');
     const templateBlock = new TemplateTimeBlock({
@@ -510,7 +533,7 @@ describe('DbPlanningEventManager', () => {
     expect(eventRepository.createEventTimeBlock).toHaveBeenCalledWith(
       expect.objectContaining({ sourceTemplateTimeBlockId: blockId, tx }),
     );
-    expect(eventRepository.seedParticipations).toHaveBeenCalledTimes(4);
+    expect(participationRepository.seedParticipations).toHaveBeenCalledTimes(4);
   });
   it('does not recreate generated blocks, including cancelled events, and regenerates missing dates', async () => {
     const { manager, templateRepository, eventRepository } =
@@ -605,7 +628,8 @@ describe('DbPlanningEventManager', () => {
     expect(eventRepository.createEvent).not.toHaveBeenCalled();
   });
   it('creates a draft event and seeds participations in the same transaction', async () => {
-    const { manager, eventRepository } = createPlanningEventHarness();
+    const { manager, eventRepository, participationRepository } =
+      createPlanningEventHarness();
     const result = await manager.createEvent({
       churchId,
       actingUserId,
@@ -619,7 +643,7 @@ describe('DbPlanningEventManager', () => {
     expect(eventRepository.createEvent).toHaveBeenCalledWith(
       expect.objectContaining({ churchId, cycleId, status: 'draft', tx }),
     );
-    expect(eventRepository.seedParticipations).toHaveBeenCalledWith({
+    expect(participationRepository.seedParticipations).toHaveBeenCalledWith({
       churchId,
       cycleId,
       eventId,

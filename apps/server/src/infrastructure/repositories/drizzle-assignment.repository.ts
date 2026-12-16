@@ -2,27 +2,43 @@ import {
   assignment,
   event,
   eventTimeBlock,
+  ministry,
   ministryParticipation,
+  role,
+  sector,
   shift,
   shiftRequirement,
+  swapRequest,
+  user,
+  volunteer,
 } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
-import { toDate } from '@lunalabs/time';
+import { fromDate, toDate } from '@lunalabs/time';
 import {
   and,
   asc,
   between,
   count,
   eq,
+  exists,
   gt,
   inArray,
   isNull,
   lt,
   not,
+  notInArray,
   or,
   type SQL,
   sql,
 } from 'drizzle-orm';
+import {
+  AssignmentId,
+  EventTimeBlockId,
+  MinistryId,
+  ShiftId,
+  UserId,
+  VolunteerId,
+} from '../../domain/branded-ids';
 import type {
   AssignmentRepository,
   AssignmentsByEventInput,
@@ -37,6 +53,9 @@ import type {
   ListAssignmentsByShiftInput,
   ListAssignmentsByVolunteerInRangeInput,
   ListAssignmentsByVolunteersInput,
+  ListCancellationScopeAssignmentsInput,
+  ListMoveClashCandidatesInput,
+  ListMoveScopeAssignmentsInput,
   ListPublishedAssignmentsByVolunteerInput,
   MoveAssignmentRepositoryInput,
   PublishedAssignment,
@@ -47,6 +66,11 @@ import {
   type Assignment,
   PUBLISHED_ASSIGNMENT_STATUSES,
 } from '../../domain/entities/assignment';
+import type { CancellationScopeAssignment } from '../../domain/services/scheduling/event-cancellation-staffing.types';
+import type {
+  MoveClashCandidate,
+  MoveScopeAssignment,
+} from '../../domain/services/scheduling/event-move-staffing.types';
 import { mapAssignment } from '../mappers/assignment.mapper';
 import type {
   DrizzleAssignmentRepositoryInput,
@@ -515,5 +539,178 @@ export class DrizzleAssignmentRepository implements AssignmentRepository {
           withChurchIsolation({ table: assignment, churchId }),
         ),
       );
+  }
+
+  async listMoveScopeAssignments({
+    churchId,
+    eventId,
+    eventTimeBlockId,
+    tx,
+  }: ListMoveScopeAssignmentsInput): Promise<MoveScopeAssignment[]> {
+    const conditions: SQL[] = [
+      withChurchIsolation({ table: assignment, churchId }),
+      eq(eventTimeBlock.eventId, eventId),
+      inArray(assignment.status, ACTIVE_ASSIGNMENT_STATUSES),
+    ];
+    if (eventTimeBlockId) {
+      conditions.push(eq(eventTimeBlock.id, eventTimeBlockId));
+    }
+    const rows = await getClient({ db: this.db, tx })
+      .select({
+        assignmentId: assignment.id,
+        eventTimeBlockId: shift.eventTimeBlockId,
+        shiftId: shift.id,
+        volunteerId: assignment.volunteerId,
+        volunteerName: user.name,
+        ministryId: ministry.id,
+        ministryName: ministry.name,
+        shiftStart: shift.startTime,
+        shiftEnd: shift.endTime,
+      })
+      .from(assignment)
+      .innerJoin(shift, eq(shift.id, assignment.shiftId))
+      .innerJoin(eventTimeBlock, eq(eventTimeBlock.id, shift.eventTimeBlockId))
+      .innerJoin(volunteer, eq(volunteer.id, assignment.volunteerId))
+      .innerJoin(user, eq(user.id, volunteer.userId))
+      .innerJoin(
+        ministryParticipation,
+        eq(ministryParticipation.id, assignment.participationId),
+      )
+      .innerJoin(ministry, eq(ministry.id, ministryParticipation.ministryId))
+      .where(and(...conditions))
+      .orderBy(asc(shift.startTime), asc(assignment.id));
+
+    return rows.map((row) => ({
+      assignmentId: AssignmentId.from(row.assignmentId),
+      eventTimeBlockId: EventTimeBlockId.from(row.eventTimeBlockId),
+      shiftId: ShiftId.from(row.shiftId),
+      volunteerId: VolunteerId.from(row.volunteerId),
+      volunteerName: row.volunteerName,
+      ministryId: MinistryId.from(row.ministryId),
+      ministryName: row.ministryName,
+      shiftStart: fromDate({ date: row.shiftStart }),
+      shiftEnd: fromDate({ date: row.shiftEnd }),
+    }));
+  }
+
+  async listMoveClashCandidates({
+    churchId,
+    volunteerIds,
+    excludedEventTimeBlockIds,
+    startTime,
+    endTime,
+    tx,
+  }: ListMoveClashCandidatesInput): Promise<MoveClashCandidate[]> {
+    if (volunteerIds.length === 0) return [];
+    const conditions: SQL[] = [
+      withChurchIsolation({ table: assignment, churchId }),
+      inArray(assignment.volunteerId, volunteerIds),
+      inArray(assignment.status, ACTIVE_ASSIGNMENT_STATUSES),
+      // Strict overlap: back-to-back Shifts are compatible.
+      lt(shift.startTime, endTime),
+      gt(shift.endTime, startTime),
+    ];
+    if (excludedEventTimeBlockIds.length > 0) {
+      conditions.push(
+        notInArray(shift.eventTimeBlockId, excludedEventTimeBlockIds),
+      );
+    }
+    const rows = await getClient({ db: this.db, tx })
+      .select({
+        volunteerId: assignment.volunteerId,
+        shiftStart: shift.startTime,
+        shiftEnd: shift.endTime,
+      })
+      .from(assignment)
+      .innerJoin(shift, eq(shift.id, assignment.shiftId))
+      .where(and(...conditions))
+      .orderBy(asc(shift.startTime), asc(assignment.id));
+
+    return rows.map((row) => ({
+      volunteerId: VolunteerId.from(row.volunteerId),
+      shiftStart: fromDate({ date: row.shiftStart }),
+      shiftEnd: fromDate({ date: row.shiftEnd }),
+    }));
+  }
+
+  async listCancellationScopeAssignments({
+    churchId,
+    eventId,
+    eventTimeBlockId,
+    tx,
+  }: ListCancellationScopeAssignmentsInput): Promise<
+    CancellationScopeAssignment[]
+  > {
+    const client = getClient({ db: this.db, tx });
+    const conditions: SQL[] = [
+      withChurchIsolation({ table: assignment, churchId }),
+      eq(eventTimeBlock.eventId, eventId),
+      inArray(assignment.status, ACTIVE_ASSIGNMENT_STATUSES),
+    ];
+    if (eventTimeBlockId) {
+      conditions.push(eq(eventTimeBlock.id, eventTimeBlockId));
+    }
+    const openRequest = client
+      .select({ id: swapRequest.id })
+      .from(swapRequest)
+      .where(
+        and(
+          eq(swapRequest.assignmentId, assignment.id),
+          eq(swapRequest.status, 'open'),
+        ),
+      );
+    const published = and(
+      eq(ministryParticipation.state, 'published'),
+      inArray(assignment.status, [...PUBLISHED_ASSIGNMENT_STATUSES]),
+    );
+    const rows = await client
+      .select({
+        assignmentId: assignment.id,
+        eventTimeBlockId: shift.eventTimeBlockId,
+        shiftId: shift.id,
+        volunteerId: assignment.volunteerId,
+        userId: volunteer.userId,
+        ministryId: ministry.id,
+        ministryName: ministry.name,
+        roleName: role.name,
+        sectorName: sector.name,
+        shiftStart: shift.startTime,
+        shiftEnd: shift.endTime,
+        published: sql<boolean>`${published}`,
+        openSwapRequest: sql<boolean>`${exists(openRequest)}`,
+      })
+      .from(assignment)
+      .innerJoin(shift, eq(shift.id, assignment.shiftId))
+      .innerJoin(eventTimeBlock, eq(eventTimeBlock.id, shift.eventTimeBlockId))
+      .innerJoin(volunteer, eq(volunteer.id, assignment.volunteerId))
+      .innerJoin(role, eq(role.id, assignment.roleId))
+      .innerJoin(
+        shiftRequirement,
+        eq(shiftRequirement.id, assignment.shiftRequirementId),
+      )
+      .innerJoin(sector, eq(sector.id, shiftRequirement.sectorId))
+      .innerJoin(
+        ministryParticipation,
+        eq(ministryParticipation.id, assignment.participationId),
+      )
+      .innerJoin(ministry, eq(ministry.id, ministryParticipation.ministryId))
+      .where(and(...conditions))
+      .orderBy(asc(shift.startTime), asc(assignment.id));
+
+    return rows.map((row) => ({
+      assignmentId: AssignmentId.from(row.assignmentId),
+      eventTimeBlockId: EventTimeBlockId.from(row.eventTimeBlockId),
+      shiftId: ShiftId.from(row.shiftId),
+      volunteerId: VolunteerId.from(row.volunteerId),
+      userId: UserId.from(row.userId),
+      ministryId: MinistryId.from(row.ministryId),
+      ministryName: row.ministryName,
+      roleName: row.roleName,
+      sectorName: row.sectorName,
+      shiftStart: fromDate({ date: row.shiftStart }),
+      shiftEnd: fromDate({ date: row.shiftEnd }),
+      published: row.published,
+      openSwapRequest: row.openSwapRequest,
+    }));
   }
 }

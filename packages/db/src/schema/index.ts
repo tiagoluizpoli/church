@@ -1,4 +1,6 @@
+export * from './core/actually-serves';
 export * from './core/auth';
+export * from './core/calendar';
 export * from './core/church';
 export * from './core/core';
 export * from './core/enums';
@@ -6,6 +8,7 @@ export * from './core/event-templates';
 export * from './core/onboarding';
 export * from './core/organization';
 export * from './core/todo';
+export * from './core/usually-serves';
 export * from './email/runtime-configuration';
 export * from './notifications/enums';
 export * from './notifications/notifications';

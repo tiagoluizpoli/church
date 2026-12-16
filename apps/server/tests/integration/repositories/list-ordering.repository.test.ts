@@ -267,15 +267,6 @@ describe('repository list ordering', () => {
     }
     const byName = [uuid(1), uuid(2), 'admin', uuid(4)];
 
-    it('listByMinistry returns volunteers by name, then id', async () => {
-      const { churchId, ministryId, seed } = await seedVolunteers();
-      const repo = new DrizzleVolunteerRepository({ db });
-      const rows = await repo.listByMinistry({ churchId, ministryId });
-      expect(rows.map((v) => v.id)).toEqual(
-        byName.map((id) => (id === 'admin' ? seed.adminVolunteerId : id)),
-      );
-    });
-
     it('listQualifiedForRole returns volunteers by name, then id', async () => {
       const { churchId, ministryId, roleId } = await seedVolunteers();
       const repo = new DrizzleVolunteerRepository({ db });
@@ -516,7 +507,7 @@ describe('repository list ordering', () => {
           status: 'pending',
         });
       }
-      const repo = new DrizzlePlanningEventRepository({ db });
+      const repo = new DrizzleAssignmentRepository({ db });
       const rows = await repo.listMoveClashCandidates({
         churchId: base.churchId,
         volunteerIds: [VolunteerId.from(base.seed.adminVolunteerId)],
@@ -537,7 +528,7 @@ describe('repository list ordering', () => {
       const event = await seedEvent(base);
       await buildMinistry({ db, churchId, id: uuid(2), name: 'zeta' });
       await buildMinistry({ db, churchId, id: uuid(1), name: 'Alpha' });
-      const repo = new DrizzlePlanningEventRepository({ db });
+      const repo = new DrizzleMinistryParticipationRepository({ db });
       const seeded = await repo.seedParticipations({
         churchId: base.churchId,
         cycleId: CycleId.from(base.cycleId),
@@ -1121,38 +1112,43 @@ describe('repository list ordering', () => {
       ]);
     });
 
-    it('an event time block returns requirements by sector, role, then id', async () => {
+    it('listRequirementsByEventTimeBlocks returns requirements by sector, role, then id', async () => {
       const { churchId, block } = await seedBlockRequirements();
-      const repo = new DrizzleEventTimeBlockRepository({ db });
-      const read = await repo.getById({
+      const repo = new DrizzleShiftRepository({ db });
+      const requirements = await repo.listRequirementsByEventTimeBlocks({
+        churchId,
+        eventTimeBlockIds: [EventTimeBlockId.from(block.id)],
+      });
+      expect(requirements.map((r) => r.id)).toEqual(requirementIds);
+    });
+
+    it('the blocks getById, getWithEventTimeBlocks and listCycleEvents return keep that order', async () => {
+      const { churchId, cycleId, event, block } = await seedBlockRequirements();
+      const byId = await new DrizzleEventTimeBlockRepository({ db }).getById({
         churchId,
         eventTimeBlockId: EventTimeBlockId.from(block.id),
       });
-      expect(read.requirements.map((r) => r.id)).toEqual(requirementIds);
-    });
-
-    it('getWithEventTimeBlocks returns each block’s requirements by sector, role, then id', async () => {
-      const { churchId, event } = await seedBlockRequirements();
-      const repo = new DrizzleEventRepository({ db });
-      const withBlocks = await repo.getWithEventTimeBlocks({
+      const withBlocks = await new DrizzleEventRepository({
+        db,
+      }).getWithEventTimeBlocks({
         churchId,
         eventId: EventId.from(event.id),
       });
-      expect(
-        withBlocks.eventTimeBlocks[0]?.requirements.map((r) => r.id),
-      ).toEqual(requirementIds);
-    });
-
-    it('listCycleEvents returns each block’s requirements by sector, role, then id', async () => {
-      const { churchId, cycleId } = await seedBlockRequirements();
-      const repo = new DrizzlePlanningEventRepository({ db });
-      const [cycleEvent] = await repo.listCycleEvents({
-        churchId,
-        cycleId: CycleId.from(cycleId),
-      });
-      expect(
-        cycleEvent?.eventTimeBlocks[0]?.requirements.map((r) => r.id),
-      ).toEqual(requirementIds);
+      const [cycleEvent] = await new DrizzlePlanningEventRepository({
+        db,
+      }).listCycleEvents({ churchId, cycleId: CycleId.from(cycleId) });
+      const repo = new DrizzleShiftRepository({ db });
+      for (const blocks of [
+        [byId],
+        withBlocks.eventTimeBlocks,
+        cycleEvent?.eventTimeBlocks ?? [],
+      ]) {
+        const requirements = await repo.listRequirementsByEventTimeBlocks({
+          churchId,
+          eventTimeBlockIds: blocks.map(({ id }) => id),
+        });
+        expect(requirements.map((r) => r.id)).toEqual(requirementIds);
+      }
     });
 
     it('findMinistryInvitationContext returns Role names by name (case-insensitive), then id', async () => {
@@ -1160,32 +1156,15 @@ describe('repository list ordering', () => {
       expect(roleNames).toEqual(['alpha', 'Beta', 'Zeta']);
     });
 
-    it('characterization: each read returns every row it returned before #1231', async () => {
-      const blockRequirements = await seedBlockRequirements();
-      const eventTimeBlocks = new DrizzleEventTimeBlockRepository({ db });
-      const block = await eventTimeBlocks.getById({
-        churchId: blockRequirements.churchId,
-        eventTimeBlockId: EventTimeBlockId.from(blockRequirements.block.id),
+    it('characterization: the requirements read returns every row it returned before #1231', async () => {
+      const { churchId, block } = await seedBlockRequirements();
+      const requirements = await new DrizzleShiftRepository({
+        db,
+      }).listRequirementsByEventTimeBlocks({
+        churchId,
+        eventTimeBlockIds: [EventTimeBlockId.from(block.id)],
       });
-      const events = new DrizzleEventRepository({ db });
-      const withBlocks = await events.getWithEventTimeBlocks({
-        churchId: blockRequirements.churchId,
-        eventId: EventId.from(blockRequirements.event.id),
-      });
-      const planning = new DrizzlePlanningEventRepository({ db });
-      const [cycleEvent] = await planning.listCycleEvents({
-        churchId: blockRequirements.churchId,
-        cycleId: CycleId.from(blockRequirements.cycleId),
-      });
-      const sortedIds = (rows: { id: string }[] | undefined) =>
-        (rows ?? []).map((row) => row.id).toSorted();
-      expect(sortedIds(block.requirements)).toEqual(requirementIds);
-      expect(sortedIds(withBlocks.eventTimeBlocks[0]?.requirements)).toEqual(
-        requirementIds,
-      );
-      expect(sortedIds(cycleEvent?.eventTimeBlocks[0]?.requirements)).toEqual(
-        requirementIds,
-      );
+      expect(requirements.map((r) => r.id).toSorted()).toEqual(requirementIds);
     });
 
     it('characterization: event blocks, overlapping Cycles and invitation Roles keep their rows', async () => {

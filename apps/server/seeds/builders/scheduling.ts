@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  actuallyServes,
   assignment,
   assignmentAudit,
   cycle,
@@ -7,7 +8,6 @@ import {
   eventTimeBlock,
   eventTimeBlockMove,
   ministryParticipation,
-  participationEventTimeBlockInclusion,
   sector,
   shift,
   shiftRequirement,
@@ -20,7 +20,6 @@ import {
 } from '@lunalabs/time';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { SeedWriter } from '../recipe';
-import { deriveSeedId } from './derived-id';
 import { buildSector } from './ministry';
 import {
   requireInsertedRow,
@@ -349,19 +348,15 @@ export async function buildMinistryParticipations({
     description: 'Ministry Participations',
   });
 
-  const inclusions = planned.flatMap((participation) =>
+  const served = planned.flatMap((participation) =>
     participation.eventTimeBlockIds.map((eventTimeBlockId) => ({
-      id: deriveSeedId({
-        kind: 'participation-event-time-block-inclusion',
-        parentIds: [participation.id, eventTimeBlockId],
-      }),
       churchId,
-      participationId: participation.id,
+      ministryId: participation.ministryId,
       eventTimeBlockId,
     })),
   );
-  if (inclusions.length > 0) {
-    await db.insert(participationEventTimeBlockInclusion).values(inclusions);
+  if (served.length > 0) {
+    await db.insert(actuallyServes).values(served);
   }
 
   return seeded;
@@ -383,14 +378,17 @@ export async function buildParticipationInclusions({
 }: BuildParticipationInclusionsInput): Promise<void> {
   if (eventTimeBlockIds.length === 0) return;
 
-  await db.insert(participationEventTimeBlockInclusion).values(
+  const [participation] = await db
+    .select({ ministryId: ministryParticipation.ministryId })
+    .from(ministryParticipation)
+    .where(eq(ministryParticipation.id, participationId));
+  if (!participation) {
+    throw new Error(`Ministry Participation not found: ${participationId}`);
+  }
+  await db.insert(actuallyServes).values(
     eventTimeBlockIds.map((eventTimeBlockId) => ({
-      id: deriveSeedId({
-        kind: 'participation-event-time-block-inclusion',
-        parentIds: [participationId, eventTimeBlockId],
-      }),
       churchId,
-      participationId,
+      ministryId: participation.ministryId,
       eventTimeBlockId,
     })),
   );

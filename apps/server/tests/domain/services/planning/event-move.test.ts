@@ -1,21 +1,12 @@
 import { parseCalendarDay, parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
-import type {
-  AssignmentId,
-  EventTimeBlockId,
-  MinistryId,
-  ShiftId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import type { EventTimeBlockId } from '@/domain/branded-ids';
 import { Cycle } from '@/domain/entities/cycle';
 import { Event } from '@/domain/entities/event';
 import { EventTimeBlock } from '@/domain/entities/event-time-block';
 import { EventOutsideCycleError } from '@/domain/errors/event-outside-cycle';
 import { MoveWindowClosedError } from '@/domain/errors/move-window-closed';
-import {
-  findMoveClashes,
-  proposeMove,
-} from '@/domain/services/planning/event-move';
+import { proposeMove } from '@/domain/services/planning/event-move';
 import type { MoveScope } from '@/domain/services/planning/event-move.types';
 
 const CHURCH_ID = '11111111-1111-4111-8111-111111111111';
@@ -141,64 +132,5 @@ describe('proposeMove', () => {
     expect(() => propose({ scope: { kind: 'event' }, start: NOW })).toThrow(
       MoveWindowClosedError,
     );
-  });
-});
-
-describe('findMoveClashes', () => {
-  const volunteerId = 'v1' as VolunteerId;
-  const scopeAssignments = [
-    {
-      assignmentId: 'a1' as AssignmentId,
-      eventTimeBlockId: welcomeId,
-      shiftId: 's1' as ShiftId,
-      volunteerId,
-      volunteerName: 'Ana',
-      ministryId: 'm1' as MinistryId,
-      ministryName: 'Music',
-      shiftStart: at('18', 12),
-      shiftEnd: at('18', 13),
-    },
-  ];
-  const deltaMs = 2 * 24 * 3_600_000;
-
-  it('clashes on strict overlap and allows touching ends', () => {
-    const overlapping = findMoveClashes({
-      deltaMs,
-      scopeAssignments,
-      candidates: [
-        { volunteerId, shiftStart: at('20', 12), shiftEnd: at('20', 14) },
-      ],
-    });
-    const touching = findMoveClashes({
-      deltaMs,
-      scopeAssignments,
-      candidates: [
-        { volunteerId, shiftStart: at('20', 11), shiftEnd: at('20', 12) },
-        { volunteerId, shiftStart: at('20', 13), shiftEnd: at('20', 14) },
-      ],
-    });
-
-    expect(overlapping).toHaveLength(1);
-    expect(overlapping[0]).toMatchObject({
-      proposedStart: at('20', 12),
-      proposedEnd: at('20', 13),
-    });
-    expect(touching).toEqual([]);
-  });
-
-  it('ignores another Volunteer', () => {
-    expect(
-      findMoveClashes({
-        deltaMs,
-        scopeAssignments,
-        candidates: [
-          {
-            volunteerId: 'v2' as VolunteerId,
-            shiftStart: at('20', 12),
-            shiftEnd: at('20', 14),
-          },
-        ],
-      }),
-    ).toEqual([]);
   });
 });

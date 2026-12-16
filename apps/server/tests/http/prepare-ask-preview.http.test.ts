@@ -1,10 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { appConfig } from '@church/app-config';
-import {
-  ministry,
-  ministryParticipation,
-  participationEventTimeBlockInclusion,
-} from '@church/db';
+import { ministry, ministryParticipation } from '@church/db';
 import { fromDate } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
@@ -40,6 +36,7 @@ import {
 import {
   buildEvent,
   buildEventTimeBlock,
+  buildParticipationInclusions,
   buildShift,
   buildShiftRequirement,
 } from '@/seeds/builders/scheduling';
@@ -342,10 +339,11 @@ async function seedSchedule() {
     start: fromDate({ date: new Date('2026-08-02T18:00:00.000Z') }),
     end: fromDate({ date: new Date('2026-08-02T20:00:00.000Z') }),
   });
-  await db.insert(participationEventTimeBlockInclusion).values({
-    churchId,
+  await buildParticipationInclusions({
+    db: db,
+    churchId: churchId,
     participationId: sunday.participation.id,
-    eventTimeBlockId: flaggedBlock.id,
+    eventTimeBlockIds: [flaggedBlock.id],
   });
   const onFlaggedBlock = {
     churchId,

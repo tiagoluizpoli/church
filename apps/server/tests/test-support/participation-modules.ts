@@ -18,6 +18,7 @@ import type { ISchedulePublisher } from '@/domain/contracts/application/schedule
 import type { IScheduleReadModel } from '@/domain/contracts/application/schedule-read-model';
 import type { IUsualSetupManager } from '@/domain/contracts/application/usual-setup-manager';
 import type { IUsualSetupStaffingSeeder } from '@/domain/contracts/application/usual-setup-staffing-seeder';
+import type { ActuallyServesRepository } from '@/domain/contracts/infrastructure/actually-serves.repository';
 import type { AssignmentRepository } from '@/domain/contracts/infrastructure/assignment.repository';
 import type { AssignmentProposalApplicationRepository } from '@/domain/contracts/infrastructure/assignment-proposal-application.repository';
 import type { AvailabilityCheckRepository } from '@/domain/contracts/infrastructure/availability-check.repository';
@@ -36,6 +37,7 @@ import type { SwapRequestRepository } from '@/domain/contracts/infrastructure/sw
 import type { UnavailableShiftRepository } from '@/domain/contracts/infrastructure/unavailable-shift.repository';
 import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
 import type { UsualSetupRepository } from '@/domain/contracts/infrastructure/usual-setup.repository';
+import type { UsuallyServesRepository } from '@/domain/contracts/infrastructure/usually-serves.repository';
 import type { VolunteerRepository } from '@/domain/contracts/infrastructure/volunteer.repository';
 import { ShiftSplitter } from '@/domain/services/scheduling/shift-splitter';
 
@@ -58,6 +60,8 @@ export interface ParticipationModuleRepositories {
   /** Only the default-direction route reads it; suites without it leave it out. */
   ministrySchedulingSettingsRepository?: MinistrySchedulingSettingsRepository;
   usualSetupRepository: UsualSetupRepository;
+  usuallyServesRepository: UsuallyServesRepository;
+  actuallyServesRepository: ActuallyServesRepository;
   eventTemplateRepository: EventTemplateRepository;
   cycleRepository: CycleRepository;
   roleRepository: RoleRepository;
@@ -86,7 +90,6 @@ export function buildParticipationModules(
 ): ParticipationModules {
   const scheduleChangeReader = new DbScheduleChangeReader({
     assignmentRepository: repositories.assignmentRepository,
-    eventRepository: repositories.eventRepository,
     participationRepository: repositories.participationRepository,
     roleRepository: repositories.roleRepository,
     shiftRepository: repositories.shiftRepository,
@@ -111,6 +114,7 @@ export function buildParticipationModules(
     eventTimeBlockRepository: repositories.eventTimeBlockRepository,
     ministryRepository: repositories.ministryRepository,
     participationRepository: repositories.participationRepository,
+    actuallyServesRepository: repositories.actuallyServesRepository,
     shiftRepository: repositories.shiftRepository,
     staffingSeeder: repositories.staffingSeeder,
     unavailableShiftRepository: repositories.unavailableShiftRepository,
@@ -124,6 +128,7 @@ export function buildParticipationModules(
       repositories.ministrySchedulingSettingsRepository ?? ({} as never),
     unitOfWork: repositories.unitOfWork,
     usualSetupRepository: repositories.usualSetupRepository,
+    usuallyServesRepository: repositories.usuallyServesRepository,
     participationReader,
   });
   const scheduleBuilderReader = new DbScheduleBuilderReader({
@@ -175,6 +180,7 @@ export function buildParticipationModules(
     ministryRepository: repositories.ministryRepository,
     notifications: repositories.notifications,
     participationRepository: repositories.participationRepository,
+    shiftRepository: repositories.shiftRepository,
     unitOfWork: repositories.unitOfWork,
     volunteerRepository: repositories.volunteerRepository,
     scheduleChangeReader,

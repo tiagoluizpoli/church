@@ -15,7 +15,9 @@
  *   audit-1, audit-2 (for assignment-1)
  */
 
-import { seed, testDb, truncateAll } from './setup';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { seed, testDb, truncateAll, volunteerDashboardSeed } from './setup';
+import { ChurchId, EventTimeBlockId } from '@/domain/branded-ids';
 import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizzle-assignment.repository';
 import { DrizzleAssignmentAuditRepository } from '@/infrastructure/repositories/drizzle-assignment-audit.repository';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
@@ -23,6 +25,7 @@ import { DrizzleEventRepository } from '@/infrastructure/repositories/drizzle-ev
 import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
+import { DrizzleShiftRepository } from '@/infrastructure/repositories/drizzle-shift.repository';
 import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
 import {
   runAssignmentAuditRepositoryContractTests,
@@ -100,6 +103,46 @@ runEventTimeBlockRepositoryContractTests(
     await truncateAll();
   },
 );
+
+describe('DrizzleShiftRepository.listRequirementsByEventTimeBlocks', () => {
+  beforeEach(async () => {
+    await truncateAll();
+    await seed();
+  });
+
+  afterEach(async () => {
+    await truncateAll();
+  });
+
+  it('returns the seeded block its one requirement', async () => {
+    const eventTimeBlockId = EventTimeBlockId.from(
+      '77777777-7777-7777-7777-777777777771',
+    );
+    const requirements = await new DrizzleShiftRepository({
+      db: testDb,
+    }).listRequirementsByEventTimeBlocks({
+      churchId: ChurchId.from(volunteerDashboardSeed.churchId),
+      eventTimeBlockIds: [eventTimeBlockId],
+    });
+    expect(requirements.length).toBe(1);
+    expect(requirements[0]?.eventTimeBlockId).toBe(eventTimeBlockId);
+    expect(requirements[0]?.roleId).toBe(
+      '55555555-5555-5555-5555-555555555551',
+    );
+  });
+
+  it("returns nothing for another Church's id", async () => {
+    const requirements = await new DrizzleShiftRepository({
+      db: testDb,
+    }).listRequirementsByEventTimeBlocks({
+      churchId: ChurchId.from(crypto.randomUUID()),
+      eventTimeBlockIds: [
+        EventTimeBlockId.from('77777777-7777-7777-7777-777777777771'),
+      ],
+    });
+    expect(requirements).toEqual([]);
+  });
+});
 
 runAssignmentRepositoryContractTests(
   async () => {

@@ -1,13 +1,7 @@
-import {
-  assignment,
-  eventTimeBlock,
-  ministryParticipation,
-  shift,
-} from '@church/db';
+import { eventTimeBlock } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
-import { and, asc, count, eq, gt, inArray, lt, ne } from 'drizzle-orm';
+import { and, asc, eq, gt, lt, ne } from 'drizzle-orm';
 import type {
-  CountActiveAssignmentsInput,
   CreateEventTimeBlockRepositoryInput,
   EventTimeBlockRepository,
   EventTimeBlocksByEventInput,
@@ -18,11 +12,7 @@ import type {
 import type { EventTimeBlock } from '../../domain/entities/event-time-block';
 import { mapEventTimeBlock } from '../mappers/event-time-block.mapper';
 import type { AnyDrizzleDb } from './drizzle-db.types';
-import type {
-  DrizzleEventTimeBlockRepositoryInput,
-  FetchWithRequirementsInput,
-} from './drizzle-event-time-block.repository.types';
-import { withRequirements } from './event-time-block-requirements';
+import type { DrizzleEventTimeBlockRepositoryInput } from './drizzle-event-time-block.repository.types';
 import {
   assertPlaceAddresses,
   getClient,
@@ -38,15 +28,6 @@ export class DrizzleEventTimeBlockRepository
   }
 
   private readonly db: AnyDrizzleDb;
-
-  /** One block with its requirements, through the batched read. */
-  private async fetchWithRequirements({
-    db,
-    eventTimeBlockRow,
-  }: FetchWithRequirementsInput): Promise<EventTimeBlock> {
-    const [block] = await withRequirements({ db, rows: [eventTimeBlockRow] });
-    return block ?? mapEventTimeBlock({ row: eventTimeBlockRow });
-  }
 
   async getById({
     churchId,
@@ -69,7 +50,7 @@ export class DrizzleEventTimeBlockRepository
       );
     if (!row)
       throw new NotFoundError(`EventTimeBlock not found: ${eventTimeBlockId}`);
-    return this.fetchWithRequirements({ db, eventTimeBlockRow: row });
+    return mapEventTimeBlock({ row });
   }
 
   async listByEvent({
@@ -88,7 +69,7 @@ export class DrizzleEventTimeBlockRepository
         ),
       )
       .orderBy(asc(eventTimeBlock.startTime), asc(eventTimeBlock.id));
-    return withRequirements({ db, rows });
+    return rows.map((row) => mapEventTimeBlock({ row }));
   }
 
   async create({
@@ -108,29 +89,7 @@ export class DrizzleEventTimeBlockRepository
       })
       .returning();
     if (!row) throw new Error('EventTimeBlock insert failed');
-    // list-order: one shift inserted per participation; order unused
-    const participations = await db
-      .select()
-      .from(ministryParticipation)
-      .where(
-        and(
-          eq(ministryParticipation.eventId, input.eventId),
-          withChurchIsolation({ table: ministryParticipation, churchId }),
-        ),
-      );
-    if (participations.length) {
-      await db.insert(shift).values(
-        participations.map((participation) => ({
-          churchId,
-          participationId: participation.id,
-          eventTimeBlockId: row.id,
-          startTime: row.startTime,
-          endTime: row.endTime,
-          label: row.label,
-        })),
-      );
-    }
-    return mapEventTimeBlock({ row, requirements: [] });
+    return mapEventTimeBlock({ row });
   }
 
   async update({
@@ -169,7 +128,7 @@ export class DrizzleEventTimeBlockRepository
       .returning();
     if (!row)
       throw new NotFoundError(`EventTimeBlock not found: ${eventTimeBlockId}`);
-    return this.fetchWithRequirements({ db, eventTimeBlockRow: row });
+    return mapEventTimeBlock({ row });
   }
 
   async deleteById({
@@ -210,7 +169,7 @@ export class DrizzleEventTimeBlockRepository
       .from(eventTimeBlock)
       .where(and(...conditions))
       .orderBy(asc(eventTimeBlock.startTime), asc(eventTimeBlock.id));
-    return rows.map((r) => mapEventTimeBlock({ row: r, requirements: [] }));
+    return rows.map((row) => mapEventTimeBlock({ row }));
   }
 
   async deleteByEvent({
@@ -226,27 +185,5 @@ export class DrizzleEventTimeBlockRepository
           withChurchIsolation({ table: eventTimeBlock, churchId }),
         ),
       );
-  }
-
-  async countActiveAssignments({
-    churchId,
-    eventTimeBlockId,
-    roleId,
-    tx,
-  }: CountActiveAssignmentsInput): Promise<number> {
-    const db = getClient({ db: this.db, tx });
-    const [result] = await db
-      .select({ cnt: count() })
-      .from(assignment)
-      .innerJoin(shift, eq(assignment.shiftId, shift.id))
-      .where(
-        and(
-          withChurchIsolation({ table: assignment, churchId }),
-          eq(shift.eventTimeBlockId, eventTimeBlockId),
-          eq(assignment.roleId, roleId),
-          inArray(assignment.status, ['pending']),
-        ),
-      );
-    return result?.cnt ?? 0;
   }
 }

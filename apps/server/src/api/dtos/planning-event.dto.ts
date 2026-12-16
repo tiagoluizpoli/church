@@ -1,13 +1,13 @@
 import { instantSchema } from '@lunalabs/time';
 import { z } from 'zod';
 import { EventTimeBlockId } from '../../domain/branded-ids';
+import type { EventChangeClash } from '../../domain/contracts/application/calendar-change';
 import type {
   PlanningEditPreview,
   PlanningEventGraph,
   PlanningMovePreview,
   PlanningMoveResult,
 } from '../../domain/contracts/application/planning-event-manager';
-import type { MoveClash } from '../../domain/services/planning/event-move.types';
 import { dateFromInstantString } from '../utils/request-time';
 import { eventMapper, eventResponseSchema } from './event.dto';
 import {
@@ -117,7 +117,7 @@ function toMoveClashResponse({
   ministryId,
   ministryName,
   ...clash
-}: MoveClash) {
+}: EventChangeClash) {
   return {
     ...clash,
     volunteer: { id: volunteerId, name: volunteerName },

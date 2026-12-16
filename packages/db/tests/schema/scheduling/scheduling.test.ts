@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  actuallyServes,
   assignment,
   availabilityCheck,
   cycle,
@@ -11,7 +12,6 @@ import {
   ministry,
   ministryMembership,
   ministryParticipation,
-  participationEventTimeBlockInclusion,
   role,
   sector,
   shift,
@@ -182,9 +182,9 @@ async function seedPlanningGraph(seed: SchedulingSeed): Promise<PlanningSeed> {
     .returning();
   if (!eventTimeBlockRow || !participation)
     throw new Error('Event time block or participation failed');
-  await testDb.insert(participationEventTimeBlockInclusion).values({
+  await testDb.insert(actuallyServes).values({
     churchId: seed.churchAId,
-    participationId: participation.id,
+    ministryId: seed.ministryId,
     eventTimeBlockId: eventTimeBlockRow.id,
   });
   const [insertedShift] = await testDb

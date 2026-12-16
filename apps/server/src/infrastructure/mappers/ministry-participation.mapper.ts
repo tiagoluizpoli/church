@@ -5,12 +5,10 @@ import type {
   EventTimeBlockId,
   MinistryId,
   MinistryParticipationId,
-  ParticipationEventTimeBlockInclusionId,
 } from '../../domain/branded-ids';
 import type { MinistryParticipationProps } from '../../domain/entities/ministry-participation';
 import { MinistryParticipation } from '../../domain/entities/ministry-participation';
-import type { ParticipationEventTimeBlockInclusionProps } from '../../domain/entities/participation-event-time-block-inclusion';
-import { ParticipationEventTimeBlockInclusion } from '../../domain/entities/participation-event-time-block-inclusion';
+import type { ParticipationEventTimeBlockInclusion } from '../../domain/entities/participation-event-time-block-inclusion';
 import type {
   MinistryParticipationRow,
   ParticipationEventTimeBlockInclusionRow,
@@ -38,14 +36,10 @@ export function mapMinistryParticipation(
 export function mapParticipationEventTimeBlockInclusion(
   row: ParticipationEventTimeBlockInclusionRow,
 ): ParticipationEventTimeBlockInclusion {
-  const props: ParticipationEventTimeBlockInclusionProps = {
+  // The served block has no row id of its own: the pair is its identity.
+  return {
     churchId: row.churchId as ChurchId,
     participationId: row.participationId as MinistryParticipationId,
     eventTimeBlockId: row.eventTimeBlockId as EventTimeBlockId,
   };
-
-  return new ParticipationEventTimeBlockInclusion({
-    props,
-    id: row.id as ParticipationEventTimeBlockInclusionId,
-  });
 }

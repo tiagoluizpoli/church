@@ -12,30 +12,39 @@ import type {
   UsualSetupProps,
   UsualSetupShiftSplit,
 } from '../../domain/entities/usual-setup';
-import { UsualSetup } from '../../domain/entities/usual-setup';
-import type { UsualSetupRow } from './usual-setup.mapper.types';
+import {
+  NOT_SERVED_SPLIT,
+  UsualSetup,
+} from '../../domain/entities/usual-setup';
+import type {
+  UsualSetupRow,
+  UsualSetupStaffingRow,
+} from './usual-setup.mapper.types';
 
-export function mapUsualSetup(row: UsualSetupRow): UsualSetup {
+export function mapUsualSetup({ answer, staffing }: UsualSetupRow): UsualSetup {
   const props: UsualSetupProps = {
-    churchId: row.churchId as ChurchId,
-    ministryId: row.ministryId as MinistryId,
+    churchId: answer.churchId as ChurchId,
+    ministryId: answer.ministryId as MinistryId,
     sourceTemplateTimeBlockId:
-      row.sourceTemplateTimeBlockId as TemplateTimeBlockId,
-    serves: row.serves,
-    shiftSplit: mapShiftSplit(row.shiftSplit),
-    headcounts: row.headcounts.map(mapHeadcount),
+      answer.templateTimeBlockId as TemplateTimeBlockId,
+    serves: answer.serves,
+    shiftSplit: staffing
+      ? mapShiftSplit(staffing.shiftSplit)
+      : NOT_SERVED_SPLIT,
+    headcounts: staffing ? staffing.headcounts.map(mapHeadcount) : [],
   };
 
+  // A "no" keeps no staffing row, so it has no stored identity.
   return new UsualSetup({
     props,
-    id: row.id as UsualSetupId,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
+    id: staffing?.id as UsualSetupId | undefined,
+    createdAt: staffing?.createdAt,
+    updatedAt: staffing?.updatedAt,
   });
 }
 
 function mapShiftSplit(
-  stored: UsualSetupRow['shiftSplit'],
+  stored: UsualSetupStaffingRow['shiftSplit'],
 ): UsualSetupShiftSplit {
   if (stored.kind === 'equal') {
     return { kind: 'equal', count: stored.count };
@@ -52,7 +61,7 @@ function mapShiftSplit(
 }
 
 function mapHeadcount(
-  stored: UsualSetupRow['headcounts'][number],
+  stored: UsualSetupStaffingRow['headcounts'][number],
 ): UsualSetupHeadcount {
   return {
     shiftIndex: stored.shiftIndex,

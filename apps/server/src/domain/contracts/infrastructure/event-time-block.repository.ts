@@ -1,9 +1,4 @@
-import type {
-  ChurchId,
-  EventId,
-  EventTimeBlockId,
-  RoleId,
-} from '../../branded-ids';
+import type { ChurchId, EventId, EventTimeBlockId } from '../../branded-ids';
 import type { EventTimeBlock } from '../../entities/event-time-block';
 import type { TransactionContext } from './transaction-context';
 
@@ -60,17 +55,10 @@ export interface FindOverlappingEventTimeBlocksInput {
   tx?: TransactionContext;
 }
 
-export interface CountActiveAssignmentsInput {
-  churchId: ChurchId;
-  eventTimeBlockId: EventTimeBlockId;
-  roleId: RoleId;
-  tx?: TransactionContext;
-}
-
 export interface EventTimeBlockRepository {
   getById(input: GetEventTimeBlockInput): Promise<EventTimeBlock>;
   listByEvent(input: EventTimeBlocksByEventInput): Promise<EventTimeBlock[]>;
-  /** Create a single event time block. */
+  /** Create a single event time block; it writes nothing else. */
   create(input: CreateEventTimeBlockRepositoryInput): Promise<EventTimeBlock>;
   /** Update event time block time and/or label. */
   update(input: UpdateEventTimeBlockRepositoryInput): Promise<EventTimeBlock>;
@@ -81,6 +69,4 @@ export interface EventTimeBlockRepository {
     input: FindOverlappingEventTimeBlocksInput,
   ): Promise<EventTimeBlock[]>;
   deleteByEvent(input: EventTimeBlocksByEventInput): Promise<void>;
-  /** Count active assignments for a given event time block/role pair. */
-  countActiveAssignments(input: CountActiveAssignmentsInput): Promise<number>;
 }

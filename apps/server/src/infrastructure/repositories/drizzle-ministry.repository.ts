@@ -1,11 +1,10 @@
 import {
+  actuallyServes,
   cycle,
   event,
   eventTimeBlock,
   ministry,
-  ministryParticipation,
   notification,
-  participationEventTimeBlockInclusion,
   sector,
 } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
@@ -329,40 +328,24 @@ export class DrizzleMinistryRepository implements MinistryRepository {
     now,
     tx,
   }: ListUnendedParticipationCyclesInput): Promise<ParticipationCycle[]> {
-    // Only serving counts (decision 1, #1596): a "Não serve" participation
-    // includes no live block (a cancelled Event or block serves nobody). Event
-    // end decides the rest, so a stale-status Event still blocks.
+    // Only serving counts (decision 1, #1596): a "Não serve" Ministry serves
+    // no live block (a cancelled Event or block serves nobody). Event end
+    // decides the rest, so a stale-status Event still blocks.
     const rows = await getClient({ db: this.db, tx })
       .selectDistinct({ cycleId: cycle.id, cycleName: cycle.name })
-      .from(ministryParticipation)
-      .innerJoin(event, eq(event.id, ministryParticipation.eventId))
+      .from(actuallyServes)
+      .innerJoin(
+        eventTimeBlock,
+        eq(eventTimeBlock.id, actuallyServes.eventTimeBlockId),
+      )
+      .innerJoin(event, eq(event.id, eventTimeBlock.eventId))
       .innerJoin(cycle, eq(cycle.id, event.cycleId))
       .where(
         and(
-          eq(ministryParticipation.ministryId, ministryId),
-          withChurchIsolation({ table: ministryParticipation, churchId }),
+          eq(actuallyServes.ministryId, ministryId),
+          withChurchIsolation({ table: actuallyServes, churchId }),
           gt(event.end, toDate({ instant: now })),
-          exists(
-            getClient({ db: this.db, tx })
-              .select({ id: participationEventTimeBlockInclusion.id })
-              .from(participationEventTimeBlockInclusion)
-              .innerJoin(
-                eventTimeBlock,
-                eq(
-                  eventTimeBlock.id,
-                  participationEventTimeBlockInclusion.eventTimeBlockId,
-                ),
-              )
-              .where(
-                and(
-                  eq(
-                    participationEventTimeBlockInclusion.participationId,
-                    ministryParticipation.id,
-                  ),
-                  liveEventTimeBlock(),
-                ),
-              ),
-          ),
+          liveEventTimeBlock(),
         ),
       )
       .orderBy(asc(cycle.name), asc(cycle.id));

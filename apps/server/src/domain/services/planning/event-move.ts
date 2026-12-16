@@ -7,10 +7,8 @@ import { EventOutsideCycleError } from '../../errors/event-outside-cycle';
 import { MoveWindowClosedError } from '../../errors/move-window-closed';
 import type {
   BoundsPair,
-  FindMoveClashesInput,
   InstantBounds,
   InstantPair,
-  MoveClash,
   MoveProposal,
   ProposedBlockBounds,
   ProposeMoveInput,
@@ -120,54 +118,4 @@ export function overlaps({ left, right }: BoundsPair) {
     isEarlier({ left: left.start, right: right.end }) &&
     isEarlier({ left: right.start, right: left.end })
   );
-}
-
-export function findMoveClashes({
-  deltaMs,
-  scopeAssignments,
-  candidates,
-}: FindMoveClashesInput): MoveClash[] {
-  const clashes: MoveClash[] = [];
-  for (const assignment of scopeAssignments) {
-    const proposed = {
-      start: addMilliseconds({
-        instant: assignment.shiftStart,
-        milliseconds: deltaMs,
-      }),
-      end: addMilliseconds({
-        instant: assignment.shiftEnd,
-        milliseconds: deltaMs,
-      }),
-    };
-    const clashing = candidates.some(
-      (candidate) =>
-        candidate.volunteerId === assignment.volunteerId &&
-        overlaps({
-          left: proposed,
-          right: { start: candidate.shiftStart, end: candidate.shiftEnd },
-        }),
-    );
-    if (!clashing) continue;
-    const {
-      assignmentId,
-      eventTimeBlockId,
-      shiftId,
-      volunteerId,
-      volunteerName,
-      ministryId,
-      ministryName,
-    } = assignment;
-    clashes.push({
-      assignmentId,
-      eventTimeBlockId,
-      shiftId,
-      volunteerId,
-      volunteerName,
-      ministryId,
-      ministryName,
-      proposedStart: proposed.start,
-      proposedEnd: proposed.end,
-    });
-  }
-  return clashes;
 }

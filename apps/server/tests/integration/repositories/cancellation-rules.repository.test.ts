@@ -8,6 +8,7 @@ import type { ScheduleAssignmentSnapshot } from '@/domain/schedule-last-told';
 import { isListedAssignment } from '@/domain/services/scheduling/listed-assignment';
 import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizzle-assignment.repository';
 import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
+import { DrizzleShiftRepository } from '@/infrastructure/repositories/drizzle-shift.repository';
 import { buildRole, buildSector } from '@/seeds/builders/ministry';
 import {
   buildAssignment,
@@ -31,6 +32,7 @@ const BLOCK_STATUSES = ['active', 'cancelled'] as const;
 const REASONS = [undefined, '', 'Transferred'];
 
 const assignmentRepository = new DrizzleAssignmentRepository({ db });
+const shiftRepository = new DrizzleShiftRepository({ db });
 const eventRepository = new DrizzlePlanningEventRepository({ db });
 // `compareScheduleAssignments` reads nothing, so it needs no repositories.
 const scheduleChangeReader = new DbScheduleChangeReader({} as never);
@@ -184,13 +186,21 @@ describe('cancellation rules written both in SQL and in TypeScript', () => {
       toldAt: at('01T00:00'),
     }));
 
+    const blockRequirements =
+      await shiftRepository.listRequirementsByEventTimeBlocks({
+        churchId,
+        eventTimeBlockIds: events.flatMap(({ eventTimeBlocks }) =>
+          eventTimeBlocks.map(({ id }) => id),
+        ),
+      });
     const changes = scheduleChangeReader.compareScheduleAssignments({
       events,
+      blockRequirements,
       baseline,
       current: new Map(),
       at: at('01T00:00'),
     });
-    const [cancelled] = await eventRepository.listCycleCancellations({
+    const [cancelled] = await shiftRepository.listCycleCancellations({
       churchId,
       cycleIds: [cycleId],
     });

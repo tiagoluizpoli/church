@@ -1,5 +1,7 @@
 import type {
   ChurchId,
+  CycleId,
+  EventId,
   EventTimeBlockId,
   MinistryParticipationId,
   RoleId,
@@ -7,13 +9,21 @@ import type {
   ShiftId,
   ShiftRequirementId,
 } from '../../branded-ids';
+import type { EventTimeBlock } from '../../entities/event-time-block';
 import type { Shift } from '../../entities/shift';
 import type { ShiftRequirement } from '../../entities/shift-requirement';
+import type { InstantBounds } from '../../services/planning/event-move.types';
 import type { TransactionContext } from './transaction-context';
 
 export interface CreateShiftsInput {
   churchId: ChurchId;
   shifts: Shift[];
+  tx?: TransactionContext;
+}
+
+export interface CreateEventTimeBlockShiftsInput {
+  churchId: ChurchId;
+  eventTimeBlock: EventTimeBlock;
   tx?: TransactionContext;
 }
 
@@ -118,6 +128,12 @@ export interface ListRequirementsByParticipationsInput
   participationIds: MinistryParticipationId[];
 }
 
+export interface ListRequirementsByEventTimeBlocksInput {
+  churchId: ChurchId;
+  eventTimeBlockIds: EventTimeBlockId[];
+  tx?: TransactionContext;
+}
+
 export interface ListRequirementsByIdsInput {
   churchId: ChurchId;
   shiftRequirementIds: ShiftRequirementId[];
@@ -137,6 +153,50 @@ export interface ListShiftsByIdsInput {
   tx?: TransactionContext;
 }
 
+export interface MoveEventShiftsInput {
+  churchId: ChurchId;
+  eventTimeBlockIds: EventTimeBlockId[];
+  /** Added to each of the blocks' Shifts' start and end. */
+  deltaMs: number;
+  tx: TransactionContext;
+}
+
+export interface ListEventShiftsInput {
+  churchId: ChurchId;
+  eventTimeBlockIds: EventTimeBlockId[];
+  tx: TransactionContext;
+}
+
+export interface EventShiftBounds extends InstantBounds {
+  shiftId: ShiftId;
+  eventTimeBlockId: EventTimeBlockId;
+}
+
+export interface RetimedShift extends InstantBounds {
+  shiftId: ShiftId;
+}
+
+export interface RetimeShiftsInput {
+  churchId: ChurchId;
+  /** The new bounds of the Shifts, computed by the caller. */
+  shifts: RetimedShift[];
+  tx: TransactionContext;
+}
+
+export interface ListCycleCancellationsInput {
+  churchId: ChurchId;
+  cycleIds: CycleId[];
+  tx?: TransactionContext;
+}
+
+/** What one Cycle has cancelled: whole Events and the Shifts of cancelled time blocks. */
+export interface CycleCancellations {
+  cycleId: CycleId;
+  eventIds: EventId[];
+  /** Shifts with a requirement whose block, or whose Event, is cancelled. */
+  shiftIds: ShiftId[];
+}
+
 export interface ShiftRepository {
   /** The Church's Shifts among the ids, in one read, earliest start first. */
   listByIds(input: ListShiftsByIdsInput): Promise<Shift[]>;
@@ -144,6 +204,16 @@ export interface ShiftRepository {
     input: ListShiftConflictFactsInput,
   ): Promise<ShiftConflictFacts[]>;
   createMany(input: CreateShiftsInput): Promise<Shift[]>;
+  /** One whole-block Shift for every participation of the block's Event. */
+  createForEventTimeBlock(
+    input: CreateEventTimeBlockShiftsInput,
+  ): Promise<void>;
+  /** Shifts every Shift of the blocks by one delta. */
+  moveEventShifts(input: MoveEventShiftsInput): Promise<void>;
+  /** The Shifts of the blocks, every one of them. */
+  listEventShifts(input: ListEventShiftsInput): Promise<EventShiftBounds[]>;
+  /** Sets each Shift's bounds. */
+  retimeShifts(input: RetimeShiftsInput): Promise<void>;
   getById(input: GetShiftInput): Promise<Shift>;
   listByParticipation(input: ListShiftsByParticipationInput): Promise<Shift[]>;
   /** Every listed participation's Shifts in one read, in `listByParticipation`'s order. */
@@ -167,10 +237,21 @@ export interface ShiftRepository {
   listRequirementsByParticipations(
     input: ListRequirementsByParticipationsInput,
   ): Promise<ShiftRequirement[]>;
+  /** Every Ministry's on the blocks, in one read: Sector name, Role name, then id. */
+  listRequirementsByEventTimeBlocks(
+    input: ListRequirementsByEventTimeBlocksInput,
+  ): Promise<ShiftRequirement[]>;
   listRequirementsByIds(
     input: ListRequirementsByIdsInput,
   ): Promise<ShiftRequirement[]>;
   getRequirementForShift(
     input: GetRequirementForShiftInput,
   ): Promise<ShiftRequirement>;
+  /**
+   * The cancelled Events and cancelled-block Shifts of the Cycles, in one read;
+   * a Cycle with nothing cancelled is absent. Hidden scopes included.
+   */
+  listCycleCancellations(
+    input: ListCycleCancellationsInput,
+  ): Promise<CycleCancellations[]>;
 }

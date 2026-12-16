@@ -6,7 +6,6 @@ import type { CompositionRootDependencies } from './dependencies.types';
 export type Managers = Pick<
   CompositionRootDependencies,
   | 'assignmentManager'
-  | 'eventManager'
   | 'eventTemplateManager'
   | 'ministryManager'
   | 'ministryInvitationManager'

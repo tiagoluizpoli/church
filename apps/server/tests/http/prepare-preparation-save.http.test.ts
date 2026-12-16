@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { appConfig } from '@church/app-config';
 import {
+  actuallyServes,
   assignment,
   cycle as cycleTable,
   event as eventTable,
   eventTimeBlock,
   ministry,
   ministryParticipation,
-  participationEventTimeBlockInclusion,
   role as roleTable,
   sector as sectorTable,
   shift,
@@ -60,7 +60,10 @@ import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildMinistry, buildSector } from '@/seeds/builders/ministry';
 import { buildUsualSetup } from '@/seeds/builders/planning';
-import { buildAssignment } from '@/seeds/builders/scheduling';
+import {
+  buildAssignment,
+  buildParticipationInclusions,
+} from '@/seeds/builders/scheduling';
 import {
   buildAvailabilityCheck,
   buildUnavailableShift,
@@ -276,13 +279,8 @@ function shiftRequirements(shiftId: string) {
 function blockInclusions(eventTimeBlockId: string) {
   return db
     .select()
-    .from(participationEventTimeBlockInclusion)
-    .where(
-      eq(
-        participationEventTimeBlockInclusion.eventTimeBlockId,
-        eventTimeBlockId,
-      ),
-    );
+    .from(actuallyServes)
+    .where(eq(actuallyServes.eventTimeBlockId, eventTimeBlockId));
 }
 
 type Base = Awaited<ReturnType<typeof seedPreparation>>;
@@ -320,10 +318,11 @@ async function seedBlockShift({
     sectorId,
     peopleNeeded,
   });
-  await db.insert(participationEventTimeBlockInclusion).values({
-    churchId,
-    participationId,
-    eventTimeBlockId,
+  await buildParticipationInclusions({
+    db: db,
+    churchId: churchId,
+    participationId: participationId,
+    eventTimeBlockIds: [eventTimeBlockId],
   });
   return { shift: seeded, requirement };
 }

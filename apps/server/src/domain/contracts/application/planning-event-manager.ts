@@ -1,4 +1,3 @@
-import type { Instant } from '@lunalabs/time';
 import type {
   ChurchId,
   CycleId,
@@ -16,30 +15,26 @@ import type { ICycleEventGenerator } from '../../services/planning/cycle-event-g
 import type {
   CancellationImpact,
   CancellationScope,
-  CancellationScopeAssignment,
-  ResolvedCancellationScope,
 } from '../../services/planning/event-cancellation.types';
 import type { EditProposal } from '../../services/planning/event-edit.types';
 import type { EventGraphTimeBlock } from '../../services/planning/event-graph.types';
 import type {
-  InstantBounds,
-  MoveClash,
   MoveProposal,
   MoveScope,
-  MoveScopeAssignment,
 } from '../../services/planning/event-move.types';
 import type { LosingEventTimeBlock } from '../../services/planning/template-precedence-application.types';
-import type { IAssignmentLifecycle } from './assignment-lifecycle';
-import type { IChurchNotifications } from './church-notifications';
-import type { IChurchRecipients } from './church-recipients';
+import type {
+  EventCancellationAnswer,
+  EventChangeClash,
+  EventEditAnswer,
+  EventMoveAnswer,
+  ICalendarChange,
+} from './calendar-change';
 import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
 import type { CycleRepository } from '@/domain/contracts/infrastructure/cycle.repository';
 import type { EventTemplateRepository } from '@/domain/contracts/infrastructure/event-template.repository';
 import type { EventTimeBlockRepository } from '@/domain/contracts/infrastructure/event-time-block.repository';
-import type {
-  PlanningEventRepository,
-  SeededMinistry,
-} from '@/domain/contracts/infrastructure/planning-event.repository';
+import type { PlanningEventRepository } from '@/domain/contracts/infrastructure/planning-event.repository';
 import type { TemplatePrecedenceRepository } from '@/domain/contracts/infrastructure/template-precedence.repository';
 import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
 import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
@@ -176,7 +171,7 @@ export type PreviewPlanningMoveManagerInput = PlanningMoveManagerInput;
 /** The proposed bounds and the Assignments that would clash; nothing is written. */
 export interface PlanningMovePreview {
   proposal: MoveProposal;
-  clashes: MoveClash[];
+  clashes: EventChangeClash[];
 }
 
 export interface ConfirmPlanningMoveManagerInput
@@ -188,7 +183,7 @@ export interface ConfirmPlanningMoveManagerInput
 /** The moved graph and the clashing Assignments confirm actually withdrew. */
 export interface PlanningMoveResult {
   graph: PlanningEventGraph;
-  withdrawn: MoveClash[];
+  withdrawn: EventChangeClash[];
 }
 
 /** One block of an edit; `id` keeps that active block, none adds one. */
@@ -218,7 +213,7 @@ export interface ConfirmPlanningEditManagerInput
 /** The proposed bounds and the Assignments a clash would withdraw; nothing is written. */
 export interface PlanningEditPreview {
   proposal: EditProposal;
-  clashes: MoveClash[];
+  clashes: EventChangeClash[];
 }
 
 /** A cancellation request for one scope: the whole Event or one EventTimeBlock. */
@@ -274,8 +269,9 @@ export interface IPlanningEventManager {
   ): Promise<PlanningMovePreview>;
   /**
    * Recalculates the move under the Church lock (shared with Assignment
-   * creation), moves the scope and withdraws the clashing Assignments, all in
-   * one transaction.
+   * creation) and each answer's lock, has every answer withdraw its clashes,
+   * moves the scope, then has every answer follow the move, all in one
+   * transaction.
    */
   confirmMove(
     input: ConfirmPlanningMoveManagerInput,
@@ -288,9 +284,10 @@ export interface IPlanningEventManager {
     input: PreviewPlanningEditManagerInput,
   ): Promise<PlanningEditPreview>;
   /**
-   * Recalculates under the Church lock (never trusting a preview), withdraws
-   * only the actual clashes, retimes the Event, its kept blocks and their
-   * Shifts, adds the new blocks and cancels the dropped unstaffed ones.
+   * Recalculates under the Church lock and each answer's lock (never trusting
+   * a preview), has every answer withdraw only its actual clashes, retimes the
+   * Event and its kept blocks, adds the new blocks and cancels the dropped
+   * unstaffed ones, then has every answer follow the edit.
    */
   confirmEdit(
     input: ConfirmPlanningEditManagerInput,
@@ -300,11 +297,9 @@ export interface IPlanningEventManager {
     input: PreviewPlanningCancellationManagerInput,
   ): Promise<CancellationImpact>;
   /**
-   * Recalculates the impact under the Church and Event Participation locks,
-   * then cancels the scope in one transaction: soft-cancels and audits its
-   * active Assignments, closes their open SwapRequests as covered, deletes
-   * its UnavailableShifts and drops its last-told entries. Returns the actual
-   * impact.
+   * Recalculates the impact under the Church lock and each answer's locks,
+   * then in one transaction each answer cancels its part and the scope is
+   * marked cancelled. Returns the actual impact.
    */
   confirmCancellation(
     input: ConfirmPlanningCancellationManagerInput,
@@ -323,11 +318,9 @@ export interface ComputeMoveInput {
   tx: TransactionContext;
 }
 
-/** The move computation with the facts confirm and N10 also need. */
+/** The move computation with every answer confirm applies. */
 export interface ComputedMove extends PlanningMovePreview {
-  cycle: Cycle;
-  event: Event;
-  scopeAssignments: MoveScopeAssignment[];
+  answers: EventMoveAnswer[];
 }
 
 export interface ComputeEditInput {
@@ -337,12 +330,8 @@ export interface ComputeEditInput {
 }
 
 export interface ComputedEdit extends PlanningEditPreview {
-  cycle: Cycle;
-  event: Event;
   eventTimeBlocks: EventTimeBlock[];
-  scopeAssignments: MoveScopeAssignment[];
-  /** The one instant preview and apply judge started Shifts by. */
-  now: Instant;
+  answers: EventEditAnswer[];
 }
 
 export interface ComputeCancellationInput {
@@ -351,36 +340,10 @@ export interface ComputeCancellationInput {
   tx: TransactionContext;
 }
 
-/** The cancellation computation with the facts confirm (and N9/N10) need. */
+/** The cancellation computation: the impact and every answer that confirm asks to cancel. */
 export interface ComputedCancellation {
   impact: CancellationImpact;
-  cycle: Cycle;
-  event: Event;
-  resolved: ResolvedCancellationScope;
-  scopeAssignments: CancellationScopeAssignment[];
-}
-
-export interface EnqueueEventCancelledInput {
-  actingUserId: UserId;
-  church: Church;
-  computed: ComputedCancellation;
-  scope: ConfirmPlanningCancellationManagerInput['scope'];
-  hidden: boolean;
-  tx: TransactionContext;
-}
-
-export interface EnqueueEventMovedInput {
-  actingUserId: UserId;
-  church: Church;
-  cycle: Cycle;
-  event: Event;
-  /** The scope's active Assignments before any withdrawal. */
-  scopeAssignments: MoveScopeAssignment[];
-  /** The changed blocks: their Ministries are told. */
-  eventTimeBlockIds: EventTimeBlockId[];
-  previous: InstantBounds;
-  proposed: InstantBounds;
-  tx: TransactionContext;
+  answers: EventCancellationAnswer[];
 }
 
 export interface EnsureCycleWritableInput {
@@ -444,16 +407,6 @@ export interface LoadWritableEventTimeBlockInput {
   tx: TransactionContext;
 }
 
-export interface EnqueueEventAddedInput {
-  churchId: ChurchId;
-  actingUserId: UserId;
-  church: Church;
-  cycle: Cycle;
-  event: Event;
-  ministries: SeededMinistry[];
-  tx: TransactionContext;
-}
-
 export interface LoadPrecedencePairsInput {
   churchId: ChurchId;
   selected: EventTemplate[];
@@ -468,10 +421,9 @@ export interface DbPlanningEventManagerDependencies {
   churchRepository: ChurchRepository;
   unitOfWork: UnitOfWork;
   eventTimeBlockRepository: EventTimeBlockRepository;
-  assignmentLifecycle: IAssignmentLifecycle;
-  recipients: IChurchRecipients;
-  notifications: IChurchNotifications;
   cycleEventGenerator: ICycleEventGenerator;
+  /** Each Module's answer when an Event or block changes (ADR-0022). */
+  calendarChanges: ICalendarChange[];
 }
 
 export interface ListInOrderInput {

@@ -11,7 +11,6 @@ import type {
   RefusalBody,
   RefusalInput,
 } from './cycle-send-dialog.types';
-import { RetryAlert } from './retry-alert';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,6 +26,8 @@ import { Button } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import { useCalendarChangeReads } from '@/shared/components/calendar-change-reads';
+import { RetryAlert } from '@/shared/components/retry-alert';
 import { pluralMessage } from '@/shared/utils/plural';
 import { requestErrorMessage } from '@/shared/utils/request-error-message';
 import { adminApi } from '@/utils/api-instances';
@@ -123,6 +124,7 @@ export function CycleSendDialog({
   onClose,
 }: CycleSendDialogProps) {
   const queryClient = useQueryClient();
+  const { cycleSent } = useCalendarChangeReads();
   const summary = useQuery({
     queryKey: ['cycle-send-summary', cycleId],
     queryFn: () => adminApi.getCycleSendSummary(cycleId),
@@ -153,10 +155,7 @@ export function CycleSendDialog({
       await Promise.all([
         refreshCycle(),
         // Sent Cycles now appear in every leader's Schedules.
-        queryClient.invalidateQueries({
-          predicate: ({ queryKey: [key] }) =>
-            typeof key === 'string' && key.startsWith('prepare-'),
-        }),
+        ...cycleSent.map((filters) => queryClient.invalidateQueries(filters)),
       ]);
       toast.success(m.cycle_send_success());
       onClose();

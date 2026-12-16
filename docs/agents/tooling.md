@@ -492,7 +492,10 @@ zone owns each file:
   Supporting Modules `notifications`, `email`, `file-storage` and
   `document-rendering`; sign-in, user accounts and the church calendar
   (Cycles, Events, EventTemplates) are Core. Each web feature,
-  `apps/web/src/features/<feature>`, is its own owner `web-<feature>`.
+  `apps/web/src/features/<feature>`, is its own owner `web-<feature>`, except
+  that the calendar screens inside the Scheduling feature (`planning-admin` and
+  the Cycle, Event and EventTemplate breadcrumbs) are Core's `web-calendar`
+  until step 5 moves them (#1694).
 - `kinds`: each kind's `mayImport` list, the rules themselves. An owner may
   always import itself; `*` is anything. A kind's `neverImports` lists package
   scopes it never imports, even a package no entry covers.
@@ -512,7 +515,7 @@ zone owns each file:
 | `library` | libraries, reusable, building blocks | `i18n`, `env`, `app-config`, `domain-rules` |
 | `reusable` | reusable, building blocks and npm packages; never `@church/*` | `time`, `email`, `file-storage`, `document-rendering`, `notifications`: the `libs/` packages (ADR-0028) |
 | `building-blocks` | nothing: only relative files and `node:` built-ins, no npm or workspace package | `@lunalabs/building-blocks` |
-| `web-feature` | shared web code, libraries, reusable, building blocks | `web-<feature>`, one per web feature |
+| `web-feature` | shared web code, libraries, reusable, building blocks | `web-<feature>`, one per web feature, and `web-calendar` |
 | `web-shared` | shared web code, libraries, reusable, building blocks | `web-shared`: components, hooks, lib, shared, utils, the API client |
 
 So a paid Module never imports another, Core never imports a paid Module, a

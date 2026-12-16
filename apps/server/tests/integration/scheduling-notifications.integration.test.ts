@@ -28,7 +28,6 @@ import {
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChurchNotifications } from '@/application/church-notifications';
-import { ChurchRecipients } from '@/application/church-recipients';
 import { DbAvailabilityCheckManager } from '@/application/db-availability-check-manager';
 import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
 import {
@@ -62,7 +61,6 @@ import {
   DrizzleNotificationRepository,
   DrizzlePlanningEventRepository,
   DrizzleUnitOfWork,
-  DrizzleVolunteerRepository,
 } from '@/infrastructure/repositories';
 import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositories/drizzle-template-precedence.repository';
 import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
@@ -95,8 +93,8 @@ import {
   schedulingTestDb,
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
-import { buildDrizzleAssignmentLifecycle } from '@/tests/test-support/assignment-lifecycle';
 import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
+import { buildDrizzleCalendarChanges } from '@/tests/test-support/calendar-changes';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
 import { buildDrizzleSwapRequestManager } from '@/tests/test-support/swap-request-manager';
@@ -305,6 +303,10 @@ async function outboxRows() {
 function buildPlanningManager() {
   return new DbPlanningEventManager({
     cycleEventGenerator: new CycleEventGenerator(),
+    calendarChanges: buildDrizzleCalendarChanges({
+      db: schedulingTestDb,
+      notifications,
+    }),
     cycleRepository: new DrizzleCycleRepository({ db: schedulingTestDb }),
     eventRepository: new DrizzlePlanningEventRepository({
       db: schedulingTestDb,
@@ -320,16 +322,6 @@ function buildPlanningManager() {
     eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({
       db: schedulingTestDb,
     }),
-    assignmentLifecycle: buildDrizzleAssignmentLifecycle({
-      db: schedulingTestDb,
-    }).assignmentLifecycle,
-    recipients: new ChurchRecipients({
-      churchRepository: new DrizzleChurchRepository({ db: schedulingTestDb }),
-      volunteerRepository: new DrizzleVolunteerRepository({
-        db: schedulingTestDb,
-      }),
-    }),
-    notifications,
   });
 }
 

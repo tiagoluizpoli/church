@@ -9,7 +9,6 @@ import {
   EventTimeBlockId,
   MinistryId,
   MinistryInvitationId,
-  MinistryParticipationId,
   NotificationId,
   RoleId,
   SectorId,
@@ -45,9 +44,6 @@ export const eventTimeBlockIdSchema = idSchema.transform(EventTimeBlockId.from);
 export const ministryIdSchema = idSchema.transform(MinistryId.from);
 export const ministryInvitationIdSchema = idSchema.transform(
   MinistryInvitationId.from,
-);
-export const ministryParticipationIdSchema = idSchema.transform(
-  MinistryParticipationId.from,
 );
 export const notificationIdSchema = idSchema.transform(NotificationId.from);
 export const roleIdSchema = idSchema.transform(RoleId.from);

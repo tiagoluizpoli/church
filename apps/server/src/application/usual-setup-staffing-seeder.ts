@@ -11,6 +11,7 @@ import type {
   UsualSetupStaffingSeederDependencies,
   WritePlanInput,
 } from '../domain/contracts/application/usual-setup-staffing-seeder';
+import type { ActuallyServesRepository } from '../domain/contracts/infrastructure/actually-serves.repository';
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
 import type { MinistrySchedulingSettingsRepository } from '../domain/contracts/infrastructure/ministry-scheduling-settings.repository';
@@ -31,6 +32,7 @@ import type {
 export class UsualSetupStaffingSeeder implements IUsualSetupStaffingSeeder {
   private readonly profileSeeder: IProfileSeeder;
   private readonly participationRepository: MinistryParticipationRepository;
+  private readonly actuallyServesRepository: ActuallyServesRepository;
   private readonly shiftRepository: ShiftRepository;
   private readonly usualSetupRepository: UsualSetupRepository;
   private readonly ministryRepository: MinistryRepository;
@@ -38,6 +40,7 @@ export class UsualSetupStaffingSeeder implements IUsualSetupStaffingSeeder {
 
   constructor({
     participationRepository,
+    actuallyServesRepository,
     shiftRepository,
     usualSetupRepository,
     ministryRepository,
@@ -46,6 +49,7 @@ export class UsualSetupStaffingSeeder implements IUsualSetupStaffingSeeder {
   }: UsualSetupStaffingSeederDependencies) {
     this.profileSeeder = profileSeeder;
     this.participationRepository = participationRepository;
+    this.actuallyServesRepository = actuallyServesRepository;
     this.shiftRepository = shiftRepository;
     this.usualSetupRepository = usualSetupRepository;
     this.ministryRepository = ministryRepository;
@@ -102,16 +106,37 @@ export class UsualSetupStaffingSeeder implements IUsualSetupStaffingSeeder {
    * The distinct active Ministries `seed` would include in at least one block,
    * planned from the same policy without writing anything.
    */
-  async plannedMinistryIds(input: SeedStaffingInput): Promise<Set<MinistryId>> {
+  async plannedMinistryIds({
+    eventTimeBlocks,
+    setup,
+  }: SeedStaffingInput): Promise<Set<MinistryId>> {
     const ministryIds = new Set<MinistryId>();
-    for await (const { participation } of this.includedPlans(input)) {
-      ministryIds.add(participation.ministryId);
+    for (const ministryId of setup.directionByMinistry.keys()) {
+      if (
+        eventTimeBlocks.some(
+          (block) => this.planFor({ ministryId, block, setup })?.include,
+        )
+      ) {
+        ministryIds.add(ministryId);
+      }
     }
     return ministryIds;
   }
 
   async seed(input: SeedStaffingInput): Promise<void> {
-    const { churchId, tx } = input;
+    const { churchId, eventTimeBlocks, tx } = input;
+    // A pre-filled Ministry created after the Events has no participation yet.
+    const eventIds = [
+      ...new Set(eventTimeBlocks.map(({ eventId }) => eventId)),
+    ];
+    for (const ministryId of await this.plannedMinistryIds(input)) {
+      await this.participationRepository.createMany({
+        churchId,
+        ministryId,
+        eventIds,
+        tx,
+      });
+    }
     for await (const included of this.includedPlans(input)) {
       await this.writePlan({ ...included, churchId, tx });
     }
@@ -125,7 +150,11 @@ export class UsualSetupStaffingSeeder implements IUsualSetupStaffingSeeder {
     setup,
     tx,
   }: SeedParticipationBlockInput): Promise<boolean> {
-    const plan = this.planFor({ participation, block, setup });
+    const plan = this.planFor({
+      ministryId: participation.ministryId,
+      block,
+      setup,
+    });
     if (!plan?.include) return false;
     await this.writePlan({ churchId, participation, block, plan, tx });
     return true;
@@ -138,9 +167,9 @@ export class UsualSetupStaffingSeeder implements IUsualSetupStaffingSeeder {
     plan,
     tx,
   }: WritePlanInput): Promise<void> {
-    await this.participationRepository.addInclusion({
+    await this.actuallyServesRepository.add({
       churchId,
-      participationId: participation.id,
+      ministryId: participation.ministryId,
       eventTimeBlockId: block.eventTimeBlockId,
       tx,
     });
@@ -179,17 +208,16 @@ export class UsualSetupStaffingSeeder implements IUsualSetupStaffingSeeder {
   }
 
   private planFor({
-    participation,
+    ministryId,
     block,
     setup,
   }: PlanForInput): ParticipationSeedPlan | undefined {
-    const direction = setup.directionByMinistry.get(participation.ministryId);
+    const direction = setup.directionByMinistry.get(ministryId);
     if (!direction) return undefined;
 
     return this.profileSeeder.plan({
       eventTimeBlock: block,
-      profileEntries:
-        setup.entriesByMinistry.get(participation.ministryId) ?? [],
+      profileEntries: setup.entriesByMinistry.get(ministryId) ?? [],
       ministryDefaultDirection: direction,
       globalDefaultAllIn: setup.globalDefaultAllIn,
       timeZone: setup.timeZone,
@@ -221,7 +249,11 @@ export class UsualSetupStaffingSeeder implements IUsualSetupStaffingSeeder {
 
       for (const block of blocks) {
         for (const participation of participations) {
-          const plan = this.planFor({ participation, block, setup });
+          const plan = this.planFor({
+            ministryId: participation.ministryId,
+            block,
+            setup,
+          });
           if (plan?.include) yield { block, participation, plan };
         }
       }

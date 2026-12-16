@@ -1,4 +1,5 @@
 import {
+  actuallyServes,
   assignment,
   availabilityCheck,
   cycle,
@@ -7,7 +8,6 @@ import {
   ministry,
   ministryMembership,
   ministryParticipation,
-  participationEventTimeBlockInclusion,
   role,
   scheduleLastTold,
   sector,
@@ -38,16 +38,14 @@ import {
   type SQLWrapper,
   sql,
 } from 'drizzle-orm';
-import type { CycleId } from '../../domain/branded-ids';
+import { type CycleId, MinistryId } from '../../domain/branded-ids';
 import type {
-  AddInclusionInput,
   AssignmentCountInput,
   CountSchedulesByStageInput,
   CreateParticipationInput,
   CreateParticipationsInput,
   CycleStaffingRow,
   FindAvailabilityRequestedAtInput,
-  FindParticipationByMinistryEventInput,
   GetParticipationInput,
   HasCycleStaffingInput,
   ListCycleStaffingInput,
@@ -65,6 +63,8 @@ import type {
   ListScheduleRowsInput,
   ListScheduleSummariesInput,
   ListSchedulesFactsInput,
+  ListScopeParticipatingMinistriesInput,
+  LockEventParticipationsInput,
   LockMinistrySchedulesInput,
   LockParticipationInput,
   LockScheduleParticipationsInput,
@@ -73,7 +73,7 @@ import type {
   OpenSwapRequestCountsInput,
   PublishedScheduleCycleRow,
   PublishedScheduleParticipation,
-  RemoveInclusionInput,
+  RemoveLastToldAssignmentsInput,
   RequirementStaffingScopeInput,
   SaveScheduleLastToldInput,
   ScheduleCheckCountRow,
@@ -85,6 +85,9 @@ import type {
   ScheduleStageCountRow,
   ScheduleStagesInput,
   ScheduleSummaryRow,
+  ScopeParticipatingMinistry,
+  SeededMinistry,
+  SeedPlanningParticipationsInput,
   TouchParticipationInput,
   UpdateParticipationStateInput,
 } from '../../domain/contracts/infrastructure/ministry-participation.repository';
@@ -92,6 +95,7 @@ import { ACTIVE_ASSIGNMENT_STATUSES } from '../../domain/entities/assignment';
 import type { MinistryParticipation } from '../../domain/entities/ministry-participation';
 import {
   aggregateCyclePrepareStatus,
+  deriveScheduleParticipationState,
   SCHEDULE_STAGE_OPTIONS,
   SCHEDULE_STAGES_FURTHEST_BEHIND_FIRST,
   type ScheduleStage,
@@ -116,9 +120,14 @@ import {
   containsPattern,
   getClient,
   isValidUuid,
+  lockActiveMinistries,
   withChurchIsolation,
 } from './helpers';
 import { liveEventTimeBlock } from './live-event-time-block';
+import {
+  actuallyServesOfParticipation,
+  eventTimeBlockServedByParticipation,
+} from './participation-actually-serves';
 
 const NOT_SERVING: ScheduleStage = 'not_serving';
 
@@ -406,28 +415,6 @@ export class DrizzleMinistryParticipationRepository
     return rows.map((row) => mapMinistryParticipation(row.participation));
   }
 
-  async findByMinistryEvent(
-    input: FindParticipationByMinistryEventInput,
-  ): Promise<MinistryParticipation | null> {
-    const db = getClient({ db: this.db, tx: input.tx });
-    const [row] = await db
-      .select()
-      .from(ministryParticipation)
-      .where(
-        and(
-          eq(ministryParticipation.ministryId, input.ministryId),
-          eq(ministryParticipation.eventId, input.eventId),
-          withChurchIsolation({
-            table: ministryParticipation,
-            churchId: input.churchId,
-          }),
-        ),
-      )
-      .limit(1);
-
-    return row ? mapMinistryParticipation(row) : null;
-  }
-
   async listByMinistryEvents({
     churchId,
     ministryId,
@@ -628,6 +615,65 @@ export class DrizzleMinistryParticipationRepository
     return mapMinistryParticipation(row);
   }
 
+  async seedParticipations(
+    input: SeedPlanningParticipationsInput,
+  ): Promise<SeededMinistry[]> {
+    const db = getClient({ db: this.db, tx: input.tx });
+    const ministries = await lockActiveMinistries({
+      db,
+      churchId: input.churchId,
+    });
+
+    if (ministries.length === 0) {
+      return [];
+    }
+
+    // The Schedule's state over Events not cancelled, a cancelled block's
+    // inclusion included: Ask moves every participation together, so a new
+    // Event joins the state the others hold (the list's stage skips those blocks).
+    // list-order: distinct rows, ordered by every selected column
+    const serving = await db
+      .selectDistinct({
+        ministryId: ministryParticipation.ministryId,
+        state: ministryParticipation.state,
+      })
+      .from(ministryParticipation)
+      .innerJoin(event, eq(event.id, ministryParticipation.eventId))
+      .innerJoin(actuallyServes, actuallyServesOfParticipation())
+      .innerJoin(eventTimeBlock, eventTimeBlockServedByParticipation())
+      .where(
+        and(
+          withChurchIsolation({
+            table: ministryParticipation,
+            churchId: input.churchId,
+          }),
+          eq(event.cycleId, input.cycleId),
+          ne(event.status, 'cancelled'),
+        ),
+      )
+      .orderBy(
+        asc(ministryParticipation.ministryId),
+        asc(ministryParticipation.state),
+      );
+
+    await db.insert(ministryParticipation).values(
+      ministries.map((ministryRow) => ({
+        churchId: input.churchId,
+        ministryId: ministryRow.id,
+        eventId: input.eventId,
+        state: deriveScheduleParticipationState({
+          servingStates: serving
+            .filter((row) => row.ministryId === ministryRow.id)
+            .map((row) => row.state),
+        }),
+      })),
+    );
+    return ministries.map((row) => ({
+      id: row.id as MinistryId,
+      name: row.name,
+    }));
+  }
+
   async hasCycleStaffing({
     churchId,
     cycleId,
@@ -654,14 +700,11 @@ export class DrizzleMinistryParticipationRepository
           .limit(1),
       () =>
         db
-          .select({ id: participationEventTimeBlockInclusion.id })
-          .from(participationEventTimeBlockInclusion)
-          .where(
-            inArray(
-              participationEventTimeBlockInclusion.participationId,
-              participationIds,
-            ),
-          )
+          .select({ id: ministryParticipation.id })
+          .from(ministryParticipation)
+          .innerJoin(actuallyServes, actuallyServesOfParticipation())
+          .innerJoin(eventTimeBlock, eventTimeBlockServedByParticipation())
+          .where(inArray(ministryParticipation.id, participationIds))
           .limit(1),
       () =>
         db
@@ -730,66 +773,31 @@ export class DrizzleMinistryParticipationRepository
   ): Promise<ParticipationEventTimeBlockInclusion[]> {
     if (input.participationIds.length === 0) return [];
     const db = getClient({ db: this.db, tx: input.tx });
+    // list-order: one row per participation and block, ordered by both ids
     const rows = await db
-      .select()
-      .from(participationEventTimeBlockInclusion)
+      .select({
+        churchId: actuallyServes.churchId,
+        participationId: ministryParticipation.id,
+        eventTimeBlockId: actuallyServes.eventTimeBlockId,
+      })
+      .from(ministryParticipation)
+      .innerJoin(actuallyServes, actuallyServesOfParticipation())
+      .innerJoin(eventTimeBlock, eventTimeBlockServedByParticipation())
       .where(
         and(
-          inArray(
-            participationEventTimeBlockInclusion.participationId,
-            input.participationIds,
-          ),
+          inArray(ministryParticipation.id, input.participationIds),
           withChurchIsolation({
-            table: participationEventTimeBlockInclusion,
+            table: actuallyServes,
             churchId: input.churchId,
           }),
         ),
       )
       .orderBy(
-        asc(participationEventTimeBlockInclusion.participationId),
-        asc(participationEventTimeBlockInclusion.eventTimeBlockId),
-        asc(participationEventTimeBlockInclusion.id),
+        asc(ministryParticipation.id),
+        asc(actuallyServes.eventTimeBlockId),
       );
 
     return rows.map(mapParticipationEventTimeBlockInclusion);
-  }
-
-  async removeInclusion({
-    churchId,
-    participationId,
-    eventTimeBlockId,
-    tx,
-  }: RemoveInclusionInput): Promise<void> {
-    await getClient({ db: this.db, tx })
-      .delete(participationEventTimeBlockInclusion)
-      .where(
-        and(
-          eq(
-            participationEventTimeBlockInclusion.participationId,
-            participationId,
-          ),
-          eq(
-            participationEventTimeBlockInclusion.eventTimeBlockId,
-            eventTimeBlockId,
-          ),
-          withChurchIsolation({
-            table: participationEventTimeBlockInclusion,
-            churchId,
-          }),
-        ),
-      );
-  }
-
-  async addInclusion(input: AddInclusionInput): Promise<void> {
-    const db = getClient({ db: this.db, tx: input.tx });
-    await db
-      .insert(participationEventTimeBlockInclusion)
-      .values({
-        churchId: input.churchId,
-        participationId: input.participationId,
-        eventTimeBlockId: input.eventTimeBlockId,
-      })
-      .onConflictDoNothing();
   }
 
   async touch(input: TouchParticipationInput): Promise<void> {
@@ -877,25 +885,23 @@ export class DrizzleMinistryParticipationRepository
         : // list-order: one row per participation: grouped and ordered by participation_id
           await db
             .select({
-              participationId:
-                participationEventTimeBlockInclusion.participationId,
+              participationId: ministryParticipation.id,
               eventTimeBlockCount: count(),
             })
-            .from(participationEventTimeBlockInclusion)
+            .from(ministryParticipation)
+            .innerJoin(actuallyServes, actuallyServesOfParticipation())
+            .innerJoin(eventTimeBlock, eventTimeBlockServedByParticipation())
             .where(
               and(
                 withChurchIsolation({
-                  table: participationEventTimeBlockInclusion,
+                  table: actuallyServes,
                   churchId: input.churchId,
                 }),
-                inArray(
-                  participationEventTimeBlockInclusion.participationId,
-                  participationIds,
-                ),
+                inArray(ministryParticipation.id, participationIds),
               ),
             )
-            .groupBy(participationEventTimeBlockInclusion.participationId)
-            .orderBy(asc(participationEventTimeBlockInclusion.participationId));
+            .groupBy(ministryParticipation.id)
+            .orderBy(asc(ministryParticipation.id));
 
     const eventTimeBlockCountByParticipationId = new Map(
       eventTimeBlockCounts.map((row) => [
@@ -1103,24 +1109,19 @@ export class DrizzleMinistryParticipationRepository
           exists(
             client
               .select({ one: sql`1` })
-              .from(participationEventTimeBlockInclusion)
+              .from(actuallyServes)
               .innerJoin(
                 eventTimeBlock,
-                eq(
-                  eventTimeBlock.id,
-                  participationEventTimeBlockInclusion.eventTimeBlockId,
-                ),
+                eq(eventTimeBlock.id, actuallyServes.eventTimeBlockId),
               )
               .where(
                 and(
-                  withChurchIsolation({
-                    table: participationEventTimeBlockInclusion,
-                    churchId,
-                  }),
+                  withChurchIsolation({ table: actuallyServes, churchId }),
                   eq(
-                    participationEventTimeBlockInclusion.participationId,
-                    ministryParticipation.id,
+                    actuallyServes.ministryId,
+                    ministryParticipation.ministryId,
                   ),
+                  eq(eventTimeBlock.eventId, ministryParticipation.eventId),
                   // A cancelled Event or block asks for nobody: it serves nothing.
                   liveEventTimeBlock(),
                 ),
@@ -1195,21 +1196,13 @@ export class DrizzleMinistryParticipationRepository
       })
       .from(ministryParticipation)
       .innerJoin(event, eq(event.id, ministryParticipation.eventId))
-      .innerJoin(
-        participationEventTimeBlockInclusion,
-        eq(
-          participationEventTimeBlockInclusion.participationId,
-          ministryParticipation.id,
-        ),
-      )
+      .innerJoin(actuallyServes, actuallyServesOfParticipation())
+      .innerJoin(eventTimeBlock, eventTimeBlockServedByParticipation())
       .where(
         and(
           withChurchIsolation({ table: ministryParticipation, churchId }),
           withChurchIsolation({ table: event, churchId }),
-          withChurchIsolation({
-            table: participationEventTimeBlockInclusion,
-            churchId,
-          }),
+          withChurchIsolation({ table: actuallyServes, churchId }),
           inArray(ministryParticipation.ministryId, ministryIds),
           inArray(event.cycleId, cycleIds),
           ne(event.status, 'cancelled'),
@@ -1238,22 +1231,14 @@ export class DrizzleMinistryParticipationRepository
         ministryParticipation,
         eq(ministryParticipation.eventId, event.id),
       )
-      .innerJoin(
-        participationEventTimeBlockInclusion,
-        eq(
-          participationEventTimeBlockInclusion.participationId,
-          ministryParticipation.id,
-        ),
-      )
+      .innerJoin(actuallyServes, actuallyServesOfParticipation())
+      .innerJoin(eventTimeBlock, eventTimeBlockServedByParticipation())
       .where(
         and(
           withChurchIsolation({ table: cycle, churchId }),
           withChurchIsolation({ table: event, churchId }),
           withChurchIsolation({ table: ministryParticipation, churchId }),
-          withChurchIsolation({
-            table: participationEventTimeBlockInclusion,
-            churchId,
-          }),
+          withChurchIsolation({ table: actuallyServes, churchId }),
           eq(ministryParticipation.ministryId, ministryId),
           ne(event.status, 'cancelled'),
           gte(cycle.endDate, from),
@@ -1599,5 +1584,132 @@ export class DrizzleMinistryParticipationRepository
         ? inArray(ministryParticipation.ministryId, ministryIds)
         : undefined,
     );
+  }
+
+  async lockByEvent({
+    churchId,
+    eventId,
+    tx,
+  }: LockEventParticipationsInput): Promise<void> {
+    await getClient({ db: this.db, tx })
+      .select({ id: ministryParticipation.id })
+      .from(ministryParticipation)
+      .where(
+        and(
+          withChurchIsolation({ table: ministryParticipation, churchId }),
+          eq(ministryParticipation.eventId, eventId),
+        ),
+      )
+      .orderBy(asc(ministryParticipation.id))
+      .for('no key update');
+  }
+
+  async listScopeParticipatingMinistries({
+    churchId,
+    cycleId,
+    eventId,
+    eventTimeBlockIds,
+    tx,
+  }: ListScopeParticipatingMinistriesInput): Promise<
+    ScopeParticipatingMinistry[]
+  > {
+    if (eventTimeBlockIds.length === 0) return [];
+    const client = getClient({ db: this.db, tx });
+    const optedIn = client
+      .select({ id: eventTimeBlock.id })
+      .from(actuallyServes)
+      .innerJoin(
+        eventTimeBlock,
+        eq(eventTimeBlock.id, actuallyServes.eventTimeBlockId),
+      )
+      .where(
+        and(
+          eq(actuallyServes.ministryId, ministryParticipation.ministryId),
+          eq(eventTimeBlock.eventId, ministryParticipation.eventId),
+          inArray(actuallyServes.eventTimeBlockId, eventTimeBlockIds),
+        ),
+      );
+    const staffing = client
+      .select({ id: shift.id })
+      .from(shift)
+      .where(
+        and(
+          eq(shift.participationId, ministryParticipation.id),
+          inArray(shift.eventTimeBlockId, eventTimeBlockIds),
+        ),
+      );
+    const answered = client
+      .select({ id: availabilityCheck.id })
+      .from(availabilityCheck)
+      .innerJoin(
+        ministryMembership,
+        eq(ministryMembership.id, availabilityCheck.ministryMembershipId),
+      )
+      .where(
+        and(
+          eq(availabilityCheck.cycleId, cycleId),
+          eq(availabilityCheck.state, 'confirmed'),
+          eq(ministryMembership.ministryId, ministry.id),
+        ),
+      );
+    const rows = await client
+      .select({
+        id: ministry.id,
+        name: ministry.name,
+        answersGiven: sql<boolean>`${exists(answered)}`,
+      })
+      .from(ministryParticipation)
+      .innerJoin(ministry, eq(ministry.id, ministryParticipation.ministryId))
+      .where(
+        and(
+          withChurchIsolation({ table: ministryParticipation, churchId }),
+          eq(ministryParticipation.eventId, eventId),
+          isNull(ministry.deletedAt),
+          sql`(${exists(optedIn)} or ${exists(staffing)})`,
+        ),
+      )
+      .orderBy(asc(ministry.name), asc(ministry.id));
+
+    return rows.map((row) => ({
+      id: MinistryId.from(row.id),
+      name: row.name,
+      answersGiven: row.answersGiven,
+    }));
+  }
+
+  async removeLastToldAssignments({
+    churchId,
+    cycleId,
+    assignmentIds,
+    tx,
+  }: RemoveLastToldAssignmentsInput): Promise<void> {
+    if (assignmentIds.length === 0) return;
+    const ids = sql.join(
+      assignmentIds.map((id) => sql`${id}`),
+      sql`, `,
+    );
+    const cancelled = sql`entry.value ->> 'assignmentId' in (${ids})`;
+    // toldAt stays: a cover closed since the last send is still news to it.
+    await getClient({ db: this.db, tx })
+      .update(scheduleLastTold)
+      .set({
+        assignments: sql`coalesce((
+          select jsonb_agg(entry.value order by entry.position)
+          from jsonb_array_elements(${scheduleLastTold.assignments})
+            with ordinality as entry(value, position)
+          where not (${cancelled})
+        ), '[]'::jsonb)`,
+      })
+      .where(
+        and(
+          eq(scheduleLastTold.churchId, churchId),
+          eq(scheduleLastTold.cycleId, cycleId),
+          sql`exists (
+            select 1
+            from jsonb_array_elements(${scheduleLastTold.assignments}) as entry(value)
+            where ${cancelled}
+          )`,
+        ),
+      );
   }
 }

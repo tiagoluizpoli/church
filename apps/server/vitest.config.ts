@@ -117,7 +117,6 @@ export default defineConfig({
             'tests/application/db-church-identity-snapshotter.test.ts',
             'tests/application/db-church-settings-manager.test.ts',
             'tests/application/db-cycle-manager.test.ts',
-            'tests/application/db-event-manager.test.ts',
             'tests/application/db-event-template-manager.test.ts',
             'tests/application/db-ministry-invitation-manager.test.ts',
             'tests/application/db-redemption-manager.test.ts',
@@ -127,9 +126,8 @@ export default defineConfig({
             'tests/application/db-ministry-role-manager.test.ts',
             'tests/application/db-sector-manager.test.ts',
             'tests/application/db-ministry-membership-manager.test.ts',
-            // Four of the five phase-manager suites #701 moved from integration
-            // (planning-phase3 now runs in tests/behavior).
-            'tests/application/scheduling-phase4.managers.test.ts',
+            // Three of the five phase-manager suites #701 moved from integration
+            // (planning-phase3 and scheduling-phase4 now run in tests/behavior).
             'tests/application/db-volunteer-home-manager.test.ts',
             'tests/application/db-volunteer-manager.volunteer-availability.test.ts',
             'tests/application/db-assignment-manager.assign.test.ts',
@@ -160,7 +158,9 @@ export default defineConfig({
           ],
           include: [
             'tests/application/db-church-programme-manager.integration.test.ts',
+            'tests/application/db-cycle-manager.integration.test.ts',
             'tests/application/db-elapsed-cycle-resolver.integration.test.ts',
+            'tests/application/db-planning-event-manager.integration.test.ts',
             'tests/application/db-public-event-manager.integration.test.ts',
             'tests/application/scheduling-ministry-membership-change.integration.test.ts',
             'tests/behavior/**/*.test.ts',

@@ -557,15 +557,6 @@ export const GetCycle200EventsItemEventTimeBlocksItemStatus = {
   cancelled: 'cancelled',
 } as const;
 
-export type GetCycle200EventsItemEventTimeBlocksItemRequirementsItem = {
-  id: string;
-  eventTimeBlockId: string;
-  roleId: string;
-  sectorId: string;
-  peopleNeeded: number;
-  notes?: string;
-};
-
 export type GetCycle200EventsItemEventTimeBlocksItem = {
   id: string;
   churchId: string;
@@ -581,7 +572,6 @@ export type GetCycle200EventsItemEventTimeBlocksItem = {
   /** @nullable */
   placeAddressId: string | null;
   status: GetCycle200EventsItemEventTimeBlocksItemStatus;
-  requirements: GetCycle200EventsItemEventTimeBlocksItemRequirementsItem[];
   isHidden: boolean;
 };
 
@@ -1856,15 +1846,6 @@ export const CreatePlanningEvent201EventTimeBlocksItemStatus = {
   cancelled: 'cancelled',
 } as const;
 
-export type CreatePlanningEvent201EventTimeBlocksItemRequirementsItem = {
-  id: string;
-  eventTimeBlockId: string;
-  roleId: string;
-  sectorId: string;
-  peopleNeeded: number;
-  notes?: string;
-};
-
 export type CreatePlanningEvent201EventTimeBlocksItem = {
   id: string;
   churchId: string;
@@ -1880,7 +1861,6 @@ export type CreatePlanningEvent201EventTimeBlocksItem = {
   /** @nullable */
   placeAddressId: string | null;
   status: CreatePlanningEvent201EventTimeBlocksItemStatus;
-  requirements: CreatePlanningEvent201EventTimeBlocksItemRequirementsItem[];
 };
 
 export type CreatePlanningEvent201 = {
@@ -2024,15 +2004,6 @@ export const UpdatePlanningEvent200EventTimeBlocksItemStatus = {
   cancelled: 'cancelled',
 } as const;
 
-export type UpdatePlanningEvent200EventTimeBlocksItemRequirementsItem = {
-  id: string;
-  eventTimeBlockId: string;
-  roleId: string;
-  sectorId: string;
-  peopleNeeded: number;
-  notes?: string;
-};
-
 export type UpdatePlanningEvent200EventTimeBlocksItem = {
   id: string;
   churchId: string;
@@ -2048,7 +2019,6 @@ export type UpdatePlanningEvent200EventTimeBlocksItem = {
   /** @nullable */
   placeAddressId: string | null;
   status: UpdatePlanningEvent200EventTimeBlocksItemStatus;
-  requirements: UpdatePlanningEvent200EventTimeBlocksItemRequirementsItem[];
 };
 
 export type UpdatePlanningEvent200 = {
@@ -2223,15 +2193,6 @@ export const UpdatePlanningEventDetails200EventTimeBlocksItemStatus = {
   cancelled: 'cancelled',
 } as const;
 
-export type UpdatePlanningEventDetails200EventTimeBlocksItemRequirementsItem = {
-  id: string;
-  eventTimeBlockId: string;
-  roleId: string;
-  sectorId: string;
-  peopleNeeded: number;
-  notes?: string;
-};
-
 export type UpdatePlanningEventDetails200EventTimeBlocksItem = {
   id: string;
   churchId: string;
@@ -2247,7 +2208,6 @@ export type UpdatePlanningEventDetails200EventTimeBlocksItem = {
   /** @nullable */
   placeAddressId: string | null;
   status: UpdatePlanningEventDetails200EventTimeBlocksItemStatus;
-  requirements: UpdatePlanningEventDetails200EventTimeBlocksItemRequirementsItem[];
 };
 
 export type UpdatePlanningEventDetails200 = {
@@ -2894,15 +2854,6 @@ export const MovePlanningEvent200EventTimeBlocksItemStatus = {
   cancelled: 'cancelled',
 } as const;
 
-export type MovePlanningEvent200EventTimeBlocksItemRequirementsItem = {
-  id: string;
-  eventTimeBlockId: string;
-  roleId: string;
-  sectorId: string;
-  peopleNeeded: number;
-  notes?: string;
-};
-
 export type MovePlanningEvent200EventTimeBlocksItem = {
   id: string;
   churchId: string;
@@ -2918,7 +2869,6 @@ export type MovePlanningEvent200EventTimeBlocksItem = {
   /** @nullable */
   placeAddressId: string | null;
   status: MovePlanningEvent200EventTimeBlocksItemStatus;
-  requirements: MovePlanningEvent200EventTimeBlocksItemRequirementsItem[];
 };
 
 export type MovePlanningEvent200WithdrawnItemVolunteer = {
@@ -3254,15 +3204,6 @@ export const EditPlanningEvent200EventTimeBlocksItemStatus = {
   cancelled: 'cancelled',
 } as const;
 
-export type EditPlanningEvent200EventTimeBlocksItemRequirementsItem = {
-  id: string;
-  eventTimeBlockId: string;
-  roleId: string;
-  sectorId: string;
-  peopleNeeded: number;
-  notes?: string;
-};
-
 export type EditPlanningEvent200EventTimeBlocksItem = {
   id: string;
   churchId: string;
@@ -3278,7 +3219,6 @@ export type EditPlanningEvent200EventTimeBlocksItem = {
   /** @nullable */
   placeAddressId: string | null;
   status: EditPlanningEvent200EventTimeBlocksItemStatus;
-  requirements: EditPlanningEvent200EventTimeBlocksItemRequirementsItem[];
 };
 
 export type EditPlanningEvent200WithdrawnItemVolunteer = {
@@ -3399,15 +3339,6 @@ export const CreatePlanningEventTimeBlock201Status = {
   cancelled: 'cancelled',
 } as const;
 
-export type CreatePlanningEventTimeBlock201RequirementsItem = {
-  id: string;
-  eventTimeBlockId: string;
-  roleId: string;
-  sectorId: string;
-  peopleNeeded: number;
-  notes?: string;
-};
-
 export type CreatePlanningEventTimeBlock201 = {
   id: string;
   churchId: string;
@@ -3423,7 +3354,6 @@ export type CreatePlanningEventTimeBlock201 = {
   /** @nullable */
   placeAddressId: string | null;
   status: CreatePlanningEventTimeBlock201Status;
-  requirements: CreatePlanningEventTimeBlock201RequirementsItem[];
 };
 
 export type CreatePlanningEventTimeBlock401 = {
@@ -3690,15 +3620,6 @@ export const MovePlanningEventTimeBlock200EventTimeBlocksItemStatus = {
   cancelled: 'cancelled',
 } as const;
 
-export type MovePlanningEventTimeBlock200EventTimeBlocksItemRequirementsItem = {
-  id: string;
-  eventTimeBlockId: string;
-  roleId: string;
-  sectorId: string;
-  peopleNeeded: number;
-  notes?: string;
-};
-
 export type MovePlanningEventTimeBlock200EventTimeBlocksItem = {
   id: string;
   churchId: string;
@@ -3714,7 +3635,6 @@ export type MovePlanningEventTimeBlock200EventTimeBlocksItem = {
   /** @nullable */
   placeAddressId: string | null;
   status: MovePlanningEventTimeBlock200EventTimeBlocksItemStatus;
-  requirements: MovePlanningEventTimeBlock200EventTimeBlocksItemRequirementsItem[];
 };
 
 export type MovePlanningEventTimeBlock200WithdrawnItemVolunteer = {
@@ -4074,15 +3994,6 @@ export const UpdatePlanningEventTimeBlock200Status = {
   cancelled: 'cancelled',
 } as const;
 
-export type UpdatePlanningEventTimeBlock200RequirementsItem = {
-  id: string;
-  eventTimeBlockId: string;
-  roleId: string;
-  sectorId: string;
-  peopleNeeded: number;
-  notes?: string;
-};
-
 export type UpdatePlanningEventTimeBlock200 = {
   id: string;
   churchId: string;
@@ -4098,7 +4009,6 @@ export type UpdatePlanningEventTimeBlock200 = {
   /** @nullable */
   placeAddressId: string | null;
   status: UpdatePlanningEventTimeBlock200Status;
-  requirements: UpdatePlanningEventTimeBlock200RequirementsItem[];
 };
 
 export type UpdatePlanningEventTimeBlock401 = {
@@ -5708,295 +5618,6 @@ export const RestoreChurchLogo503Error = {
 
 export type RestoreChurchLogo503 = {
   error: RestoreChurchLogo503Error;
-  message: string;
-};
-
-export type GetScheduleBuilderDataParams = {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
-  eventId: string;
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
-  ministryId?: string;
-};
-
-export type GetScheduleBuilderData200EventsItemEventStatus = typeof GetScheduleBuilderData200EventsItemEventStatus[keyof typeof GetScheduleBuilderData200EventsItemEventStatus];
-
-
-export const GetScheduleBuilderData200EventsItemEventStatus = {
-  draft: 'draft',
-  scheduled: 'scheduled',
-  cancelled: 'cancelled',
-  past: 'past',
-} as const;
-
-export type GetScheduleBuilderData200EventsItemEvent = {
-  id: string;
-  churchId: string;
-  cycleId: string;
-  sourceTemplateId?: string;
-  title: string;
-  description?: string;
-  location?: string;
-  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
-  start: string;
-  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
-  end: string;
-  status: GetScheduleBuilderData200EventsItemEventStatus;
-  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
-  createdAt: string;
-  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
-  updatedAt: string;
-};
-
-export type GetScheduleBuilderData200EventsItemEventTimeBlocksItemStatus = typeof GetScheduleBuilderData200EventsItemEventTimeBlocksItemStatus[keyof typeof GetScheduleBuilderData200EventsItemEventTimeBlocksItemStatus];
-
-
-export const GetScheduleBuilderData200EventsItemEventTimeBlocksItemStatus = {
-  active: 'active',
-  cancelled: 'cancelled',
-} as const;
-
-export type GetScheduleBuilderData200EventsItemEventTimeBlocksItemRequirementsItem = {
-  id: string;
-  eventTimeBlockId: string;
-  roleId: string;
-  sectorId: string;
-  peopleNeeded: number;
-  notes?: string;
-};
-
-export type GetScheduleBuilderData200EventsItemEventTimeBlocksItem = {
-  id: string;
-  churchId: string;
-  eventId: string;
-  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
-  startTime: string;
-  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
-  endTime: string;
-  label?: string;
-  status: GetScheduleBuilderData200EventsItemEventTimeBlocksItemStatus;
-  requirements: GetScheduleBuilderData200EventsItemEventTimeBlocksItemRequirementsItem[];
-};
-
-export type GetScheduleBuilderData200EventsItem = {
-  event: GetScheduleBuilderData200EventsItemEvent;
-  eventTimeBlocks: GetScheduleBuilderData200EventsItemEventTimeBlocksItem[];
-};
-
-export type GetScheduleBuilderData200AssignmentsItemStatus = typeof GetScheduleBuilderData200AssignmentsItemStatus[keyof typeof GetScheduleBuilderData200AssignmentsItemStatus];
-
-
-export const GetScheduleBuilderData200AssignmentsItemStatus = {
-  draft: 'draft',
-  pending: 'pending',
-  cancelled: 'cancelled',
-} as const;
-
-export type GetScheduleBuilderData200AssignmentsItem = {
-  id: string;
-  churchId: string;
-  eventTimeBlockId: string;
-  participationId?: string;
-  shiftId?: string;
-  volunteerId: string;
-  roleId: string;
-  status: GetScheduleBuilderData200AssignmentsItemStatus;
-  reason?: string;
-  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
-  assignedAt: string;
-  assignedBy?: string;
-};
-
-export type GetScheduleBuilderData200UnavailableShiftsItemType = typeof GetScheduleBuilderData200UnavailableShiftsItemType[keyof typeof GetScheduleBuilderData200UnavailableShiftsItemType];
-
-
-export const GetScheduleBuilderData200UnavailableShiftsItemType = {
-  available: 'available',
-  unavailable: 'unavailable',
-} as const;
-
-export type GetScheduleBuilderData200UnavailableShiftsItem = {
-  id: string;
-  volunteerId: string;
-  type: GetScheduleBuilderData200UnavailableShiftsItemType;
-  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
-  startTime: string;
-  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
-  endTime: string;
-  isAllDay: boolean;
-};
-
-export type GetScheduleBuilderData200VolunteersItemMinistryAccessLevel = typeof GetScheduleBuilderData200VolunteersItemMinistryAccessLevel[keyof typeof GetScheduleBuilderData200VolunteersItemMinistryAccessLevel];
-
-
-export const GetScheduleBuilderData200VolunteersItemMinistryAccessLevel = {
-  leader: 'leader',
-  volunteer: 'volunteer',
-} as const;
-
-export type GetScheduleBuilderData200VolunteersItem = {
-  id: string;
-  name: string;
-  ministryAccessLevel: GetScheduleBuilderData200VolunteersItemMinistryAccessLevel;
-  qualifiedRoleIds: string[];
-};
-
-export type GetScheduleBuilderData200RolesItem = {
-  id: string;
-  name: string;
-};
-
-export type GetScheduleBuilderData200SectorsItem = {
-  id: string;
-  name: string;
-};
-
-export type GetScheduleBuilderData200 = {
-  events: GetScheduleBuilderData200EventsItem[];
-  assignments: GetScheduleBuilderData200AssignmentsItem[];
-  unavailableShifts: GetScheduleBuilderData200UnavailableShiftsItem[];
-  volunteers: GetScheduleBuilderData200VolunteersItem[];
-  roles: GetScheduleBuilderData200RolesItem[];
-  sectors: GetScheduleBuilderData200SectorsItem[];
-};
-
-export type GetScheduleBuilderData401 = {
-  error: string;
-  message: string;
-};
-
-export type GetScheduleBuilderData403 = {
-  error: string;
-  message: string;
-};
-
-export type GetScheduleBuilderData404 = {
-  error: string;
-  message: string;
-};
-
-export type GetScheduleBuilderData409 = {
-  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
-  message: string;
-} | {
-  error: string;
-  message: string;
-  [key: string]: unknown;
-};
-
-export type GetScheduleBuilderData422 = {
-  error: 'VALIDATION_ERROR';
-  message: string;
-  issues: unknown[];
-} | {
-  error: string;
-  message: string;
-  [key: string]: unknown;
-};
-
-export type GetScheduleBuilderData503Error = typeof GetScheduleBuilderData503Error[keyof typeof GetScheduleBuilderData503Error];
-
-
-export const GetScheduleBuilderData503Error = {
-  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
-} as const;
-
-export type GetScheduleBuilderData503 = {
-  error: GetScheduleBuilderData503Error;
-  message: string;
-};
-
-export type ListEventsParams = {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
-  ministryId: string;
-  status?: ListEventsStatus;
-};
-
-export type ListEventsStatus = typeof ListEventsStatus[keyof typeof ListEventsStatus];
-
-
-export const ListEventsStatus = {
-  draft: 'draft',
-  scheduled: 'scheduled',
-  cancelled: 'cancelled',
-  past: 'past',
-} as const;
-
-export type ListEvents200EventsItemStatus = typeof ListEvents200EventsItemStatus[keyof typeof ListEvents200EventsItemStatus];
-
-
-export const ListEvents200EventsItemStatus = {
-  draft: 'draft',
-  scheduled: 'scheduled',
-  cancelled: 'cancelled',
-  past: 'past',
-} as const;
-
-export type ListEvents200EventsItem = {
-  id: string;
-  churchId: string;
-  cycleId: string;
-  sourceTemplateId?: string;
-  title: string;
-  description?: string;
-  location?: string;
-  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
-  start: string;
-  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
-  end: string;
-  status: ListEvents200EventsItemStatus;
-  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
-  createdAt: string;
-  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
-  updatedAt: string;
-};
-
-export type ListEvents200 = {
-  events: ListEvents200EventsItem[];
-};
-
-export type ListEvents401 = {
-  error: string;
-  message: string;
-};
-
-export type ListEvents403 = {
-  error: string;
-  message: string;
-};
-
-export type ListEvents404 = {
-  error: string;
-  message: string;
-};
-
-export type ListEvents409 = {
-  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
-  message: string;
-} | {
-  error: string;
-  message: string;
-  [key: string]: unknown;
-};
-
-export type ListEvents422 = {
-  error: 'VALIDATION_ERROR';
-  message: string;
-  issues: unknown[];
-} | {
-  error: string;
-  message: string;
-  [key: string]: unknown;
-};
-
-export type ListEvents503Error = typeof ListEvents503Error[keyof typeof ListEvents503Error];
-
-
-export const ListEvents503Error = {
-  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
-} as const;
-
-export type ListEvents503 = {
-  error: ListEvents503Error;
   message: string;
 };
 

@@ -11,7 +11,6 @@ import {
   TEMPLATE_LIST_QUERY_KEY,
   templateDetailQueryKey,
   templateUsageQueryKey,
-  USUAL_SETUP_QUERY_KEY,
 } from './template-query-keys';
 import type {
   RemovedBlockUsage,
@@ -21,6 +20,7 @@ import type {
 import { useTemplateCollisions } from './use-template-collisions';
 import { toSaveRefusal, useTemplateForm } from './use-template-form';
 import { useTemplateLeaveGuard } from './use-template-leave-guard';
+import { useCalendarChangeReads } from '@/shared/components/calendar-change-reads';
 import { adminApi } from '@/utils/api-instances';
 
 export type {
@@ -41,6 +41,7 @@ export function useEditTemplate({
 }: UseEditTemplateInput): UseEditTemplateResult {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const { templateChanged } = useCalendarChangeReads();
   const templateId = template.id;
   const { form, dirty, setRefusal, fields } = useTemplateForm({
     initialForm: () => createTemplateFormFromTemplate({ template }),
@@ -63,13 +64,15 @@ export function useEditTemplate({
       ),
     onSuccess: async () => {
       setConfirmation(null);
+      const ownReads = [
+        TEMPLATE_LIST_QUERY_KEY,
+        templateDetailQueryKey({ templateId }),
+        templateUsageQueryKey({ templateId }),
+      ].map((queryKey) => ({ queryKey }));
       await Promise.all(
-        [
-          TEMPLATE_LIST_QUERY_KEY,
-          templateDetailQueryKey({ templateId }),
-          templateUsageQueryKey({ templateId }),
-          USUAL_SETUP_QUERY_KEY,
-        ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+        [...ownReads, ...templateChanged].map((filters) =>
+          queryClient.invalidateQueries(filters),
+        ),
       );
       toast.success(m.event_templates_updated_toast());
       leaveGuard.markSaved();

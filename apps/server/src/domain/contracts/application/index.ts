@@ -14,7 +14,6 @@ export * from './church-settings-manager';
 export * from './cycle-manager';
 export * from './elapsed-cycle-resolver';
 export * from './event-group-manager';
-export * from './event-manager';
 export * from './event-template-manager';
 export * from './invitation-list-manager';
 export * from './invitation-revocation';

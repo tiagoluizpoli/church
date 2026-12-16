@@ -2,6 +2,7 @@ import type {
   AvailabilityCheckId,
   ChurchId,
   EventId,
+  EventTimeBlockId,
   MinistryParticipationId,
   ShiftId,
   VolunteerId,
@@ -53,6 +54,13 @@ export interface ListUnavailableShiftsByVolunteersInput {
   tx?: TransactionContext;
 }
 
+export interface DeleteScopeUnavailableShiftsInput {
+  churchId: ChurchId;
+  /** The cancelled blocks: every mark on one of their Shifts goes. */
+  eventTimeBlockIds: EventTimeBlockId[];
+  tx: TransactionContext;
+}
+
 /** Unavailable shifts: existence of a row = volunteer unavailable for that shift. */
 export interface UnavailableShiftRepository {
   listByVolunteerForEvent(
@@ -86,4 +94,8 @@ export interface UnavailableShiftRepository {
   replaceUnavailableShiftsForCheck(
     input: ReplaceUnavailableShiftsForCheckInput,
   ): Promise<void>;
+  /** Deletes the UnavailableShifts on the blocks' Shifts; returns how many. */
+  deleteScopeUnavailableShifts(
+    input: DeleteScopeUnavailableShiftsInput,
+  ): Promise<number>;
 }

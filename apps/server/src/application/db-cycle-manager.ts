@@ -8,15 +8,17 @@ import {
   now,
   today,
 } from '@lunalabs/time';
-import type { MinistryId, UserId } from '../domain/branded-ids';
-import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
+import type { MinistryId } from '../domain/branded-ids';
+import type {
+  CycleSendInput,
+  ICalendarChange,
+} from '../domain/contracts/application/calendar-change';
 import type {
   CreateCycleManagerInput,
   CycleDetails,
   CycleSendSummary,
   DbCycleManagerDependencies,
   DeleteCycleManagerInput,
-  EnqueueCycleReadyInput,
   EnsureResolvedCycleInput,
   GetCycleAnchorsManagerInput,
   GetCycleManagerInput,
@@ -29,16 +31,11 @@ import type {
   SuggestNextCycleInput,
   UpdateCycleManagerInput,
 } from '../domain/contracts/application/cycle-manager';
-import type {
-  IUsualSetupStaffingSeeder,
-  StaffingSeedEventTimeBlock,
-} from '../domain/contracts/application/usual-setup-staffing-seeder';
+import type { ActuallyServesRepository } from '../domain/contracts/infrastructure/actually-serves.repository';
 import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
 import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.repository';
-import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
 import type { PlanningEventRepository } from '../domain/contracts/infrastructure/planning-event.repository';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
-import type { VolunteerRepository } from '../domain/contracts/infrastructure/volunteer.repository';
 import {
   Cycle,
   type CycleAnchors,
@@ -47,10 +44,8 @@ import {
   type CycleState,
   type NextCycleSuggestion,
 } from '../domain/entities/cycle';
-import type { EventWithEventTimeBlocks } from '../domain/entities/event';
 import {
   CycleAlreadyEndedError,
-  DraftStaffingReconciliationRequiredError,
   EmptyCycleError,
   EventOutsideCycleError,
   IllegalStateTransitionError,
@@ -91,49 +86,28 @@ const PERIOD_STATES: Record<CyclePeriod, CycleState[]> = {
   past: ['past'],
 };
 
-/** The pre-fill input for every block of the Events Send schedules. */
-function seedBlocksOf(
-  draftEvents: EventWithEventTimeBlocks[],
-): StaffingSeedEventTimeBlock[] {
-  return draftEvents.flatMap((eventGroup) =>
-    eventGroup.eventTimeBlocks.map((eventTimeBlock) => ({
-      eventId: eventGroup.event.id,
-      eventTimeBlockId: eventTimeBlock.id,
-      sourceTemplateTimeBlockId: eventTimeBlock.sourceTemplateTimeBlockId,
-      startTime: eventTimeBlock.startTime,
-      endTime: eventTimeBlock.endTime,
-    })),
-  );
-}
-
 export class DbCycleManager implements ICycleManager {
   private readonly cycleRepository: CycleRepository;
   private readonly eventRepository: PlanningEventRepository;
   private readonly churchRepository: ChurchRepository;
   private readonly unitOfWork: UnitOfWork;
-  private readonly participationRepository: MinistryParticipationRepository;
-  private readonly staffingSeeder: IUsualSetupStaffingSeeder;
-  private readonly volunteerRepository: VolunteerRepository;
-  private readonly notifications: IChurchNotifications;
+  private readonly actuallyServesRepository: ActuallyServesRepository;
+  private readonly calendarChanges: ICalendarChange[];
 
   constructor({
     cycleRepository,
     eventRepository,
     churchRepository,
     unitOfWork,
-    participationRepository,
-    staffingSeeder,
-    volunteerRepository,
-    notifications,
+    actuallyServesRepository,
+    calendarChanges,
   }: DbCycleManagerDependencies) {
     this.cycleRepository = cycleRepository;
     this.eventRepository = eventRepository;
     this.churchRepository = churchRepository;
     this.unitOfWork = unitOfWork;
-    this.participationRepository = participationRepository;
-    this.staffingSeeder = staffingSeeder;
-    this.volunteerRepository = volunteerRepository;
-    this.notifications = notifications;
+    this.actuallyServesRepository = actuallyServesRepository;
+    this.calendarChanges = calendarChanges;
   }
 
   async createCycle(input: CreateCycleManagerInput): Promise<Cycle> {
@@ -286,16 +260,17 @@ export class DbCycleManager implements ICycleManager {
         timeZone: church.timezone,
         tx,
       });
-      const prefilled = await this.staffingSeeder.plannedMinistryIds({
-        churchId: input.churchId,
-        eventTimeBlocks: seedBlocksOf(draftEvents),
-        setup: await this.staffingSeeder.loadSetup({
-          churchId: input.churchId,
+      const prefilled = new Set<MinistryId>();
+      // Sequential: concurrent queries on one transaction connection warn in pg.
+      for (const calendarChange of this.calendarChanges) {
+        const ministryIds = await calendarChange.previewSend({
+          ...input,
+          draftEvents,
           timeZone: church.timezone,
           tx,
-        }),
-        tx,
-      });
+        });
+        for (const ministryId of ministryIds) prefilled.add(ministryId);
+      }
       return {
         eventCount: draftEvents.length,
         prefilledMinistryCount: prefilled.size,
@@ -321,18 +296,15 @@ export class DbCycleManager implements ICycleManager {
         tx,
       });
 
-      // No staffing row records its origin, so none can be proven provisional:
-      // a Draft that already holds any is refused untouched, never replaced.
-      if (
-        await this.participationRepository.hasCycleStaffing({
-          churchId: input.churchId,
-          cycleId: input.cycleId,
-          tx,
-        })
-      ) {
-        throw new DraftStaffingReconciliationRequiredError({
-          cycleId: input.cycleId,
-        });
+      const send: CycleSendInput = {
+        ...input,
+        draftEvents,
+        timeZone: church.timezone,
+        tx,
+      };
+      for (const calendarChange of this.calendarChanges) {
+        const refusal = await calendarChange.guardSend(send);
+        if (refusal) throw refusal;
       }
 
       cycle.send();
@@ -353,18 +325,17 @@ export class DbCycleManager implements ICycleManager {
         });
       }
 
-      await this.staffingSeeder.seed({
+      await this.actuallyServesRepository.copyUsual({
         churchId: input.churchId,
-        eventTimeBlocks: seedBlocksOf(draftEvents),
-        setup: await this.staffingSeeder.loadSetup({
-          churchId: input.churchId,
-          timeZone: church.timezone,
-          tx,
-        }),
+        eventTimeBlockIds: draftEvents.flatMap(({ eventTimeBlocks }) =>
+          eventTimeBlocks.map(({ id }) => id),
+        ),
         tx,
       });
 
-      await this.enqueueCycleReady({ ...input, tx });
+      for (const calendarChange of this.calendarChanges) {
+        await calendarChange.applySend(send);
+      }
     });
   }
 
@@ -515,38 +486,6 @@ export class DbCycleManager implements ICycleManager {
     }
 
     return { cycle, draftEvents };
-  }
-
-  /**
-   * N2 for each User actively leading an active Ministry now, listing those
-   * Ministries; whether they were pre-filled does not matter. No admin
-   * fallback: a Church without leaders still sends.
-   */
-  private async enqueueCycleReady({
-    churchId,
-    cycleId,
-    tx,
-  }: EnqueueCycleReadyInput): Promise<void> {
-    const leaderships =
-      await this.volunteerRepository.listActiveMinistryLeaderships({
-        churchId,
-        tx,
-      });
-    const ministryIdsByUser = new Map<UserId, MinistryId[]>();
-    for (const { userId, ministryId } of leaderships) {
-      const ministryIds = ministryIdsByUser.get(userId) ?? [];
-      if (!ministryIds.includes(ministryId)) ministryIds.push(ministryId);
-      ministryIdsByUser.set(userId, ministryIds);
-    }
-
-    for (const [userId, ministryIds] of ministryIdsByUser) {
-      await this.notifications.enqueue({
-        tx,
-        kind: 'cycle_ready_to_prepare',
-        to: [{ userId, churchId }],
-        data: { cycleId, ministryIds },
-      });
-    }
   }
 
   private async ensureResolvedCycle({

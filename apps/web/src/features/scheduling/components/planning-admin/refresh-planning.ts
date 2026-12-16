@@ -1,27 +1,24 @@
-import type { QueryClient, QueryKey } from '@tanstack/react-query';
-import { CYCLE_BUILDER_QUERY_KEY } from '@/features/scheduling/hooks/use-cycle-builder';
+import type {
+  InvalidateQueryFilters,
+  QueryClient,
+} from '@tanstack/react-query';
 
 interface RefreshPlanningInput {
   queryClient: QueryClient;
   cycleId: string;
-  /** Further reads the change reaches beyond planning and Schedules. */
-  readers?: readonly QueryKey[];
+  /** Further reads the change reaches beyond the calendar's own. */
+  reads: readonly InvalidateQueryFilters[];
 }
 
-/** After a sent Event or block changes: its Cycle, the builder and every Ministry's Schedule reread it. */
+/** After a sent Event or block changes: its Cycle and every read that follows the change. */
 export function refreshPlanning({
   queryClient,
   cycleId,
-  readers = [],
+  reads,
 }: RefreshPlanningInput) {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: ['cycle-details', cycleId] }),
-    ...[['cycles'], CYCLE_BUILDER_QUERY_KEY, ...readers].map((queryKey) =>
-      queryClient.invalidateQueries({ queryKey }),
-    ),
-    queryClient.invalidateQueries({
-      predicate: ({ queryKey: [key] }) =>
-        typeof key === 'string' && key.startsWith('prepare-'),
-    }),
+    queryClient.invalidateQueries({ queryKey: ['cycles'] }),
+    ...reads.map((filters) => queryClient.invalidateQueries(filters)),
   ]);
 }

@@ -1,3 +1,4 @@
+export * from './actually-serves.repository';
 export * from './assignment.repository';
 export * from './assignment-audit.repository';
 export * from './assignment-proposal-application.repository';
@@ -49,6 +50,7 @@ export * from './transaction-context';
 export * from './unavailable-shift.repository';
 export * from './unit-of-work';
 export * from './usual-setup.repository';
+export * from './usually-serves.repository';
 export * from './verification-code-inspector';
 export * from './volunteer.repository';
 export * from './volunteer-transfer.repository';

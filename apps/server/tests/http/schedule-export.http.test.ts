@@ -38,7 +38,6 @@ import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-aut
 import {
   DrizzleAssignmentRepository,
   DrizzleMinistryParticipationRepository,
-  DrizzlePlanningEventRepository,
   DrizzleRoleRepository,
   DrizzleShiftRepository,
 } from '@/infrastructure/repositories';
@@ -124,7 +123,6 @@ beforeAll(async () => {
       }),
       scheduleChangeReader: new DbScheduleChangeReader({
         assignmentRepository: new DrizzleAssignmentRepository({ db }),
-        eventRepository: new DrizzlePlanningEventRepository({ db }),
         participationRepository,
         roleRepository: new DrizzleRoleRepository({ db }),
         shiftRepository: new DrizzleShiftRepository({ db }),

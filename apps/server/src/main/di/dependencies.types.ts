@@ -15,7 +15,6 @@ import type {
   ICycleManager,
   IElapsedCycleResolver,
   IEventGroupManager,
-  IEventManager,
   IEventTemplateManager,
   IInvitationListManager,
   IInvitationVerificationCodeManager,
@@ -48,6 +47,7 @@ import type {
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { ISchedulingAuthority } from '../../domain/contracts/application/scheduling-authority';
 import type {
+  ActuallyServesRepository,
   AssignmentAuditRepository,
   AssignmentProposalApplicationRepository,
   AssignmentRepository,
@@ -92,6 +92,7 @@ import type {
   Tracing,
   UnavailableShiftRepository,
   UnitOfWork,
+  UsuallyServesRepository,
   UsualSetupRepository,
   VerificationCodeInspector,
   VolunteerRepository,
@@ -130,6 +131,8 @@ export interface CompositionRootDependencies {
   outboxRepository: OutboxRepository;
   ministryParticipationRepository: MinistryParticipationRepository;
   usualSetupRepository: UsualSetupRepository;
+  usuallyServesRepository: UsuallyServesRepository;
+  actuallyServesRepository: ActuallyServesRepository;
   shiftRepository: ShiftRepository;
   roleRepository: RoleRepository;
   sectorRepository: SectorRepository;
@@ -172,7 +175,6 @@ export interface CompositionRootDependencies {
   churchMembershipRepository: ChurchMembershipRepository;
   activeChurchResolver: IActiveChurchResolver;
   // Managers
-  eventManager: IEventManager;
   eventTemplateManager: IEventTemplateManager;
   cycleManager: ICycleManager;
   planningEventManager: IPlanningEventManager;

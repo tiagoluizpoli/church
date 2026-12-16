@@ -1,18 +1,13 @@
 import { m } from '@church/i18n/messages';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation, useParams } from '@tanstack/react-router';
+import type { BreadcrumbSegmentOverride } from '@/shared/components/breadcrumb-segment-override.types';
 import { adminApi } from '@/utils/api-instances';
 
 const NEW_EVENT_PATH = /^\/app\/cycles\/[^/]+\/events\/new\/?$/;
 
-interface CycleEventBreadcrumbOverride {
-  segment: string;
-  /** Null hides the segment's crumb. */
-  label: string | null;
-}
-
 /** The `events` URL level has no page of its own, so its crumb is hidden. */
-const HIDDEN_EVENTS_CRUMB: CycleEventBreadcrumbOverride = {
+const HIDDEN_EVENTS_CRUMB: BreadcrumbSegmentOverride = {
   segment: 'events',
   label: null,
 };
@@ -21,7 +16,7 @@ const HIDDEN_EVENTS_CRUMB: CycleEventBreadcrumbOverride = {
  * Home › Cycles › {Cycle} › New Event, or › {Event} on an Event's page, named
  * from the same scoped Cycle detail read the page uses.
  */
-export function useCycleEventBreadcrumbs(): CycleEventBreadcrumbOverride[] {
+export function useCycleEventBreadcrumbs(): BreadcrumbSegmentOverride[] {
   const { pathname } = useLocation();
   const { cycleId, eventId } = useParams({ strict: false });
   const cycleDetailsQuery = useQuery({

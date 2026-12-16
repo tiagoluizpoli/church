@@ -494,14 +494,14 @@ describe('Schedules list: stages, counts, gaps and needs attention', () => {
     });
     const eventId = EventId.from(added.id);
 
-    await planningEventRepo.seedParticipations({ churchId, cycleId, eventId });
+    await participationRepo.seedParticipations({ churchId, cycleId, eventId });
 
     const states = await Promise.all(
       [ministryId, kidsId].map(async (id) => {
-        const row = await participationRepo.findByMinistryEvent({
+        const [row] = await participationRepo.listByMinistryEvents({
           churchId,
           ministryId: id,
-          eventId,
+          eventIds: [eventId],
         });
         return row?.state;
       }),

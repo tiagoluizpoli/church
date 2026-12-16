@@ -17,6 +17,7 @@ import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.r
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
 import type { PlanningEventRepository } from '../domain/contracts/infrastructure/planning-event.repository';
+import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.repository';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import type { VolunteerRepository } from '../domain/contracts/infrastructure/volunteer.repository';
 import { IllegalStateTransitionError } from '../domain/errors';
@@ -44,6 +45,7 @@ export class DbSchedulePublisher implements ISchedulePublisher {
   private readonly ministryRepository: MinistryRepository;
   private readonly notifications: IChurchNotifications;
   private readonly participationRepository: MinistryParticipationRepository;
+  private readonly shiftRepository: ShiftRepository;
   private readonly unitOfWork: UnitOfWork;
   private readonly volunteerRepository: VolunteerRepository;
   private readonly scheduleChangeReader: IScheduleChangeReader;
@@ -56,6 +58,7 @@ export class DbSchedulePublisher implements ISchedulePublisher {
     ministryRepository,
     notifications,
     participationRepository,
+    shiftRepository,
     unitOfWork,
     volunteerRepository,
     scheduleChangeReader,
@@ -67,6 +70,7 @@ export class DbSchedulePublisher implements ISchedulePublisher {
     this.ministryRepository = ministryRepository;
     this.notifications = notifications;
     this.participationRepository = participationRepository;
+    this.shiftRepository = shiftRepository;
     this.unitOfWork = unitOfWork;
     this.volunteerRepository = volunteerRepository;
     this.scheduleChangeReader = scheduleChangeReader;
@@ -236,6 +240,14 @@ export class DbSchedulePublisher implements ISchedulePublisher {
         cycleId: input.cycleId,
         tx,
       });
+      const blockRequirements =
+        await this.shiftRepository.listRequirementsByEventTimeBlocks({
+          churchId: input.churchId,
+          eventTimeBlockIds: events.flatMap(({ eventTimeBlocks }) =>
+            eventTimeBlocks.map(({ id }) => id),
+          ),
+          tx,
+        });
       const published = participations.filter(
         (item) =>
           item.state === 'published' &&
@@ -257,6 +269,7 @@ export class DbSchedulePublisher implements ISchedulePublisher {
       });
       const changed = this.scheduleChangeReader.compareScheduleAssignments({
         events,
+        blockRequirements,
         baseline,
         current,
         at: now(),

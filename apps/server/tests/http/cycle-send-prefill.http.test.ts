@@ -1,21 +1,23 @@
 import { appConfig } from '@church/app-config';
 import {
+  actuallyServes,
   cycle,
   event,
   eventTimeBlock,
   ministry,
   ministryParticipation,
   outboxMessage,
-  participationEventTimeBlockInclusion,
   sector,
   shift,
   shiftRequirement,
   templateTimeBlock,
   unavailableShift,
 } from '@church/db';
+import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { m } from '@church/i18n/messages';
 import { parseCalendarDay, parseInstant, parseTimeOfDay } from '@lunalabs/time';
 import { and, asc, eq } from 'drizzle-orm';
+import pg from 'pg';
 import {
   afterAll,
   beforeAll,
@@ -27,30 +29,22 @@ import {
 } from 'vitest';
 import { AuthorityGuard } from '@/api/auth/authority-guard';
 import { UsualSetupController } from '@/api/controllers/usual-setup-controller';
-import { ChurchNotifications } from '@/application/church-notifications';
-import { ChurchRecipients } from '@/application/church-recipients';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbCycleManager } from '@/application/db-cycle-manager';
 import { DbEventTemplateManager } from '@/application/db-event-template-manager';
 import { DbMinistryManager } from '@/application/db-ministry-manager';
 import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
-import { UsualSetupStaffingSeeder } from '@/application/usual-setup-staffing-seeder';
-import { ProfileSeeder } from '@/domain/services/church-identity/profile-seeder';
 import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleActuallyServesRepository } from '@/infrastructure/repositories/drizzle-actually-serves.repository';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
 import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';
 import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
-import { DrizzleMinistrySchedulingSettingsRepository } from '@/infrastructure/repositories/drizzle-ministry-scheduling-settings.repository';
-import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
-import { DrizzleShiftRepository } from '@/infrastructure/repositories/drizzle-shift.repository';
 import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositories/drizzle-template-precedence.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
-import { DrizzleUsualSetupRepository } from '@/infrastructure/repositories/drizzle-usual-setup.repository';
 import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
@@ -76,9 +70,8 @@ import {
   schedulingTestDb,
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
-import { buildDrizzleAssignmentLifecycle } from '@/tests/test-support/assignment-lifecycle';
+import { buildDrizzleCalendarChanges } from '@/tests/test-support/calendar-changes';
 import { ChurchAdminControllers } from '@/tests/test-support/church-admin-controllers';
-import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
@@ -101,27 +94,11 @@ function createManagers() {
   const eventRepository = new DrizzlePlanningEventRepository({ db });
   const churchRepository = new DrizzleChurchRepository({ db });
   const unitOfWork = new DrizzleUnitOfWork({ db });
-  const participationRepository = new DrizzleMinistryParticipationRepository({
-    db,
-  });
-  const shiftRepository = new DrizzleShiftRepository({ db });
-  const usualSetupRepository = new DrizzleUsualSetupRepository({ db });
   const ministryRepository = new DrizzleMinistryRepository({
     db,
     reviewAnswers: [],
   });
   const templateRepository = new DrizzleEventTemplateRepository({ db });
-  const staffingSeeder = new UsualSetupStaffingSeeder({
-    profileSeeder: new ProfileSeeder(),
-    participationRepository,
-    shiftRepository,
-    usualSetupRepository,
-    ministryRepository,
-    ministrySchedulingSettingsRepository:
-      new DrizzleMinistrySchedulingSettingsRepository({
-        db: db,
-      }),
-  });
   return {
     ministryRepository,
     cycleManager: new DbCycleManager({
@@ -129,16 +106,12 @@ function createManagers() {
       eventRepository,
       churchRepository,
       unitOfWork,
-      participationRepository,
-      staffingSeeder,
-      volunteerRepository: new DrizzleVolunteerRepository({ db }),
-      notifications: new ChurchNotifications({
-        churchIdentity: nullChurchIdentity,
-        outboxRepository: new DrizzleOutboxRepository({ db }),
-      }),
+      actuallyServesRepository: new DrizzleActuallyServesRepository({ db }),
+      calendarChanges: buildDrizzleCalendarChanges({ db }),
     }),
     planningEventManager: new DbPlanningEventManager({
       cycleEventGenerator: new CycleEventGenerator(),
+      calendarChanges: buildDrizzleCalendarChanges({ db }),
       cycleRepository,
       eventRepository,
       precedenceRepository: new DrizzleTemplatePrecedenceRepository({ db }),
@@ -146,16 +119,6 @@ function createManagers() {
       churchRepository,
       unitOfWork,
       eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({ db }),
-      assignmentLifecycle: buildDrizzleAssignmentLifecycle({ db })
-        .assignmentLifecycle,
-      recipients: new ChurchRecipients({
-        churchRepository,
-        volunteerRepository: new DrizzleVolunteerRepository({ db }),
-      }),
-      notifications: new ChurchNotifications({
-        churchIdentity: nullChurchIdentity,
-        outboxRepository: new DrizzleOutboxRepository({ db }),
-      }),
     }),
     eventTemplateManager: new DbEventTemplateManager({
       templateRepository,
@@ -410,21 +373,11 @@ async function staffing(cycleId: string) {
       ministry: ministry.name,
       block: eventTimeBlock.label,
     })
-    .from(participationEventTimeBlockInclusion)
-    .innerJoin(
-      ministryParticipation,
-      eq(
-        ministryParticipation.id,
-        participationEventTimeBlockInclusion.participationId,
-      ),
-    )
-    .innerJoin(ministry, eq(ministry.id, ministryParticipation.ministryId))
+    .from(actuallyServes)
+    .innerJoin(ministry, eq(ministry.id, actuallyServes.ministryId))
     .innerJoin(
       eventTimeBlock,
-      eq(
-        eventTimeBlock.id,
-        participationEventTimeBlockInclusion.eventTimeBlockId,
-      ),
+      eq(eventTimeBlock.id, actuallyServes.eventTimeBlockId),
     )
     .innerJoin(event, eq(event.id, eventTimeBlock.eventId))
     .where(eq(event.cycleId, cycleId))
@@ -575,6 +528,36 @@ const SERVING_WELCOME = (fixture: Seed) => ({
   ],
 });
 
+async function readBackendPid(client: pg.Client): Promise<number> {
+  const { rows } = await client.query<{ pid: number }>(
+    'SELECT pg_backend_pid() AS pid',
+  );
+  const pid = rows[0]?.pid;
+  if (pid === undefined) throw new Error('Missing PostgreSQL backend id');
+  return pid;
+}
+
+// Real PostgreSQL locks establish the interleaving; no timed delays.
+async function waitForBlockedPid(
+  client: pg.Client,
+  blockerPid: number,
+  /** Stops waiting, answering undefined, once the request settled unblocked. */
+  settled: () => boolean = () => false,
+): Promise<number | undefined> {
+  const deadline = performance.now() + 10_000;
+  while (performance.now() < deadline) {
+    if (settled()) return undefined;
+    await client.query('SELECT pg_stat_clear_snapshot()');
+    const result = await client.query<{ pid: number }>(
+      `SELECT pid FROM pg_stat_activity WHERE wait_event_type = 'Lock'
+       AND $1 = ANY(pg_blocking_pids(pid))`,
+      [blockerPid],
+    );
+    if (result.rows[0]) return result.rows[0].pid;
+  }
+  throw new Error('Request did not reach the expected PostgreSQL lock');
+}
+
 describe('POST /admin/cycles/:cycleId/send pre-fills staffing from the latest Usual setup', () => {
   it('applies calendar copies only, then seeds setup saved after Apply with exact indexed counts and precedence', async () => {
     const fixture = await seed();
@@ -686,6 +669,81 @@ describe('POST /admin/cycles/:cycleId/send pre-fills staffing from the latest Us
       state: 'sent',
       events: ['scheduled'],
     });
+  });
+
+  it('pre-fills a Ministry created after the Draft Events from its Usual setup and counts it in the summary', async () => {
+    const fixture = await seed();
+    const db = schedulingTestDb;
+    const churchId = fixture.churchId;
+    expect((await applyTemplates(fixture)).statusCode).toBe(201);
+    // Created after the Events, so nothing of it exists on them yet.
+    const late = await buildMinistry({ db, churchId, name: 'Late' });
+    // Also late, but never set up: Send pre-fills nothing of it.
+    const unset = await buildMinistry({ db, churchId, name: 'Unset' });
+    const usher = await buildSector({
+      db,
+      churchId,
+      ministryId: late.id,
+      name: 'Usher',
+    });
+    const greeter = await buildRole({
+      db,
+      churchId,
+      ministryId: late.id,
+      name: 'Greeter',
+    });
+    expect(
+      (
+        await saveSetup(late.id, fixture.service.id, {
+          serves: true,
+          shiftSplit: { kind: 'equal', count: 1 },
+          headcounts: [
+            {
+              shiftIndex: 0,
+              sectorId: usher.id,
+              roleId: greeter.id,
+              peopleNeeded: 2,
+            },
+          ],
+        })
+      ).statusCode,
+    ).toBe(200);
+    // All in and Late.
+    expect(await summary(fixture)).toEqual({
+      eventCount: 2,
+      prefilledMinistryCount: 2,
+    });
+
+    expect((await send(fixture)).statusCode).toBe(204);
+
+    const { inclusions, shifts } = await staffing(fixture.cycleId);
+    expect(inclusions.filter(({ ministry }) => ministry === 'Late')).toEqual([
+      { ministry: 'Late', block: 'Service' },
+    ]);
+    expect(shifts.filter(({ ministry }) => ministry === 'Late')).toEqual([
+      {
+        ministry: 'Late',
+        block: 'Service',
+        start: '2027-01-03T13:00:00.000Z',
+        end: '2027-01-03T15:00:00.000Z',
+        requirements: ['Usher:2'],
+      },
+    ]);
+    const participationCount = async (ministryId: string) =>
+      (
+        await db
+          .select({ id: ministryParticipation.id })
+          .from(ministryParticipation)
+          .innerJoin(event, eq(event.id, ministryParticipation.eventId))
+          .where(
+            and(
+              eq(event.cycleId, fixture.cycleId),
+              eq(ministryParticipation.ministryId, ministryId),
+            ),
+          )
+      ).length;
+    expect(await participationCount(late.id)).toBe(2);
+    expect(await participationCount(unset.id)).toBe(0);
   });
 
   it('leaves one-off and deleted-source blocks unseeded and falls back to one whole-block Shift on template drift without retiming the copy', async () => {
@@ -866,6 +924,81 @@ describe('POST /admin/cycles/:cycleId/send pre-fills staffing from the latest Us
     expect(await queuedCount()).toBe(1);
   });
 
+  it('makes a usual-answer save wait for a Send that copied it, so the served block keeps its Shifts', async () => {
+    const fixture = await seed();
+    const db = schedulingTestDb;
+    await saveSetup(
+      fixture.worship.id,
+      fixture.welcome.id,
+      SERVING_WELCOME(fixture),
+    );
+    await applyTemplates(fixture);
+    const [welcomeCopy] = await db
+      .select({ eventId: eventTimeBlock.eventId })
+      .from(eventTimeBlock)
+      .where(eq(eventTimeBlock.label, 'Welcome'));
+    if (!welcomeCopy) throw new Error('Welcome copy');
+    const [participation] = await db
+      .select({ id: ministryParticipation.id })
+      .from(ministryParticipation)
+      .where(
+        and(
+          eq(ministryParticipation.eventId, welcomeCopy.eventId),
+          eq(ministryParticipation.ministryId, fixture.worship.id),
+        ),
+      );
+    if (!participation) throw new Error('Worship participation');
+    const blocker = new pg.Client({
+      connectionString: getIntegrationDatabaseUrl(),
+    });
+    await blocker.connect();
+    const pending: Promise<unknown>[] = [];
+    try {
+      await blocker.query('BEGIN');
+      const blockerPid = await readBackendPid(blocker);
+      // Send pauses at its first Worship Shift (the foreign key check), after
+      // it copied the usual answers.
+      await blocker.query(
+        'SELECT id FROM ministry_participation WHERE id = $1 FOR UPDATE',
+        [participation.id],
+      );
+      const sent = send(fixture).then((result) => result);
+      pending.push(sent);
+      const sendPid = await waitForBlockedPid(blocker, blockerPid);
+      if (sendPid === undefined) throw new Error('Send never paused');
+      let saveSettled = false;
+      const saved = saveSetup(fixture.worship.id, fixture.welcome.id, {
+        serves: false,
+        shiftSplit: { kind: 'equal', count: 1 },
+        headcounts: [],
+      }).then((result) => {
+        saveSettled = true;
+        return result;
+      });
+      pending.push(saved);
+      expect(
+        await waitForBlockedPid(blocker, sendPid, () => saveSettled),
+      ).toBeDefined();
+      await blocker.query('COMMIT');
+      expect((await sent).statusCode).toBe(204);
+      expect((await saved).statusCode).toBe(200);
+    } finally {
+      await blocker.query('ROLLBACK');
+      await Promise.allSettled(pending);
+      await blocker.end();
+    }
+
+    const { inclusions, shifts } = await staffing(fixture.cycleId);
+    expect(inclusions.filter(({ ministry }) => ministry === 'Worship')).toEqual(
+      [{ ministry: 'Worship', block: 'Welcome' }],
+    );
+    expect(
+      shifts
+        .filter(({ ministry }) => ministry === 'Worship')
+        .map(({ block }) => block),
+    ).toEqual(['Welcome', 'Welcome']);
+  });
+
   it('seeds a generated block retimed and relabelled through the Event edit from its source, and leaves a manual row unseeded', async () => {
     const fixture = await seed();
     expect((await applyTemplates(fixture)).statusCode).toBe(201);
@@ -990,9 +1123,9 @@ describe('POST /admin/cycles/:cycleId/send pre-fills staffing from the latest Us
         ),
       );
     if (!participation) throw new Error('Worship participation');
-    await db.insert(participationEventTimeBlockInclusion).values({
+    await db.insert(actuallyServes).values({
       churchId: fixture.churchId,
-      participationId: participation.id,
+      ministryId: fixture.worship.id,
       eventTimeBlockId: welcomeCopy.id,
     });
     const preparedShift = await buildShift({

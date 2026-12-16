@@ -1,20 +1,13 @@
-import { sql } from 'drizzle-orm';
 import {
-  boolean,
-  check,
-  date,
-  index,
   jsonb,
   pgTable,
   timestamp,
   uniqueIndex,
   uuid,
-  varchar,
 } from 'drizzle-orm/pg-core';
 import { church } from '../core/church';
 import { ministry } from '../core/core';
 import { templateTimeBlock } from '../core/event-templates';
-import { cycleStateEnum } from './enums';
 
 export interface EqualShiftSplitSpec {
   kind: 'equal';
@@ -43,33 +36,6 @@ export interface UsualSetupHeadcount {
   peopleNeeded: number;
 }
 
-export const cycle = pgTable(
-  'cycle',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    churchId: uuid('church_id')
-      .notNull()
-      .references(() => church.id, { onDelete: 'cascade' }),
-    name: varchar('name', { length: 255 }).notNull(),
-    startDate: date('start_date', { mode: 'date' }).notNull(),
-    endDate: date('end_date', { mode: 'date' }).notNull(),
-    state: cycleStateEnum('state').default('draft').notNull(),
-    /** Durable Send history: set by Send and kept through Past, unlike `state`. */
-    hasBeenSent: boolean('has_been_sent').default(false).notNull(),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' })
-      .defaultNow()
-      .notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' })
-      .defaultNow()
-      .$onUpdate(() => new Date())
-      .notNull(),
-  },
-  (table) => [
-    check('cycle_date_check', sql`${table.startDate} <= ${table.endDate}`),
-    index('cycle_church_state_idx').on(table.churchId, table.state),
-  ],
-);
-
 export const usualSetup = pgTable(
   'usual_setup',
   {
@@ -83,7 +49,6 @@ export const usualSetup = pgTable(
     sourceTemplateTimeBlockId: uuid('source_template_time_block_id')
       .notNull()
       .references(() => templateTimeBlock.id, { onDelete: 'cascade' }),
-    serves: boolean('serves').default(true).notNull(),
     shiftSplit: jsonb('shift_split').$type<ShiftSplitSpec>().notNull(),
     headcounts: jsonb('headcounts')
       .$type<UsualSetupHeadcount[]>()

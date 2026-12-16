@@ -1,5 +1,6 @@
 import type { Instant } from '@lunalabs/time';
 import type {
+  AssignmentId,
   ChurchId,
   CycleId,
   EventId,
@@ -21,6 +22,19 @@ import type { ParticipationEventTimeBlockInclusion } from '../../entities/partic
 import type { ScheduleAssignmentSnapshot } from '../../schedule-last-told';
 import type { ScheduleListPosition } from '../../schedule-list-cursor';
 import type { TransactionContext } from './transaction-context';
+
+/** A Ministry that received a participation scaffold. */
+export interface SeededMinistry {
+  id: MinistryId;
+  name: string;
+}
+
+export interface SeedPlanningParticipationsInput {
+  churchId: ChurchId;
+  cycleId: CycleId;
+  eventId: EventId;
+  tx?: TransactionContext;
+}
 
 export interface GetParticipationInput {
   churchId: ChurchId;
@@ -45,13 +59,6 @@ export interface LockMinistrySchedulesInput {
   churchId: ChurchId;
   ministryId: MinistryId;
   tx: TransactionContext;
-}
-
-export interface FindParticipationByMinistryEventInput {
-  churchId: ChurchId;
-  ministryId: MinistryId;
-  eventId: EventId;
-  tx?: TransactionContext;
 }
 
 export interface ListParticipationsByMinistryEventsInput {
@@ -125,20 +132,6 @@ export interface ListInclusionsInput {
 export interface ListInclusionsByParticipationsInput {
   churchId: ChurchId;
   participationIds: MinistryParticipationId[];
-  tx?: TransactionContext;
-}
-
-export interface AddInclusionInput {
-  churchId: ChurchId;
-  participationId: MinistryParticipationId;
-  eventTimeBlockId: EventTimeBlockId;
-  tx?: TransactionContext;
-}
-
-export interface RemoveInclusionInput {
-  churchId: ChurchId;
-  participationId: MinistryParticipationId;
-  eventTimeBlockId: EventTimeBlockId;
   tx?: TransactionContext;
 }
 
@@ -353,6 +346,36 @@ export interface PublishedScheduleParticipation {
   event: Event;
 }
 
+export interface LockEventParticipationsInput {
+  churchId: ChurchId;
+  eventId: EventId;
+  tx: TransactionContext;
+}
+
+export interface ListScopeParticipatingMinistriesInput {
+  churchId: ChurchId;
+  cycleId: CycleId;
+  eventId: EventId;
+  /** The scope's blocks; a Ministry participates when it opted into or staffs one. */
+  eventTimeBlockIds: EventTimeBlockId[];
+  tx: TransactionContext;
+}
+
+export interface ScopeParticipatingMinistry {
+  id: MinistryId;
+  name: string;
+  /** A confirmed availability answer of the Ministry exists in the Cycle. */
+  answersGiven: boolean;
+}
+
+export interface RemoveLastToldAssignmentsInput {
+  churchId: ChurchId;
+  cycleId: CycleId;
+  /** The cancelled Assignments; every other last-told entry stays. */
+  assignmentIds: AssignmentId[];
+  tx: TransactionContext;
+}
+
 export interface MinistryParticipationRepository {
   listScheduleLastTold(
     input: ListScheduleLastToldInput,
@@ -382,9 +405,6 @@ export interface MinistryParticipationRepository {
   lockSchedule(
     input: LockScheduleParticipationsInput,
   ): Promise<MinistryParticipation[]>;
-  findByMinistryEvent(
-    input: FindParticipationByMinistryEventInput,
-  ): Promise<MinistryParticipation | null>;
   /** The Ministry's participations in these Events, in one read. */
   listByMinistryEvents(
     input: ListParticipationsByMinistryEventsInput,
@@ -398,6 +418,13 @@ export interface MinistryParticipationRepository {
   listByEvent(
     input: ListParticipationsByEventInput,
   ): Promise<MinistryParticipation[]>;
+  /**
+   * One participation per active Ministry, at its Schedule's stage in the Cycle
+   * (`deriveScheduleParticipationState`). Returns those Ministries.
+   */
+  seedParticipations(
+    input: SeedPlanningParticipationsInput,
+  ): Promise<SeededMinistry[]>;
   /**
    * Whether any Event of the Cycle has inclusions, Shifts, a Participation
    * past preparing, or the Cycle has an availability check.
@@ -423,8 +450,6 @@ export interface MinistryParticipationRepository {
   listInclusionsByParticipations(
     input: ListInclusionsByParticipationsInput,
   ): Promise<ParticipationEventTimeBlockInclusion[]>;
-  addInclusion(input: AddInclusionInput): Promise<void>;
-  removeInclusion(input: RemoveInclusionInput): Promise<void>;
   touch(input: TouchParticipationInput): Promise<void>;
   /** When the Ministry first asked for availability in the Cycle: its earliest Availability Check. Null before any ask. */
   findAvailabilityRequestedAt(
@@ -470,6 +495,24 @@ export interface MinistryParticipationRepository {
   listMinistryStaffing(
     input: ListMinistryStaffingInput,
   ): Promise<MinistryStaffingRow[]>;
+  /**
+   * Row-locks (`FOR NO KEY UPDATE`, ascending id) the Event's
+   * MinistryParticipations, the lock Assignment removal and preparation
+   * saves take; needs `tx`.
+   */
+  lockByEvent(input: LockEventParticipationsInput): Promise<void>;
+  /** Active Ministries opted into (or staffing) the scope's blocks, by name: move and cancellation impact. */
+  listScopeParticipatingMinistries(
+    input: ListScopeParticipatingMinistriesInput,
+  ): Promise<ScopeParticipatingMinistry[]>;
+  /**
+   * Drops only these Assignments' entries from every last-told snapshot of
+   * the Cycle, keeping each row (even emptied) and its `toldAt`, so Send
+   * updates neither reports them as removals nor loses a genuine change.
+   */
+  removeLastToldAssignments(
+    input: RemoveLastToldAssignmentsInput,
+  ): Promise<void>;
 }
 
 export interface ScheduleStagesInput {

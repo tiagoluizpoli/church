@@ -11,6 +11,11 @@ import type {
   VolunteerId,
 } from '../../branded-ids';
 import type { Assignment, AssignmentStatus } from '../../entities/assignment';
+import type { CancellationScopeAssignment } from '../../services/scheduling/event-cancellation-staffing.types';
+import type {
+  MoveClashCandidate,
+  MoveScopeAssignment,
+} from '../../services/scheduling/event-move-staffing.types';
 import type { TransactionContext } from './transaction-context';
 
 export interface CreateAssignmentInput {
@@ -152,6 +157,33 @@ export interface CountAssignmentsByVolunteerInRangeInput {
   tx?: TransactionContext;
 }
 
+export interface ListMoveScopeAssignmentsInput {
+  churchId: ChurchId;
+  eventId: EventId;
+  /** Only this EventTimeBlock's Assignments; absent for the whole Event. */
+  eventTimeBlockId?: EventTimeBlockId;
+  tx?: TransactionContext;
+}
+
+export interface ListMoveClashCandidatesInput {
+  churchId: ChurchId;
+  volunteerIds: VolunteerId[];
+  /** The whole moved scope: its Assignments are never their own candidates. */
+  excludedEventTimeBlockIds: EventTimeBlockId[];
+  /** Only Shifts strictly overlapping `[startTime, endTime)` are returned. */
+  startTime: Date;
+  endTime: Date;
+  tx?: TransactionContext;
+}
+
+export interface ListCancellationScopeAssignmentsInput {
+  churchId: ChurchId;
+  eventId: EventId;
+  /** Only this EventTimeBlock's Assignments; absent for the whole Event. */
+  eventTimeBlockId?: EventTimeBlockId;
+  tx?: TransactionContext;
+}
+
 export interface AssignmentRepository {
   create(input: CreateAssignmentRepositoryInput): Promise<Assignment>;
   getById(input: GetAssignmentInput): Promise<Assignment>;
@@ -197,4 +229,20 @@ export interface AssignmentRepository {
   ): Promise<number>;
   deleteByEvent(input: AssignmentsByEventInput): Promise<void>;
   deleteById(input: GetAssignmentInput): Promise<void>;
+  /** The active Assignments (draft, pending) on the move scope. */
+  listMoveScopeAssignments(
+    input: ListMoveScopeAssignmentsInput,
+  ): Promise<MoveScopeAssignment[]>;
+  /** Active Church Assignments of `volunteerIds` outside the scope, overlapping the window. */
+  listMoveClashCandidates(
+    input: ListMoveClashCandidatesInput,
+  ): Promise<MoveClashCandidate[]>;
+  /**
+   * The active Assignments (draft, pending) on the cancellation
+   * scope, flagged published (pending in a published Schedule) and
+   * with an open SwapRequest, with the Shift-line facts N9 freezes.
+   */
+  listCancellationScopeAssignments(
+    input: ListCancellationScopeAssignmentsInput,
+  ): Promise<CancellationScopeAssignment[]>;
 }

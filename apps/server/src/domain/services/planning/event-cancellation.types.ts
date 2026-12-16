@@ -1,13 +1,5 @@
 import type { Instant } from '@lunalabs/time';
-import type {
-  AssignmentId,
-  EventId,
-  EventTimeBlockId,
-  MinistryId,
-  ShiftId,
-  UserId,
-  VolunteerId,
-} from '../../branded-ids';
+import type { EventId, EventTimeBlockId, MinistryId } from '../../branded-ids';
 import type { Event } from '../../entities/event';
 import type { EventTimeBlock } from '../../entities/event-time-block';
 import type { MoveScope } from './event-move.types';
@@ -35,35 +27,6 @@ export interface ResolveCancellationScopeInput {
   now: Instant;
 }
 
-/** One active Assignment on the cancelled scope, with the facts N9 freezes. */
-export interface CancellationScopeAssignment {
-  assignmentId: AssignmentId;
-  eventTimeBlockId: EventTimeBlockId;
-  shiftId: ShiftId;
-  volunteerId: VolunteerId;
-  /** The Volunteer's User: the N9 recipient. */
-  userId: UserId;
-  ministryId: MinistryId;
-  ministryName: string;
-  roleName: string;
-  sectorName: string;
-  shiftStart: Instant;
-  shiftEnd: Instant;
-  /**
-   * Already visible to the Volunteer: pending in a published
-   * Schedule. Only these are told (N9) and counted.
-   */
-  published: boolean;
-  /** Carries an open SwapRequest that cancellation closes as covered. */
-  openSwapRequest: boolean;
-}
-
-/** A Ministry participating in the cancelled scope (opted into or staffing it). */
-export interface CancellationMinistry {
-  id: MinistryId;
-  name: string;
-}
-
 export interface CancellationMinistryImpact {
   ministryId: MinistryId;
   ministryName: string;
@@ -88,10 +51,8 @@ export interface CancellationImpact {
   openSwapRequestCount: number;
 }
 
-export interface SummarizeCancellationImpactInput {
-  scope: CancellationScope;
-  event: Event;
-  resolved: ResolvedCancellationScope;
-  assignments: CancellationScopeAssignment[];
-  ministries: CancellationMinistry[];
-}
+/** A Module's part of what a cancellation affects: who it tells and closes. */
+export type EventCancellationImpact = Pick<
+  CancellationImpact,
+  'volunteerCount' | 'ministryCount' | 'ministries' | 'openSwapRequestCount'
+>;

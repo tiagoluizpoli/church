@@ -27,9 +27,6 @@
     "apps/server/src/api/controllers/cycle-admin-controller.ts": [
       "apps/server/src/main/fastify/setup.types.ts"
     ],
-    "apps/server/src/api/controllers/event-controller.ts": [
-      "apps/server/src/main/fastify/setup.types.ts"
-    ],
     "apps/server/src/api/controllers/event-group-controller.ts": [
       "apps/server/src/main/fastify/setup.types.ts"
     ],
@@ -105,12 +102,6 @@
     "apps/server/src/api/controllers/volunteer-transfer-controller.ts": [
       "apps/server/src/main/fastify/setup.types.ts"
     ],
-    "apps/server/src/api/dtos/event-time-block.dto.ts": [
-      "apps/server/src/domain/entities/shift-requirement.ts"
-    ],
-    "apps/server/src/api/dtos/event.dto.ts": [
-      "apps/server/src/domain/entities/assignment.ts"
-    ],
     "apps/server/src/api/dtos/id.dto.ts": [
       "apps/server/src/domain/branded-ids/assignment-id.ts",
       "apps/server/src/domain/branded-ids/availability-check-id.ts",
@@ -127,163 +118,6 @@
       "apps/server/src/domain/errors/swap-request.ts",
       "apps/server/src/domain/errors/upcoming-assignments.ts",
       "apps/server/src/domain/upcoming-membership-assignments.ts"
-    ],
-    "apps/server/src/application/db-cycle-manager.ts": [
-      "apps/server/src/domain/contracts/application/usual-setup-staffing-seeder.ts",
-      "apps/server/src/domain/errors/draft-staffing-reconciliation-required.ts"
-    ],
-    "apps/server/src/application/db-event-manager.ts": [
-      "apps/server/src/domain/contracts/infrastructure/assignment.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/shift.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/unavailable-shift.repository.ts"
-    ],
-    "apps/server/src/application/db-planning-event-manager.ts": [
-      "apps/server/src/domain/contracts/application/assignment-lifecycle.ts"
-    ],
-    "apps/server/src/domain/contracts/application/cycle-manager.ts": [
-      "apps/server/src/domain/contracts/application/usual-setup-staffing-seeder.ts"
-    ],
-    "apps/server/src/domain/contracts/application/event-manager.ts": [
-      "apps/server/src/domain/contracts/infrastructure/assignment.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/shift.repository.ts",
-      "apps/server/src/domain/contracts/infrastructure/unavailable-shift.repository.ts",
-      "apps/server/src/domain/entities/assignment.ts",
-      "apps/server/src/domain/entities/shift-requirement.ts",
-      "apps/server/src/domain/entities/unavailable-shift.ts"
-    ],
-    "apps/server/src/domain/contracts/application/planning-event-manager.ts": [
-      "apps/server/src/domain/contracts/application/assignment-lifecycle.ts"
-    ],
-    "apps/server/src/domain/contracts/infrastructure/ministry-participation.repository.ts": [
-      "apps/server/src/domain/entities/assignment.ts",
-      "apps/server/src/domain/schedule-last-told.ts",
-      "apps/server/src/domain/schedule-list-cursor.ts"
-    ],
-    "apps/server/src/domain/contracts/infrastructure/planning-event.repository.ts": [
-      "apps/server/src/domain/branded-ids/assignment-id.ts",
-      "apps/server/src/domain/branded-ids/shift-id.ts"
-    ],
-    "apps/server/src/domain/entities/event-time-block.ts": [
-      "apps/server/src/domain/entities/shift-requirement.ts"
-    ],
-    "apps/server/src/domain/entities/ministry-participation.ts": [
-      "apps/server/src/domain/errors/below-full-publish.ts"
-    ],
-    "apps/server/src/domain/event-time-block-cancellation.ts": [
-      "apps/server/src/domain/services/scheduling/assignment-eligibility.types.ts"
-    ],
-    "apps/server/src/domain/services/church-identity/profile-seeder.ts": [
-      "apps/server/src/domain/services/scheduling/usual-setup-planner.ts"
-    ],
-    "apps/server/src/domain/services/church-identity/profile-seeder.types.ts": [
-      "apps/server/src/domain/entities/usual-setup.ts"
-    ],
-    "apps/server/src/domain/services/planning/event-cancellation.types.ts": [
-      "apps/server/src/domain/branded-ids/assignment-id.ts",
-      "apps/server/src/domain/branded-ids/shift-id.ts"
-    ],
-    "apps/server/src/domain/services/planning/event-edit.ts": [
-      "apps/server/src/domain/errors/staffed-event-time-block-drop.ts"
-    ],
-    "apps/server/src/domain/services/planning/event-move.types.ts": [
-      "apps/server/src/domain/branded-ids/assignment-id.ts",
-      "apps/server/src/domain/branded-ids/shift-id.ts"
-    ],
-    "apps/server/src/infrastructure/mappers/cycle.mapper.types.ts": [
-      "@church/db#cycle"
-    ],
-    "apps/server/src/infrastructure/mappers/event-time-block.mapper.types.ts": [
-      "@church/db#eventTimeBlock",
-      "apps/server/src/domain/entities/shift-requirement.ts"
-    ],
-    "apps/server/src/infrastructure/mappers/event.mapper.types.ts": [
-      "@church/db#event"
-    ],
-    "apps/server/src/infrastructure/mappers/ministry-participation.mapper.types.ts": [
-      "@church/db#ministryParticipation",
-      "@church/db#participationEventTimeBlockInclusion"
-    ],
-    "apps/server/src/infrastructure/repositories/drizzle-church.repository.ts": [
-      "@church/db#cycle",
-      "@church/db#event",
-      "@church/db#eventTimeBlock"
-    ],
-    "apps/server/src/infrastructure/repositories/drizzle-cycle.repository.ts": [
-      "@church/db#cycle",
-      "@church/db#event"
-    ],
-    "apps/server/src/infrastructure/repositories/drizzle-event-template.repository.ts": [
-      "@church/db#usualSetup"
-    ],
-    "apps/server/src/infrastructure/repositories/drizzle-event-time-block.repository.ts": [
-      "@church/db#assignment",
-      "@church/db#eventTimeBlock",
-      "@church/db#ministryParticipation",
-      "@church/db#shift",
-      "apps/server/src/infrastructure/repositories/event-time-block-requirements.ts"
-    ],
-    "apps/server/src/infrastructure/repositories/drizzle-event-time-block.repository.types.ts": [
-      "@church/db#eventTimeBlock"
-    ],
-    "apps/server/src/infrastructure/repositories/drizzle-event.repository.ts": [
-      "@church/db#event",
-      "@church/db#eventTimeBlock",
-      "@church/db#ministryParticipation",
-      "apps/server/src/infrastructure/repositories/event-time-block-requirements.ts"
-    ],
-    "apps/server/src/infrastructure/repositories/drizzle-ministry-participation.repository.ts": [
-      "@church/db#assignment",
-      "@church/db#availabilityCheck",
-      "@church/db#cycle",
-      "@church/db#event",
-      "@church/db#eventTimeBlock",
-      "@church/db#ministryParticipation",
-      "@church/db#participationEventTimeBlockInclusion",
-      "@church/db#scheduleLastTold",
-      "@church/db#shift",
-      "@church/db#shiftRequirement",
-      "@church/db#swapRequest",
-      "@church/db#unavailableShift",
-      "apps/server/src/domain/entities/assignment.ts",
-      "apps/server/src/domain/schedule-list-cursor.ts"
-    ],
-    "apps/server/src/infrastructure/repositories/drizzle-ministry.repository.ts": [
-      "@church/db#cycle",
-      "@church/db#event",
-      "@church/db#eventTimeBlock",
-      "@church/db#ministryParticipation",
-      "@church/db#participationEventTimeBlockInclusion"
-    ],
-    "apps/server/src/infrastructure/repositories/drizzle-planning-event.repository.ts": [
-      "@church/db#assignment",
-      "@church/db#availabilityCheck",
-      "@church/db#event",
-      "@church/db#eventTimeBlock",
-      "@church/db#eventTimeBlockMove",
-      "@church/db#ministryParticipation",
-      "@church/db#participationEventTimeBlockInclusion",
-      "@church/db#scheduleLastTold",
-      "@church/db#shift",
-      "@church/db#shiftRequirement",
-      "@church/db#swapRequest",
-      "@church/db#unavailableShift",
-      "apps/server/src/domain/branded-ids/assignment-id.ts",
-      "apps/server/src/domain/branded-ids/shift-id.ts",
-      "apps/server/src/domain/entities/assignment.ts",
-      "apps/server/src/infrastructure/repositories/event-time-block-requirements.ts"
-    ],
-    "apps/server/src/infrastructure/repositories/drizzle-public-event.repository.ts": [
-      "@church/db#cycle",
-      "@church/db#event",
-      "@church/db#eventTimeBlock",
-      "@church/db#eventTimeBlockMove"
-    ],
-    "apps/server/src/infrastructure/repositories/drizzle-setup-progress.repository.ts": [
-      "@church/db#cycle"
-    ],
-    "apps/server/src/infrastructure/repositories/live-event-time-block.ts": [
-      "@church/db#event",
-      "@church/db#eventTimeBlock"
     ],
     "apps/server/src/infrastructure/services/email-templates.ts": [
       "apps/server/src/infrastructure/services/email-shift-line.ts"
@@ -305,7 +139,6 @@
     ],
     "apps/web/src/features/invitations/components/invitation-frame.tsx": [
       "apps/web/src/components/app-shell.tsx",
-      "apps/web/src/components/app-shell.types.ts",
       "apps/web/src/features/notifications/components/notification-bell.tsx"
     ],
     "apps/web/src/features/invitations/components/invitation-list-page.tsx": [
@@ -315,9 +148,6 @@
     "apps/web/src/features/invitations/components/invite-dialog.tsx": [
       "apps/web/src/features/people/components/ministry-place-fields.tsx",
       "apps/web/src/features/people/people-queries.ts"
-    ],
-    "apps/web/src/features/invitations/invitation-queries.ts": [
-      "apps/web/src/components/app-shell.types.ts"
     ],
     "apps/web/src/features/ministries/components/add-ministry-member-dialog.tsx": [
       "apps/web/src/features/people/components/ministry-place-fields.tsx",
@@ -353,9 +183,6 @@
     "apps/web/src/features/people/components/people-directory-page.tsx": [
       "apps/web/src/features/invitations/components/invite-dialog.tsx",
       "apps/web/src/features/invitations/invitation-queries.ts"
-    ],
-    "apps/web/src/features/people/people-queries.ts": [
-      "apps/web/src/components/app-shell.types.ts"
     ],
     "apps/web/src/features/public-church/components/public-legal-section.tsx": [
       "apps/web/src/features/church-settings/church-settings-form.ts"

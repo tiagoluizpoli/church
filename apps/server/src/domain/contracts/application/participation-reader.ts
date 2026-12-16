@@ -8,6 +8,7 @@ import type {
 import type { Assignment } from '../../entities/assignment';
 import type { Cycle } from '../../entities/cycle';
 import type { EventWithEventTimeBlocks } from '../../entities/event';
+import type { EventTimeBlock } from '../../entities/event-time-block';
 import type { MinistryAccessLevel } from '../../entities/ministry-membership';
 import type { MinistryParticipation } from '../../entities/ministry-participation';
 import type { ParticipationEventTimeBlockInclusion } from '../../entities/participation-event-time-block-inclusion';
@@ -39,6 +40,12 @@ export interface LoadParticipationContentsInput {
   churchId: ChurchId;
   participations: MinistryParticipation[];
   tx: TransactionContext;
+}
+
+/** Core's block and every Ministry's people needed on it. */
+export interface StaffedEventTimeBlock {
+  eventTimeBlock: EventTimeBlock;
+  blockRequirements: ShiftRequirement[];
 }
 
 /** What one participation holds, each list in its single-participation read's order. */

@@ -96,7 +96,6 @@ async function seedCases() {
       churchId: CHURCH,
       ministryId,
       sourceTemplateTimeBlockId: blockId,
-      serves: true,
       shiftSplit,
       headcounts: [],
     })),

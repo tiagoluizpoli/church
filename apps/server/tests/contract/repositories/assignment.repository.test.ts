@@ -23,6 +23,9 @@ import type {
   ListAssignmentsByShiftInput,
   ListAssignmentsByVolunteerInRangeInput,
   ListAssignmentsByVolunteersInput,
+  ListCancellationScopeAssignmentsInput,
+  ListMoveClashCandidatesInput,
+  ListMoveScopeAssignmentsInput,
   MoveAssignmentRepositoryInput,
   PublishedAssignment,
   UpdateAssignmentStatusRepositoryInput,
@@ -31,6 +34,11 @@ import {
   Assignment,
   isActiveAssignmentStatus,
 } from '@/domain/entities/assignment';
+import type { CancellationScopeAssignment } from '@/domain/services/scheduling/event-cancellation-staffing.types';
+import type {
+  MoveClashCandidate,
+  MoveScopeAssignment,
+} from '@/domain/services/scheduling/event-move-staffing.types';
 import { runAssignmentRepositoryContractTests } from '@/tests/domain/contracts/contract-tests/assignment.contract-spec';
 
 class MockAssignmentRepository implements AssignmentRepository {
@@ -285,6 +293,24 @@ class MockAssignmentRepository implements AssignmentRepository {
     if (a && a.churchId === churchId) {
       this.assignments.delete(id);
     }
+  }
+
+  async listMoveScopeAssignments(
+    _input: ListMoveScopeAssignmentsInput,
+  ): Promise<MoveScopeAssignment[]> {
+    return [];
+  }
+
+  async listMoveClashCandidates(
+    _input: ListMoveClashCandidatesInput,
+  ): Promise<MoveClashCandidate[]> {
+    return [];
+  }
+
+  async listCancellationScopeAssignments(
+    _input: ListCancellationScopeAssignmentsInput,
+  ): Promise<CancellationScopeAssignment[]> {
+    return [];
   }
 }
 

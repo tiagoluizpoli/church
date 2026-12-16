@@ -4,10 +4,11 @@ import {
   member,
   ministryMembership,
   templateTimeBlock,
+  usuallyServes,
   usualSetup,
 } from '@church/db';
 import { type CalendarDay, parseCalendarDay } from '@lunalabs/time';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ensurePlatformOperator } from '@/scripts/ensure-platform-operator';
 import { SEED_PLATFORM_OPERATOR_ID } from '@/seeds/blueprints/credentials';
@@ -116,11 +117,21 @@ describe('planning journey recipes (#329 planning cluster)', () => {
         template: eventTemplate.name,
         label: templateTimeBlock.label,
         ministryId: usualSetup.ministryId,
-        serves: usualSetup.serves,
+        serves: usuallyServes.serves,
         shiftSplit: usualSetup.shiftSplit,
         headcounts: usualSetup.headcounts,
       })
       .from(usualSetup)
+      .innerJoin(
+        usuallyServes,
+        and(
+          eq(usuallyServes.ministryId, usualSetup.ministryId),
+          eq(
+            usuallyServes.templateTimeBlockId,
+            usualSetup.sourceTemplateTimeBlockId,
+          ),
+        ),
+      )
       .innerJoin(
         templateTimeBlock,
         eq(templateTimeBlock.id, usualSetup.sourceTemplateTimeBlockId),

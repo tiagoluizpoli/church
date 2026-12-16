@@ -48,6 +48,7 @@ function dedupeVolunteersById(
 
 function buildBuilderEventView({
   eventGroup,
+  blockRequirements,
   participation,
   includedEventTimeBlockIds,
   shifts,
@@ -116,6 +117,9 @@ function buildBuilderEventView({
 
       return {
         eventTimeBlock,
+        blockRequirements: blockRequirements.filter(
+          ({ eventTimeBlockId }) => eventTimeBlockId === eventTimeBlock.id,
+        ),
         included: includedEventTimeBlockIds.has(eventTimeBlock.id as string),
         cancelled: isEventTimeBlockCancelled({
           event: eventGroup.event,
@@ -330,6 +334,14 @@ export class DbScheduleBuilderReader implements IScheduleBuilderReader {
         shownOnly: true,
         tx,
       });
+      const blockRequirements =
+        await this.shiftRepository.listRequirementsByEventTimeBlocks({
+          churchId: input.churchId,
+          eventTimeBlockIds: eventGroups.flatMap(({ eventTimeBlocks }) =>
+            eventTimeBlocks.map(({ id }) => id),
+          ),
+          tx,
+        });
       const roles = await this.roleRepository.listByMinistry({
         churchId: input.churchId,
         ministryId: input.ministryId,
@@ -402,6 +414,7 @@ export class DbScheduleBuilderReader implements IScheduleBuilderReader {
         return [
           buildBuilderEventView({
             eventGroup,
+            blockRequirements,
             participation,
             includedEventTimeBlockIds: new Set(
               inclusions.map(

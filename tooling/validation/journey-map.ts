@@ -338,6 +338,8 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   })),
   ...[
     'apps/web/src/features/people/',
+    'apps/web/src/shared/people/',
+    'apps/web/src/shared/ministry-membership/',
     'apps/web/src/routes/app/_active-church/people',
     'apps/server/src/api/controllers/people-controller.ts',
     'apps/server/src/api/dtos/people-list.dto.ts',
@@ -354,6 +356,7 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   })),
   ...[
     'apps/web/src/features/church-settings/',
+    'apps/web/src/shared/church-settings/',
     'apps/web/src/routes/app/_active-church/church-identity',
     'apps/server/src/api/controllers/church-settings-controller.ts',
     'apps/server/src/api/dtos/church-settings.dto.ts',
@@ -521,6 +524,15 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   // controller the invited leader and Volunteer journey drives.
   {
     sourcePathPrefix: 'apps/web/src/features/invitations/',
+    specPaths: INVITATION_JOURNEY_SPEC_PATHS,
+  },
+  {
+    sourcePathPrefix: 'apps/web/src/shared/invitations/',
+    specPaths: INVITATION_JOURNEY_SPEC_PATHS,
+  },
+  {
+    sourcePathPrefix:
+      'apps/web/src/routes/app/invitations/-invitation-frame.tsx',
     specPaths: INVITATION_JOURNEY_SPEC_PATHS,
   },
   {
@@ -918,13 +930,15 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   ...[
     'apps/server/src/domain/schedule-changes.ts',
     'apps/server/src/domain/notification-kinds.ts',
+    'apps/server/src/domain/scheduling-notification-kinds.ts',
     'apps/server/src/application/church-notifier.ts',
     // The drainer moved to @lunalabs/notifications (#1663); its Scheduling kinds stay here.
     'apps/server/src/application/scheduling-notification-kinds.ts',
     'libs/notifications/src/outbox-drainer.ts',
     'apps/web/src/features/notifications/lib/notification-render.ts',
     'apps/web/src/features/notifications/lib/notification-navigation.ts',
-    // Scheduling's notice words and links (#1704).
+    // Each Module's notice words and links (#1704).
+    'apps/web/src/features/notifications/lib/core-notification-kinds.ts',
     'apps/web/src/features/scheduling/utils/scheduling-notification-kinds.ts',
     'apps/web/src/features/scheduling/components/builder/schedule-publish.tsx',
   ].map((sourcePathPrefix) => ({
@@ -965,6 +979,14 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     sourcePathPrefix: 'apps/web/src/features/notifications/',
     specPaths: [...NOTIFICATION_BELL_SPEC_PATHS, ...CYCLE_HANDOFF_SPEC_PATHS],
   },
+  // Scheduling's words for those notices, and the shape both Modules fill (#1704).
+  ...[
+    'apps/web/src/features/scheduling/utils/scheduling-notification-kinds',
+    'apps/web/src/shared/components/notification-catalog.types.ts',
+  ].map((sourcePathPrefix) => ({
+    sourcePathPrefix,
+    specPaths: [...NOTIFICATION_BELL_SPEC_PATHS, ...CYCLE_HANDOFF_SPEC_PATHS],
+  })),
   // #216 — the assign (assignment/publish) generated API client backs the
   // cycle-builder used at the assign route; already the exact spec pair
   // the critical-smoke fallback would run, made explicit rather than
@@ -1036,7 +1058,10 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     'apps/server/src/infrastructure/repositories/drizzle-assignment-audit.repository.ts',
     'apps/server/src/infrastructure/mappers/event-time-block.mapper.ts',
     'apps/server/src/infrastructure/services/email-templates.ts',
+    'apps/server/src/infrastructure/services/core-email-templates.ts',
+    'apps/server/src/infrastructure/services/scheduling-email-templates.ts',
     'apps/server/src/domain/contracts/infrastructure/email-sender.ts',
+    'apps/server/src/domain/contracts/infrastructure/scheduling-email-sender.ts',
     'apps/server/src/api/dtos/planning-event.dto.ts',
     'apps/server/src/api/dtos/member-notification.dto.ts',
     'apps/server/src/api/utils/error-messages.ts',

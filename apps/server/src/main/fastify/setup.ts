@@ -29,24 +29,24 @@ import { registerE2eTargetHeader } from '../../api/utils/e2e-target-header';
 import {
   archiveBlockers,
   conflictingCycles,
-  domainErrorMessage,
   existingInvitation,
-  flaggedBlocks,
-  headcountFloors,
   invalidEvents,
   outsideEvents,
-  publishedShiftIds,
-  remindAvailableAt,
-  shiftResponses,
   templateCollisions,
-  upcomingAssignments,
   validationField,
   validationReason,
 } from '../../api/utils/error-messages';
-import { errorStatus } from '../../api/utils/error-table';
 import { RefusalError } from '../../api/utils/refusal-error';
 import { refuse } from '../../api/utils/refuse';
 import { requestLocale } from '../../api/utils/request-locale';
+import {
+  flaggedBlocks,
+  headcountFloors,
+  publishedShiftIds,
+  remindAvailableAt,
+  shiftResponses,
+  upcomingAssignments,
+} from '../../api/utils/scheduling-error-messages';
 import { ChurchId, UserId, VolunteerId } from '../../domain/branded-ids';
 import { HardConstraintError } from '../../domain/conflict/errors/hard-constraint-error';
 import {
@@ -57,6 +57,7 @@ import {
 import { AuthBackendUnavailableError } from '../../infrastructure/services/auth-backend-unavailable-error';
 import { auth } from '../di/server-auth';
 import { fastifyOtel } from '../instrumentation';
+import { domainErrorMessage, errorStatus } from './error-catalog';
 import { requestId } from './request-id';
 import type {
   CreateFastifyInput,

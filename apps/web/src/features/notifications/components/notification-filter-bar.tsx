@@ -19,26 +19,19 @@ import { useNotificationMinistryOptions } from '@/features/notifications/hooks/u
 import {
   drawerFilterCount,
   isNotificationFiltered,
-  NOTIFICATION_CATEGORIES,
 } from '@/features/notifications/lib/notification-filters';
 import { MD_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import type { GetNotificationsCategory } from '@/infrastructure/api/churchAPI.schemas';
+import { useNotificationCatalog } from '@/shared/components/notification-catalog';
 import { pluralMessage } from '@/shared/utils/plural';
 
 const ALL = 'all';
 const FIELD = 'flex flex-col gap-1.5';
 const TRIGGER = 'min-h-11 w-full md:min-h-0 md:w-48';
 
-const CATEGORY_LABEL: Record<GetNotificationsCategory, () => string> = {
-  schedules: m.notification_category_schedules,
-  availability: m.notification_category_availability,
-  swaps: m.notification_category_swaps,
-  ministries: m.notification_category_ministries,
-  events: m.notification_category_events,
-};
-
 function CategorySelect({ filters, onChange }: NotificationFilterBarProps) {
   const id = useId();
+  const { categories } = useNotificationCatalog();
   return (
     <div className={FIELD}>
       <Label htmlFor={id}>{m.notification_filter_category()}</Label>
@@ -56,15 +49,15 @@ function CategorySelect({ filters, onChange }: NotificationFilterBarProps) {
         <SelectTrigger id={id} className={TRIGGER}>
           <SelectValue>
             {filters.category
-              ? CATEGORY_LABEL[filters.category]()
+              ? categories[filters.category].label()
               : m.notification_filter_all()}
           </SelectValue>
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={ALL}>{m.notification_filter_all()}</SelectItem>
-          {NOTIFICATION_CATEGORIES.map((category) => (
+          {Object.entries(categories).map(([category, { label }]) => (
             <SelectItem key={category} value={category}>
-              {CATEGORY_LABEL[category]()}
+              {label()}
             </SelectItem>
           ))}
         </SelectContent>

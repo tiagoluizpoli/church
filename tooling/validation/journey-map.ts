@@ -924,6 +924,8 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     'libs/notifications/src/outbox-drainer.ts',
     'apps/web/src/features/notifications/lib/notification-render.ts',
     'apps/web/src/features/notifications/lib/notification-navigation.ts',
+    // Scheduling's notice words and links (#1704).
+    'apps/web/src/features/scheduling/utils/scheduling-notification-kinds.ts',
     'apps/web/src/features/scheduling/components/builder/schedule-publish.tsx',
   ].map((sourcePathPrefix) => ({
     sourcePathPrefix,

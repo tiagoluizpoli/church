@@ -1,4 +1,8 @@
-import type { GetNotifications200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
+import type {
+  GetNotifications200ItemsItem,
+  GetNotificationsCategory,
+} from '@/infrastructure/api/churchAPI.schemas';
+import type { ChipLook } from '@/shared/components/kind-chip.types';
 
 type NotificationKindName = GetNotifications200ItemsItem['kind'];
 
@@ -80,8 +84,18 @@ export type NotificationKinds<Kind extends NotificationKindName> = {
   >;
 };
 
-/** Every Module's notice words and links, which the `/app` route hands down. */
+/** A category's chip and its name in the Tipo filter. */
+export interface NotificationCategoryDisplay extends ChipLook {
+  label(): string;
+}
+
+/**
+ * Every Module's notice words and links, which the `/app` route hands down.
+ * Both lists cover the generated API types: a kind or category left out fails
+ * typecheck.
+ */
 export interface NotificationCatalog {
-  // shortcut: partial while the kinds move into their Modules (#1704); full at the end.
-  kinds: Partial<NotificationKinds<NotificationKindName>>;
+  kinds: NotificationKinds<NotificationKindName>;
+  /** In the order the Tipo filter offers them. */
+  categories: Record<GetNotificationsCategory, NotificationCategoryDisplay>;
 }

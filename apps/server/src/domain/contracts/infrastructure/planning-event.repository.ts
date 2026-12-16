@@ -98,18 +98,6 @@ export interface CreatePlanningEventTimeBlockInput {
 }
 
 /** A Ministry that received a participation scaffold. */
-export interface SeededMinistry {
-  id: MinistryId;
-  name: string;
-}
-
-export interface SeedPlanningParticipationsInput {
-  churchId: ChurchId;
-  cycleId: CycleId;
-  eventId: EventId;
-  tx?: TransactionContext;
-}
-
 export interface ListMoveScopeAssignmentsInput {
   churchId: ChurchId;
   eventId: EventId;
@@ -258,13 +246,6 @@ export interface PlanningEventRepository {
   createEventTimeBlock(
     input: CreatePlanningEventTimeBlockInput,
   ): Promise<EventTimeBlockId>;
-  /**
-   * One participation per active Ministry, at its Schedule's stage in the Cycle
-   * (`deriveScheduleParticipationState`). Returns those Ministries.
-   */
-  seedParticipations(
-    input: SeedPlanningParticipationsInput,
-  ): Promise<SeededMinistry[]>;
   /** The active Assignments (draft, pending) on the move scope. */
   listMoveScopeAssignments(
     input: ListMoveScopeAssignmentsInput,

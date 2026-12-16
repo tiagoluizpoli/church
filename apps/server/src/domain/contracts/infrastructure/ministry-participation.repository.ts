@@ -21,6 +21,18 @@ import type { ScheduleAssignmentSnapshot } from '../../schedule-last-told';
 import type { ScheduleListPosition } from '../../schedule-list-cursor';
 import type { TransactionContext } from './transaction-context';
 
+export interface SeededMinistry {
+  id: MinistryId;
+  name: string;
+}
+
+export interface SeedPlanningParticipationsInput {
+  churchId: ChurchId;
+  cycleId: CycleId;
+  eventId: EventId;
+  tx?: TransactionContext;
+}
+
 export interface GetParticipationInput {
   churchId: ChurchId;
   participationId: MinistryParticipationId;
@@ -373,6 +385,13 @@ export interface MinistryParticipationRepository {
   listByEvent(
     input: ListParticipationsByEventInput,
   ): Promise<MinistryParticipation[]>;
+  /**
+   * One participation per active Ministry, at its Schedule's stage in the Cycle
+   * (`deriveScheduleParticipationState`). Returns those Ministries.
+   */
+  seedParticipations(
+    input: SeedPlanningParticipationsInput,
+  ): Promise<SeededMinistry[]>;
   /**
    * Whether any Event of the Cycle has inclusions, Shifts, a Participation
    * past preparing, or the Cycle has an availability check.

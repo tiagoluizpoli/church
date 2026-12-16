@@ -152,11 +152,6 @@
       "apps/server/src/domain/branded-ids/assignment-id.ts",
       "apps/server/src/domain/branded-ids/shift-id.ts"
     ],
-    "apps/server/src/infrastructure/repositories/drizzle-event-time-block.repository.ts": [
-      "@church/db#assignment",
-      "@church/db#ministryParticipation",
-      "@church/db#shift"
-    ],
     "apps/server/src/infrastructure/repositories/drizzle-planning-event.repository.ts": [
       "@church/db#assignment",
       "@church/db#availabilityCheck",

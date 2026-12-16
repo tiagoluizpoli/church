@@ -12,6 +12,7 @@ import { NotFoundError } from '@lunalabs/building-blocks';
 import { nowAsDate, toDate } from '@lunalabs/time';
 import { and, asc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import type {
+  CreateEventTimeBlockShiftsInput,
   CreateShiftsInput,
   DeleteShiftInput,
   DeleteShiftRequirementsInput,
@@ -107,6 +108,36 @@ export class DrizzleShiftRepository implements ShiftRepository {
       .returning();
 
     return rows.map(mapShift);
+  }
+
+  async createForEventTimeBlock({
+    churchId,
+    eventTimeBlock: block,
+    tx,
+  }: CreateEventTimeBlockShiftsInput): Promise<void> {
+    const db = getClient({ db: this.db, tx });
+    // list-order: one shift inserted per participation; order unused
+    const participations = await db
+      .select()
+      .from(ministryParticipation)
+      .where(
+        and(
+          eq(ministryParticipation.eventId, block.eventId),
+          withChurchIsolation({ table: ministryParticipation, churchId }),
+        ),
+      );
+    if (participations.length) {
+      await db.insert(shift).values(
+        participations.map((participation) => ({
+          churchId,
+          participationId: participation.id,
+          eventTimeBlockId: block.id,
+          startTime: toDate({ instant: block.startTime }),
+          endTime: toDate({ instant: block.endTime }),
+          label: block.label ?? null,
+        })),
+      );
+    }
   }
 
   async getById(input: GetShiftInput): Promise<Shift> {

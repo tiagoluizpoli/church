@@ -57,6 +57,7 @@ import {
   schedulingTestDb,
 } from '@/tests/scheduling-reshape/setup';
 import { buildDrizzleAssignmentLifecycle } from '@/tests/test-support/assignment-lifecycle';
+import { buildDrizzleCalendarChanges } from '@/tests/test-support/calendar-changes';
 import {
   at,
   CHURCH_OCTOBER_1_NOON,
@@ -71,6 +72,7 @@ const churchRepository = new DrizzleChurchRepository({ db });
 const unitOfWork = new DrizzleUnitOfWork({ db });
 const managerDependencies = {
   cycleEventGenerator: new CycleEventGenerator(),
+  calendarChanges: buildDrizzleCalendarChanges({ db }),
   cycleRepository: new DrizzleCycleRepository({ db }),
   eventRepository,
   precedenceRepository: new DrizzleTemplatePrecedenceRepository({ db }),

@@ -42,6 +42,12 @@ function fakeAnswer() {
     applySend: vi
       .fn<ICalendarChange['applySend']>()
       .mockResolvedValue(undefined),
+    applyEventAdded: vi
+      .fn<ICalendarChange['applyEventAdded']>()
+      .mockResolvedValue(undefined),
+    applyEventTimeBlockAdded: vi
+      .fn<ICalendarChange['applyEventTimeBlockAdded']>()
+      .mockResolvedValue(undefined),
   } satisfies ICalendarChange;
 }
 

@@ -46,6 +46,7 @@ import {
   schedulingTestDb,
 } from '@/tests/scheduling-reshape/setup';
 import { buildDrizzleAssignmentLifecycle } from '@/tests/test-support/assignment-lifecycle';
+import { buildDrizzleCalendarChanges } from '@/tests/test-support/calendar-changes';
 import {
   at,
   CHURCH_OCTOBER_1_NOON,
@@ -71,6 +72,10 @@ const { churchRepository, unitOfWork, notificationRepository } = harness;
 
 const planningEventManager = new DbPlanningEventManager({
   cycleEventGenerator: new CycleEventGenerator(),
+  calendarChanges: buildDrizzleCalendarChanges({
+    db,
+    notifications: harness.notifications,
+  }),
   cycleRepository: new DrizzleCycleRepository({ db }),
   eventRepository: new DrizzlePlanningEventRepository({ db }),
   precedenceRepository: new DrizzleTemplatePrecedenceRepository({ db }),

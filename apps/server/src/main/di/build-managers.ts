@@ -354,12 +354,19 @@ export function buildManagers({
     ministrySchedulingSettingsRepository,
   });
   // Every Module that answers a calendar change; Scheduling only, today.
+  const recipients = new ChurchRecipients({
+    churchRepository,
+    volunteerRepository,
+  });
   const calendarChanges = [
     new SchedulingCalendarChange({
       participationRepository: ministryParticipationRepository,
       staffingSeeder,
       volunteerRepository,
       notifications,
+      shiftRepository,
+      churchRepository,
+      recipients,
     }),
   ];
   const cycleManager =
@@ -384,11 +391,9 @@ export function buildManagers({
       unitOfWork,
       eventTimeBlockRepository,
       assignmentLifecycle,
-      recipients: new ChurchRecipients({
-        churchRepository,
-        volunteerRepository,
-      }),
+      recipients,
       notifications,
+      calendarChanges,
     });
   // Every Module that answers the Volunteer's Home; Scheduling only, today.
   const homeAnswers = [

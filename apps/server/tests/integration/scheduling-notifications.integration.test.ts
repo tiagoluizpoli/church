@@ -97,6 +97,7 @@ import {
 } from '@/tests/scheduling-reshape/setup';
 import { buildDrizzleAssignmentLifecycle } from '@/tests/test-support/assignment-lifecycle';
 import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
+import { buildDrizzleCalendarChanges } from '@/tests/test-support/calendar-changes';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
 import { buildDrizzleSwapRequestManager } from '@/tests/test-support/swap-request-manager';
@@ -305,6 +306,10 @@ async function outboxRows() {
 function buildPlanningManager() {
   return new DbPlanningEventManager({
     cycleEventGenerator: new CycleEventGenerator(),
+    calendarChanges: buildDrizzleCalendarChanges({
+      db: schedulingTestDb,
+      notifications,
+    }),
     cycleRepository: new DrizzleCycleRepository({ db: schedulingTestDb }),
     eventRepository: new DrizzlePlanningEventRepository({
       db: schedulingTestDb,

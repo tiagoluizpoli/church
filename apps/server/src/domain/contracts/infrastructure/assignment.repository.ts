@@ -5,6 +5,7 @@ import type {
   EventId,
   EventTimeBlockId,
   MinistryParticipationId,
+  RoleId,
   ShiftId,
   ShiftRequirementId,
   UserId,
@@ -152,6 +153,13 @@ export interface CountAssignmentsByVolunteerInRangeInput {
   tx?: TransactionContext;
 }
 
+export interface CountActiveAssignmentsInput {
+  churchId: ChurchId;
+  eventTimeBlockId: EventTimeBlockId;
+  roleId: RoleId;
+  tx?: TransactionContext;
+}
+
 export interface AssignmentRepository {
   create(input: CreateAssignmentRepositoryInput): Promise<Assignment>;
   getById(input: GetAssignmentInput): Promise<Assignment>;
@@ -197,4 +205,6 @@ export interface AssignmentRepository {
   ): Promise<number>;
   deleteByEvent(input: AssignmentsByEventInput): Promise<void>;
   deleteById(input: GetAssignmentInput): Promise<void>;
+  /** Count active assignments for a given event time block/role pair. */
+  countActiveAssignments(input: CountActiveAssignmentsInput): Promise<number>;
 }

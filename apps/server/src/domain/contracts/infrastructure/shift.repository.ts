@@ -7,6 +7,7 @@ import type {
   ShiftId,
   ShiftRequirementId,
 } from '../../branded-ids';
+import type { EventTimeBlock } from '../../entities/event-time-block';
 import type { Shift } from '../../entities/shift';
 import type { ShiftRequirement } from '../../entities/shift-requirement';
 import type { TransactionContext } from './transaction-context';
@@ -14,6 +15,12 @@ import type { TransactionContext } from './transaction-context';
 export interface CreateShiftsInput {
   churchId: ChurchId;
   shifts: Shift[];
+  tx?: TransactionContext;
+}
+
+export interface CreateEventTimeBlockShiftsInput {
+  churchId: ChurchId;
+  eventTimeBlock: EventTimeBlock;
   tx?: TransactionContext;
 }
 
@@ -150,6 +157,10 @@ export interface ShiftRepository {
     input: ListShiftConflictFactsInput,
   ): Promise<ShiftConflictFacts[]>;
   createMany(input: CreateShiftsInput): Promise<Shift[]>;
+  /** One whole-block Shift for every participation of the block's Event. */
+  createForEventTimeBlock(
+    input: CreateEventTimeBlockShiftsInput,
+  ): Promise<void>;
   getById(input: GetShiftInput): Promise<Shift>;
   listByParticipation(input: ListShiftsByParticipationInput): Promise<Shift[]>;
   /** Every listed participation's Shifts in one read, in `listByParticipation`'s order. */

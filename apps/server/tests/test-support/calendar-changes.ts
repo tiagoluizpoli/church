@@ -1,10 +1,12 @@
 import { ChurchNotifications } from '@/application/church-notifications';
+import { ChurchRecipients } from '@/application/church-recipients';
 import { SchedulingCalendarChange } from '@/application/scheduling-calendar-change';
 import { UsualSetupStaffingSeeder } from '@/application/usual-setup-staffing-seeder';
 import type { ICalendarChange } from '@/domain/contracts/application/calendar-change';
 import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
 import { ProfileSeeder } from '@/domain/services/church-identity/profile-seeder';
 import { DrizzleActuallyServesRepository } from '@/infrastructure/repositories/drizzle-actually-serves.repository';
+import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
 import type { AnyDrizzleDb } from '@/infrastructure/repositories/drizzle-db.types';
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
@@ -32,6 +34,9 @@ export function buildDrizzleCalendarChanges({
   const participationRepository = new DrizzleMinistryParticipationRepository({
     db,
   });
+  const churchRepository = new DrizzleChurchRepository({ db });
+  const volunteerRepository = new DrizzleVolunteerRepository({ db });
+  const shiftRepository = new DrizzleShiftRepository({ db });
   return [
     new SchedulingCalendarChange({
       participationRepository,
@@ -39,7 +44,7 @@ export function buildDrizzleCalendarChanges({
         profileSeeder: new ProfileSeeder(),
         participationRepository,
         actuallyServesRepository: new DrizzleActuallyServesRepository({ db }),
-        shiftRepository: new DrizzleShiftRepository({ db }),
+        shiftRepository,
         usualSetupRepository: new DrizzleUsualSetupRepository({ db }),
         ministryRepository: new DrizzleMinistryRepository({
           db,
@@ -48,8 +53,14 @@ export function buildDrizzleCalendarChanges({
         ministrySchedulingSettingsRepository:
           new DrizzleMinistrySchedulingSettingsRepository({ db }),
       }),
-      volunteerRepository: new DrizzleVolunteerRepository({ db }),
+      volunteerRepository,
       notifications,
+      shiftRepository,
+      churchRepository,
+      recipients: new ChurchRecipients({
+        churchRepository,
+        volunteerRepository,
+      }),
     }),
   ];
 }

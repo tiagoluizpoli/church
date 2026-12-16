@@ -1,13 +1,7 @@
-import {
-  assignment,
-  eventTimeBlock,
-  ministryParticipation,
-  shift,
-} from '@church/db';
+import { eventTimeBlock } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
-import { and, asc, count, eq, gt, inArray, lt, ne } from 'drizzle-orm';
+import { and, asc, eq, gt, lt, ne } from 'drizzle-orm';
 import type {
-  CountActiveAssignmentsInput,
   CreateEventTimeBlockRepositoryInput,
   EventTimeBlockRepository,
   EventTimeBlocksByEventInput,
@@ -95,28 +89,6 @@ export class DrizzleEventTimeBlockRepository
       })
       .returning();
     if (!row) throw new Error('EventTimeBlock insert failed');
-    // list-order: one shift inserted per participation; order unused
-    const participations = await db
-      .select()
-      .from(ministryParticipation)
-      .where(
-        and(
-          eq(ministryParticipation.eventId, input.eventId),
-          withChurchIsolation({ table: ministryParticipation, churchId }),
-        ),
-      );
-    if (participations.length) {
-      await db.insert(shift).values(
-        participations.map((participation) => ({
-          churchId,
-          participationId: participation.id,
-          eventTimeBlockId: row.id,
-          startTime: row.startTime,
-          endTime: row.endTime,
-          label: row.label,
-        })),
-      );
-    }
     return mapEventTimeBlock({ row });
   }
 
@@ -213,27 +185,5 @@ export class DrizzleEventTimeBlockRepository
           withChurchIsolation({ table: eventTimeBlock, churchId }),
         ),
       );
-  }
-
-  async countActiveAssignments({
-    churchId,
-    eventTimeBlockId,
-    roleId,
-    tx,
-  }: CountActiveAssignmentsInput): Promise<number> {
-    const db = getClient({ db: this.db, tx });
-    const [result] = await db
-      .select({ cnt: count() })
-      .from(assignment)
-      .innerJoin(shift, eq(assignment.shiftId, shift.id))
-      .where(
-        and(
-          withChurchIsolation({ table: assignment, churchId }),
-          eq(shift.eventTimeBlockId, eventTimeBlockId),
-          eq(assignment.roleId, roleId),
-          inArray(assignment.status, ['pending']),
-        ),
-      );
-    return result?.cnt ?? 0;
   }
 }

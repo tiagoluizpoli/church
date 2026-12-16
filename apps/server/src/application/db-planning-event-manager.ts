@@ -14,6 +14,10 @@ import type {
   UserId,
 } from '../domain/branded-ids';
 import type { IAssignmentLifecycle } from '../domain/contracts/application/assignment-lifecycle';
+import type {
+  EventTimeBlockAddedInput,
+  ICalendarChange,
+} from '../domain/contracts/application/calendar-change';
 import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
 import type { IChurchRecipients } from '../domain/contracts/application/church-recipients';
 import type {
@@ -33,7 +37,6 @@ import type {
   DbPlanningEventManagerDependencies,
   DeletePlanningEventManagerInput,
   DeletePlanningEventTimeBlockManagerInput,
-  EnqueueEventAddedInput,
   EnqueueEventCancelledInput,
   EnqueueEventMovedInput,
   EnsureCycleWritableInput,
@@ -132,6 +135,7 @@ export class DbPlanningEventManager implements IPlanningEventManager {
   private readonly recipients: IChurchRecipients;
   private readonly notifications: IChurchNotifications;
   private readonly generator: ICycleEventGenerator;
+  private readonly calendarChanges: ICalendarChange[];
 
   constructor({
     cycleRepository,
@@ -145,8 +149,10 @@ export class DbPlanningEventManager implements IPlanningEventManager {
     recipients,
     notifications,
     cycleEventGenerator,
+    calendarChanges,
   }: DbPlanningEventManagerDependencies) {
     this.generator = cycleEventGenerator;
+    this.calendarChanges = calendarChanges;
     this.cycleRepository = cycleRepository;
     this.eventRepository = eventRepository;
     this.templateRepository = templateRepository;
@@ -260,12 +266,15 @@ export class DbPlanningEventManager implements IPlanningEventManager {
             tx,
           });
           targetEventId = created.id;
-          await this.eventRepository.seedParticipations({
-            churchId: input.churchId,
-            cycleId: input.cycleId,
-            eventId: targetEventId,
-            tx,
-          });
+          for (const calendarChange of this.calendarChanges) {
+            await calendarChange.applyEventAdded({
+              churchId: input.churchId,
+              church,
+              cycle,
+              event: created,
+              tx,
+            });
+          }
           generatedEventCount += 1;
         } else {
           targetEventId = plan.eventId;
@@ -462,12 +471,16 @@ export class DbPlanningEventManager implements IPlanningEventManager {
         );
       }
 
-      const ministries = await this.eventRepository.seedParticipations({
-        churchId: input.churchId,
-        cycleId: input.cycleId,
-        eventId: event.id,
-        tx,
-      });
+      for (const calendarChange of this.calendarChanges) {
+        await calendarChange.applyEventAdded({
+          churchId: input.churchId,
+          church,
+          cycle,
+          event,
+          actingUserId: input.actingUserId,
+          tx,
+        });
+      }
 
       const eventTimeBlocks = await this.listInOrder({
         churchId: input.churchId,
@@ -475,17 +488,6 @@ export class DbPlanningEventManager implements IPlanningEventManager {
         blockIds,
         tx,
       });
-      if (!isDraft) {
-        await this.enqueueEventAdded({
-          churchId: input.churchId,
-          actingUserId: input.actingUserId,
-          church,
-          cycle,
-          event,
-          ministries,
-          tx,
-        });
-      }
       return { event, eventTimeBlocks };
     });
   }
@@ -719,7 +721,7 @@ export class DbPlanningEventManager implements IPlanningEventManager {
         tx,
       });
 
-      return this.eventTimeBlockRepository.create({
+      const created = await this.eventTimeBlockRepository.create({
         churchId: input.churchId,
         input: {
           eventId: input.eventId,
@@ -729,6 +731,12 @@ export class DbPlanningEventManager implements IPlanningEventManager {
         },
         tx,
       });
+      await this.answerEventTimeBlockAdded({
+        churchId: input.churchId,
+        eventTimeBlock: created,
+        tx,
+      });
+      return created;
     });
   }
 
@@ -940,44 +948,11 @@ export class DbPlanningEventManager implements IPlanningEventManager {
     });
   }
 
-  /** N10 add: one outbox row per recipient, in the planning transaction. */
-  private async enqueueEventAdded({
-    churchId,
-    actingUserId,
-    church,
-    cycle,
-    event,
-    ministries,
-    tx,
-  }: EnqueueEventAddedInput): Promise<void> {
-    const adminName =
-      (await this.churchRepository.findUserName({
-        userId: actingUserId,
-        tx,
-      })) ?? '';
-    const recipients = await this.recipients.eventChangedRecipients({
-      tx,
-      churchId,
-      ministryIds: ministries.map(({ id }) => id),
-      actingUserId,
-    });
-    for (const { ministryIds, ...recipient } of recipients) {
-      await this.notifications.enqueue({
-        tx,
-        kind: 'event_changed',
-        to: [recipient],
-        data: {
-          cycleId: cycle.id,
-          cycleName: cycle.name,
-          eventId: event.id,
-          eventTitle: event.title,
-          adminName,
-          churchName: church.name,
-          churchTimezone: church.timezone,
-          ministries: ministries.filter(({ id }) => ministryIds.includes(id)),
-          change: { kind: 'add', start: event.start, end: event.end },
-        },
-      });
+  private async answerEventTimeBlockAdded(
+    input: EventTimeBlockAddedInput,
+  ): Promise<void> {
+    for (const calendarChange of this.calendarChanges) {
+      await calendarChange.applyEventTimeBlockAdded(input);
     }
   }
 
@@ -1343,7 +1318,7 @@ export class DbPlanningEventManager implements IPlanningEventManager {
       );
       for (const block of proposal.eventTimeBlocks) {
         if (block.change === 'added' && block.proposed) {
-          // Like a block added before the Send: one Shift per Participation.
+          // Like a block added before the Send.
           const added = await this.eventTimeBlockRepository.create({
             churchId,
             input: {
@@ -1352,6 +1327,11 @@ export class DbPlanningEventManager implements IPlanningEventManager {
               endTime: toDate({ instant: block.proposed.end }),
               label: block.label,
             },
+            tx,
+          });
+          await this.answerEventTimeBlockAdded({
+            churchId,
+            eventTimeBlock: added,
             tx,
           });
           changedBlockIds.push(added.id);

@@ -30,7 +30,6 @@ import {
   inArray,
   isNull,
   lt,
-  ne,
   notInArray,
   or,
   type SQL,
@@ -68,8 +67,6 @@ import type {
   RemoveLastToldAssignmentsInput,
   RetimeEventTimeBlocksInput,
   ScopeParticipatingMinistry,
-  SeededMinistry,
-  SeedPlanningParticipationsInput,
   UpdatePlanningEventInput,
 } from '../../domain/contracts/infrastructure/planning-event.repository';
 import {
@@ -80,7 +77,6 @@ import type {
   Event,
   EventWithEventTimeBlocks,
 } from '../../domain/entities/event';
-import { deriveScheduleParticipationState } from '../../domain/entities/ministry-participation';
 import type { CancellationScopeAssignment } from '../../domain/services/planning/event-cancellation.types';
 import type {
   MoveClashCandidate,
@@ -380,82 +376,6 @@ export class DrizzlePlanningEventRepository implements PlanningEventRepository {
     }
 
     return eventTimeBlockRow.id as EventTimeBlockId;
-  }
-
-  async seedParticipations(
-    input: SeedPlanningParticipationsInput,
-  ): Promise<SeededMinistry[]> {
-    const db = getClient({ db: this.db, tx: input.tx });
-    const ministries = await db
-      .select({ id: ministry.id, name: ministry.name })
-      .from(ministry)
-      .where(
-        and(
-          withChurchIsolation({ table: ministry, churchId: input.churchId }),
-          isNull(ministry.deletedAt),
-        ),
-      )
-      .orderBy(asc(sql`lower(${ministry.name})`), asc(ministry.id))
-      // Serializes with a concurrent archive (see `MinistryRepository.lockActive`).
-      .for('share');
-
-    if (ministries.length === 0) {
-      return [];
-    }
-
-    // The Schedule's state over Events not cancelled, a cancelled block's
-    // inclusion included: Ask moves every participation together, so a new
-    // Event joins the state the others hold (the list's stage skips those blocks).
-    // list-order: distinct rows, ordered by every selected column
-    const serving = await db
-      .selectDistinct({
-        ministryId: ministryParticipation.ministryId,
-        state: ministryParticipation.state,
-      })
-      .from(ministryParticipation)
-      .innerJoin(event, eq(event.id, ministryParticipation.eventId))
-      .innerJoin(
-        actuallyServes,
-        eq(actuallyServes.ministryId, ministryParticipation.ministryId),
-      )
-      .innerJoin(
-        eventTimeBlock,
-        and(
-          eq(eventTimeBlock.id, actuallyServes.eventTimeBlockId),
-          eq(eventTimeBlock.eventId, ministryParticipation.eventId),
-        ),
-      )
-      .where(
-        and(
-          withChurchIsolation({
-            table: ministryParticipation,
-            churchId: input.churchId,
-          }),
-          eq(event.cycleId, input.cycleId),
-          ne(event.status, 'cancelled'),
-        ),
-      )
-      .orderBy(
-        asc(ministryParticipation.ministryId),
-        asc(ministryParticipation.state),
-      );
-
-    await db.insert(ministryParticipation).values(
-      ministries.map((ministryRow) => ({
-        churchId: input.churchId,
-        ministryId: ministryRow.id,
-        eventId: input.eventId,
-        state: deriveScheduleParticipationState({
-          servingStates: serving
-            .filter((row) => row.ministryId === ministryRow.id)
-            .map((row) => row.state),
-        }),
-      })),
-    );
-    return ministries.map((row) => ({
-      id: row.id as MinistryId,
-      name: row.name,
-    }));
   }
 
   async listMoveScopeAssignments({

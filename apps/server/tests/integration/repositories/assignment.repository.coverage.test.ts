@@ -6,13 +6,14 @@ import {
   ChurchId,
   EventId,
   EventTimeBlockId,
+  RoleId,
   ShiftId,
   ShiftRequirementId,
   VolunteerId,
 } from '@/domain/branded-ids';
 import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizzle-assignment.repository';
 import { buildRole } from '@/seeds/builders/ministry';
-import { buildShift } from '@/seeds/builders/scheduling';
+import { buildAssignment, buildShift } from '@/seeds/builders/scheduling';
 import { seedRequirement } from '@/tests/application/scheduling-schedule.helpers';
 import {
   createSchedulingPhase3Cycle,
@@ -282,5 +283,56 @@ describe('DrizzleAssignmentRepository (extra coverage)', () => {
     await expect(
       repo.deleteByEvent({ churchId, eventId: EventId.from(graph.event.id) }),
     ).resolves.toBeUndefined();
+  });
+
+  it('countActiveAssignments counts only pending assignments for the role on the event time block', async () => {
+    const seed = await seedSchedulingPhase3Base();
+    const graph = await seedEventGraph(seed.churchAId, seed.ministryAId);
+    const repo = new DrizzleAssignmentRepository({ db: schedulingTestDb });
+    const churchId = ChurchId.from(seed.churchAId);
+    const eventTimeBlockId = EventTimeBlockId.from(graph.eventTimeBlock.id);
+
+    const shiftRow = await buildShift({
+      db: schedulingTestDb,
+      churchId: seed.churchAId,
+      participationId: graph.participation.id,
+      eventTimeBlockId: graph.eventTimeBlock.id,
+      start: fromDate({ date: graph.eventTimeBlock.startTime }),
+      end: fromDate({ date: graph.eventTimeBlock.endTime }),
+    });
+
+    const roleRow = await buildRole({
+      db: schedulingTestDb,
+      churchId: seed.churchAId,
+      ministryId: seed.ministryAId,
+      name: 'Greeter',
+    });
+    const roleId = RoleId.from(roleRow.id);
+
+    expect(
+      await repo.countActiveAssignments({ churchId, eventTimeBlockId, roleId }),
+    ).toBe(0);
+
+    const requirement = await seedRequirement({
+      churchId: seed.churchAId,
+      participationId: graph.participation.id,
+      shiftId: shiftRow.id,
+      roleId: roleRow.id,
+      peopleNeeded: 1,
+    });
+    await buildAssignment({
+      db: schedulingTestDb,
+      churchId: seed.churchAId,
+      participationId: graph.participation.id,
+      shiftId: shiftRow.id,
+      shiftRequirementId: requirement.id,
+      volunteerId: seed.adminVolunteerId,
+      roleId: roleRow.id,
+      status: 'pending',
+    });
+
+    expect(
+      await repo.countActiveAssignments({ churchId, eventTimeBlockId, roleId }),
+    ).toBe(1);
   });
 });

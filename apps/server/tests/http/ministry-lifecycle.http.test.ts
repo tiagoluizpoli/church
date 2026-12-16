@@ -34,7 +34,7 @@ import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-aut
 import { DrizzleActuallyServesRepository } from '@/infrastructure/repositories/drizzle-actually-serves.repository';
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleMinistryInvitationRepository } from '@/infrastructure/repositories/drizzle-ministry-invitation.repository';
-import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
+import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
 import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
 import { DrizzleSectorRepository } from '@/infrastructure/repositories/drizzle-sector.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
@@ -796,7 +796,7 @@ describe('POST /ministries/:ministryId/archive', () => {
     });
     signIn('admin');
     const unitOfWork = new DrizzleUnitOfWork({ db });
-    const planning = new DrizzlePlanningEventRepository({ db });
+    const planning = new DrizzleMinistryParticipationRepository({ db });
     let release!: () => void;
     let seeded!: () => void;
     const seededSignal = new Promise<void>((resolve) => {
@@ -871,7 +871,7 @@ describe('POST /ministries/:ministryId/archive', () => {
       db,
       reviewAnswers: [],
     });
-    const planning = new DrizzlePlanningEventRepository({ db });
+    const planning = new DrizzleMinistryParticipationRepository({ db });
     let release!: () => void;
     let archived!: () => void;
     const archivedSignal = new Promise<void>((resolve) => {
@@ -1029,11 +1029,13 @@ describe('POST /ministries/:ministryId/archive', () => {
       status: 'draft',
     });
 
-    await new DrizzlePlanningEventRepository({ db }).seedParticipations({
-      churchId: CHURCH_A as never,
-      cycleId: eventRow.cycleId as never,
-      eventId: eventRow.id as never,
-    });
+    await new DrizzleMinistryParticipationRepository({ db }).seedParticipations(
+      {
+        churchId: CHURCH_A as never,
+        cycleId: eventRow.cycleId as never,
+        eventId: eventRow.id as never,
+      },
+    );
 
     const seededMinistries = await db
       .select({ ministryId: ministryParticipation.ministryId })

@@ -30,16 +30,14 @@ import type {
 } from '../../services/planning/event-move.types';
 import type { LosingEventTimeBlock } from '../../services/planning/template-precedence-application.types';
 import type { IAssignmentLifecycle } from './assignment-lifecycle';
+import type { ICalendarChange } from './calendar-change';
 import type { IChurchNotifications } from './church-notifications';
 import type { IChurchRecipients } from './church-recipients';
 import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
 import type { CycleRepository } from '@/domain/contracts/infrastructure/cycle.repository';
 import type { EventTemplateRepository } from '@/domain/contracts/infrastructure/event-template.repository';
 import type { EventTimeBlockRepository } from '@/domain/contracts/infrastructure/event-time-block.repository';
-import type {
-  PlanningEventRepository,
-  SeededMinistry,
-} from '@/domain/contracts/infrastructure/planning-event.repository';
+import type { PlanningEventRepository } from '@/domain/contracts/infrastructure/planning-event.repository';
 import type { TemplatePrecedenceRepository } from '@/domain/contracts/infrastructure/template-precedence.repository';
 import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
 import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
@@ -444,16 +442,6 @@ export interface LoadWritableEventTimeBlockInput {
   tx: TransactionContext;
 }
 
-export interface EnqueueEventAddedInput {
-  churchId: ChurchId;
-  actingUserId: UserId;
-  church: Church;
-  cycle: Cycle;
-  event: Event;
-  ministries: SeededMinistry[];
-  tx: TransactionContext;
-}
-
 export interface LoadPrecedencePairsInput {
   churchId: ChurchId;
   selected: EventTemplate[];
@@ -472,6 +460,8 @@ export interface DbPlanningEventManagerDependencies {
   recipients: IChurchRecipients;
   notifications: IChurchNotifications;
   cycleEventGenerator: ICycleEventGenerator;
+  /** Each Module's answer when an Event or block is added (ADR-0022). */
+  calendarChanges: ICalendarChange[];
 }
 
 export interface ListInOrderInput {

@@ -2,7 +2,6 @@ import { NotFoundError } from '@lunalabs/building-blocks';
 import { compareInstants, fromDate, parseInstant } from '@lunalabs/time';
 import type { ChurchId, EventId, EventTimeBlockId } from '@/domain/branded-ids';
 import type {
-  CountActiveAssignmentsInput,
   CreateEventTimeBlockRepositoryInput,
   EventTimeBlockRepository,
   EventTimeBlocksByEventInput,
@@ -64,12 +63,6 @@ class MockEventTimeBlockRepository implements EventTimeBlockRepository {
         this.eventTimeBlocks.delete(eventTimeBlock.id);
       }
     }
-  }
-
-  async countActiveAssignments(
-    _input: CountActiveAssignmentsInput,
-  ): Promise<number> {
-    return 0;
   }
 
   async create({

@@ -528,7 +528,7 @@ describe('repository list ordering', () => {
       const event = await seedEvent(base);
       await buildMinistry({ db, churchId, id: uuid(2), name: 'zeta' });
       await buildMinistry({ db, churchId, id: uuid(1), name: 'Alpha' });
-      const repo = new DrizzlePlanningEventRepository({ db });
+      const repo = new DrizzleMinistryParticipationRepository({ db });
       const seeded = await repo.seedParticipations({
         churchId: base.churchId,
         cycleId: CycleId.from(base.cycleId),

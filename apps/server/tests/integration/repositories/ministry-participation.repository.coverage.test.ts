@@ -4,6 +4,8 @@ import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   ChurchId,
+  CycleId,
+  EventId,
   MinistryId,
   MinistryParticipationId,
 } from '@/domain/branded-ids';
@@ -465,5 +467,27 @@ describe('DrizzleMinistryParticipationRepository.listScheduleSummaries (Iteratio
     });
 
     expect(churchBRows).toEqual([]);
+  });
+
+  it('seedParticipations is a no-op when the church has no ministries', async () => {
+    await seedSchedulingPhase3Base();
+    const emptyChurch = await (await import('@church/db')).createChurch({
+      db: schedulingTestDb,
+      name: 'Ministry-less Church',
+      slug: 'ministry-less-church',
+      timezone: 'UTC',
+    });
+
+    const repo = new DrizzleMinistryParticipationRepository({
+      db: schedulingTestDb,
+    });
+
+    await expect(
+      repo.seedParticipations({
+        churchId: ChurchId.from(emptyChurch.id),
+        cycleId: CycleId.from('88888888-8888-4888-8888-888888888888'),
+        eventId: EventId.from('99999999-9999-4999-8999-999999999999'),
+      }),
+    ).resolves.toEqual([]);
   });
 });

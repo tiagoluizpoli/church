@@ -71,6 +71,8 @@ export function createAssignmentRepositoryFake() {
       vi.fn<AssignmentRepository['countByVolunteerInRange']>(),
     deleteByEvent: vi.fn<AssignmentRepository['deleteByEvent']>(),
     deleteById: vi.fn<AssignmentRepository['deleteById']>(),
+    countActiveAssignments:
+      vi.fn<AssignmentRepository['countActiveAssignments']>(),
   } satisfies AssignmentRepository;
 }
 
@@ -205,8 +207,6 @@ export function createEventTimeBlockRepositoryFake() {
     deleteById: vi.fn<EventTimeBlockRepository['deleteById']>(),
     findOverlapping: vi.fn<EventTimeBlockRepository['findOverlapping']>(),
     deleteByEvent: vi.fn<EventTimeBlockRepository['deleteByEvent']>(),
-    countActiveAssignments:
-      vi.fn<EventTimeBlockRepository['countActiveAssignments']>(),
   } satisfies EventTimeBlockRepository;
 }
 
@@ -264,6 +264,8 @@ export function createMinistryParticipationRepositoryFake() {
       vi.fn<MinistryParticipationRepository['listByMinistryEvents']>(),
     createMany: vi.fn<MinistryParticipationRepository['createMany']>(),
     listByEvent: vi.fn<MinistryParticipationRepository['listByEvent']>(),
+    seedParticipations:
+      vi.fn<MinistryParticipationRepository['seedParticipations']>(),
     hasCycleStaffing:
       vi.fn<MinistryParticipationRepository['hasCycleStaffing']>(),
     listByMinistry: vi.fn<MinistryParticipationRepository['listByMinistry']>(),
@@ -326,7 +328,6 @@ export function createPlanningEventRepositoryFake() {
       vi.fn<PlanningEventRepository['listCycleCancellations']>(),
     createEventTimeBlock:
       vi.fn<PlanningEventRepository['createEventTimeBlock']>(),
-    seedParticipations: vi.fn<PlanningEventRepository['seedParticipations']>(),
     listMoveScopeAssignments:
       vi.fn<PlanningEventRepository['listMoveScopeAssignments']>(),
     listMoveClashCandidates:
@@ -385,6 +386,8 @@ export function createShiftRepositoryFake() {
       .mockResolvedValue([]),
     listByIds: vi.fn<ShiftRepository['listByIds']>(),
     createMany: vi.fn<ShiftRepository['createMany']>(),
+    createForEventTimeBlock:
+      vi.fn<ShiftRepository['createForEventTimeBlock']>(),
     getById: vi.fn<ShiftRepository['getById']>(),
     listByParticipation: vi.fn<ShiftRepository['listByParticipation']>(),
     listByParticipations: vi.fn<ShiftRepository['listByParticipations']>(),

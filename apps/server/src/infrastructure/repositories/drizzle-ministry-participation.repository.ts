@@ -124,6 +124,10 @@ import {
   withChurchIsolation,
 } from './helpers';
 import { liveEventTimeBlock } from './live-event-time-block';
+import {
+  actuallyServesOfParticipation,
+  eventTimeBlockServedByParticipation,
+} from './participation-actually-serves';
 
 const NOT_SERVING: ScheduleStage = 'not_serving';
 
@@ -635,17 +639,8 @@ export class DrizzleMinistryParticipationRepository
       })
       .from(ministryParticipation)
       .innerJoin(event, eq(event.id, ministryParticipation.eventId))
-      .innerJoin(
-        actuallyServes,
-        eq(actuallyServes.ministryId, ministryParticipation.ministryId),
-      )
-      .innerJoin(
-        eventTimeBlock,
-        and(
-          eq(eventTimeBlock.id, actuallyServes.eventTimeBlockId),
-          eq(eventTimeBlock.eventId, ministryParticipation.eventId),
-        ),
-      )
+      .innerJoin(actuallyServes, actuallyServesOfParticipation())
+      .innerJoin(eventTimeBlock, eventTimeBlockServedByParticipation())
       .where(
         and(
           withChurchIsolation({
@@ -707,17 +702,8 @@ export class DrizzleMinistryParticipationRepository
         db
           .select({ id: ministryParticipation.id })
           .from(ministryParticipation)
-          .innerJoin(
-            actuallyServes,
-            eq(actuallyServes.ministryId, ministryParticipation.ministryId),
-          )
-          .innerJoin(
-            eventTimeBlock,
-            and(
-              eq(eventTimeBlock.id, actuallyServes.eventTimeBlockId),
-              eq(eventTimeBlock.eventId, ministryParticipation.eventId),
-            ),
-          )
+          .innerJoin(actuallyServes, actuallyServesOfParticipation())
+          .innerJoin(eventTimeBlock, eventTimeBlockServedByParticipation())
           .where(inArray(ministryParticipation.id, participationIds))
           .limit(1),
       () =>
@@ -795,17 +781,8 @@ export class DrizzleMinistryParticipationRepository
         eventTimeBlockId: actuallyServes.eventTimeBlockId,
       })
       .from(ministryParticipation)
-      .innerJoin(
-        actuallyServes,
-        eq(actuallyServes.ministryId, ministryParticipation.ministryId),
-      )
-      .innerJoin(
-        eventTimeBlock,
-        and(
-          eq(eventTimeBlock.id, actuallyServes.eventTimeBlockId),
-          eq(eventTimeBlock.eventId, ministryParticipation.eventId),
-        ),
-      )
+      .innerJoin(actuallyServes, actuallyServesOfParticipation())
+      .innerJoin(eventTimeBlock, eventTimeBlockServedByParticipation())
       .where(
         and(
           inArray(ministryParticipation.id, input.participationIds),
@@ -912,17 +889,8 @@ export class DrizzleMinistryParticipationRepository
               eventTimeBlockCount: count(),
             })
             .from(ministryParticipation)
-            .innerJoin(
-              actuallyServes,
-              eq(actuallyServes.ministryId, ministryParticipation.ministryId),
-            )
-            .innerJoin(
-              eventTimeBlock,
-              and(
-                eq(eventTimeBlock.id, actuallyServes.eventTimeBlockId),
-                eq(eventTimeBlock.eventId, ministryParticipation.eventId),
-              ),
-            )
+            .innerJoin(actuallyServes, actuallyServesOfParticipation())
+            .innerJoin(eventTimeBlock, eventTimeBlockServedByParticipation())
             .where(
               and(
                 withChurchIsolation({
@@ -1228,17 +1196,8 @@ export class DrizzleMinistryParticipationRepository
       })
       .from(ministryParticipation)
       .innerJoin(event, eq(event.id, ministryParticipation.eventId))
-      .innerJoin(
-        actuallyServes,
-        eq(actuallyServes.ministryId, ministryParticipation.ministryId),
-      )
-      .innerJoin(
-        eventTimeBlock,
-        and(
-          eq(eventTimeBlock.id, actuallyServes.eventTimeBlockId),
-          eq(eventTimeBlock.eventId, ministryParticipation.eventId),
-        ),
-      )
+      .innerJoin(actuallyServes, actuallyServesOfParticipation())
+      .innerJoin(eventTimeBlock, eventTimeBlockServedByParticipation())
       .where(
         and(
           withChurchIsolation({ table: ministryParticipation, churchId }),
@@ -1272,17 +1231,8 @@ export class DrizzleMinistryParticipationRepository
         ministryParticipation,
         eq(ministryParticipation.eventId, event.id),
       )
-      .innerJoin(
-        actuallyServes,
-        eq(actuallyServes.ministryId, ministryParticipation.ministryId),
-      )
-      .innerJoin(
-        eventTimeBlock,
-        and(
-          eq(eventTimeBlock.id, actuallyServes.eventTimeBlockId),
-          eq(eventTimeBlock.eventId, ministryParticipation.eventId),
-        ),
-      )
+      .innerJoin(actuallyServes, actuallyServesOfParticipation())
+      .innerJoin(eventTimeBlock, eventTimeBlockServedByParticipation())
       .where(
         and(
           withChurchIsolation({ table: cycle, churchId }),

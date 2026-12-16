@@ -1,1 +1,1 @@
-export type { FastifyTypedInstance } from './setup.types';
+export type { FastifyTypedInstance } from '../../api/contracts/fastify-typed-instance.types';

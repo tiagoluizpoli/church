@@ -8,10 +8,10 @@ import type {
   UnmarkSwapRequestCommand,
 } from '../../domain/contracts/application/swap-request-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
-import type { FastifyTypedInstance } from '../../main/fastify/types';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import { assertManagedMinistry } from '../auth/authority-access';
 import type { FastifyController } from '../contracts/fastify-controller';
+import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
 import {
   authErrorResponses,
   errorResponseSchema,

@@ -2,10 +2,10 @@ import type { IActiveChurchResolver } from '../../domain/contracts/application/a
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IUsualSetupManager } from '../../domain/contracts/application/usual-setup-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
-import type { FastifyTypedInstance } from '../../main/fastify/types';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import { createChurchAdminHook } from '../auth/authority-access';
 import type { FastifyController } from '../contracts/fastify-controller';
+import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
 import { authErrorResponses } from '../dtos/error-response.dto';
 import { ministryParamsSchema } from '../dtos/id.dto';
 import {

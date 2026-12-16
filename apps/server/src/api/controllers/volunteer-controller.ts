@@ -2,9 +2,9 @@ import type { VolunteerId } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IVolunteerHomeManager } from '../../domain/contracts/application/volunteer-home-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
-import type { FastifyTypedInstance } from '../../main/fastify/types';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import type { FastifyController } from '../contracts/fastify-controller';
+import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
 import { authErrorResponses } from '../dtos/error-response.dto';
 import {
   dashboardResponseSchema,

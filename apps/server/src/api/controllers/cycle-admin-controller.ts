@@ -4,10 +4,10 @@ import type { IAuthorityGuard } from '../../domain/contracts/application/authori
 import type { ICycleManager } from '../../domain/contracts/application/cycle-manager';
 import type { ISetupProgressManager } from '../../domain/contracts/application/setup-progress-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
-import type { FastifyTypedInstance } from '../../main/fastify/types';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import { createChurchAdminHook } from '../auth/authority-access';
 import type { FastifyController } from '../contracts/fastify-controller';
+import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
 import {
   createCycleBodySchema,
   createCycleConflictResponseSchema,

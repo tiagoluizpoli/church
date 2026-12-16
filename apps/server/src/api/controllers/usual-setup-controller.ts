@@ -3,10 +3,10 @@ import type { IAuthorityGuard } from '../../domain/contracts/application/authori
 import type { IMinistryManager } from '../../domain/contracts/application/ministry-manager';
 import type { IUsualSetupManager } from '../../domain/contracts/application/usual-setup-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
-import type { FastifyTypedInstance } from '../../main/fastify/types';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import { resolveManagedMinistry } from '../auth/authority-access';
 import type { FastifyController } from '../contracts/fastify-controller';
+import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
 import {
   authErrorResponses,
   errorResponseSchema,

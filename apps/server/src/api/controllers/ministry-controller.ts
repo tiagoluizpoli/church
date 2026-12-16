@@ -5,7 +5,6 @@ import type { IAuthorityGuard } from '../../domain/contracts/application/authori
 import type { IMinistryInvitationManager } from '../../domain/contracts/application/ministry-invitation-manager';
 import type { IMinistryManager } from '../../domain/contracts/application/ministry-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
-import type { FastifyTypedInstance } from '../../main/fastify/types';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import {
   assertMinistryFunction,
@@ -14,6 +13,7 @@ import {
   resolveLeadershipScope,
 } from '../auth/authority-access';
 import type { FastifyController } from '../contracts/fastify-controller';
+import type { FastifyTypedInstance } from '../contracts/fastify-typed-instance.types';
 import { archiveBlockedResponseSchema } from '../dtos/archive-blocker.dto';
 import {
   authErrorResponses,

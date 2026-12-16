@@ -82,14 +82,14 @@ export interface MoveEventTimeBlocksInput {
   tx: TransactionContext;
 }
 
-export interface RetimedEventTimeBlock extends InstantBounds {
+export interface RetimeEventTimeBlock extends InstantBounds {
   eventTimeBlockId: EventTimeBlockId;
   label: string;
 }
 
 export interface RetimeEventTimeBlocksInput {
   churchId: ChurchId;
-  eventTimeBlocks: RetimedEventTimeBlock[];
+  eventTimeBlocks: RetimeEventTimeBlock[];
   tx: TransactionContext;
 }
 

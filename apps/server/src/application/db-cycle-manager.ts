@@ -262,8 +262,8 @@ export class DbCycleManager implements ICycleManager {
       });
       const prefilled = new Set<MinistryId>();
       // Sequential: concurrent queries on one transaction connection warn in pg.
-      for (const answer of this.calendarChanges) {
-        const ministryIds = await answer.previewSend({
+      for (const calendarChange of this.calendarChanges) {
+        const ministryIds = await calendarChange.previewSend({
           ...input,
           draftEvents,
           timeZone: church.timezone,
@@ -302,8 +302,8 @@ export class DbCycleManager implements ICycleManager {
         timeZone: church.timezone,
         tx,
       };
-      for (const answer of this.calendarChanges) {
-        const refusal = await answer.guardSend(send);
+      for (const calendarChange of this.calendarChanges) {
+        const refusal = await calendarChange.guardSend(send);
         if (refusal) throw refusal;
       }
 
@@ -333,8 +333,8 @@ export class DbCycleManager implements ICycleManager {
         tx,
       });
 
-      for (const answer of this.calendarChanges) {
-        await answer.applySend(send);
+      for (const calendarChange of this.calendarChanges) {
+        await calendarChange.applySend(send);
       }
     });
   }

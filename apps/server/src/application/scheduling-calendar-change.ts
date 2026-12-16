@@ -100,15 +100,13 @@ export class SchedulingCalendarChange implements ICalendarChange {
   }
 
   async previewSend(input: CycleSendInput): Promise<MinistryId[]> {
-    return [
-      ...(await this.staffingSeeder.plannedMinistryIds(
-        await this.seedInput(input),
-      )),
-    ];
+    const seedInput = await this.seedInput(input);
+    return [...(await this.staffingSeeder.plannedMinistryIds(seedInput))];
   }
 
   async applySend(input: CycleSendInput): Promise<void> {
-    await this.staffingSeeder.seed(await this.seedInput(input));
+    const seedInput = await this.seedInput(input);
+    await this.staffingSeeder.seed(seedInput);
     await this.enqueueCycleReady(input);
   }
 

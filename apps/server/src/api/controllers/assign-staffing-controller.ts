@@ -37,11 +37,8 @@ import {
   authErrorResponses,
   errorResponseSchema,
 } from '../dtos/error-response.dto';
-import {
-  assignmentParamsSchema,
-  ministryParticipationIdSchema,
-  shiftIdSchema,
-} from '../dtos/id.dto';
+import { assignmentParamsSchema, shiftIdSchema } from '../dtos/id.dto';
+import { ministryParticipationIdSchema } from '../dtos/participation.dto';
 import type {
   AssertAssignmentScopeInput,
   AssignStaffingControllerDependencies,

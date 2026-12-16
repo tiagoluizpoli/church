@@ -129,9 +129,6 @@
       "apps/server/src/domain/branded-ids/assignment-id.ts",
       "apps/server/src/domain/branded-ids/shift-id.ts"
     ],
-    "apps/server/src/domain/entities/ministry-participation.ts": [
-      "apps/server/src/domain/errors/below-full-publish.ts"
-    ],
     "apps/server/src/domain/event-time-block-cancellation.ts": [
       "apps/server/src/domain/services/scheduling/assignment-eligibility.types.ts"
     ],

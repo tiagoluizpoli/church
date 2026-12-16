@@ -8,7 +8,11 @@ import {
 } from '@lunalabs/time';
 import { z } from 'zod';
 import { decodeAnswersListCursor } from '../../domain/answers-list-cursor';
-import { RoleId, SectorId } from '../../domain/branded-ids';
+import {
+  MinistryParticipationId,
+  RoleId,
+  SectorId,
+} from '../../domain/branded-ids';
 import { ANSWER_STATUS_OPTIONS } from '../../domain/contracts/application/availability-check-manager';
 import type { StaffedEventTimeBlock } from '../../domain/contracts/application/participation-reader';
 import type {
@@ -44,9 +48,14 @@ import {
 import {
   cycleIdSchema,
   eventTimeBlockIdSchema,
+  idSchema,
   ministryIdSchema,
-  ministryParticipationIdSchema,
 } from './id.dto';
+
+/** Scheduling's own id schema, as `id.dto.ts` builds Core's. */
+export const ministryParticipationIdSchema = idSchema.transform(
+  MinistryParticipationId.from,
+);
 
 export const participationResponseSchema = z.object({
   id: z.string(),

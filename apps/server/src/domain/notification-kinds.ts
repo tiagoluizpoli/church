@@ -32,12 +32,6 @@ export const requiredChurchIdentitySchema = z.object({
   churchAccent: z.string().nullable(),
 });
 
-/**
- * The typed kind/data map of member Notifications (ADR-0008). Data holds
- * identifiers for deep links plus display facts frozen at first delivery —
- * never finished text, so the UI renders words at read time in its locale.
- * Later Flow specs add their kind here together with its catalog messages.
- */
 export const ministryInvitationNotificationDataSchema = z.object({
   ministryInvitationId: z.uuid(),
   ministryId: z.uuid(),
@@ -110,7 +104,13 @@ export const ministryLeaderLevelChangedNotificationDataSchema = z.object({
   ministryAccessLevel: z.enum(MINISTRY_ACCESS_LEVEL_OPTIONS),
 });
 
-/** Core's inbox kinds: the Ministry invitation and the membership notices. */
+/**
+ * Core's inbox kinds (ADR-0008): the Ministry invitation and the membership
+ * notices. Data holds identifiers for deep links plus display facts frozen at
+ * first delivery, never finished text, so the UI renders words at read time in
+ * its locale. A new Core inbox kind joins here together with its catalog
+ * messages; every other Module keeps its own map.
+ */
 export const coreNotificationKindDataSchemas = {
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   ministry_invitation: ministryInvitationNotificationDataSchema,

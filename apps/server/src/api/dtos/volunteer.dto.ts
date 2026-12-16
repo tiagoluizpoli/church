@@ -144,7 +144,7 @@ export function volunteerDashboardSchemas({
   };
 }
 
-/** The dashboard schemas the composition root builds once for the volunteer controller. */
+/** The dashboard schemas the volunteer controller builds once, in its constructor. */
 export type VolunteerDashboardSchemas = ReturnType<
   typeof volunteerDashboardSchemas
 >;

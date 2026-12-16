@@ -83,7 +83,7 @@ export const SCHEDULING_ERROR_TABLE: Record<SchedulingDomainCode, ErrorEntry> =
       status: 409,
       message: m.error_swap_request_not_open,
     },
-    // Takes `{ min }`, so domainErrorMessage renders it; the table entry only gives the status.
+    // Takes `{ min }`, so schedulingErrorMessage renders it; the table entry only gives the status.
     SWAP_REQUEST_REASON_TOO_SHORT: {
       status: 400,
       message: m.error_swap_request_reason_too_short_generic,
@@ -92,7 +92,7 @@ export const SCHEDULING_ERROR_TABLE: Record<SchedulingDomainCode, ErrorEntry> =
       status: 409,
       message: m.error_swap_request_changed,
     },
-    // Takes `{ max }`, so domainErrorMessage renders it; the table entry only gives the status.
+    // Takes `{ max }`, so schedulingErrorMessage renders it; the table entry only gives the status.
     SWAP_REQUEST_NOTE_TOO_LONG: {
       status: 400,
       message: m.error_swap_request_note_too_long_generic,
@@ -110,7 +110,7 @@ export const SCHEDULING_ERROR_TABLE: Record<SchedulingDomainCode, ErrorEntry> =
       status: 409,
       message: m.error_remind_on_cooldown,
     },
-    // Takes `{ start, end }`, so domainErrorMessage renders it; the table entry only gives the status.
+    // Takes `{ start, end }`, so schedulingErrorMessage renders it; the table entry only gives the status.
     EXPORT_RANGE_OUTSIDE_CYCLE: {
       status: 422,
       message: m.error_export_range_outside_cycle_generic,

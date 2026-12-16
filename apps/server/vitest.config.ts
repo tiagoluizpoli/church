@@ -132,7 +132,7 @@ export default defineConfig({
             './tests/setup/integration-database.ts',
           ],
           include: [
-            'tests/modules/**/*.integration.test.ts',
+            'tests/{modules,shared}/**/*.integration.test.ts',
             'tests/behavior/**/*.test.ts',
             'tests/http/**/*.test.ts',
             'tests/integration/**/*.test.ts',

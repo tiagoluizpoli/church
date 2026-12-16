@@ -11,6 +11,7 @@ import type {
   EmailSenders,
   SenderChoice,
 } from './email-senders.types';
+import { emailTemplates } from './email-templates';
 
 /**
  * Exactly one sender, chosen once: tests are capture, a production
@@ -34,7 +35,11 @@ export function createEmailSenders(config: EmailSenderConfig): EmailSenders {
             : (devSender ?? 'smtp');
 
   if (choice === 'capture') {
-    const capture = new CaptureEmailSender({ appName, platform });
+    const capture = new CaptureEmailSender({
+      appName,
+      platform,
+      templates: emailTemplates,
+    });
     return { serverEmailSender: capture, captureEmailSender: capture };
   }
   if (choice !== 'resend' && Boolean(smtp.user) !== Boolean(smtp.password)) {
@@ -57,7 +62,12 @@ export function createEmailSenders(config: EmailSenderConfig): EmailSenders {
             runtimeConfiguration: config.runtimeConfiguration,
           });
   const serverEmailSender = new PreparingEmailSender({
-    preparer: new TemplateEmailPreparer({ from, appName, platform }),
+    preparer: new TemplateEmailPreparer({
+      from,
+      appName,
+      platform,
+      templates: emailTemplates,
+    }),
     transport,
   });
   return { serverEmailSender, captureEmailSender: undefined };

@@ -4,32 +4,56 @@ import type {
   EmailIdentity,
 } from '@/domain/contracts/infrastructure/email-layout';
 import type {
-  AvailabilityEmail,
   ChainedInvitationEmail,
   ChurchBootstrapInvitationEmail,
   ChurchOfferMinistryFacts,
-  CycleReadyToPrepareEmail,
   EmailLocale,
   EmailPayload,
-  EventCancelledEmail,
-  EventChangedEmail,
   MinistryAddedEmail,
   MinistryInvitationEmail,
   MinistryLeaderLevelChangedEmail,
   MinistryRemovedEmail,
   PasswordResetEmail,
-  SchedulePublishedEmail,
-  ScheduleUpdatedEmail,
-  SwapRequestAnsweredEmail,
-  SwapRequestCoveredEmail,
-  SwapRequestEmail,
-  SwapRequestPlacedEmail,
   TransferDigestEmail,
   VerificationCodeEmail,
 } from '@/domain/contracts/infrastructure/email-sender';
 
-export interface PrepareEmailFromInput {
-  payload: EmailPayload;
+export interface EmailTemplateInput<P extends EmailPayload> {
+  payload: P;
+  locale: EmailLocale;
+  /** Display name for app-branded kinds; injected from composition. */
+  appName: string;
+}
+
+/** One kind's wording; the shared layout adds the markup, sender and identity. */
+export interface EmailTemplate<P extends EmailPayload> {
+  content(input: EmailTemplateInput<P>): EmailContent;
+}
+
+/** The payload of kind `K`, also when one payload type covers several kinds. */
+export type EmailPayloadOfKind<
+  P extends EmailPayload,
+  K extends string,
+> = P extends { kind: infer PayloadKind }
+  ? K extends PayloadKind
+    ? P
+    : never
+  : never;
+
+/** One Module's templates, typed against its own kinds: a missing one fails typecheck. */
+export type EmailTemplates<P extends EmailPayload> = {
+  [K in P['kind']]: EmailTemplate<EmailPayloadOfKind<P, K>>;
+};
+
+/** A Module's template list as the preparer reads it: by kind. */
+export type ModuleEmailTemplates = Readonly<
+  Partial<Record<string, EmailTemplate<EmailPayload>>>
+>;
+
+export interface PrepareEmailFromInput<P extends EmailPayload = EmailPayload> {
+  payload: P;
+  /** Every Module's template list; a kind none of them has is refused. */
+  templates: readonly ModuleEmailTemplates[];
   from: string;
   locale?: EmailLocale;
   /** Display name for app-branded kinds; injected from composition. */
@@ -56,72 +80,6 @@ export interface PrepareLayoutEmailInput {
 
 export interface VerificationCodeContentInput {
   payload: VerificationCodeEmail;
-  locale: EmailLocale;
-}
-
-export type MemberNotificationEmail =
-  | MinistryInvitationEmail
-  | AvailabilityEmail
-  | SchedulePublishedEmail
-  | ScheduleUpdatedEmail
-  | SwapRequestEmail;
-
-export interface MemberNotificationContentInput {
-  payload: MemberNotificationEmail;
-  locale: EmailLocale;
-}
-
-export interface AvailabilityFactLinesInput {
-  payload: AvailabilityEmail;
-  locale: EmailLocale;
-}
-
-export interface CycleReadyToPrepareContentInput {
-  payload: CycleReadyToPrepareEmail;
-  locale: EmailLocale;
-}
-
-export interface EventChangedContentInput {
-  payload: EventChangedEmail;
-  locale: EmailLocale;
-}
-
-export type EventMoveImpact = Extract<
-  EventChangedEmail['change'],
-  { kind: 'move' }
->['impacts'][number];
-
-export interface EventMoveImpactLineInput {
-  impact: EventMoveImpact;
-  locale: EmailLocale;
-}
-
-export interface EventCancelledTitleInput {
-  eventTitle: string;
-  hidden?: boolean;
-  eventTimeBlockId?: string;
-  start: EventCancelledEmail['start'];
-  churchTimezone: string;
-  locale: EmailLocale;
-}
-
-export interface EventCancelledContentInput {
-  payload: EventCancelledEmail;
-  locale: EmailLocale;
-}
-
-export interface SwapRequestAnsweredContentInput {
-  payload: SwapRequestAnsweredEmail;
-  locale: EmailLocale;
-}
-
-export interface SwapRequestCoveredContentInput {
-  payload: SwapRequestCoveredEmail;
-  locale: EmailLocale;
-}
-
-export interface SwapRequestPlacedContentInput {
-  payload: SwapRequestPlacedEmail;
   locale: EmailLocale;
 }
 
@@ -154,6 +112,11 @@ export interface InvitationContentInput {
 export interface WithChurchPlaceInput {
   content: EmailContent;
   payload: { churchName: string; churchLocality?: string };
+  locale: EmailLocale;
+}
+
+export interface MinistryInvitationContentInput {
+  payload: MinistryInvitationEmail;
   locale: EmailLocale;
 }
 

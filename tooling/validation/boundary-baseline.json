@@ -119,9 +119,6 @@
       "apps/server/src/domain/errors/upcoming-assignments.ts",
       "apps/server/src/domain/upcoming-membership-assignments.ts"
     ],
-    "apps/server/src/infrastructure/services/email-templates.ts": [
-      "apps/server/src/infrastructure/services/email-shift-line.ts"
-    ],
     "apps/web/src/features/home/components/priority-line.tsx": [
       "apps/web/src/features/people/people-queries.ts"
     ],

@@ -25,6 +25,7 @@ import {
 import { BetterAuthRedemptionIdentityGateway } from '@/infrastructure/services/better-auth-redemption-identity-gateway';
 import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
 import { ConsoleRedemptionFailureLog } from '@/infrastructure/services/console-redemption-failure-log';
+import { emailTemplates } from '@/main/di/email-templates';
 import { auth, createServerAuth } from '@/main/di/server-auth';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
@@ -92,7 +93,10 @@ beforeEach(async () => {
     invitationVerificationCodeManager: new InvitationVerificationCodeManager({
       churchIdentity: nullChurchIdentity,
       repository: verificationCodeRepository,
-      emailSender: new CaptureEmailSender({ appName: 'Church' }),
+      emailSender: new CaptureEmailSender({
+        appName: 'Church',
+        templates: emailTemplates,
+      }),
       generateCode: () => '123456',
       verificationCodeSecret: 'test-secret',
       config: appConfig,

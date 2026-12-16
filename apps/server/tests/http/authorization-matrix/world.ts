@@ -6,6 +6,7 @@ import type pg from 'pg';
 import { type PersonaSessions, signInPersonas } from './personas';
 import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
 import { createCompositionRoot } from '@/main/di/composition-root';
+import { emailTemplates } from '@/main/di/email-templates';
 import { registerControllers } from '@/main/fastify/register-controllers';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
@@ -52,7 +53,10 @@ export async function buildMatrixWorld(): Promise<MatrixWorld> {
 
   const root = createCompositionRoot({
     objectStorage,
-    emailSender: new CaptureEmailSender({ appName: 'Church' }),
+    emailSender: new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    }),
     webShell: {
       publicOrigin: env.CORS_ORIGIN,
       readIndexHtml: async () => WEB_SHELL_HTML,

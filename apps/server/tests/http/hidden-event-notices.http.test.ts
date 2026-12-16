@@ -37,6 +37,7 @@ import {
 import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositories/drizzle-template-precedence.repository';
 import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
 import { OtelTracing } from '@/infrastructure/services/otel-tracing';
+import { emailTemplates } from '@/main/di/email-templates';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildChurchMembership } from '@/seeds/builders/church';
@@ -189,7 +190,10 @@ async function drain(locale: EmailLocale = 'en') {
     ...appConfig,
     defaultLocale: locale,
   };
-  const emailSender = new CaptureEmailSender({ appName: 'Church' });
+  const emailSender = new CaptureEmailSender({
+    appName: 'Church',
+    templates: emailTemplates,
+  });
   const result = await new OutboxDrainer({
     outboxRepository: harness.outboxRepository,
     kinds: harness.buildKinds({ emailSender, config }),

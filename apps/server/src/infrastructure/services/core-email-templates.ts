@@ -1,0 +1,415 @@
+import { m } from '@church/i18n/messages';
+import { formatInstant } from '@lunalabs/time';
+import type { EmailContent } from '../../domain/contracts/infrastructure/email-layout';
+import type { CoreEmailPayload } from '../../domain/contracts/infrastructure/email-sender';
+import type {
+  EmailTemplates,
+  InvitationContentInput,
+  MinistryAddedContentInput,
+  MinistryInvitationContentInput,
+  MinistryLeaderLevelChangedContentInput,
+  MinistryOfferContentInput,
+  MinistryOfferLinesInput,
+  MinistryRemovedContentInput,
+  PasswordResetContentInput,
+  TransferDigestContentInput,
+  VerificationCodeContentInput,
+  WithChurchPlaceInput,
+} from '../../domain/contracts/infrastructure/email-templates';
+import { formatEmailDuration } from './email-layout';
+import { formatShiftLine } from './email-shift-line';
+
+/** Core's wording, one template per kind it sends. */
+export const coreEmailTemplates: EmailTemplates<CoreEmailPayload> = {
+  'invitation.verification-code': { content: verificationCodeContent },
+  'auth.password-reset': { content: passwordResetContent },
+  'invitation.chained': { content: invitationContent },
+  'invitation.church-bootstrap': { content: invitationContent },
+  'invitation.ministry': { content: ministryInvitationContent },
+  'ministry.removed': { content: ministryRemovedContent },
+  'ministry.added': { content: ministryAddedContent },
+  'ministry.leader-level-changed': {
+    content: ministryLeaderLevelChangedContent,
+  },
+  'transfer.ministry-digest': { content: transferDigestContent },
+  'transfer.leaderless-ministry': { content: transferDigestContent },
+};
+
+/** T2: the code leads; no action, since there is nothing to open. */
+function verificationCodeContent({
+  payload,
+  locale,
+}: VerificationCodeContentInput): EmailContent {
+  const options = { locale };
+  const { code, churchName, to } = payload;
+  const duration = formatEmailDuration({
+    duration: payload.codeLifetime,
+    locale,
+  });
+  return {
+    subject: m.email_verification_code_subject({ code, churchName }, options),
+    greeting: m.email_greeting_transactional({}, options),
+    heading: m.email_verification_code_heading({ code }, options),
+    facts: [
+      m.email_verification_code_body({ churchName }, options),
+      m.email_verification_code_expires({ duration }, options),
+    ],
+    footer: m.email_footer_invitation({ email: to, churchName }, options),
+  };
+}
+
+/** N1: T1's inviter-led offer, greeted by name, with the Church's place. */
+function ministryInvitationContent({
+  payload,
+  locale,
+}: MinistryInvitationContentInput): EmailContent {
+  const options = { locale };
+  const { churchName } = payload;
+  const firstName = payload.recipientFirstName.trim();
+  const base = {
+    greeting: firstName
+      ? m.email_greeting_notification({ firstName }, options)
+      : m.email_greeting_transactional({}, options),
+    footer: m.email_footer_membership({ churchName }, options),
+  };
+  return withChurchPlace({
+    content: {
+      ...base,
+      ...ministryOfferContent({ offer: payload, locale }),
+      action: {
+        label: m.notification_ministry_invitation_action({}, options),
+        url: payload.redemptionUrl,
+      },
+    },
+    payload,
+    locale,
+  });
+}
+
+/** Added to a Ministry on the bell's catalog keys: who added them, as leader or with which Roles, Início. */
+function ministryAddedContent({
+  payload,
+  locale,
+}: MinistryAddedContentInput): EmailContent {
+  const options = { locale };
+  const firstName = payload.recipientFirstName.trim();
+  const title = m.notification_ministry_added_title(
+    { ministryName: payload.ministryName },
+    options,
+  );
+  const { actorName, roleNames } = payload;
+  const addedLine =
+    payload.ministryAccessLevel === 'leader'
+      ? m.notification_ministry_added_body_leader({ actorName }, options)
+      : roleNames.length > 0
+        ? m.notification_ministry_added_body_roles(
+            {
+              actorName,
+              roleNames: new Intl.ListFormat(locale, {
+                type: 'conjunction',
+              }).format(roleNames),
+            },
+            options,
+          )
+        : m.notification_ministry_added_body_volunteer({ actorName }, options);
+  return {
+    subject: title,
+    greeting: firstName
+      ? m.email_greeting_notification({ firstName }, options)
+      : m.email_greeting_transactional({}, options),
+    heading: title,
+    facts: [addedLine],
+    ...ministryAddedOpenList({ payload, locale }),
+    action: {
+      label: m.notification_ministry_added_action({}, options),
+      url: payload.actionUrl,
+    },
+    footer: m.email_footer_membership(
+      { churchName: payload.churchName },
+      options,
+    ),
+  };
+}
+
+/** One line per open check and published Schedule; nothing when none is open. */
+function ministryAddedOpenList({
+  payload,
+  locale,
+}: MinistryAddedContentInput): Pick<EmailContent, 'list'> {
+  const options = { locale };
+  const list = [
+    ...payload.openChecks.map(({ cycleName }) =>
+      m.notification_ministry_added_open_check({ cycleName }, options),
+    ),
+    ...payload.publishedSchedules.map(({ cycleName }) =>
+      m.notification_ministry_added_published_schedule({ cycleName }, options),
+    ),
+  ];
+  return list.length > 0 ? { list } : {};
+}
+
+/** Removed from a Ministry on the bell's catalog keys: who removed them, the message, Início. */
+function ministryRemovedContent({
+  payload,
+  locale,
+}: MinistryRemovedContentInput): EmailContent {
+  const options = { locale };
+  const firstName = payload.recipientFirstName.trim();
+  const title = m.notification_ministry_removed_title(
+    { ministryName: payload.ministryName },
+    options,
+  );
+  const removedLine = m.notification_ministry_removed_body(
+    { actorName: payload.actorName },
+    options,
+  );
+  return {
+    subject: title,
+    greeting: firstName
+      ? m.email_greeting_notification({ firstName }, options)
+      : m.email_greeting_transactional({}, options),
+    heading: title,
+    facts: payload.message
+      ? [
+          removedLine,
+          m.notification_ministry_removed_message(
+            { message: payload.message },
+            options,
+          ),
+        ]
+      : [removedLine],
+    action: {
+      label: m.notification_ministry_removed_action({}, options),
+      url: payload.actionUrl,
+    },
+    footer: m.email_footer_membership(
+      { churchName: payload.churchName },
+      options,
+    ),
+  };
+}
+
+/** Made leader or volunteer, on the bell's catalog keys: the new level in plain words, Início. */
+function ministryLeaderLevelChangedContent({
+  payload,
+  locale,
+}: MinistryLeaderLevelChangedContentInput): EmailContent {
+  const options = { locale };
+  const firstName = payload.recipientFirstName.trim();
+  const names = { ministryName: payload.ministryName };
+  const leader = payload.ministryAccessLevel === 'leader';
+  const title = leader
+    ? m.notification_ministry_leader_level_leader_title(names, options)
+    : m.notification_ministry_leader_level_volunteer_title(names, options);
+  return {
+    subject: title,
+    greeting: firstName
+      ? m.email_greeting_notification({ firstName }, options)
+      : m.email_greeting_transactional({}, options),
+    heading: title,
+    facts: [
+      leader
+        ? m.notification_ministry_leader_level_leader_body({}, options)
+        : m.notification_ministry_leader_level_volunteer_body({}, options),
+    ],
+    action: {
+      label: m.notification_ministry_leader_level_changed_action({}, options),
+      url: payload.actionUrl,
+    },
+    footer: m.email_footer_membership(
+      { churchName: payload.churchName },
+      options,
+    ),
+  };
+}
+
+/** T3: no Church; the action opens the supplied reset URL. */
+function passwordResetContent({
+  payload,
+  locale,
+  appName,
+}: PasswordResetContentInput): EmailContent {
+  const options = { locale };
+  const { to: email, resetUrl } = payload;
+  const duration = formatEmailDuration({
+    duration: payload.linkLifetime,
+    locale,
+  });
+  return {
+    subject: m.email_password_reset_subject({ appName }, options),
+    greeting: m.email_greeting_transactional({}, options),
+    heading: m.email_password_reset_heading({}, options),
+    facts: [
+      m.email_password_reset_body({ email }, options),
+      m.email_password_reset_ignore({}, options),
+      m.email_password_reset_expires({ duration }, options),
+    ],
+    action: {
+      label: m.email_password_reset_action({}, options),
+      url: resetUrl,
+    },
+    footer: m.email_footer_password_reset({ email, appName }, options),
+  };
+}
+
+/** T1: ChurchAdmin-only (bootstrap) and paired Ministry invitations. */
+function invitationContent({
+  payload,
+  locale,
+}: InvitationContentInput): EmailContent {
+  return withChurchPlace({
+    content: invitationBody({ payload, locale }),
+    payload,
+    locale,
+  });
+}
+
+/** Tells a same-named Church apart, as the select-church screen does. */
+function withChurchPlace({
+  content,
+  payload,
+  locale,
+}: WithChurchPlaceInput): EmailContent {
+  const { churchName, churchLocality } = payload;
+  if (!churchLocality) return content;
+  const placeLine = m.email_invitation_church_place(
+    { churchName, locality: churchLocality },
+    { locale },
+  );
+  return { ...content, facts: [placeLine, ...content.facts] };
+}
+
+function invitationBody({
+  payload,
+  locale,
+}: InvitationContentInput): EmailContent {
+  const options = { locale };
+  const { to, churchName, churchTimezone, redemptionUrl } = payload;
+  const expiresAt = formatInstant({
+    instant: payload.expiresAt,
+    timeZone: churchTimezone,
+  });
+  const common = {
+    greeting: m.email_greeting_transactional({}, options),
+    action: {
+      label: m.email_invitation_accept({}, options),
+      url: redemptionUrl,
+    },
+    footer: m.email_footer_invitation({ email: to, churchName }, options),
+  };
+  const expires = m.email_invitation_expires({ expiresAt }, options);
+  if (payload.kind === 'invitation.church-bootstrap') {
+    const title = m.email_invitation_admin_title({ churchName }, options);
+    return {
+      ...common,
+      subject: title,
+      heading: title,
+      facts: [m.email_invitation_admin_body({ churchName }, options), expires],
+      // An upgraded pair: each retained Ministry offer, on one line.
+      list: (payload.ministryOffers ?? []).map((offer) =>
+        ministryOfferLines({ offer: { ...offer, churchName }, locale }).join(
+          ' ',
+        ),
+      ),
+    };
+  }
+  return { ...common, ...ministryOfferContent({ offer: payload, locale }) };
+}
+
+/** T1 and N1 share the inviter-led lead/serve offer: title, body, Roles, expiry. */
+function ministryOfferContent({
+  offer,
+  locale,
+}: MinistryOfferContentInput): Pick<
+  EmailContent,
+  'subject' | 'heading' | 'facts'
+> {
+  const options = { locale };
+  const { churchName, ministryName, inviterName } = offer;
+  const input = { churchName, ministryName, inviterName };
+  const title =
+    offer.ministryAccessLevel === 'leader'
+      ? m.email_invitation_lead_title(input, options)
+      : m.email_invitation_serve_title(input, options);
+  const expires = m.email_invitation_expires(
+    {
+      expiresAt: formatInstant({
+        instant: offer.expiresAt,
+        timeZone: offer.churchTimezone,
+      }),
+    },
+    options,
+  );
+  return {
+    subject: title,
+    heading: title,
+    facts: [...ministryOfferLines({ offer, locale }), expires],
+  };
+}
+
+/** The inviter-led lead/serve line, then its Roles when there are any. */
+function ministryOfferLines({
+  offer,
+  locale,
+}: MinistryOfferLinesInput): [string] | [string, string] {
+  const options = { locale };
+  const { churchName, ministryName, inviterName, roleNames } = offer;
+  const input = { churchName, ministryName, inviterName };
+  const body =
+    offer.ministryAccessLevel === 'leader'
+      ? m.email_invitation_lead_body_inviter(input, options)
+      : m.email_invitation_serve_body_inviter(input, options);
+  if (roleNames.length === 0) return [body];
+  return [
+    body,
+    m.email_invitation_roles({ roles: roleNames.join(', ') }, options),
+  ];
+}
+
+/** N11–12: both kinds share the digest; the leaderless escalation adds why
+ * the recipient got it. Never names the destination Church. */
+function transferDigestContent({
+  payload,
+  locale,
+}: TransferDigestContentInput): EmailContent {
+  const options = { locale };
+  const { churchName, churchTimezone, ministryName, volunteerName } = payload;
+  const subject = m.email_transfer_digest_subject(
+    { volunteerName, ministryName },
+    options,
+  );
+  const list = payload.withdrawnAssignments.map((line) =>
+    formatShiftLine({ ...line, churchTimezone, locale }),
+  );
+  const withdrawals: [string] | [string, string] =
+    list.length > 0
+      ? [
+          m.email_transfer_digest_body({}, options),
+          m.email_transfer_digest_timezone(
+            { timeZone: churchTimezone },
+            options,
+          ),
+        ]
+      : [m.email_transfer_digest_no_assignments({}, options)];
+  return {
+    subject,
+    greeting: m.email_greeting_notification(
+      { firstName: payload.recipientFirstName },
+      options,
+    ),
+    heading: subject,
+    facts:
+      payload.kind === 'transfer.leaderless-ministry'
+        ? [
+            ...withdrawals,
+            m.email_transfer_leaderless_body({ ministryName }, options),
+          ]
+        : withdrawals,
+    list,
+    action: {
+      label: m.email_transfer_digest_action({}, options),
+      url: payload.actionUrl,
+    },
+    footer: m.email_footer_membership({ churchName }, options),
+  };
+}

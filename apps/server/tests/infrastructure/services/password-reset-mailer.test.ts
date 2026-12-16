@@ -7,6 +7,7 @@ import {
 } from '@/infrastructure/services/password-reset-mailer';
 import { PreparingEmailSender } from '@/infrastructure/services/preparing-email-sender';
 import { TemplateEmailPreparer } from '@/infrastructure/services/template-email-preparer';
+import { emailTemplates } from '@/main/di/email-templates';
 
 describe('resetLifetime', () => {
   it.each([
@@ -42,8 +43,14 @@ describe('createPasswordResetMailer', () => {
   });
 
   it('sends a development/staging reset by the delivery mode read at request time', async () => {
-    const mailpit = new CaptureEmailSender({ appName: 'Church' });
-    const resend = new CaptureEmailSender({ appName: 'Church' });
+    const mailpit = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
+    const resend = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     const findEmailDeliveryMode = vi.fn().mockResolvedValue('resend');
     const onSendError = vi.fn();
     const mail = createPasswordResetMailer({
@@ -51,6 +58,7 @@ describe('createPasswordResetMailer', () => {
         preparer: new TemplateEmailPreparer({
           from: 'Church <hi@church.test>',
           appName: 'Church',
+          templates: emailTemplates,
         }),
         transport: new DeliveryModeEmailTransport({
           mailpit,

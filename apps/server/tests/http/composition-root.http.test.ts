@@ -1,12 +1,17 @@
 import { appConfig, withAllParkedOn } from '@church/app-config';
 import { parseInstant } from '@lunalabs/time';
 import { describe, expect, it, vi } from 'vitest';
+import type {
+  ChurchBootstrapInvitationEmail,
+  VerificationCodeEmail,
+} from '@/domain/contracts/infrastructure/email-sender';
 import type { MinistryInvitationRepository } from '@/domain/contracts/infrastructure/ministry-invitation.repository';
 import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
 import {
   type CompositionRootDependencies,
   createCompositionRoot,
 } from '@/main/di/composition-root';
+import { emailTemplates } from '@/main/di/email-templates';
 import { serverAuthOptions } from '@/main/di/server-auth';
 import { registerControllers } from '@/main/fastify/register-controllers';
 import { createFastify } from '@/main/fastify/setup';
@@ -90,17 +95,21 @@ describe('composition root', () => {
   });
 
   it('reads the debug code back from an overridden capture email sender', async () => {
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
+    const payload: VerificationCodeEmail = {
+      kind: 'invitation.verification-code',
+      to: 'invitee@example.com',
+      churchName: 'Church',
+      churchLogoUrl: null,
+      churchAccent: null,
+      code: '123456',
+      codeLifetime: { minutes: 10 },
+    };
     await emailSender.send({
-      payload: {
-        kind: 'invitation.verification-code',
-        to: 'invitee@example.com',
-        churchName: 'Church',
-        churchLogoUrl: null,
-        churchAccent: null,
-        code: '123456',
-        codeLifetime: { minutes: 10 },
-      },
+      payload,
       locale: 'en',
     });
     const { controllers } = createCompositionRoot({
@@ -132,19 +141,23 @@ describe('composition root', () => {
   });
 
   it('reads the captured joining link back from an overridden capture email sender', async () => {
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     const redemptionUrl = 'https://app.church.test/invitations/church/abc';
+    const payload: ChurchBootstrapInvitationEmail = {
+      kind: 'invitation.church-bootstrap',
+      to: 'invitee@example.com',
+      churchName: 'Church',
+      churchLogoUrl: null,
+      churchAccent: null,
+      expiresAt: parseInstant({ value: '2026-08-01T00:00:00.000Z' }),
+      churchTimezone: 'UTC',
+      redemptionUrl,
+    };
     await emailSender.send({
-      payload: {
-        kind: 'invitation.church-bootstrap',
-        to: 'invitee@example.com',
-        churchName: 'Church',
-        churchLogoUrl: null,
-        churchAccent: null,
-        expiresAt: parseInstant({ value: '2026-08-01T00:00:00.000Z' }),
-        churchTimezone: 'UTC',
-        redemptionUrl,
-      },
+      payload,
       locale: 'en',
     });
     const { controllers } = createCompositionRoot({ emailSender });
@@ -166,7 +179,10 @@ describe('composition root', () => {
   });
 
   it('mails password resets through an overridden email sender', async () => {
-    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     createCompositionRoot({ emailSender });
     await serverAuthOptions.sendResetPassword?.({
       user: { email: 'a@example.test' },

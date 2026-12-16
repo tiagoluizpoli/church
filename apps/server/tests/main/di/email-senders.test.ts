@@ -5,9 +5,11 @@ import {
   SmtpEmailTransport,
 } from '@lunalabs/email';
 import { describe, expect, it } from 'vitest';
+import type { PasswordResetEmail } from '@/domain/contracts/infrastructure/email-sender';
 import { TemplateEmailPreparer } from '@/infrastructure/services/template-email-preparer';
 import { createEmailSenders } from '@/main/di/email-senders';
 import type { EmailSenderConfig } from '@/main/di/email-senders.types';
+import { emailTemplates } from '@/main/di/email-templates';
 
 function config(overrides: Partial<EmailSenderConfig>): EmailSenderConfig {
   return {
@@ -73,6 +75,7 @@ describe('createEmailSenders', () => {
     const resend = new TemplateEmailPreparer({
       from: config({}).resend.from,
       appName: 'Church',
+      templates: emailTemplates,
     });
     expect(serverEmailSender.prepare({ payload, locale: 'en' })).toEqual(
       resend.prepare({ payload, locale: 'en' }),
@@ -138,13 +141,14 @@ describe('createEmailSenders', () => {
 
   it('starts when SMTP is unreachable and reports failure on send', async () => {
     const { serverEmailSender } = createEmailSenders(config({}));
+    const payload: PasswordResetEmail = {
+      kind: 'auth.password-reset',
+      to: 'x@example.com',
+      resetUrl: 'https://app.test/r',
+      linkLifetime: { minutes: 5 },
+    };
     const email = serverEmailSender.prepare({
-      payload: {
-        kind: 'auth.password-reset',
-        to: 'x@example.com',
-        resetUrl: 'https://app.test/r',
-        linkLifetime: { minutes: 5 },
-      },
+      payload,
       locale: 'en',
     });
     await expect(serverEmailSender.deliver({ email })).rejects.toMatchObject({

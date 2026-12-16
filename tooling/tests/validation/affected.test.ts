@@ -908,14 +908,14 @@ describe('classifyChanges', () => {
   it('selects the server integration project for an application integration test', () => {
     const plan = classifyChanges({
       changedPaths: [
-        'apps/server/tests/application/planning-phase3.managers.test.ts',
+        'apps/server/tests/behavior/planning-phase3.managers.test.ts',
       ],
     });
 
     expect(plan.testTargets).toEqual([
       {
         testLayer: 'test:integration',
-        testPath: 'tests/application/planning-phase3.managers.test.ts',
+        testPath: 'tests/behavior/planning-phase3.managers.test.ts',
         workspaceName: '@church/server',
       },
     ]);

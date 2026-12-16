@@ -261,14 +261,6 @@ const ROOT_INFRASTRUCTURE_PATHS = new Set([
   'tsconfig.json',
 ]);
 
-const SERVER_INTEGRATION_TEST_PATHS = new Set([
-  'apps/server/tests/application/planning-phase3.managers.test.ts',
-  'apps/server/tests/application/scheduling-phase4.managers.test.ts',
-  'apps/server/tests/application/db-volunteer-manager.volunteer-availability.test.ts',
-  'apps/server/tests/application/db-assignment-manager.assign.test.ts',
-  'apps/server/tests/application/db-assignment-manager.live-changes.test.ts',
-]);
-
 /** True when `head` is `base` plus new `scripts` entries and nothing else. */
 export function isScriptsOnlyAddition({
   base,
@@ -749,8 +741,7 @@ function getTestLayer({
   }
 
   if (workspaceName === '@church/server') {
-    return SERVER_INTEGRATION_TEST_PATHS.has(changedPath) ||
-      changedPath.includes('/tests/behavior/') ||
+    return changedPath.includes('/tests/behavior/') ||
       changedPath.includes('/tests/http/') ||
       changedPath.includes('/tests/integration/') ||
       changedPath.includes('/tests/tenancy/') ||

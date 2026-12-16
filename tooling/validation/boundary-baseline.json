@@ -1,11 +1,5 @@
 {
   "crossings": {
-    "apps/server/src/api/dtos/id.dto.ts": [
-      "apps/server/src/domain/branded-ids/assignment-id.ts",
-      "apps/server/src/domain/branded-ids/availability-check-id.ts",
-      "apps/server/src/domain/branded-ids/shift-id.ts",
-      "apps/server/src/domain/branded-ids/swap-request-id.ts"
-    ],
     "apps/server/src/api/utils/error-messages.ts": [
       "apps/server/src/domain/errors/ask-blocked-flagged-shifts.ts",
       "apps/server/src/domain/errors/headcount-below-assigned.ts",

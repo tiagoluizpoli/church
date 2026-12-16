@@ -13,11 +13,8 @@ import {
   authErrorResponses,
   errorResponseSchema,
 } from '../dtos/error-response.dto';
-import {
-  assignmentParamsSchema,
-  cycleIdSchema,
-  ministryParamsSchema,
-} from '../dtos/id.dto';
+import { cycleIdSchema, ministryParamsSchema } from '../dtos/id.dto';
+import { assignmentParamsSchema } from '../dtos/scheduling-id.dto';
 import {
   answerAvailabilityCheckBodySchema,
   answerConflictResponseSchema,

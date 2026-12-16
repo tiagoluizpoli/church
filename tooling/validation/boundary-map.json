@@ -543,6 +543,7 @@
     "apps/server/src/api/dtos/event-group.dto.ts": "scheduling",
     "apps/server/src/api/dtos/participation.dto.ts": "scheduling",
     "apps/server/src/api/dtos/schedule-export.dto.ts": "scheduling",
+    "apps/server/src/api/dtos/scheduling-id.dto.ts": "scheduling",
     "apps/server/src/api/dtos/swap-request.dto.ts": "scheduling",
     "apps/server/src/api/dtos/volunteer-scheduling.dto.ts": "scheduling",
     "apps/server/src/api/dtos/usual-setup.dto.ts": "scheduling",

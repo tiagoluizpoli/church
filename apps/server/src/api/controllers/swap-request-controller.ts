@@ -10,7 +10,7 @@ import {
   authErrorResponses,
   errorResponseSchema,
 } from '../dtos/error-response.dto';
-import { assignmentParamsSchema } from '../dtos/id.dto';
+import { assignmentParamsSchema } from '../dtos/scheduling-id.dto';
 import {
   raiseSwapRequestBodySchema,
   swapRequestResponseSchema,

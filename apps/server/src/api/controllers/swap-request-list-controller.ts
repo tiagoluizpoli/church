@@ -16,7 +16,8 @@ import {
   authErrorResponses,
   errorResponseSchema,
 } from '../dtos/error-response.dto';
-import { ministryIdSchema, swapRequestIdSchema } from '../dtos/id.dto';
+import { ministryIdSchema } from '../dtos/id.dto';
+import { swapRequestIdSchema } from '../dtos/scheduling-id.dto';
 import {
   coverSwapRequestBodySchema,
   coverSwapRequestConflictSchema,

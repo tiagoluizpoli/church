@@ -1016,6 +1016,12 @@ export class DbPlanningEventManager implements IPlanningEventManager {
         deltaMs: proposal.deltaMs,
         tx,
       });
+      await this.eventRepository.moveEventShifts({
+        churchId,
+        eventTimeBlockIds: movedBlockIds,
+        deltaMs: proposal.deltaMs,
+        tx,
+      });
       const eventTimeBlocks = await this.eventTimeBlockRepository.listByEvent({
         churchId,
         eventId,
@@ -1295,6 +1301,10 @@ export class DbPlanningEventManager implements IPlanningEventManager {
           label,
           ...proposed,
         })),
+        tx,
+      });
+      await this.eventRepository.retimeShifts({
+        churchId,
         shifts: shifts.flatMap(({ shiftId, eventTimeBlockId, start, end }) => {
           const block = keptById.get(eventTimeBlockId);
           if (!block) return [];

@@ -62,10 +62,12 @@ import type {
   ListMoveScopeAssignmentsInput,
   ListScopeParticipatingMinistriesInput,
   LockEventParticipationsInput,
+  MoveEventShiftsInput,
   MoveEventTimeBlocksInput,
   PlanningEventRepository,
   RemoveLastToldAssignmentsInput,
   RetimeEventTimeBlocksInput,
+  RetimeShiftsInput,
   ScopeParticipatingMinistry,
   UpdatePlanningEventInput,
 } from '../../domain/contracts/infrastructure/planning-event.repository';
@@ -605,6 +607,17 @@ export class DrizzlePlanningEventRepository implements PlanningEventRepository {
           inArray(eventTimeBlock.id, eventTimeBlockIds),
         ),
       );
+  }
+
+  async moveEventShifts({
+    churchId,
+    eventTimeBlockIds,
+    deltaMs,
+    tx,
+  }: MoveEventShiftsInput): Promise<void> {
+    if (eventTimeBlockIds.length === 0) return;
+    const client = getClient({ db: this.db, tx });
+    const delta = sql`(${deltaMs} * interval '1 millisecond')`;
     await client
       .update(shift)
       .set({
@@ -651,7 +664,6 @@ export class DrizzlePlanningEventRepository implements PlanningEventRepository {
   async retimeEventTimeBlocks({
     churchId,
     eventTimeBlocks,
-    shifts,
     tx,
   }: RetimeEventTimeBlocksInput): Promise<void> {
     const client = getClient({ db: this.db, tx });
@@ -698,6 +710,14 @@ export class DrizzlePlanningEventRepository implements PlanningEventRepository {
         .set({ label, startTime, endTime })
         .where(isolated);
     }
+  }
+
+  async retimeShifts({
+    churchId,
+    shifts,
+    tx,
+  }: RetimeShiftsInput): Promise<void> {
+    const client = getClient({ db: this.db, tx });
     for (const { shiftId, start, end } of shifts) {
       await client
         .update(shift)

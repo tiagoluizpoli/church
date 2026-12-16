@@ -337,9 +337,11 @@ export function createPlanningEventRepositoryFake() {
       vi.fn<PlanningEventRepository['listScopeParticipatingMinistries']>(),
     moveEventTimeBlocks:
       vi.fn<PlanningEventRepository['moveEventTimeBlocks']>(),
+    moveEventShifts: vi.fn<PlanningEventRepository['moveEventShifts']>(),
     listEventShifts: vi.fn<PlanningEventRepository['listEventShifts']>(),
     retimeEventTimeBlocks:
       vi.fn<PlanningEventRepository['retimeEventTimeBlocks']>(),
+    retimeShifts: vi.fn<PlanningEventRepository['retimeShifts']>(),
     listCancellationScopeAssignments:
       vi.fn<PlanningEventRepository['listCancellationScopeAssignments']>(),
     cancelEventTimeBlock:

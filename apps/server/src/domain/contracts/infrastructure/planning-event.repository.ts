@@ -142,7 +142,15 @@ export interface ScopeParticipatingMinistry {
 export interface MoveEventTimeBlocksInput {
   churchId: ChurchId;
   eventTimeBlockIds: EventTimeBlockId[];
-  /** Added to each block's and each of its Shifts' start and end. */
+  /** Added to each block's start and end. */
+  deltaMs: number;
+  tx: TransactionContext;
+}
+
+export interface MoveEventShiftsInput {
+  churchId: ChurchId;
+  eventTimeBlockIds: EventTimeBlockId[];
+  /** Added to each of the blocks' Shifts' start and end. */
   deltaMs: number;
   tx: TransactionContext;
 }
@@ -170,7 +178,12 @@ export interface RetimedShift extends InstantBounds {
 export interface RetimeEventTimeBlocksInput {
   churchId: ChurchId;
   eventTimeBlocks: RetimedEventTimeBlock[];
-  /** The new bounds of the blocks' Shifts, computed by the caller. */
+  tx: TransactionContext;
+}
+
+export interface RetimeShiftsInput {
+  churchId: ChurchId;
+  /** The new bounds of the Shifts, computed by the caller. */
   shifts: RetimedShift[];
   tx: TransactionContext;
 }
@@ -264,15 +277,19 @@ export interface PlanningEventRepository {
   listScopeParticipatingMinistries(
     input: ListScopeParticipatingMinistriesInput,
   ): Promise<ScopeParticipatingMinistry[]>;
-  /** Shifts the blocks and all of their Shifts by one delta. */
+  /** Shifts the blocks by one delta, recording each move. */
   moveEventTimeBlocks(input: MoveEventTimeBlocksInput): Promise<void>;
+  /** Shifts every Shift of the blocks by one delta. */
+  moveEventShifts(input: MoveEventShiftsInput): Promise<void>;
   /** The Shifts of the blocks, every one of them. */
   listEventShifts(input: ListEventShiftsInput): Promise<EventShiftBounds[]>;
   /**
-   * Sets each block's label and bounds and each Shift's bounds, recording a
-   * move of every block whose bounds change, as `moveEventTimeBlocks` does.
+   * Sets each block's label and bounds, recording a move of every block
+   * whose bounds change, as `moveEventTimeBlocks` does.
    */
   retimeEventTimeBlocks(input: RetimeEventTimeBlocksInput): Promise<void>;
+  /** Sets each Shift's bounds. */
+  retimeShifts(input: RetimeShiftsInput): Promise<void>;
   /**
    * The active Assignments (draft, pending) on the cancellation
    * scope, flagged published (pending in a published Schedule) and

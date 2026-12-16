@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   EventId,
-  ParticipationEventTimeBlockInclusionId,
   TeamId,
   UnavailableShiftId,
   UsualSetupId,
@@ -12,10 +11,6 @@ describe('Branded ID factories', () => {
     ['EventId', EventId],
     ['UnavailableShiftId', UnavailableShiftId],
     ['UsualSetupId', UsualSetupId],
-    [
-      'ParticipationEventTimeBlockInclusionId',
-      ParticipationEventTimeBlockInclusionId,
-    ],
     ['TeamId', TeamId],
   ])('%s.from() returns the raw string branded as the id type', (_name, brand) => {
     const raw = 'e2e11111-1111-1111-a111-111111111111';

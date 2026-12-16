@@ -274,7 +274,6 @@
     "apps/server/src/domain/branded-ids/ministry-id.ts": "core",
     "apps/server/src/domain/branded-ids/ministry-invitation-id.ts": "core",
     "apps/server/src/domain/branded-ids/ministry-participation-id.ts": "scheduling",
-    "apps/server/src/domain/branded-ids/participation-event-time-block-inclusion-id.ts": "scheduling",
     "apps/server/src/domain/branded-ids/role-id.ts": "core",
     "apps/server/src/domain/branded-ids/sector-id.ts": "core",
     "apps/server/src/domain/branded-ids/team-id.ts": "core",

@@ -3,7 +3,6 @@
   "apps/server/tests/api/controllers/redemption-controller-debug-disabled.test.ts",
   "apps/server/tests/api/controllers/redemption-controller.test.ts",
   "apps/server/tests/domain/authority-service.test.ts",
-  "apps/server/tests/domain/branded-ids.test.ts",
   "apps/server/tests/domain/repositories/branded-ids.test.ts",
   "apps/server/tests/domain/repositories/transaction-context.test.ts",
   "apps/server/tests/domain/repositories/unit-of-work-integration.test.ts",

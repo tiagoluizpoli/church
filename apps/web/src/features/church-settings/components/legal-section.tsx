@@ -2,7 +2,7 @@ import { m } from '@church/i18n/messages';
 import { Building2, FileText } from 'lucide-react';
 import { IconInputField } from '@/components/icon-input-field';
 import { Switch } from '@/components/ui/switch';
-import type { LegalProfileDraft } from '@/features/church-settings/church-settings-form';
+import type { LegalProfileDraft } from '@/features/church-settings/church-settings-form.types';
 
 type FieldErrors = Record<string, string>;
 

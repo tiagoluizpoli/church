@@ -1,4 +1,4 @@
-import type { ChurchSettingsForm } from '@/features/church-settings/church-settings-form';
+import type { ChurchSettingsForm } from '@/features/church-settings/church-settings-form.types';
 
 type GroupedForm = Pick<
   ChurchSettingsForm,

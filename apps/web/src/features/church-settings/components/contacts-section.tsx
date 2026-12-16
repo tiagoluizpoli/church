@@ -28,7 +28,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import type { ContactType } from '@/features/church-settings/church-settings-form';
+import type { ContactType } from '@/features/church-settings/church-settings-form.types';
 import { GroupField } from '@/features/church-settings/components/group-field';
 import { useControlSizes } from '@/features/church-settings/use-control-sizes';
 import { cn } from '@/lib/utils';

@@ -1,5 +1,5 @@
 import type { SocialNetwork } from '@church/domain-rules/social-networks';
-import type { SocialLinkDraft } from '@/features/church-settings/church-settings-form';
+import type { SocialLinkDraft } from '@/features/church-settings/church-settings-form.types';
 
 export type FieldErrors = Record<string, string>;
 

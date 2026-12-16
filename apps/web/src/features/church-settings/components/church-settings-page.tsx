@@ -47,12 +47,12 @@ import {
   WorkspacePage,
 } from '@/components/workspace-page';
 import {
-  type ChurchSettingsForm,
   clearEditedErrors,
   paintableAccent,
   toChurchSettingsForm,
   toSaveBody,
 } from '@/features/church-settings/church-settings-form';
+import type { ChurchSettingsForm } from '@/features/church-settings/church-settings-form.types';
 import {
   checkChurchSlug,
   fieldErrorsOf,

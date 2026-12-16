@@ -59,7 +59,7 @@ import {
   lookupCep,
   normalizeCep,
 } from '@/features/church-settings/cep-client';
-import type { AddressDraft } from '@/features/church-settings/church-settings-form';
+import type { AddressDraft } from '@/features/church-settings/church-settings-form.types';
 import {
   createPlaceSearch,
   isMapsEnabled,

@@ -3,6 +3,7 @@ import { DbCycleManager } from '@/application/db-cycle-manager';
 import { DbEventTemplateManager } from '@/application/db-event-template-manager';
 import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
 import { ChurchId } from '@/domain/branded-ids';
+import { OverlappingCycleError } from '@/domain/errors/overlapping-cycle';
 import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
 import { DrizzleActuallyServesRepository } from '@/infrastructure/repositories/drizzle-actually-serves.repository';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
@@ -86,22 +87,23 @@ describe('Planning transaction guarantees', () => {
       cycleManager.createCycle({
         churchId: churchAId,
         name: 'Concurrent A',
-        startDate: new Date('2026-11-01T00:00:00.000Z'),
-        endDate: new Date('2026-12-01T00:00:00.000Z'),
+        startDate: new Date('2099-11-01T00:00:00.000Z'),
+        endDate: new Date('2099-12-01T00:00:00.000Z'),
       }),
       cycleManager.createCycle({
         churchId: churchAId,
         name: 'Concurrent B',
-        startDate: new Date('2026-11-15T00:00:00.000Z'),
-        endDate: new Date('2026-12-15T00:00:00.000Z'),
+        startDate: new Date('2099-11-15T00:00:00.000Z'),
+        endDate: new Date('2099-12-15T00:00:00.000Z'),
       }),
     ]);
 
     expect(
       results.filter((result) => result.status === 'fulfilled'),
     ).toHaveLength(1);
-    expect(
-      results.filter((result) => result.status === 'rejected'),
-    ).toHaveLength(1);
+    const rejected = results.filter((result) => result.status === 'rejected');
+    expect(rejected).toHaveLength(1);
+    // Only the overlap may refuse it, never another rule such as an ended Cycle.
+    expect(rejected[0]?.reason).toBeInstanceOf(OverlappingCycleError);
   });
 });

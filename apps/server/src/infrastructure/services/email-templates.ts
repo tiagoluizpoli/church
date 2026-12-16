@@ -28,7 +28,7 @@ export function prepareEmail({
     Object.hasOwn(list, payload.kind),
   )?.[payload.kind];
   if (!template) {
-    throw new Error(`No email template for ${JSON.stringify(payload)}`);
+    throw new Error(`No email template for ${payload.kind}`);
   }
   const content = template.content({ payload, locale, appName });
   const { churchName } = payload;

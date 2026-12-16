@@ -59,11 +59,13 @@ describe('email templates', () => {
       appName: 'Church',
       templates: emailTemplates,
     });
-    expect(() =>
+    const prepareUnknown = () =>
       preparer.prepare({
         payload: { kind: 'unknown.kind', to: 'member@example.com' },
         locale: 'en',
-      }),
-    ).toThrow('No email template for');
+      });
+    expect(prepareUnknown).toThrow('No email template for');
+    // ADR-0014: the message reaches logs, so it never carries the address.
+    expect(prepareUnknown).not.toThrow('member@example.com');
   });
 });

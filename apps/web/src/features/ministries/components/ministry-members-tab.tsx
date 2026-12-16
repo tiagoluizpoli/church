@@ -28,8 +28,8 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { MinistryMembersInvite } from '@/features/ministries/components/ministry-members-invite';
-import { RoleBadges } from '@/features/people/components/role-badges';
 import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
+import { RoleBadges } from '@/shared/ministry-membership/role-badges';
 import {
   MINISTRY_MEMBERS_SEARCH_MAX_LENGTH,
   useMinistryMembers,

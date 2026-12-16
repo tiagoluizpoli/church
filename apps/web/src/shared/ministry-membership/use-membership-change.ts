@@ -3,16 +3,16 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { toast } from 'sonner';
-import { resetAfterSelfDemotion } from '@/features/people/authority-refresh';
+import { useAccessReads } from '@/shared/components/access-reads';
+import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
+import { CALLER_CAPABILITIES_QUERY_KEY } from '@/shared/hooks/use-caller-capabilities';
+import { resetAfterSelfDemotion } from '@/shared/ministry-membership/authority-refresh';
 import type {
   CloseIfStaleInput,
   MembershipRefusal,
   RefusalBody,
   UseMembershipChangeInput,
-} from '@/features/people/use-membership-change.types';
-import { useAccessReads } from '@/shared/components/access-reads';
-import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
-import { CALLER_CAPABILITIES_QUERY_KEY } from '@/shared/hooks/use-caller-capabilities';
+} from '@/shared/ministry-membership/use-membership-change.types';
 import { peopleQueryKey } from '@/shared/people/people-query-keys';
 import { ministryMembersRootQueryKey } from '@/shared/queries/ministry-members-queries';
 

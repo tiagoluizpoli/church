@@ -1,9 +1,9 @@
-import { INVITATIONS_QUERY_KEY } from '@/features/invitations/invitation-queries';
+import { CALLER_CAPABILITIES_QUERY_KEY } from '@/shared/hooks/use-caller-capabilities';
+import { INVITATIONS_QUERY_KEY } from '@/shared/invitations/invitations-query-key';
 import type {
   ResetAfterSelfDemotionInput,
   SelfDemotionReset,
-} from '@/features/people/authority-refresh.types';
-import { CALLER_CAPABILITIES_QUERY_KEY } from '@/shared/hooks/use-caller-capabilities';
+} from '@/shared/ministry-membership/authority-refresh.types';
 import {
   peopleDetailQueryKey,
   peopleQueryKey,

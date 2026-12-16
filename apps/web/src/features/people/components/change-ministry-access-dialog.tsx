@@ -13,13 +13,13 @@ import {
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
 import type { SelfAwareMembershipDialogProps } from '@/features/people/components/membership-dialog.types';
-import { MinistryPlaceFields } from '@/features/people/components/ministry-place-fields';
 import { UpcomingAssignmentsAlert } from '@/features/people/components/upcoming-assignments-alert';
+import { MinistryPlaceFields } from '@/shared/ministry-membership/ministry-place-fields';
 import {
   readMembershipRefusal,
   useMembershipChange,
-} from '@/features/people/use-membership-change';
-import type { MembershipFailure } from '@/features/people/use-membership-change.types';
+} from '@/shared/ministry-membership/use-membership-change';
+import type { MembershipFailure } from '@/shared/ministry-membership/use-membership-change.types';
 import { peopleApi } from '@/utils/api-instances';
 
 /** Make leader / Make volunteer on one Ministry card; a demotion with no active Role asks for Roles in the same dialog. */

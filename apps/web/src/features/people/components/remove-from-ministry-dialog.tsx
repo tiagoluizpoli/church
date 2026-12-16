@@ -22,8 +22,8 @@ import { UpcomingAssignmentsAlert } from '@/features/people/components/upcoming-
 import {
   readMembershipRefusal,
   useMembershipChange,
-} from '@/features/people/use-membership-change';
-import type { MembershipFailure } from '@/features/people/use-membership-change.types';
+} from '@/shared/ministry-membership/use-membership-change';
+import type { MembershipFailure } from '@/shared/ministry-membership/use-membership-change.types';
 import { peopleApi } from '@/utils/api-instances';
 
 /** The server's bound on the remover's message. */

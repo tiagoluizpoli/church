@@ -1,5 +1,5 @@
 {
-  "mode": "shrink-only",
+  "mode": "clean-on-touch",
   "files": {
     "apps/server/src/modules/scheduling/application/db-availability-check-manager.ts": 1,
     "apps/server/src/modules/core/application/db-event-template-manager.ts": 1,

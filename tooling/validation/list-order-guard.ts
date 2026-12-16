@@ -390,7 +390,8 @@ export function findClientSorts({ files }: { files: SourceFile[] }) {
 /**
  * shrink-only: listed files keep their sorts even when a branch touches them.
  * clean-on-touch: a branch that touches a listed file must remove its sorts.
- * Step 5 of #1534 (#1542) flips shrink-only to clean-on-touch.
+ * Step 5 of #1534 flipped shrink-only to clean-on-touch (#1542), which also
+ * ended ADR-0017's "only moved" exception.
  */
 export type SortBaselineMode = 'shrink-only' | 'clean-on-touch';
 const SORT_BASELINE_MODES: SortBaselineMode[] = [

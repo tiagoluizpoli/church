@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import {
-  domainErrorMessage,
-  VALIDATION_REASON_MESSAGES,
-} from '@/api/utils/error-messages';
-import { ERROR_TABLE, errorStatus } from '@/api/utils/error-table';
 import { DuplicateHeadcountError } from '@/domain/errors/duplicate-headcount';
 import { DuplicateTemplateBlockLabelError } from '@/domain/errors/duplicate-template-block-label';
 import { DuplicateTemplateNameError } from '@/domain/errors/duplicate-template-name';
 import { VALIDATION_REASONS } from '@/domain/errors/validation-rule-error';
+import {
+  domainErrorMessage,
+  ERROR_TABLE,
+  errorStatus,
+  VALIDATION_REASON_MESSAGES,
+} from '@/main/fastify/error-catalog';
 
 // Codes thrown by the domain that never become an HTTP response.
 const NEVER_HTTP = [

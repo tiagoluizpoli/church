@@ -548,6 +548,8 @@
     "apps/server/src/api/dtos/volunteer-scheduling.dto.ts": "scheduling",
     "apps/server/src/api/dtos/usual-setup.dto.ts": "scheduling",
     "apps/server/src/api/utils/schedule-export-render{,.types}.ts": "scheduling",
+    "apps/server/src/api/utils/scheduling-error-messages.ts": "scheduling",
+    "apps/server/src/api/utils/scheduling-error-table{,.types}.ts": "scheduling",
     "apps/server/src/application/assignment-lifecycle.ts": "scheduling",
     "apps/server/src/application/db-assignment-manager.ts": "scheduling",
     "apps/server/src/application/db-assignment-proposal-manager.ts": "scheduling",

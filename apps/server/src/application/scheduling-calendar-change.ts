@@ -356,9 +356,6 @@ export class SchedulingCalendarChange implements ICalendarChange {
         tx,
       });
     const impact = summarizeCancellationImpact({
-      scope,
-      event,
-      resolved,
       assignments: scopeAssignments,
       ministries,
     });

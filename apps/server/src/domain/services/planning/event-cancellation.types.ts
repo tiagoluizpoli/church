@@ -50,3 +50,9 @@ export interface CancellationImpact {
   ministries: CancellationMinistryImpact[];
   openSwapRequestCount: number;
 }
+
+/** A Module's part of what a cancellation affects: who it tells and closes. */
+export type EventCancellationImpact = Pick<
+  CancellationImpact,
+  'volunteerCount' | 'ministryCount' | 'ministries' | 'openSwapRequestCount'
+>;

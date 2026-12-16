@@ -14,8 +14,8 @@ import type { Cycle } from '../../entities/cycle';
 import type { Event, EventWithEventTimeBlocks } from '../../entities/event';
 import type { EventTimeBlock } from '../../entities/event-time-block';
 import type {
-  CancellationImpact,
   CancellationScope,
+  EventCancellationImpact,
   ResolvedCancellationScope,
 } from '../../services/planning/event-cancellation.types';
 import type { EditProposal } from '../../services/planning/event-edit.types';
@@ -163,11 +163,7 @@ export interface EventCancellationInput {
   tx: TransactionContext;
 }
 
-/** A Module's part of what a cancellation affects: who it tells and closes. */
-export type EventCancellationImpact = Pick<
-  CancellationImpact,
-  'volunteerCount' | 'ministryCount' | 'ministries' | 'openSwapRequestCount'
->;
+export type { EventCancellationImpact };
 
 export interface EventCancelledInput {
   /** The ChurchAdmin who confirms; audits the cancellations. */

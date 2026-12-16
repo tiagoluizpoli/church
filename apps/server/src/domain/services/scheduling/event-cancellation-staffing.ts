@@ -1,14 +1,11 @@
 import type { MinistryId } from '../../branded-ids';
-import type { CancellationImpact } from '../planning/event-cancellation.types';
+import type { EventCancellationImpact } from '../planning/event-cancellation.types';
 import type { SummarizeCancellationImpactInput } from './event-cancellation-staffing.types';
 
 export function summarizeCancellationImpact({
-  scope,
-  event,
-  resolved: { start, end },
   assignments,
   ministries,
-}: SummarizeCancellationImpactInput): CancellationImpact {
+}: SummarizeCancellationImpactInput): EventCancellationImpact {
   const published = assignments.filter((row) => row.published);
   const toldIn = (ministryId: MinistryId) =>
     new Set(
@@ -23,11 +20,6 @@ export function summarizeCancellationImpact({
   }));
   const told = new Set(published.map(({ volunteerId }) => volunteerId));
   return {
-    scope,
-    eventId: event.id,
-    eventTitle: event.title,
-    start,
-    end,
     volunteerCount: told.size,
     ministryCount: rows.filter(({ volunteerCount }) => volunteerCount > 0)
       .length,

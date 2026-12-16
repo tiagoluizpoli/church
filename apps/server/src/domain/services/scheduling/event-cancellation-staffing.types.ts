@@ -7,11 +7,6 @@ import type {
   UserId,
   VolunteerId,
 } from '../../branded-ids';
-import type { Event } from '../../entities/event';
-import type {
-  CancellationScope,
-  ResolvedCancellationScope,
-} from '../planning/event-cancellation.types';
 
 /** One active Assignment on the cancelled scope, with the facts N9 freezes. */
 export interface CancellationScopeAssignment {
@@ -43,9 +38,6 @@ export interface CancellationMinistry {
 }
 
 export interface SummarizeCancellationImpactInput {
-  scope: CancellationScope;
-  event: Event;
-  resolved: ResolvedCancellationScope;
   assignments: CancellationScopeAssignment[];
   ministries: CancellationMinistry[];
 }

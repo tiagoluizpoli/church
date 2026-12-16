@@ -1,6 +1,7 @@
 import type { IAssignmentLifecycle } from './assignment-lifecycle';
 import type {
   EventAddedInput,
+  EventCancellationImpact,
   EventCancellationInput,
   EventCancelledInput,
   EventChangeWithdrawInput,
@@ -22,7 +23,6 @@ import type { VolunteerRepository } from '@/domain/contracts/infrastructure/volu
 import type { Church } from '@/domain/entities/church';
 import type { Cycle } from '@/domain/entities/cycle';
 import type { Event } from '@/domain/entities/event';
-import type { CancellationImpact } from '@/domain/services/planning/event-cancellation.types';
 import type { InstantBounds } from '@/domain/services/planning/event-move.types';
 import type { CancellationScopeAssignment } from '@/domain/services/scheduling/event-cancellation-staffing.types';
 import type {
@@ -72,7 +72,7 @@ export interface EnqueueEventCancelledInput
   extends EventCancellationInput,
     EventCancelledInput {
   /** The impact the leaders are told, as read under the confirm's locks. */
-  impact: CancellationImpact;
+  impact: EventCancellationImpact;
   /** The scope's active Assignments before any cancellation. */
   scopeAssignments: CancellationScopeAssignment[];
 }

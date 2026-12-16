@@ -1,7 +1,7 @@
 import { m } from '@church/i18n/messages';
 import { toast } from 'sonner';
-import type { ShowAddedToastInput } from '@/features/ministries/show-added-toast.types';
 import { showUndoToast } from '@/shared/components/undo-toast';
+import type { ShowAddedToastInput } from '@/shared/ministry-membership/show-added-toast.types';
 import { isConflict } from '@/shared/utils/http-status';
 import { adminApi } from '@/utils/api-instances';
 

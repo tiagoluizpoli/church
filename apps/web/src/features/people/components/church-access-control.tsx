@@ -20,10 +20,10 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
-import { resetAfterSelfDemotion } from '@/features/people/authority-refresh';
 import { useAccessReads } from '@/shared/components/access-reads';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { CALLER_CAPABILITIES_QUERY_KEY } from '@/shared/hooks/use-caller-capabilities';
+import { resetAfterSelfDemotion } from '@/shared/ministry-membership/authority-refresh';
 import { peopleQueryKey } from '@/shared/people/people-query-keys';
 import { peopleApi } from '@/utils/api-instances';
 

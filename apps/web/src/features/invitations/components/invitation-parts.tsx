@@ -21,8 +21,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Spinner } from '@/components/ui/spinner';
-import { INVITATIONS_QUERY_KEY } from '@/features/invitations/invitation-queries';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
+import { INVITATIONS_QUERY_KEY } from '@/shared/invitations/invitations-query-key';
 import { adminApi, invitationsApi } from '@/utils/api-instances';
 
 const RESEND_REFUSALS: Record<string, () => string> = {

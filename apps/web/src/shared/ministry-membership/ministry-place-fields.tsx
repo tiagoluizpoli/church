@@ -8,15 +8,15 @@ import { Label } from '@/components/ui/label';
 import { Pending } from '@/components/ui/pending';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/utils';
+import { MinistrySelect } from '@/shared/components/ministry-select';
 import type {
   LevelChoiceProps,
   MinistryFieldProps,
   MinistryPlaceFieldsProps,
   MinistryPlaceLevel,
   RoleFieldProps,
-} from '@/features/people/components/ministry-place-fields.types';
-import { cn } from '@/lib/utils';
-import { MinistrySelect } from '@/shared/components/ministry-select';
+} from '@/shared/ministry-membership/ministry-place-fields.types';
 import { useMinistryRoles } from '@/shared/queries/role-queries';
 
 const LEVELS = ['volunteer', 'leader'] as const;

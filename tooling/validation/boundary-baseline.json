@@ -121,48 +121,6 @@
     ],
     "apps/server/src/infrastructure/services/email-templates.ts": [
       "apps/server/src/infrastructure/services/email-shift-line.ts"
-    ],
-    "apps/web/src/features/invitations/components/invitation-list-page.tsx": [
-      "apps/web/src/features/people/components/people-tabs.tsx",
-      "apps/web/src/features/people/use-drop-unknown-ministry.ts"
-    ],
-    "apps/web/src/features/invitations/components/invite-dialog.tsx": [
-      "apps/web/src/features/people/components/ministry-place-fields.tsx"
-    ],
-    "apps/web/src/features/ministries/components/add-ministry-member-dialog.tsx": [
-      "apps/web/src/features/people/components/ministry-place-fields.tsx",
-      "apps/web/src/features/people/components/ministry-place-fields.types.ts",
-      "apps/web/src/features/people/use-membership-change.ts"
-    ],
-    "apps/web/src/features/ministries/components/ministry-archive.tsx": [
-      "apps/web/src/features/invitations/invitation-queries.ts"
-    ],
-    "apps/web/src/features/ministries/components/ministry-member-actions.tsx": [
-      "apps/web/src/features/people/components/change-ministry-access-dialog.tsx",
-      "apps/web/src/features/people/components/edit-roles-dialog.tsx",
-      "apps/web/src/features/people/components/ministry-card.types.ts",
-      "apps/web/src/features/people/components/remove-from-ministry-dialog.tsx",
-      "apps/web/src/features/people/people-queries.ts"
-    ],
-    "apps/web/src/features/ministries/components/ministry-member-actions.types.ts": [
-      "apps/web/src/features/people/components/ministry-card.types.ts"
-    ],
-    "apps/web/src/features/ministries/components/ministry-members-invite.tsx": [
-      "apps/web/src/features/invitations/components/invite-dialog.tsx"
-    ],
-    "apps/web/src/features/ministries/components/ministry-members-tab.tsx": [
-      "apps/web/src/features/people/components/role-badges.tsx"
-    ],
-    "apps/web/src/features/people/authority-refresh.ts": [
-      "apps/web/src/features/invitations/invitation-queries.ts"
-    ],
-    "apps/web/src/features/people/components/add-to-ministry-dialog.tsx": [
-      "apps/web/src/features/ministries/components/add-ministry-member-dialog.tsx",
-      "apps/web/src/features/ministries/show-added-toast.tsx"
-    ],
-    "apps/web/src/features/people/components/people-directory-page.tsx": [
-      "apps/web/src/features/invitations/components/invite-dialog.tsx",
-      "apps/web/src/features/invitations/invitation-queries.ts"
     ]
   }
 }

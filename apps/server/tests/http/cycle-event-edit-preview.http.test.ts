@@ -1325,6 +1325,19 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit', () => {
         { status: 'covered', closedBy: seed.adminUserId },
       ],
     );
+    // The notice counts Ana and Bia as they were before the withdrawal.
+    const notices = await db.select().from(outboxMessage);
+    expect(notices.map(({ payload }) => payload)).toEqual([
+      expect.objectContaining({
+        kind: 'event_changed',
+        data: expect.objectContaining({
+          change: expect.objectContaining({
+            volunteerCount: 2,
+            impacts: [expect.objectContaining({ volunteerCount: 2 })],
+          }),
+        }),
+      }),
+    ]);
   });
 
   it('enqueues one N10 change row per affected leader with the old and new Event bounds', async () => {
@@ -1383,6 +1396,73 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit', () => {
         }),
       }),
     ]);
+  });
+
+  it('clears the UnavailableShifts of a dropped block and keeps those of the other blocks', async () => {
+    const seed = await signIn();
+    const churchId = seed.churchAId;
+    const { cycle, sunday, media, ana } = await seedStaffedSunday({
+      churchId,
+      ministryId: seed.ministryAId,
+    });
+    // An unstaffed Welcome Shift, so the edit may drop Welcome.
+    const welcomeShift = await buildShift({
+      db,
+      churchId,
+      participationId: media.assignment.participationId,
+      eventTimeBlockId: sunday.welcome.id,
+      start: inst(at('09:00')),
+      end: inst(at('10:00')),
+      label: 'Doors',
+    });
+    const membership = await buildMinistryMembership({
+      db,
+      churchId,
+      volunteerId: ana.id,
+      ministryId: seed.ministryAId,
+      ministryAccessLevel: 'volunteer',
+      roleIds: [],
+    });
+    const check = await buildConfirmedAvailabilityCheck({
+      db,
+      churchId,
+      cycleId: cycle.id,
+      ministryMembershipId: membership.id,
+      id: crypto.randomUUID(),
+      confirmedAt: inst(CHURCH_OCTOBER_1_NOON),
+    });
+    for (const shiftId of [welcomeShift.id, media.shift.id]) {
+      await buildUnavailableShift({
+        db,
+        churchId,
+        availabilityCheckId: check.id,
+        shiftId,
+      });
+    }
+    const body = currentBody(sunday);
+
+    const response = await apply({
+      cycleId: cycle.id,
+      eventId: sunday.event.id,
+      body: {
+        start: at('10:00'),
+        end: at('12:00'),
+        eventTimeBlocks: [
+          ...body.eventTimeBlocks.filter(({ label }) => label === 'Service'),
+          {
+            id: media.eventTimeBlock.id,
+            label: 'Media',
+            startTime: at('10:00'),
+            endTime: at('12:00'),
+          },
+        ],
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(
+      (await db.select().from(unavailableShift)).map(({ shiftId }) => shiftId),
+    ).toEqual([media.shift.id]);
   });
 
   it('cancels a dropped unstaffed block, keeping it visible as cancelled', async () => {

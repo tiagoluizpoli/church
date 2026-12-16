@@ -12,8 +12,10 @@ import {
   VolunteerId,
 } from '@/domain/branded-ids';
 import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizzle-assignment.repository';
+import { buildUser } from '@/seeds/builders/identity';
 import { buildRole } from '@/seeds/builders/ministry';
 import { buildAssignment, buildShift } from '@/seeds/builders/scheduling';
+import { buildVolunteer } from '@/seeds/builders/volunteer';
 import { seedRequirement } from '@/tests/application/scheduling-schedule.helpers';
 import {
   createSchedulingPhase3Cycle,
@@ -283,6 +285,70 @@ describe('DrizzleAssignmentRepository (extra coverage)', () => {
     await expect(
       repo.deleteByEvent({ churchId, eventId: EventId.from(graph.event.id) }),
     ).resolves.toBeUndefined();
+  });
+
+  it("listMoveScopeAssignments returns the scope's active Assignments only", async () => {
+    const seed = await seedSchedulingPhase3Base();
+    const graph = await seedEventGraph(seed.churchAId, seed.ministryAId);
+    const repo = new DrizzleAssignmentRepository({ db: schedulingTestDb });
+    const shiftRow = await buildShift({
+      db: schedulingTestDb,
+      churchId: seed.churchAId,
+      participationId: graph.participation.id,
+      eventTimeBlockId: graph.eventTimeBlock.id,
+      start: fromDate({ date: graph.eventTimeBlock.startTime }),
+      end: fromDate({ date: graph.eventTimeBlock.endTime }),
+    });
+    const roleRow = await buildRole({
+      db: schedulingTestDb,
+      churchId: seed.churchAId,
+      ministryId: seed.ministryAId,
+      name: 'Greeter',
+    });
+    const requirement = await seedRequirement({
+      churchId: seed.churchAId,
+      participationId: graph.participation.id,
+      shiftId: shiftRow.id,
+      roleId: roleRow.id,
+      peopleNeeded: 2,
+    });
+    const user = await buildUser({
+      db: schedulingTestDb,
+      id: 'user-gone',
+      name: 'Gone',
+      email: 'gone@test.com',
+    });
+    const gone = await buildVolunteer({
+      db: schedulingTestDb,
+      churchId: seed.churchAId,
+      userId: user.id,
+    });
+    const [active] = await Promise.all(
+      (
+        [
+          [seed.adminVolunteerId, 'pending'],
+          [gone.id, 'cancelled'],
+        ] as const
+      ).map(([volunteerId, status]) =>
+        buildAssignment({
+          db: schedulingTestDb,
+          churchId: seed.churchAId,
+          participationId: graph.participation.id,
+          shiftId: shiftRow.id,
+          shiftRequirementId: requirement.id,
+          volunteerId,
+          roleId: roleRow.id,
+          status,
+        }),
+      ),
+    );
+
+    const scope = await repo.listMoveScopeAssignments({
+      churchId: ChurchId.from(seed.churchAId),
+      eventId: EventId.from(graph.event.id),
+    });
+
+    expect(scope.map(({ assignmentId }) => assignmentId)).toEqual([active?.id]);
   });
 
   it('countActiveAssignments counts only pending assignments for the role on the event time block', async () => {

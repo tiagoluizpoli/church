@@ -18,7 +18,7 @@ import {
   setTestClock,
   toDate,
 } from '@lunalabs/time';
-import { asc, eq, inArray } from 'drizzle-orm';
+import { asc, eq, inArray, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DbCycleManager } from '@/application/db-cycle-manager';
 import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
@@ -760,6 +760,62 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
       proposed: { start: inst('14:00'), end: inst('16:00') },
     });
     expect(result.withdrawn).toEqual(fresh.clashes);
+  });
+
+  it('takes the Church lock before asking the answers for their locks', async () => {
+    const fixture = await seedSentSunday();
+    const answer = fakeAnswer();
+    const held: number[] = [];
+    answer.lockEventChange.mockImplementation(async ({ tx }) => {
+      const { rows } = await getClient({ db, tx }).execute<{ held: number }>(
+        sql`select count(*)::int as held from pg_locks
+          where locktype = 'advisory' and pid = pg_backend_pid() and granted`,
+      );
+      held.push(rows[0]?.held ?? 0);
+    });
+
+    await managerAsking([answer]).confirmEdit({
+      ...editOf(fixture),
+      actingUserId: fixture.actingUserId,
+    });
+
+    expect(held).toEqual([1]);
+  });
+
+  it('tells only the changed blocks when the Event keeps its bounds', async () => {
+    const fixture = await seedSentSunday();
+    const answer = fakeAnswer();
+    const fresh = editAnswer();
+    answer.answerEventEdit.mockResolvedValue(fresh);
+
+    await managerAsking([answer]).confirmEdit({
+      churchId: fixture.churchId,
+      cycleId: fixture.cycleId,
+      eventId: fixture.eventId,
+      start: toDate({ instant: inst('13:00') }),
+      end: toDate({ instant: inst('15:00') }),
+      eventTimeBlocks: [
+        {
+          id: fixture.welcomeId,
+          label: 'Welcome',
+          startTime: toDate({ instant: inst('13:00') }),
+          endTime: toDate({ instant: inst('14:00') }),
+        },
+        {
+          id: fixture.serviceId,
+          label: 'Worship',
+          startTime: toDate({ instant: inst('14:00') }),
+          endTime: toDate({ instant: inst('15:00') }),
+        },
+      ],
+      actingUserId: fixture.actingUserId,
+    });
+
+    expect(fresh.applyEdit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        notifiedEventTimeBlockIds: [fixture.serviceId],
+      }),
+    );
   });
 
   it('leaves the Event and its blocks as they were when an answer fails', async () => {

@@ -42,7 +42,7 @@ import { ShiftId } from '@/domain/branded-ids/shift-id';
 import { ShiftRequirementId } from '@/domain/branded-ids/shift-requirement-id';
 import { UserId } from '@/domain/branded-ids/user-id';
 import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
-import { notificationRequestDataSchemas as schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
+import { schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
 import { DrizzleAssignmentAuditRepository } from '@/infrastructure/repositories/drizzle-assignment-audit.repository';

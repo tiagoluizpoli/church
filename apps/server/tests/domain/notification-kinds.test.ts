@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  notificationDeliveryFactsSchemas,
+  coreNotificationDeliveryFactsSchemas,
+  coreNotificationRequestDataSchemas,
   coreNotificationKindDataSchemas as notificationKindDataSchemas,
-  notificationRequestDataSchemas,
 } from '@/domain/notification-kinds';
 
 describe('Removed from a Ministry kind', () => {
@@ -15,7 +15,7 @@ describe('Removed from a Ministry kind', () => {
 
   it('enqueues identifiers and the optional message only, never display facts', () => {
     expect(
-      notificationRequestDataSchemas.ministry_removed.parse({
+      coreNotificationRequestDataSchemas.ministry_removed.parse({
         ...ids,
         actorId,
         message: 'Obrigado por tudo',
@@ -25,20 +25,20 @@ describe('Removed from a Ministry kind', () => {
       }),
     ).toEqual({ ...ids, actorId, message: 'Obrigado por tudo', ...identity });
     expect(
-      notificationRequestDataSchemas.ministry_removed.parse({
+      coreNotificationRequestDataSchemas.ministry_removed.parse({
         ...ids,
         actorId,
         ...identity,
       }),
     ).toEqual({ ...ids, actorId, ...identity });
     expect(() =>
-      notificationRequestDataSchemas.ministry_removed.parse({
+      coreNotificationRequestDataSchemas.ministry_removed.parse({
         ...ids,
         actorId,
       }),
     ).toThrow();
     expect(() =>
-      notificationRequestDataSchemas.ministry_removed.parse({
+      coreNotificationRequestDataSchemas.ministry_removed.parse({
         ...ids,
         ...identity,
       }),
@@ -51,7 +51,7 @@ describe('Removed from a Ministry kind', () => {
       stored,
     );
     expect(
-      notificationDeliveryFactsSchemas.ministry_removed.parse({
+      coreNotificationDeliveryFactsSchemas.ministry_removed.parse({
         ...stored,
         message: 'Obrigado',
         churchName: 'Igreja',
@@ -82,7 +82,7 @@ describe('Leader level changed kind', () => {
   it('enqueues identifiers and the new level only, never display facts', () => {
     for (const ministryAccessLevel of ['leader', 'volunteer'] as const) {
       expect(
-        notificationRequestDataSchemas.ministry_leader_level_changed.parse({
+        coreNotificationRequestDataSchemas.ministry_leader_level_changed.parse({
           ...ids,
           ministryAccessLevel,
           ministryName: 'Louvor',
@@ -91,14 +91,14 @@ describe('Leader level changed kind', () => {
       ).toEqual({ ...ids, ministryAccessLevel, ...identity });
     }
     expect(() =>
-      notificationRequestDataSchemas.ministry_leader_level_changed.parse({
+      coreNotificationRequestDataSchemas.ministry_leader_level_changed.parse({
         ...ids,
         ministryAccessLevel: 'admin',
         ...identity,
       }),
     ).toThrow();
     expect(() =>
-      notificationRequestDataSchemas.ministry_leader_level_changed.parse({
+      coreNotificationRequestDataSchemas.ministry_leader_level_changed.parse({
         ...ids,
         ministryAccessLevel: 'leader',
       }),
@@ -115,7 +115,7 @@ describe('Leader level changed kind', () => {
       notificationKindDataSchemas.ministry_leader_level_changed.parse(stored),
     ).toEqual(stored);
     expect(
-      notificationDeliveryFactsSchemas.ministry_leader_level_changed.parse({
+      coreNotificationDeliveryFactsSchemas.ministry_leader_level_changed.parse({
         ...stored,
         churchName: 'Igreja',
         ...identity,
@@ -146,7 +146,7 @@ describe('Added to a Ministry kind', () => {
 
   it('enqueues identifiers only, never display facts', () => {
     expect(
-      notificationRequestDataSchemas.ministry_added.parse({
+      coreNotificationRequestDataSchemas.ministry_added.parse({
         ...ids,
         actorId,
         ministryName: 'Louvor',
@@ -157,10 +157,13 @@ describe('Added to a Ministry kind', () => {
       }),
     ).toEqual({ ...ids, actorId, ...identity });
     expect(() =>
-      notificationRequestDataSchemas.ministry_added.parse({ ...ids, actorId }),
+      coreNotificationRequestDataSchemas.ministry_added.parse({
+        ...ids,
+        actorId,
+      }),
     ).toThrow();
     expect(() =>
-      notificationRequestDataSchemas.ministry_added.parse({
+      coreNotificationRequestDataSchemas.ministry_added.parse({
         ...ids,
         ...identity,
       }),
@@ -179,7 +182,7 @@ describe('Added to a Ministry kind', () => {
       stored,
     );
     expect(
-      notificationDeliveryFactsSchemas.ministry_added.parse({
+      coreNotificationDeliveryFactsSchemas.ministry_added.parse({
         ...stored,
         churchName: 'Igreja',
         ...identity,

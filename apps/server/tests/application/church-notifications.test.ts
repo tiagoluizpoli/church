@@ -6,8 +6,8 @@ import { ChurchId } from '@/domain/branded-ids/church-id';
 import { UndoKey } from '@/domain/branded-ids/undo-key';
 import { UserId } from '@/domain/branded-ids/user-id';
 import type { UndoWindow } from '@/domain/contracts/application/undo-window';
-import { notificationRequestDataSchemas as coreNotificationRequestDataSchemas } from '@/domain/notification-kinds';
-import { notificationRequestDataSchemas as schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
+import { coreNotificationRequestDataSchemas } from '@/domain/notification-kinds';
+import { schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
 
 const churchId = ChurchId.from('11111111-1111-4111-8111-111111111111');
 const userId = UserId.from('user-1');

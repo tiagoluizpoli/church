@@ -6,7 +6,7 @@ import { DbSwapRequestManager } from '@/application/db-swap-request-manager';
 import { UndoWindows } from '@/application/undo-windows';
 import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
 import type { SchedulingNotificationRequestSchemas } from '@/domain/scheduling-notification-kinds';
-import { notificationRequestDataSchemas as schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
+import { schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';
 import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizzle-assignment.repository';

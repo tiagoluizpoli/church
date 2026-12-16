@@ -275,13 +275,15 @@ export const schedulingNotificationKindDataSchemas = {
 export type SchedulingNotificationKind =
   keyof typeof schedulingNotificationKindDataSchemas;
 
-export type NotificationDataOf<K extends SchedulingNotificationKind> = z.infer<
-  (typeof schedulingNotificationKindDataSchemas)[K]
->;
+export type SchedulingNotificationDataOf<K extends SchedulingNotificationKind> =
+  z.infer<(typeof schedulingNotificationKindDataSchemas)[K]>;
 
 /** A Scheduling kind with its matching data, so `data` can never disagree with `kind`. */
 export type SchedulingNotificationPayload = {
-  [K in SchedulingNotificationKind]: { kind: K; data: NotificationDataOf<K> };
+  [K in SchedulingNotificationKind]: {
+    kind: K;
+    data: SchedulingNotificationDataOf<K>;
+  };
 }[SchedulingNotificationKind];
 
 /** The four of the inbox's groups Scheduling files its kinds under. */
@@ -328,7 +330,7 @@ export const schedulingNotificationKindCategories: InboxKindCategories<
 function oneMinistry({
   data,
 }: InboxDataInput<
-  NotificationDataOf<
+  SchedulingNotificationDataOf<
     | 'availability_opened'
     | 'availability_reminder'
     | 'schedule_published'
@@ -346,7 +348,7 @@ function oneMinistry({
 function listedMinistries({
   data,
 }: InboxDataInput<
-  NotificationDataOf<'cycle_ready_to_prepare' | 'event_changed'>
+  SchedulingNotificationDataOf<'cycle_ready_to_prepare' | 'event_changed'>
 >): string[] {
   return data.ministries.map(({ id }) => id);
 }
@@ -439,7 +441,7 @@ const notificationEnqueueDataSchemas = {
  * What is persisted per Scheduling kind: the enqueue data plus the required
  * Church identity snapshot, so a new kind cannot be queued without it.
  */
-export const notificationRequestDataSchemas = {
+export const schedulingNotificationRequestDataSchemas = {
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   availability_opened:
     notificationEnqueueDataSchemas.availability_opened.extend(
@@ -494,35 +496,36 @@ export const notificationRequestDataSchemas = {
 
 /** Scheduling's stored outbox schemas, from which its enqueue is built. */
 export type SchedulingNotificationRequestSchemas =
-  typeof notificationRequestDataSchemas;
+  typeof schedulingNotificationRequestDataSchemas;
 
-export type NotificationRequestDataOf<K extends SchedulingNotificationKind> =
-  z.infer<SchedulingNotificationRequestSchemas[K]>;
+export type SchedulingNotificationRequestDataOf<
+  K extends SchedulingNotificationKind,
+> = z.infer<SchedulingNotificationRequestSchemas[K]>;
 
 /** Delivery facts of the kinds whose inbox data is also the email's facts. */
 export type AvailabilityDeliveryFacts =
-  NotificationDataOf<'availability_opened'> & {
+  SchedulingNotificationDataOf<'availability_opened'> & {
     churchName: string;
     churchLogoUrl: string | null;
     churchAccent: string | null;
     actionUrl: string;
   };
 export type SchedulePublishedDeliveryFacts =
-  NotificationDataOf<'schedule_published'> & {
+  SchedulingNotificationDataOf<'schedule_published'> & {
     churchName: string;
     churchLogoUrl: string | null;
     churchAccent: string | null;
     actionUrl: string;
   };
 export type ScheduleUpdatedDeliveryFacts =
-  NotificationDataOf<'schedule_updated'> & {
+  SchedulingNotificationDataOf<'schedule_updated'> & {
     churchName: string;
     churchLogoUrl: string | null;
     churchAccent: string | null;
     actionUrl: string;
   };
 export type SwapRequestAnsweredDeliveryFacts =
-  NotificationDataOf<'swap_request_answered'> & {
+  SchedulingNotificationDataOf<'swap_request_answered'> & {
     churchName: string;
     churchLogoUrl: string | null;
     churchAccent: string | null;
@@ -530,7 +533,7 @@ export type SwapRequestAnsweredDeliveryFacts =
     actionUrl: string;
   };
 export type SwapRequestCoveredDeliveryFacts =
-  NotificationDataOf<'swap_request_covered'> & {
+  SchedulingNotificationDataOf<'swap_request_covered'> & {
     churchName: string;
     churchLogoUrl: string | null;
     churchAccent: string | null;
@@ -538,7 +541,7 @@ export type SwapRequestCoveredDeliveryFacts =
     actionUrl: string;
   };
 export type SwapRequestPlacedDeliveryFacts =
-  NotificationDataOf<'swap_request_placed'> & {
+  SchedulingNotificationDataOf<'swap_request_placed'> & {
     churchName: string;
     churchLogoUrl: string | null;
     churchAccent: string | null;
@@ -546,7 +549,7 @@ export type SwapRequestPlacedDeliveryFacts =
     actionUrl: string;
   };
 export type CycleReadyToPrepareDeliveryFacts =
-  NotificationDataOf<'cycle_ready_to_prepare'> & {
+  SchedulingNotificationDataOf<'cycle_ready_to_prepare'> & {
     churchName: string;
     churchLogoUrl: string | null;
     churchAccent: string | null;
@@ -555,16 +558,17 @@ export type CycleReadyToPrepareDeliveryFacts =
     actionUrl: string;
   };
 
-export type EventChangedDeliveryFacts = NotificationDataOf<'event_changed'> & {
-  churchName: string;
-  churchLogoUrl: string | null;
-  churchAccent: string | null;
-  /** The single Ministry's Schedule, or the Cycle-preserving picker. */
-  actionUrl: string;
-};
+export type EventChangedDeliveryFacts =
+  SchedulingNotificationDataOf<'event_changed'> & {
+    churchName: string;
+    churchLogoUrl: string | null;
+    churchAccent: string | null;
+    /** The single Ministry's Schedule, or the Cycle-preserving picker. */
+    actionUrl: string;
+  };
 
 export type EventCancelledDeliveryFacts =
-  NotificationDataOf<'event_cancelled'> & {
+  SchedulingNotificationDataOf<'event_cancelled'> & {
     churchName: string;
     churchLogoUrl: string | null;
     churchAccent: string | null;
@@ -572,20 +576,21 @@ export type EventCancelledDeliveryFacts =
     actionUrl: string;
   };
 
-export type SwapRequestDeliveryFacts = NotificationDataOf<'swap_request'> & {
-  churchName: string;
-  churchLogoUrl: string | null;
-  churchAccent: string | null;
-  /** The board with this request open. */
-  actionUrl: string;
-};
+export type SwapRequestDeliveryFacts =
+  SchedulingNotificationDataOf<'swap_request'> & {
+    churchName: string;
+    churchLogoUrl: string | null;
+    churchAccent: string | null;
+    /** The board with this request open. */
+    actionUrl: string;
+  };
 
 /**
  * What a frozen `facts` row must hold to render a Scheduling kind's email.
  * Rows frozen before a field joined the facts fail here and are skipped,
  * never rendered with invented or `undefined` values.
  */
-export const notificationDeliveryFactsSchemas = {
+export const schedulingNotificationDeliveryFactsSchemas = {
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   availability_opened: availabilityNotificationDataSchema
     .extend(emailFactsSchema.shape)

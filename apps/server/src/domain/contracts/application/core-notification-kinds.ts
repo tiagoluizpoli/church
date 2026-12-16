@@ -1,7 +1,7 @@
 import type { AppConfig } from '@church/app-config';
 import type { ChurchId } from '../../branded-ids/church-id';
 import type {
-  NotificationRequestDataOf,
+  CoreNotificationRequestDataOf,
   TransferDigestDeliveryFacts,
 } from '../../notification-kinds';
 import type { ChurchRecipient } from './church-notifications';
@@ -51,12 +51,12 @@ export interface LoadPendingInvitationFactsInput {
 
 export interface CoreKindFactsInput<K extends CoreNotificationKind> {
   churchId: ChurchId;
-  data: NotificationRequestDataOf<K>;
+  data: CoreNotificationRequestDataOf<K>;
 }
 
 export interface LoadTransferDigestFactsInput {
   to: ChurchRecipient;
-  data: NotificationRequestDataOf<
+  data: CoreNotificationRequestDataOf<
     'transfer_ministry_digest' | 'transfer_leaderless_ministry'
   >;
 }

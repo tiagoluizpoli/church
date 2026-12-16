@@ -10,8 +10,8 @@ import type {
 } from '@/domain/contracts/application/church-notifier';
 import type { EmailSender } from '@/domain/contracts/infrastructure/email-sender';
 import type { NotificationRepository } from '@/domain/contracts/infrastructure/notification.repository';
-import { notificationRequestDataSchemas as coreNotificationRequestDataSchemas } from '@/domain/notification-kinds';
-import { notificationRequestDataSchemas as schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
+import { coreNotificationRequestDataSchemas } from '@/domain/notification-kinds';
+import { schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';
 import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';

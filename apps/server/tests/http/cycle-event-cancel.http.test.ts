@@ -39,9 +39,9 @@ import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
 import type { EnqueueNotificationInput } from '@/domain/contracts/application/church-notifications';
 import type { NotificationRequestKind } from '@/domain/notification-kinds';
 import {
-  notificationRequestDataSchemas,
   type SchedulingNotificationKind,
   type SchedulingNotificationRequestSchemas,
+  schedulingNotificationRequestDataSchemas,
 } from '@/domain/scheduling-notification-kinds';
 import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
@@ -103,7 +103,7 @@ class FlakyNotifications extends ChurchNotifications<SchedulingNotificationReque
 }
 
 const notifications = new FlakyNotifications({
-  schemas: notificationRequestDataSchemas,
+  schemas: schedulingNotificationRequestDataSchemas,
   churchIdentity: nullChurchIdentity,
   outboxRepository: new DrizzleOutboxRepository({ db }),
 });

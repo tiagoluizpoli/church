@@ -4,7 +4,7 @@ import { ChurchNotifications } from '@/application/church-notifications';
 import type { ChurchIdentitySnapshotter } from '@/domain/contracts/application/church-identity-snapshotter';
 import type { MintMinistryInvitationInput } from '@/domain/contracts/application/ministry-invitation-manager';
 import type { MinistryInvitation } from '@/domain/entities/ministry-invitation';
-import { notificationRequestDataSchemas as coreNotificationRequestDataSchemas } from '@/domain/notification-kinds';
+import { coreNotificationRequestDataSchemas } from '@/domain/notification-kinds';
 import { normalizeInvitationEmail } from '@/domain/services/invitations/normalize-invitation-email';
 import type { AnyDrizzleDb } from '@/infrastructure/repositories/drizzle-db.types';
 import { DrizzleMinistryInvitationRepository } from '@/infrastructure/repositories/drizzle-ministry-invitation.repository';

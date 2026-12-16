@@ -125,7 +125,7 @@ export const coreNotificationKindDataSchemas = {
 
 type CoreInboxKind = keyof typeof coreNotificationKindDataSchemas;
 
-export type NotificationDataOf<K extends CoreInboxKind> = z.infer<
+export type CoreNotificationDataOf<K extends CoreInboxKind> = z.infer<
   (typeof coreNotificationKindDataSchemas)[K]
 >;
 
@@ -153,7 +153,7 @@ export const coreNotificationKindCategories: InboxKindCategories<
 /** Every Core inbox kind is about exactly one Ministry, named by `ministryId`. */
 function oneMinistry({
   data,
-}: InboxDataInput<NotificationDataOf<CoreInboxKind>>): string[] {
+}: InboxDataInput<CoreNotificationDataOf<CoreInboxKind>>): string[] {
   return [data.ministryId];
 }
 
@@ -330,7 +330,7 @@ type CoreNotificationRequestKind = keyof typeof notificationEnqueueDataSchemas;
  * What is persisted per kind: the enqueue data plus the required Church
  * identity snapshot, so a new Church kind cannot be queued without it.
  */
-export const notificationRequestDataSchemas = {
+export const coreNotificationRequestDataSchemas = {
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   ministry_invitation:
     notificationEnqueueDataSchemas.ministry_invitation.extend({
@@ -364,10 +364,11 @@ export const notificationRequestDataSchemas = {
 
 /** Core's stored outbox schemas, from which its enqueue is built. */
 export type CoreNotificationRequestSchemas =
-  typeof notificationRequestDataSchemas;
+  typeof coreNotificationRequestDataSchemas;
 
-export type NotificationRequestDataOf<K extends CoreNotificationRequestKind> =
-  z.infer<CoreNotificationRequestSchemas[K]>;
+export type CoreNotificationRequestDataOf<
+  K extends CoreNotificationRequestKind,
+> = z.infer<CoreNotificationRequestSchemas[K]>;
 
 /** A notification kind as Core sees it: the name its Module gave it. */
 export type NotificationRequestKind = string;
@@ -396,7 +397,7 @@ export interface MinistryInvitationDeliveryFacts {
 }
 
 export type MinistryAddedDeliveryFacts =
-  NotificationDataOf<'ministry_added'> & {
+  CoreNotificationDataOf<'ministry_added'> & {
     churchName: string;
     churchLogoUrl: string | null;
     churchAccent: string | null;
@@ -404,7 +405,7 @@ export type MinistryAddedDeliveryFacts =
     actionUrl: string;
   };
 export type MinistryRemovedDeliveryFacts =
-  NotificationDataOf<'ministry_removed'> & {
+  CoreNotificationDataOf<'ministry_removed'> & {
     churchName: string;
     churchLogoUrl: string | null;
     churchAccent: string | null;
@@ -412,7 +413,7 @@ export type MinistryRemovedDeliveryFacts =
     actionUrl: string;
   };
 export type MinistryLeaderLevelChangedDeliveryFacts =
-  NotificationDataOf<'ministry_leader_level_changed'> & {
+  CoreNotificationDataOf<'ministry_leader_level_changed'> & {
     churchName: string;
     churchLogoUrl: string | null;
     churchAccent: string | null;
@@ -479,7 +480,7 @@ export const emailFactsSchema = z.object({
  * a field joined the facts fail here and are skipped, never rendered with
  * invented or `undefined` values.
  */
-export const notificationDeliveryFactsSchemas = {
+export const coreNotificationDeliveryFactsSchemas = {
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   ministry_invitation: ministryInvitationNotificationDataSchema
     .extend(ministryInvitationOfferFactsSchema.shape)

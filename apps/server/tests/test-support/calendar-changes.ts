@@ -6,7 +6,7 @@ import type { IAssignmentLifecycle } from '@/domain/contracts/application/assign
 import type { ICalendarChange } from '@/domain/contracts/application/calendar-change';
 import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
 import type { SchedulingNotificationRequestSchemas } from '@/domain/scheduling-notification-kinds';
-import { notificationRequestDataSchemas as schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
+import { schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
 import { ProfileSeeder } from '@/domain/services/church-identity/profile-seeder';
 import { DrizzleActuallyServesRepository } from '@/infrastructure/repositories/drizzle-actually-serves.repository';
 import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizzle-assignment.repository';

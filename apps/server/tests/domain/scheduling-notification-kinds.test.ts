@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import type { ChurchScopedRequestSchemas as ChurchScopedRequestSchemasOf } from '@/domain/notification-kinds';
 import {
-  notificationDeliveryFactsSchemas,
   schedulingNotificationKindDataSchemas as notificationKindDataSchemas,
-  notificationRequestDataSchemas,
   type SchedulingNotificationKind,
+  schedulingNotificationDeliveryFactsSchemas,
+  schedulingNotificationRequestDataSchemas,
 } from '@/domain/scheduling-notification-kinds';
 
 /** Scheduling's stored outbox schemas, every one carrying the Church identity. */
@@ -22,35 +22,35 @@ describe('notification kinds', () => {
     };
 
     expect(
-      notificationRequestDataSchemas.availability_opened.parse({
+      schedulingNotificationRequestDataSchemas.availability_opened.parse({
         ...ids,
         ...identity,
       }),
     ).toEqual({ ...ids, ...identity });
     // The Church identity is required (each field nullable) on every Church kind.
     expect(() =>
-      notificationRequestDataSchemas.availability_opened.parse(ids),
+      schedulingNotificationRequestDataSchemas.availability_opened.parse(ids),
     ).toThrow();
     expect(() =>
-      notificationRequestDataSchemas.availability_opened.parse({
+      schedulingNotificationRequestDataSchemas.availability_opened.parse({
         ...ids,
         ...identity,
         ministryId: 'Worship',
       }),
     ).toThrow();
     expect(() =>
-      notificationRequestDataSchemas.schedule_published.parse({}),
+      schedulingNotificationRequestDataSchemas.schedule_published.parse({}),
     ).toThrow();
     // N2 names at least one led Ministry, by id only.
     expect(() =>
-      notificationRequestDataSchemas.cycle_ready_to_prepare.parse({
+      schedulingNotificationRequestDataSchemas.cycle_ready_to_prepare.parse({
         cycleId: ids.cycleId,
         ...identity,
         ministryIds: [],
       }),
     ).toThrow();
     expect(() =>
-      notificationRequestDataSchemas.cycle_ready_to_prepare.parse({
+      schedulingNotificationRequestDataSchemas.cycle_ready_to_prepare.parse({
         cycleId: ids.cycleId,
         ...identity,
         ministryIds: ['Worship'],
@@ -86,7 +86,7 @@ describe('Swap request cover kinds', () => {
 
   it('freezes the covered requester facts, with the leader message optional', () => {
     expect(
-      notificationRequestDataSchemas.swap_request_covered.parse({
+      schedulingNotificationRequestDataSchemas.swap_request_covered.parse({
         ...covered,
         churchName: 'Igreja',
         ...identity,
@@ -100,7 +100,7 @@ describe('Swap request cover kinds', () => {
     ).toEqual({ ...covered, message: 'Obrigada por avisar' });
     // The Church identity is stamped on every enqueue.
     expect(() =>
-      notificationRequestDataSchemas.swap_request_covered.parse({
+      schedulingNotificationRequestDataSchemas.swap_request_covered.parse({
         ...covered,
         churchName: 'Igreja',
       }),
@@ -113,7 +113,7 @@ describe('Swap request cover kinds', () => {
 
   it('freezes the newly placed facts and never carries who was replaced', () => {
     expect(
-      notificationRequestDataSchemas.swap_request_placed.parse({
+      schedulingNotificationRequestDataSchemas.swap_request_placed.parse({
         ...placed,
         message: 'Bem-vinda',
         churchName: 'Igreja',
@@ -136,7 +136,7 @@ describe('Swap request cover kinds', () => {
       notificationKindDataSchemas.swap_request_placed.parse(leaked),
     ).toEqual(placed);
     expect(
-      notificationDeliveryFactsSchemas.swap_request_placed.parse({
+      schedulingNotificationDeliveryFactsSchemas.swap_request_placed.parse({
         ...leaked,
         churchName: 'Igreja',
         ...identity,
@@ -156,13 +156,13 @@ describe('Church identity on every Church-scoped kind (type-checked)', () => {
     const withoutIdentity = z.object({ churchName: z.string() });
     const kind = 'swap_request';
     const schemas: ChurchScopedRequestSchemas = {
-      ...notificationRequestDataSchemas,
+      ...schedulingNotificationRequestDataSchemas,
       // @ts-expect-error: the logo URL and accent are required on every kind.
       [kind]: withoutIdentity,
     };
 
     expect(Object.keys(schemas)).toEqual(
-      Object.keys(notificationRequestDataSchemas),
+      Object.keys(schedulingNotificationRequestDataSchemas),
     );
   });
 });

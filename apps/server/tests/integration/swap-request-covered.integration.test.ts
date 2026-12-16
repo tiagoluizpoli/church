@@ -10,7 +10,7 @@ import { SwapRequestId } from '@/domain/branded-ids/swap-request-id';
 import { UndoKey } from '@/domain/branded-ids/undo-key';
 import { UserId } from '@/domain/branded-ids/user-id';
 import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
-import { notificationRequestDataSchemas as schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
+import { schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
 import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzleSwapRequestRepository } from '@/infrastructure/repositories/drizzle-swap-request.repository';
 import { buildSector } from '@/seeds/builders/ministry';

@@ -60,8 +60,8 @@ import { SchedulingVolunteerHomeAnswer } from '../../application/scheduling-volu
 import { SwapRequestCoverNotices } from '../../application/swap-request-cover-notices';
 import { UndoWindows } from '../../application/undo-windows';
 import { UsualSetupStaffingSeeder } from '../../application/usual-setup-staffing-seeder';
-import { notificationRequestDataSchemas as coreNotificationRequestDataSchemas } from '../../domain/notification-kinds';
-import { notificationRequestDataSchemas as schedulingNotificationRequestDataSchemas } from '../../domain/scheduling-notification-kinds';
+import { coreNotificationRequestDataSchemas } from '../../domain/notification-kinds';
+import { schedulingNotificationRequestDataSchemas } from '../../domain/scheduling-notification-kinds';
 import { ProfileSeeder } from '../../domain/services/church-identity/profile-seeder';
 import { CycleEventGenerator } from '../../domain/services/planning/cycle-event-generator';
 import { ShiftSplitter } from '../../domain/services/scheduling/shift-splitter';

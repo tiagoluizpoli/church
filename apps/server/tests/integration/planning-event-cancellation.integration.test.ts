@@ -29,7 +29,7 @@ import type {
 import { AdminCancellationWindowClosedError } from '@/domain/errors/admin-cancellation-window-closed';
 import { IllegalStateTransitionError } from '@/domain/errors/illegal-state-transition';
 import { SwapRequestUnpublishedError } from '@/domain/errors/swap-request';
-import { notificationRequestDataSchemas as schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
+import { schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
 import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';

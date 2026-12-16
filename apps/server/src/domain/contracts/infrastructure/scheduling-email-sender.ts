@@ -1,5 +1,5 @@
 import type { CalendarDay, Instant } from '@lunalabs/time';
-import type { NotificationDataOf } from '../../scheduling-notification-kinds';
+import type { SchedulingNotificationDataOf } from '../../scheduling-notification-kinds';
 
 /** Scheduling's email payloads: the facts its kind handlers freeze for each kind. */
 
@@ -100,7 +100,7 @@ export interface EventChangedEmail {
   adminName: string;
   churchTimezone: string;
   ministryNames: string[];
-  change: NotificationDataOf<'event_changed'>['change'];
+  change: SchedulingNotificationDataOf<'event_changed'>['change'];
   /** Queued while hidden: the title is never written. */
   hidden?: boolean;
   eventTimeBlockId?: string;
@@ -121,7 +121,7 @@ export interface EventCancelledEmail {
   /** The cancelled scope's start; its day names the message. */
   start: Instant;
   churchTimezone: string;
-  shifts: NotificationDataOf<'event_cancelled'>['shifts'];
+  shifts: SchedulingNotificationDataOf<'event_cancelled'>['shifts'];
   /** Queued while hidden: the title is never written. */
   hidden?: boolean;
   eventTimeBlockId?: string;

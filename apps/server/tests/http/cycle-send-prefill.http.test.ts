@@ -646,6 +646,8 @@ describe('POST /admin/cycles/:cycleId/send pre-fills staffing from the latest Us
     expect((await applyTemplates(fixture)).statusCode).toBe(201);
     // Created after the Events, so nothing of it exists on them yet.
     const late = await buildMinistry({ db, churchId, name: 'Late' });
+    // Also late, but never set up: Send pre-fills nothing of it.
+    const unset = await buildMinistry({ db, churchId, name: 'Unset' });
     const usher = await buildSector({
       db,
       churchId,
@@ -695,6 +697,21 @@ describe('POST /admin/cycles/:cycleId/send pre-fills staffing from the latest Us
         requirements: ['Usher:2'],
       },
     ]);
+    const participationCount = async (ministryId: string) =>
+      (
+        await db
+          .select({ id: ministryParticipation.id })
+          .from(ministryParticipation)
+          .innerJoin(event, eq(event.id, ministryParticipation.eventId))
+          .where(
+            and(
+              eq(event.cycleId, fixture.cycleId),
+              eq(ministryParticipation.ministryId, ministryId),
+            ),
+          )
+      ).length;
+    expect(await participationCount(late.id)).toBe(2);
+    expect(await participationCount(unset.id)).toBe(0);
   });
 
   it('leaves one-off and deleted-source blocks unseeded and falls back to one whole-block Shift on template drift without retiming the copy', async () => {

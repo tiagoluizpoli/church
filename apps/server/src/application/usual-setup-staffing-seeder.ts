@@ -124,12 +124,12 @@ export class UsualSetupStaffingSeeder implements IUsualSetupStaffingSeeder {
   }
 
   async seed(input: SeedStaffingInput): Promise<void> {
-    const { churchId, eventTimeBlocks, setup, tx } = input;
-    // An active Ministry created after the Events has no participation yet.
+    const { churchId, eventTimeBlocks, tx } = input;
+    // A pre-filled Ministry created after the Events has no participation yet.
     const eventIds = [
       ...new Set(eventTimeBlocks.map(({ eventId }) => eventId)),
     ];
-    for (const ministryId of setup.directionByMinistry.keys()) {
+    for (const ministryId of await this.plannedMinistryIds(input)) {
       await this.participationRepository.createMany({
         churchId,
         ministryId,

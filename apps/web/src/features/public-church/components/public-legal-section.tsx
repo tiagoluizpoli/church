@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
-import { formatCnpj } from '@/features/church-settings/church-settings-form';
 import type { GetPublicChurchProfile200 } from '@/infrastructure/api/churchAPI.schemas';
+import { formatCnpj } from '@/shared/church-settings/church-settings-format';
 
 interface PublicLegalSectionProps {
   legalProfile: GetPublicChurchProfile200['legalProfile'];

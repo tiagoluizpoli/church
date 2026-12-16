@@ -21,7 +21,6 @@
   "apps/web/tests/components/ui/button.density.unit.test.ts",
   "apps/web/tests/e2e-discovery-boundary.unit.test.ts",
   "apps/web/tests/e2e-run-lifecycle.unit.test.ts",
-  "apps/web/tests/features/home/components/home-widgets-loading.component.test.tsx",
   "apps/web/tests/features/scheduling/components/builder/board/cycle-builder-matrix.board.component.test.tsx",
   "apps/web/tests/features/scheduling/components/builder/board/cycle-builder-matrix.dates.component.test.tsx",
   "apps/web/tests/features/scheduling/components/builder/cycle-builder.cancelled.component.test.tsx",

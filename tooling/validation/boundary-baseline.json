@@ -11,32 +11,12 @@
       "apps/server/src/domain/errors/upcoming-assignments.ts",
       "apps/server/src/domain/upcoming-membership-assignments.ts"
     ],
-    "apps/web/src/features/home/components/priority-line.tsx": [
-      "apps/web/src/features/people/people-queries.ts"
-    ],
-    "apps/web/src/features/home/components/recent-updates.tsx": [
-      "apps/web/src/features/notifications/components/all-read-line.tsx",
-      "apps/web/src/features/notifications/components/notification-row.tsx",
-      "apps/web/src/features/notifications/hooks/use-unread-notifications.ts",
-      "apps/web/src/features/notifications/lib/notification-navigation.ts",
-      "apps/web/src/features/notifications/lib/notification-unread-label.ts"
-    ],
-    "apps/web/src/features/home/components/summary-widgets.tsx": [
-      "apps/web/src/features/notifications/lib/notification-cache.ts",
-      "apps/web/src/features/notifications/lib/notification-unread-label.ts",
-      "apps/web/src/features/people/people-queries.ts"
-    ],
-    "apps/web/src/features/invitations/components/invitation-frame.tsx": [
-      "apps/web/src/components/app-shell.tsx",
-      "apps/web/src/features/notifications/components/notification-bell.tsx"
-    ],
     "apps/web/src/features/invitations/components/invitation-list-page.tsx": [
       "apps/web/src/features/people/components/people-tabs.tsx",
       "apps/web/src/features/people/use-drop-unknown-ministry.ts"
     ],
     "apps/web/src/features/invitations/components/invite-dialog.tsx": [
-      "apps/web/src/features/people/components/ministry-place-fields.tsx",
-      "apps/web/src/features/people/people-queries.ts"
+      "apps/web/src/features/people/components/ministry-place-fields.tsx"
     ],
     "apps/web/src/features/ministries/components/add-ministry-member-dialog.tsx": [
       "apps/web/src/features/people/components/ministry-place-fields.tsx",
@@ -72,13 +52,6 @@
     "apps/web/src/features/people/components/people-directory-page.tsx": [
       "apps/web/src/features/invitations/components/invite-dialog.tsx",
       "apps/web/src/features/invitations/invitation-queries.ts"
-    ],
-    "apps/web/src/features/public-church/components/public-legal-section.tsx": [
-      "apps/web/src/features/church-settings/church-settings-form.ts"
-    ],
-    "apps/web/src/features/scheduling/components/planning-admin/time-block-place-picker.tsx": [
-      "apps/web/src/features/church-settings/church-settings-form.ts",
-      "apps/web/src/features/church-settings/church-settings-queries.ts"
     ]
   }
 }

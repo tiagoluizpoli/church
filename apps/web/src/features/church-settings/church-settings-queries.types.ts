@@ -1,7 +1,3 @@
-export interface ChurchKeyInput {
-  churchId: string | undefined;
-}
-
 export interface FieldErrorsOfInput {
   error: unknown;
 }

@@ -19,25 +19,15 @@ import type {
   ShareLabelInput,
 } from './summary-widgets.types';
 import { Badge } from '@/components/ui/badge';
-import { Pending } from '@/components/ui/pending';
-import { Skeleton } from '@/components/ui/skeleton';
-import { notificationQueryKey } from '@/features/notifications/lib/notification-cache';
-import { notificationUnreadLabel } from '@/features/notifications/lib/notification-unread-label';
-import { NO_MINISTRY } from '@/features/people/people-queries';
 import { HomeEmpty } from '@/shared/components/home-empty';
-import { HomeError } from '@/shared/components/home-error';
 import type {
   HomeReadProps,
   HomeSectionProps,
 } from '@/shared/components/home-section-props.types';
 import { HomeWidget } from '@/shared/components/home-widget';
+import { NO_MINISTRY } from '@/shared/people/people-query-keys';
 import { homeSectionQueryKey } from '@/shared/utils/home-query-keys';
-import {
-  adminApi,
-  invitationsApi,
-  notificationsApi,
-  peopleApi,
-} from '@/utils/api-instances';
+import { adminApi, invitationsApi, peopleApi } from '@/utils/api-instances';
 
 /** Something waiting on the admin: its count large, in the attention colour, and the way in. */
 function AttentionRow({ label, count, link, Icon }: AttentionRowProps) {
@@ -353,35 +343,5 @@ export function AdminSummary({ churchId, userId }: HomeSectionProps) {
         </HomeWidget>
       </div>
     </div>
-  );
-}
-
-export function NotificationSummary({ churchId, userId }: HomeSectionProps) {
-  const query = useQuery({
-    queryKey: notificationQueryKey({ churchId, userId }),
-    queryFn: () => notificationsApi.getNotifications(),
-    meta: { showsOwnError: true },
-  });
-  if (query.isPending)
-    return (
-      <Pending label={m.home_notifications()}>
-        <Skeleton className="h-6 w-48" />
-      </Pending>
-    );
-  if (query.isError)
-    return (
-      <HomeError
-        message={m.home_notifications_load_error()}
-        onRetry={() => query.refetch()}
-      />
-    );
-  return (
-    <Link
-      to="/app/notifications"
-      className="inline-flex min-h-11 items-center gap-2 text-sm underline underline-offset-4"
-    >
-      {m.home_notifications()} ·{' '}
-      {notificationUnreadLabel(query.data.unreadCount)}
-    </Link>
   );
 }

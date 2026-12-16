@@ -13,7 +13,6 @@ import {
   WorkspaceIntroPanel,
   WorkspacePage,
 } from '@/components/workspace-page';
-import { InvitationFrame } from '@/features/invitations/components/invitation-frame';
 import {
   Alert,
   AlreadyAcceptedNotice,
@@ -27,6 +26,7 @@ import {
   UnavailableNotice,
   WrongLoginNotice,
 } from '@/features/invitations/components/invitation-review-parts';
+import { InvitationFrame } from '@/routes/app/invitations/-invitation-frame';
 import type {
   AcceptFailure,
   ChurchInvitationReviewContentProps,

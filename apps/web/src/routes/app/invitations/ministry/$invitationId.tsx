@@ -11,7 +11,6 @@ import { Button } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
-import { InvitationFrame } from '@/features/invitations/components/invitation-frame';
 import {
   Alert,
   CHURCH_ACCESS_LABELS,
@@ -24,6 +23,7 @@ import {
   WrongLoginNotice,
 } from '@/features/invitations/components/invitation-review-parts';
 import { VolunteerTransferFlow } from '@/features/volunteer-transfer';
+import { InvitationFrame } from '@/routes/app/invitations/-invitation-frame';
 import type {
   AcceptedInvitationReviewProps,
   AcceptFailureDescription,

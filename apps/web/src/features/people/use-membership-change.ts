@@ -4,7 +4,6 @@ import { useNavigate } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { toast } from 'sonner';
 import { resetAfterSelfDemotion } from '@/features/people/authority-refresh';
-import { peopleQueryKey } from '@/features/people/people-queries';
 import type {
   CloseIfStaleInput,
   MembershipRefusal,
@@ -14,6 +13,7 @@ import type {
 import { useAccessReads } from '@/shared/components/access-reads';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { CALLER_CAPABILITIES_QUERY_KEY } from '@/shared/hooks/use-caller-capabilities';
+import { peopleQueryKey } from '@/shared/people/people-query-keys';
 import { ministryMembersRootQueryKey } from '@/shared/queries/ministry-members-queries';
 
 /** The refusal code and any blockers of a failed Ministry Membership change. */

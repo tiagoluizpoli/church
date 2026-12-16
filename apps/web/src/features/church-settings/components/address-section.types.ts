@@ -2,7 +2,7 @@ import type { CepAddress } from '@/features/church-settings/cep-client';
 import type {
   AddressDraft,
   AddressReplacement,
-} from '@/features/church-settings/church-settings-form';
+} from '@/features/church-settings/church-settings-form.types';
 import type {
   LatLng,
   PickedPlace,

@@ -3,10 +3,8 @@ import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChurchSection } from '@/features/home/components/church-section';
-import {
-  AdminSummary,
-  NotificationSummary,
-} from '@/features/home/components/summary-widgets';
+import { AdminSummary } from '@/features/home/components/summary-widgets';
+import { NotificationSummary } from '@/features/notifications/components/notification-summary';
 import { CycleBand } from '@/features/scheduling/components/home/cycle-band';
 import { LeadershipSection } from '@/features/scheduling/components/home/leadership-section';
 import { renderWithProviders } from '@/tests/setup/render';

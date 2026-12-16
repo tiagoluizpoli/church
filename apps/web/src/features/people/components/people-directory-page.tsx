@@ -39,15 +39,15 @@ import { InviteDialog } from '@/features/invitations/components/invite-dialog';
 import { useInvitationList } from '@/features/invitations/invitation-queries';
 import { PeopleTabs } from '@/features/people/components/people-tabs';
 import {
-  NO_MINISTRY,
   PEOPLE_SEARCH_MAX_LENGTH,
   usePeopleList,
 } from '@/features/people/people-queries';
-import type { PeopleFilters } from '@/features/people/people-queries.types';
 import { useDropUnknownMinistry } from '@/features/people/use-drop-unknown-ministry';
 import { MinistrySelect } from '@/shared/components/ministry-select';
 import type { MinistrySelectOption } from '@/shared/components/ministry-select.types';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
+import { NO_MINISTRY } from '@/shared/people/people-query-keys';
+import type { PeopleFilters } from '@/shared/people/people-query-keys.types';
 
 const ANY = 'any';
 const SEARCH_DEBOUNCE_MS = 300;

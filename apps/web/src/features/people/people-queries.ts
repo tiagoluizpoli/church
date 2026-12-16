@@ -6,33 +6,19 @@ import {
 import { useParams } from '@tanstack/react-router';
 import type { BreadcrumbSegmentOverride } from '@/components/app-shell';
 import type {
-  ChurchKeyInput,
-  DetailKeyInput,
-  ListKeyInput,
   UsePeopleListInput,
   UsePersonInput,
 } from '@/features/people/people-queries.types';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
+import {
+  peopleDetailQueryKey,
+  peopleListQueryKey,
+} from '@/shared/people/people-query-keys';
+import type { ChurchKeyInput } from '@/shared/people/people-query-keys.types';
 import { peopleApi } from '@/utils/api-instances';
-
-/** Root of every People read; invalidate `peopleQueryKey` to refresh the Active Church's directory and details. */
-export const PEOPLE_QUERY_KEY = ['people'] as const;
 
 /** The server's longest accepted name or e-mail search. */
 export const PEOPLE_SEARCH_MAX_LENGTH = 254;
-
-/** The Ministry filter's reserved value: the members in no visible Ministry. */
-export const NO_MINISTRY = 'none';
-
-/** All People reads of one Church: lists now, details and mutations later. */
-export function peopleQueryKey({ churchId }: ChurchKeyInput) {
-  return [...PEOPLE_QUERY_KEY, churchId] as const;
-}
-
-/** Church, then filters: a switch of either reads another key and restarts at the first page. */
-export function peopleListQueryKey({ churchId, filters }: ListKeyInput) {
-  return [...peopleQueryKey({ churchId }), 'list', filters ?? {}] as const;
-}
 
 /** Name-ordered pages of the members the caller may see. */
 export function usePeopleList({ filters }: UsePeopleListInput) {
@@ -49,11 +35,6 @@ export function usePeopleList({ filters }: UsePeopleListInput) {
     getNextPageParam: (lastPage) => lastPage.nextCursor,
     meta: { showsOwnError: true },
   });
-}
-
-/** One member's detail beneath the Church root, so an authority change that drops the root drops it too. */
-export function peopleDetailQueryKey({ churchId, memberId }: DetailKeyInput) {
-  return [...peopleQueryKey({ churchId }), 'detail', memberId] as const;
 }
 
 /** The member's scoped detail; a refusal is a result, not a retry. */

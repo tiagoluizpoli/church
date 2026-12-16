@@ -6,13 +6,12 @@ import { readApplicationSourceFiles, type SourceFile } from './source-files';
 import {
   followRenames,
   readSpecifierRenames,
+  SORT_BASELINE_PATH,
   withoutSpecifierRenames,
 } from './specifier-renames';
 import { readBaseBaseline, readTouched } from './web-types-guard';
 
 const REPO_ROOT = resolve(import.meta.dir, '../..');
-export const SORT_BASELINE_PATH =
-  'tooling/validation/list-order-sort-baseline.json';
 
 // The backend owns ordering (backend.md, "List queries"): every Drizzle read
 // that returns several rows ends in a total ORDER BY, whose last key is an id.

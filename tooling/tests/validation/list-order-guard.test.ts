@@ -3,9 +3,9 @@ import {
   checkClientSorts,
   findClientSorts,
   getListOrderFailures,
-  SORT_BASELINE_PATH,
   type SortBaselineMode,
 } from '../../validation/list-order-guard';
+import { SORT_BASELINE_PATH } from '../../validation/specifier-renames';
 
 const PATH =
   'apps/server/src/modules/core/infrastructure/repositories/drizzle-example.repository.ts';

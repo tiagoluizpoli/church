@@ -4,6 +4,8 @@ import { resolve } from 'node:path';
 import { getFileAtRef } from './constitution-version-guard';
 
 const REPO_ROOT = resolve(import.meta.dir, '../..');
+export const SORT_BASELINE_PATH =
+  'tooling/validation/list-order-sort-baseline.json';
 
 // A quoted module specifier: from '…', import '…', import('…'), require('…'),
 // vi.mock/doMock/importActual('…').
@@ -51,9 +53,24 @@ function git({ args }: { args: string[] }): string[] {
 }
 
 /**
+ * Whether "only moved is not a touch" holds (ADR-0017): only while the sort
+ * baseline at the merge base is shrink-only. A missing or unreadable one is
+ * off, so the exception ended with the change that flipped the mode (#1706).
+ */
+function isExceptionOn({ mergeBase }: { mergeBase: string }): boolean {
+  const content = getFileAtRef({ path: SORT_BASELINE_PATH, ref: mergeBase });
+  try {
+    return JSON.parse(content ?? 'null')?.mode === 'shrink-only';
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Files the branch changed only by renaming module specifiers, as
- * current path → path at the merge base. ADR-0017's Modules exception: such
- * an edit is not a touch for the test-placement and web-types ratchets.
+ * current path → path at the merge base; empty once the exception is off. Such
+ * an edit is not a touch for the test-placement, web-types, client-side sort
+ * and English-names ratchets.
  */
 export function readSpecifierRenames({
   baseRef,
@@ -62,7 +79,7 @@ export function readSpecifierRenames({
 }): Map<string, string> {
   const renames = new Map<string, string>();
   const [mergeBase] = git({ args: ['merge-base', baseRef, 'HEAD'] });
-  if (!mergeBase) return renames;
+  if (!mergeBase || !isExceptionOn({ mergeBase })) return renames;
   for (const line of git({
     args: ['diff', '-M', '--name-status', mergeBase],
   })) {

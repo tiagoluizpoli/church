@@ -10,42 +10,35 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
-import { SwapRequestListController } from '@/api/controllers/swap-request-list-controller';
-import { ChurchNotifications } from '@/application/church-notifications';
-import { ChurchRecipients } from '@/application/church-recipients';
-import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbSwapRequestListManager } from '@/application/db-swap-request-list-manager';
-import { DbSwapRequestManager } from '@/application/db-swap-request-manager';
-import { UndoWindows } from '@/application/undo-windows';
-import { schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
-import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';
-import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizzle-assignment.repository';
-import { DrizzleAssignmentAuditRepository } from '@/infrastructure/repositories/drizzle-assignment-audit.repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleEventRepository } from '@/infrastructure/repositories/drizzle-event.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
-import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
-import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
-import { DrizzleShiftRepository } from '@/infrastructure/repositories/drizzle-shift.repository';
-import { DrizzleSwapRequestRepository } from '@/infrastructure/repositories/drizzle-swap-request.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
-import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
 import { createFastify } from '@/main/fastify/setup';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { ChurchNotifications } from '@/modules/core/application/church-notifications';
+import { ChurchRecipients } from '@/modules/core/application/church-recipients';
+import { DbActiveChurchResolver } from '@/modules/core/application/db-active-church-resolver';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { UndoWindows } from '@/modules/core/application/undo-windows';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchMembershipRepository } from '@/modules/core/infrastructure/auth/drizzle-church-membership-repository';
+import { DrizzleSchedulingScopeResolver } from '@/modules/core/infrastructure/auth/drizzle-scheduling-scope-resolver';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-event.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
+import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
+import { DrizzleVolunteerRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer.repository';
+import { SwapRequestListController } from '@/modules/scheduling/api/controllers/swap-request-list-controller';
+import { DbSwapRequestListManager } from '@/modules/scheduling/application/db-swap-request-list-manager';
+import { DbSwapRequestManager } from '@/modules/scheduling/application/db-swap-request-manager';
+import { schedulingNotificationRequestDataSchemas } from '@/modules/scheduling/domain/scheduling-notification-kinds';
+import { DrizzleAssignmentRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-assignment.repository';
+import { DrizzleAssignmentAuditRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-assignment-audit.repository';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { DrizzleShiftRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-shift.repository';
+import { DrizzleSwapRequestRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-swap-request.repository';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildAssignment } from '@/seeds/builders/scheduling';
-import {
-  seedRequirement,
-  seedRole,
-  seedRoleQualification,
-  seedShift,
-  seedVolunteerMembership,
-} from '@/tests/application/scheduling-schedule.helpers';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -56,6 +49,13 @@ import {
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import {
+  seedRequirement,
+  seedRole,
+  seedRoleQualification,
+  seedShift,
+  seedVolunteerMembership,
+} from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 import { buildDrizzleSwapRequestCoverDependencies } from '@/tests/test-support/swap-request-cover-notices';
 

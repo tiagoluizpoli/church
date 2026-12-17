@@ -19,15 +19,14 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
-import { InvitationController } from '@/api/controllers/invitation-controller';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbInvitationListManager } from '@/application/db-invitation-list-manager';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleInvitationListRepository } from '@/infrastructure/repositories/drizzle-invitation-list.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
 import { createFastify } from '@/main/fastify/setup';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { InvitationController } from '@/modules/core/api/controllers/invitation-controller';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbInvitationListManager } from '@/modules/core/application/db-invitation-list-manager';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleInvitationListRepository } from '@/modules/core/infrastructure/repositories/drizzle-invitation-list.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildMinistry, buildRole } from '@/seeds/builders/ministry';
@@ -35,6 +34,7 @@ import {
   buildMinistryMembership,
   buildVolunteer,
 } from '@/seeds/builders/volunteer';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,

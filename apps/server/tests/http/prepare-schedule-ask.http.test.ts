@@ -25,35 +25,33 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
-import { ChurchNotifications } from '@/application/church-notifications';
-import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbAvailabilityCheckManager } from '@/application/db-availability-check-manager';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { CycleId } from '@/domain/branded-ids/cycle-id';
-import { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
-import { MinistryId } from '@/domain/branded-ids/ministry-id';
-import { MinistryParticipationId } from '@/domain/branded-ids/ministry-participation-id';
-import { RoleId } from '@/domain/branded-ids/role-id';
-import { SectorId } from '@/domain/branded-ids/sector-id';
-import { ShiftId } from '@/domain/branded-ids/shift-id';
-import { ShiftRequirementId } from '@/domain/branded-ids/shift-requirement-id';
-import { UserId } from '@/domain/branded-ids/user-id';
-import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
-import { schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
-import { DrizzleAssignmentAuditRepository } from '@/infrastructure/repositories/drizzle-assignment-audit.repository';
-import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
-import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { createFastify } from '@/main/fastify/setup';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { ChurchNotifications } from '@/modules/core/application/church-notifications';
+import { DbActiveChurchResolver } from '@/modules/core/application/db-active-church-resolver';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import { SectorId } from '@/modules/core/domain/branded-ids/sector-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchMembershipRepository } from '@/modules/core/infrastructure/auth/drizzle-church-membership-repository';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
+import { DbAvailabilityCheckManager } from '@/modules/scheduling/application/db-availability-check-manager';
+import { MinistryParticipationId } from '@/modules/scheduling/domain/branded-ids/ministry-participation-id';
+import { ShiftId } from '@/modules/scheduling/domain/branded-ids/shift-id';
+import { ShiftRequirementId } from '@/modules/scheduling/domain/branded-ids/shift-requirement-id';
+import { schedulingNotificationRequestDataSchemas } from '@/modules/scheduling/domain/scheduling-notification-kinds';
+import { DrizzleAssignmentAuditRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-assignment-audit.repository';
+import { DrizzleAvailabilityCheckRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-availability-check.repository';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildMinistry } from '@/seeds/builders/ministry';
@@ -63,14 +61,8 @@ import {
   buildMinistryMembership,
   buildVolunteer,
 } from '@/seeds/builders/volunteer';
-import {
-  createSchedulingManagers,
-  seedInclusion,
-  seedRequirement,
-  seedRole,
-  seedRoleQualification,
-  seedShift,
-} from '@/tests/application/scheduling-schedule.helpers';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -88,6 +80,14 @@ import {
   waitForLockWaiter,
 } from '@/tests/test-support/paused-calls';
 import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
+import {
+  createSchedulingManagers,
+  seedInclusion,
+  seedRequirement,
+  seedRole,
+  seedRoleQualification,
+  seedShift,
+} from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({

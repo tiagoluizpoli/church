@@ -32,35 +32,34 @@ import {
 import { and, eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testDb, truncateAll } from './repositories/setup';
-import { DbVolunteerTransferManager } from '@/application/db-volunteer-transfer-manager';
-import { UndoWindows } from '@/application/undo-windows';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { MinistryId } from '@/domain/branded-ids/ministry-id';
-import { MinistryInvitationId } from '@/domain/branded-ids/ministry-invitation-id';
-import { RoleId } from '@/domain/branded-ids/role-id';
-import { UserId } from '@/domain/branded-ids/user-id';
-import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
-import type { UndoWindow } from '@/domain/contracts/application/undo-window';
+import { emailTemplates } from '@/main/di/email-templates';
+import { inboxKinds } from '@/main/di/notification-kinds';
+import { DbVolunteerTransferManager } from '@/modules/core/application/db-volunteer-transfer-manager';
+import { UndoWindows } from '@/modules/core/application/undo-windows';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { MinistryInvitationId } from '@/modules/core/domain/branded-ids/ministry-invitation-id';
+import { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
+import type { UndoWindow } from '@/modules/core/domain/contracts/application/undo-window';
 import type {
   EmailSender,
   PreparedEmailDelivery,
-} from '@/domain/contracts/infrastructure/email-sender';
+} from '@/modules/core/domain/contracts/infrastructure/email-sender';
 import type {
   CreateNotificationInput,
   NotificationRepository,
-} from '@/domain/contracts/infrastructure/notification.repository';
-import type { RedemptionIdentityGateway } from '@/domain/contracts/infrastructure/redemption-identity-gateway';
-import { UndoWindowClosedError } from '@/domain/errors/undo-window-closed';
-import type { CoreNotificationRequestSchemas } from '@/domain/notification-kinds';
-import { DrizzleNotificationRepository } from '@/infrastructure/repositories/drizzle-notification.repository';
-import { DrizzleRuntimeConfigurationRepository } from '@/infrastructure/repositories/drizzle-runtime-configuration.repository';
-import { DrizzleSecurityLogRepository } from '@/infrastructure/repositories/drizzle-security-log.repository';
-import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
-import { OtelTracing } from '@/infrastructure/services/otel-tracing';
-import { PreparingEmailSender } from '@/infrastructure/services/preparing-email-sender';
-import { TemplateEmailPreparer } from '@/infrastructure/services/template-email-preparer';
-import { emailTemplates } from '@/main/di/email-templates';
-import { inboxKinds } from '@/main/di/notification-kinds';
+} from '@/modules/core/domain/contracts/infrastructure/notification.repository';
+import type { RedemptionIdentityGateway } from '@/modules/core/domain/contracts/infrastructure/redemption-identity-gateway';
+import { UndoWindowClosedError } from '@/modules/core/domain/errors/undo-window-closed';
+import type { CoreNotificationRequestSchemas } from '@/modules/core/domain/notification-kinds';
+import { DrizzleNotificationRepository } from '@/modules/core/infrastructure/repositories/drizzle-notification.repository';
+import { DrizzleRuntimeConfigurationRepository } from '@/modules/core/infrastructure/repositories/drizzle-runtime-configuration.repository';
+import { DrizzleSecurityLogRepository } from '@/modules/core/infrastructure/repositories/drizzle-security-log.repository';
+import { CaptureEmailSender } from '@/modules/core/infrastructure/services/capture-email-sender';
+import { PreparingEmailSender } from '@/modules/core/infrastructure/services/preparing-email-sender';
+import { TemplateEmailPreparer } from '@/modules/core/infrastructure/services/template-email-preparer';
 import { provisionChurch } from '@/scripts/provision-church';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
@@ -75,6 +74,7 @@ import {
   buildMinistryMembership,
   buildVolunteer,
 } from '@/seeds/builders/volunteer';
+import { OtelTracing } from '@/shared/infrastructure/services/otel-tracing';
 import {
   seedTwoChurchIdentityFixture,
   type TwoChurchIdentityFixture,

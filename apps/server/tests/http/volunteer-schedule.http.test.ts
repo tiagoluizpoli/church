@@ -17,33 +17,26 @@ import {
   it,
   vi,
 } from 'vitest';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
-import { VolunteerController } from '@/api/controllers/volunteer-controller';
+import { inboxKinds } from '@/main/di/notification-kinds';
+import { createFastify } from '@/main/fastify/setup';
+import { VolunteerController } from '@/modules/core/api/controllers/volunteer-controller';
+import { memberNotificationSchemas } from '@/modules/core/api/dtos/member-notification.dto';
+import { DbActiveChurchResolver } from '@/modules/core/application/db-active-church-resolver';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchMembershipRepository } from '@/modules/core/infrastructure/auth/drizzle-church-membership-repository';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
 import {
   VolunteerScheduleController,
   VolunteerSchedulingController,
-} from '@/api/controllers/volunteer-schedule-controller';
-import { memberNotificationSchemas } from '@/api/dtos/member-notification.dto';
-import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
-import { inboxKinds } from '@/main/di/notification-kinds';
-import { createFastify } from '@/main/fastify/setup';
+} from '@/modules/scheduling/api/controllers/volunteer-schedule-controller';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildMinistry } from '@/seeds/builders/ministry';
 import {
   buildAssignment,
   buildEventTimeBlock,
 } from '@/seeds/builders/scheduling';
-import {
-  createSchedulingManagers,
-  seedRequirement,
-  seedRole,
-  seedShift,
-  seedVolunteerMembership,
-} from '@/tests/application/scheduling-schedule.helpers';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -53,6 +46,13 @@ import {
 } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import {
+  createSchedulingManagers,
+  seedRequirement,
+  seedRole,
+  seedShift,
+  seedVolunteerMembership,
+} from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({

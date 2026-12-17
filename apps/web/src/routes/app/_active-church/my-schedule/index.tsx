@@ -1,10 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useCallback } from 'react';
-import { MySchedulePage } from '@/features/volunteers/components/my-schedule-page';
+import { MySchedulePage } from '@/features/scheduling/volunteers/components/my-schedule-page';
 import {
   type MyScheduleFilters,
   myScheduleSearchSchema,
-} from '@/features/volunteers/lib/my-schedule-filters';
+} from '@/features/scheduling/volunteers/lib/my-schedule-filters';
 import { CapabilityGate } from '@/shared/components/capability-gate';
 
 export const Route = createFileRoute('/app/_active-church/my-schedule/')({

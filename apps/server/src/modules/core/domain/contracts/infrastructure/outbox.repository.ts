@@ -1,0 +1,94 @@
+import type {
+  OutboxMessageBase,
+  NotificationOutboxMessage as PackageNotificationOutboxMessage,
+  OutboxRepository as PackageOutboxRepository,
+} from '@lunalabs/notifications';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type {
+  NotificationDeliveryData,
+  NotificationRequest,
+} from '../../notification-kinds';
+import type { PreparedEmail } from './email-sender';
+import type { ChurchRecipient } from '@/modules/core/domain/contracts/application/church-notifications';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+
+export type {
+  ChannelOutcomes,
+  HeldOutboxRow,
+  OutboxMessageStatus,
+  SettledChannelOutcome,
+} from '@lunalabs/notifications';
+export { OUTBOX_MESSAGE_STATUS_OPTIONS } from '@lunalabs/notifications';
+
+export type OutboxMessageKind =
+  | 'invitation.chained'
+  | 'invitation.church-bootstrap'
+  | 'notification';
+
+/** A Church outbox row's common fields: its scope is the Church it was queued in. */
+type ChurchOutboxMessageBase = OutboxMessageBase<PreparedEmail> & {
+  scopeId: ChurchId;
+};
+
+/** The email channel's durable delivery state, for a Church's prepared email. */
+export type OutboxEmailDelivery = NonNullable<
+  ChurchOutboxMessageBase['emailDelivery']
+>;
+
+/** The Church identity frozen when the row is queued. */
+export interface OutboxChurchIdentity {
+  churchLogoUrl: string | null;
+  churchAccent: string | null;
+  churchLocality?: string;
+}
+
+export interface ChainedInvitationOutboxPayload extends OutboxChurchIdentity {
+  ministryInvitationId: string;
+  churchInvitationId: string;
+}
+
+/** Mirrors the payload `mintChained` enqueues (db-ministry-invitation-manager.ts). */
+export interface ChainedInvitationOutboxMessage
+  extends ChurchOutboxMessageBase {
+  kind: 'invitation.chained';
+  payload: ChainedInvitationOutboxPayload;
+}
+
+export interface MinistryInvitationOutboxPayload {
+  ministryInvitationId: string;
+}
+
+export interface ChurchBootstrapOutboxPayload extends OutboxChurchIdentity {
+  churchInvitationId: string;
+}
+
+/** T1 for an admin Church offer, enqueued by the admin invite (Spec 15); never by provisioning. */
+export interface ChurchBootstrapOutboxMessage extends ChurchOutboxMessageBase {
+  kind: 'invitation.church-bootstrap';
+  payload: ChurchBootstrapOutboxPayload;
+}
+
+/** One Notification to one recipient (ADR-0008), written by `notifications.enqueue`. */
+export type NotificationOutboxPayload = NotificationRequest & {
+  to: ChurchRecipient;
+  /** Display facts frozen at the row's first resolution; retries reuse them. */
+  facts?: NotificationDeliveryData;
+};
+
+export type NotificationOutboxMessage = PackageNotificationOutboxMessage<
+  ChurchRecipient,
+  PreparedEmail,
+  NotificationOutboxPayload
+> & { scopeId: ChurchId };
+
+export type OutboxMessage =
+  | ChainedInvitationOutboxMessage
+  | ChurchBootstrapOutboxMessage
+  | NotificationOutboxMessage;
+
+/** The package's outbox storage, with the Church's rows and transaction. */
+export type OutboxRepository = PackageOutboxRepository<
+  TransactionContext,
+  OutboxMessage,
+  PreparedEmail
+>;

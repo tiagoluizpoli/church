@@ -17,13 +17,13 @@ import {
   it,
   vi,
 } from 'vitest';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { MinistryId } from '@/domain/branded-ids/ministry-id';
-import { DrizzleEventGroupRepository } from '@/infrastructure/repositories/drizzle-event-group.repository';
-import { DrizzleMinistrySchedulingSettingsRepository } from '@/infrastructure/repositories/drizzle-ministry-scheduling-settings.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { DrizzleEventGroupRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-event-group.repository';
+import { DrizzleMinistrySchedulingSettingsRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-scheduling-settings.repository';
 import { buildEventTemplate } from '@/seeds/builders/planning';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,

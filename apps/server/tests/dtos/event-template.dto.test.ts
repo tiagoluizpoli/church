@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   eventTemplateMapper,
   eventTemplateResponseSchema,
-} from '@/api/dtos/event-template.dto';
-import { EventTemplate } from '@/domain/entities/event-template';
-import { TemplateTimeBlock } from '@/domain/entities/template-time-block';
+} from '@/modules/core/api/dtos/event-template.dto';
+import { EventTemplate } from '@/modules/core/domain/entities/event-template';
+import { TemplateTimeBlock } from '@/modules/core/domain/entities/template-time-block';
 
 function createTemplate() {
   const blockOne = new TemplateTimeBlock({

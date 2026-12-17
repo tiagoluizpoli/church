@@ -1,0 +1,159 @@
+import type {
+  AuthorityAction,
+  AuthorityActor,
+  AuthorityDecision,
+  AuthorityResource,
+  AuthorityScope,
+  InvitationResource,
+  MinistryMembershipOperation,
+  MinistryMembershipResource,
+} from '../../authority/types';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { MinistryId } from '../../branded-ids/ministry-id';
+import type { UserId } from '../../branded-ids/user-id';
+import type { AuthorityActorRepository } from '@/modules/core/domain/contracts/infrastructure/authority-actor.repository';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { SchedulingScopeRepository } from '@/modules/core/domain/contracts/infrastructure/scheduling-scope.repository';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+
+/**
+ * Who asks. `actor` is the caller Active Church resolution already read for
+ * this request: it is reused instead of read again whenever it names the same
+ * User in the same Church and the check passes no `tx`. A check inside a
+ * transaction always re-reads, so it sees the facts under its own locks.
+ * Nothing keeps the actor beyond the request.
+ */
+export interface AuthorityCaller {
+  churchId: ChurchId;
+  userId: UserId;
+  actor?: AuthorityActor;
+}
+
+/** Target facts must come from a Church-scoped repository; null is a missing target. */
+export interface DecideAuthorityInput extends AuthorityCaller {
+  action: AuthorityAction;
+  resource: AuthorityResource | null;
+  scope: AuthorityScope;
+  /** Reads inside the caller's transaction, so it never needs a second connection. */
+  tx?: TransactionContext;
+}
+
+export interface CanManageChurchInput extends AuthorityCaller {
+  /** Reads the actor's authority inside this transaction (e.g. after a lock); omitted, it reads committed state. */
+  tx?: TransactionContext;
+}
+
+export interface CanManageMinistryInput extends AuthorityCaller {
+  ministryId: MinistryId;
+}
+
+/** One stored offer: a Ministry Invitation's Ministry and stored level, or neither for a Church offer. */
+export type InvitationAuthorityTarget = Omit<
+  InvitationResource,
+  'type' | 'churchId'
+>;
+
+export interface CanManageInvitationsInput extends AuthorityCaller {
+  invitations: InvitationAuthorityTarget[];
+  /** Reads inside the caller's transaction, so it never needs a second connection. */
+  tx?: TransactionContext;
+}
+
+/** One stored Ministry Membership and the operation asked of it. */
+export type MinistryMembershipAuthorityTarget = Omit<
+  MinistryMembershipResource,
+  'type' | 'churchId'
+>;
+
+export interface DecideManageMinistryMembershipInput extends AuthorityCaller {
+  target: MinistryMembershipAuthorityTarget;
+  /** Reads the actor's authority inside this transaction, after its locks. */
+  tx?: TransactionContext;
+}
+
+/** One stored Ministry Membership, asked about every operation at once. */
+export type MinistryMembershipHintTarget = Omit<
+  MinistryMembershipAuthorityTarget,
+  'operation'
+>;
+
+/** Whether the caller may perform each operation on one existing membership; an add has no membership yet. */
+export type MinistryMembershipHints = Record<
+  Exclude<MinistryMembershipOperation, 'add'>,
+  boolean
+>;
+
+export interface CanManageMinistryMembershipsInput extends AuthorityCaller {
+  targets: MinistryMembershipHintTarget[];
+}
+
+export interface ListSchedulingChurchIdsInput {
+  userId: UserId;
+  churchIds: ChurchId[];
+}
+
+export interface ResolveCallerCapabilitiesInput extends AuthorityCaller {}
+
+export interface LedMinistryCapability {
+  ministryId: MinistryId;
+  name: string;
+}
+
+/** Navigation data only; protected resources still ask AuthorityService. */
+export interface CallerCapabilitiesProjection {
+  churchId: ChurchId;
+  isChurchAdmin: boolean;
+  ledMinistries: LedMinistryCapability[];
+  hasVolunteerMembership: boolean;
+}
+
+/**
+ * Resolves the calling `AuthorityActor`, then asks `AuthorityService` for a
+ * decision.
+ */
+export interface IAuthorityManager {
+  decideAuthority(input: DecideAuthorityInput): Promise<AuthorityDecision>;
+  decideManageAnyMinistry(
+    input: CanManageChurchInput,
+  ): Promise<AuthorityDecision>;
+  decideManageMinistry(
+    input: CanManageMinistryInput,
+  ): Promise<AuthorityDecision>;
+  canManageChurch(input: CanManageChurchInput): Promise<boolean>;
+  canManageMinistry(input: CanManageMinistryInput): Promise<boolean>;
+  /** Whether the caller may resend or revoke each offer, in input order; one actor read. */
+  canManageInvitations(input: CanManageInvitationsInput): Promise<boolean[]>;
+  /** The gatekeeper's target-aware Ministry Membership decision for one stored target. */
+  decideManageMinistryMembership(
+    input: DecideManageMinistryMembershipInput,
+  ): Promise<AuthorityDecision>;
+  /** Presentation hints from the same rules, one per target in input order; one actor read. */
+  canManageMinistryMemberships(
+    input: CanManageMinistryMembershipsInput,
+  ): Promise<MinistryMembershipHints[]>;
+  resolveCallerCapabilities(
+    input: ResolveCallerCapabilitiesInput,
+  ): Promise<CallerCapabilitiesProjection>;
+  /**
+   * Which of these Churches give the User scheduling access (ChurchAdmin or a
+   * led Ministry), at one read however many Churches are asked about.
+   */
+  listSchedulingChurchIds(
+    input: ListSchedulingChurchIdsInput,
+  ): Promise<ChurchId[]>;
+}
+
+export interface MinistryMembershipHintInput {
+  target: MinistryMembershipHintTarget;
+  operation: MinistryMembershipOperation;
+}
+
+export interface ResolveActorInput extends AuthorityCaller {
+  tx?: TransactionContext;
+}
+
+export interface DbAuthorityManagerDependencies {
+  actorRepository: AuthorityActorRepository;
+  scopeRepository: SchedulingScopeRepository;
+  ministryRepository: MinistryRepository;
+}

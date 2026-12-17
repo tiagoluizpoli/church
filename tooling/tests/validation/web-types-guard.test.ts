@@ -35,7 +35,7 @@ describe('countWebTypes', () => {
         { path: 'apps/web/src/features/a/new.types.ts', source: two },
         { path: 'apps/web/src/routeTree.gen.ts', source: two },
         { path: 'apps/web/src/infrastructure/api/church.ts', source: two },
-        { path: 'apps/server/src/application/x.ts', source: two },
+        { path: 'apps/server/src/modules/core/application/x.ts', source: two },
       ],
     });
 

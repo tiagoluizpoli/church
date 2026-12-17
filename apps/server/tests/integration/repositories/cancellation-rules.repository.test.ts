@@ -1,17 +1,17 @@
 import { parseInstant } from '@lunalabs/time';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DbScheduleChangeReader } from '@/application/db-schedule-change-reader';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { CycleId } from '@/domain/branded-ids/cycle-id';
-import { ShiftId } from '@/domain/branded-ids/shift-id';
-import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
-import { ASSIGNMENT_STATUS_OPTIONS } from '@/domain/entities/assignment';
-import { isEventTimeBlockCancelled } from '@/domain/event-time-block-cancellation';
-import type { ScheduleAssignmentSnapshot } from '@/domain/schedule-last-told';
-import { isListedAssignment } from '@/domain/services/scheduling/listed-assignment';
-import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizzle-assignment.repository';
-import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
-import { DrizzleShiftRepository } from '@/infrastructure/repositories/drizzle-shift.repository';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import { isEventTimeBlockCancelled } from '@/modules/core/domain/event-time-block-cancellation';
+import { DrizzlePlanningEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-planning-event.repository';
+import { DbScheduleChangeReader } from '@/modules/scheduling/application/db-schedule-change-reader';
+import { ShiftId } from '@/modules/scheduling/domain/branded-ids/shift-id';
+import { ASSIGNMENT_STATUS_OPTIONS } from '@/modules/scheduling/domain/entities/assignment';
+import type { ScheduleAssignmentSnapshot } from '@/modules/scheduling/domain/schedule-last-told';
+import { isListedAssignment } from '@/modules/scheduling/domain/services/scheduling/listed-assignment';
+import { DrizzleAssignmentRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-assignment.repository';
+import { DrizzleShiftRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-shift.repository';
 import { buildRole, buildSector } from '@/seeds/builders/ministry';
 import {
   buildAssignment,

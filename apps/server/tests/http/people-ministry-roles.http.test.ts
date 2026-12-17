@@ -27,34 +27,32 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
-import { PeopleController } from '@/api/controllers/people-controller';
-import { VolunteerSchedulingController } from '@/api/controllers/volunteer-schedule-controller';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbAvailabilityCheckManager } from '@/application/db-availability-check-manager';
-import { DbChurchAccessManager } from '@/application/db-church-access-manager';
-import { DbMinistryMembershipManager } from '@/application/db-ministry-membership-manager';
-import { DbMinistryRoleManager } from '@/application/db-ministry-role-manager';
-import { DbPeopleListManager } from '@/application/db-people-list-manager';
-import { UndoWindows } from '@/application/undo-windows';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { MinistryId } from '@/domain/branded-ids/ministry-id';
-import { RoleId } from '@/domain/branded-ids/role-id';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleChurchAccessRepository } from '@/infrastructure/repositories/drizzle-church-access.repository';
-import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleMinistryMembershipRepository } from '@/infrastructure/repositories/drizzle-ministry-membership.repository';
-import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
-import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
-import { DrizzlePeopleListRepository } from '@/infrastructure/repositories/drizzle-people-list.repository';
-import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
-import { DrizzleSchedulingArchiveBlockers } from '@/infrastructure/repositories/drizzle-scheduling-archive-blockers';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { createFastify } from '@/main/fastify/setup';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { PeopleController } from '@/modules/core/api/controllers/people-controller';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbChurchAccessManager } from '@/modules/core/application/db-church-access-manager';
+import { DbMinistryMembershipManager } from '@/modules/core/application/db-ministry-membership-manager';
+import { DbMinistryRoleManager } from '@/modules/core/application/db-ministry-role-manager';
+import { DbPeopleListManager } from '@/modules/core/application/db-people-list-manager';
+import { UndoWindows } from '@/modules/core/application/undo-windows';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleMinistryMembershipRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-membership.repository';
+import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
+import { DrizzlePeopleListRepository } from '@/modules/core/infrastructure/repositories/drizzle-people-list.repository';
+import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
+import { VolunteerSchedulingController } from '@/modules/scheduling/api/controllers/volunteer-schedule-controller';
+import { DbAvailabilityCheckManager } from '@/modules/scheduling/application/db-availability-check-manager';
+import { DrizzleAvailabilityCheckRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-availability-check.repository';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { DrizzleSchedulingArchiveBlockers } from '@/modules/scheduling/infrastructure/repositories/drizzle-scheduling-archive-blockers';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import {
@@ -83,7 +81,8 @@ import {
   buildMinistryMembership,
   buildVolunteer,
 } from '@/seeds/builders/volunteer';
-import { createSchedulingManagers } from '@/tests/application/scheduling-schedule.helpers';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
@@ -95,6 +94,7 @@ import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { buildDrizzleMembershipChanges } from '@/tests/test-support/membership-changes';
 import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
+import { createSchedulingManagers } from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({

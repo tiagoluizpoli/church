@@ -1,36 +1,36 @@
 import { type AppConfig, appConfig } from '@church/app-config';
-import { ChurchNotifications } from '@/application/church-notifications';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbChurchIdentitySnapshotter } from '@/application/db-church-identity-snapshotter';
-import { DbMinistryInvitationManager } from '@/application/db-ministry-invitation-manager';
-import { SchedulingNotificationFacts } from '@/application/scheduling-notification-facts';
-import type {
-  ChurchNotifier,
-  OutboxKindRegistry,
-} from '@/domain/contracts/application/church-notifier';
-import type { EmailSender } from '@/domain/contracts/infrastructure/email-sender';
-import type { NotificationRepository } from '@/domain/contracts/infrastructure/notification.repository';
-import { coreNotificationRequestDataSchemas } from '@/domain/notification-kinds';
-import { schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';
-import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
-import type { AnyDrizzleDb } from '@/infrastructure/repositories/drizzle-db.types';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleMinistryInvitationRepository } from '@/infrastructure/repositories/drizzle-ministry-invitation.repository';
-import { DrizzleMinistryMembershipRepository } from '@/infrastructure/repositories/drizzle-ministry-membership.repository';
-import { DrizzleNotificationRepository } from '@/infrastructure/repositories/drizzle-notification.repository';
-import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
-import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
-import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
-import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
-import { DrizzleVolunteerTransferRepository } from '@/infrastructure/repositories/drizzle-volunteer-transfer.repository';
 import { buildChurchNotifier } from '@/main/di/build-church-notifier';
 import { buildNotificationKinds } from '@/main/di/build-notification-kinds';
 import { inboxKinds } from '@/main/di/notification-kinds';
+import { ChurchNotifications } from '@/modules/core/application/church-notifications';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbChurchIdentitySnapshotter } from '@/modules/core/application/db-church-identity-snapshotter';
+import { DbMinistryInvitationManager } from '@/modules/core/application/db-ministry-invitation-manager';
+import type {
+  ChurchNotifier,
+  OutboxKindRegistry,
+} from '@/modules/core/domain/contracts/application/church-notifier';
+import type { EmailSender } from '@/modules/core/domain/contracts/infrastructure/email-sender';
+import type { NotificationRepository } from '@/modules/core/domain/contracts/infrastructure/notification.repository';
+import { coreNotificationRequestDataSchemas } from '@/modules/core/domain/notification-kinds';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleSchedulingScopeResolver } from '@/modules/core/infrastructure/auth/drizzle-scheduling-scope-resolver';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleMinistryInvitationRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-invitation.repository';
+import { DrizzleMinistryMembershipRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-membership.repository';
+import { DrizzleNotificationRepository } from '@/modules/core/infrastructure/repositories/drizzle-notification.repository';
+import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
+import { DrizzlePlanningEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-planning-event.repository';
+import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
+import { DrizzleVolunteerRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer.repository';
+import { DrizzleVolunteerTransferRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer-transfer.repository';
+import { SchedulingNotificationFacts } from '@/modules/scheduling/application/scheduling-notification-facts';
+import { schedulingNotificationRequestDataSchemas } from '@/modules/scheduling/domain/scheduling-notification-kinds';
+import { DrizzleAvailabilityCheckRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-availability-check.repository';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
 
 export interface MinistryInvitationTestHarnessOptions {

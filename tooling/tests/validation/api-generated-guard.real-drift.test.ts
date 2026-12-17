@@ -25,7 +25,7 @@ import {
 
 const REPO_ROOT = resolve(import.meta.dir, '../../..');
 const CONTROLLER =
-  'apps/server/src/api/controllers/public-church-profile-controller.ts';
+  'apps/server/src/modules/core/api/controllers/public-church-profile-controller.ts';
 const SUMMARY = 'Get a Public Church Profile';
 const WEB_CLIENT = 'apps/web/src/infrastructure/api/public-church-profile.ts';
 const STRAY = 'apps/web/src/infrastructure/api/removed-tag.ts';

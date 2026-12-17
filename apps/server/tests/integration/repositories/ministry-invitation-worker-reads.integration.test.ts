@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { testDb, truncateAll } from './setup';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { MinistryId } from '@/domain/branded-ids/ministry-id';
-import { RoleId } from '@/domain/branded-ids/role-id';
-import { UserId } from '@/domain/branded-ids/user-id';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
 import {
   seedTwoChurchIdentityFixture,
   type TwoChurchIdentityFixture,

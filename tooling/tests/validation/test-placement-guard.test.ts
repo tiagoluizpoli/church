@@ -31,7 +31,7 @@ describe('test placement guard', () => {
     for (const path of [
       'apps/web/src/features/x/x.component.test.tsx',
       'apps/web/src/features/x/x.spec.ts',
-      'apps/server/src/domain/x.contract-spec.ts',
+      'apps/server/src/modules/core/domain/x.contract-spec.ts',
     ]) {
       expect(failuresFor(path)).toEqual([
         `${path}: test file under src/: move it to the project's tests/ folder`,
@@ -44,7 +44,7 @@ describe('test placement guard', () => {
       'apps/web/src/__tests__/a.ts',
       'apps/server/src/test-support/a.ts',
       'apps/web/src/lib/__mocks__/a.ts',
-      'apps/server/src/domain/contracts/contract-tests/a.ts',
+      'apps/server/src/modules/core/domain/contracts/contract-tests/a.ts',
     ]) {
       expect(failuresFor(path)).toEqual([
         `${path}: test file under src/: move it to the project's tests/ folder`,
@@ -129,12 +129,14 @@ describe('test placement guard', () => {
   });
 });
 
-const SOURCE = 'apps/server/src/application/managers/cycle-manager.ts';
+const SOURCE =
+  'apps/server/src/modules/core/application/managers/cycle-manager.ts';
 const MIRRORED =
-  'apps/server/tests/application/managers/cycle-manager.unit.test.ts';
-const MISPLACED = 'apps/server/tests/application/cycle-manager.unit.test.ts';
+  'apps/server/tests/modules/core/application/managers/cycle-manager.unit.test.ts';
+const MISPLACED =
+  'apps/server/tests/modules/core/application/cycle-manager.unit.test.ts';
 const SUITE = 'apps/server/tests/http/schedules.http.test.ts';
-const STRAY = 'apps/server/tests/misc/everything.test.ts';
+const STRAY = 'apps/server/tests/other/everything.test.ts';
 
 const mirror = ({
   paths,
@@ -160,7 +162,7 @@ describe('tests mirror src', () => {
       mirror({
         paths: [
           MIRRORED,
-          'apps/server/tests/application/managers/cycle-manager.test.ts',
+          'apps/server/tests/modules/core/application/managers/cycle-manager.test.ts',
         ],
       }),
     ).toEqual([]);
@@ -168,7 +170,7 @@ describe('tests mirror src', () => {
 
   it('fails a test named after a source file away from its mirrored path', () => {
     expect(mirror({ paths: [MISPLACED] })).toEqual([
-      `${MISPLACED}: named after ${SOURCE}; move it to apps/server/tests/application/managers/`,
+      `${MISPLACED}: named after ${SOURCE}; move it to apps/server/tests/modules/core/application/managers/`,
     ]);
   });
 
@@ -200,16 +202,17 @@ describe('tests mirror src', () => {
         touched: [MISPLACED],
       }),
     ).toEqual([
-      `${MISPLACED}: named after ${SOURCE}; move it to apps/server/tests/application/managers/, in a baselined file this branch touches, and drop it from ${TEST_MIRROR_BASELINE_PATH}`,
+      `${MISPLACED}: named after ${SOURCE}; move it to apps/server/tests/modules/core/application/managers/, in a baselined file this branch touches, and drop it from ${TEST_MIRROR_BASELINE_PATH}`,
     ]);
   });
 
   it('fails a baselined test renamed in place until it is moved and its entry removed', () => {
-    const renamed = 'apps/server/tests/application/cycle-manager.test.ts';
+    const renamed =
+      'apps/server/tests/modules/core/application/cycle-manager.test.ts';
     expect(
       mirror({ paths: [renamed], baseline: [MISPLACED], touched: [renamed] }),
     ).toEqual([
-      `${renamed}: named after ${SOURCE}; move it to apps/server/tests/application/managers/`,
+      `${renamed}: named after ${SOURCE}; move it to apps/server/tests/modules/core/application/managers/`,
       `${TEST_MIRROR_BASELINE_PATH}: ${MISPLACED} is placed or gone; remove its entry`,
     ]);
   });

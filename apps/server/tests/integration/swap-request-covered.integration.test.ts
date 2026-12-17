@@ -2,27 +2,19 @@ import { assignment, outboxMessage, swapRequest } from '@church/db';
 import { resetClock, setTestClock } from '@lunalabs/time';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ChurchNotifications } from '@/application/church-notifications';
-import { AssignmentId } from '@/domain/branded-ids/assignment-id';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { MinistryId } from '@/domain/branded-ids/ministry-id';
-import { SwapRequestId } from '@/domain/branded-ids/swap-request-id';
-import { UndoKey } from '@/domain/branded-ids/undo-key';
-import { UserId } from '@/domain/branded-ids/user-id';
-import { VolunteerId } from '@/domain/branded-ids/volunteer-id';
-import { schedulingNotificationRequestDataSchemas } from '@/domain/scheduling-notification-kinds';
-import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
-import { DrizzleSwapRequestRepository } from '@/infrastructure/repositories/drizzle-swap-request.repository';
+import { ChurchNotifications } from '@/modules/core/application/church-notifications';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { UndoKey } from '@/modules/core/domain/branded-ids/undo-key';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
+import { AssignmentId } from '@/modules/scheduling/domain/branded-ids/assignment-id';
+import { SwapRequestId } from '@/modules/scheduling/domain/branded-ids/swap-request-id';
+import { schedulingNotificationRequestDataSchemas } from '@/modules/scheduling/domain/scheduling-notification-kinds';
+import { DrizzleSwapRequestRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-swap-request.repository';
 import { buildSector } from '@/seeds/builders/ministry';
 import { buildAssignment } from '@/seeds/builders/scheduling';
-import {
-  createSchedulingManagers,
-  seedRequirement,
-  seedRole,
-  seedRoleQualification,
-  seedShift,
-  seedVolunteerMembership,
-} from '@/tests/application/scheduling-schedule.helpers';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -31,6 +23,14 @@ import {
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
+import {
+  createSchedulingManagers,
+  seedRequirement,
+  seedRole,
+  seedRoleQualification,
+  seedShift,
+  seedVolunteerMembership,
+} from '@/tests/test-support/scheduling-schedule.helpers';
 import { buildDrizzleSwapRequestManager } from '@/tests/test-support/swap-request-manager';
 
 async function seedOpenRequest() {

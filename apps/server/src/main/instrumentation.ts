@@ -10,9 +10,9 @@ import {
   ParentBasedSampler,
   TraceIdRatioBasedSampler,
 } from '@opentelemetry/sdk-trace-base';
-import { redactUrl } from '../infrastructure/privacy/privacy';
-import { SERVICE_NAME } from '../infrastructure/services/otel-tracing';
 import { requestTraceIds } from './fastify/request-id';
+import { redactUrl } from '@/modules/core/infrastructure/privacy/privacy';
+import { SERVICE_NAME } from '@/shared/infrastructure/services/otel-tracing';
 
 const URL_PATH = 'url.path';
 

@@ -4,9 +4,9 @@ import {
   assignmentAuditResponseSchema,
   assignmentMapper,
   assignmentResponseSchema,
-} from '@/api/dtos/assignment.dto';
-import { Assignment } from '@/domain/entities/assignment';
-import { AssignmentAudit } from '@/domain/entities/assignment-audit';
+} from '@/modules/scheduling/api/dtos/assignment.dto';
+import { Assignment } from '@/modules/scheduling/domain/entities/assignment';
+import { AssignmentAudit } from '@/modules/scheduling/domain/entities/assignment-audit';
 
 describe('assignmentMapper', () => {
   describe('toResponse', () => {

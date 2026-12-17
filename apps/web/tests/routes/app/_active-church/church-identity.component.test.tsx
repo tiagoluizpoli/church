@@ -32,12 +32,15 @@ const restoreChurchLogo = vi.fn();
 
 const lookupCep = vi.fn();
 
-vi.mock('@/features/church-settings/cep-client', async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import('@/features/church-settings/cep-client')
-  >()),
-  lookupCep: (...args: unknown[]) => lookupCep(...args),
-}));
+vi.mock(
+  '@/features/core/church-settings/cep-client',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('@/features/core/church-settings/cep-client')
+    >()),
+    lookupCep: (...args: unknown[]) => lookupCep(...args),
+  }),
+);
 
 // The Google widgets never run in tests: the module is faked at its boundary.
 const maps = vi.hoisted(() => ({
@@ -47,7 +50,7 @@ const maps = vi.hoisted(() => ({
   onDrag: undefined as undefined | ((pin: unknown) => void),
 }));
 
-vi.mock('@/features/church-settings/google-maps', () => ({
+vi.mock('@/features/core/church-settings/google-maps', () => ({
   isMapsEnabled: () => maps.enabled,
   createPlaceSearch: () => ({
     suggest: (input: string) => maps.suggest(input),
@@ -1596,7 +1599,7 @@ describe('Church Settings addresses', () => {
 
   it('says so when every provider fails and keeps manual entry usable', async () => {
     const { CepLookupFailed } = await import(
-      '@/features/church-settings/cep-client'
+      '@/features/core/church-settings/cep-client'
     );
     lookupCep.mockRejectedValue(new CepLookupFailed());
     const user = userEvent.setup();

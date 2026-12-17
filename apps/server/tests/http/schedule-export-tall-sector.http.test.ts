@@ -14,7 +14,7 @@ import {
   it,
   vi,
 } from 'vitest';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import { resetSchedulingPhase3Db } from '@/tests/scheduling-reshape/setup';
 import { pdfPayload } from '@/tests/test-support/export-render';
 import { buildScheduleExportApp } from '@/tests/test-support/schedule-export-app';

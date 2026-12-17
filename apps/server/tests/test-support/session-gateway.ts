@@ -1,6 +1,6 @@
-import type { SessionGateway } from '@/domain/contracts/infrastructure/session-gateway';
-import { BetterAuthSessionGateway } from '@/infrastructure/services/better-auth-session-gateway';
 import { auth } from '@/main/di/server-auth';
+import type { SessionGateway } from '@/modules/core/domain/contracts/infrastructure/session-gateway';
+import { BetterAuthSessionGateway } from '@/modules/core/infrastructure/services/better-auth-session-gateway';
 
 /**
  * The session lookup the composition root builds, over this test file's

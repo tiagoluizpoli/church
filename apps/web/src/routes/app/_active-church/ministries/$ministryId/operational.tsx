@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { MinistryRoles } from '@/features/ministries/components/ministry-roles';
-import { SectorRegistry } from '@/features/ministries/components/sector-registry';
+import { MinistryRoles } from '@/features/core/ministries/components/ministry-roles';
+import { SectorRegistry } from '@/features/core/ministries/components/sector-registry';
 
 export const Route = createFileRoute(
   '/app/_active-church/ministries/$ministryId/operational',

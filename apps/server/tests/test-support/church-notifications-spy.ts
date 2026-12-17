@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
-import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
-import type { RequestSchemas } from '@/domain/notification-kinds';
+import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
+import type { RequestSchemas } from '@/modules/core/domain/notification-kinds';
 
 /** Records `notifications.enqueue` calls for manager tests that do not need the outbox. */
 export function createChurchNotificationsSpy() {

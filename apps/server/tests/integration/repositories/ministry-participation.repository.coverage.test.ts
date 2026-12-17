@@ -2,13 +2,13 @@ import { ministryParticipation } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { CycleId } from '@/domain/branded-ids/cycle-id';
-import { EventId } from '@/domain/branded-ids/event-id';
-import { MinistryId } from '@/domain/branded-ids/ministry-id';
-import { MinistryParticipationId } from '@/domain/branded-ids/ministry-participation-id';
-import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
-import { DrizzleSchedulingMinistryRepository } from '@/infrastructure/repositories/drizzle-scheduling-ministry.repository';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { MinistryParticipationId } from '@/modules/scheduling/domain/branded-ids/ministry-participation-id';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { DrizzleSchedulingMinistryRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-scheduling-ministry.repository';
 import { buildParticipationInclusions } from '@/seeds/builders/scheduling';
 import {
   createSchedulingPhase3Cycle,

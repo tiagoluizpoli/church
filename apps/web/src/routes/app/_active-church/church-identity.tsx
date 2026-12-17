@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { ChurchSettingsPage } from '@/features/church-settings/components/church-settings-page';
+import { ChurchSettingsPage } from '@/features/core/church-settings/components/church-settings-page';
 import { CapabilityGate } from '@/shared/components/capability-gate';
 
 // Church Identity's web route (#1430). The feature folder, its components and

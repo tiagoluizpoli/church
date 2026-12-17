@@ -32,8 +32,8 @@ import { Spinner } from '@/components/ui/spinner';
 import {
   DeclinedNotice,
   isPassingFailure,
-} from '@/features/invitations/components/invitation-review-parts';
-import { RedemptionCard } from '@/features/invitations/components/redemption-card';
+} from '@/features/core/invitations/components/invitation-review-parts';
+import { RedemptionCard } from '@/features/core/invitations/components/redemption-card';
 import type {
   PreviewChurchInvitation200ChurchAccessLevel,
   PreviewChurchInvitation200MinistriesItemMinistryAccessLevel,

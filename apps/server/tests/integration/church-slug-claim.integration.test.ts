@@ -1,11 +1,11 @@
 import { churchSlugHistory, organization } from '@church/db';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
-import { isUniqueViolation } from '@/infrastructure/repositories/unique-violation';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { isUniqueViolation } from '@/modules/core/infrastructure/repositories/unique-violation';
 import { buildChurch } from '@/seeds/builders/church';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   testDb as db,
   truncateAll,

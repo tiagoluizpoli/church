@@ -8,30 +8,22 @@ import {
 import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { asc, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { AvailabilityCheckId } from '@/domain/branded-ids/availability-check-id';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { CycleId } from '@/domain/branded-ids/cycle-id';
-import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { AvailabilityCheckId } from '@/modules/scheduling/domain/branded-ids/availability-check-id';
 import type {
   OpenAvailabilityInput,
   OpenAvailabilityResult,
   OpenedCheck,
-} from '@/domain/contracts/application/availability-opener';
-import type { ParticipationState } from '@/domain/entities/ministry-participation';
-import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
+} from '@/modules/scheduling/domain/contracts/application/availability-opener';
+import type { ParticipationState } from '@/modules/scheduling/domain/entities/ministry-participation';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
 import {
   buildAvailabilityCheck,
   buildUnavailableShift,
 } from '@/seeds/builders/unavailable-shift';
-import {
-  seedInclusion,
-  seedRequirement,
-  seedRole,
-  seedRoleQualification,
-  seedShift,
-  seedVolunteerMembership,
-} from '@/tests/application/scheduling-schedule.helpers';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -41,6 +33,14 @@ import {
 } from '@/tests/scheduling-reshape/setup';
 import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
 import { waitForLockWaiter } from '@/tests/test-support/paused-calls';
+import {
+  seedInclusion,
+  seedRequirement,
+  seedRole,
+  seedRoleQualification,
+  seedShift,
+  seedVolunteerMembership,
+} from '@/tests/test-support/scheduling-schedule.helpers';
 
 const opener = buildDrizzleAvailabilityOpener({ db });
 const unitOfWork = new DrizzleUnitOfWork({ db });

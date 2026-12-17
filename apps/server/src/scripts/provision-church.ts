@@ -13,9 +13,9 @@ import { NotFoundError } from '@lunalabs/building-blocks';
 import { now } from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { ChurchSlugTakenError } from '../domain/errors/church-slug-taken';
-import { isChurchSlugConflict } from '../infrastructure/repositories/unique-violation';
 import { expiresAtAfter } from './shared-time';
+import { ChurchSlugTakenError } from '@/modules/core/domain/errors/church-slug-taken';
+import { isChurchSlugConflict } from '@/modules/core/infrastructure/repositories/unique-violation';
 
 /** The invitation table's `expiresAt`, `churchInvitation.ttlMs` from now. */
 function churchInvitationExpiresAt(): Date {

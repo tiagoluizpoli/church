@@ -1,15 +1,15 @@
-import type { FastifyController } from '@/api/contracts/fastify-controller';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
-import { CycleAdminController } from '@/api/controllers/cycle-admin-controller';
-import type { CycleAdminControllerDependencies } from '@/api/controllers/cycle-admin-controller.types';
-import { EventTemplateAdminController } from '@/api/controllers/event-template-admin-controller';
-import type { EventTemplateAdminControllerDependencies } from '@/api/controllers/event-template-admin-controller.types';
-import { EventTimeBlockAdminController } from '@/api/controllers/event-time-block-admin-controller';
-import type { EventTimeBlockAdminControllerDependencies } from '@/api/controllers/event-time-block-admin-controller.types';
-import { MinistryAdminController } from '@/api/controllers/ministry-admin-controller';
-import type { MinistryAdminControllerDependencies } from '@/api/controllers/ministry-admin-controller.types';
-import { PlanningEventAdminController } from '@/api/controllers/planning-event-admin-controller';
-import type { PlanningEventAdminControllerDependencies } from '@/api/controllers/planning-event-admin-controller.types';
+import { CycleAdminController } from '@/modules/core/api/controllers/cycle-admin-controller';
+import type { CycleAdminControllerDependencies } from '@/modules/core/api/controllers/cycle-admin-controller.types';
+import { EventTemplateAdminController } from '@/modules/core/api/controllers/event-template-admin-controller';
+import type { EventTemplateAdminControllerDependencies } from '@/modules/core/api/controllers/event-template-admin-controller.types';
+import { EventTimeBlockAdminController } from '@/modules/core/api/controllers/event-time-block-admin-controller';
+import type { EventTimeBlockAdminControllerDependencies } from '@/modules/core/api/controllers/event-time-block-admin-controller.types';
+import { PlanningEventAdminController } from '@/modules/core/api/controllers/planning-event-admin-controller';
+import type { PlanningEventAdminControllerDependencies } from '@/modules/core/api/controllers/planning-event-admin-controller.types';
+import { MinistryAdminController } from '@/modules/scheduling/api/controllers/ministry-admin-controller';
+import type { MinistryAdminControllerDependencies } from '@/modules/scheduling/api/controllers/ministry-admin-controller.types';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 
 type ChurchAdminControllersDependencies = CycleAdminControllerDependencies &
   EventTemplateAdminControllerDependencies &

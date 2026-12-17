@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { notification } from '@church/db';
 import { type Instant, toDate } from '@lunalabs/time';
-import type { NotificationPayload } from '../../src/domain/notification-kinds';
 import { notificationMinistryIds } from '../../src/main/di/notification-kinds';
 import type { SeedWriter } from '../recipe';
 import {
   requireInsertedRow,
   requireInsertedRows,
 } from './require-inserted-row';
+import type { NotificationPayload } from '@/modules/core/domain/notification-kinds';
 
 export type SeededNotification = typeof notification.$inferSelect;
 

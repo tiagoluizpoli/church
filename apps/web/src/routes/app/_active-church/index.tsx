@@ -1,6 +1,6 @@
 import { createFileRoute, useLocation } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import { HomePage } from '@/features/home/components/home-page';
+import { HomePage } from '@/features/core/home/components/home-page';
 import {
   homePrioritySources,
   homeWidgets,

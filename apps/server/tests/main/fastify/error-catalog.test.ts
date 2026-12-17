@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { DuplicateHeadcountError } from '@/domain/errors/duplicate-headcount';
-import { DuplicateTemplateBlockLabelError } from '@/domain/errors/duplicate-template-block-label';
-import { DuplicateTemplateNameError } from '@/domain/errors/duplicate-template-name';
-import { VALIDATION_REASONS } from '@/domain/errors/validation-rule-error';
 import {
   domainErrorMessage,
   ERROR_TABLE,
   errorStatus,
   VALIDATION_REASON_MESSAGES,
 } from '@/main/fastify/error-catalog';
+import { DuplicateTemplateBlockLabelError } from '@/modules/core/domain/errors/duplicate-template-block-label';
+import { DuplicateTemplateNameError } from '@/modules/core/domain/errors/duplicate-template-name';
+import { DuplicateHeadcountError } from '@/modules/scheduling/domain/errors/duplicate-headcount';
+import { VALIDATION_REASONS } from '@/shared/domain/errors/validation-rule-error';
 
 // Codes thrown by the domain that never become an HTTP response.
 const NEVER_HTTP = [

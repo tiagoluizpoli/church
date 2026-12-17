@@ -21,8 +21,8 @@ import {
   ThrottledNotice,
   UnavailableNotice,
   WrongLoginNotice,
-} from '@/features/invitations/components/invitation-review-parts';
-import { VolunteerTransferFlow } from '@/features/volunteer-transfer';
+} from '@/features/core/invitations/components/invitation-review-parts';
+import { VolunteerTransferFlow } from '@/features/core/volunteer-transfer';
 import { InvitationFrame } from '@/routes/app/invitations/-invitation-frame';
 import type {
   AcceptedInvitationReviewProps,

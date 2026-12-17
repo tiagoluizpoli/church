@@ -22,12 +22,11 @@ import {
   it,
   vi,
 } from 'vitest';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
-import { VolunteerSchedulingController } from '@/api/controllers/volunteer-schedule-controller';
-import type { CycleBuilderResponse } from '@/api/dtos/cycle-builder.dto';
-import { proposalReviewTokenFor } from '@/domain/services/scheduling/assignment-proposal';
-import type { ReviewedAddition } from '@/domain/services/scheduling/assignment-proposal.types';
 import { createFastify } from '@/main/fastify/setup';
+import { VolunteerSchedulingController } from '@/modules/scheduling/api/controllers/volunteer-schedule-controller';
+import type { CycleBuilderResponse } from '@/modules/scheduling/api/dtos/cycle-builder.dto';
+import { proposalReviewTokenFor } from '@/modules/scheduling/domain/services/scheduling/assignment-proposal';
+import type { ReviewedAddition } from '@/modules/scheduling/domain/services/scheduling/assignment-proposal.types';
 import { buildMinistry, buildSector } from '@/seeds/builders/ministry';
 import { buildAssignment } from '@/seeds/builders/scheduling';
 import {
@@ -35,14 +34,7 @@ import {
   buildUnavailableShift,
 } from '@/seeds/builders/unavailable-shift';
 import { buildMinistryMembership } from '@/seeds/builders/volunteer';
-import {
-  createSchedulingManagers,
-  seedRequirement,
-  seedRole,
-  seedRoleQualification,
-  seedShift,
-  seedVolunteerMembership,
-} from '@/tests/application/scheduling-schedule.helpers';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -53,6 +45,14 @@ import {
 import { AssignControllers } from '@/tests/test-support/assign-controllers';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import {
+  createSchedulingManagers,
+  seedRequirement,
+  seedRole,
+  seedRoleQualification,
+  seedShift,
+  seedVolunteerMembership,
+} from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 import { compareStatementCounts } from '@/tests/test-support/statement-count';
 

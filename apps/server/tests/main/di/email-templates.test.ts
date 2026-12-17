@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { CoreEmailPayload } from '@/domain/contracts/infrastructure/email-sender';
-import type { EmailTemplates } from '@/domain/contracts/infrastructure/email-templates';
-import { coreEmailTemplates } from '@/infrastructure/services/core-email-templates';
-import { schedulingEmailTemplates } from '@/infrastructure/services/scheduling-email-templates';
-import { TemplateEmailPreparer } from '@/infrastructure/services/template-email-preparer';
 import { emailTemplates } from '@/main/di/email-templates';
+import type { CoreEmailPayload } from '@/modules/core/domain/contracts/infrastructure/email-sender';
+import type { EmailTemplates } from '@/modules/core/domain/contracts/infrastructure/email-templates';
+import { coreEmailTemplates } from '@/modules/core/infrastructure/services/core-email-templates';
+import { TemplateEmailPreparer } from '@/modules/core/infrastructure/services/template-email-preparer';
+import { schedulingEmailTemplates } from '@/modules/scheduling/infrastructure/services/scheduling-email-templates';
 
 /** The 21 kinds of spec #1542, by owning Module. */
 const schedulingKinds = [

@@ -4,11 +4,11 @@ import { NotificationId } from '@lunalabs/notifications';
 import { parseInstant } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { UserId } from '@/domain/branded-ids/user-id';
-import type { NotificationPayload } from '@/domain/notification-kinds';
-import { DrizzleNotificationRepository } from '@/infrastructure/repositories/drizzle-notification.repository';
 import { inboxKinds } from '@/main/di/notification-kinds';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import type { NotificationPayload } from '@/modules/core/domain/notification-kinds';
+import { DrizzleNotificationRepository } from '@/modules/core/infrastructure/repositories/drizzle-notification.repository';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildNotification } from '@/seeds/builders/notification';
 import {

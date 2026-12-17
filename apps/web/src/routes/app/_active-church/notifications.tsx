@@ -4,8 +4,8 @@ import {
   parseCalendarDay,
 } from '@lunalabs/time';
 import { createFileRoute } from '@tanstack/react-router';
-import { NotificationsPage } from '@/features/notifications/components/notifications-page';
-import type { NotificationFilters } from '@/features/notifications/lib/notification-filters.types';
+import { NotificationsPage } from '@/features/core/notifications/components/notifications-page';
+import type { NotificationFilters } from '@/features/core/notifications/lib/notification-filters.types';
 import type { GetNotificationsCategory } from '@/infrastructure/api/churchAPI.schemas';
 
 const CATEGORIES: readonly string[] = [

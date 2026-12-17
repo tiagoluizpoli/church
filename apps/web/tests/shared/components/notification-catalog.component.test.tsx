@@ -1,6 +1,6 @@
 import { render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { NotificationRow } from '@/features/notifications/components/notification-row';
+import { NotificationRow } from '@/features/core/notifications/components/notification-row';
 import type { GetNotifications200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
 import { TimezoneProvider } from '@/shared/components/timezone-provider';
 

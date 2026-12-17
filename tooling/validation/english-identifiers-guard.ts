@@ -4,6 +4,11 @@ import { basename, resolve } from 'node:path';
 import ts from 'typescript';
 import { resolveBase } from './base-commit';
 import { readApplicationSourceFiles, type SourceFile } from './source-files';
+import {
+  followRenames,
+  readSpecifierRenames,
+  withoutSpecifierRenames,
+} from './specifier-renames';
 import { readBaseBaseline, readTouched } from './web-types-guard';
 
 const REPO_ROOT = resolve(import.meta.dir, '../..');
@@ -278,16 +283,21 @@ if (import.meta.main) {
     process.exit(0);
   }
   const baselineFile = resolve(REPO_ROOT, BASELINE_PATH);
+  const touched = readTouched({ baseRef });
+  // ADR-0017's Modules exception: a specifier-only rename is not a touch.
+  const renames = readSpecifierRenames({ baseRef });
+  const baseBaseline = readBaseBaseline<EnglishIdentifiersBaseline>({
+    baseRef,
+    path: BASELINE_PATH,
+  });
   const failures = checkEnglishIdentifiers({
     findings,
     baseline: existsSync(baselineFile)
       ? readJson<EnglishIdentifiersBaseline>({ path: BASELINE_PATH })
       : {},
-    baseBaseline: readBaseBaseline<EnglishIdentifiersBaseline>({
-      baseRef,
-      path: BASELINE_PATH,
-    }),
-    touched: readTouched({ baseRef }),
+    baseBaseline:
+      baseBaseline && followRenames({ baseline: baseBaseline, renames }),
+    touched: withoutSpecifierRenames({ touched, renames }),
   });
   if (failures.length > 0) {
     console.error(failures.join('\n'));

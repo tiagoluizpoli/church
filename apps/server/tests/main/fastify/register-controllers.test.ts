@@ -1,10 +1,10 @@
 import { appConfig, withAllParkedOn } from '@church/app-config';
 import { m } from '@church/i18n/messages';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
 import { createCompositionRoot } from '@/main/di/composition-root';
 import { registerControllers } from '@/main/fastify/register-controllers';
 import { createFastify } from '@/main/fastify/setup';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 

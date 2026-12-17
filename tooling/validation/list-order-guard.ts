@@ -3,15 +3,20 @@ import { resolve } from 'node:path';
 import ts from 'typescript';
 import { resolveBase } from './base-commit';
 import { readApplicationSourceFiles, type SourceFile } from './source-files';
+import {
+  followRenames,
+  readSpecifierRenames,
+  SORT_BASELINE_PATH,
+  withoutSpecifierRenames,
+} from './specifier-renames';
 import { readBaseBaseline, readTouched } from './web-types-guard';
 
 const REPO_ROOT = resolve(import.meta.dir, '../..');
-export const SORT_BASELINE_PATH =
-  'tooling/validation/list-order-sort-baseline.json';
 
 // The backend owns ordering (backend.md, "List queries"): every Drizzle read
 // that returns several rows ends in a total ORDER BY, whose last key is an id.
-const CHECKED_PATH_PATTERN = /^apps\/server\/src\/infrastructure\//;
+const CHECKED_PATH_PATTERN =
+  /^apps\/server\/src\/(?:modules\/[^/]+|shared)\/infrastructure\//;
 const SELECT_METHODS = new Set([
   'select',
   'selectDistinct',
@@ -30,7 +35,7 @@ const isChecked = ({ path }: SourceFile) => CHECKED_PATH_PATTERN.test(path);
 // Ordering belongs to the backend (#1536): no sorting in web source or server
 // application code, outside today's baselined sites.
 const SORT_CHECKED_PATH_PATTERN =
-  /^apps\/(?:web\/src|server\/src\/application)\/.*\.[cm]?[jt]sx?$/;
+  /^apps\/(?:web\/src|server\/src\/(?:modules\/[^/]+|shared)\/application)\/.*\.[cm]?[jt]sx?$/;
 const SORT_METHODS = new Set(['sort', 'toSorted']);
 
 const isSortChecked = ({ path }: SourceFile) =>
@@ -385,7 +390,8 @@ export function findClientSorts({ files }: { files: SourceFile[] }) {
 /**
  * shrink-only: listed files keep their sorts even when a branch touches them.
  * clean-on-touch: a branch that touches a listed file must remove its sorts.
- * Step 5 of #1534 (#1542) flips shrink-only to clean-on-touch.
+ * Step 5 of #1534 flipped shrink-only to clean-on-touch (#1542), which also
+ * ended ADR-0017's "only moved" exception.
  */
 export type SortBaselineMode = 'shrink-only' | 'clean-on-touch';
 const SORT_BASELINE_MODES: SortBaselineMode[] = [
@@ -490,14 +496,21 @@ function sortFailures(files: SourceFile[], paths: string[]): string[] {
   }
   // The shared base order (#1273); a missing base fails closed (#1233).
   const baseRef = resolveBase({ cwd: REPO_ROOT });
+  const touched = readTouched({ baseRef });
+  // ADR-0017's Modules exception: a specifier-only rename is not a touch.
+  const renames = readSpecifierRenames({ baseRef });
+  const baseBaseline = readBaseBaseline<SortBaseline>({
+    baseRef,
+    path: SORT_BASELINE_PATH,
+  });
   return checkClientSorts({
     sorts,
     baseline,
-    baseBaseline: readBaseBaseline<SortBaseline>({
-      baseRef,
-      path: SORT_BASELINE_PATH,
-    }),
-    touched: readTouched({ baseRef }),
+    baseBaseline: baseBaseline && {
+      ...baseBaseline,
+      files: followRenames({ baseline: baseBaseline.files, renames }),
+    },
+    touched: withoutSpecifierRenames({ touched, renames }),
   });
 }
 

@@ -9,7 +9,7 @@ import { NotFoundError } from '@lunalabs/building-blocks';
 import { count, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { ChurchSlugTakenError } from '@/domain/errors/church-slug-taken';
+import { ChurchSlugTakenError } from '@/modules/core/domain/errors/church-slug-taken';
 import {
   provisionChurch,
   repairChurchInvitation,

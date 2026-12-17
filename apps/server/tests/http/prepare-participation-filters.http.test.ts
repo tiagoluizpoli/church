@@ -11,24 +11,17 @@ import {
   it,
   vi,
 } from 'vitest';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { EventId } from '@/domain/branded-ids/event-id';
-import { MinistryId } from '@/domain/branded-ids/ministry-id';
+import { createFastify } from '@/main/fastify/setup';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { buildSector } from '@/seeds/builders/ministry';
+import { buildEvent, buildEventTimeBlock } from '@/seeds/builders/scheduling';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import {
   asTxContext,
   DrizzleTransactionContext,
-} from '@/infrastructure/repositories/drizzle-transaction-context';
-import { createFastify } from '@/main/fastify/setup';
-import { buildSector } from '@/seeds/builders/ministry';
-import { buildEvent, buildEventTimeBlock } from '@/seeds/builders/scheduling';
-import {
-  createSchedulingManagers,
-  seedInclusion,
-  seedRequirement,
-  seedRole,
-  seedShift,
-} from '@/tests/application/scheduling-schedule.helpers';
+} from '@/shared/infrastructure/repositories/drizzle-transaction-context';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -39,6 +32,13 @@ import {
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
+import {
+  createSchedulingManagers,
+  seedInclusion,
+  seedRequirement,
+  seedRole,
+  seedShift,
+} from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 import { compareStatementCounts } from '@/tests/test-support/statement-count';
 

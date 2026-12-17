@@ -8,7 +8,7 @@ import { homeSectionQueryKey } from '@/shared/utils/home-query-keys';
 import {
   HOME_USER_ID,
   renderHomePage,
-} from '@/tests/features/home/components/render-home-page';
+} from '@/tests/features/core/home/components/render-home-page';
 import {
   activeChurchApiMock,
   DEFAULT_CHURCH_ID,

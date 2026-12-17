@@ -39,21 +39,21 @@ const KEEPS_FIELD = `${CONFIG}export class KeepsField {
 
 const FIXTURES: Record<string, string> = {
   // Violations: one per fixture so each file appears once in the output.
-  'apps/server/src/application/keeps-field.ts': KEEPS_FIELD,
-  'apps/server/src/application/assigns-config.ts': `${CONFIG}export class AssignsConfig {
+  'apps/server/src/modules/core/application/keeps-field.ts': KEEPS_FIELD,
+  'apps/server/src/modules/scheduling/application/assigns-config.ts': `${CONFIG}export class AssignsConfig {
   constructor(config: Config) {
     // @ts-expect-error dynamic field without a declaration
     this.config = config;
   }
 }
 `,
-  'apps/server/src/application/parameter-property.ts': `${CONFIG}export class ParameterProperty {
+  'apps/server/src/modules/core/application/parameter-property.ts': `${CONFIG}export class ParameterProperty {
   constructor(private readonly config: Config) {}
 }
 `,
 
   // The canonical pattern: copy the values used into named fields.
-  'apps/server/src/application/reads-values.ts': `${CONFIG}interface Deps { config: Config }
+  'apps/server/src/modules/core/application/reads-values.ts': `${CONFIG}interface Deps { config: Config }
 export class ReadsValues {
   private readonly ttlMs: number;
   constructor({ config }: Deps) {
@@ -62,7 +62,7 @@ export class ReadsValues {
 }
 `,
   // Object literals and type members named config are not a kept field.
-  'apps/server/src/application/object-literal.ts': `${CONFIG}export class BuildsDeps {
+  'apps/server/src/modules/core/application/object-literal.ts': `${CONFIG}export class BuildsDeps {
   build(config: Config) {
     return { config };
   }
@@ -72,18 +72,18 @@ export type Named = { config: Config };
 `,
   // A config nested inside a field's inline type, initializer or binding
   // pattern is not a kept field either.
-  'apps/server/src/application/inline-type-member.ts': `${CONFIG}export class InlineTypeMember {
+  'apps/server/src/modules/core/application/inline-type-member.ts': `${CONFIG}export class InlineTypeMember {
   private readonly opts: { config: string } = { config: 'x' };
 }
 `,
-  'apps/server/src/application/binding-pattern.ts': `${CONFIG}export class BindingPattern {
+  'apps/server/src/modules/core/application/binding-pattern.ts': `${CONFIG}export class BindingPattern {
   private readonly pick = ({ config: renamed }: { config: string }) => renamed;
 }
 `,
   // The rule scopes to apps/server/src only.
   'apps/web/src/features/x/keeps-field.ts': KEEPS_FIELD,
   'libs/building-blocks/src/keeps-field.ts': KEEPS_FIELD,
-  'apps/server/tests/application/keeps-field.test.ts': KEEPS_FIELD,
+  'apps/server/tests/modules/core/application/keeps-field.test.ts': KEEPS_FIELD,
 };
 
 let workDir = '';
@@ -122,9 +122,9 @@ describe('no whole config lint rule', () => {
   it('flags a kept config in apps/server/src and nothing else', () => {
     expect(flagged).toEqual(
       [
-        'apps/server/src/application/assigns-config.ts',
-        'apps/server/src/application/keeps-field.ts',
-        'apps/server/src/application/parameter-property.ts',
+        'apps/server/src/modules/scheduling/application/assigns-config.ts',
+        'apps/server/src/modules/core/application/keeps-field.ts',
+        'apps/server/src/modules/core/application/parameter-property.ts',
       ].sort(),
     );
   });

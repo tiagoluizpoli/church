@@ -1,13 +1,13 @@
-import type { FastifyController } from '@/api/contracts/fastify-controller';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
-import { ChurchInvitationRedemptionController } from '@/api/controllers/church-invitation-redemption-controller';
-import type { ChurchInvitationRedemptionControllerDependencies } from '@/api/controllers/church-invitation-redemption-controller.types';
-import { MinistryInvitationRedemptionController } from '@/api/controllers/ministry-invitation-redemption-controller';
-import type { MinistryInvitationRedemptionControllerDependencies } from '@/api/controllers/ministry-invitation-redemption-controller.types';
-import { RedemptionDebugController } from '@/api/controllers/redemption-debug-controller';
-import type { RedemptionDebugControllerDependencies } from '@/api/controllers/redemption-debug-controller.types';
-import { VolunteerTransferController } from '@/api/controllers/volunteer-transfer-controller';
-import type { VolunteerTransferControllerDependencies } from '@/api/controllers/volunteer-transfer-controller.types';
+import { ChurchInvitationRedemptionController } from '@/modules/core/api/controllers/church-invitation-redemption-controller';
+import type { ChurchInvitationRedemptionControllerDependencies } from '@/modules/core/api/controllers/church-invitation-redemption-controller.types';
+import { MinistryInvitationRedemptionController } from '@/modules/core/api/controllers/ministry-invitation-redemption-controller';
+import type { MinistryInvitationRedemptionControllerDependencies } from '@/modules/core/api/controllers/ministry-invitation-redemption-controller.types';
+import { RedemptionDebugController } from '@/modules/core/api/controllers/redemption-debug-controller';
+import type { RedemptionDebugControllerDependencies } from '@/modules/core/api/controllers/redemption-debug-controller.types';
+import { VolunteerTransferController } from '@/modules/core/api/controllers/volunteer-transfer-controller';
+import type { VolunteerTransferControllerDependencies } from '@/modules/core/api/controllers/volunteer-transfer-controller.types';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 
 type RedemptionControllersDependencies =
   ChurchInvitationRedemptionControllerDependencies &

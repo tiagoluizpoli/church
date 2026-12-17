@@ -1,10 +1,10 @@
 import { db } from '@church/db';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { seed, truncateAll } from './setup';
-import type { ChurchId } from '@/domain/branded-ids/church-id';
-import type { EventId } from '@/domain/branded-ids/event-id';
-import type { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
-import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import type { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import { DrizzleEventTimeBlockRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-time-block.repository';
 
 const CHURCH = '11111111-1111-1111-1111-111111111111' as ChurchId;
 const EVENT = '66666666-6666-6666-6666-666666666661' as EventId;

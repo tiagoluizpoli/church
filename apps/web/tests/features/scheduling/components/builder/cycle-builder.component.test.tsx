@@ -24,7 +24,7 @@ import { CycleBuilder } from '@/features/scheduling/components/builder/cycle-bui
 import type { LeaderSwapRequest } from '@/features/scheduling/components/builder/swap-request/swap-request-balloon.types';
 import type { CycleBuilderData } from '@/features/scheduling/hooks/use-cycle-builder.types';
 import { dateLabel } from '@/features/scheduling/utils/builder/cycle-builder-date.utils';
-import { startsIn } from '@/features/volunteers/lib/assignment-day-label';
+import { startsIn } from '@/features/scheduling/volunteers/lib/assignment-day-label';
 import { LG_MEDIA_QUERY } from '@/hooks/use-media-query';
 import { waitForDialogFocus } from '@/tests/setup/dialog';
 import { renderWithProviders } from '@/tests/setup/render';

@@ -1,20 +1,23 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { fromDate, parseInstant } from '@lunalabs/time';
-import type { ChurchId } from '@/domain/branded-ids/church-id';
-import type { CycleId } from '@/domain/branded-ids/cycle-id';
-import type { EventId } from '@/domain/branded-ids/event-id';
-import type { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
-import type { MinistryId } from '@/domain/branded-ids/ministry-id';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import type { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import type { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import type {
   CreateEventRepositoryInput,
   EventRepository,
   GetEventInput,
   UpdateEventRepositoryInput,
   UpdateEventStatusRepositoryInput,
-} from '@/domain/contracts/infrastructure/event.repository';
-import { Event, type EventWithEventTimeBlocks } from '@/domain/entities/event';
-import { EventTimeBlock } from '@/domain/entities/event-time-block';
-import { runEventRepositoryContractTests } from '@/tests/domain/contracts/contract-tests/event.contract-spec';
+} from '@/modules/core/domain/contracts/infrastructure/event.repository';
+import {
+  Event,
+  type EventWithEventTimeBlocks,
+} from '@/modules/core/domain/entities/event';
+import { EventTimeBlock } from '@/modules/core/domain/entities/event-time-block';
+import { runEventRepositoryContractTests } from '@/tests/modules/core/domain/contracts/infrastructure/event.contract-spec';
 
 class MockEventRepository implements EventRepository {
   private events = new Map<string, Event>();

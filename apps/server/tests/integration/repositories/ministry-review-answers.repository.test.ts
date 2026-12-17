@@ -1,13 +1,13 @@
 import { ministry } from '@church/db';
 import { inArray, type SQL } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { ChurchId } from '@/domain/branded-ids/church-id';
-import type { MinistryId } from '@/domain/branded-ids/ministry-id';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import type {
   MinistryReviewAnswer,
   MinistryRowCondition,
-} from '@/domain/contracts/infrastructure/ministry-review-answer';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
+} from '@/modules/core/domain/contracts/infrastructure/ministry-review-answer';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
 import { buildChurch } from '@/seeds/builders/church';
 import {
   resetSchedulingPhase3Db,

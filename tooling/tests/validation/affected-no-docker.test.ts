@@ -133,15 +133,15 @@ describe('no-docker unit tests picked by import graph', () => {
   it('runs the tests related to a plain source change, with exactly its changed files', () => {
     const steps = noDockerStepsFor({
       changedPaths: [
-        'apps/server/src/domain/services/resend-throttle.ts',
-        'apps/server/src/domain/services/shift-splitter.ts',
+        'apps/server/src/modules/core/domain/services/resend-throttle.ts',
+        'apps/server/src/modules/scheduling/domain/services/shift-splitter.ts',
       ],
     });
 
     expect(unitStepsOf(steps)).toEqual([
       relatedStep('@church/server', [
-        'src/domain/services/resend-throttle.ts',
-        'src/domain/services/shift-splitter.ts',
+        'src/modules/core/domain/services/resend-throttle.ts',
+        'src/modules/scheduling/domain/services/shift-splitter.ts',
       ]),
     ]);
   });
@@ -205,7 +205,7 @@ describe('no-docker unit tests picked by import graph', () => {
   ])('runs the whole unit suite when a %s changes', (_trigger, changedPath) => {
     const steps = noDockerStepsFor({
       changedPaths: [
-        'apps/server/src/domain/services/resend-throttle.ts',
+        'apps/server/src/modules/core/domain/services/resend-throttle.ts',
         changedPath,
       ],
     });

@@ -1,12 +1,12 @@
 // biome-ignore-all lint/suspicious/noExplicitAny: needed for test mocks
 
 import { NotFoundError } from '@lunalabs/building-blocks';
-import type { AssignmentId } from '@/domain/branded-ids/assignment-id';
-import type { ChurchId } from '@/domain/branded-ids/church-id';
-import type { EventId } from '@/domain/branded-ids/event-id';
-import type { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
-import type { RoleId } from '@/domain/branded-ids/role-id';
-import type { VolunteerId } from '@/domain/branded-ids/volunteer-id';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import type { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import type { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { AssignmentId } from '@/modules/scheduling/domain/branded-ids/assignment-id';
 import type {
   AssignmentRepository,
   AssignmentsByEventInput,
@@ -27,17 +27,17 @@ import type {
   MoveAssignmentRepositoryInput,
   PublishedAssignment,
   UpdateAssignmentStatusRepositoryInput,
-} from '@/domain/contracts/infrastructure/assignment.repository';
+} from '@/modules/scheduling/domain/contracts/infrastructure/assignment.repository';
 import {
   Assignment,
   isActiveAssignmentStatus,
-} from '@/domain/entities/assignment';
-import type { CancellationScopeAssignment } from '@/domain/services/scheduling/event-cancellation-staffing.types';
+} from '@/modules/scheduling/domain/entities/assignment';
+import type { CancellationScopeAssignment } from '@/modules/scheduling/domain/services/scheduling/event-cancellation-staffing.types';
 import type {
   MoveClashCandidate,
   MoveScopeAssignment,
-} from '@/domain/services/scheduling/event-move-staffing.types';
-import { runAssignmentRepositoryContractTests } from '@/tests/domain/contracts/contract-tests/assignment.contract-spec';
+} from '@/modules/scheduling/domain/services/scheduling/event-move-staffing.types';
+import { runAssignmentRepositoryContractTests } from '@/tests/modules/scheduling/domain/contracts/infrastructure/assignment.contract-spec';
 
 class MockAssignmentRepository implements AssignmentRepository {
   private assignments = new Map<string, Assignment>();

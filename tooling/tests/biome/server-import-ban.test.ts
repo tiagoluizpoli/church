@@ -75,9 +75,9 @@ const ALLOWED_FIXTURES: Record<string, string> = {
   'libs/building-blocks/src/x/env-server.ts': ENV_SERVER,
   'apps/web/src/features/x/church-core.ts':
     "import { core } from '@lunalabs/building-blocks';\nexport const c = core;\n",
-  'apps/server/src/api/imports-server.ts':
+  'apps/server/src/modules/core/api/imports-server.ts':
     "import { app } from '@church/server';\nexport const a = app;\n",
-  'apps/server/tests/api/imports-server.test.ts':
+  'apps/server/tests/modules/core/api/imports-server.test.ts':
     "import { app } from '@church/server';\nexport const a = app;\n",
   // Guards the libs/time date-fns exemption alongside the server ban.
   'libs/time/src/x/date-fns.ts':

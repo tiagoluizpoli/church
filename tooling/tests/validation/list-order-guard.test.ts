@@ -3,12 +3,12 @@ import {
   checkClientSorts,
   findClientSorts,
   getListOrderFailures,
-  SORT_BASELINE_PATH,
   type SortBaselineMode,
 } from '../../validation/list-order-guard';
+import { SORT_BASELINE_PATH } from '../../validation/specifier-renames';
 
 const PATH =
-  'apps/server/src/infrastructure/repositories/drizzle-example.repository.ts';
+  'apps/server/src/modules/core/infrastructure/repositories/drizzle-example.repository.ts';
 
 const failuresFor = (source: string, path = PATH) =>
   getListOrderFailures({ files: [{ path, source }] });
@@ -293,8 +293,8 @@ describe('list order guard', () => {
     const source = 'export const list = () => db.select().from(roles);\n';
     expect(
       [
-        'apps/server/src/application/role/list-roles.ts',
-        'apps/server/tests/infrastructure/repositories/drizzle-role.repository.test.ts',
+        'apps/server/src/modules/core/application/role/list-roles.ts',
+        'apps/server/tests/modules/core/infrastructure/repositories/drizzle-role.repository.test.ts',
         'apps/server/seeds/recipes/roles.ts',
         'apps/web/src/infrastructure/roles.ts',
       ].flatMap((path) => failuresFor(source, path)),
@@ -315,7 +315,8 @@ describe('list order guard', () => {
 });
 
 const WEB_PATH = 'apps/web/src/features/roles/role-list.tsx';
-const SERVER_PATH = 'apps/server/src/application/role/list-roles.ts';
+const SERVER_PATH =
+  'apps/server/src/modules/core/application/role/list-roles.ts';
 
 const sortsIn = (path: string, source: string) =>
   findClientSorts({ files: [{ path, source }] });
@@ -341,8 +342,8 @@ export const b = (xs: string[]) =>
     const source = 'export const a = (xs: string[]) => xs.toSorted();\n';
     expect(
       [
-        'apps/server/src/infrastructure/repositories/drizzle-role.repository.ts',
-        'apps/server/src/domain/role.ts',
+        'apps/server/src/modules/core/infrastructure/repositories/drizzle-role.repository.ts',
+        'apps/server/src/modules/core/domain/role.ts',
         'apps/web/tests/features/roles/role-list.test.tsx',
         'libs/time/src/index.ts',
       ].flatMap((path) => sortsIn(path, source)),
@@ -369,7 +370,7 @@ export const b = (xs: string[]) =>
 });
 
 const LISTED = 'apps/web/src/features/roles/role-list.tsx';
-const OTHER = 'apps/server/src/application/role/list-roles.ts';
+const OTHER = 'apps/server/src/modules/core/application/role/list-roles.ts';
 const sortsAt = (path: string, lines: number[]) =>
   lines.map((line) => ({ path, line }));
 

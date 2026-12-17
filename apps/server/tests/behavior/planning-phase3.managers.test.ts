@@ -7,30 +7,30 @@ import {
   setTestClock,
 } from '@lunalabs/time';
 import { describe, expect, it, vi } from 'vitest';
-import { DbCycleManager } from '@/application/db-cycle-manager';
-import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
-import { SchedulingCalendarChange } from '@/application/scheduling-calendar-change';
-import { UsualSetupStaffingSeeder } from '@/application/usual-setup-staffing-seeder';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { CycleId } from '@/domain/branded-ids/cycle-id';
-import { EventId } from '@/domain/branded-ids/event-id';
-import { EventTemplateId } from '@/domain/branded-ids/event-template-id';
-import { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
-import { TemplateTimeBlockId } from '@/domain/branded-ids/template-time-block-id';
-import { UserId } from '@/domain/branded-ids/user-id';
-import { Church } from '@/domain/entities/church';
-import { Cycle, type CycleState } from '@/domain/entities/cycle';
-import { Event, type EventStatus } from '@/domain/entities/event';
-import { EventTemplate } from '@/domain/entities/event-template';
-import { EventTimeBlock } from '@/domain/entities/event-time-block';
-import { TemplateTimeBlock } from '@/domain/entities/template-time-block';
-import { DraftStaffingReconciliationRequiredError } from '@/domain/errors/draft-staffing-reconciliation-required';
-import { EventOutsideCycleError } from '@/domain/errors/event-outside-cycle';
-import { IllegalStateTransitionError } from '@/domain/errors/illegal-state-transition';
-import { LastRemainingEventTimeBlockError } from '@/domain/errors/last-remaining-event-time-block-error';
-import { OverlappingCycleError } from '@/domain/errors/overlapping-cycle';
-import { ProfileSeeder } from '@/domain/services/church-identity/profile-seeder';
-import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
+import { DbCycleManager } from '@/modules/core/application/db-cycle-manager';
+import { DbPlanningEventManager } from '@/modules/core/application/db-planning-event-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import { EventTemplateId } from '@/modules/core/domain/branded-ids/event-template-id';
+import { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import { TemplateTimeBlockId } from '@/modules/core/domain/branded-ids/template-time-block-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { Church } from '@/modules/core/domain/entities/church';
+import { Cycle, type CycleState } from '@/modules/core/domain/entities/cycle';
+import { Event, type EventStatus } from '@/modules/core/domain/entities/event';
+import { EventTemplate } from '@/modules/core/domain/entities/event-template';
+import { EventTimeBlock } from '@/modules/core/domain/entities/event-time-block';
+import { TemplateTimeBlock } from '@/modules/core/domain/entities/template-time-block';
+import { EventOutsideCycleError } from '@/modules/core/domain/errors/event-outside-cycle';
+import { IllegalStateTransitionError } from '@/modules/core/domain/errors/illegal-state-transition';
+import { LastRemainingEventTimeBlockError } from '@/modules/core/domain/errors/last-remaining-event-time-block-error';
+import { OverlappingCycleError } from '@/modules/core/domain/errors/overlapping-cycle';
+import { CycleEventGenerator } from '@/modules/core/domain/services/planning/cycle-event-generator';
+import { SchedulingCalendarChange } from '@/modules/scheduling/application/scheduling-calendar-change';
+import { UsualSetupStaffingSeeder } from '@/modules/scheduling/application/usual-setup-staffing-seeder';
+import { DraftStaffingReconciliationRequiredError } from '@/modules/scheduling/domain/errors/draft-staffing-reconciliation-required';
+import { ProfileSeeder } from '@/modules/scheduling/domain/services/church-identity/profile-seeder';
 import {
   createActuallyServesRepositoryFake,
   createAssignmentRepositoryFake,

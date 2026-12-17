@@ -1,9 +1,9 @@
 // biome-ignore-all lint/suspicious/noExplicitAny: needed for test mocks
 
 import { compareInstants, parseInstant } from '@lunalabs/time';
-import type { AssignmentId } from '@/domain/branded-ids/assignment-id';
-import type { ChurchId } from '@/domain/branded-ids/church-id';
-import type { UserId } from '@/domain/branded-ids/user-id';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import type { AssignmentId } from '@/modules/scheduling/domain/branded-ids/assignment-id';
 import type {
   AssignmentAuditLogEntry,
   AssignmentAuditRepository,
@@ -12,9 +12,9 @@ import type {
   ListAuditByActorInput,
   ListAuditByChurchInput,
   ListAuditByEventInput,
-} from '@/domain/contracts/infrastructure/assignment-audit.repository';
-import { AssignmentAudit } from '@/domain/entities/assignment-audit';
-import { runAssignmentAuditRepositoryContractTests } from '@/tests/domain/contracts/contract-tests/assignment-audit.contract-spec';
+} from '@/modules/scheduling/domain/contracts/infrastructure/assignment-audit.repository';
+import { AssignmentAudit } from '@/modules/scheduling/domain/entities/assignment-audit';
+import { runAssignmentAuditRepositoryContractTests } from '@/tests/modules/scheduling/domain/contracts/infrastructure/assignment-audit.contract-spec';
 
 class MockAssignmentAuditRepository implements AssignmentAuditRepository {
   private audits = new Map<string, AssignmentAudit>();

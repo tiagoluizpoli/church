@@ -1,15 +1,15 @@
 import { type AppConfig, appConfig } from '@church/app-config';
 import { addMilliseconds, now, toDate } from '@lunalabs/time';
-import { ChurchNotifications } from '@/application/church-notifications';
-import type { ChurchIdentitySnapshotter } from '@/domain/contracts/application/church-identity-snapshotter';
-import type { MintMinistryInvitationInput } from '@/domain/contracts/application/ministry-invitation-manager';
-import type { MinistryInvitation } from '@/domain/entities/ministry-invitation';
-import { coreNotificationRequestDataSchemas } from '@/domain/notification-kinds';
-import { normalizeInvitationEmail } from '@/domain/services/invitations/normalize-invitation-email';
-import type { AnyDrizzleDb } from '@/infrastructure/repositories/drizzle-db.types';
-import { DrizzleMinistryInvitationRepository } from '@/infrastructure/repositories/drizzle-ministry-invitation.repository';
-import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
+import { ChurchNotifications } from '@/modules/core/application/church-notifications';
+import type { ChurchIdentitySnapshotter } from '@/modules/core/domain/contracts/application/church-identity-snapshotter';
+import type { MintMinistryInvitationInput } from '@/modules/core/domain/contracts/application/ministry-invitation-manager';
+import type { MinistryInvitation } from '@/modules/core/domain/entities/ministry-invitation';
+import { coreNotificationRequestDataSchemas } from '@/modules/core/domain/notification-kinds';
+import { normalizeInvitationEmail } from '@/modules/core/domain/services/invitations/normalize-invitation-email';
+import { DrizzleMinistryInvitationRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-invitation.repository';
+import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 
 export interface StoreMemberInvitationInput

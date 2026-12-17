@@ -3,9 +3,9 @@ import { NotFoundError } from '@lunalabs/building-blocks';
 import { fromDate } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AvailabilityCheckId } from '@/domain/branded-ids/availability-check-id';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { AvailabilityCheckId } from '@/modules/scheduling/domain/branded-ids/availability-check-id';
+import { DrizzleAvailabilityCheckRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-availability-check.repository';
 import { buildShift } from '@/seeds/builders/scheduling';
 import { buildAvailabilityCheck } from '@/seeds/builders/unavailable-shift';
 import {

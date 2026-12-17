@@ -16,7 +16,7 @@ const SETUP_ACTION = './.github/actions/setup-church-ci';
 const SHARED_SETUP_LIMIT_MINUTES = 2;
 const PLAN_OR_DATABASE_LIMIT_MINUTES = 1;
 // One bound for the whole composite action (its steps cannot carry their own
-// timeout); 5 minutes leaves the 10-minute daily jobs room for tests (#594).
+// timeout); 5 minutes leaves the jobs room for tests (#594).
 const SHARED_SETUP_ACTION_LIMIT_MINUTES = 5;
 const COMPOSITE_STEP_KEYS = new Set([
   'name',
@@ -130,7 +130,12 @@ describe('CI setup phase bounds and reporting', () => {
           SHARED_SETUP_ACTION_LIMIT_MINUTES,
         );
         expect(job['timeout-minutes']).toBe(
-          ['release-gate', 'fast-gate', 'develop-fast'].includes(name)
+          [
+            'release-gate',
+            'fast-gate',
+            'develop-fast',
+            'develop-browser',
+          ].includes(name)
             ? 20
             : 10,
         );

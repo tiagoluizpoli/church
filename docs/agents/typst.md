@@ -33,7 +33,8 @@ runs in `bun run worktree:bootstrap`, in the CI setup action
 (`.github/actions/setup-church-ci`, which also installs `poppler-utils` for
 `pdftotext`/`pdffonts`) and in `deployment/server.Dockerfile`. To upgrade,
 change `VERSION` and the hashes in `tooling/typst/install.ts` together with
-`TYPST_VERSION` in `apps/server/src/infrastructure/typst/typst-paths.ts`;
+`TYPST_VERSION` in
+`apps/server/src/modules/scheduling/infrastructure/typst/typst-paths.ts`;
 the server's pinned-version test
 (`apps/server/tests/integration/typst/typst-paths.integration.test.ts`)
 fails when they disagree.
@@ -219,7 +220,7 @@ Official docs, fetched on demand. These cover everything the export uses:
 package `@lunalabs/document-rendering` (`libs/document-rendering/`, no
 `@church/*` imports). `main/di/build-services.ts` builds it with the
 server's binary, version pin, templates and fonts from
-`apps/server/src/infrastructure/typst/typst-paths.ts`. It runs the CLI as one child process per render.
+`apps/server/src/modules/scheduling/infrastructure/typst/typst-paths.ts`. It runs the CLI as one child process per render.
 It uses `node:child_process`, not `Bun.spawn`: the dev server and Vitest run
 on Node. The in-process napi addon is not used: if it crashes, the API goes
 down. Its Typst version is also behind.

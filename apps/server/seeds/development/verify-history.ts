@@ -29,7 +29,6 @@ import {
   weekdayIndex,
 } from '@lunalabs/time';
 import { sql } from 'drizzle-orm';
-import { recurrenceNamesDay } from '../../src/domain/recurrence';
 import { NOTIFICATION_KIND_OPTIONS } from '../../src/main/di/notification-kinds';
 import type { DevelopmentBlueprint } from '../blueprints/development';
 import type { ChurchDirectoryBlueprint } from '../blueprints/directory/types';
@@ -38,6 +37,7 @@ import type { StaffingNeed } from '../blueprints/gatherings';
 import type { SeedWriter } from '../recipe';
 import type { DevelopmentRecipeResult } from '../recipes/development';
 import { historicalCycleWindow } from './history-window';
+import { recurrenceNamesDay } from '@/modules/core/domain/recurrence';
 
 export interface HistoryProblemsInput {
   db: SeedWriter;

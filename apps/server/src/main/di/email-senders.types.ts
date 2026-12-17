@@ -1,7 +1,7 @@
 import type { RuntimeConfigurationRepository } from '@lunalabs/email';
-import type { PlatformBranding } from '../../domain/contracts/infrastructure/email-templates';
-import type { CaptureEmailSender } from '../../infrastructure/services/capture-email-sender';
-import type { PreparingEmailSender } from '../../infrastructure/services/preparing-email-sender';
+import type { PlatformBranding } from '@/modules/core/domain/contracts/infrastructure/email-templates';
+import type { CaptureEmailSender } from '@/modules/core/infrastructure/services/capture-email-sender';
+import type { PreparingEmailSender } from '@/modules/core/infrastructure/services/preparing-email-sender';
 
 export type DevEmailSender = 'smtp' | 'resend' | 'capture';
 

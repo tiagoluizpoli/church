@@ -268,7 +268,10 @@
       }
     },
     {
-      "includes": ["apps/server/src/api/**"],
+      "includes": [
+        "apps/server/src/modules/*/api/**",
+        "apps/server/src/shared/api/**"
+      ],
       "linter": {
         "rules": {
           "style": {
@@ -304,7 +307,10 @@
       }
     },
     {
-      "includes": ["apps/server/src/domain/**"],
+      "includes": [
+        "apps/server/src/modules/*/domain/**",
+        "apps/server/src/shared/domain/**"
+      ],
       "linter": {
         "rules": {
           "style": {
@@ -314,7 +320,7 @@
                 "patterns": [
                   {
                     "group": ["**/infrastructure/**", "!**/domain/**"],
-                    "message": "domain/ → packages/* only. Infrastructure layer import forbidden from domain. Import a contract by its full alias, e.g. @/domain/contracts/infrastructure/transaction-context."
+                    "message": "domain/ → packages/* only. Infrastructure layer import forbidden from domain. Import a contract by its full alias, e.g. @/shared/domain/contracts/infrastructure/transaction-context."
                   },
                   {
                     "group": ["**/application/**", "!**/domain/**"],
@@ -336,7 +342,10 @@
       }
     },
     {
-      "includes": ["apps/server/src/application/**"],
+      "includes": [
+        "apps/server/src/modules/*/application/**",
+        "apps/server/src/shared/application/**"
+      ],
       "linter": {
         "rules": {
           "style": {
@@ -393,7 +402,10 @@
       }
     },
     {
-      "includes": ["apps/server/src/infrastructure/**"],
+      "includes": [
+        "apps/server/src/modules/*/infrastructure/**",
+        "apps/server/src/shared/infrastructure/**"
+      ],
       "linter": {
         "rules": {
           "style": {

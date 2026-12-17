@@ -17,27 +17,25 @@
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { seed, testDb, truncateAll, volunteerDashboardSeed } from './setup';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { EventTimeBlockId } from '@/domain/branded-ids/event-time-block-id';
-import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizzle-assignment.repository';
-import { DrizzleAssignmentAuditRepository } from '@/infrastructure/repositories/drizzle-assignment-audit.repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleEventRepository } from '@/infrastructure/repositories/drizzle-event.repository';
-import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
-import { DrizzleShiftRepository } from '@/infrastructure/repositories/drizzle-shift.repository';
-import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
-import {
-  runAssignmentAuditRepositoryContractTests,
-  runAssignmentRepositoryContractTests,
-  runChurchRepositoryContractTests,
-  runEventRepositoryContractTests,
-  runEventTimeBlockRepositoryContractTests,
-  runMinistryRepositoryContractTests,
-  runRoleRepositoryContractTests,
-  runVolunteerRepositoryContractTests,
-} from '@/tests/domain/contracts/contract-tests';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-event.repository';
+import { DrizzleEventTimeBlockRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-time-block.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
+import { DrizzleVolunteerRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer.repository';
+import { DrizzleAssignmentRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-assignment.repository';
+import { DrizzleAssignmentAuditRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-assignment-audit.repository';
+import { DrizzleShiftRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-shift.repository';
+import { runChurchRepositoryContractTests } from '@/tests/modules/core/domain/contracts/infrastructure/church.contract-spec';
+import { runEventRepositoryContractTests } from '@/tests/modules/core/domain/contracts/infrastructure/event.contract-spec';
+import { runEventTimeBlockRepositoryContractTests } from '@/tests/modules/core/domain/contracts/infrastructure/event-time-block.contract-spec';
+import { runMinistryRepositoryContractTests } from '@/tests/modules/core/domain/contracts/infrastructure/ministry.contract-spec';
+import { runRoleRepositoryContractTests } from '@/tests/modules/core/domain/contracts/infrastructure/role.contract-spec';
+import { runVolunteerRepositoryContractTests } from '@/tests/modules/core/domain/contracts/infrastructure/volunteer.contract-spec';
+import { runAssignmentRepositoryContractTests } from '@/tests/modules/scheduling/domain/contracts/infrastructure/assignment.contract-spec';
+import { runAssignmentAuditRepositoryContractTests } from '@/tests/modules/scheduling/domain/contracts/infrastructure/assignment-audit.contract-spec';
 
 runChurchRepositoryContractTests(
   async () => {

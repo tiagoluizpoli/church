@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cycleBuilderResponseSchema } from '@/api/dtos/cycle-builder.dto';
+import { cycleBuilderResponseSchema } from '@/modules/scheduling/api/dtos/cycle-builder.dto';
 
 describe('cycleBuilderResponseSchema', () => {
   it('accepts a requirement without any mutation capability flag', () => {

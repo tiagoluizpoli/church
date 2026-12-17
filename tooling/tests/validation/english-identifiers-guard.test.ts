@@ -8,7 +8,7 @@ import {
   splitIdentifier,
 } from '../../validation/english-identifiers-guard';
 
-const FILE = 'apps/web/src/features/home/components/priority-line.tsx';
+const FILE = 'apps/web/src/features/core/home/components/priority-line.tsx';
 
 const vocabulary = buildVocabulary({
   ptBR: { now: 'Agora', base: 'Base da escala', date: 'Data' },
@@ -54,7 +54,7 @@ describe('findPortuguese', () => {
   it('fails Portuguese declared names, element ids and file names', () => {
     expect(
       find({
-        path: 'apps/web/src/features/home/components/agora-line.tsx',
+        path: 'apps/web/src/features/core/home/components/agora-line.tsx',
         source: [
           'export const AgoraLine = () => <p id="agora-title" />;',
           'interface AgoraProps {}',
@@ -93,7 +93,7 @@ describe('findPortuguese', () => {
   it('checks CSS class selectors, but not comments or strings', () => {
     expect(
       find({
-        path: 'apps/web/src/features/home/components/home-dash.css',
+        path: 'apps/web/src/features/core/home/components/home-dash.css',
         source:
           '/* .agora-old */\n.agora-dash { content: ".escala"; }\n.priority-dash {}',
       }),

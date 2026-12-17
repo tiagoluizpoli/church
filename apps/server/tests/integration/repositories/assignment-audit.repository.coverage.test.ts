@@ -2,14 +2,13 @@ import { eventTimeBlock } from '@church/db';
 import { fromDate, resetClock, setTestClock } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { AssignmentId } from '@/domain/branded-ids/assignment-id';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { EventId } from '@/domain/branded-ids/event-id';
-import { UserId } from '@/domain/branded-ids/user-id';
-import { DrizzleAssignmentAuditRepository } from '@/infrastructure/repositories/drizzle-assignment-audit.repository';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { AssignmentId } from '@/modules/scheduling/domain/branded-ids/assignment-id';
+import { DrizzleAssignmentAuditRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-assignment-audit.repository';
 import { buildRole } from '@/seeds/builders/ministry';
 import { buildAssignment, buildShift } from '@/seeds/builders/scheduling';
-import { seedRequirement } from '@/tests/application/scheduling-schedule.helpers';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -17,6 +16,7 @@ import {
   schedulingTestDb,
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
+import { seedRequirement } from '@/tests/test-support/scheduling-schedule.helpers';
 
 async function seedAssignment(input: {
   churchId: string;

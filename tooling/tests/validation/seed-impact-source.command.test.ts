@@ -16,7 +16,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 
 const REPO_ROOT = resolve(import.meta.dir, '../../..');
 const SCRIPT_PATH = join(REPO_ROOT, 'tooling/validation/affected.ts');
-const PERSISTENCE_DIR = 'apps/server/src/infrastructure/repositories';
+const PERSISTENCE_DIR =
+  'apps/server/src/modules/core/infrastructure/repositories';
 
 let repo: string;
 let bin: string;

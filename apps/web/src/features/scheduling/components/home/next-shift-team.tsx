@@ -1,7 +1,7 @@
 import { m } from '@church/i18n/messages';
 import { useQuery } from '@tanstack/react-query';
 import type { NextShiftTeamProps } from '@/features/scheduling/components/home/my-serving-section.types';
-import { fetchAssignmentDetail } from '@/features/volunteers/lib/assignment-detail-read';
+import { fetchAssignmentDetail } from '@/features/scheduling/volunteers/lib/assignment-detail-read';
 import { formatVolunteerInitials } from '@/utils/format-volunteer-initials';
 
 /** Faces shown before the rest fold into "+N". */

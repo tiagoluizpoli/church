@@ -25,7 +25,7 @@ import {
   ThrottledNotice,
   UnavailableNotice,
   WrongLoginNotice,
-} from '@/features/invitations/components/invitation-review-parts';
+} from '@/features/core/invitations/components/invitation-review-parts';
 import { InvitationFrame } from '@/routes/app/invitations/-invitation-frame';
 import type {
   AcceptFailure,

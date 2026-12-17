@@ -5,11 +5,11 @@ import {
   SmtpEmailTransport,
 } from '@lunalabs/email';
 import { describe, expect, it } from 'vitest';
-import type { PasswordResetEmail } from '@/domain/contracts/infrastructure/email-sender';
-import { TemplateEmailPreparer } from '@/infrastructure/services/template-email-preparer';
 import { createEmailSenders } from '@/main/di/email-senders';
 import type { EmailSenderConfig } from '@/main/di/email-senders.types';
 import { emailTemplates } from '@/main/di/email-templates';
+import type { PasswordResetEmail } from '@/modules/core/domain/contracts/infrastructure/email-sender';
+import { TemplateEmailPreparer } from '@/modules/core/infrastructure/services/template-email-preparer';
 
 function config(overrides: Partial<EmailSenderConfig>): EmailSenderConfig {
   return {

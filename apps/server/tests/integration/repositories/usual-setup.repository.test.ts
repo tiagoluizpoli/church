@@ -1,10 +1,10 @@
 import { parseTimeOfDay } from '@lunalabs/time';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { MinistryId } from '@/domain/branded-ids/ministry-id';
-import type { UpsertUsualSetupBlockInput } from '@/domain/contracts/infrastructure/usual-setup.repository';
-import { DrizzleUsualSetupRepository } from '@/infrastructure/repositories/drizzle-usual-setup.repository';
-import { DrizzleUsuallyServesRepository } from '@/infrastructure/repositories/drizzle-usually-serves.repository';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { DrizzleUsuallyServesRepository } from '@/modules/core/infrastructure/repositories/drizzle-usually-serves.repository';
+import type { UpsertUsualSetupBlockInput } from '@/modules/scheduling/domain/contracts/infrastructure/usual-setup.repository';
+import { DrizzleUsualSetupRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-usual-setup.repository';
 import { buildEventTemplate } from '@/seeds/builders/planning';
 import {
   resetSchedulingPhase3Db,

@@ -2,8 +2,12 @@
 
 Load for frontend or UI work.
 
-- Follow Bulletproof React: app-level code in `src/app`, feature code in
-  `src/features`, shared code below them. Imports flow `shared → features → app`.
+- File code by Module ([ADR-0024](../adr/0024-code-is-filed-by-module-first.md)):
+  Core's screens in `src/features/core/<area>/`, a paid Module's in
+  `src/features/<module>/`. No feature or Core area imports another: what two of
+  them need moves up to `src/shared/` (or `components/`, `hooks/`, `lib/`), and
+  a screen that mixes several is put together in its route (`src/routes/`).
+  `bun run validate:boundaries` enforces it.
 - Build UI from shadcn components where one exists.
 - A dialog you edit puts long content in the shared `DialogBody` and its actions in
   `DialogFooter`, so they stay on screen
@@ -19,7 +23,7 @@ Load for frontend or UI work.
 - The entry CSS has about 40 bytes of headroom under its 30,000-byte gzip
   budget (`validate:bundle-budget`): styles one feature uses go in that route's
   own stylesheet, imported by the route component (precedent:
-  `apps/web/src/features/home/components/home-dash.css`); check with
+  `apps/web/src/features/core/home/components/home-dash.css`); check with
   `vite build` and `bun run validate:bundle-budget` before the gate.
 - Component tests flip parked switches by mocking `@church/app-config` with
   `withAllParkedOn`.

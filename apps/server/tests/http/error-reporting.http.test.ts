@@ -11,12 +11,12 @@ import {
   vi,
 } from 'vitest';
 import { z } from 'zod';
-import type { FastifyTypedInstance } from '@/api/contracts/fastify-typed-instance.types';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { UserId } from '@/domain/branded-ids/user-id';
-import { OverlappingCycleError } from '@/domain/errors/overlapping-cycle';
 import { registerErrorReportTunnel } from '@/main/fastify/error-report-tunnel';
 import { createFastify } from '@/main/fastify/setup';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { OverlappingCycleError } from '@/modules/core/domain/errors/overlapping-cycle';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import {
   type CapturedReports,
   captureErrorReports,

@@ -1,120 +1,8 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { afterEach, describe, expect, it } from 'bun:test';
-import {
-  BOUNDARY_BASELINE_PATH,
-  BOUNDARY_MAP_PATH,
-  type BoundaryBaseline,
-  type BoundaryMap,
-  checkBoundaries,
-} from '../../validation/boundary-guard';
-
-const MAP: BoundaryMap = {
-  sources: [
-    'apps/server/src/**',
-    'apps/web/src/**',
-    'packages/*/src/**',
-    'libs/*/src/**',
-  ],
-  kinds: {
-    'composition-root': { description: 'wiring', mayImport: ['*'] },
-    database: { description: 'db plumbing', mayImport: ['*'] },
-    paid: {
-      description: 'paid Module',
-      mayImport: [
-        'core',
-        'supporting',
-        'library',
-        'reusable',
-        'building-blocks',
-        'database',
-      ],
-    },
-    core: {
-      description: 'Core',
-      mayImport: [
-        'supporting',
-        'library',
-        'reusable',
-        'building-blocks',
-        'database',
-      ],
-    },
-    supporting: {
-      description: 'Supporting Module',
-      mayImport: [
-        'supporting',
-        'library',
-        'reusable',
-        'building-blocks',
-        'database',
-      ],
-    },
-    library: {
-      description: 'library',
-      mayImport: ['library', 'reusable', 'building-blocks'],
-    },
-    reusable: {
-      description: 'reusable package',
-      mayImport: ['reusable', 'building-blocks'],
-      neverImports: ['@church/'],
-    },
-    'building-blocks': { description: 'building blocks', mayImport: [] },
-    'web-feature': {
-      description: 'web feature',
-      mayImport: ['web-shared', 'library', 'reusable', 'building-blocks'],
-    },
-    'web-shared': {
-      description: 'shared web code',
-      mayImport: ['web-shared', 'library', 'reusable', 'building-blocks'],
-    },
-  },
-  owners: {
-    'composition-root': 'composition-root',
-    database: 'database',
-    core: 'core',
-    scheduling: 'paid',
-    kids: 'paid',
-    notifications: 'supporting',
-    email: 'supporting',
-    env: 'library',
-    time: 'reusable',
-    mailer: 'reusable',
-    'building-blocks': 'building-blocks',
-    'web-root': 'composition-root',
-    'web-shared': 'web-shared',
-    'web-people': 'web-feature',
-    'web-scheduling': 'web-feature',
-  },
-  manifests: { 'libs/*/package.json': 'reusable' },
-  notCrossings: [
-    {
-      between: 'packages/db/src/schema/**',
-      reason: 'foreign keys between tables',
-    },
-  ],
-  entries: {
-    'apps/server/src/main/**': 'composition-root',
-    'apps/server/src/core/**': 'core',
-    'apps/server/src/scheduling/**': 'scheduling',
-    'apps/server/src/kids/**': 'kids',
-    'apps/server/src/notifications/**': 'notifications',
-    'apps/server/src/email/**': 'email',
-    'packages/env/src/**': 'env',
-    'libs/time/src/**': 'time',
-    'libs/mailer/src/**': 'mailer',
-    'libs/building-blocks/src/**': 'building-blocks',
-    'packages/db/src/*.ts': 'database',
-    'packages/db/src/schema/index.ts': 'database',
-    'packages/db/src/schema/core/**': 'core',
-    'packages/db/src/schema/scheduling/**': 'scheduling',
-    'apps/web/src/routes/**': 'web-root',
-    'apps/web/src/components/**': 'web-shared',
-    'apps/web/src/features/people/**': 'web-people',
-    'apps/web/src/features/scheduling/**': 'web-scheduling',
-  },
-};
+import { checkBoundaries } from '../../validation/boundary-guard';
 
 const PROJECT_FILES = {
   'apps/server/package.json': JSON.stringify({
@@ -172,73 +60,18 @@ function writeTree(files: Record<string, string>): string {
   return root;
 }
 
-interface CheckInput {
-  files: Record<string, string>;
-  map?: BoundaryMap;
-  baseline?: BoundaryBaseline;
-  baseBaseline?: BoundaryBaseline | null;
-}
-
-function check({ files, map = MAP, baseline, baseBaseline }: CheckInput) {
+function check({ files }: { files: Record<string, string> }) {
   const tree = { ...PROJECT_FILES, ...files };
-  const crossings = baseline ?? { crossings: {} };
   return checkBoundaries({
     root: writeTree(tree),
     paths: Object.keys(tree),
-    map,
-    baseline: crossings,
-    baseBaseline: baseBaseline === undefined ? crossings : baseBaseline,
+    // A second paid Module, so paid → paid is held before Kids exists.
+    paidModules: ['scheduling', 'kids'],
   });
 }
 
-describe('boundary guard map', () => {
-  it('passes mapped files that import within their Module', () => {
-    expect(
-      check({
-        files: {
-          'apps/server/src/core/church.ts':
-            "import { ministry } from './ministry';\nexport const church = ministry;\n",
-          'apps/server/src/core/ministry.ts': 'export const ministry = 1;\n',
-        },
-      }),
-    ).toEqual([]);
-  });
-
-  it('fails a source file that matches no entry', () => {
-    expect(
-      check({ files: { 'apps/server/src/stray/loose.ts': 'export {};\n' } }),
-    ).toEqual([
-      `apps/server/src/stray/loose.ts: matches no entry of ${BOUNDARY_MAP_PATH}; add it to a Module or zone`,
-    ]);
-  });
-
-  it('fails a source file that matches two entries', () => {
-    const map = {
-      ...MAP,
-      entries: { ...MAP.entries, 'apps/server/src/*/cycle*.ts': 'scheduling' },
-    };
-    expect(
-      check({
-        map,
-        files: { 'apps/server/src/core/cycle-label.ts': 'export {};\n' },
-      }),
-    ).toEqual([
-      `apps/server/src/core/cycle-label.ts: matches 2 entries of ${BOUNDARY_MAP_PATH} (apps/server/src/core/** → core, apps/server/src/*/cycle*.ts → scheduling); keep one`,
-    ]);
-  });
-
-  it('fails an entry whose owner is not declared, and an owner of no kind', () => {
-    const map = {
-      ...MAP,
-      owners: { ...MAP.owners, billing: 'premium' },
-      entries: { ...MAP.entries, 'apps/server/src/kids/**': 'kidz' },
-    };
-    expect(check({ map, files: {} })).toEqual([
-      `${BOUNDARY_MAP_PATH}: owner "billing" has kind "premium", which kinds does not declare`,
-      `${BOUNDARY_MAP_PATH}: entry "apps/server/src/kids/**" names owner "kidz", which owners does not declare`,
-    ]);
-  });
-});
+const CORE_ALLOWED =
+  'core code may import only server-shared, library, reusable, building-blocks, database';
 
 const crossing = (
   importer: string,
@@ -248,105 +81,208 @@ const crossing = (
 ) =>
   `${importer}: imports ${target} across a boundary (${direction}); ${allowed}`;
 
-describe('boundary guard rules', () => {
+describe('boundary guard folders', () => {
   it.each([
-    {
-      name: 'a paid Module importing another',
-      importer: 'apps/server/src/kids/room.ts',
-      specifier: '@/scheduling/shift',
-      target: 'apps/server/src/scheduling/shift.ts',
-      direction: 'kids (paid) → scheduling (paid)',
-      allowed:
-        'paid code may import only core, supporting, library, reusable, building-blocks, database',
-    },
-    {
-      name: 'Core importing a paid Module',
-      importer: 'apps/server/src/core/home.ts',
-      specifier: '../scheduling/shift',
-      target: 'apps/server/src/scheduling/shift.ts',
-      direction: 'core (core) → scheduling (paid)',
-      allowed:
-        'core code may import only supporting, library, reusable, building-blocks, database',
-    },
-    {
-      name: 'a Supporting Module importing Core',
-      importer: 'apps/server/src/notifications/sink.ts',
-      specifier: '@/core/ministry',
-      target: 'apps/server/src/core/ministry.ts',
-      direction: 'notifications (supporting) → core (core)',
-      allowed:
-        'supporting code may import only supporting, library, reusable, building-blocks, database',
-    },
-    {
-      name: 'a Supporting Module importing a paid Module',
-      importer: 'apps/server/src/notifications/sink.ts',
-      specifier: '@/scheduling/shift',
-      target: 'apps/server/src/scheduling/shift.ts',
-      direction: 'notifications (supporting) → scheduling (paid)',
-      allowed:
-        'supporting code may import only supporting, library, reusable, building-blocks, database',
-    },
-    {
-      name: 'a Supporting Module importing the composition root',
-      importer: 'apps/server/src/notifications/sink.ts',
-      specifier: '@/main/container',
-      target: 'apps/server/src/main/container.ts',
-      direction:
-        'notifications (supporting) → composition-root (composition-root)',
-      allowed:
-        'supporting code may import only supporting, library, reusable, building-blocks, database',
-    },
-    {
-      name: 'a library importing a Module',
-      importer: 'packages/env/src/index.ts',
-      specifier: '@church/server/core/ministry',
-      target: 'apps/server/src/core/ministry.ts',
-      direction: 'env (library) → core (core)',
-      allowed:
-        'library code may import only library, reusable, building-blocks',
-    },
-    {
-      name: 'a libs/ package importing a Module',
-      importer: 'libs/time/src/now.ts',
-      specifier: '@church/server/core/ministry',
-      target: 'apps/server/src/core/ministry.ts',
-      direction: 'time (reusable) → core (core)',
-      allowed: 'reusable code may import only reusable, building-blocks',
-    },
-    {
-      name: 'a libs/ package importing a library',
-      importer: 'libs/mailer/src/send.ts',
-      specifier: '@church/env',
-      target: 'packages/env/src/index.ts',
-      direction: 'mailer (reusable) → env (library)',
-      allowed: 'reusable code may import only reusable, building-blocks',
-    },
-    {
-      name: 'building blocks importing a library',
-      importer: 'libs/building-blocks/src/entity.ts',
-      specifier: '@lunalabs/time/now',
-      target: 'libs/time/src/now.ts',
-      direction: 'building-blocks (building-blocks) → time (reusable)',
-      allowed: 'building-blocks code may import nothing',
-    },
-  ])('fails $name', ({ importer, specifier, target, direction, allowed }) => {
+    { path: 'apps/server/src/loose.ts' },
+    { path: 'apps/server/src/application/db-church-manager.ts' },
+    { path: 'apps/server/src/modules/loose.ts' },
+    { path: 'apps/server/src/modules/core/loose.ts' },
+    { path: 'apps/server/src/modules/core/utils/church.ts' },
+    { path: 'apps/server/src/shared/utils/church.ts' },
+    { path: 'apps/web/src/loose.ts' },
+    { path: 'apps/web/src/features/loose.ts' },
+    { path: 'apps/web/src/features/core/loose.ts' },
+    { path: 'packages/db/src/schema/loose.ts' },
+    { path: 'packages/db/src/stray/loose.ts' },
+    { path: 'packages/stray/src/loose.ts' },
+    // A misspelled or unlisted Module or area is not a new one (#1707).
+    { path: 'apps/server/src/modules/schedulng/domain/shift.ts' },
+    { path: 'apps/server/src/modules/scheduling-old/domain/shift.ts' },
+    { path: 'apps/web/src/features/schedulng/board.ts' },
+    { path: 'apps/web/src/features/people/person.ts' },
+    { path: 'apps/web/src/features/core/peple/person.ts' },
+    { path: 'apps/web/src/features/core/scheduling/board.ts' },
+    { path: 'packages/db/src/schema/schedulng/planning.ts' },
+  ])('fails $path, outside the known folders', ({ path }) => {
+    expect(check({ files: { [path]: 'export {};\n' } })).toEqual([
+      `${path}: outside the folders the boundary guard knows; file it under a Module, a shared folder or the wiring. A new Module goes in PAID_MODULES and a new Core web area in CORE_WEB_AREAS, both in tooling/validation/boundary-guard.ts (docs/agents/tooling.md#boundary-guard)`,
+    ]);
+  });
+
+  it.each([
+    { path: 'apps/server/src/modules/scheduling/domain/shift.ts' },
+    { path: 'apps/web/src/features/scheduling/board.ts' },
+    { path: 'apps/web/src/features/scheduling/volunteers/home.ts' },
+    { path: 'packages/db/src/schema/scheduling/cycle.ts' },
+    ...[
+      'calendar',
+      'church-settings',
+      'home',
+      'invitations',
+      'ministries',
+      'notifications',
+      'people',
+      'public-church',
+      'volunteer-transfer',
+    ].map((area) => ({ path: `apps/web/src/features/core/${area}/area.ts` })),
+  ])('knows $path without being told', ({ path }) => {
+    const files = { ...PROJECT_FILES, [path]: 'export {};\n' };
+    expect(
+      checkBoundaries({ root: writeTree(files), paths: Object.keys(files) }),
+    ).toEqual([]);
+  });
+});
+
+/** One file of each kind, and two of the kinds whose files never mix. */
+const SAMPLES = {
+  wiring: 'apps/server/src/main/container.ts',
+  script: 'apps/server/src/scripts/operator.ts',
+  core: 'apps/server/src/modules/core/domain/ministry.ts',
+  scheduling: 'apps/server/src/modules/scheduling/domain/shift.ts',
+  kids: 'apps/server/src/modules/kids/domain/room.ts',
+  serverShared: 'apps/server/src/shared/domain/cursor.ts',
+  auth: 'packages/auth/src/auth.ts',
+  database: 'packages/db/src/pool.ts',
+  library: 'packages/env/src/index.ts',
+  reusable: 'libs/mailer/src/send.ts',
+  otherReusable: 'libs/time/src/zone.ts',
+  buildingBlocks: 'libs/building-blocks/src/entity.ts',
+  route: 'apps/web/src/routes/app.tsx',
+  webMain: 'apps/web/src/main.tsx',
+  appShell: 'apps/web/src/components/app-shell.tsx',
+  people: 'apps/web/src/features/core/people/person.ts',
+  home: 'apps/web/src/features/core/home/home.ts',
+  webScheduling: 'apps/web/src/features/scheduling/board.ts',
+  webKids: 'apps/web/src/features/kids/room.ts',
+  webShared: 'apps/web/src/shared/utils/label.ts',
+} as const;
+
+type Sample = keyof typeof SAMPLES;
+
+const WIRING: Sample[] = ['wiring', 'script'];
+const WEB_WIRING: Sample[] = ['route', 'webMain', 'appShell'];
+const FEATURES: Sample[] = ['people', 'home', 'webScheduling', 'webKids'];
+const WEB: Sample[] = [...WEB_WIRING, ...FEATURES, 'webShared'];
+const SERVER: Sample[] = [
+  ...WIRING,
+  'core',
+  'scheduling',
+  'kids',
+  'serverShared',
+  'auth',
+  'database',
+];
+
+/** What each file may not import; everything else in SAMPLES it may. */
+const FORBIDDEN: Record<Sample, Sample[]> = {
+  wiring: [],
+  script: [],
+  route: [],
+  webMain: [],
+  appShell: [],
+  database: [],
+  scheduling: [...WIRING, ...WEB, 'kids'],
+  kids: [...WIRING, ...WEB, 'scheduling'],
+  core: [...WIRING, ...WEB, 'scheduling', 'kids'],
+  auth: [...WIRING, ...WEB, 'scheduling', 'kids'],
+  serverShared: [...WIRING, ...WEB, 'core', 'auth', 'scheduling', 'kids'],
+  library: [...SERVER, ...WEB],
+  reusable: [...SERVER, ...WEB, 'library'],
+  otherReusable: [...SERVER, ...WEB, 'library'],
+  buildingBlocks: [...SERVER, ...WEB, 'library', 'reusable', 'otherReusable'],
+  people: [...SERVER, ...WEB_WIRING, 'home', 'webScheduling', 'webKids'],
+  home: [...SERVER, ...WEB_WIRING, 'people', 'webScheduling', 'webKids'],
+  webScheduling: [...SERVER, ...WEB_WIRING, 'people', 'home', 'webKids'],
+  webKids: [...SERVER, ...WEB_WIRING, 'people', 'home', 'webScheduling'],
+  webShared: [...SERVER, ...WEB_WIRING, ...FEATURES],
+};
+
+const samples = Object.keys(SAMPLES) as Sample[];
+const sampleFiles = Object.fromEntries(
+  samples.map((sample) => [SAMPLES[sample], 'export const value = 1;\n']),
+);
+
+describe('boundary guard directions', () => {
+  it.each(samples)('holds what %s may import', (importer) => {
+    const path = SAMPLES[importer];
+    const targets = samples.filter((target) => target !== importer);
+    const source = targets
+      .map((target) => {
+        const specifier = relative(dirname(path), SAMPLES[target]);
+        const local = specifier.startsWith('.') ? specifier : `./${specifier}`;
+        return `import '${local.replace(/\.tsx?$/, '')}';\n`;
+      })
+      .join('');
+
+    const failures = check({ files: { ...sampleFiles, [path]: source } });
+
+    const caught = targets.filter((target) =>
+      failures.some((failure) =>
+        failure.startsWith(
+          `${path}: imports ${SAMPLES[target]} across a boundary`,
+        ),
+      ),
+    );
+    expect(caught.toSorted()).toEqual(FORBIDDEN[importer].toSorted());
+    expect(failures).toHaveLength(FORBIDDEN[importer].length);
+  });
+
+  it('keeps a Core area and a paid Module of the same name apart', () => {
+    const area = 'apps/web/src/features/core/people/person.ts';
+    const module = 'apps/web/src/features/people/badge.ts';
+    const files = {
+      ...PROJECT_FILES,
+      [area]:
+        "import { badge } from '@/features/people/badge';\nexport const person = badge;\n",
+      [module]:
+        "import { person } from '@/features/core/people/person';\nexport const badge = person;\n",
+    };
+    const allowed =
+      'web-feature code may import only web-shared, library, reusable, building-blocks';
+    expect(
+      checkBoundaries({
+        root: writeTree(files),
+        paths: Object.keys(files),
+        paidModules: ['scheduling', 'people'],
+      }),
+    ).toEqual([
+      crossing(
+        area,
+        module,
+        'web-core-people (web-feature) → web-people (web-feature)',
+        allowed,
+      ),
+      crossing(
+        module,
+        area,
+        'web-people (web-feature) → web-core-people (web-feature)',
+        allowed,
+      ),
+    ]);
+  });
+
+  it('names both sides and what is allowed', () => {
+    const importer = 'apps/server/src/modules/core/domain/home.ts';
     expect(
       check({
         files: {
-          'apps/server/src/scheduling/shift.ts': 'export const shift = 1;\n',
-          'apps/server/src/core/ministry.ts': 'export const ministry = 1;\n',
-          'apps/server/src/main/container.ts': 'export const container = 1;\n',
-          'packages/env/package.json': JSON.stringify({
-            name: '@church/env',
-            exports: { '.': './src/index.ts' },
-          }),
-          'packages/env/src/index.ts': 'export const value = 1;\n',
-          [importer]: `import { value } from '${specifier}';\nexport const used = value;\n`,
+          ...sampleFiles,
+          [importer]:
+            "import { value } from '@/modules/scheduling/domain/shift';\nexport const used = value;\n",
         },
       }),
-    ).toEqual([crossing(importer, target, direction, allowed)]);
+    ).toEqual([
+      crossing(
+        importer,
+        SAMPLES.scheduling,
+        'core (core) → scheduling (paid)',
+        CORE_ALLOWED,
+      ),
+    ]);
   });
+});
 
+describe('boundary guard rules', () => {
   it.each([
     { name: 'an npm package', specifier: 'zod' },
     { name: 'its own package by name', specifier: '@lunalabs/building-blocks' },
@@ -375,7 +311,7 @@ describe('boundary guard rules', () => {
   });
 
   it.each([
-    { name: 'a package the map does not cover', specifier: '@church/config' },
+    { name: 'a package no folder rule covers', specifier: '@church/config' },
     { name: 'a package that is not installed', specifier: '@church/ui/button' },
   ])('fails a libs/ package importing $name', ({ specifier }) => {
     const importer = 'libs/mailer/src/send.ts';
@@ -407,36 +343,6 @@ export const send = [z, now, Entity, sent];
           'packages/env/src/index.ts': `import { now } from '@lunalabs/time';
 export const env = now;
 `,
-        },
-      }),
-    ).toEqual([]);
-  });
-
-  it('passes imports along the allowed directions and the composition root importing anything', () => {
-    expect(
-      check({
-        files: {
-          'apps/server/src/scheduling/shift.ts': `import { ministry } from '@/core/ministry';
-import { sink } from '@/notifications/sink';
-import { now } from '@lunalabs/time';
-import { Entity } from '@lunalabs/building-blocks/entity';
-import { db } from '@church/db';
-export const shift = [ministry, sink, now, Entity, db];
-`,
-          'apps/server/src/core/ministry.ts': `import { sink } from '../notifications/sink';
-export const ministry = sink;
-`,
-          'apps/server/src/notifications/sink.ts': `import { send } from '@/email/send';
-export const sink = send;
-`,
-          'apps/server/src/email/send.ts': 'export const send = 1;\n',
-          'libs/building-blocks/src/entity.ts': 'export class Entity {}\n',
-          'apps/server/src/main/container.ts': `import { shift } from '@/scheduling/shift';
-import { room } from '@/kids/room';
-import { ministry } from '@/core/ministry';
-export const container = [shift, room, ministry];
-`,
-          'apps/server/src/kids/room.ts': 'export const room = 1;\n',
         },
       }),
     ).toEqual([]);
@@ -476,98 +382,28 @@ describe('boundary guard manifests', () => {
   });
 });
 
-describe('boundary guard web rules', () => {
-  const webFiles = {
-    'apps/web/src/features/scheduling/query-keys.ts':
-      'export const keys = 1;\n',
-    'apps/web/src/features/people/people-page.tsx':
-      'export const PeoplePage = () => null;\n',
-    'apps/web/src/components/row-actions.tsx':
-      'export const RowActions = () => null;\n',
-  };
-
-  it.each([
-    {
-      name: 'a web feature importing another feature',
-      importer: 'apps/web/src/features/people/use-person.ts',
-      specifier: '@/features/scheduling/query-keys',
-      target: 'apps/web/src/features/scheduling/query-keys.ts',
-      direction: 'web-people (web-feature) → web-scheduling (web-feature)',
-      allowed:
-        'web-feature code may import only web-shared, library, reusable, building-blocks',
-    },
-    {
-      name: 'shared web code importing a feature',
-      importer: 'apps/web/src/components/person-chip.tsx',
-      specifier: '../features/people/people-page',
-      target: 'apps/web/src/features/people/people-page.tsx',
-      direction: 'web-shared (web-shared) → web-people (web-feature)',
-      allowed:
-        'web-shared code may import only web-shared, library, reusable, building-blocks',
-    },
-    {
-      name: 'a web feature importing a route',
-      importer: 'apps/web/src/features/people/use-person.ts',
-      specifier: '@/routes/app',
-      target: 'apps/web/src/routes/app.tsx',
-      direction: 'web-people (web-feature) → web-root (composition-root)',
-      allowed:
-        'web-feature code may import only web-shared, library, reusable, building-blocks',
-    },
-  ])('fails $name', ({ importer, specifier, target, direction, allowed }) => {
-    expect(
-      check({
-        files: {
-          ...webFiles,
-          'apps/web/src/routes/app.tsx': 'export const Route = 1;\n',
-          [importer]: `import { value } from '${specifier}';\nexport const used = value;\n`,
-        },
-      }),
-    ).toEqual([crossing(importer, target, direction, allowed)]);
-  });
-
-  it('passes a route importing features and features importing shared code', () => {
-    expect(
-      check({
-        files: {
-          ...webFiles,
-          'apps/web/src/features/people/person-row.tsx': `import { RowActions } from '@/components/row-actions';
-import { now } from '@lunalabs/time';
-export const PersonRow = [RowActions, now];
-`,
-          'apps/web/src/routes/app.tsx': `import { PeoplePage } from '@/features/people/people-page';
-import { keys } from '../features/scheduling/query-keys';
-import { RowActions } from '@/components/row-actions';
-export const Route = [PeoplePage, keys, RowActions];
-`,
-        },
-      }),
-    ).toEqual([]);
-  });
-});
-
 describe('boundary guard barrels', () => {
   it('counts a name imported through a barrel against the file that declares it', () => {
-    const importer = 'apps/server/src/core/home.ts';
+    const importer = 'apps/server/src/modules/core/domain/home.ts';
     expect(
       check({
         files: {
           'apps/server/src/main/ids.ts':
-            "export * from '../core/ministry-id';\nexport { shiftId as ShiftId } from '../scheduling/shift-id';\n",
-          'apps/server/src/core/ministry-id.ts':
+            "export * from '../modules/core/domain/ministry-id';\nexport { shiftId as ShiftId } from '../modules/scheduling/domain/shift-id';\n",
+          'apps/server/src/modules/core/domain/ministry-id.ts':
             'export type MinistryId = string;\n',
-          'apps/server/src/scheduling/shift-id.ts':
+          'apps/server/src/modules/scheduling/domain/shift-id.ts':
             'export type shiftId = string;\n',
           [importer]:
-            "import type { MinistryId, ShiftId } from '../main/ids';\nexport type Ids = [MinistryId, ShiftId];\n",
+            "import type { MinistryId, ShiftId } from '@/main/ids';\nexport type Ids = [MinistryId, ShiftId];\n",
         },
       }),
     ).toEqual([
       crossing(
         importer,
-        'apps/server/src/scheduling/shift-id.ts',
+        'apps/server/src/modules/scheduling/domain/shift-id.ts',
         'core (core) → scheduling (paid)',
-        'core code may import only supporting, library, reusable, building-blocks, database',
+        CORE_ALLOWED,
       ),
     ]);
   });
@@ -575,7 +411,8 @@ describe('boundary guard barrels', () => {
 
 describe('boundary guard tables', () => {
   it("counts a table imported from @church/db against the table's Module", () => {
-    const importer = 'apps/server/src/core/church.repository.ts';
+    const importer =
+      'apps/server/src/modules/core/infrastructure/church.repository.ts';
     expect(
       check({
         files: {
@@ -591,13 +428,13 @@ export type Template = typeof eventTemplate;
         importer,
         '@church/db#cycle',
         'core (core) → scheduling (paid)',
-        'core code may import only supporting, library, reusable, building-blocks, database',
+        CORE_ALLOWED,
       ),
       crossing(
         importer,
         '@church/db#eventTemplate',
         'core (core) → scheduling (paid)',
-        'core code may import only supporting, library, reusable, building-blocks, database',
+        CORE_ALLOWED,
       ),
     ]);
   });
@@ -618,7 +455,8 @@ export const ministry = {};
   });
 
   it("still counts a repository importing another Module's table", () => {
-    const importer = 'apps/server/src/core/cycle.repository.ts';
+    const importer =
+      'apps/server/src/modules/core/infrastructure/cycle.repository.ts';
     expect(
       check({
         files: {
@@ -635,89 +473,8 @@ export const ministry = {};
         importer,
         '@church/db#cycle',
         'core (core) → scheduling (paid)',
-        'core code may import only supporting, library, reusable, building-blocks, database',
+        CORE_ALLOWED,
       ),
     ]);
-  });
-});
-
-describe('boundary guard baseline', () => {
-  const HOME = 'apps/server/src/core/home.ts';
-  const SHIFT = 'apps/server/src/scheduling/shift.ts';
-  const CARD = 'apps/server/src/core/card.ts';
-  const homeFiles = {
-    [SHIFT]: 'export const shift = 1;\n',
-    [HOME]:
-      "import { shift } from '@/scheduling/shift';\nexport const home = shift;\n",
-  };
-  const listed: BoundaryBaseline = { crossings: { [HOME]: [SHIFT] } };
-
-  it('passes a crossing the baseline lists', () => {
-    expect(check({ files: homeFiles, baseline: listed })).toEqual([]);
-  });
-
-  it('passes a file this branch touched whose crossing is listed', () => {
-    expect(
-      check({
-        files: {
-          ...homeFiles,
-          [HOME]: `import { shift } from '@/scheduling/shift';
-import { ministry } from './ministry';
-export const home = [shift, ministry];
-`,
-          'apps/server/src/core/ministry.ts': 'export const ministry = 1;\n',
-        },
-        baseline: listed,
-      }),
-    ).toEqual([]);
-  });
-
-  it('fails a new crossing beside listed ones', () => {
-    expect(
-      check({
-        files: {
-          ...homeFiles,
-          [CARD]:
-            "import { shift } from '../scheduling/shift';\nexport const card = shift;\n",
-        },
-        baseline: listed,
-      }),
-    ).toEqual([
-      crossing(
-        CARD,
-        SHIFT,
-        'core (core) → scheduling (paid)',
-        'core code may import only supporting, library, reusable, building-blocks, database',
-      ),
-    ]);
-  });
-
-  it('fails a stale entry: a listed crossing that no longer exists', () => {
-    expect(
-      check({
-        files: { ...homeFiles, [CARD]: 'export const card = 1;\n' },
-        baseline: { crossings: { [HOME]: [SHIFT], [CARD]: [SHIFT] } },
-      }),
-    ).toEqual([
-      `${BOUNDARY_BASELINE_PATH}: ${CARD} → ${SHIFT} is no longer a crossing; remove the entry`,
-    ]);
-  });
-
-  it('fails an entry added since the merge base, even for a real crossing', () => {
-    expect(
-      check({
-        files: homeFiles,
-        baseline: listed,
-        baseBaseline: { crossings: {} },
-      }),
-    ).toEqual([
-      `${BOUNDARY_BASELINE_PATH}: ${HOME} → ${SHIFT} was added since the merge base; the baseline only shrinks, so remove the crossing instead`,
-    ]);
-  });
-
-  it('accepts any entry when the merge base has no baseline yet', () => {
-    expect(
-      check({ files: homeFiles, baseline: listed, baseBaseline: null }),
-    ).toEqual([]);
   });
 });

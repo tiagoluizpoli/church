@@ -1,9 +1,9 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { useCallback } from 'react';
 import { z } from 'zod';
-import { MinistryMembersInvite } from '@/features/invitations/components/ministry-members-invite';
-import { MinistryMembersTab } from '@/features/ministries/components/ministry-members-tab';
-import { MinistryMemberActions } from '@/features/people/components/ministry-member-actions';
+import { MinistryMembersInvite } from '@/features/core/invitations/components/ministry-members-invite';
+import { MinistryMembersTab } from '@/features/core/ministries/components/ministry-members-tab';
+import { MinistryMemberActions } from '@/features/core/people/components/ministry-member-actions';
 import { MINISTRY_MEMBERS_SEARCH_MAX_LENGTH } from '@/shared/queries/ministry-members-queries';
 import type { MinistryMembersFilters } from '@/shared/queries/ministry-members-queries.types';
 

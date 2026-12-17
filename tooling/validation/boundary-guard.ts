@@ -1,110 +1,189 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { Glob } from 'bun';
-import { resolveBase } from './base-commit';
 import { ImportResolver, type ResolvedImport } from './boundary-imports';
-import { readBaseBaseline } from './web-types-guard';
 
 const REPO_ROOT = resolve(import.meta.dir, '../..');
 
-export const BOUNDARY_MAP_PATH = 'tooling/validation/boundary-map.json';
-export const BOUNDARY_BASELINE_PATH =
-  'tooling/validation/boundary-baseline.json';
+/** The files the guard checks; each must sit in a folder of folderRules. */
+const SOURCE_PATTERN =
+  /^(?:apps\/(?:server|web)|(?:packages|libs)\/[^/]+)\/src\/.*\.[cm]?[jt]sx?$/;
 
-const SOURCE_FILE_PATTERN = /\.(?:[cm]?[jt]sx?)$/;
-
-export interface BoundaryKind {
-  description: string;
+interface Kind {
   /** Kinds this kind may import; `*` is anything. Its own owner always may. */
   mayImport: string[];
   /**
-   * Package scopes (`@church/`) this kind never imports, even one the map does
-   * not cover: a `libs/` package must stay copyable into another repository.
+   * Package scopes this kind never imports, even a package no folder rule
+   * covers: a `libs/` package must stay copyable into another repository.
    */
   neverImports?: string[];
 }
 
+const UNIVERSAL = ['library', 'reusable', 'building-blocks'];
+
+/** ADR-0022: paid → Core → shared and libraries; docs/agents/tooling.md. */
+const KINDS = {
+  'composition-root': { mayImport: ['*'] },
+  // Assembles every Module's tables; a table counts against its own Module.
+  database: { mayImport: ['*'] },
+  paid: { mayImport: ['core', 'server-shared', ...UNIVERSAL, 'database'] },
+  core: { mayImport: ['server-shared', ...UNIVERSAL, 'database'] },
+  'server-shared': { mayImport: ['server-shared', ...UNIVERSAL, 'database'] },
+  library: { mayImport: UNIVERSAL },
+  reusable: {
+    mayImport: ['reusable', 'building-blocks'],
+    neverImports: ['@church/'],
+  },
+  'building-blocks': { mayImport: [] },
+  'web-feature': { mayImport: ['web-shared', ...UNIVERSAL] },
+  'web-shared': { mayImport: ['web-shared', ...UNIVERSAL] },
+} satisfies Record<string, Kind>;
+
+interface FolderRule {
+  folder: RegExp;
+  kind: keyof typeof KINDS;
+  /** Who owns the files: files of one owner may import each other. */
+  owner: string;
+}
+
+const LAYERS = '(?:api|application|domain|infrastructure)';
+
+/** Every paid Module, by its folder name; a new one is added here on purpose. */
+const PAID_MODULES = ['scheduling'];
+
+/** Every folder under the web's `features/core/` (ADR-0024). */
+const CORE_WEB_AREAS = [
+  'calendar',
+  'church-settings',
+  'home',
+  'invitations',
+  'ministries',
+  'notifications',
+  'people',
+  'public-church',
+  'volunteer-transfer',
+];
+
+interface FolderRulesInput {
+  paidModules: string[];
+}
+
+/** First match wins. `$1` in an owner is the folder's own name. */
+const folderRules = ({ paidModules }: FolderRulesInput): FolderRule[] => [
+  {
+    folder: /^apps\/server\/src\/(?:main|scripts)\//,
+    kind: 'composition-root',
+    owner: 'composition-root',
+  },
+  {
+    folder: new RegExp(`^apps/server/src/modules/core/${LAYERS}/`),
+    kind: 'core',
+    owner: 'core',
+  },
+  {
+    folder: new RegExp(
+      `^apps/server/src/modules/(${paidModules.join('|')})/${LAYERS}/`,
+    ),
+    kind: 'paid',
+    owner: '$1',
+  },
+  {
+    folder: new RegExp(`^apps/server/src/shared/${LAYERS}/`),
+    kind: 'server-shared',
+    owner: 'server-shared',
+  },
+  {
+    folder: /^packages\/auth\/src\//,
+    kind: 'core',
+    owner: 'core',
+  },
+  {
+    folder: /^packages\/db\/src\/schema\/(?:core|notifications|email)\//,
+    kind: 'core',
+    owner: 'core',
+  },
+  {
+    folder: new RegExp(`^packages/db/src/schema/(${paidModules.join('|')})/`),
+    kind: 'paid',
+    owner: '$1',
+  },
+  {
+    folder:
+      /^packages\/db\/src\/(?:schema\/index\.ts$|(?:schemas|scripts)\/|[^/]+$)/,
+    kind: 'database',
+    owner: 'database',
+  },
+  {
+    folder: /^packages\/(app-config|domain-rules|env|i18n)\/src\//,
+    kind: 'library',
+    owner: '$1',
+  },
+  {
+    folder: /^libs\/building-blocks\/src\//,
+    kind: 'building-blocks',
+    owner: 'building-blocks',
+  },
+  { folder: /^libs\/([^/]+)\/src\//, kind: 'reusable', owner: '$1' },
+  {
+    folder:
+      /^apps\/web\/src\/(?:main\.tsx$|routeTree\.gen\.ts$|routes\/|components\/app-shell[.-])/,
+    kind: 'composition-root',
+    owner: 'web-root',
+  },
+  {
+    folder: new RegExp(
+      `^apps/web/src/features/core/(${CORE_WEB_AREAS.join('|')})/`,
+    ),
+    kind: 'web-feature',
+    owner: 'web-core-$1',
+  },
+  {
+    folder: new RegExp(`^apps/web/src/features/(${paidModules.join('|')})/`),
+    kind: 'web-feature',
+    owner: 'web-$1',
+  },
+  {
+    folder:
+      /^apps\/web\/src\/(?:(?:components|hooks|infrastructure|lib|shared|utils)\/|(?:default-locale-strategy|entry-stylesheet\.d|locale-init)\.ts$)/,
+    kind: 'web-shared',
+    owner: 'web-shared',
+  },
+];
+
 /**
- * The file-to-Module map (#1536): every source file matches exactly one entry,
- * which names its owner (a Module or a zone); the owner's kind says what it
- * may import.
+ * The one standing allowance: an import between two schema files is a foreign
+ * key, which keeps the data consistent (#1537). Any other file importing
+ * another Module's table still crosses.
  */
-export interface BoundaryMap {
-  /** Globs of the files the guard checks. */
-  sources: string[];
-  kinds: Record<string, BoundaryKind>;
-  /** Owner (Module or zone) → its kind. */
-  owners: Record<string, string>;
-  /** Glob → owner. */
-  entries: Record<string, string>;
-  /**
-   * Package manifest glob → kind: no dependency list of a matching
-   * `package.json`, devDependencies included, may name a scope the kind
-   * never imports.
-   */
-  manifests?: Record<string, string>;
-  /**
-   * Imports that are not crossings: one whose importer and imported file both
-   * match `between`. Each carries the reason it is allowed.
-   */
-  notCrossings?: NotCrossing[];
+const FOREIGN_KEY_FOLDER = 'packages/db/src/schema/';
+
+const MANIFEST_PATTERN = /^libs\/[^/]+\/package\.json$/;
+
+interface Owner {
+  kind: keyof typeof KINDS;
+  owner: string;
 }
 
-export interface NotCrossing {
-  between: string;
-  reason: string;
+interface OwnerOfInput {
+  path: string;
+  rules: FolderRule[];
 }
 
-/** Today's crossings: importing file → imported files and `@church/db#<table>`s. */
-export interface BoundaryBaseline {
-  crossings: Record<string, string[]>;
+function ownerOf({ path, rules }: OwnerOfInput): Owner | null {
+  for (const { folder, kind, owner } of rules) {
+    const match = folder.exec(path);
+    if (match) return { kind, owner: owner.replace('$1', match[1] ?? '') };
+  }
+  return null;
 }
 
 export interface CheckBoundariesInput {
   /** The directory the paths are relative to. */
   root: string;
-  /** Candidate paths; the map's `sources` pick the checked ones. */
+  /** Candidate paths; the guard picks the source files and manifests. */
   paths: string[];
-  map: BoundaryMap;
-  baseline: BoundaryBaseline;
-  /** The baseline at the merge base; null when it did not exist there. */
-  baseBaseline: BoundaryBaseline | null;
-}
-
-function compileEntries(map: BoundaryMap) {
-  return Object.entries(map.entries).map(([pattern, owner]) => ({
-    pattern,
-    glob: new Glob(pattern),
-    owner,
-  }));
-}
-
-function checkMapShape({
-  kinds,
-  owners,
-  entries,
-  manifests = {},
-}: BoundaryMap): string[] {
-  const unknownKinds = Object.entries(owners)
-    .filter(([, kind]) => !Object.hasOwn(kinds, kind))
-    .map(
-      ([owner, kind]) =>
-        `${BOUNDARY_MAP_PATH}: owner "${owner}" has kind "${kind}", which kinds does not declare`,
-    );
-  const unknownOwners = Object.entries(entries)
-    .filter(([, owner]) => !Object.hasOwn(owners, owner))
-    .map(
-      ([pattern, owner]) =>
-        `${BOUNDARY_MAP_PATH}: entry "${pattern}" names owner "${owner}", which owners does not declare`,
-    );
-  const unknownManifestKinds = Object.entries(manifests)
-    .filter(([, kind]) => !Object.hasOwn(kinds, kind))
-    .map(
-      ([pattern, kind]) =>
-        `${BOUNDARY_MAP_PATH}: manifest "${pattern}" has kind "${kind}", which kinds does not declare`,
-    );
-  return [...unknownKinds, ...unknownOwners, ...unknownManifestKinds];
+  /** The paid Modules' folder names; the repository's own by default. */
+  paidModules?: string[];
 }
 
 const DEPENDENCY_LISTS = [
@@ -114,217 +193,110 @@ const DEPENDENCY_LISTS = [
   'optionalDependencies',
 ] as const;
 
-interface CheckManifestsInput {
-  root: string;
-  paths: string[];
-  map: BoundaryMap;
-}
-
-/** A matching manifest's dependencies, in every list, against its kind's scopes. */
-function checkManifests({ root, paths, map }: CheckManifestsInput): string[] {
-  const rules = Object.entries(map.manifests ?? {}).map(([pattern, kind]) => ({
-    glob: new Glob(pattern),
-    kind,
-  }));
-  return paths.flatMap((path) => {
-    const rule = rules.find(({ glob }) => glob.match(path));
-    const scopes = rule ? (map.kinds[rule.kind]?.neverImports ?? []) : [];
-    if (!rule || scopes.length === 0) return [];
-    const manifest = JSON.parse(
-      readFileSync(join(root, path), 'utf8'),
-    ) as Partial<
-      Record<(typeof DEPENDENCY_LISTS)[number], Record<string, string>>
-    >;
-    return DEPENDENCY_LISTS.flatMap((list) =>
-      Object.keys(manifest[list] ?? {}).flatMap((name) => {
-        const scope = scopes.find((prefix) => name.startsWith(prefix));
-        return scope === undefined
-          ? []
-          : [
-              `${path}: ${list} names ${name}; ${rule.kind} code never imports ${scope}*`,
-            ];
-      }),
-    );
-  });
-}
-
-interface Crossing {
-  importer: string;
-  /** The imported file, or `@church/db#<table>`. */
-  target: string;
-  message: string;
+/** No dependency list of a `libs/` manifest names a scope its kind never imports. */
+function checkManifests({ root, paths }: CheckBoundariesInput): string[] {
+  const { neverImports } = KINDS.reusable;
+  return paths
+    .filter((path) => MANIFEST_PATTERN.test(path))
+    .flatMap((path) => {
+      const manifest = JSON.parse(
+        readFileSync(join(root, path), 'utf8'),
+      ) as Partial<
+        Record<(typeof DEPENDENCY_LISTS)[number], Record<string, string>>
+      >;
+      return DEPENDENCY_LISTS.flatMap((list) =>
+        Object.keys(manifest[list] ?? {}).flatMap((name) => {
+          const scope = neverImports.find((prefix) => name.startsWith(prefix));
+          return scope === undefined
+            ? []
+            : [
+                `${path}: ${list} names ${name}; reusable code never imports ${scope}*`,
+              ];
+        }),
+      );
+    });
 }
 
 const describeTarget = ({ path, table }: ResolvedImport) =>
   table === undefined ? path : `@church/db#${table}`;
 
-function allowedText({ mayImport }: BoundaryKind): string {
+function allowedText({ mayImport }: Kind): string {
   return mayImport.length === 0
     ? 'may import nothing'
     : `may import only ${mayImport.join(', ')}`;
 }
 
-interface EntryKeyInput {
-  importer: string;
-  target: string;
+interface FindCrossingInput {
+  path: string;
+  importer: Owner;
+  imported: ResolvedImport;
+  rules: FolderRule[];
 }
 
-const entryKey = ({ importer, target }: EntryKeyInput) =>
-  `${importer} → ${target}`;
-
-function baselineKeys({ crossings }: BoundaryBaseline): Set<string> {
-  return new Set(
-    Object.entries(crossings).flatMap(([importer, targets]) =>
-      targets.map((target) => entryKey({ importer, target })),
-    ),
+/** Why `path` may not import `imported`; null when it may. */
+function findCrossing({
+  path,
+  importer,
+  imported,
+  rules,
+}: FindCrossingInput): string | null {
+  const { kind: kindName, owner } = importer;
+  const kind: Kind = KINDS[kindName];
+  const { specifier } = imported;
+  const target = ownerOf({ path: imported.path, rules });
+  const isForeignKey =
+    path.startsWith(FOREIGN_KEY_FOLDER) &&
+    imported.path.startsWith(FOREIGN_KEY_FOLDER);
+  if (
+    target &&
+    !isForeignKey &&
+    target.owner !== owner &&
+    !kind.mayImport.includes(target.kind)
+  ) {
+    return `${path}: imports ${describeTarget(imported)} across a boundary (${owner} (${kindName}) → ${target.owner} (${target.kind})); ${kindName} code ${allowedText(kind)}`;
+  }
+  const scope = kind.neverImports?.find((prefix) =>
+    specifier.startsWith(prefix),
   );
+  if (scope !== undefined) {
+    return `${path}: imports ${specifier}; ${kindName} code never imports ${scope}*`;
+  }
+  // A kind that imports nothing takes no package, npm or workspace; Node
+  // built-ins are the platform, not a package.
+  const isPackage =
+    !specifier.startsWith('.') && !specifier.startsWith('node:');
+  return kind.mayImport.length === 0 && isPackage
+    ? `${path}: imports ${specifier}; ${kindName} code ${allowedText(kind)}`
+    : null;
 }
 
-interface CheckBaselineInput {
-  crossings: Crossing[];
-  baseline: BoundaryBaseline;
-  baseBaseline: BoundaryBaseline | null;
-}
-
-/**
- * The shrink-only ratchet: a crossing the baseline does not list fails, a
- * listed crossing that is gone fails, and an entry the merge base lacks fails.
- * Touching a file with listed crossings never forces their removal.
- */
-function checkBaseline({
-  crossings,
-  baseline,
-  baseBaseline,
-}: CheckBaselineInput): string[] {
-  const listed = baselineKeys(baseline);
-  const found = new Set(crossings.map((crossing) => entryKey(crossing)));
-  const unlisted = crossings
-    .filter((crossing) => !listed.has(entryKey(crossing)))
-    .map(({ message }) => message);
-  const stale = [...listed]
-    .filter((key) => !found.has(key))
-    .map(
-      (key) =>
-        `${BOUNDARY_BASELINE_PATH}: ${key} is no longer a crossing; remove the entry`,
-    );
-  const base = baseBaseline ? baselineKeys(baseBaseline) : null;
-  const added = base
-    ? [...listed]
-        .filter((key) => !base.has(key))
-        .map(
-          (key) =>
-            `${BOUNDARY_BASELINE_PATH}: ${key} was added since the merge base; the baseline only shrinks, so remove the crossing instead`,
-        )
-    : [];
-  return [...unlisted, ...stale, ...added];
-}
-
+/** Every source file sits in a known folder, and its folder decides what it may import. */
 export function checkBoundaries({
   root,
   paths,
-  map,
-  baseline,
-  baseBaseline,
+  paidModules = PAID_MODULES,
 }: CheckBoundariesInput): string[] {
-  const shapeFailures = checkMapShape(map);
-  if (shapeFailures.length > 0) return shapeFailures;
-  const { kinds, owners } = map;
-  const sources = map.sources.map((pattern) => new Glob(pattern));
-  const entries = compileEntries(map);
-  const ownersOf = (path: string) =>
-    entries.filter(({ glob }) => glob.match(path));
-  const failures: string[] = [];
-  const checked: { path: string; owner: string }[] = [];
-  for (const path of paths) {
-    if (!SOURCE_FILE_PATTERN.test(path)) continue;
-    if (!sources.some((glob) => glob.match(path))) continue;
-    const matches = ownersOf(path);
-    const [match] = matches;
-    if (!match) {
-      failures.push(
-        `${path}: matches no entry of ${BOUNDARY_MAP_PATH}; add it to a Module or zone`,
-      );
-    } else if (matches.length > 1) {
-      const listed = matches
-        .map(({ pattern, owner }) => `${pattern} → ${owner}`)
-        .join(', ');
-      failures.push(
-        `${path}: matches ${matches.length} entries of ${BOUNDARY_MAP_PATH} (${listed}); keep one`,
-      );
-    } else {
-      checked.push({ path, owner: match.owner });
-    }
-  }
-  const exempt = (map.notCrossings ?? []).map(
-    ({ between }) => new Glob(between),
-  );
-  const isExempt = (importer: string, target: string) =>
-    exempt.some((glob) => glob.match(importer) && glob.match(target));
+  const rules = folderRules({ paidModules });
+  const misfiled: string[] = [];
+  const crossings = new Set<string>();
   const resolver = new ImportResolver({ root });
-  const crossings = new Map<string, Crossing>();
-  for (const { path, owner } of checked) {
-    const kindName = owners[owner] ?? '';
-    const kind = kinds[kindName];
-    if (!kind || kind.mayImport.includes('*')) continue;
-    for (const imported of resolver.importsOf(path)) {
-      const [targetMatch] = ownersOf(imported.path);
-      const targetOwner = targetMatch?.owner ?? '';
-      const targetKind = owners[targetOwner] ?? '';
-      const crossesOwner =
-        targetMatch !== undefined &&
-        !isExempt(path, imported.path) &&
-        targetOwner !== owner &&
-        !kind.mayImport.includes(targetKind);
-      const { specifier } = imported;
-      const scope = kind.neverImports?.find((prefix) =>
-        specifier.startsWith(prefix),
+  for (const path of paths.filter((path) => SOURCE_PATTERN.test(path))) {
+    const importer = ownerOf({ path, rules });
+    if (!importer) {
+      misfiled.push(
+        `${path}: outside the folders the boundary guard knows; file it under a Module, a shared folder or the wiring. A new Module goes in PAID_MODULES and a new Core web area in CORE_WEB_AREAS, both in tooling/validation/boundary-guard.ts (docs/agents/tooling.md#boundary-guard)`,
       );
-      if (!crossesOwner && scope !== undefined) {
-        crossings.set(entryKey({ importer: path, target: specifier }), {
-          importer: path,
-          target: specifier,
-          message: `${path}: imports ${specifier}; ${kindName} code never imports ${scope}*`,
-        });
-        continue;
-      }
-      if (!crossesOwner) {
-        // A kind that imports nothing takes no package, npm or workspace;
-        // Node built-ins are the platform, not a package.
-        if (
-          kind.mayImport.length > 0 ||
-          specifier.startsWith('.') ||
-          specifier.startsWith('node:')
-        ) {
-          continue;
-        }
-        crossings.set(entryKey({ importer: path, target: specifier }), {
-          importer: path,
-          target: specifier,
-          message: `${path}: imports ${specifier}; ${kindName} code ${allowedText(kind)}`,
-        });
-        continue;
-      }
-      const target = describeTarget(imported);
-      crossings.set(entryKey({ importer: path, target }), {
-        importer: path,
-        target,
-        message: `${path}: imports ${target} across a boundary (${owner} (${kindName}) → ${targetOwner} (${targetKind})); ${kindName} code ${allowedText(kind)}`,
-      });
+      continue;
+    }
+    const { mayImport }: Kind = KINDS[importer.kind];
+    if (mayImport.includes('*')) continue;
+    for (const imported of resolver.importsOf(path)) {
+      const crossing = findCrossing({ path, importer, imported, rules });
+      if (crossing) crossings.add(crossing);
     }
   }
-  return [
-    ...failures,
-    ...checkManifests({ root, paths, map }),
-    ...checkBaseline({
-      crossings: [...crossings.values()],
-      baseline,
-      baseBaseline,
-    }),
-  ];
+  return [...misfiled, ...checkManifests({ root, paths }), ...crossings];
 }
-
-const readJson = <T>(path: string): T =>
-  JSON.parse(readFileSync(resolve(REPO_ROOT, path), 'utf8')) as T;
 
 function readRepositoryPaths(): string[] {
   return execFileSync(
@@ -337,24 +309,10 @@ function readRepositoryPaths(): string[] {
 }
 
 if (import.meta.main) {
-  let failures: string[];
-  try {
-    // The shared base order (#1273); a missing base fails closed (#1233).
-    const baseRef = resolveBase({ cwd: REPO_ROOT });
-    failures = checkBoundaries({
-      root: REPO_ROOT,
-      paths: readRepositoryPaths(),
-      map: readJson<BoundaryMap>(BOUNDARY_MAP_PATH),
-      baseline: readJson<BoundaryBaseline>(BOUNDARY_BASELINE_PATH),
-      baseBaseline: readBaseBaseline<BoundaryBaseline>({
-        baseRef,
-        path: BOUNDARY_BASELINE_PATH,
-      }),
-    });
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    process.exit(1);
-  }
+  const failures = checkBoundaries({
+    root: REPO_ROOT,
+    paths: readRepositoryPaths(),
+  });
   if (failures.length > 0) {
     console.error(failures.join('\n'));
     process.exitCode = 1;

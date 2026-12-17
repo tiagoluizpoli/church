@@ -1,7 +1,7 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
-import type { ChurchId } from '@/domain/branded-ids/church-id';
-import type { MinistryId } from '@/domain/branded-ids/ministry-id';
-import type { NotificationMinistryOption } from '@/domain/contracts/application/notification-manager';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { NotificationMinistryOption } from '@/modules/core/domain/contracts/application/notification-manager';
 import type {
   ArchiveMinistryRecordInput,
   CreateMinistryRecordInput,
@@ -12,9 +12,9 @@ import type {
   MinistryRepository,
   ParticipationCycle,
   RenameMinistryRecordInput,
-} from '@/domain/contracts/infrastructure/ministry.repository';
-import { Ministry } from '@/domain/entities/ministry';
-import { runMinistryRepositoryContractTests } from '@/tests/domain/contracts/contract-tests/ministry.contract-spec';
+} from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import { Ministry } from '@/modules/core/domain/entities/ministry';
+import { runMinistryRepositoryContractTests } from '@/tests/modules/core/domain/contracts/infrastructure/ministry.contract-spec';
 
 class MockMinistryRepository implements MinistryRepository {
   private ministries = new Map<string, Ministry>();

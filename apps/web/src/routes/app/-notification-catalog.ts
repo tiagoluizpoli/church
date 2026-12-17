@@ -1,7 +1,7 @@
 import {
   coreNotificationCategory,
   coreNotificationKinds,
-} from '@/features/notifications/lib/core-notification-kinds';
+} from '@/features/core/notifications/lib/core-notification-kinds';
 import {
   schedulingNotificationCategories,
   schedulingNotificationKinds,

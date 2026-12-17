@@ -4,9 +4,9 @@ import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { DbActiveChurchSelectionManager } from '@/application/db-active-church-selection-manager';
-import { ChurchId } from '@/domain/branded-ids/church-id';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
+import { DbActiveChurchSelectionManager } from '@/modules/core/application/db-active-church-selection-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
 import { buildChurch } from '@/seeds/builders/church';
 
 const DATABASE_URL = getIntegrationDatabaseUrl();

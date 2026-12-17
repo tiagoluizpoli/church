@@ -1,9 +1,9 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { parseInstant } from '@lunalabs/time';
-import type { ChurchId } from '@/domain/branded-ids/church-id';
-import type { MinistryId } from '@/domain/branded-ids/ministry-id';
-import type { UserId } from '@/domain/branded-ids/user-id';
-import type { VolunteerId } from '@/domain/branded-ids/volunteer-id';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
 import type {
   FindVolunteerByUserIdGloballyInput,
   FindVolunteerByUserIdInput,
@@ -20,9 +20,9 @@ import type {
   MinistryMembership,
   UpdateVolunteerStatusInput,
   VolunteerRepository,
-} from '@/domain/contracts/infrastructure/volunteer.repository';
-import { Volunteer } from '@/domain/entities/volunteer';
-import { runVolunteerRepositoryContractTests } from '@/tests/domain/contracts/contract-tests/volunteer.contract-spec';
+} from '@/modules/core/domain/contracts/infrastructure/volunteer.repository';
+import { Volunteer } from '@/modules/core/domain/entities/volunteer';
+import { runVolunteerRepositoryContractTests } from '@/tests/modules/core/domain/contracts/infrastructure/volunteer.contract-spec';
 
 class MockVolunteerRepository implements VolunteerRepository {
   private volunteers = new Map<string, Volunteer>();

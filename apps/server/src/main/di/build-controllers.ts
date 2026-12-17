@@ -1,42 +1,42 @@
-import type { FastifyController } from '../../api/contracts/fastify-controller';
-import { ActiveChurchController } from '../../api/controllers/active-church-controller';
-import { AssignCycleController } from '../../api/controllers/assign-cycle-controller';
-import { AssignStaffingController } from '../../api/controllers/assign-staffing-controller';
-import { CallerCapabilitiesController } from '../../api/controllers/caller-capabilities-controller';
-import { ChurchInvitationRedemptionController } from '../../api/controllers/church-invitation-redemption-controller';
-import { ChurchSettingsController } from '../../api/controllers/church-settings-controller';
-import { CycleAdminController } from '../../api/controllers/cycle-admin-controller';
-import { EventGroupController } from '../../api/controllers/event-group-controller';
-import { EventTemplateAdminController } from '../../api/controllers/event-template-admin-controller';
-import { EventTimeBlockAdminController } from '../../api/controllers/event-time-block-admin-controller';
-import { InvitationController } from '../../api/controllers/invitation-controller';
-import { MinistryAdminController } from '../../api/controllers/ministry-admin-controller';
-import { MinistryController } from '../../api/controllers/ministry-controller';
-import { MinistryInvitationRedemptionController } from '../../api/controllers/ministry-invitation-redemption-controller';
-import { MinistryMembersController } from '../../api/controllers/ministry-members-controller';
-import { MinistryRoleController } from '../../api/controllers/ministry-role-controller';
-import { NotificationController } from '../../api/controllers/notification-controller';
-import { PeopleController } from '../../api/controllers/people-controller';
-import { PlanningEventAdminController } from '../../api/controllers/planning-event-admin-controller';
-import { PrepareAvailabilityController } from '../../api/controllers/prepare-availability-controller';
-import { PrepareParticipationController } from '../../api/controllers/prepare-participation-controller';
-import { PrepareScheduleController } from '../../api/controllers/prepare-schedule-controller';
-import { PublicChurchProfileController } from '../../api/controllers/public-church-profile-controller';
-import { RedemptionDebugController } from '../../api/controllers/redemption-debug-controller';
-import { ScheduleExportController } from '../../api/controllers/schedule-export-controller';
-import { SectorController } from '../../api/controllers/sector-controller';
-import { SwapRequestController } from '../../api/controllers/swap-request-controller';
-import { SwapRequestListController } from '../../api/controllers/swap-request-list-controller';
-import { UsualSetupController } from '../../api/controllers/usual-setup-controller';
-import { VolunteerController } from '../../api/controllers/volunteer-controller';
+import type { BuildControllersInput } from './build-controllers.types';
+import { inboxKinds } from './notification-kinds';
+import { ActiveChurchController } from '@/modules/core/api/controllers/active-church-controller';
+import { CallerCapabilitiesController } from '@/modules/core/api/controllers/caller-capabilities-controller';
+import { ChurchInvitationRedemptionController } from '@/modules/core/api/controllers/church-invitation-redemption-controller';
+import { ChurchSettingsController } from '@/modules/core/api/controllers/church-settings-controller';
+import { CycleAdminController } from '@/modules/core/api/controllers/cycle-admin-controller';
+import { EventTemplateAdminController } from '@/modules/core/api/controllers/event-template-admin-controller';
+import { EventTimeBlockAdminController } from '@/modules/core/api/controllers/event-time-block-admin-controller';
+import { InvitationController } from '@/modules/core/api/controllers/invitation-controller';
+import { MinistryController } from '@/modules/core/api/controllers/ministry-controller';
+import { MinistryInvitationRedemptionController } from '@/modules/core/api/controllers/ministry-invitation-redemption-controller';
+import { MinistryMembersController } from '@/modules/core/api/controllers/ministry-members-controller';
+import { MinistryRoleController } from '@/modules/core/api/controllers/ministry-role-controller';
+import { NotificationController } from '@/modules/core/api/controllers/notification-controller';
+import { PeopleController } from '@/modules/core/api/controllers/people-controller';
+import { PlanningEventAdminController } from '@/modules/core/api/controllers/planning-event-admin-controller';
+import { PublicChurchProfileController } from '@/modules/core/api/controllers/public-church-profile-controller';
+import { RedemptionDebugController } from '@/modules/core/api/controllers/redemption-debug-controller';
+import { SectorController } from '@/modules/core/api/controllers/sector-controller';
+import { VolunteerController } from '@/modules/core/api/controllers/volunteer-controller';
+import { VolunteerTransferController } from '@/modules/core/api/controllers/volunteer-transfer-controller';
+import { memberNotificationSchemas } from '@/modules/core/api/dtos/member-notification.dto';
+import { AssignCycleController } from '@/modules/scheduling/api/controllers/assign-cycle-controller';
+import { AssignStaffingController } from '@/modules/scheduling/api/controllers/assign-staffing-controller';
+import { EventGroupController } from '@/modules/scheduling/api/controllers/event-group-controller';
+import { MinistryAdminController } from '@/modules/scheduling/api/controllers/ministry-admin-controller';
+import { PrepareAvailabilityController } from '@/modules/scheduling/api/controllers/prepare-availability-controller';
+import { PrepareParticipationController } from '@/modules/scheduling/api/controllers/prepare-participation-controller';
+import { PrepareScheduleController } from '@/modules/scheduling/api/controllers/prepare-schedule-controller';
+import { ScheduleExportController } from '@/modules/scheduling/api/controllers/schedule-export-controller';
+import { SwapRequestController } from '@/modules/scheduling/api/controllers/swap-request-controller';
+import { SwapRequestListController } from '@/modules/scheduling/api/controllers/swap-request-list-controller';
+import { UsualSetupController } from '@/modules/scheduling/api/controllers/usual-setup-controller';
 import {
   VolunteerScheduleController,
   VolunteerSchedulingController,
-} from '../../api/controllers/volunteer-schedule-controller';
-import { VolunteerTransferController } from '../../api/controllers/volunteer-transfer-controller';
-import { memberNotificationSchemas } from '../../api/dtos/member-notification.dto';
-import type { BuildControllersInput } from './build-controllers.types';
-import { inboxKinds } from './notification-kinds';
+} from '@/modules/scheduling/api/controllers/volunteer-schedule-controller';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
 
 export function buildControllers({
   config,

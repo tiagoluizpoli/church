@@ -9,7 +9,6 @@ import {
 } from '@lunalabs/time';
 import { hashPassword } from 'better-auth/crypto';
 import { and, eq } from 'drizzle-orm';
-import type { ChurchAccessLevel } from '../../../src/domain/authority/types';
 import { SEED_PERSONA_PASSWORD } from '../../blueprints/credentials';
 import {
   buildProvisionedChurch,
@@ -28,6 +27,7 @@ import {
   type E2eJourneyRootKinds,
   type JourneySeedIdOf,
 } from '../journey-keys';
+import type { ChurchAccessLevel } from '@/modules/core/domain/authority/types';
 
 /**
  * The shared starting graph of the #329 scheduling journeys: one provisioned

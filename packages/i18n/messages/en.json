@@ -1034,6 +1034,7 @@
   "people_church_access": "Church access",
   "people_church_access_admin": "Church Admin",
   "people_church_access_member": "Church Member",
+  "people_church_access_owner": "Owner",
   "people_make_admin": "Make admin",
   "people_remove_admin": "Remove admin",
   "people_make_admin_title": "Make {name} an admin?",
@@ -2817,5 +2818,7 @@
   "person_ministry_view_label": "View {ministry} members",
   "person_ministry_actions_label": "Actions for {name} in {ministry}",
   "person_access_help_member": "Serves in the Ministries they belong to. Administrators manage the whole Church: people, Ministries and settings.",
-  "person_access_help_admin": "Manages the whole Church: people, Ministries and settings."
+  "person_access_help_admin": "Manages the whole Church: people, Ministries and settings.",
+  "person_access_help_owner": "Manages the whole Church: people, Ministries and settings. Every Church has one Owner, so this access can't be changed.",
+  "person_access_help_owner_self": "You manage the whole Church: people, Ministries and settings. Every Church has one Owner, so this access can't be changed."
 }

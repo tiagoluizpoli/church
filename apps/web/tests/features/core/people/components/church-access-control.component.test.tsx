@@ -259,19 +259,22 @@ describe('Church access control', () => {
     expect(toastSuccess).toHaveBeenCalledTimes(1);
   });
 
-  it("explains the refusal to change the Owner's access and refreshes the authoritative access", async () => {
+  it("explains the refusal on a stale page and refreshes the tab into the Owner's state", async () => {
     const user = userEvent.setup();
-    getPerson.mockResolvedValue(detail({ accessLevel: 'admin' }));
-    changeChurchAccess.mockRejectedValue(
-      refusal(409, 'CHURCH_OWNER_ROLE_FIXED'),
+    let stale = true;
+    getPerson.mockImplementation(async () =>
+      detail({ accessLevel: 'admin', isOwner: !stale }),
     );
+    changeChurchAccess.mockImplementation(async () => {
+      stale = false;
+      throw refusal(409, 'CHURCH_OWNER_ROLE_FIXED');
+    });
     open();
 
-    const section = await accessSection();
-    await waitFor(() => expect(getPerson).toHaveBeenCalled());
-    const readsBefore = getPerson.mock.calls.length;
     await user.click(
-      within(section).getByRole('button', { name: m.people_remove_admin() }),
+      within(await accessSection()).getByRole('button', {
+        name: m.people_remove_admin(),
+      }),
     );
     await user.click(
       within(await screen.findByRole('alertdialog')).getByRole('button', {
@@ -281,15 +284,68 @@ describe('Church access control', () => {
 
     await waitFor(() =>
       expect(toastError).toHaveBeenCalledWith(
-        m.error_church_owner_role_fixed(),
+        'O acesso do Responsável por esta Igreja não pode ser alterado.',
       ),
     );
-    await waitFor(() =>
-      expect(getPerson.mock.calls.length).toBeGreaterThan(readsBefore),
-    );
+    const section = await accessSection();
+    expect(await within(section).findByText('Responsável')).toBeVisible();
     expect(
-      within(await accessSection()).getByText(m.people_church_access_admin()),
+      within(section).getByText(
+        /^Gerencia a igreja inteira.* este acesso não pode ser alterado\.$/,
+      ),
     ).toBeVisible();
+    expect(within(section).queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    {
+      locale: 'pt-BR',
+      reader: 'the Owner',
+      isSelf: true,
+      role: 'Responsável',
+      note: 'Você gerencia a igreja inteira: pessoas, ministérios e configurações. Toda igreja tem uma pessoa responsável, por isso este acesso não pode ser alterado.',
+    },
+    {
+      locale: 'pt-BR',
+      reader: 'an Admin',
+      isSelf: false,
+      role: 'Responsável',
+      note: 'Gerencia a igreja inteira: pessoas, ministérios e configurações. Toda igreja tem uma pessoa responsável, por isso este acesso não pode ser alterado.',
+    },
+    {
+      locale: 'en',
+      reader: 'the Owner',
+      isSelf: true,
+      role: 'Owner',
+      note: "You manage the whole Church: people, Ministries and settings. Every Church has one Owner, so this access can't be changed.",
+    },
+    {
+      locale: 'en',
+      reader: 'an Admin',
+      isSelf: false,
+      role: 'Owner',
+      note: "Manages the whole Church: people, Ministries and settings. Every Church has one Owner, so this access can't be changed.",
+    },
+  ] as const)('shows $reader who the Owner is, why, and no button, in $locale', async ({
+    locale,
+    isSelf,
+    role,
+    note,
+  }) => {
+    overwriteGetLocale(() => locale);
+    getPerson.mockResolvedValue(
+      detail({ accessLevel: 'admin', isOwner: true, isSelf }),
+    );
+    open();
+
+    const section = await accessSection();
+    expect(within(section).getByText(role)).toBeVisible();
+    expect(within(section).getByText(note)).toBeVisible();
+    expect(
+      within(section).queryByText(m.people_church_access_admin()),
+    ).not.toBeInTheDocument();
+    expect(within(section).queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('shows a retryable failure for an unexpected error', async () => {

@@ -1034,6 +1034,7 @@
   "people_church_access": "Acesso à Igreja",
   "people_church_access_admin": "Administrador da Igreja",
   "people_church_access_member": "Membro da Igreja",
+  "people_church_access_owner": "Responsável",
   "people_make_admin": "Tornar Administrador",
   "people_remove_admin": "Remover Administrador",
   "people_make_admin_title": "Tornar {name} Administrador?",
@@ -2817,5 +2818,7 @@
   "person_ministry_view_label": "Ver os membros de {ministry}",
   "person_ministry_actions_label": "Ações de {name} em {ministry}",
   "person_access_help_member": "Serve nos ministérios em que está. Administradores gerenciam a igreja inteira: pessoas, ministérios e configurações.",
-  "person_access_help_admin": "Gerencia a igreja inteira: pessoas, ministérios e configurações."
+  "person_access_help_admin": "Gerencia a igreja inteira: pessoas, ministérios e configurações.",
+  "person_access_help_owner": "Gerencia a igreja inteira: pessoas, ministérios e configurações. Toda igreja tem uma pessoa responsável, por isso este acesso não pode ser alterado.",
+  "person_access_help_owner_self": "Você gerencia a igreja inteira: pessoas, ministérios e configurações. Toda igreja tem uma pessoa responsável, por isso este acesso não pode ser alterado."
 }

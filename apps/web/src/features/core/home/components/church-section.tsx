@@ -15,7 +15,7 @@ import { setupApi } from '@/utils/api-instances';
 
 /**
  * Home's Church section for a ChurchAdmin: the setup checklist until the
- * Church has ever sent a Cycle, then the next-Cycle card for good.
+ * Church has ever opened a Cycle, then the next-Cycle card for good.
  */
 export function useSetupProgress({
   churchId,
@@ -39,7 +39,7 @@ export function useSetupProgress({
 export function ChurchSection(props: HomeSectionProps) {
   const progressQuery = useSetupProgress(props);
   const { data: progress } = progressQuery;
-  if (progress?.hasEverSentCycle) return null;
+  if (progress?.hasEverOpenedCycle) return null;
 
   return (
     <HomeWidget

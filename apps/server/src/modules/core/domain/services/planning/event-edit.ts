@@ -12,7 +12,7 @@ import type {
 import { assertEventGraph } from './event-graph';
 
 /**
- * Computes an edit of a sent Event: allowed until the Event ends (a running
+ * Computes an edit of an open Event: allowed until the Event ends (a running
  * Event included), every new or changed time is in the future (a past one
  * may only stay as stored), the proposal passes the final-graph rules and every
  * named block is one of the Event's active blocks. Pure: reads nothing persisted.

@@ -129,10 +129,10 @@ describe('toScheduleKey', () => {
 
 describe('buildMinistryPrepareSummary (T006/R10)', () => {
   describe('Happy Path', () => {
-    it('sums event/time block counts intersected with the sent-cycle set', () => {
+    it('sums event/time block counts intersected with the open-cycle set', () => {
       const rows = buildMinistryPrepareSummary({
         ministries: [{ id: 'ministry-1', name: 'Greeters' }],
-        sentCycleIds: ['cycle-1'],
+        openCycleIds: ['cycle-1'],
         eventsByMinistryId: {
           'ministry-1': [{ cycleId: 'cycle-1' }, { cycleId: 'cycle-1' }],
         },
@@ -151,10 +151,10 @@ describe('buildMinistryPrepareSummary (T006/R10)', () => {
       ]);
     });
 
-    it('sums time block counts across 2+ concurrently sent cycles', () => {
+    it('sums time block counts across 2+ concurrently open cycles', () => {
       const rows = buildMinistryPrepareSummary({
         ministries: [{ id: 'ministry-1', name: 'Greeters' }],
-        sentCycleIds: ['cycle-1', 'cycle-2'],
+        openCycleIds: ['cycle-1', 'cycle-2'],
         eventsByMinistryId: {
           'ministry-1': [{ cycleId: 'cycle-1' }, { cycleId: 'cycle-2' }],
         },
@@ -172,7 +172,7 @@ describe('buildMinistryPrepareSummary (T006/R10)', () => {
     it('returns 0/0 for an untouched ministry with no events', () => {
       const rows = buildMinistryPrepareSummary({
         ministries: [{ id: 'ministry-1', name: 'Greeters' }],
-        sentCycleIds: ['cycle-1'],
+        openCycleIds: ['cycle-1'],
         eventsByMinistryId: {},
         eventTimeBlockCountByMinistryAndCycle: {},
       });
@@ -187,10 +187,10 @@ describe('buildMinistryPrepareSummary (T006/R10)', () => {
       ]);
     });
 
-    it('excludes events whose cycle is not in the sent set (draft/past)', () => {
+    it('excludes events whose cycle is not in the open set (draft/past)', () => {
       const rows = buildMinistryPrepareSummary({
         ministries: [{ id: 'ministry-1', name: 'Greeters' }],
-        sentCycleIds: ['cycle-1'],
+        openCycleIds: ['cycle-1'],
         eventsByMinistryId: {
           'ministry-1': [{ cycleId: 'cycle-1' }, { cycleId: 'cycle-draft' }],
         },
@@ -206,7 +206,7 @@ describe('buildMinistryPrepareSummary (T006/R10)', () => {
     it('reflects non-zero pre-seeded counts for all_in ministries (R5) — no forced zero', () => {
       const rows = buildMinistryPrepareSummary({
         ministries: [{ id: 'ministry-1', name: 'All-In Ministry' }],
-        sentCycleIds: ['cycle-1'],
+        openCycleIds: ['cycle-1'],
         eventsByMinistryId: {
           'ministry-1': [{ cycleId: 'cycle-1' }],
         },
@@ -218,10 +218,10 @@ describe('buildMinistryPrepareSummary (T006/R10)', () => {
       expect(rows[0]?.eventTimeBlockCount).toBe(12);
     });
 
-    it('handles zero sent cycles', () => {
+    it('handles zero open cycles', () => {
       const rows = buildMinistryPrepareSummary({
         ministries: [{ id: 'ministry-1', name: 'Greeters' }],
-        sentCycleIds: [],
+        openCycleIds: [],
         eventsByMinistryId: {
           'ministry-1': [{ cycleId: 'cycle-1' }],
         },

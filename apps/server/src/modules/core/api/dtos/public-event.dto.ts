@@ -21,7 +21,7 @@ const publicEventBlockSchema = z.strictObject({
   end: instantSchema,
   place: z.string().nullable(),
   cancelled: z.boolean(),
-  /** As-sent time first, each later time after it, the current one last; empty when not moved. */
+  /** As-opened time first, each later time after it, the current one last; empty when not moved. */
   movePath: z.array(
     z.strictObject({ start: instantSchema, end: instantSchema }),
   ),

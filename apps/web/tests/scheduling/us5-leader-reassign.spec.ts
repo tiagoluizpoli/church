@@ -166,7 +166,7 @@ async function setUpLiveChanges({
   expect(applyResponse.ok()).toBeTruthy();
 
   const sendResponse = await page.request.post(
-    `${SERVER_URL}/api/v1/admin/cycles/${cycle.id}/send`,
+    `${SERVER_URL}/api/v1/admin/cycles/${cycle.id}/open`,
   );
   expect(sendResponse.ok()).toBeTruthy();
 

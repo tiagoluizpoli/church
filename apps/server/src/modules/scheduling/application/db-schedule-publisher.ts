@@ -90,7 +90,7 @@ export class DbSchedulePublisher implements ISchedulePublisher {
 
     const church = await this.churchRepository.getById({ id: input.churchId });
     if (
-      cycle.state !== 'sent' ||
+      cycle.state !== 'open' ||
       compareCalendarDays({
         left: cycle.endDate,
         right: today({ instant: now(), timeZone: church.timezone }),

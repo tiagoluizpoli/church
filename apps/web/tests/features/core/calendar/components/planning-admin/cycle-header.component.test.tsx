@@ -61,7 +61,7 @@ describe('CycleHeader (T058)', () => {
           name: 'August 2026',
           startDate: '2026-08-01',
           endDate: '2026-08-31',
-          state: 'sent',
+          state: 'open',
         },
       ],
     });
@@ -71,7 +71,7 @@ describe('CycleHeader (T058)', () => {
         name: 'August 2026',
         startDate: '2026-08-01',
         endDate: '2026-08-31',
-        state: 'sent',
+        state: 'open',
       },
       events: [],
       counts: { eventCount: 0, eventTimeBlockCount: 0 },

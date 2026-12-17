@@ -551,7 +551,7 @@ describe('POST /ministries/:ministryId/archive', () => {
         // Cycles of a Church may not overlap; the Event dates are what count.
         startDate: `${2030 + cycleCount}-01-01` as never,
         endDate: `${2030 + cycleCount++}-12-31` as never,
-        state: 'sent',
+        state: 'open',
       }));
     const eventRow = await buildEvent({
       db,
@@ -781,7 +781,7 @@ describe('POST /ministries/:ministryId/archive', () => {
       name: 'Racing',
       startDate: '2026-01-01' as never,
       endDate: '2026-12-31' as never,
-      state: 'sent',
+      state: 'open',
     });
     const eventRow = await buildEvent({
       db,
@@ -907,7 +907,7 @@ describe('POST /ministries/:ministryId/archive', () => {
     expect(seededMinistries).toEqual([{ ministryId: fixture.kidsId }]);
   });
 
-  it("makes Send's copy of the usual serves that waited on an in-flight archive leave the Ministry out", async () => {
+  it("makes Open's copy of the usual serves that waited on an in-flight archive leave the Ministry out", async () => {
     const db = schedulingTestDb;
     const template = await buildEventTemplate({
       db,

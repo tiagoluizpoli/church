@@ -26,7 +26,7 @@ export function SetupChecklist({ progress }: SetupChecklistProps) {
       href: '/app/event-templates',
     },
     {
-      done: progress.hasEverSentCycle,
+      done: progress.hasEverOpenedCycle,
       label: m.home_setup_cycle(),
       href: '/app/cycles',
     },

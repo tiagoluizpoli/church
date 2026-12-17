@@ -597,7 +597,7 @@ it('gives the narrow editor view a page heading', async () => {
   ).toBeInTheDocument();
 });
 
-it('keeps a published participation editable for an Event added to the Sent Cycle', async () => {
+it('keeps a published participation editable for an Event added to the Open Cycle', async () => {
   api.getCycleParticipation.mockResolvedValue({
     dayMarkers: ['2027-01-03'],
     totals: { blocks: 1, needsAttention: 0 },

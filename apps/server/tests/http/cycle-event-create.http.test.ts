@@ -642,7 +642,7 @@ describe('POST /admin/cycles/:cycleId/events', () => {
     const seed = await signIn();
     const target = await seedCycle({
       churchId: seed.churchAId,
-      state: 'past-from-sent',
+      state: 'past-from-open',
     });
 
     const response = await postEvent({
@@ -656,10 +656,10 @@ describe('POST /admin/cycles/:cycleId/events', () => {
   });
 });
 
-describe('POST /admin/cycles/:cycleId/events on a Sent Cycle', () => {
+describe('POST /admin/cycles/:cycleId/events on an Open Cycle', () => {
   it('saves a scheduled Event and a Not served scaffold for every active Ministry', async () => {
     const seed = await signIn();
-    const target = await seedCycle({ churchId: seed.churchAId, state: 'sent' });
+    const target = await seedCycle({ churchId: seed.churchAId, state: 'open' });
     await buildMinistry({
       db,
       churchId: seed.churchAId,
@@ -684,7 +684,7 @@ describe('POST /admin/cycles/:cycleId/events on a Sent Cycle', () => {
 
   it('starts a participation at the Schedule stage its serving, non-cancelled Events reached', async () => {
     const seed = await signIn();
-    const target = await seedCycle({ churchId: seed.churchAId, state: 'sent' });
+    const target = await seedCycle({ churchId: seed.churchAId, state: 'open' });
     interface SeedScheduleEventInput {
       title: string;
       day: string;
@@ -764,7 +764,7 @@ describe('POST /admin/cycles/:cycleId/events on a Sent Cycle', () => {
 
   it('still validates the complete graph', async () => {
     const seed = await signIn();
-    const target = await seedCycle({ churchId: seed.churchAId, state: 'sent' });
+    const target = await seedCycle({ churchId: seed.churchAId, state: 'open' });
 
     const response = await postEvent({
       cycleId: target.id,
@@ -789,7 +789,7 @@ describe('POST /admin/cycles/:cycleId/events on a Sent Cycle', () => {
 
   it('refuses an Event that already started with a localized TIME_IN_PAST and notifies no one', async () => {
     const seed = await signIn();
-    const target = await seedCycle({ churchId: seed.churchAId, state: 'sent' });
+    const target = await seedCycle({ churchId: seed.churchAId, state: 'open' });
     setTestClock({ instant: parseInstant({ value: EVENING_START }) });
 
     const response = await postEvent({
@@ -808,7 +808,7 @@ describe('POST /admin/cycles/:cycleId/events on a Sent Cycle', () => {
 
   it('enqueues one N10 add row per leader with the acting admin and Event facts', async () => {
     const seed = await signIn();
-    const target = await seedCycle({ churchId: seed.churchAId, state: 'sent' });
+    const target = await seedCycle({ churchId: seed.churchAId, state: 'open' });
 
     const response = await postEvent({
       cycleId: target.id,
@@ -841,7 +841,7 @@ describe('POST /admin/cycles/:cycleId/events on a Sent Cycle', () => {
 
   it('falls back to the other ChurchAdmins for a leaderless Ministry and merges its lines per User', async () => {
     const seed = await signIn();
-    const target = await seedCycle({ churchId: seed.churchAId, state: 'sent' });
+    const target = await seedCycle({ churchId: seed.churchAId, state: 'open' });
     const leaderless = await buildMinistry({
       db,
       churchId: seed.churchAId,
@@ -898,7 +898,7 @@ function publicEvent() {
 describe('Público and place on a created Event', () => {
   it.each([
     'draft',
-    'sent',
+    'open',
   ] as const)('saves Público and a trimmed place in a %s Cycle', async (state) => {
     const seed = await signIn();
     const target = await seedCycle({ churchId: seed.churchAId, state });
@@ -917,7 +917,7 @@ describe('Público and place on a created Event', () => {
 
   it.each([
     'draft',
-    'sent',
+    'open',
   ] as const)('saves a Church Address as the place in a %s Cycle', async (state) => {
     const seed = await signIn();
     const target = await seedCycle({ churchId: seed.churchAId, state });

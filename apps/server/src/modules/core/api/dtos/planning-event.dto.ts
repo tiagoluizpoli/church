@@ -56,7 +56,7 @@ export const updatePlanningEventBodySchema = createPlanningEventBodySchema
     ),
   });
 
-/** A Sent Event's details correction: title, optional location and the public fields of blocks. */
+/** An Open Event's details correction: title, optional location and the public fields of blocks. */
 export const updatePlanningEventDetailsBodySchema = z.object({
   title: z.string().trim().min(1),
   location: z.string().optional(),
@@ -179,7 +179,7 @@ export const eventMoveMapper = {
 };
 
 /**
- * The complete proposed bounds and blocks of a sent Event: a block with `id`
+ * The complete proposed bounds and blocks of an open Event: a block with `id`
  * keeps that block, one without is added and a left-out block is dropped.
  */
 export const editPlanningEventBodySchema = z.object({

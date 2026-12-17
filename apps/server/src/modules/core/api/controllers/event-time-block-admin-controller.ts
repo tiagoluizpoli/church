@@ -121,7 +121,7 @@ export class EventTimeBlockAdminController implements FastifyController {
           operationId: 'previewPlanningEventTimeBlockMove',
           summary: 'Preview moving an EventTimeBlock',
           description:
-            'Preview moving one EventTimeBlock of a scheduled Event in a Sent Cycle to a new start, writing and sending nothing. Only that block and its Shifts move (duration preserved); the Event bounds stretch to contain it, never shrink. Returns the proposed bounds and a typed clash row for each active Assignment of the block that would strictly overlap another active Assignment of the Church. Advisory only: a later confirm recalculates. Refuses as the Event move does; an unknown or foreign block is 404.',
+            'Preview moving one EventTimeBlock of a scheduled Event in an Open Cycle to a new start, writing and sending nothing. Only that block and its Shifts move (duration preserved); the Event bounds stretch to contain it, never shrink. Returns the proposed bounds and a typed clash row for each active Assignment of the block that would strictly overlap another active Assignment of the Church. Advisory only: a later confirm recalculates. Refuses as the Event move does; an unknown or foreign block is 404.',
           body: movePlanningEventBodySchema,
           response: {
             200: eventMovePreviewResponseSchema,
@@ -160,7 +160,7 @@ export class EventTimeBlockAdminController implements FastifyController {
           operationId: 'movePlanningEventTimeBlock',
           summary: 'Move an EventTimeBlock',
           description:
-            'Move one EventTimeBlock of a scheduled Event in a Sent Cycle to a new start under the same Church lock and recalculation as an Event move. Only that block and its Shifts move; the Event bounds stretch, never shrink. Withdraws only the active Assignments of the block that would strictly overlap another active Assignment, with established removal behavior. Returns the moved graph and the actual withdrawals. Refuses a start equal to the current one (MOVE_UNCHANGED).',
+            'Move one EventTimeBlock of a scheduled Event in an Open Cycle to a new start under the same Church lock and recalculation as an Event move. Only that block and its Shifts move; the Event bounds stretch, never shrink. Withdraws only the active Assignments of the block that would strictly overlap another active Assignment, with established removal behavior. Returns the moved graph and the actual withdrawals. Refuses a start equal to the current one (MOVE_UNCHANGED).',
           body: movePlanningEventBodySchema,
           response: {
             200: eventMoveResponseSchema,
@@ -200,7 +200,7 @@ export class EventTimeBlockAdminController implements FastifyController {
           operationId: 'previewPlanningEventTimeBlockCancellation',
           summary: 'Preview cancelling an EventTimeBlock',
           description:
-            'Preview cancelling one future EventTimeBlock of a scheduled Event in a Sent Cycle, writing and sending nothing. Same impact shape as the Event preview, limited to that block. Refuses as the Event preview does; a block that has started is ADMIN_CANCELLATION_WINDOW_CLOSED, a cancelled block is ILLEGAL_STATE_TRANSITION, an unknown or foreign block is 404.',
+            'Preview cancelling one future EventTimeBlock of a scheduled Event in an Open Cycle, writing and sending nothing. Same impact shape as the Event preview, limited to that block. Refuses as the Event preview does; a block that has started is ADMIN_CANCELLATION_WINDOW_CLOSED, a cancelled block is ILLEGAL_STATE_TRANSITION, an unknown or foreign block is 404.',
           response: {
             200: cancellationImpactResponseSchema,
             ...authErrorResponses,
@@ -234,7 +234,7 @@ export class EventTimeBlockAdminController implements FastifyController {
           operationId: 'cancelPlanningEventTimeBlock',
           summary: 'Cancel an EventTimeBlock',
           description:
-            'Irreversibly cancel one future EventTimeBlock of a scheduled Event in a Sent Cycle, under the same confirmation word, locks and single transaction as an Event cancellation but limited to that block: only its Assignments, SwapRequests, UnavailableShifts and last-told entries are touched, N9 lists only its published Shifts and N10 carries the block bounds. The Event and sibling blocks are untouched. Returns the actual impact.',
+            'Irreversibly cancel one future EventTimeBlock of a scheduled Event in an Open Cycle, under the same confirmation word, locks and single transaction as an Event cancellation but limited to that block: only its Assignments, SwapRequests, UnavailableShifts and last-told entries are touched, N9 lists only its published Shifts and N10 carries the block bounds. The Event and sibling blocks are untouched. Returns the actual impact.',
           body: cancelPlanningEventBodySchema,
           response: {
             200: cancellationImpactResponseSchema,

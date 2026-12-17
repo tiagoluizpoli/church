@@ -182,7 +182,7 @@ function signIn({ userId, churchId }: SignInInput) {
   } as never);
 }
 
-/** A Sent Cycle's block of Ministry A, signed in as an admin with no Volunteer profile. */
+/** An Open Cycle's block of Ministry A, signed in as an admin with no Volunteer profile. */
 async function seedPreparation() {
   const seed = await seedSchedulingPhase3Base();
   const churchId = seed.churchAId;
@@ -206,7 +206,7 @@ async function seedPreparation() {
     name: 'March 2099',
     startDate: new Date('2099-03-01T00:00:00.000Z'),
     endDate: new Date('2099-03-31T00:00:00.000Z'),
-    state: 'sent',
+    state: 'open',
   });
   const graph = await createSchedulingPhase3EventGraph({
     churchId,
@@ -1132,7 +1132,7 @@ describe('PUT .../event-time-blocks/:eventTimeBlockId/preparation', () => {
       await db
         .update(cycleTable)
         .set({
-          state: 'sent',
+          state: 'open',
           startDate: new Date('2020-01-01T00:00:00.000Z'),
           endDate: new Date('2020-01-31T00:00:00.000Z'),
         })
@@ -1147,7 +1147,7 @@ describe('PUT .../event-time-blocks/:eventTimeBlockId/preparation', () => {
       expect(await blockShifts(base.eventTimeBlockId)).toEqual([]);
     });
 
-    it('refuses a Cycle that was not sent', async () => {
+    it('refuses a Cycle that was not opened', async () => {
       const base = await seedPreparation();
       await db
         .update(cycleTable)

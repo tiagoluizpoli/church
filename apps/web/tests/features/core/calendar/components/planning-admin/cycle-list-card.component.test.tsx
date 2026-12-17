@@ -23,7 +23,7 @@ vi.mock('@/utils/api-instances', () => ({
     // The server always answers with counts and the next suggestion.
     listEventTemplates: async () => ({ templates: [] }),
     listCycles: async (...args: unknown[]) => ({
-      counts: { draft: 0, sent: 0, past: 0 },
+      counts: { draft: 0, open: 0, past: 0 },
       pastMatching: 0,
       currentCycleId: null,
       next: { startDate: '2027-01-01', endDate: '2027-01-31', isDue: false },
@@ -63,7 +63,7 @@ function render({
 interface CycleInput {
   id: string;
   startDate?: string;
-  state?: 'draft' | 'sent' | 'past';
+  state?: 'draft' | 'open' | 'past';
 }
 
 function cycle({ id, startDate = '2026-08-01', state = 'draft' }: CycleInput) {
@@ -80,7 +80,7 @@ function cycle({ id, startDate = '2026-08-01', state = 'draft' }: CycleInput) {
 describe('CycleListCard', () => {
   it('renders each Cycle as a row with its dates, state and an Open link', async () => {
     listCycles.mockResolvedValue({
-      cycles: [{ ...cycle({ id: 'cycle-1', state: 'sent' }), name: 'Agosto' }],
+      cycles: [{ ...cycle({ id: 'cycle-1', state: 'open' }), name: 'Agosto' }],
     });
 
     render();
@@ -265,7 +265,7 @@ describe('CycleListCard', () => {
   it('does not mention hidden Past Cycles once a status is chosen', async () => {
     listCycles.mockResolvedValue({ cycles: [], pastMatching: 2 });
 
-    render({ filters: { status: 'sent' } });
+    render({ filters: { status: 'open' } });
 
     await screen.findByTestId('cycles-empty');
     expect(screen.queryByTestId('cycles-past-hidden')).not.toBeInTheDocument();
@@ -335,8 +335,8 @@ describe('CycleListCard', () => {
   it('marks the Cycle running today beside its state', async () => {
     listCycles.mockResolvedValue({
       cycles: [
-        { ...cycle({ id: 'next', startDate: '2026-12-01' }), state: 'sent' },
-        { ...cycle({ id: 'now', startDate: '2026-11-01' }), state: 'sent' },
+        { ...cycle({ id: 'next', startDate: '2026-12-01' }), state: 'open' },
+        { ...cycle({ id: 'now', startDate: '2026-11-01' }), state: 'open' },
       ],
       currentCycleId: 'now',
     });

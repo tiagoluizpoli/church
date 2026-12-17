@@ -45,7 +45,7 @@ function isDateWithinRange({ date, filter }: IsDateWithinRangeInput): boolean {
  * (not alphabetically by formatted label, per the earlier T060a fix) and
  * derives the display-ready window string. Replaces the old client-side
  * join of Events and Cycles outright (post-analyze
- * findings I1/I2) — every sent cycle church-wide is included here,
+ * findings I1/I2) — every open cycle church-wide is included here,
  * including ones this ministry has zero events in (`isPartOf: false`). */
 export function buildScheduleSummaries({
   cycles,

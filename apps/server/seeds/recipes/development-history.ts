@@ -310,7 +310,7 @@ export function planEvents({
 }
 
 interface MaterializeEventInput {
-  /** Defaults to a published slice of a past Event: the sent history. */
+  /** Defaults to a published slice of a past Event: the open history. */
   participationState?: ParticipationState;
   eventStatus?: EventStatus;
   db: SeedWriter;
@@ -1163,7 +1163,7 @@ export function staffByRotation({
 }
 
 /**
- * The previous complete calendar month as a sent historical Cycle:
+ * The previous complete calendar month as an open historical Cycle:
  * every gathering materialized, every Ministry's slice published, mostly
  * fully staffed by rotation, plus the blueprint's trail of unavailability,
  * replacements and cross-Ministry service. Nothing reaches the
@@ -1197,7 +1197,7 @@ export async function loadDevelopmentHistory({
     name: cycleNameOf({ startDate: cycle.startDate }),
     startDate: cycle.startDate,
     endDate: cycle.endDate,
-    state: 'sent',
+    state: 'open',
   });
 
   const ministryOrder = [
@@ -1551,8 +1551,8 @@ export interface LoadDevelopmentUpcomingCycleInput
 }
 
 /**
- * Two months after the anchor's: a sent Cycle (with the leaders'
- * ready-to-prepare notifications Send writes) whose every Ministry slice has
+ * Two months after the anchor's: an open Cycle (with the leaders'
+ * ready-to-prepare notifications Open writes) whose every Ministry slice has
  * asked for availability and had every Membership confirm, with no
  * Assignments, so the Assignment proposal has hundreds of needs to fill.
  */
@@ -1586,7 +1586,7 @@ export async function loadDevelopmentUpcomingCycle({
     name: cycleNameOf({ startDate: cycle.startDate }),
     startDate: cycle.startDate,
     endDate: cycle.endDate,
-    state: 'sent',
+    state: 'open',
   });
   const ministryOrder = [
     ...new Set(gatherings.servingRules.map((rule) => rule.ministry.name)),
@@ -1748,8 +1748,8 @@ interface MarkPublicEventChangesInput {
 }
 
 /**
- * The sent Cycle's Public Events as visitors meet them after Send: the first
- * Sunday's 10:30 block moved twice (as-sent, a day later, then back to its
+ * The open Cycle's Public Events as visitors meet them after Open: the first
+ * Sunday's 10:30 block moved twice (as-opened, a day later, then back to its
  * current time), the second Sunday's 08:00 block cancelled. Written directly, like
  * the rest of the fixture graph (ADR 0006).
  */
@@ -1847,7 +1847,7 @@ interface NotifyCycleReadyToPrepareInput {
 }
 
 /**
- * What Send leaves each Ministry leader: one inbox Notification listing every
+ * What Open leaves each Ministry leader: one inbox Notification listing every
  * Ministry they lead, as the outbox delivers `cycle_ready_to_prepare`.
  */
 async function notifyCycleReadyToPrepare({

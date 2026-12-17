@@ -12,7 +12,7 @@ import type { CycleId } from '../branded-ids/cycle-id';
 import { IllegalStateTransitionError } from '../errors/illegal-state-transition';
 import { InvalidDateRangeError } from '../errors/invalid-date-range';
 
-export const CYCLE_STATE_OPTIONS = ['draft', 'sent', 'past'] as const;
+export const CYCLE_STATE_OPTIONS = ['draft', 'open', 'past'] as const;
 export type CycleState = (typeof CYCLE_STATE_OPTIONS)[number];
 
 export interface CycleProps {
@@ -21,13 +21,13 @@ export interface CycleProps {
   startDate: CalendarDay;
   endDate: CalendarDay;
   state: CycleState;
-  /** Whether Send ever succeeded; `past` alone also covers expired drafts. */
-  hasBeenSent: boolean;
+  /** Whether Open ever succeeded; `past` alone also covers expired drafts. */
+  hasBeenOpened: boolean;
 }
 
 export interface CycleInput {
-  props: Omit<LooseProps<CycleProps>, 'state' | 'hasBeenSent'> &
-    Partial<Pick<LooseProps<CycleProps>, 'state' | 'hasBeenSent'>>;
+  props: Omit<LooseProps<CycleProps>, 'state' | 'hasBeenOpened'> &
+    Partial<Pick<LooseProps<CycleProps>, 'state' | 'hasBeenOpened'>>;
   id?: string;
   createdAt?: Date;
   updatedAt?: Date;
@@ -43,7 +43,7 @@ export class Cycle extends Entity<CycleProps, CycleId> {
     const normalizedProps = {
       ...props,
       state: props.state ?? 'draft',
-      hasBeenSent: props.hasBeenSent ?? false,
+      hasBeenOpened: props.hasBeenOpened ?? false,
     } as CycleProps;
 
     if (
@@ -78,17 +78,17 @@ export class Cycle extends Entity<CycleProps, CycleId> {
     return this._props.state;
   }
 
-  get hasBeenSent(): boolean {
-    return this._props.hasBeenSent;
+  get hasBeenOpened(): boolean {
+    return this._props.hasBeenOpened;
   }
 
-  send(): void {
+  open(): void {
     if (this.state !== 'draft') {
-      throw new IllegalStateTransitionError({ from: this.state, to: 'sent' });
+      throw new IllegalStateTransitionError({ from: this.state, to: 'open' });
     }
 
-    this._props.state = 'sent';
-    this._props.hasBeenSent = true;
+    this._props.state = 'open';
+    this._props.hasBeenOpened = true;
     this._updatedAt = toDate({ instant: now() });
   }
 
@@ -110,7 +110,7 @@ export class Cycle extends Entity<CycleProps, CycleId> {
   }
 }
 
-/** The list's period: Draft and Sent Cycles, or Past ones. */
+/** The list's period: Draft and Open Cycles, or Past ones. */
 export type CyclePeriod = 'current' | 'past';
 
 /** How many of the Church's Cycles sit in each state, whatever the list filter. */
@@ -123,7 +123,7 @@ export interface CycleList {
   eventCounts: Record<string, number>;
   /** Past Cycles matching the name and day filters, whatever the state filter. */
   pastMatching: number;
-  /** The Sent Cycle running on the Church's today, if any. */
+  /** The Open Cycle running on the Church's today, if any. */
   currentCycleId: string | null;
   next: NextCycleSuggestion;
 }
@@ -139,7 +139,7 @@ export interface NextCycleSuggestion {
   isDue: boolean;
 }
 
-/** Home's anchors: the running Sent Cycle and the earliest not-yet-started one. */
+/** Home's anchors: the running Open Cycle and the earliest not-yet-started one. */
 export interface CycleAnchors {
   current: Cycle | null;
   next: Cycle | null;

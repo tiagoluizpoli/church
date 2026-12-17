@@ -38,7 +38,7 @@ import {
 } from '@/tests/scheduling-reshape/setup';
 
 /**
- * The Sent-Cycle cancellation board shared by the cancellation suites: one
+ * The Open-Cycle cancellation board shared by the cancellation suites: one
  * Sunday with published, unpublished, cancelled, swap-requested, marked and
  * last-told work.
  */
@@ -139,7 +139,7 @@ export async function staff({
 }
 
 /**
- * A Sent Cycle with Sunday 09:00–12:00 (Welcome 09–10, Service 10–12).
+ * An Open Cycle with Sunday 09:00–12:00 (Welcome 09–10, Service 10–12).
  * Ministry A is published: Ana (Welcome, pending, open SwapRequest), Bia
  * (Service, pending) and Dani (Service, cancelled). Media is unpublished:
  * Caio (Service, pending). Edu only marked both Shifts unavailable. Ana's
@@ -152,7 +152,7 @@ export async function seedSentSunday() {
     db,
     churchId,
     name: 'October',
-    state: 'sent',
+    state: 'open',
     startDate: parseCalendarDay({ value: '2026-10-12' }),
     endDate: parseCalendarDay({ value: '2026-10-25' }),
   });

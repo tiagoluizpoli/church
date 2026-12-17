@@ -42,18 +42,18 @@ export interface GetCycleManagerInput {
   cycleId: CycleId;
 }
 
-export interface SendCycleManagerInput {
+export interface OpenCycleManagerInput {
   churchId: ChurchId;
   cycleId: CycleId;
 }
 
-export interface GetSendSummaryManagerInput {
+export interface GetOpenSummaryManagerInput {
   churchId: ChurchId;
   cycleId: CycleId;
 }
 
-/** Advisory Send confirmation facts; Send rechecks everything itself. */
-export interface CycleSendSummary {
+/** Advisory Open confirmation facts; Open rechecks everything itself. */
+export interface CycleOpenSummary {
   eventCount: number;
   /** Distinct Ministries the calendar change answers would pre-fill. */
   prefilledMinistryCount: number;
@@ -90,8 +90,8 @@ export interface ICycleManager {
   /** The current and next Cycle for the Church's today. */
   getCycleAnchors(input: GetCycleAnchorsManagerInput): Promise<CycleAnchors>;
   getCycle(input: GetCycleManagerInput): Promise<CycleDetails>;
-  getSendSummary(input: GetSendSummaryManagerInput): Promise<CycleSendSummary>;
-  sendCycle(input: SendCycleManagerInput): Promise<void>;
+  getOpenSummary(input: GetOpenSummaryManagerInput): Promise<CycleOpenSummary>;
+  openCycle(input: OpenCycleManagerInput): Promise<void>;
   updateCycle(input: UpdateCycleManagerInput): Promise<Cycle>;
   deleteCycle(input: DeleteCycleManagerInput): Promise<void>;
 }

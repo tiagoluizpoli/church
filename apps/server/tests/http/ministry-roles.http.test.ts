@@ -656,7 +656,7 @@ async function seedPlanning() {
 
 async function seedSentPlanning() {
   await seedPlanning();
-  await db.update(cycle).set({ state: 'sent' }).where(eq(cycle.id, cycleId));
+  await db.update(cycle).set({ state: 'open' }).where(eq(cycle.id, cycleId));
 }
 
 async function isArchived(roleId: string) {

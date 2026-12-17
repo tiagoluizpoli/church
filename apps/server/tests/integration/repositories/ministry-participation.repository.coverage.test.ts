@@ -71,7 +71,7 @@ describe('DrizzleMinistryParticipationRepository (extra coverage)', () => {
     const seed = await seedSchedulingPhase3Base();
     const { participation } = await seedCycleAndEvent({
       seed,
-      state: 'sent',
+      state: 'open',
     });
     const repo = new DrizzleMinistryParticipationRepository({
       db: schedulingTestDb,
@@ -135,7 +135,7 @@ interface SeedCycleAndEventInput {
   seed: Awaited<ReturnType<typeof seedSchedulingPhase3Base>>;
   ministryId?: string;
   churchId?: string;
-  state?: 'draft' | 'sent';
+  state?: 'draft' | 'open';
 }
 
 async function seedCycleAndEvent({
@@ -150,7 +150,7 @@ async function seedCycleAndEvent({
     name: `Cycle-${Math.random().toString(36).slice(2, 8)}`,
     startDate: new Date('2026-08-01T00:00:00.000Z'),
     endDate: new Date('2026-09-01T00:00:00.000Z'),
-    state: state ?? 'sent',
+    state: state ?? 'open',
   });
   const graph = await createSchedulingPhase3EventGraph({
     churchId: targetChurchId,
@@ -170,7 +170,7 @@ describe('DrizzleMinistryParticipationRepository.listScheduleSummaries (Iteratio
     await resetSchedulingPhase3Db();
   });
 
-  it('returns isPartOf: false with 0 counts, not_started status, and availabilityRequestedForAll: false for a sent cycle the ministry has zero events in — never vacuously true', async () => {
+  it('returns isPartOf: false with 0 counts, not_started status, and availabilityRequestedForAll: false for an open cycle the ministry has zero events in — never vacuously true', async () => {
     const seed = await seedSchedulingPhase3Base();
     // Locked cycle with no events for ministryA at all.
     await createSchedulingPhase3Cycle({
@@ -178,7 +178,7 @@ describe('DrizzleMinistryParticipationRepository.listScheduleSummaries (Iteratio
       name: 'Untouched Cycle',
       startDate: new Date('2026-10-01T00:00:00.000Z'),
       endDate: new Date('2026-11-01T00:00:00.000Z'),
-      state: 'sent',
+      state: 'open',
     });
     const repo = new DrizzleMinistryParticipationRepository({
       db: schedulingTestDb,
@@ -249,7 +249,7 @@ describe('DrizzleMinistryParticipationRepository.listScheduleSummaries (Iteratio
       name: 'Mixed Cycle',
       startDate: new Date('2026-08-01T00:00:00.000Z'),
       endDate: new Date('2026-09-01T00:00:00.000Z'),
-      state: 'sent',
+      state: 'open',
     });
     const graphA = await createSchedulingPhase3EventGraph({
       churchId: seed.churchAId,
@@ -295,7 +295,7 @@ describe('DrizzleMinistryParticipationRepository.listScheduleSummaries (Iteratio
       name: 'Multi-Block Cycle',
       startDate: new Date('2026-08-01T00:00:00.000Z'),
       endDate: new Date('2026-09-01T00:00:00.000Z'),
-      state: 'sent',
+      state: 'open',
     });
     const graphA = await createSchedulingPhase3EventGraph({
       churchId: seed.churchAId,
@@ -357,7 +357,7 @@ describe('DrizzleMinistryParticipationRepository.listScheduleSummaries (Iteratio
       name: 'Finished Cycle',
       startDate: new Date('2026-08-01T00:00:00.000Z'),
       endDate: new Date('2026-09-01T00:00:00.000Z'),
-      state: 'sent',
+      state: 'open',
     });
     const { participation } = await createSchedulingPhase3EventGraph({
       churchId: seed.churchAId,
@@ -395,7 +395,7 @@ describe('DrizzleMinistryParticipationRepository.listScheduleSummaries (Iteratio
       name: 'Partially Requested Cycle',
       startDate: new Date('2026-08-01T00:00:00.000Z'),
       endDate: new Date('2026-09-01T00:00:00.000Z'),
-      state: 'sent',
+      state: 'open',
     });
     const requestedGraph = await createSchedulingPhase3EventGraph({
       churchId: seed.churchAId,
@@ -439,7 +439,7 @@ describe('DrizzleMinistryParticipationRepository.listScheduleSummaries (Iteratio
       name: 'Empty Cycle',
       startDate: new Date('2026-10-01T00:00:00.000Z'),
       endDate: new Date('2026-11-01T00:00:00.000Z'),
-      state: 'sent',
+      state: 'open',
     });
     const rowsAfter = await repo.listScheduleSummaries({
       churchId: ChurchId.from(seed.churchAId),
@@ -454,7 +454,7 @@ describe('DrizzleMinistryParticipationRepository.listScheduleSummaries (Iteratio
 
   it('church isolation: a query for church B never sees church A cycles/participations (Spec R2 §4)', async () => {
     const seed = await seedSchedulingPhase3Base();
-    await seedCycleAndEvent({ seed, state: 'sent' });
+    await seedCycleAndEvent({ seed, state: 'open' });
     const repo = new DrizzleMinistryParticipationRepository({
       db: schedulingTestDb,
     });

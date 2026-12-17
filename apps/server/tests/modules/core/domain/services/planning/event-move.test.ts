@@ -24,7 +24,7 @@ const cycle = new Cycle({
     name: 'October',
     startDate: parseCalendarDay({ value: '2026-10-12' }),
     endDate: parseCalendarDay({ value: '2026-10-25' }),
-    state: 'sent',
+    state: 'open',
   },
 });
 const welcomeId = '33333333-3333-4333-8333-333333333331' as EventTimeBlockId;

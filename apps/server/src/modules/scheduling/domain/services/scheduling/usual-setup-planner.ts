@@ -52,7 +52,7 @@ export function spansFitBlock({ spans, block }: SpansFitBlockInput): boolean {
 }
 
 /**
- * The one validity rule shared by the review flag, the save and Send: an
+ * The one validity rule shared by the review flag, the save and Open: an
  * equal split must tile the block; a manual one must satisfy `spansFitBlock`.
  */
 export function splitFitsBlock({

@@ -597,8 +597,8 @@ describe('POST /admin/cycles/:cycleId/apply-templates', () => {
   });
 
   it.each([
-    'sent',
-    'past-from-sent',
+    'open',
+    'past-from-open',
   ] as const)('refuses a %s Cycle with ILLEGAL_STATE_TRANSITION', async (state) => {
     const seed = await signIn();
     const sunday = await seedTemplate({ churchId: seed.churchAId });
@@ -838,7 +838,7 @@ describe('POST /admin/cycles/:cycleId/apply-templates', () => {
     expect(await storedBlocks(cycle.id)).toHaveLength(2);
   });
 
-  it('serializes with Send: a Draft applied first is sent whole, otherwise Apply is refused', async () => {
+  it('serializes with Open: a Draft applied first is opened whole, otherwise Apply is refused', async () => {
     const seed = await signIn();
     const saturday = await seedTemplate({
       churchId: seed.churchAId,
@@ -847,16 +847,16 @@ describe('POST /admin/cycles/:cycleId/apply-templates', () => {
     });
     const sunday = await seedTemplate({ churchId: seed.churchAId });
     const cycle = await seedCycle({ churchId: seed.churchAId, ...FORTNIGHT });
-    // Send refuses an empty Draft, so the Cycle already holds Events.
+    // Open refuses an empty Draft, so the Cycle already holds Events.
     expect((await apply(cycle.id, [saturday.template.id])).statusCode).toBe(
       201,
     );
 
-    const [applied, sent] = await Promise.all([
+    const [applied, opened] = await Promise.all([
       apply(cycle.id, [sunday.template.id]),
       app.inject({
         method: 'POST',
-        url: `/api/v1/admin/cycles/${cycle.id}/send`,
+        url: `/api/v1/admin/cycles/${cycle.id}/open`,
       }),
     ]);
 
@@ -864,7 +864,7 @@ describe('POST /admin/cycles/:cycleId/apply-templates', () => {
       .select()
       .from(event)
       .where(eq(event.cycleId, cycle.id));
-    expect(sent.statusCode).toBe(204);
+    expect(opened.statusCode).toBe(204);
     expect(rows.every((row) => row.status === 'scheduled')).toBe(true);
     if (applied.statusCode === 201) {
       expect(rows).toHaveLength(4);

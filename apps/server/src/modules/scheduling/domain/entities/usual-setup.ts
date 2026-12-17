@@ -235,7 +235,7 @@ export interface AssertManualSplitFitsBlockInput {
 
 /**
  * A manual split must be chronological, non-overlapping and inside the block;
- * the same rule Send and the review flag apply (`splitFitsBlock`). Touching
+ * the same rule Open and the review flag apply (`splitFitsBlock`). Touching
  * endpoints and gaps are allowed.
  */
 export function assertManualSplitFitsBlock({

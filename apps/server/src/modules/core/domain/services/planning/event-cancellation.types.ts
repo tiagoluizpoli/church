@@ -22,7 +22,7 @@ export interface ResolvedCancellationScope {
 
 export interface ResolveCancellationScopeInput {
   scope: CancellationScope;
-  /** A scheduled Event of a Sent Cycle; the caller checks those states. */
+  /** A scheduled Event of an Open Cycle; the caller checks those states. */
   event: Event;
   /** Every EventTimeBlock of the Event. */
   eventTimeBlocks: EventTimeBlock[];

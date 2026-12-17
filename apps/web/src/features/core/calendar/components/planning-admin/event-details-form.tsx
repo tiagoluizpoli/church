@@ -26,7 +26,7 @@ function updateBlock({ blocks, key, patch }: UpdateBlockInput) {
   );
 }
 
-/** Sent-state title/location correction; no graph change, no Notification. */
+/** Open-state title/location correction; no graph change, no Notification. */
 export function EventDetailsForm({ cycleId, graph }: EventDetailsFormProps) {
   const {
     event: { id: eventId, title: savedTitle, location: savedLocation },

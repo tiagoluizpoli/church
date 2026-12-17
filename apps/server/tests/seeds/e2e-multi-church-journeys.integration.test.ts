@@ -158,7 +158,7 @@ describe('active-church-switching E2E journey recipe', () => {
       journey.cycles.first,
       journey.cycles.second,
     ]);
-    expect(cycles.map(({ state }) => state)).toEqual(['sent', 'sent']);
+    expect(cycles.map(({ state }) => state)).toEqual(['open', 'open']);
     const [first, second] = cycles;
     const anchorDate = new Date(`${anchor}T00:00:00Z`);
     expect(first?.startDate.getTime()).toBeGreaterThan(anchorDate.getTime());

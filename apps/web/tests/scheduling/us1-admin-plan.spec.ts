@@ -110,7 +110,7 @@ function createPlanningMonth({
 
 test.use({ viewport: { width: 767, height: 1200 } });
 
-test('church admin can plan, review, and send a cycle while volunteers stay hidden from it', async ({
+test('church admin can plan, review, and open a cycle while volunteers stay hidden from it', async ({
   browser,
   page,
 }, testInfo) => {
@@ -323,34 +323,34 @@ test('church admin can plan, review, and send a cycle while volunteers stay hidd
     .click();
 
   // Closing the failed overlap attempt returns to the cycles list (the
-  // dialog's own URL is /new); re-select the original cycle to send it.
+  // dialog's own URL is /new); re-select the original cycle to open it.
   await expect(page).toHaveURL(/\/cycles\/?$/);
   await page.getByRole('link', { name: `Ver ${month.cycleName}` }).click();
   await expect(page.getByTestId('selected-cycle-name')).toHaveText(
     month.cycleName,
   );
 
-  await page.getByTestId('send-cycle-button').click();
-  const sendDialog = page.getByTestId('cycle-send-dialog');
+  await page.getByTestId('open-cycle-button').click();
+  const sendDialog = page.getByTestId('cycle-open-dialog');
   await expect(sendDialog).toContainText(
     m.cycle_send_irreversible({}, { locale: 'pt-BR' }),
   );
-  await expect(sendDialog.getByTestId('cycle-send-summary')).toBeVisible();
-  await expect(sendDialog.getByTestId('cycle-send-summary')).toContainText(
+  await expect(sendDialog.getByTestId('cycle-open-summary')).toBeVisible();
+  await expect(sendDialog.getByTestId('cycle-open-summary')).toContainText(
     m.cycle_send_events_other(
       { count: month.expectedEvents + 1 },
       { locale: 'pt-BR' },
     ),
   );
-  await expect(sendDialog.getByTestId('cycle-send-summary')).toContainText(
+  await expect(sendDialog.getByTestId('cycle-open-summary')).toContainText(
     m.cycle_send_prefill_one({}, { locale: 'pt-BR' }),
   );
-  await sendDialog.getByTestId('confirm-cycle-send-button').click();
+  await sendDialog.getByTestId('confirm-cycle-open-button').click();
   await expect(page.getByTestId('selected-cycle-state')).toHaveText(
     m.cycle_state_sent({}, { locale: 'pt-BR' }),
   );
 
-  // Step-sequence gating: sent-review is read-only — no editable
+  // Step-sequence gating: open-review is read-only — no editable
   // template/apply controls, while the template library stays reachable.
   await expect(
     page.getByTestId('open-apply-templates-dialog-button'),
@@ -370,7 +370,7 @@ test('church admin can plan, review, and send a cycle while volunteers stay hidd
     }),
   ).toHaveCount(0);
 
-  // J5: the distinct Ministry leader receives N2 through the actual Send
+  // J5: the distinct Ministry leader receives N2 through the actual Open
   // transaction and outbox, then its localized bell detail opens the one
   // Ministry's exact Prepare destination.
   const cycleId = cycleReviewUrl.split('/').at(-1);
@@ -394,7 +394,7 @@ test('church admin can plan, review, and send a cycle while volunteers stay hidd
     .getByText(notificationTitle, { exact: true });
   // The inbox polls much less frequently than the server's outbox drainer.
   // Reload through the browser until a real inbox response includes N2; no
-  // Notification is inserted or mutated outside the Send transaction.
+  // Notification is inserted or mutated outside the Open transaction.
   await expect
     .poll(
       async () => {

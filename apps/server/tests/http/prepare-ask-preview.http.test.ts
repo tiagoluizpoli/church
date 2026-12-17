@@ -172,7 +172,7 @@ function seedCycle({ churchId }: SeedCycleInput) {
     name: 'August',
     startDate: new Date('2026-08-01T00:00:00.000Z'),
     endDate: new Date('2026-08-31T00:00:00.000Z'),
-    state: 'sent',
+    state: 'open',
   });
 }
 

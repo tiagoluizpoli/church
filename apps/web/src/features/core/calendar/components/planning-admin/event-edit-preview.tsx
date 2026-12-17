@@ -125,7 +125,7 @@ function pairMessagesOf({ draft, refusal }: PairMessagesInput): PairMessages {
 }
 
 /**
- * Edits a scheduled Event of a Sent Cycle until it ends: new Event bounds and
+ * Edits a scheduled Event of an Open Cycle until it ends: new Event bounds and
  * block times, an added block. The preview is write-free and lists the typed
  * Volunteer/Ministry clashes; confirming applies exactly the previewed body
  * and shows the Assignments the server actually withdrew. Removing a stored
@@ -159,7 +159,7 @@ export function EventEditPreview({
   );
   const resultRef = useRef<HTMLElement>(null);
   const queryClient = useQueryClient();
-  const { sentEventChanged } = useCalendarChangeReads();
+  const { openEventChanged } = useCalendarChangeReads();
   const preview = useMutation({
     mutationFn: (body: EditBody) =>
       adminApi.previewPlanningEventEdit(cycleId, eventId, body),
@@ -168,7 +168,7 @@ export function EventEditPreview({
     mutationFn: (body: EditBody) =>
       adminApi.editPlanningEvent(cycleId, eventId, body),
     onSuccess: () =>
-      refreshPlanning({ queryClient, cycleId, reads: sentEventChanged }),
+      refreshPlanning({ queryClient, cycleId, reads: openEventChanged }),
   });
   const body = bodyOf(draft);
   const storedBody = bodyOf(draftOf({ start, end, eventTimeBlocks }));

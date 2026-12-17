@@ -115,7 +115,7 @@ export interface SettleScheduleInput {
 
 /**
  * Opens availability checks for Schedules that are still asking: an ask
- * record, a Sent Cycle that has not ended, and not at the published stage.
+ * record, an Open Cycle that has not ended, and not at the published stage.
  * Per Schedule and per given Ministry Membership, eligible meaning it holds a
  * Role that a Shift the Ministry serves in that Cycle needs:
  * - eligible with no live check: reopens its withdrawn check if it has one

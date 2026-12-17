@@ -24,7 +24,7 @@ interface AddEventViaApiInput {
   day: string;
 }
 
-/** A valid one-block Event at midday UTC on `day`, so Send is not refused as empty. */
+/** A valid one-block Event at midday UTC on `day`, so Open is not refused as empty. */
 async function addEventViaApi({ page, cycleId, day }: AddEventViaApiInput) {
   const start = `${day}T15:00:00.000Z`;
   const end = `${day}T17:00:00.000Z`;
@@ -83,7 +83,7 @@ test.describe('DL4-X1 church isolation', () => {
     expect(detailResponse.status()).toBe(404);
 
     const sendResponse = await page.request.post(
-      `${SERVER_URL}/api/v1/admin/cycles/${churchA.cycle.id}/send`,
+      `${SERVER_URL}/api/v1/admin/cycles/${churchA.cycle.id}/open`,
     );
     expect(sendResponse.status()).toBe(404);
 
@@ -121,10 +121,10 @@ test.describe('DL4-X1 church isolation (reverse)', () => {
   });
 });
 
-test.describe('DL4-X2 network failure on send', () => {
+test.describe('DL4-X2 network failure on open', () => {
   test.use({ viewport: { width: 767, height: 1200 } });
 
-  test('a network failure on send shows an error and leaves the cycle in draft', async ({
+  test('a network failure on open shows an error and leaves the cycle in draft', async ({
     page,
   }, testInfo) => {
     const journey = loadPlanningAdminJourney({ testInfo });
@@ -147,7 +147,7 @@ test.describe('DL4-X2 network failure on send', () => {
     const cycle = (await cycleResponse.json()) as CycleResponse;
     await addEventViaApi({ page, cycleId: cycle.id, day: month.startDate });
 
-    await page.route('**/cycles/*/send', (route) => route.abort('failed'));
+    await page.route('**/cycles/*/open', (route) => route.abort('failed'));
 
     await page.goto('/app/cycles');
     await page.getByRole('link', { name: `Ver ${month.cycleName}` }).click();
@@ -158,21 +158,21 @@ test.describe('DL4-X2 network failure on send', () => {
       m.cycle_state_draft({}, { locale: 'pt-BR' }),
     );
 
-    await page.getByTestId('send-cycle-button').click();
-    await page.getByTestId('confirm-cycle-send-button').click();
+    await page.getByTestId('open-cycle-button').click();
+    await page.getByTestId('confirm-cycle-open-button').click();
 
     // The confirmation stays open with the failure, ready to retry.
-    await expect(page.getByTestId('cycle-send-error')).toHaveText(
+    await expect(page.getByTestId('cycle-open-error')).toHaveText(
       m.cycle_send_failed({}, { locale: 'pt-BR' }),
     );
-    await expect(page.getByTestId('confirm-cycle-send-button')).toBeEnabled();
+    await expect(page.getByTestId('confirm-cycle-open-button')).toBeEnabled();
     await expect(page.getByTestId('selected-cycle-state')).toHaveText(
       m.cycle_state_draft({}, { locale: 'pt-BR' }),
     );
 
     // Confirm no partial state server-side either — the cycle is still
     // draft after the aborted request.
-    await page.unroute('**/cycles/*/send');
+    await page.unroute('**/cycles/*/open');
     const detailResponse = await page.request.get(
       `${SERVER_URL}/api/v1/admin/cycles/${cycle.id}`,
     );
@@ -187,7 +187,7 @@ test.describe('DL4-X2 network failure on send', () => {
 test.describe('DL4-X3 double-submit has no duplicate side effect', () => {
   test.use({ viewport: { width: 767, height: 1200 } });
 
-  test('two concurrent send requests for the same cycle produce exactly one success', async ({
+  test('two concurrent open requests for the same cycle produce exactly one success', async ({
     page,
   }, testInfo) => {
     const journey = loadPlanningAdminJourney({ testInfo });
@@ -211,14 +211,14 @@ test.describe('DL4-X3 double-submit has no duplicate side effect', () => {
     await addEventViaApi({ page, cycleId: cycle.id, day: month.startDate });
 
     const [first, second] = await Promise.all([
-      page.request.post(`${SERVER_URL}/api/v1/admin/cycles/${cycle.id}/send`),
-      page.request.post(`${SERVER_URL}/api/v1/admin/cycles/${cycle.id}/send`),
+      page.request.post(`${SERVER_URL}/api/v1/admin/cycles/${cycle.id}/open`),
+      page.request.post(`${SERVER_URL}/api/v1/admin/cycles/${cycle.id}/open`),
     ]);
 
     const statuses = [first.status(), second.status()].sort();
     // One request wins the transition (204); the other observes it has
     // already happened (409 illegal state transition) — never a second
-    // successful send.
+    // successful open.
     expect(statuses).toEqual([204, 409]);
 
     const detailResponse = await page.request.get(
@@ -228,6 +228,6 @@ test.describe('DL4-X3 double-submit has no duplicate side effect', () => {
     const details = (await detailResponse.json()) as {
       cycle: CycleSummaryResponse & { state: string };
     };
-    expect(details.cycle.state).toBe('sent');
+    expect(details.cycle.state).toBe('open');
   });
 });

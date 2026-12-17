@@ -11,6 +11,7 @@ import {
   visibleRowId,
   weekLabel,
 } from './calendar-row';
+import { CycleOpenAction } from './cycle-open-dialog';
 import type {
   CancelPermissions,
   CancelPermissionsInput,
@@ -20,7 +21,6 @@ import type {
   DialogState,
   IsConfirmingDeleteEventTimeBlockInput,
 } from './cycle-review-card.types';
-import { CycleSendAction } from './cycle-send-dialog';
 import type {
   CycleCalendarTableRow,
   ExpandedCalendarRowsState,
@@ -43,12 +43,12 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { RetryAlert } from '@/shared/components/retry-alert';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 
-/** Only a scheduled Event of a Sent Cycle can be moved. */
+/** Only a scheduled Event of an Open Cycle can be moved. */
 function canPreviewEventMove({
   cycleState,
   eventStatus,
 }: CanPreviewEventMoveInput): boolean {
-  return cycleState === 'sent' && eventStatus === 'scheduled';
+  return cycleState === 'open' && eventStatus === 'scheduled';
 }
 
 /** The cancel controls a calendar row or card offers; blocks judge their parent. */
@@ -237,7 +237,7 @@ export function CycleReviewCard({
                     {m.cycle_review_send_hint()}
                   </div>
                 </div>
-                <CycleSendAction
+                <CycleOpenAction
                   cycleId={reviewedCycle.id}
                   cycleName={reviewedCycle.name}
                   eventCount={plannedCounts?.eventCount ?? 0}

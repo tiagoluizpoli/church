@@ -13,8 +13,8 @@ const getCycle = vi.fn();
 const getEventTemplate = vi.fn();
 const applyPlanningTemplates = vi.fn();
 const deleteCycle = vi.fn();
-const getCycleSendSummary = vi.fn();
-const sendCycle = vi.fn();
+const getCycleOpenSummary = vi.fn();
+const openCycle = vi.fn();
 const updateCycle = vi.fn();
 const getSession = vi.fn().mockResolvedValue({ data: { user: { id: 'u1' } } });
 
@@ -22,7 +22,7 @@ vi.mock('@/utils/api-instances', async () => ({
   adminApi: {
     // The server always answers with counts and the next suggestion.
     listCycles: async (...args: unknown[]) => ({
-      counts: { draft: 0, sent: 0, past: 0 },
+      counts: { draft: 0, open: 0, past: 0 },
       pastMatching: 0,
       currentCycleId: null,
       next: { startDate: '2027-01-01', endDate: '2027-01-31', isDue: false },
@@ -35,8 +35,8 @@ vi.mock('@/utils/api-instances', async () => ({
       applyPlanningTemplates(...args),
     deleteCycle: (...args: unknown[]) => deleteCycle(...args),
     updateCycle: (...args: unknown[]) => updateCycle(...args),
-    getCycleSendSummary: (...args: unknown[]) => getCycleSendSummary(...args),
-    sendCycle: (...args: unknown[]) => sendCycle(...args),
+    getCycleOpenSummary: (...args: unknown[]) => getCycleOpenSummary(...args),
+    openCycle: (...args: unknown[]) => openCycle(...args),
   },
   activeChurchApi: (await import('@/tests/setup/active-church'))
     .activeChurchApiMock,
@@ -121,7 +121,7 @@ describe('Cycles routes step-sequence gating (T038, T056)', () => {
     expect(screen.queryByText('Event templates')).not.toBeInTheDocument();
   });
 
-  it('is read-only when the selected cycle is sent: no apply/manual-event controls', async () => {
+  it('is read-only when the selected cycle is open: no apply/manual-event controls', async () => {
     listCycles.mockResolvedValue({
       cycles: [
         {
@@ -129,7 +129,7 @@ describe('Cycles routes step-sequence gating (T038, T056)', () => {
           name: 'August 2026',
           startDate: '2026-08-01T00:00:00.000Z',
           endDate: '2026-08-31T00:00:00.000Z',
-          state: 'sent',
+          state: 'open',
         },
       ],
     });
@@ -139,7 +139,7 @@ describe('Cycles routes step-sequence gating (T038, T056)', () => {
         name: 'August 2026',
         startDate: '2026-08-01T00:00:00.000Z',
         endDate: '2026-08-31T00:00:00.000Z',
-        state: 'sent',
+        state: 'open',
       },
       events: [],
       counts: { eventCount: 0, eventTimeBlockCount: 0 },
@@ -161,7 +161,7 @@ describe('Cycles routes step-sequence gating (T038, T056)', () => {
     expect(
       screen.queryByRole('button', { name: /add manual event/i }),
     ).not.toBeInTheDocument();
-    // A Sent Cycle still takes a new Event through the complete editor.
+    // An Open Cycle still takes a new Event through the complete editor.
     expect(screen.getByTestId('add-event-link')).toBeVisible();
   });
 
@@ -438,7 +438,7 @@ describe('CyclesActions (US4)', () => {
 });
 
 describe('Cycle deletion', () => {
-  function mockCycle(state: 'draft' | 'sent') {
+  function mockCycle(state: 'draft' | 'open') {
     const cycle = {
       id: 'cycle-1',
       name: 'August 2026',
@@ -472,8 +472,8 @@ describe('Cycle deletion', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
-  it('does not offer Delete on a sent Cycle', async () => {
-    mockCycle('sent');
+  it('does not offer Delete on an open Cycle', async () => {
+    mockCycle('open');
     const user = userEvent.setup();
     renderCycles();
     await user.click(
@@ -572,7 +572,7 @@ describe('Cycle deletion and Apply against a stale Draft', () => {
     renderCycles('/app/cycles/cycle-1');
     await user.click(await screen.findByTestId('delete-cycle-button'));
     getCycle.mockResolvedValue({
-      cycle: { ...draft, state: 'sent' },
+      cycle: { ...draft, state: 'open' },
       events: [],
       counts: { eventCount: 0, eventTimeBlockCount: 0 },
     });
@@ -615,7 +615,7 @@ describe('Cycle deletion and Apply against a stale Draft', () => {
       await screen.findByTestId('open-apply-templates-dialog-button'),
     );
     getCycle.mockResolvedValue({
-      cycle: { ...draft, state: 'sent' },
+      cycle: { ...draft, state: 'open' },
       events: [],
       counts: { eventCount: 0, eventTimeBlockCount: 0 },
     });
@@ -718,11 +718,11 @@ describe('Cycle edit', () => {
     expect(screen.queryByText('August 2026')).not.toBeInTheDocument();
   });
 
-  it('does not offer Edit on a sent Cycle', async () => {
-    const sent = { ...draft, state: 'sent' as const };
-    listCycles.mockResolvedValue({ cycles: [sent] });
+  it('does not offer Edit on an open Cycle', async () => {
+    const opened = { ...draft, state: 'open' as const };
+    listCycles.mockResolvedValue({ cycles: [opened] });
     getCycle.mockResolvedValue({
-      cycle: sent,
+      cycle: opened,
       events: [],
       counts: { eventCount: 0, eventTimeBlockCount: 0 },
     });
@@ -742,7 +742,7 @@ describe('Cycle header visibility (chip-leak fix)', () => {
   it('shows the server per-state chips, not per-cycle chips, on the plain list route', async () => {
     listCycles.mockResolvedValue({
       cycles: [],
-      counts: { draft: 1, sent: 2, past: 3 },
+      counts: { draft: 1, open: 2, past: 3 },
     });
 
     renderCycles();
@@ -750,7 +750,7 @@ describe('Cycle header visibility (chip-leak fix)', () => {
     expect(await screen.findByTestId('cycles-draft-chip')).toHaveTextContent(
       `${m.cycles_chip_draft()}1`,
     );
-    expect(screen.getByTestId('cycles-sent-chip')).toHaveTextContent(
+    expect(screen.getByTestId('cycles-open-chip')).toHaveTextContent(
       `${m.cycles_chip_sent()}2`,
     );
     expect(screen.getByTestId('cycles-past-chip')).toHaveTextContent(
@@ -773,7 +773,7 @@ describe('Cycle header visibility (chip-leak fix)', () => {
           state: 'draft',
         },
       ],
-      counts: { draft: 1, sent: 0, past: 0 },
+      counts: { draft: 1, open: 0, past: 0 },
     });
     getCycle.mockResolvedValue({
       cycle: {
@@ -903,7 +903,7 @@ describe('Direct Cycle review route', () => {
   }
 
   it.each([
-    'sent',
+    'open',
     'past',
   ] as const)('keeps a %s Cycle read-only with localized state and counts', async (state) => {
     listCycles.mockResolvedValue({ cycles: [] });
@@ -914,7 +914,7 @@ describe('Direct Cycle review route', () => {
     renderCycles('/app/cycles/cycle-1');
 
     expect(await screen.findByTestId('selected-cycle-state')).toHaveTextContent(
-      state === 'sent' ? m.cycle_state_sent() : m.cycle_state_past(),
+      state === 'open' ? m.cycle_state_sent() : m.cycle_state_past(),
     );
     expect(screen.getByTestId('cycle-event-count-chip')).toHaveTextContent('1');
     expect(
@@ -926,40 +926,40 @@ describe('Direct Cycle review route', () => {
     expect(
       screen.queryByTestId('open-apply-templates-dialog-button'),
     ).not.toBeInTheDocument();
-    expect(screen.queryByTestId('send-cycle-button')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('open-cycle-button')).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: /^(Edit|Delete|Add)/ }),
     ).not.toBeInTheDocument();
   });
 
-  it('refetches the Cycle after Send and removes its Draft controls', async () => {
+  it('refetches the Cycle after Open and removes its Draft controls', async () => {
     listCycles.mockResolvedValue({ cycles: [] });
     getCycle.mockResolvedValue(
       details({ id: 'cycle-1', name: 'October', state: 'draft' }),
     );
-    getCycleSendSummary.mockResolvedValue({
+    getCycleOpenSummary.mockResolvedValue({
       eventCount: 1,
       prefilledMinistryCount: 0,
     });
-    sendCycle.mockImplementation(async () => {
+    openCycle.mockImplementation(async () => {
       getCycle.mockResolvedValue(
-        details({ id: 'cycle-1', name: 'October', state: 'sent' }),
+        details({ id: 'cycle-1', name: 'October', state: 'open' }),
       );
     });
     const user = userEvent.setup();
     renderCycles('/app/cycles/cycle-1');
 
-    await user.click(await screen.findByTestId('send-cycle-button'));
+    await user.click(await screen.findByTestId('open-cycle-button'));
     expect(await screen.findByText(m.cycle_send_prefill_zero())).toBeVisible();
-    await user.click(screen.getByTestId('confirm-cycle-send-button'));
+    await user.click(screen.getByTestId('confirm-cycle-open-button'));
 
     expect(await screen.findByTestId('selected-cycle-state')).toHaveTextContent(
       m.cycle_state_sent(),
     );
     await waitFor(() =>
-      expect(screen.queryByTestId('send-cycle-button')).not.toBeInTheDocument(),
+      expect(screen.queryByTestId('open-cycle-button')).not.toBeInTheDocument(),
     );
-    expect(sendCycle).toHaveBeenCalledWith('cycle-1');
+    expect(openCycle).toHaveBeenCalledWith('cycle-1');
     expect(
       screen.queryByTestId('open-apply-templates-dialog-button'),
     ).not.toBeInTheDocument();
@@ -985,7 +985,7 @@ describe('Direct Cycle review route', () => {
       await screen.findByRole('status', { name: m.cycle_review_loading() }),
     ).toBeVisible();
     expect(screen.queryByText('First Cycle')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('send-cycle-button')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('open-cycle-button')).not.toBeInTheDocument();
     expect(
       screen.queryByTestId('open-apply-templates-dialog-button'),
     ).not.toBeInTheDocument();

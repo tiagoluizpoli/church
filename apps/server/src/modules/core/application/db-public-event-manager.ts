@@ -12,7 +12,7 @@ import type { PublicEventPage } from '../domain/entities/public-event';
 
 const PUBLIC_EVENTS_PAGE_SIZE = 20;
 
-/** Public Events: public blocks of sent-Cycle Events, readable without a session. */
+/** Public Events: public blocks of open-Cycle Events, readable without a session. */
 export class DbPublicEventManager implements IPublicEventManager {
   private readonly publicEventRepository: PublicEventRepository;
   private readonly churchRepository: ChurchRepository;

@@ -41,7 +41,7 @@ async function seedOpenRequest() {
     name: 'Future',
     startDate: new Date('2030-10-01T00:00:00Z'),
     endDate: new Date('2030-11-01T00:00:00Z'),
-    state: 'sent',
+    state: 'open',
   });
   const graph = await createSchedulingPhase3EventGraph({
     churchId,

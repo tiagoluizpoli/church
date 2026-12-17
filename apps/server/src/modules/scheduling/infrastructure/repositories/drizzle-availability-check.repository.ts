@@ -206,7 +206,7 @@ export class DrizzleAvailabilityCheckRepository
         and(
           withChurchIsolation({ table: availabilityAsk, churchId }),
           eq(availabilityAsk.ministryId, ministryId),
-          eq(cycle.state, 'sent'),
+          eq(cycle.state, 'open'),
         ),
       )
       .orderBy(asc(cycle.id));

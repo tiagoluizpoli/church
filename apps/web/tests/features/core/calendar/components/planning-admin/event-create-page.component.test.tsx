@@ -49,7 +49,7 @@ vi.mock('@tanstack/react-router', () => ({
 const SAO_PAULO = 'America/Sao_Paulo';
 
 interface CycleResponseInput {
-  state?: 'draft' | 'sent' | 'past';
+  state?: 'draft' | 'open' | 'past';
   startDate?: string;
   endDate?: string;
 }
@@ -484,8 +484,8 @@ describe('EventCreatePage', () => {
     expect(await screen.findByTestId('event-editor-form')).toBeInTheDocument();
   });
 
-  it('offers the complete editor on a Sent Cycle', async () => {
-    getCycle.mockResolvedValue(cycleResponse({ state: 'sent' }));
+  it('offers the complete editor on an Open Cycle', async () => {
+    getCycle.mockResolvedValue(cycleResponse({ state: 'open' }));
     renderPage();
 
     expect(await screen.findByTestId('event-editor-form')).toBeInTheDocument();

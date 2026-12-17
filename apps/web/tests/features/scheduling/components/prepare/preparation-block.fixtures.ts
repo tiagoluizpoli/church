@@ -24,7 +24,7 @@ export const SCHEDULE: ListSchedules200SchedulesItem = {
     name: 'January 2027',
     startDate: '2027-01-01',
     endDate: '2027-01-31',
-    state: 'sent',
+    state: 'open',
   },
   stage: 'to_prepare',
   lateMarkCount: 0,

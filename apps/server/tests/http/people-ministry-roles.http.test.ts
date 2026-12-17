@@ -500,7 +500,7 @@ async function openShift({
       name: 'Novembro',
       startDate: '2026-11-01' as never,
       endDate: '2026-11-30' as never,
-      state: 'sent',
+      state: 'open',
     })
   ).id;
   const at = (value: string) => parseInstant({ value });
@@ -2869,7 +2869,7 @@ describe('Roles changed while a Schedule asks for availability', () => {
       name: 'Março',
       startDate: '2027-03-01' as never,
       endDate: '2027-03-28' as never,
-      state: 'sent',
+      state: 'open',
     });
     const event = await buildEvent({
       db,
@@ -3449,7 +3449,7 @@ async function answeredChecks() {
     await buildConfirmedAvailabilityCheck({
       db,
       churchId: CHURCH_A,
-      cycleId: await cycleOf('Outubro', '2026-10', 'past-from-sent'),
+      cycleId: await cycleOf('Outubro', '2026-10', 'past-from-open'),
       ministryMembershipId: valWs,
       id: crypto.randomUUID(),
       confirmedAt: parseInstant({ value: '2026-09-20T09:00:00.000Z' }),
@@ -3463,7 +3463,7 @@ interface PreparingInput {
   month?: string;
 }
 
-/** A Worship Schedule still preparing in its own Sent Cycle: one Shift needing Vocals and Guitar. */
+/** A Worship Schedule still preparing in its own Open Cycle: one Shift needing Vocals and Guitar. */
 async function preparing({
   name = 'Fevereiro',
   month = '2027-02',
@@ -3475,7 +3475,7 @@ async function preparing({
     name,
     startDate: `${month}-01` as never,
     endDate: `${month}-28` as never,
-    state: 'sent',
+    state: 'open',
   });
   const event = await buildEvent({
     db,

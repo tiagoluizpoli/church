@@ -215,7 +215,7 @@ export function templateBlockErrors({
 }
 
 /**
- * A Draft still has to be sent, so it takes the needs-attention amber; Sent
+ * A Draft still has to be opened, so it takes the needs-attention amber; Open
  * and Past are settled and stay neutral, Past the quietest.
  */
 export function stateBadgeProps({
@@ -229,7 +229,7 @@ export function stateBadgeProps({
     };
   }
 
-  return { variant: state === 'sent' ? 'secondary' : 'outline' };
+  return { variant: state === 'open' ? 'secondary' : 'outline' };
 }
 
 export function eventStatusBadgeVariant({
@@ -340,13 +340,13 @@ export function canSaveTemplate({
   );
 }
 
-/** Sent and Past Cycles are review-only: only a Draft exposes mutation controls. */
+/** Open and Past Cycles are review-only: only a Draft exposes mutation controls. */
 export function cycleIsReadOnly({ cycle }: SelectedCycleInput): boolean {
   return Boolean(cycle) && cycle?.state !== 'draft';
 }
 
 export function cycleStateLabel({ state }: CycleStateLabelInput): string {
-  if (state === 'sent') return m.cycle_state_sent();
+  if (state === 'open') return m.cycle_state_sent();
   if (state === 'past') return m.cycle_state_past();
   return m.cycle_state_draft();
 }
@@ -492,7 +492,7 @@ function hasStarted({ start }: HasStartedInput): boolean {
   return compareInstants({ left: currentInstant, right: startInstant }) >= 0;
 }
 
-/** A scheduled Event of a Sent Cycle until it ends; a running one included. */
+/** A scheduled Event of an Open Cycle until it ends; a running one included. */
 export function canEditEvent({
   cycleState,
   eventStatus,
@@ -514,15 +514,15 @@ export function canCancelEventTimeBlock({
   return eventAllows && status === 'active' && !hasStarted({ start });
 }
 
-/** A scheduled Event of a Sent Cycle; each block is judged on its own start. */
+/** A scheduled Event of an Open Cycle; each block is judged on its own start. */
 export function canCancelEventBlocks({
   cycleState,
   eventStatus,
 }: Omit<CanCancelEventInput, 'start'>): boolean {
-  return cycleState === 'sent' && eventStatus === 'scheduled';
+  return cycleState === 'open' && eventStatus === 'scheduled';
 }
 
-/** A scheduled Event of a Sent Cycle that has not started; the server decides. */
+/** A scheduled Event of an Open Cycle that has not started; the server decides. */
 export function canCancelEvent({
   cycleState,
   eventStatus,

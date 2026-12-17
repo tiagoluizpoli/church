@@ -1509,7 +1509,7 @@ describe('Assign board route: answers', () => {
     [
       'published',
       publishableBoard({ assignedVolunteerIds: [], state: 'published' }),
-      'sent',
+      'open',
       // Lembrar reaches who can still fill an open spot (#1423).
       true,
     ],

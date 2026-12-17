@@ -253,15 +253,15 @@ function cookies(locale?: 'en' | 'pt-BR') {
 function getSummary({ cycleId, locale }: RequestInput) {
   return app.inject({
     method: 'GET',
-    url: `/api/v1/admin/cycles/${cycleId}/send-summary`,
+    url: `/api/v1/admin/cycles/${cycleId}/open-summary`,
     cookies: cookies(locale),
   });
 }
 
-function send({ cycleId, locale }: RequestInput) {
+function open({ cycleId, locale }: RequestInput) {
   return app.inject({
     method: 'POST',
-    url: `/api/v1/admin/cycles/${cycleId}/send`,
+    url: `/api/v1/admin/cycles/${cycleId}/open`,
     cookies: cookies(locale),
   });
 }
@@ -335,13 +335,13 @@ async function cycleState(cycleId: string) {
   };
 }
 
-/** The Church's durable Send history, read through the setup-progress seam. */
+/** The Church's durable Open history, read through the setup-progress seam. */
 async function everSent(): Promise<boolean> {
   const response = await app.inject({
     method: 'GET',
     url: '/api/v1/admin/setup-progress',
   });
-  return response.json().hasEverSentCycle;
+  return response.json().hasEverOpenedCycle;
 }
 
 interface QueuedNotification {
@@ -430,7 +430,7 @@ async function seedMember({
   }
 }
 
-describe('GET /admin/cycles/:cycleId/send-summary', () => {
+describe('GET /admin/cycles/:cycleId/open-summary', () => {
   it('counts Draft Events and the distinct active Ministries the Usual setup would pre-fill', async () => {
     const seed = await signIn();
     const churchId = seed.churchAId;
@@ -492,20 +492,20 @@ describe('GET /admin/cycles/:cycleId/send-summary', () => {
     expect(await queuedNotifications()).toEqual([]);
   });
 
-  it('refuses an empty Draft with EMPTY_CYCLE and a Sent or Past Cycle with ILLEGAL_STATE_TRANSITION', async () => {
+  it('refuses an empty Draft with EMPTY_CYCLE and an Open or Past Cycle with ILLEGAL_STATE_TRANSITION', async () => {
     const seed = await signIn();
     const empty = await seedCycle({ churchId: seed.churchAId });
-    const sent = await buildCycle({
+    const opened = await buildCycle({
       db,
       churchId: seed.churchAId,
-      name: 'Sent',
-      state: 'sent',
+      name: 'Open',
+      state: 'open',
       startDate: parseCalendarDay({ value: '2026-11-01' }),
       endDate: parseCalendarDay({ value: '2026-11-07' }),
     });
 
     const refusal = await getSummary({ cycleId: empty.id, locale: 'pt-BR' });
-    const repeated = await getSummary({ cycleId: sent.id });
+    const repeated = await getSummary({ cycleId: opened.id });
 
     expect(refusal.statusCode).toBe(409);
     expect(refusal.json()).toEqual({
@@ -524,7 +524,7 @@ describe('GET /admin/cycles/:cycleId/send-summary', () => {
     const foreign = await seedCycle({ churchId: seed.churchBId });
 
     expect((await getSummary({ cycleId: target.id })).statusCode).toBe(403);
-    expect((await send({ cycleId: target.id })).statusCode).toBe(403);
+    expect((await open({ cycleId: target.id })).statusCode).toBe(403);
 
     actorRepository.resolveActor.mockResolvedValue({
       userId: UserId.from(seed.adminUserId),
@@ -538,7 +538,7 @@ describe('GET /admin/cycles/:cycleId/send-summary', () => {
     });
     const missing = await getSummary({ cycleId: crypto.randomUUID() });
     const foreignSummary = await getSummary({ cycleId: foreign.id });
-    const foreignSend = await send({ cycleId: foreign.id });
+    const foreignSend = await open({ cycleId: foreign.id });
     expect([
       missing.statusCode,
       foreignSummary.statusCode,
@@ -548,7 +548,7 @@ describe('GET /admin/cycles/:cycleId/send-summary', () => {
 
     mockGetSession.mockResolvedValue(null as never);
     expect((await getSummary({ cycleId: target.id })).statusCode).toBe(401);
-    expect((await send({ cycleId: target.id })).statusCode).toBe(401);
+    expect((await open({ cycleId: target.id })).statusCode).toBe(401);
     expect(await cycleState(foreign.id)).toEqual({
       state: 'draft',
       events: [],
@@ -556,13 +556,13 @@ describe('GET /admin/cycles/:cycleId/send-summary', () => {
   });
 });
 
-describe('POST /admin/cycles/:cycleId/send', () => {
+describe('POST /admin/cycles/:cycleId/open', () => {
   it('refuses an empty Draft with a localized EMPTY_CYCLE and writes nothing', async () => {
     const seed = await signIn();
     const target = await seedCycle({ churchId: seed.churchAId });
 
-    const english = await send({ cycleId: target.id, locale: 'en' });
-    const portuguese = await send({ cycleId: target.id, locale: 'pt-BR' });
+    const english = await open({ cycleId: target.id, locale: 'en' });
+    const portuguese = await open({ cycleId: target.id, locale: 'pt-BR' });
 
     expect(english.statusCode).toBe(409);
     expect(english.json()).toEqual({
@@ -635,7 +635,7 @@ describe('POST /admin/cycles/:cycleId/send', () => {
       end: parseInstant({ value: local({ day: '2026-11-02', time: '21:00' }) }),
     });
 
-    const response = await send({ cycleId: target.id, locale: 'pt-BR' });
+    const response = await open({ cycleId: target.id, locale: 'pt-BR' });
 
     expect(response.statusCode).toBe(409);
     const body = response.json();
@@ -731,11 +731,11 @@ describe('POST /admin/cycles/:cycleId/send', () => {
     const target = await seedCycle({ churchId });
     expect((await postEvening({ cycleId: target.id })).statusCode).toBe(201);
 
-    const response = await send({ cycleId: target.id });
+    const response = await open({ cycleId: target.id });
 
     expect(response.statusCode).toBe(204);
     expect(await cycleState(target.id)).toEqual({
-      state: 'sent',
+      state: 'open',
       events: ['scheduled'],
     });
     // Nobody is pre-filled (one-off block), yet every leader is told.
@@ -773,7 +773,7 @@ describe('POST /admin/cycles/:cycleId/send', () => {
     expect(await queuedNotifications()).toHaveLength(3);
   });
 
-  it('still sends a Church with no eligible leader, queuing nothing and never falling back to admins', async () => {
+  it('still opens a Church with no eligible leader, queuing nothing and never falling back to admins', async () => {
     const seed = await signIn();
     const target = await seedCycle({ churchId: seed.churchAId });
     expect((await postEvening({ cycleId: target.id })).statusCode).toBe(201);
@@ -782,10 +782,10 @@ describe('POST /admin/cycles/:cycleId/send', () => {
       .set({ deletedAt: new Date() })
       .where(eq(ministry.id, MinistryId.from(seed.ministryAId)));
 
-    expect((await send({ cycleId: target.id })).statusCode).toBe(204);
+    expect((await open({ cycleId: target.id })).statusCode).toBe(204);
 
     expect(await cycleState(target.id)).toEqual({
-      state: 'sent',
+      state: 'open',
       events: ['scheduled'],
     });
     expect(await queuedNotifications()).toEqual([]);
@@ -808,7 +808,7 @@ describe('POST /admin/cycles/:cycleId/send', () => {
       new Error('outbox unavailable'),
     );
 
-    expect((await send({ cycleId: target.id })).statusCode).toBe(500);
+    expect((await open({ cycleId: target.id })).statusCode).toBe(500);
 
     expect(await cycleState(target.id)).toEqual({
       state: 'draft',
@@ -818,20 +818,20 @@ describe('POST /admin/cycles/:cycleId/send', () => {
     expect(await queuedNotifications()).toEqual([]);
     expect(await everSent()).toBe(false);
 
-    // Retrying the whole Send succeeds once the failure is gone.
-    expect((await send({ cycleId: target.id })).statusCode).toBe(204);
+    // Retrying the whole Open succeeds once the failure is gone.
+    expect((await open({ cycleId: target.id })).statusCode).toBe(204);
     expect(await staffingCounts()).toEqual({ inclusions: 2, shifts: 2 });
     expect(await queuedNotifications()).toHaveLength(1);
     expect(await everSent()).toBe(true);
   });
 
-  it('records durable Send history that survives the Cycle becoming Past', async () => {
+  it('records durable Open history that survives the Cycle becoming Past', async () => {
     const seed = await signIn();
     const target = await seedCycle({ churchId: seed.churchAId });
     expect((await postEvening({ cycleId: target.id })).statusCode).toBe(201);
     expect(await everSent()).toBe(false);
 
-    expect((await send({ cycleId: target.id })).statusCode).toBe(204);
+    expect((await open({ cycleId: target.id })).statusCode).toBe(204);
     expect(await everSent()).toBe(true);
 
     setTestClock({ instant: parseInstant({ value: AFTER_CYCLE_END }) });
@@ -841,7 +841,7 @@ describe('POST /admin/cycles/:cycleId/send', () => {
     expect(await everSent()).toBe(true);
   });
 
-  it('never records Send history for a draft that expires unsent', async () => {
+  it('never records Open history for a draft that expires unopened', async () => {
     const seed = await signIn();
     const target = await seedCycle({ churchId: seed.churchAId });
     expect((await postEvening({ cycleId: target.id })).statusCode).toBe(201);
@@ -853,14 +853,14 @@ describe('POST /admin/cycles/:cycleId/send', () => {
     expect(await everSent()).toBe(false);
   });
 
-  it('serializes simultaneous Sends so the handoff and its N2 set happen once', async () => {
+  it('serializes simultaneous Opens so the handoff and its N2 set happen once', async () => {
     const seed = await signIn();
     const target = await seedCycle({ churchId: seed.churchAId });
     expect((await postEvening({ cycleId: target.id })).statusCode).toBe(201);
 
     const results = await Promise.all([
-      send({ cycleId: target.id }),
-      send({ cycleId: target.id }),
+      open({ cycleId: target.id }),
+      open({ cycleId: target.id }),
     ]);
 
     expect(results.map(({ statusCode }) => statusCode).sort()).toEqual([
@@ -873,17 +873,17 @@ describe('POST /admin/cycles/:cycleId/send', () => {
     expect(await queuedNotifications()).toHaveLength(1);
   });
 
-  it('orders a racing Event write with Send: the Event is sent with the Cycle or added to it as scheduled afterwards', async () => {
+  it('orders a racing Event write with Open: the Event is opened with the Cycle or added to it as scheduled afterwards', async () => {
     const seed = await signIn();
     const target = await seedCycle({ churchId: seed.churchAId });
     expect((await postEvening({ cycleId: target.id })).statusCode).toBe(201);
 
-    const [created, sent] = await Promise.all([
+    const [created, opened] = await Promise.all([
       postEvening({ cycleId: target.id }),
-      send({ cycleId: target.id }),
+      open({ cycleId: target.id }),
     ]);
 
-    expect(sent.statusCode).toBe(204);
+    expect(opened.statusCode).toBe(204);
     expect(created.statusCode).toBe(201);
     const events = await db
       .select({ status: event.status })
@@ -893,7 +893,30 @@ describe('POST /admin/cycles/:cycleId/send', () => {
     expect(new Set(events.map(({ status }) => status))).toEqual(
       new Set(['scheduled']),
     );
-    // N10 add rows (if the Event landed after Send) are not N2 rows.
+    // N10 add rows (if the Event landed after Open) are not N2 rows.
     expect(await queuedNotifications()).toHaveLength(1);
+  });
+});
+
+describe('the addresses before the rename', () => {
+  it('answers 404 at /send and /send-summary and changes nothing', async () => {
+    const seed = await signIn();
+    const target = await seedCycle({ churchId: seed.churchAId });
+    expect((await postEvening({ cycleId: target.id })).statusCode).toBe(201);
+
+    const [summary, opening] = await Promise.all([
+      app.inject({
+        method: 'GET',
+        url: `/api/v1/admin/cycles/${target.id}/send-summary`,
+      }),
+      app.inject({
+        method: 'POST',
+        url: `/api/v1/admin/cycles/${target.id}/send`,
+      }),
+    ]);
+
+    expect([summary.statusCode, opening.statusCode]).toEqual([404, 404]);
+    expect((await cycleState(target.id)).state).toBe('draft');
+    expect(await queuedNotifications()).toEqual([]);
   });
 });

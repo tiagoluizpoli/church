@@ -49,7 +49,7 @@ export function useIsPlanningAccessDenied(): boolean {
 export type PlanningStep =
   | 'create-cycle'
   | 'template-and-review'
-  | 'sent-review';
+  | 'open-review';
 
 /**
  * Derives the active guided step from existing query state (`research.md`
@@ -63,8 +63,8 @@ export function usePlanningStep(): PlanningStep {
     return 'create-cycle';
   }
 
-  if (selectedCycle?.state === 'sent') {
-    return 'sent-review';
+  if (selectedCycle?.state === 'open') {
+    return 'open-review';
   }
 
   return 'template-and-review';

@@ -10,24 +10,24 @@ import {
 } from '@lunalabs/time';
 import type { MinistryId } from '../domain/branded-ids/ministry-id';
 import type {
-  CycleSendInput,
+  CycleOpenInput,
   ICalendarChange,
 } from '../domain/contracts/application/calendar-change';
 import type {
   CreateCycleManagerInput,
   CycleDetails,
-  CycleSendSummary,
+  CycleOpenSummary,
   DbCycleManagerDependencies,
   DeleteCycleManagerInput,
   EnsureResolvedCycleInput,
   GetCycleAnchorsManagerInput,
   GetCycleManagerInput,
-  GetSendSummaryManagerInput,
+  GetOpenSummaryManagerInput,
   ICycleManager,
   ListCyclesManagerInput,
   LoadSendableCycleInput,
+  OpenCycleManagerInput,
   SendableCycle,
-  SendCycleManagerInput,
   SuggestNextCycleInput,
   UpdateCycleManagerInput,
 } from '../domain/contracts/application/cycle-manager';
@@ -80,7 +80,7 @@ export function suggestNextCycle({
 }
 
 const PERIOD_STATES: Record<CyclePeriod, CycleState[]> = {
-  current: ['draft', 'sent'],
+  current: ['draft', 'open'],
   past: ['past'],
 };
 
@@ -160,7 +160,7 @@ export class DbCycleManager implements ICycleManager {
     const church = await this.churchRepository.getById({ id: input.churchId });
     const churchToday = today({ instant: now(), timeZone: church.timezone });
     // Resolved before the state filter, so a Cycle that elapsed while still
-    // stored as Draft or Sent is found and counted as Past.
+    // stored as Draft or Open is found and counted as Past.
     await this.cycleRepository.resolveElapsed({
       churchId: input.churchId,
       today: churchToday,
@@ -246,12 +246,12 @@ export class DbCycleManager implements ICycleManager {
     return { cycle, events, counts };
   }
 
-  async getSendSummary(
-    input: GetSendSummaryManagerInput,
-  ): Promise<CycleSendSummary> {
+  async getOpenSummary(
+    input: GetOpenSummaryManagerInput,
+  ): Promise<CycleOpenSummary> {
     const church = await this.churchRepository.getById({ id: input.churchId });
 
-    // Read-only and unlocked: advisory facts that Send recomputes under the lock.
+    // Read-only and unlocked: advisory facts that Open recomputes under the lock.
     return this.unitOfWork.run(async (tx) => {
       const { draftEvents } = await this.loadSendableCycle({
         ...input,
@@ -261,7 +261,7 @@ export class DbCycleManager implements ICycleManager {
       const prefilled = new Set<MinistryId>();
       // Sequential: concurrent queries on one transaction connection warn in pg.
       for (const calendarChange of this.calendarChanges) {
-        const ministryIds = await calendarChange.previewSend({
+        const ministryIds = await calendarChange.previewOpen({
           ...input,
           draftEvents,
           timeZone: church.timezone,
@@ -276,13 +276,13 @@ export class DbCycleManager implements ICycleManager {
     });
   }
 
-  async sendCycle(input: SendCycleManagerInput): Promise<void> {
+  async openCycle(input: OpenCycleManagerInput): Promise<void> {
     const church = await this.churchRepository.getById({ id: input.churchId });
 
     await this.unitOfWork.run(async (tx) => {
-      // Serializes Send with every Cycle and Event writer of this Church, so
-      // two simultaneous Sends can't both read `draft`: the second waits for
-      // the first's commit, then observes `sent` and is refused.
+      // Serializes Open with every Cycle and Event writer of this Church, so
+      // two simultaneous Opens can't both read `draft`: the second waits for
+      // the first's commit, then observes `open` and is refused.
       await this.cycleRepository.acquireChurchLock({
         churchId: input.churchId,
         tx,
@@ -294,18 +294,18 @@ export class DbCycleManager implements ICycleManager {
         tx,
       });
 
-      const send: CycleSendInput = {
+      const opening: CycleOpenInput = {
         ...input,
         draftEvents,
         timeZone: church.timezone,
         tx,
       };
       for (const calendarChange of this.calendarChanges) {
-        const refusal = await calendarChange.guardSend(send);
+        const refusal = await calendarChange.guardOpen(opening);
         if (refusal) throw refusal;
       }
 
-      cycle.send();
+      cycle.open();
       await this.cycleRepository.updateState({
         churchId: input.churchId,
         cycleId: input.cycleId,
@@ -332,7 +332,7 @@ export class DbCycleManager implements ICycleManager {
       });
 
       for (const calendarChange of this.calendarChanges) {
-        await calendarChange.applySend(send);
+        await calendarChange.applyOpen(opening);
       }
     });
   }
@@ -350,7 +350,7 @@ export class DbCycleManager implements ICycleManager {
     });
 
     return this.unitOfWork.run(async (tx) => {
-      // Event writers, Apply, Send and delete hold the same lock, so the state,
+      // Event writers, Apply, Open and delete hold the same lock, so the state,
       // range and owned Events read below stay true until this commits.
       await this.cycleRepository.acquireChurchLock({
         churchId: input.churchId,
@@ -451,7 +451,7 @@ export class DbCycleManager implements ICycleManager {
       tx,
     });
     if (cycle.state !== 'draft') {
-      throw new IllegalStateTransitionError({ from: cycle.state, to: 'sent' });
+      throw new IllegalStateTransitionError({ from: cycle.state, to: 'open' });
     }
 
     const draftEvents = (

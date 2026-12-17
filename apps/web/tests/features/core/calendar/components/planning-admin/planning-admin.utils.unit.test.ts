@@ -323,8 +323,8 @@ describe('describeTemplateTimeBlockSpan', () => {
 });
 
 describe('cycleIsReadOnly', () => {
-  it('is true for a sent or past cycle and false for a draft or none', () => {
-    expect(cycleIsReadOnly({ cycle: makeCycle({ state: 'sent' }) })).toBe(true);
+  it('is true for an open or past cycle and false for a draft or none', () => {
+    expect(cycleIsReadOnly({ cycle: makeCycle({ state: 'open' }) })).toBe(true);
     expect(cycleIsReadOnly({ cycle: makeCycle({ state: 'past' }) })).toBe(true);
     expect(cycleIsReadOnly({ cycle: makeCycle({ state: 'draft' }) })).toBe(
       false,
@@ -414,7 +414,7 @@ describe('stateBadgeProps', () => {
       className:
         'border-amber-600/40 bg-amber-500/8 text-amber-700 dark:text-amber-300',
     });
-    expect(stateBadgeProps({ state: 'sent' })).toEqual({
+    expect(stateBadgeProps({ state: 'open' })).toEqual({
       variant: 'secondary',
     });
     expect(stateBadgeProps({ state: 'past' })).toEqual({ variant: 'outline' });
@@ -521,7 +521,7 @@ describe('Recurrence in the template request', () => {
 
 describe('canEditEvent', () => {
   const sunday = {
-    cycleState: 'sent',
+    cycleState: 'open',
     eventStatus: 'scheduled',
     end: '2026-08-02T11:00:00Z',
   };
@@ -541,7 +541,7 @@ describe('canEditEvent', () => {
     [{ cycleState: 'draft' }],
     [{ cycleState: 'past' }],
     [{ eventStatus: 'cancelled' }],
-  ])('is closed outside a scheduled Event of a Sent Cycle: %o', (override) => {
+  ])('is closed outside a scheduled Event of an Open Cycle: %o', (override) => {
     setTestClock({ instant: parseInstant({ value: '2026-08-01T09:00:00Z' }) });
 
     expect(canEditEvent({ ...sunday, ...override })).toBe(false);

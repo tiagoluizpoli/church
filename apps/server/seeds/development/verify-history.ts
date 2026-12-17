@@ -264,13 +264,13 @@ async function standingRuleProblems({
 
 interface CycleProblemsInput extends ChurchScopedInput {
   anchor: CalendarDay;
-  /** The sent history's Cycle: every other check here reads only its rows. */
+  /** The open history's Cycle: every other check here reads only its rows. */
   historyCycleId: string;
   /** Kids' published Cycle for the month after the anchor's (the Swap request board). */
   swapBoardCycle: { startDate: CalendarDay; endDate: CalendarDay };
 }
 
-/** The one sent cycle, its Events, Participations, Shifts and requirements. */
+/** The one open cycle, its Events, Participations, Shifts and requirements. */
 async function cycleProblems({
   db,
   churchId,
@@ -283,15 +283,15 @@ async function cycleProblems({
   const timeZone = blueprint.primary.church.timezone;
   const problems = difference({
     label:
-      "Cycles (the previous complete month and Kids' next month, sent; none in the anchor month)",
+      "Cycles (the previous complete month and Kids' next month, open; none in the anchor month)",
     actual: await keysOf({
       db,
       query: sql`select church_id || '|' || start_date || '|' || end_date || '|' || state as key
         from ${cycle}`,
     }),
     expected: [
-      `${churchId}|${window.startDate}|${window.endDate}|sent`,
-      `${churchId}|${swapBoardCycle.startDate}|${swapBoardCycle.endDate}|sent`,
+      `${churchId}|${window.startDate}|${window.endDate}|open`,
+      `${churchId}|${swapBoardCycle.startDate}|${swapBoardCycle.endDate}|open`,
     ],
   });
 
@@ -736,8 +736,8 @@ async function notificationProblems({
 }
 
 /**
- * The gatherings and sent historical cycle against the blueprint and the
- * anchor: standing rules, the one sent cycle and nothing from the anchor's
+ * The gatherings and open historical cycle against the blueprint and the
+ * anchor: standing rules, the one open cycle and nothing from the anchor's
  * month on, published participation staffing, no unresolved overlap, and
  * the history trail.
  */

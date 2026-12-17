@@ -372,7 +372,7 @@ describe('DbScheduleBuilderReader.getCycleBuilderData (R1 integration)', () => {
       name: 'Builder Cycle',
       startDate: CYCLE_START,
       endDate: CYCLE_END,
-      state: 'sent',
+      state: 'open',
     });
     const graph = await createSchedulingPhase3EventGraph({
       churchId: seed.churchAId,
@@ -426,7 +426,7 @@ describe('DbScheduleBuilderReader.getCycleBuilderData (R1 integration)', () => {
       name: 'Qualification Cycle',
       startDate: CYCLE_START,
       endDate: CYCLE_END,
-      state: 'sent',
+      state: 'open',
     });
     const graph = await createSchedulingPhase3EventGraph({
       churchId: seed.churchAId,
@@ -490,7 +490,7 @@ describe('DbScheduleBuilderReader.getCycleBuilderData (R1 integration)', () => {
       name: 'Published Cycle',
       startDate: CYCLE_START,
       endDate: CYCLE_END,
-      state: 'sent',
+      state: 'open',
     });
     const graph = await createSchedulingPhase3EventGraph({
       churchId: seed.churchAId,
@@ -537,7 +537,7 @@ describe('DbScheduleBuilderReader.getCycleBuilderData (R1 integration)', () => {
       name: 'Isolated Cycle',
       startDate: CYCLE_START,
       endDate: CYCLE_END,
-      state: 'sent',
+      state: 'open',
     });
     await createSchedulingPhase3EventGraph({
       churchId: seed.churchAId,
@@ -572,7 +572,7 @@ describe('Ministry-scoped role qualification gating (H4 regression)', () => {
       name: 'Qualification Gate Cycle',
       startDate: CYCLE_START,
       endDate: CYCLE_END,
-      state: 'sent',
+      state: 'open',
     });
     const graph = await createSchedulingPhase3EventGraph({
       churchId: seed.churchAId,
@@ -650,7 +650,7 @@ describe('Ministry-scoped role qualification gating (H4 regression)', () => {
       name: 'No Requirements Cycle',
       startDate: CYCLE_START,
       endDate: CYCLE_END,
-      state: 'sent',
+      state: 'open',
     });
     const graph = await createSchedulingPhase3EventGraph({
       churchId: seed.churchAId,
@@ -709,7 +709,7 @@ describe('DbAssignmentManager.createParticipationAssignment membership race (iss
       name: 'Membership Lock Cycle',
       startDate: CYCLE_START,
       endDate: CYCLE_END,
-      state: 'sent',
+      state: 'open',
     });
     const graph = await createSchedulingPhase3EventGraph({
       churchId: seed.churchAId,
@@ -858,7 +858,7 @@ async function seedAssignCycleBelowFull(input: SeedPublishableInput) {
     name: input.cycleName,
     startDate: CYCLE_START,
     endDate: CYCLE_END,
-    state: 'sent',
+    state: 'open',
   });
   const graph = await createSchedulingPhase3EventGraph({
     churchId: input.churchId,
@@ -1035,7 +1035,7 @@ interface SeedCompletionScheduleInput {
   seed: Awaited<ReturnType<typeof seedSchedulingPhase3Base>>;
 }
 
-/** A sent Cycle with one assigning Event, its Role and Sector, and no Shifts yet. */
+/** An open Cycle with one assigning Event, its Role and Sector, and no Shifts yet. */
 async function seedCompletionSchedule({ seed }: SeedCompletionScheduleInput) {
   const { churchAId: churchId, ministryAId: ministryId } = seed;
   const cycle = await createSchedulingPhase3Cycle({
@@ -1043,7 +1043,7 @@ async function seedCompletionSchedule({ seed }: SeedCompletionScheduleInput) {
     name: 'Completion Cycle',
     startDate: CYCLE_START,
     endDate: CYCLE_END,
-    state: 'sent',
+    state: 'open',
   });
   const graph = await createSchedulingPhase3EventGraph({
     churchId,
@@ -1337,7 +1337,7 @@ describe('DrizzleAssignmentAuditRepository.listByCycle (R5 integration)', () => 
       name: 'Audit Cycle',
       startDate: CYCLE_START,
       endDate: CYCLE_END,
-      state: 'sent',
+      state: 'open',
     });
     const graph = await createSchedulingPhase3EventGraph({
       churchId: seed.churchAId,

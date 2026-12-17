@@ -29,7 +29,7 @@ describe('DbElapsedCycleResolver', () => {
     const august = {
       startDate: new Date('2026-08-01T00:00:00.000Z'),
       endDate: new Date('2026-08-31T00:00:00.000Z'),
-      state: 'sent' as const,
+      state: 'open' as const,
     };
     // São Paulo has reached September; New York is still on 31 August.
     setTestClock({ instant: parseInstant({ value: '2026-09-01T03:30:00Z' }) });
@@ -50,7 +50,7 @@ describe('DbElapsedCycleResolver', () => {
       name: 'September',
       startDate: new Date('2026-09-01T00:00:00.000Z'),
       endDate: new Date('2026-09-30T00:00:00.000Z'),
-      state: 'sent',
+      state: 'open',
     });
     await createSchedulingPhase3Cycle({
       churchId: seed.churchBId,

@@ -48,7 +48,7 @@ export type { CycleFilters, CycleStatusFilter } from './cycle-list-card.types';
 
 const CURRENT = 'current';
 export const SCOPE_OPTIONS = [CURRENT, 'all'] as const;
-export const STATE_OPTIONS = ['draft', 'sent', 'past'] as const;
+export const STATE_OPTIONS = ['draft', 'open', 'past'] as const;
 const ACTION_SIZE = 'min-h-11 min-w-11 md:min-h-0 md:min-w-0';
 const SKELETON_ROWS = [0, 1, 2];
 
@@ -56,7 +56,7 @@ function statusName({ status }: StatusNameInput): string {
   if (status === CURRENT) return m.cycles_status_current();
   if (status === 'all') return m.cycles_status_all();
   if (status === 'draft') return m.cycles_chip_draft();
-  if (status === 'sent') return m.cycles_chip_sent();
+  if (status === 'open') return m.cycles_chip_sent();
   return m.cycles_chip_past();
 }
 

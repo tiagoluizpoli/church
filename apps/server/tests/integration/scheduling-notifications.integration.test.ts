@@ -218,7 +218,7 @@ beforeEach(async () => {
     name: 'December 2026',
     startDate: new Date('2026-12-01T00:00:00.000Z'),
     endDate: new Date('2027-01-01T00:00:00.000Z'),
-    state: 'sent',
+    state: 'open',
   });
   const graph = await createSchedulingPhase3EventGraph({
     churchId: seed.churchAId,
@@ -1805,7 +1805,7 @@ describe('scheduling Notifications through enqueue and the drainer', () => {
     );
   });
 
-  it('a published Schedule prepares and assigns an Event added to its Sent Cycle, and tells the never-told Volunteer at once by schedule published', async () => {
+  it('a published Schedule prepares and assigns an Event added to its Open Cycle, and tells the never-told Volunteer at once by schedule published', async () => {
     const role = await seedRole({
       churchId: ids.churchId,
       ministryId: ids.ministryId,
@@ -2893,7 +2893,7 @@ describe('N10 event_changed (add) through the outbox', () => {
     );
   }
 
-  it('a real Sent-add sends one row per User, merging leader and fallback lines, and keeps the acting admin a leader recipient', async () => {
+  it('a real Open-add sends one row per User, merging leader and fallback lines, and keeps the acting admin a leader recipient', async () => {
     const sibling = await buildMinistry({
       db: schedulingTestDb,
       churchId: ids.churchId,

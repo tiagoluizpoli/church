@@ -47,7 +47,7 @@ import {
 
 /**
  * Pins what every surface shows or counts for a cancelled Event and for a
- * cancelled EventTimeBlock inside a live Event (#1123): the one Sent Cycle
+ * cancelled EventTimeBlock inside a live Event (#1123): the one Open Cycle
  * below, read through each surface's use case or repository.
  */
 
@@ -116,7 +116,7 @@ async function staffedShift({
 }
 
 /**
- * One Sent October Cycle:
+ * One Open October Cycle:
  * - Retreat (Sat 17, 09–10), a cancelled Event whose one public block stays active.
  * - Sunday (Sun 18, 18–21), live: Live block 18–19 and a cancelled block 19–21, both public.
  * - Vigil (Mon 19, 19–20), live, whose only public block is cancelled.
@@ -133,7 +133,7 @@ async function seedLiveBlockCycle() {
     db,
     churchId,
     name: 'October',
-    state: 'sent',
+    state: 'open',
     startDate: calendarDay('2026-10-12'),
     endDate: calendarDay('2026-10-25'),
   });

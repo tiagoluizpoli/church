@@ -48,7 +48,7 @@ const adminApiMock = vi.hoisted(() => ({
 vi.mock('@/utils/api-instances', async () => ({
   adminApi: adminApiMock,
   setupApi: {
-    getSetupProgress: vi.fn().mockResolvedValue({ hasEverSentCycle: true }),
+    getSetupProgress: vi.fn().mockResolvedValue({ hasEverOpenedCycle: true }),
   },
   notificationsApi: {
     getNotifications: vi.fn().mockResolvedValue({ items: [], unreadCount: 0 }),
@@ -98,7 +98,7 @@ function schedule(
       name: 'October',
       startDate: '2026-10-01',
       endDate: '2026-10-31',
-      state: 'sent',
+      state: 'open',
     },
     stage: 'to_prepare',
     lateMarkCount: 0,

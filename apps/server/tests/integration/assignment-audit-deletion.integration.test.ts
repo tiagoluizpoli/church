@@ -47,7 +47,7 @@ describe('assignment audit deletion persistence', () => {
       name: 'April 2027',
       startDate: new Date('2027-04-01T00:00:00.000Z'),
       endDate: new Date('2027-05-01T00:00:00.000Z'),
-      state: 'sent',
+      state: 'open',
     });
     const graph = await createSchedulingPhase3EventGraph({
       churchId: seed.churchAId,

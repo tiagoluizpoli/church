@@ -21,7 +21,7 @@ export interface MinistryPrepareSummaryRow {
 
 export interface BuildMinistryPrepareSummaryInput {
   ministries: { id: string; name: string }[];
-  sentCycleIds: string[];
+  openCycleIds: string[];
   eventsByMinistryId: Record<string, { cycleId: string }[] | undefined>;
   eventTimeBlockCountByMinistryAndCycle: Record<string, number>;
 }

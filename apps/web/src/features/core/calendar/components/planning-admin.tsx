@@ -177,7 +177,7 @@ function CyclesActions({ pathname }: CyclesActionsProps) {
   const canEditDraft = isReviewingCycle && selectedCycle?.state === 'draft';
   const canAddEvent =
     isReviewingCycle &&
-    (selectedCycle?.state === 'draft' || selectedCycle?.state === 'sent');
+    (selectedCycle?.state === 'draft' || selectedCycle?.state === 'open');
 
   return (
     <>

@@ -300,7 +300,7 @@ const EMPTY_STAFFING = {
 };
 
 describe('GET /prepare/insights', () => {
-  it('totals the latest Sent and Past Cycles oldest first and ranks the focus Cycle Ministries least covered first', async () => {
+  it('totals the latest Open and Past Cycles oldest first and ranks the focus Cycle Ministries least covered first', async () => {
     const seed = await seedSchedulingPhase3Base();
     const churchId = seed.churchAId;
     const alpha = await buildMinistry({ db, churchId, name: 'Alpha' });
@@ -308,13 +308,13 @@ describe('GET /prepare/insights', () => {
       churchId,
       name: 'August',
       month: '2026-08',
-      state: 'past-from-sent',
+      state: 'past-from-open',
     });
     const september = await seedCycle({
       churchId,
       name: 'September',
       month: '2026-09',
-      state: 'sent',
+      state: 'open',
     });
     await seedCycle({
       churchId,
@@ -418,7 +418,7 @@ describe('GET /prepare/insights', () => {
       churchId,
       name: 'September',
       month: '2026-09',
-      state: 'sent',
+      state: 'open',
     });
     await seedStaffing({
       churchId,
@@ -458,7 +458,7 @@ describe('GET /prepare/insights', () => {
     ]);
   });
 
-  it('answers empty totals and no focus without a Sent or Past Cycle', async () => {
+  it('answers empty totals and no focus without an Open or Past Cycle', async () => {
     const seed = await seedSchedulingPhase3Base();
     signIn({ userId: seed.adminUserId, churchId: seed.churchAId });
 

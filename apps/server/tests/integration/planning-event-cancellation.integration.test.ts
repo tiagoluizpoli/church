@@ -410,7 +410,7 @@ describe('DbPlanningEventManager cancellation', () => {
     );
   });
 
-  it('refuses a started scope, a foreign block and a non-Sent Cycle', async () => {
+  it('refuses a started scope, a foreign block and a non-Open Cycle', async () => {
     const sunday = await seedSentSunday();
     const { churchId, cycleId, eventId, welcomeId, serviceId } = sunday;
     const preview = (

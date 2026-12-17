@@ -174,7 +174,7 @@ beforeAll(async () => {
   // Move confirm races Assignment creation through the real routes.
   const adminController = new ChurchAdminControllers({
     sessionGateway: testSessionGateway(),
-    // Edits a Cycle while Apply races it; Send is never called.
+    // Edits a Cycle while Apply races it; Open is never called.
     cycleManager: new DbCycleManager({
       cycleRepository: new DrizzleCycleRepository({ db }),
       eventRepository: new DrizzlePlanningEventRepository({ db }),
@@ -246,7 +246,7 @@ async function seedLockedAssignment() {
     name: 'August',
     startDate: new Date('2026-08-01Z'),
     endDate: new Date('2026-08-31Z'),
-    state: 'sent',
+    state: 'open',
   });
   const graph = await createSchedulingPhase3EventGraph({
     churchId: seed.churchAId,

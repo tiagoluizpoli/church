@@ -5,7 +5,7 @@ import { CycleListCard } from '@/features/core/calendar/components/planning-admi
 import { useCycleSelection } from '@/features/core/calendar/components/planning-admin/planning-admin-context';
 
 const cyclesSearchSchema = z.object({
-  status: z.enum(['draft', 'sent', 'past', 'all']).optional().catch(undefined),
+  status: z.enum(['draft', 'open', 'past', 'all']).optional().catch(undefined),
   search: z.string().trim().min(1).max(100).optional().catch(undefined),
   from: z.iso.date().optional().catch(undefined),
   to: z.iso.date().optional().catch(undefined),

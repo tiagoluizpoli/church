@@ -123,7 +123,7 @@ test('leader prepares one Time block and sees its saved Schedule summary', async
   expect(applyResponse.ok()).toBeTruthy();
 
   const sendResponse = await page.request.post(
-    `${SERVER_URL}/api/v1/admin/cycles/${cycleBody.id}/send`,
+    `${SERVER_URL}/api/v1/admin/cycles/${cycleBody.id}/open`,
   );
   expect(sendResponse.ok()).toBeTruthy();
 

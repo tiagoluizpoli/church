@@ -87,12 +87,12 @@ const db = schedulingTestDb;
 
 function fakeAnswer() {
   return {
-    guardSend: vi
-      .fn<ICalendarChange['guardSend']>()
+    guardOpen: vi
+      .fn<ICalendarChange['guardOpen']>()
       .mockResolvedValue(undefined),
-    previewSend: vi.fn<ICalendarChange['previewSend']>().mockResolvedValue([]),
-    applySend: vi
-      .fn<ICalendarChange['applySend']>()
+    previewOpen: vi.fn<ICalendarChange['previewOpen']>().mockResolvedValue([]),
+    applyOpen: vi
+      .fn<ICalendarChange['applyOpen']>()
       .mockResolvedValue(undefined),
     applyEventAdded: vi
       .fn<ICalendarChange['applyEventAdded']>()
@@ -344,7 +344,7 @@ describe('DbPlanningEventManager asks every calendar change answer when Events a
 });
 
 describe("Scheduling's answer to a block added to a Draft Event (#1655, kept as today)", () => {
-  it('creates one Shift per participation, so Send then refuses the Draft', async () => {
+  it('creates one Shift per participation, so Open then refuses the Draft', async () => {
     const fixture = await seed();
     const calendarChanges = buildDrizzleCalendarChanges({ db });
     const manager = managerAsking(calendarChanges);
@@ -374,7 +374,7 @@ describe("Scheduling's answer to a block added to a Draft Event (#1655, kept as 
       calendarChanges,
     });
     await expect(
-      cycleManager.sendCycle({
+      cycleManager.openCycle({
         churchId: fixture.churchId,
         cycleId: fixture.draftId,
       }),
@@ -386,23 +386,23 @@ const NOW = '2026-12-20T12:00:00.000Z';
 const iso = (time: string) => `2027-01-03T${time}:00.000Z`;
 const inst = (time: string) => parseInstant({ value: iso(time) });
 
-/** A sent January Cycle whose Sunday runs 13–15 with Welcome 13–14 and Service 14–15. */
+/** An open January Cycle whose Sunday runs 13–15 with Welcome 13–14 and Service 14–15. */
 async function seedSentSunday() {
   setTestClock({ instant: parseInstant({ value: NOW }) });
   const base = await seedSchedulingPhase3Base();
   const churchId = ChurchId.from(base.churchAId);
-  const sent = await buildCycle({
+  const opened = await buildCycle({
     db,
     churchId,
     name: 'January',
     startDate: parseCalendarDay({ value: '2027-01-02' }),
     endDate: parseCalendarDay({ value: '2027-01-08' }),
-    state: 'sent',
+    state: 'open',
   });
   const stored = await buildEvent({
     db,
     churchId,
-    cycleId: sent.id,
+    cycleId: opened.id,
     title: 'Sunday',
     start: inst('13:00'),
     end: inst('15:00'),
@@ -428,7 +428,7 @@ async function seedSentSunday() {
     base,
     churchId,
     actingUserId: UserId.from(base.adminUserId),
-    cycleId: CycleId.from(sent.id),
+    cycleId: CycleId.from(opened.id),
     eventId: EventId.from(stored.id),
     welcomeId: EventTimeBlockId.from(welcome.id),
     serviceId: EventTimeBlockId.from(service.id),

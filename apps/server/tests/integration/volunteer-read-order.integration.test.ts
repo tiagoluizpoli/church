@@ -131,7 +131,7 @@ async function seedSchedule() {
     name: 'Outubro',
     startDate: new Date('2026-10-01'),
     endDate: new Date('2026-10-31'),
-    state: 'sent',
+    state: 'open',
   });
   const scope = { churchId, ministryId };
   const published = await seedPublished({ ...scope, cycleId });
@@ -411,7 +411,7 @@ describe('the order of My schedule', () => {
         name,
         startDate: new Date(`${month}-01`),
         endDate: new Date(`${month}-28`),
-        state: 'sent',
+        state: 'open',
       });
       cycleIds[month] = id;
     }

@@ -785,7 +785,7 @@ describe('POST /ministries/:ministryId/members while a Schedule asks for availab
       name: 'Março',
       startDate: '2027-03-01' as never,
       endDate: '2027-03-28' as never,
-      state: 'sent',
+      state: 'open',
     });
     const event = await buildEvent({
       db,
@@ -924,7 +924,7 @@ describe('POST /ministries/:ministryId/members while a Schedule asks for availab
       name,
       startDate: from as never,
       endDate: to as never,
-      state: 'sent',
+      state: 'open',
     });
     const event = await buildEvent({
       db,

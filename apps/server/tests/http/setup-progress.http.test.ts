@@ -69,7 +69,7 @@ const NOTHING_SET_UP = {
   hasMinistryWithSectorsAndRoles: false,
   hasInvitedLeader: false,
   hasEventTemplate: false,
-  hasEverSentCycle: false,
+  hasEverOpenedCycle: false,
 };
 
 let app: FastifyTypedInstance;
@@ -383,10 +383,10 @@ describe('GET /api/v1/admin/setup-progress', () => {
 
   it.each([
     ['a draft', 'draft', false],
-    ['a sent Cycle', 'sent', true],
-    ['a Past Cycle that was sent', 'past-from-sent', true],
-    ['a draft that expired unsent', 'past-from-draft', false],
-  ] as const)('reports %s as ever sent: %s', async (_name, state, sent) => {
+    ['an open Cycle', 'open', true],
+    ['a Past Cycle that was opened', 'past-from-open', true],
+    ['a draft that expired unopened', 'past-from-draft', false],
+  ] as const)('reports %s as ever opened: %s', async (_name, state, opened) => {
     signIn();
     await seedCycle({ state });
 
@@ -394,7 +394,7 @@ describe('GET /api/v1/admin/setup-progress', () => {
 
     expect(response.json()).toEqual({
       ...NOTHING_SET_UP,
-      hasEverSentCycle: sent,
+      hasEverOpenedCycle: opened,
     });
   });
 
@@ -415,7 +415,7 @@ describe('GET /api/v1/admin/setup-progress', () => {
     });
     await seedMinistryInvitation({ churchId: CHURCH_B });
     await seedTemplate({ churchId: CHURCH_B });
-    await seedCycle({ churchId: CHURCH_B, state: 'sent' });
+    await seedCycle({ churchId: CHURCH_B, state: 'open' });
 
     const response = await getSetupProgress();
 

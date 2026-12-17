@@ -190,7 +190,7 @@ describe('declared response statuses (#1226)', () => {
     ]);
   });
 
-  // A missing or foreign item answers 404; deleteCycle refuses a Sent or Past
+  // A missing or foreign item answers 404; deleteCycle refuses an Open or Past
   // Cycle with 409, and the hook refuses either until a Church is chosen.
   it.each([
     'deleteCycle',

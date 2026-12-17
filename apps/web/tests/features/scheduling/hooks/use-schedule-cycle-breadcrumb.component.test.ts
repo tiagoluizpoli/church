@@ -85,7 +85,7 @@ describe('useScheduleCycleBreadcrumb', () => {
         name: 'August 2026',
         startDate: '2026-08-01',
         endDate: '2026-08-31',
-        state: 'sent',
+        state: 'open',
       },
       stage: 'asking',
       lateMarkCount: 0,

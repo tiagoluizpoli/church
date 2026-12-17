@@ -5,7 +5,7 @@ import type {
 } from './event-time-block-move-path.types';
 
 /**
- * The path a rescheduled block shows. The as-sent time is the first move's
+ * The path a rescheduled block shows. The as-opened time is the first move's
  * previous value, or the current time when nothing was recorded.
  */
 export function eventTimeBlockMovePath({

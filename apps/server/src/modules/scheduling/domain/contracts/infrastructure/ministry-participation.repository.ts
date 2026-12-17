@@ -152,7 +152,7 @@ export interface ListScheduleSummariesInput {
   tx?: TransactionContext;
 }
 
-/** Iteration 3 (research.md R15/R16): one row per sent `Cycle`
+/** Iteration 3 (research.md R15/R16): one row per open `Cycle`
  * church-wide, annotated with this ministry's participation data. A cycle
  * the ministry has zero events in still appears, with `isPartOf: false`. */
 export interface ScheduleSummaryRow {
@@ -273,7 +273,7 @@ export interface ListCycleStaffingInput {
   churchId: ChurchId;
   /** The led Ministries a leader is scoped to; omitted for a ChurchAdmin. */
   ministryIds?: MinistryId[];
-  /** How many of the latest Sent or Past Cycles to read. */
+  /** How many of the latest Open or Past Cycles to read. */
   cycleLimit: number;
   tx?: TransactionContext;
 }
@@ -464,7 +464,7 @@ export interface MinistryParticipationRepository {
    * current Schedules by stage, then Past ones; newest Cycle first, then Ministry name and id.
    */
   listScheduleRows(input: ListScheduleRowsInput): Promise<ScheduleRowsPage>;
-  /** Every active Ministry × Sent Cycle pair in scope, per stage; stages with none are left out. */
+  /** Every active Ministry × Open Cycle pair in scope, per stage; stages with none are left out. */
   countCurrentSchedulesByStage(
     input: CountSchedulesByStageInput,
   ): Promise<ScheduleStageCountRow[]>;
@@ -490,7 +490,7 @@ export interface MinistryParticipationRepository {
   countScheduleChecks(
     input: ListSchedulesFactsInput,
   ): Promise<ScheduleCheckCountRow[]>;
-  /** The latest Sent or Past Cycles, oldest first, with staffing and availability totals in scope. */
+  /** The latest Open or Past Cycles, oldest first, with staffing and availability totals in scope. */
   listCycleStaffing(input: ListCycleStaffingInput): Promise<CycleStaffingRow[]>;
   /** Serving Ministries of one Cycle, least covered first, then by name and id. */
   listMinistryStaffing(
@@ -508,7 +508,7 @@ export interface MinistryParticipationRepository {
   ): Promise<ScopeParticipatingMinistry[]>;
   /**
    * Drops only these Assignments' entries from every last-told snapshot of
-   * the Cycle, keeping each row (even emptied) and its `toldAt`, so Send
+   * the Cycle, keeping each row (even emptied) and its `toldAt`, so Open
    * updates neither reports them as removals nor loses a genuine change.
    */
   removeLastToldAssignments(

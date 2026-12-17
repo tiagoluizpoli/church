@@ -39,7 +39,7 @@ const NOTHING_SET_UP: GetSetupProgress200 = {
   hasMinistryWithSectorsAndRoles: false,
   hasInvitedLeader: false,
   hasEventTemplate: false,
-  hasEverSentCycle: false,
+  hasEverOpenedCycle: false,
 };
 
 interface CycleInput {
@@ -65,7 +65,7 @@ const NOVEMBER_SENT = cycle({
   name: 'November',
   startDate: '2026-11-01',
   endDate: '2026-11-30',
-  state: 'sent',
+  state: 'open',
 });
 const DECEMBER_DRAFT = cycle({
   id: 'december',
@@ -257,7 +257,7 @@ describe('ChurchSection setup checklist', () => {
   });
 
   it('keeps every read under the Church section key Home clears on capacity loss and Church switch', async () => {
-    givenProgress({ hasEverSentCycle: true });
+    givenProgress({ hasEverOpenedCycle: true });
     givenAnchors();
     const { queryClient } = renderSection(true);
     await screen.findAllByText(m.home_next_cycle_none());
@@ -275,8 +275,8 @@ describe('ChurchSection setup checklist', () => {
 });
 
 describe('Cycle band timeline', () => {
-  it('replaces the checklist for good once any Cycle was sent, even if none is upcoming', async () => {
-    givenProgress({ hasEverSentCycle: true });
+  it('replaces the checklist for good once any Cycle was opened, even if none is upcoming', async () => {
+    givenProgress({ hasEverOpenedCycle: true });
     givenAnchors();
     renderSection(true);
 
@@ -286,7 +286,7 @@ describe('Cycle band timeline', () => {
   });
 
   it('links the latest draft and says it is still a draft', async () => {
-    givenProgress({ hasEverSentCycle: true });
+    givenProgress({ hasEverOpenedCycle: true });
     givenAnchors({ next: DECEMBER_DRAFT });
     renderSection(true);
 
@@ -301,8 +301,8 @@ describe('Cycle band timeline', () => {
     );
   });
 
-  it('shows the running Sent Cycle as a timeline from its first to its last day', async () => {
-    givenProgress({ hasEverSentCycle: true });
+  it('shows the running Open Cycle as a timeline from its first to its last day', async () => {
+    givenProgress({ hasEverOpenedCycle: true });
     givenAnchors({ current: NOVEMBER_SENT });
     renderSection(true);
 
@@ -324,8 +324,8 @@ describe('Cycle band timeline', () => {
     expect(planCycle()).toHaveAttribute('href', '/app/cycles');
   });
 
-  it('shows a draft next Cycle beside the current Sent one', async () => {
-    givenProgress({ hasEverSentCycle: true });
+  it('shows a draft next Cycle beside the current Open one', async () => {
+    givenProgress({ hasEverOpenedCycle: true });
     givenAnchors({ current: NOVEMBER_SENT, next: DECEMBER_DRAFT });
     renderSection(true);
 
@@ -337,11 +337,11 @@ describe('Cycle band timeline', () => {
     expect(screen.getByRole('link', { name: 'November' })).toBeVisible();
   });
 
-  it('links the current and nearest upcoming sent cycles separately', async () => {
-    givenProgress({ hasEverSentCycle: true });
+  it('links the current and nearest upcoming open cycles separately', async () => {
+    givenProgress({ hasEverOpenedCycle: true });
     givenAnchors({
       current: NOVEMBER_SENT,
-      next: { ...DECEMBER_DRAFT, state: 'sent' },
+      next: { ...DECEMBER_DRAFT, state: 'open' },
     });
     renderSection(true);
     expect(
@@ -357,7 +357,7 @@ describe('Cycle band timeline', () => {
   });
 
   it('shows a retryable error, never Plan a cycle, when the Cycle read fails', async () => {
-    givenProgress({ hasEverSentCycle: true });
+    givenProgress({ hasEverOpenedCycle: true });
     api.getCycleAnchors.mockRejectedValueOnce(new Error('down'));
     renderSection(true);
 
@@ -375,7 +375,7 @@ describe('Cycle band timeline', () => {
   });
 
   it('renders in pt-BR from the catalog', async () => {
-    givenProgress({ hasEverSentCycle: true });
+    givenProgress({ hasEverOpenedCycle: true });
     givenAnchors();
     renderSection(true);
 

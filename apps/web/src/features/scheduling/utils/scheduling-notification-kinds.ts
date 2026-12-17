@@ -375,7 +375,7 @@ function availabilityWords({ data, isReminder }: AvailabilityBodyInput) {
   return { summary: shifts, details: [plain(answerLine), markOnly] };
 }
 
-/** N2: the sent Cycle, its days and Events, and the recipient's Ministries. */
+/** N2: the open Cycle, its days and Events, and the recipient's Ministries. */
 function cycleReadyToPrepareWords(
   data: CycleReadyToPrepareData,
 ): NotificationWords {

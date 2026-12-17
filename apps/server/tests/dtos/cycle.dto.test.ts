@@ -73,7 +73,7 @@ describe('cycleMapper', () => {
   });
 
   it('maps a non-empty list of cycles with its state counts', () => {
-    const counts = { draft: 1, sent: 2, past: 3 };
+    const counts = { draft: 1, open: 2, past: 3 };
     const response = cycleMapper.listToResponse({
       cycles: [createCycle()],
       counts,
@@ -96,7 +96,7 @@ describe('cycleMapper', () => {
   it('maps an empty list of cycles', () => {
     const response = cycleMapper.listToResponse({
       cycles: [],
-      counts: { draft: 0, sent: 0, past: 0 },
+      counts: { draft: 0, open: 0, past: 0 },
       eventCounts: {},
       pastMatching: 0,
       currentCycleId: null,

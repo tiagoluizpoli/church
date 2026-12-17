@@ -20,7 +20,7 @@ export interface FindGraphInput {
   eventId: string;
 }
 
-export interface EditsSentDetailsInput {
+export interface EditsOpenDetailsInput {
   cycle: GetCycle200Cycle;
   graph: GetCycle200EventsItem | undefined;
 }

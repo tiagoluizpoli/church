@@ -165,10 +165,10 @@ async function setUpLiveChanges({
   );
   expect(applyResponse.ok()).toBeTruthy();
 
-  const sendResponse = await page.request.post(
+  const openResponse = await page.request.post(
     `${SERVER_URL}/api/v1/admin/cycles/${cycle.id}/open`,
   );
-  expect(sendResponse.ok()).toBeTruthy();
+  expect(openResponse.ok()).toBeTruthy();
 
   const participationResponse = await page.request.get(
     `${SERVER_URL}/api/v1/prepare/cycles/${cycle.id}/participation`,

@@ -350,7 +350,7 @@ describe('groupRowsByWeek', () => {
     eventTimeBlocks: [],
   });
 
-  it('groups by the Sunday-first Church week of the start day, in start order', () => {
+  it("groups by the Sunday-first Church week of the start day, keeping the rows' order", () => {
     const weeks = groupRowsByWeek({
       timeZone: 'America/Sao_Paulo',
       rows: [

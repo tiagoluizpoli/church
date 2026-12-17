@@ -124,7 +124,7 @@ export function CycleOpenDialog({
   onClose,
 }: CycleOpenDialogProps) {
   const queryClient = useQueryClient();
-  const { cycleSent } = useCalendarChangeReads();
+  const { cycleOpened } = useCalendarChangeReads();
   const summary = useQuery({
     queryKey: ['cycle-open-summary', cycleId],
     queryFn: () => adminApi.getCycleOpenSummary(cycleId),
@@ -155,7 +155,7 @@ export function CycleOpenDialog({
       await Promise.all([
         refreshCycle(),
         // Open Cycles now appear in every leader's Schedules.
-        ...cycleSent.map((filters) => queryClient.invalidateQueries(filters)),
+        ...cycleOpened.map((filters) => queryClient.invalidateQueries(filters)),
       ]);
       toast.success(m.cycle_send_success());
       onClose();

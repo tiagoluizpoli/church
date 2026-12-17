@@ -331,21 +331,21 @@ test('church admin can plan, review, and open a cycle while volunteers stay hidd
   );
 
   await page.getByTestId('open-cycle-button').click();
-  const sendDialog = page.getByTestId('cycle-open-dialog');
-  await expect(sendDialog).toContainText(
+  const openDialog = page.getByTestId('cycle-open-dialog');
+  await expect(openDialog).toContainText(
     m.cycle_send_irreversible({}, { locale: 'pt-BR' }),
   );
-  await expect(sendDialog.getByTestId('cycle-open-summary')).toBeVisible();
-  await expect(sendDialog.getByTestId('cycle-open-summary')).toContainText(
+  await expect(openDialog.getByTestId('cycle-open-summary')).toBeVisible();
+  await expect(openDialog.getByTestId('cycle-open-summary')).toContainText(
     m.cycle_send_events_other(
       { count: month.expectedEvents + 1 },
       { locale: 'pt-BR' },
     ),
   );
-  await expect(sendDialog.getByTestId('cycle-open-summary')).toContainText(
+  await expect(openDialog.getByTestId('cycle-open-summary')).toContainText(
     m.cycle_send_prefill_one({}, { locale: 'pt-BR' }),
   );
-  await sendDialog.getByTestId('confirm-cycle-open-button').click();
+  await openDialog.getByTestId('confirm-cycle-open-button').click();
   await expect(page.getByTestId('selected-cycle-state')).toHaveText(
     m.cycle_state_sent({}, { locale: 'pt-BR' }),
   );

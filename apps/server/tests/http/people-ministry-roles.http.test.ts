@@ -3394,7 +3394,7 @@ const checksOf = (membershipId: string) =>
     .where(eq(availabilityCheck.ministryMembershipId, membershipId));
 
 /**
- * val's Worship checks: a pending one with a saved answer in November (sent),
+ * val's Worship checks: a pending one with a saved answer in November (open),
  * a confirmed one in December (draft) and a confirmed one in a past October.
  */
 async function answeredChecks() {

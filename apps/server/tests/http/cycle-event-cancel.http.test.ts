@@ -69,7 +69,7 @@ import { buildDrizzleCalendarChanges } from '@/tests/test-support/calendar-chang
 import {
   at,
   CHURCH_OCTOBER_1_NOON,
-  seedSentSunday,
+  seedOpenSunday,
   seedVolunteer,
   staff,
 } from '@/tests/test-support/cancellation-fixture';
@@ -173,7 +173,7 @@ afterEach(() => {
 
 type Persona = 'admin' | 'member' | 'leader' | 'anonymous';
 
-type Sunday = Awaited<ReturnType<typeof seedSentSunday>>;
+type Sunday = Awaited<ReturnType<typeof seedOpenSunday>>;
 
 interface SignInInput {
   sunday: Sunday;
@@ -299,7 +299,7 @@ async function seedOtherAdmin({ sunday }: { sunday: Sunday }) {
 
 describe('POST /admin/cycles/:cycleId/events/:eventId/cancel/preview', () => {
   it('reports the published-told impact per participating Ministry and writes nothing', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     const before = await writeSnapshot();
 
@@ -335,7 +335,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/cancel/preview', () => {
 
 describe('POST /admin/cycles/:cycleId/events/:eventId/cancel', () => {
   it('cancels the Event in one transaction and enqueues one N9 per published Volunteer and deduped N10', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     await seedOtherAdmin({ sunday });
     const actingUserId = sunday.seed.adminUserId;
@@ -460,7 +460,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/cancel', () => {
   });
 
   it('cancels the Event without changing the status of its EventTimeBlocks', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
 
     await confirm(sunday);
@@ -470,7 +470,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/cancel', () => {
   });
 
   it('recalculates over a stale preview: a Volunteer published after it is told too', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     const previewed = await preview(sunday);
     expect(previewed.json().volunteerCount).toBe(2);
@@ -504,7 +504,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/cancel', () => {
   });
 
   it('accepts the pt-BR word and still gates a zero-impact Event', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     await db.delete(assignment);
 
@@ -535,7 +535,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/cancel', () => {
     ['pt-BR', 'cancel'],
     ['en', ''],
   ] as const)('refuses the %s confirmation %j with a localized CANCEL_CONFIRMATION and writes nothing', async (locale, confirmation) => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     const before = await writeSnapshot();
 
@@ -555,7 +555,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/cancel', () => {
   });
 
   it('refuses a missing confirmation through shared schema validation', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
 
     const response = await confirm({ ...sunday, payload: {} });
@@ -566,7 +566,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/cancel', () => {
   });
 
   it('serializes a racing double confirm into one commit and one outbox set', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
 
     const results = await Promise.all([confirm(sunday), confirm(sunday)]);
@@ -593,7 +593,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/cancel', () => {
   });
 
   it('rolls everything back when an outbox write fails after N9 was queued', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     notifications.failKind = 'event_changed';
     const before = await writeSnapshot();
@@ -605,7 +605,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/cancel', () => {
   });
 
   it('refuses a started Event with the admin window code and writes nothing', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     setTestClock({ instant: at('09:00') });
     const before = await writeSnapshot();
@@ -631,7 +631,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/cancel', () => {
     'draft',
     'past',
   ] as const)('refuses a %s Cycle as ILLEGAL_STATE_TRANSITION', async (state) => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     await db.update(cycle).set({ state }).where(eq(cycle.id, sunday.cycleId));
     const before = await writeSnapshot();
@@ -646,7 +646,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/cancel', () => {
   });
 
   it('answers 404 to an unknown, foreign or wrong-Cycle Event', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     const otherCycle = await buildCycle({
       db,
@@ -682,7 +682,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/cancel', () => {
     ['member', 403],
     ['leader', 403],
   ] as const)('answers %s with %i on both routes', async (persona, status) => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday, persona });
     const before = await writeSnapshot();
 
@@ -718,7 +718,7 @@ function confirmBlock(input: BlockInput) {
 
 describe('POST …/event-time-blocks/:eventTimeBlockId/cancel(/preview)', () => {
   it('previews only the block and writes nothing', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     const before = await writeSnapshot();
 
@@ -740,7 +740,7 @@ describe('POST …/event-time-blocks/:eventTimeBlockId/cancel(/preview)', () => 
   });
 
   it('cancels only that block while a sibling has started, leaving Event and sibling untouched', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     setTestClock({ instant: at('09:30') });
     const actingUserId = sunday.seed.adminUserId;
@@ -799,7 +799,7 @@ describe('POST …/event-time-blocks/:eventTimeBlockId/cancel(/preview)', () => 
   });
 
   it('refuses a started block with the admin window code and writes nothing', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     setTestClock({ instant: at('09:30') });
     const before = await writeSnapshot();
@@ -817,7 +817,7 @@ describe('POST …/event-time-blocks/:eventTimeBlockId/cancel(/preview)', () => 
   });
 
   it('answers 404 to an unknown block or a block of another Event', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     const other = await buildEvent({
       db,
@@ -846,7 +846,7 @@ describe('POST …/event-time-blocks/:eventTimeBlockId/cancel(/preview)', () => 
   });
 
   it('refuses a repeated cancel with 409 and writes nothing more', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     const input = { ...sunday, blockId: sunday.serviceId };
     expect((await confirmBlock(input)).statusCode).toBe(200);
@@ -859,7 +859,7 @@ describe('POST …/event-time-blocks/:eventTimeBlockId/cancel(/preview)', () => 
   });
 
   it('enqueues N9 for the block Shifts only and N10 with the block bounds and its told counts', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     await seedOtherAdmin({ sunday });
 
@@ -922,7 +922,7 @@ describe('cancelling with the hidden option', () => {
     [{ confirmation: 'cancel', hidden: false }, false],
     [{ confirmation: 'cancel', hidden: true }, true],
   ])('cancels the Event with %j, storing hidden %s on the Event only', async (payload, hidden) => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
 
     const response = await confirm({ ...sunday, payload });
@@ -938,7 +938,7 @@ describe('cancelling with the hidden option', () => {
     [{ confirmation: 'cancel' }, false],
     [{ confirmation: 'cancel', hidden: true }, true],
   ])('cancels one block with %j, storing hidden %s on that block only', async (payload, hidden) => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
 
     const response = await confirmBlock({
@@ -955,7 +955,7 @@ describe('cancelling with the hidden option', () => {
   });
 
   it('stores nothing hidden when the cancellation rolls back', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     notifications.failKind = 'event_changed';
     const before = await writeSnapshot();
@@ -989,7 +989,7 @@ function setHidden({ cycleId, eventId, blockId, hidden }: SetHiddenInput) {
 
 /** A seeded Sunday whose Event, or Service block, is already cancelled. */
 async function cancelledSunday(scope: 'event' | 'block') {
-  const sunday = await seedSentSunday();
+  const sunday = await seedOpenSunday();
   signIn({ sunday });
   const blockId = scope === 'block' ? sunday.serviceId : undefined;
   const cancelled = blockId
@@ -1044,7 +1044,7 @@ describe('PUT …/events/:eventId[/event-time-blocks/:eventTimeBlockId]/hidden',
     ['an active block', 'serviceId', true],
     ['an active block', 'serviceId', false],
   ] as const)('answers 409 to %s (%s, hidden %s) and writes nothing', async (_name, block, hidden) => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     const before = await writeSnapshot();
 

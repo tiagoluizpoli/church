@@ -103,7 +103,6 @@ function getChangedSections({
     .sort();
 }
 
-/** The `api:` keys in the log's `## Log` table; the key-format section above it only shows the format. */
 /** How many rows of the Log table carry each key; a key twice in one row counts once. */
 function countApiKeyRows(log: string): Map<string, number> {
   const table = log.split(/^## Log$/m)[1] ?? '';

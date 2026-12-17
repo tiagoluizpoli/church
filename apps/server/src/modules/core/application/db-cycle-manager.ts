@@ -25,9 +25,9 @@ import type {
   GetOpenSummaryManagerInput,
   ICycleManager,
   ListCyclesManagerInput,
-  LoadSendableCycleInput,
+  LoadOpenableCycleInput,
+  OpenableCycle,
   OpenCycleManagerInput,
-  SendableCycle,
   SuggestNextCycleInput,
   UpdateCycleManagerInput,
 } from '../domain/contracts/application/cycle-manager';
@@ -253,7 +253,7 @@ export class DbCycleManager implements ICycleManager {
 
     // Read-only and unlocked: advisory facts that Open recomputes under the lock.
     return this.unitOfWork.run(async (tx) => {
-      const { draftEvents } = await this.loadSendableCycle({
+      const { draftEvents } = await this.loadOpenableCycle({
         ...input,
         timeZone: church.timezone,
         tx,
@@ -288,7 +288,7 @@ export class DbCycleManager implements ICycleManager {
         tx,
       });
 
-      const { cycle, draftEvents } = await this.loadSendableCycle({
+      const { cycle, draftEvents } = await this.loadOpenableCycle({
         ...input,
         timeZone: church.timezone,
         tx,
@@ -439,12 +439,12 @@ export class DbCycleManager implements ICycleManager {
    * A Draft Cycle with at least one Event, every saved graph passing the
    * shared final-graph rules; refused otherwise, before anything is written.
    */
-  private async loadSendableCycle({
+  private async loadOpenableCycle({
     churchId,
     cycleId,
     timeZone,
     tx,
-  }: LoadSendableCycleInput): Promise<SendableCycle> {
+  }: LoadOpenableCycleInput): Promise<OpenableCycle> {
     const cycle = await this.ensureResolvedCycle({
       cycle: await this.cycleRepository.getById({ churchId, cycleId, tx }),
       churchTimeZone: timeZone,

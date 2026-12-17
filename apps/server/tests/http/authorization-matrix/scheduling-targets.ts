@@ -7,7 +7,7 @@ import { testDb } from '@/tests/integration/repositories/setup';
  * The Scheduling targets every Scheduling row group shares, found once in the
  * seeded graph by natural key. Igreja Semente's Kids is the Ministry: Natália
  * and Otávio lead it, Rafael serves in it, and Alice Viana is a Kids
- * Volunteer on no schedule. Three Cycles exist: last month's (open and
+ * Volunteer on no schedule. Three Cycles exist: last month's (opened and
  * published, past), next month's (Kids published, holding the Swap requests)
  * and the one after (open, availability asked, no Assignments).
  */

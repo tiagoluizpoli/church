@@ -67,12 +67,11 @@ describe('buildScheduleSummaries (US2/Iteration 3 — real columns, sole data so
     expect(summaries[0]?.isPartOf).toBe(false);
   });
 
-  it('sorts by parsed start date, not alphabetically by the formatted label', () => {
+  it("keeps the server's start-date order, not the formatted labels' alphabetical order", () => {
     const summaries = buildScheduleSummaries({
       cycles: [
         // A "Sep 1, 2027" label alphabetically precedes "Sep 2, 2026" as a
-        // string, even though 2026 comes first chronologically — this is
-        // the exact bug the fix replaces (research/critique P1).
+        // string, even though 2026 comes first chronologically.
         makeCycleSummary({
           cycleId: 'cycle-2026',
           name: 'Earlier Cycle',

@@ -108,14 +108,14 @@ export interface EnsureResolvedCycleInput {
   tx?: TransactionContext;
 }
 
-export interface LoadSendableCycleInput {
+export interface LoadOpenableCycleInput {
   churchId: ChurchId;
   cycleId: CycleId;
   timeZone: string;
   tx: TransactionContext;
 }
 
-export interface SendableCycle {
+export interface OpenableCycle {
   cycle: Cycle;
   draftEvents: EventWithEventTimeBlocks[];
 }

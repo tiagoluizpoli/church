@@ -41,7 +41,7 @@ export function createDevelopmentReseedPhases({
         recipe: createDevelopmentRecipe({ anchor, objectStorage }),
       }),
     verify: ({ seeded }) => verifyDevelopmentGraph({ db, seeded }),
-    // After verification: the graph invariants describe the open history
+    // After verification: the graph invariants describe the opened history
     // alone. This open Cycle is the large one for the suggestion dialog.
     upcoming: async ({ seeded }) => {
       await runSeedRecipe({

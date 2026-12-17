@@ -145,7 +145,7 @@ export async function staff({
  * Caio (Service, pending). Edu only marked both Shifts unavailable. Ana's
  * last-told snapshot also holds an unrelated entry.
  */
-export async function seedSentSunday() {
+export async function seedOpenSunday() {
   const seed = await seedSchedulingPhase3Base();
   const churchId = seed.churchAId;
   const cycle = await buildCycle({

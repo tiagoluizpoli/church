@@ -881,7 +881,7 @@ describe('CycleReviewCard weekly review', () => {
     return screen.findByRole('grid', { name: m.cycle_review_title() });
   }
 
-  it('orders Events by start inside Church-local weeks, using the Church day rather than the UTC day', async () => {
+  it('groups Events into Church-local weeks in the order they arrive, using the Church day rather than the UTC day', async () => {
     const table = await renderWeeks([
       reviewEvent({
         id: 'e1',

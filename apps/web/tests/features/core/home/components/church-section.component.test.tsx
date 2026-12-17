@@ -60,7 +60,7 @@ function cycle(input: CycleInput): ListCycles200CyclesItem {
   };
 }
 
-const NOVEMBER_SENT = cycle({
+const NOVEMBER_OPEN = cycle({
   id: 'november',
   name: 'November',
   startDate: '2026-11-01',
@@ -303,7 +303,7 @@ describe('Cycle band timeline', () => {
 
   it('shows the running Open Cycle as a timeline from its first to its last day', async () => {
     givenProgress({ hasEverOpenedCycle: true });
-    givenAnchors({ current: NOVEMBER_SENT });
+    givenAnchors({ current: NOVEMBER_OPEN });
     renderSection(true);
 
     expect(
@@ -326,7 +326,7 @@ describe('Cycle band timeline', () => {
 
   it('shows a draft next Cycle beside the current Open one', async () => {
     givenProgress({ hasEverOpenedCycle: true });
-    givenAnchors({ current: NOVEMBER_SENT, next: DECEMBER_DRAFT });
+    givenAnchors({ current: NOVEMBER_OPEN, next: DECEMBER_DRAFT });
     renderSection(true);
 
     expect(
@@ -340,7 +340,7 @@ describe('Cycle band timeline', () => {
   it('links the current and nearest upcoming open cycles separately', async () => {
     givenProgress({ hasEverOpenedCycle: true });
     givenAnchors({
-      current: NOVEMBER_SENT,
+      current: NOVEMBER_OPEN,
       next: { ...DECEMBER_DRAFT, state: 'open' },
     });
     renderSection(true);
@@ -366,7 +366,7 @@ describe('Cycle band timeline', () => {
     ).toBeVisible();
     expect(planCycle()).not.toBeInTheDocument();
 
-    givenAnchors({ current: NOVEMBER_SENT });
+    givenAnchors({ current: NOVEMBER_OPEN });
     await userEvent.click(screen.getByRole('button', { name: m.home_retry() }));
 
     expect(

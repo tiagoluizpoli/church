@@ -44,10 +44,10 @@ test('a Ministry leader sees only their led Ministry workspace', async ({
     },
   );
   expect(eventResponse.status()).toBe(201);
-  const sendResponse = await admin.post(
+  const openResponse = await admin.post(
     `/api/v1/admin/cycles/${cycle.id}/open`,
   );
-  expect(sendResponse.ok()).toBeTruthy();
+  expect(openResponse.ok()).toBeTruthy();
   await admin.dispose();
   await signInPersonaPage({ page, persona: journey.personas.ministryLeader });
 

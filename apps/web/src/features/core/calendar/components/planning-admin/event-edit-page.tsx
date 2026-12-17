@@ -3,7 +3,7 @@ import { EventCancelDialog } from './event-cancel-dialog';
 import { EventDeleteButton } from './event-delete-button';
 import { EventDetailsForm } from './event-details-form';
 import type {
-  EditsSentDetailsInput,
+  EditsOpenDetailsInput,
   EventEditFormProps,
   EventEditPageProps,
   FindGraphInput,
@@ -40,7 +40,7 @@ export function EventEditPage({ cycleId, eventId }: EventEditPageProps) {
       // The Draft copy invites time and block changes an Open Event refuses.
       description={({ cycle, events }) => {
         const graph = findGraph({ events, eventId });
-        return editsSentDetails({ cycle, graph }) ||
+        return editsOpenDetails({ cycle, graph }) ||
           (graph && isReadOnly({ cycle, graph }))
           ? null
           : m.event_editor_edit_description();
@@ -74,7 +74,7 @@ export function EventEditPage({ cycleId, eventId }: EventEditPageProps) {
             </div>
           );
         }
-        if (editsSentDetails({ cycle, graph })) {
+        if (editsOpenDetails({ cycle, graph })) {
           return <EventDetailsForm cycleId={cycleId} graph={graph} />;
         }
         if (isReadOnly({ cycle, graph })) {
@@ -129,12 +129,12 @@ function findGraph({ events, eventId }: FindGraphInput) {
 }
 
 /** An Open Cycle's scheduled Event edits its details only. */
-function editsSentDetails({ cycle, graph }: EditsSentDetailsInput) {
+function editsOpenDetails({ cycle, graph }: EditsOpenDetailsInput) {
   return cycle.state === 'open' && graph?.event.status === 'scheduled';
 }
 
 /** Neither a Draft Event of a Draft Cycle nor an Open Event's details. */
 function isReadOnly({ cycle, graph }: IsReadOnlyInput) {
   const isDraft = cycle.state === 'draft' && graph.event.status === 'draft';
-  return !isDraft && !editsSentDetails({ cycle, graph });
+  return !isDraft && !editsOpenDetails({ cycle, graph });
 }

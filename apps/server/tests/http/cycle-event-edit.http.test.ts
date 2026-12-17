@@ -918,7 +918,7 @@ describe('Público and place on an edited Event', () => {
 });
 
 describe('Público and place on an Open Event', () => {
-  async function seedSent() {
+  async function seedOpen() {
     const seed = await signIn();
     const target = await seedCycle({ churchId: seed.churchAId, state: 'open' });
     const fixture = await seedGeneratedEvent({
@@ -941,7 +941,7 @@ describe('Público and place on an Open Event', () => {
   }
 
   it('changes Público and place of a block that has not started, leaving the others', async () => {
-    const { cycleId, fixture } = await seedSent();
+    const { cycleId, fixture } = await seedOpen();
 
     const response = await patchDetails({
       cycleId,
@@ -974,7 +974,7 @@ describe('Público and place on an Open Event', () => {
   });
 
   it('sets a Church Address as the place of a block that has not started, and refuses it on a started one', async () => {
-    const { cycleId, fixture } = await seedSent();
+    const { cycleId, fixture } = await seedOpen();
     const [row] = await db
       .select({ churchId: eventTimeBlock.churchId })
       .from(eventTimeBlock)
@@ -1019,7 +1019,7 @@ describe('Público and place on an Open Event', () => {
   });
 
   it('refuses a change to a started block but accepts it unchanged', async () => {
-    const { cycleId, fixture } = await seedSent();
+    const { cycleId, fixture } = await seedOpen();
     setTestClock({ instant: parseInstant({ value: at('09:30') }) });
 
     const changed = await patchDetails({
@@ -1047,7 +1047,7 @@ describe('Público and place on an Open Event', () => {
   });
 
   it('404s a block of another Event', async () => {
-    const { cycleId, fixture } = await seedSent();
+    const { cycleId, fixture } = await seedOpen();
 
     const response = await patchDetails({
       cycleId,

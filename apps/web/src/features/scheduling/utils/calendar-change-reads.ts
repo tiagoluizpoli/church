@@ -16,7 +16,7 @@ const OPEN_EVENT_READS: readonly InvalidateQueryFilters[] = [
 
 /** Scheduling and availability reads that follow a calendar change. */
 export const schedulingCalendarChangeReads: CalendarChangeReads = {
-  cycleSent: [PREPARE_READS],
+  cycleOpened: [PREPARE_READS],
   openEventChanged: OPEN_EVENT_READS,
   openEventCancelled: [
     ...OPEN_EVENT_READS,

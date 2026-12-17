@@ -14,15 +14,15 @@ export function eventTimeBlockMovePath({
   moves,
 }: EventTimeBlockMovePathInput): EventTimeBlockMovePath {
   const [first] = moves;
-  const asSent = first
+  const asOpened = first
     ? { start: first.previousStart, end: first.previousEnd }
     : { start: currentStart, end: currentEnd };
   const steps = [
-    asSent,
+    asOpened,
     ...moves.map(({ newStart, newEnd }) => ({ start: newStart, end: newEnd })),
   ];
   const moved =
-    compareInstants({ left: asSent.start, right: currentStart }) !== 0 ||
-    compareInstants({ left: asSent.end, right: currentEnd }) !== 0;
+    compareInstants({ left: asOpened.start, right: currentStart }) !== 0 ||
+    compareInstants({ left: asOpened.end, right: currentEnd }) !== 0;
   return { moved, steps };
 }

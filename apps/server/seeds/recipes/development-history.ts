@@ -310,7 +310,7 @@ export function planEvents({
 }
 
 interface MaterializeEventInput {
-  /** Defaults to a published slice of a past Event: the open history. */
+  /** Defaults to a published slice of a past Event: the opened history. */
   participationState?: ParticipationState;
   eventStatus?: EventStatus;
   db: SeedWriter;
@@ -1163,7 +1163,7 @@ export function staffByRotation({
 }
 
 /**
- * The previous complete calendar month as an open historical Cycle:
+ * The previous complete calendar month as an opened historical Cycle:
  * every gathering materialized, every Ministry's slice published, mostly
  * fully staffed by rotation, plus the blueprint's trail of unavailability,
  * replacements and cross-Ministry service. Nothing reaches the
@@ -1787,7 +1787,7 @@ async function markPublicEventChanges({
     start: addMinutes({ instant: currentStart, minutes }),
     end: addMinutes({ instant: currentEnd, minutes }),
   });
-  const asSent = shifted(-120);
+  const asOpened = shifted(-120);
   const hop = shifted(1440);
   await buildEventTimeBlockMove({
     db,
@@ -1798,8 +1798,8 @@ async function markPublicEventChanges({
     }),
     movedAt: shifted(-2880).start,
     eventTimeBlockId: moved.id,
-    previousStart: asSent.start,
-    previousEnd: asSent.end,
+    previousStart: asOpened.start,
+    previousEnd: asOpened.end,
     newStart: hop.start,
     newEnd: hop.end,
   });

@@ -508,7 +508,7 @@ export interface MinistryParticipationRepository {
   ): Promise<ScopeParticipatingMinistry[]>;
   /**
    * Drops only these Assignments' entries from every last-told snapshot of
-   * the Cycle, keeping each row (even emptied) and its `toldAt`, so Open
+   * the Cycle, keeping each row (even emptied) and its `toldAt`, so Send
    * updates neither reports them as removals nor loses a genuine change.
    */
   removeLastToldAssignments(

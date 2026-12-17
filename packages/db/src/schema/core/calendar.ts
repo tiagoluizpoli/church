@@ -148,9 +148,9 @@ export const eventTimeBlock = pgTable(
 );
 
 /**
- * Append-only: one row per EventTimeBlock move made after its Cycle was sent,
+ * Append-only: one row per EventTimeBlock move made after its Cycle was opened,
  * written in the move's transaction. The first row's previous bounds are the
- * as-sent time.
+ * as-opened time.
  */
 export const eventTimeBlockMove = pgTable(
   'event_time_block_move',

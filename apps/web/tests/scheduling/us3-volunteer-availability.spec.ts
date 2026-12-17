@@ -185,10 +185,10 @@ async function setUpTwoMinistryOverlapCycle({
   );
   expect(applyResponse.ok()).toBeTruthy();
 
-  const sendResponse = await page.request.post(
+  const openResponse = await page.request.post(
     `${SERVER_URL}/api/v1/admin/cycles/${cycle.id}/open`,
   );
-  expect(sendResponse.ok()).toBeTruthy();
+  expect(openResponse.ok()).toBeTruthy();
 
   await askAvailabilityForMinistry({
     page,

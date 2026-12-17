@@ -336,7 +336,7 @@ async function cycleState(cycleId: string) {
 }
 
 /** The Church's durable Open history, read through the setup-progress seam. */
-async function everSent(): Promise<boolean> {
+async function everOpened(): Promise<boolean> {
   const response = await app.inject({
     method: 'GET',
     url: '/api/v1/admin/setup-progress',
@@ -538,11 +538,11 @@ describe('GET /admin/cycles/:cycleId/open-summary', () => {
     });
     const missing = await getSummary({ cycleId: crypto.randomUUID() });
     const foreignSummary = await getSummary({ cycleId: foreign.id });
-    const foreignSend = await open({ cycleId: foreign.id });
+    const foreignOpen = await open({ cycleId: foreign.id });
     expect([
       missing.statusCode,
       foreignSummary.statusCode,
-      foreignSend.statusCode,
+      foreignOpen.statusCode,
     ]).toEqual([404, 404, 404]);
     expect(foreignSummary.json()).toEqual(missing.json());
 
@@ -764,7 +764,7 @@ describe('POST /admin/cycles/:cycleId/open', () => {
       },
     ]);
 
-    // Leadership gained after Send does not widen the captured recipients.
+    // Leadership gained after Open does not widen the captured recipients.
     await seedMember({
       churchId,
       userId: 'late-leader',
@@ -816,29 +816,29 @@ describe('POST /admin/cycles/:cycleId/open', () => {
     });
     expect(await staffingCounts()).toEqual({ inclusions: 0, shifts: 0 });
     expect(await queuedNotifications()).toEqual([]);
-    expect(await everSent()).toBe(false);
+    expect(await everOpened()).toBe(false);
 
     // Retrying the whole Open succeeds once the failure is gone.
     expect((await open({ cycleId: target.id })).statusCode).toBe(204);
     expect(await staffingCounts()).toEqual({ inclusions: 2, shifts: 2 });
     expect(await queuedNotifications()).toHaveLength(1);
-    expect(await everSent()).toBe(true);
+    expect(await everOpened()).toBe(true);
   });
 
   it('records durable Open history that survives the Cycle becoming Past', async () => {
     const seed = await signIn();
     const target = await seedCycle({ churchId: seed.churchAId });
     expect((await postEvening({ cycleId: target.id })).statusCode).toBe(201);
-    expect(await everSent()).toBe(false);
+    expect(await everOpened()).toBe(false);
 
     expect((await open({ cycleId: target.id })).statusCode).toBe(204);
-    expect(await everSent()).toBe(true);
+    expect(await everOpened()).toBe(true);
 
     setTestClock({ instant: parseInstant({ value: AFTER_CYCLE_END }) });
     await listCycles();
 
     expect((await cycleState(target.id)).state).toBe('past');
-    expect(await everSent()).toBe(true);
+    expect(await everOpened()).toBe(true);
   });
 
   it('never records Open history for a draft that expires unopened', async () => {
@@ -850,7 +850,7 @@ describe('POST /admin/cycles/:cycleId/open', () => {
     await listCycles();
 
     expect((await cycleState(target.id)).state).toBe('past');
-    expect(await everSent()).toBe(false);
+    expect(await everOpened()).toBe(false);
   });
 
   it('serializes simultaneous Opens so the handoff and its N2 set happen once', async () => {

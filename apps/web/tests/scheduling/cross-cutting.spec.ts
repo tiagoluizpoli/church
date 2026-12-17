@@ -82,10 +82,10 @@ test.describe('DL4-X1 church isolation', () => {
     );
     expect(detailResponse.status()).toBe(404);
 
-    const sendResponse = await page.request.post(
+    const openResponse = await page.request.post(
       `${SERVER_URL}/api/v1/admin/cycles/${churchA.cycle.id}/open`,
     );
-    expect(sendResponse.status()).toBe(404);
+    expect(openResponse.status()).toBe(404);
 
     // Same check from the UI: the cycle list never renders churchA's cycle.
     await page.goto('/app/cycles');

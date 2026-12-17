@@ -264,7 +264,7 @@ async function standingRuleProblems({
 
 interface CycleProblemsInput extends ChurchScopedInput {
   anchor: CalendarDay;
-  /** The open history's Cycle: every other check here reads only its rows. */
+  /** The opened history's Cycle: every other check here reads only its rows. */
   historyCycleId: string;
   /** Kids' published Cycle for the month after the anchor's (the Swap request board). */
   swapBoardCycle: { startDate: CalendarDay; endDate: CalendarDay };
@@ -736,7 +736,7 @@ async function notificationProblems({
 }
 
 /**
- * The gatherings and open historical cycle against the blueprint and the
+ * The gatherings and opened historical cycle against the blueprint and the
  * anchor: standing rules, the one open cycle and nothing from the anchor's
  * month on, published participation staffing, no unresolved overlap, and
  * the history trail.

@@ -72,7 +72,7 @@ export interface DevelopmentRecipeResult {
   church: SeededChurchSummary;
   secondChurch: SeededChurchSummary;
   keyPersonas: readonly KeyPersona[];
-  /** The previous complete month before the anchor's, open and published. */
+  /** The previous complete month before the anchor's, opened and published. */
   historicalCycle: SeededHistoricalCycle;
   /** Kids' published Cycle for the month after the anchor's, holding the Swap requests. */
   swapBoardCycle: SeededHistoricalCycle;

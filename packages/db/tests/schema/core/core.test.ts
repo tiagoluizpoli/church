@@ -207,43 +207,6 @@ describe('Core Schema Integration', () => {
   });
 
   describe('Access Level Model', () => {
-    it('should identify ministry leader via ministry_access_level', async () => {
-      const [insertedMinistry] = await testDb
-        .insert(ministry)
-        .values({ name: 'Worship', churchId })
-        .returning();
-      if (!insertedMinistry) throw new Error('Ministry insert failed');
-
-      const [insertedUser] = await testDb
-        .insert(user)
-        .values({ id: 'u1', name: 'Leader User', email: 'leader@test.com' })
-        .returning();
-      if (!insertedUser) throw new Error('User insert failed');
-
-      const [insertedVolunteer] = await testDb
-        .insert(volunteer)
-        .values({ userId: insertedUser.id, churchId })
-        .returning();
-      if (!insertedVolunteer) throw new Error('Volunteer insert failed');
-
-      await testDb.insert(ministryMembership).values({
-        churchId,
-        ministryId: insertedMinistry.id,
-        volunteerId: insertedVolunteer.id,
-        ministryAccessLevel: 'leader',
-      });
-
-      const leaderLink = await testDb.query.ministryMembership.findFirst({
-        where: and(
-          eq(ministryMembership.ministryId, insertedMinistry.id),
-          eq(ministryMembership.ministryAccessLevel, 'leader'),
-        ),
-      });
-
-      expect(leaderLink).toBeDefined();
-      expect(leaderLink?.volunteerId).toBe(insertedVolunteer.id);
-    });
-
     it('should identify a team leader via ministry_membership_team.access_level, scoped to that team', async () => {
       const [insertedMinistry] = await testDb
         .insert(ministry)
@@ -283,8 +246,7 @@ describe('Core Schema Integration', () => {
         .returning();
       if (!insertedVolunteer) throw new Error('Volunteer insert failed');
 
-      // Team leadership does not require ministry-wide leadership — the
-      // membership stays at the default ministry access level.
+      // Team leadership does not require ministry-wide leadership.
       const [insertedMembership] = await testDb
         .insert(ministryMembership)
         .values({

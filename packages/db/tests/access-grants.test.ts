@@ -2,7 +2,12 @@ import { asc, eq } from 'drizzle-orm';
 import pg from 'pg';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { clearDatabase, testDb } from './schema/setup';
-import { grantChurchAdmin, revokeChurchAdmin } from '@/access-grants';
+import {
+  grantChurchAdmin,
+  grantMinistryLeader,
+  revokeChurchAdmin,
+  revokeMinistryLeader,
+} from '@/access-grants';
 import { getIntegrationDatabaseUrl } from '@/integration-database-url';
 import * as schema from '@/schema';
 import { createChurch } from '@/tenancy';
@@ -197,5 +202,73 @@ describe('taking Admin away', () => {
     await revokeChurchAdmin({ db: testDb, churchId: CHURCH, userId: 'ana' });
 
     expect(await grantsOf(CHURCH)).toEqual([held('ana', 'owner')]);
+  });
+});
+
+describe('a Ministry leader', () => {
+  const KIDS = 'd1000000-0000-4000-8000-0000000000a1';
+  const MUSIC = 'd1000000-0000-4000-8000-0000000000a2';
+  const leads = (userId: string, ministryId: string) => ({
+    userId,
+    role: 'ministry-leader',
+    ministryId,
+  });
+
+  beforeEach(async () => {
+    await clearDatabase();
+    await createChurch({
+      db: testDb,
+      id: CHURCH,
+      name: 'Grant Church',
+      slug: 'grant-church',
+    });
+    await testDb.insert(schema.ministry).values([
+      { id: KIDS, churchId: CHURCH, name: 'Kids' },
+      { id: MUSIC, churchId: CHURCH, name: 'Music' },
+    ]);
+    await testDb.insert(schema.user).values(
+      ['ana', 'bia'].map((id) => ({
+        id,
+        name: id,
+        email: `${id}@grants.test`,
+      })),
+    );
+  });
+
+  it('holds one grant for the Ministry, however often it is given', async () => {
+    const kids = { db: testDb, churchId: CHURCH, ministryId: KIDS };
+    await grantMinistryLeader({ ...kids, userId: 'ana' });
+    await grantMinistryLeader({ ...kids, userId: 'ana' });
+
+    expect(await grantsOf(CHURCH)).toEqual([leads('ana', KIDS)]);
+  });
+
+  it('loses the named Ministry alone, and nobody else loses anything', async () => {
+    const church = { db: testDb, churchId: CHURCH };
+    await grantChurchAdmin({ ...church, userId: 'ana' });
+    await grantMinistryLeader({ ...church, ministryId: KIDS, userId: 'ana' });
+    await grantMinistryLeader({ ...church, ministryId: MUSIC, userId: 'ana' });
+    await grantMinistryLeader({ ...church, ministryId: KIDS, userId: 'bia' });
+
+    await revokeMinistryLeader({
+      ...church,
+      ministryIds: [KIDS],
+      userId: 'ana',
+    });
+
+    expect(await grantsOf(CHURCH)).toEqual([
+      leads('ana', MUSIC),
+      held('ana', 'owner'),
+      leads('bia', KIDS),
+    ]);
+  });
+
+  it('keeps every Ministry when none is named', async () => {
+    const church = { db: testDb, churchId: CHURCH, userId: 'ana' };
+    await grantMinistryLeader({ ...church, ministryId: KIDS });
+
+    await revokeMinistryLeader({ ...church, ministryIds: [] });
+
+    expect(await grantsOf(CHURCH)).toEqual([leads('ana', KIDS)]);
   });
 });

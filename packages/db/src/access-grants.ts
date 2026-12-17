@@ -4,11 +4,20 @@ import type { TenancyWriter } from './tenancy';
 
 /** The Access Roles that make somebody a Church admin. */
 const CHURCH_ADMIN_ROLES = ['owner', 'admin'];
+const MINISTRY_LEADER_ROLE = 'ministry-leader';
 
 export interface ChurchGrantInput {
   db: TenancyWriter;
   churchId: string;
   userId: string;
+}
+
+export interface GrantMinistryLeaderInput extends GrantChurchAdminInput {
+  ministryId: string;
+}
+
+export interface RevokeMinistryLeaderInput extends ChurchGrantInput {
+  ministryIds: string[];
 }
 
 type ChurchAdminIdsInput = Pick<ChurchGrantInput, 'db' | 'churchId'>;
@@ -85,6 +94,46 @@ export async function revokeChurchAdmin({
         eq(accessGrant.churchId, churchId),
         isNull(accessGrant.ministryId),
         eq(accessGrant.role, 'admin'),
+      ),
+    );
+}
+
+/**
+ * Makes a person leader of a Ministry; nothing for somebody who already is.
+ * Call it, like `revokeMinistryLeader`, only with their Ministry Membership
+ * locked (the Volunteer profile before it) or written in the same transaction:
+ * a grant changes without touching that row, so nothing else makes two changes
+ * of one person's level wait for each other.
+ */
+export async function grantMinistryLeader({
+  db,
+  churchId,
+  ministryId,
+  userId,
+  id,
+}: GrantMinistryLeaderInput): Promise<void> {
+  await db
+    .insert(accessGrant)
+    .values({ id, userId, churchId, ministryId, role: MINISTRY_LEADER_ROLE })
+    .onConflictDoNothing();
+}
+
+/** Takes a person's leadership of these Ministries away, under the same lock. */
+export async function revokeMinistryLeader({
+  db,
+  churchId,
+  ministryIds,
+  userId,
+}: RevokeMinistryLeaderInput): Promise<void> {
+  if (ministryIds.length === 0) return;
+  await db
+    .delete(accessGrant)
+    .where(
+      and(
+        eq(accessGrant.userId, userId),
+        eq(accessGrant.churchId, churchId),
+        inArray(accessGrant.ministryId, ministryIds),
+        eq(accessGrant.role, MINISTRY_LEADER_ROLE),
       ),
     );
 }

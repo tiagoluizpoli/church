@@ -261,6 +261,51 @@ describe('DrizzleAuthorityActorResolver + AuthorityService (integration)', () =>
     expect(decision).toEqual({ allowed: true });
   });
 
+  it('keeps leadership to the Ministry they lead, where they also volunteer in one that somebody else leads', async () => {
+    const otherMinistryId = MinistryId.from(
+      '33333333-3333-4333-8333-a33333333332',
+    );
+    await buildMinistry({
+      db: testDb,
+      id: otherMinistryId,
+      churchId,
+      name: 'Other Ministry',
+    });
+    for (const [volunteerId, ministryAccessLevel] of [
+      [leaderVolunteerId, 'volunteer'],
+      [memberVolunteerId, 'leader'],
+    ] as const) {
+      await buildMinistryMembership({
+        db: testDb,
+        churchId,
+        ministryId: otherMinistryId,
+        volunteerId,
+        ministryAccessLevel,
+        roleIds: [],
+      });
+    }
+    const resolver = new DrizzleAuthorityActorResolver({ db: testDb });
+    const levelsOf = async (userId: UserId) => {
+      const { ministryMemberships } = await resolver.resolveActor({
+        userId,
+        activeChurchId: churchId,
+      });
+      return ministryMemberships.map((fact) => [
+        fact.ministryId,
+        fact.accessLevel,
+      ]);
+    };
+
+    expect(await levelsOf(leaderUserId)).toEqual([
+      [ministryId, 'leader'],
+      [otherMinistryId, 'volunteer'],
+    ]);
+    expect(await levelsOf(volunteerUserId)).toEqual([
+      [ministryId, 'volunteer'],
+      [otherMinistryId, 'leader'],
+    ]);
+  });
+
   it("resolves a rank-and-file volunteer's own Role qualification and lets them participate in their own resource only", async () => {
     const resolver = new DrizzleAuthorityActorResolver({ db: testDb });
     const actor = await resolver.resolveActor({

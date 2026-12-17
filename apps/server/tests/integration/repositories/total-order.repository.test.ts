@@ -529,7 +529,7 @@ describe('reads the total-order rule touches', () => {
   });
 
   describe('volunteer memberships', () => {
-    it('listMemberMinistryIds returns a volunteer’s active Ministries by id', async () => {
+    it('listMemberMinistryIds returns a volunteer’s active Ministries by name', async () => {
       const { seed, churchId } = await seedBase();
       const churchAId = seed.churchAId;
       await seedMinistries({ churchId: churchAId, ns: [3, 1, 2] });
@@ -554,10 +554,10 @@ describe('reads the total-order rule touches', () => {
           churchId,
           volunteerId: VolunteerId.from(seed.adminVolunteerId),
         }),
-      ).toEqual([seed.ministryAId, uuid(1), uuid(3)].toSorted());
+      ).toEqual([uuid(1), uuid(3), seed.ministryAId]);
     });
 
-    it('listMinistryMemberships returns members by volunteer, each with roles by id', async () => {
+    it('listMinistryMemberships returns members by name, each with roles by id', async () => {
       const { seed, churchId } = await seedBase();
       const churchAId = seed.churchAId;
       await seedMinistries({ churchId: churchAId, ns: [1] });

@@ -122,7 +122,8 @@ function projectRequirementCoverage({
 
 /**
  * The Assignments in the order their Volunteers were read in. One whose Volunteer
- * wasn't read has no name, so it comes first, as a blank name does.
+ * wasn't read has no name, so it comes first, as a blank name does. SQL can't own
+ * this order: the names come from the Volunteer read, the Assignments from another.
  */
 function inVolunteerOrder({
   assignments,

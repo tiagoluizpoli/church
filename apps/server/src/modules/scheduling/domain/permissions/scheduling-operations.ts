@@ -1,7 +1,11 @@
 import type { SchedulingPermission } from './scheduling-access';
 import type { OperationDeclarations } from '@/modules/core/domain/permissions/operation-declaration';
 
-/** What each Volunteer Scheduling operation asks for (spec #1543). */
+/**
+ * What each Volunteer Scheduling operation asks for (spec #1543). Tests check it
+ * against the OpenAPI document and the authorization matrix; it enforces nothing
+ * at runtime.
+ */
 export const schedulingOperations: OperationDeclarations<SchedulingPermission> =
   {
     listSchedules: { permission: 'scheduling:schedules.view' },

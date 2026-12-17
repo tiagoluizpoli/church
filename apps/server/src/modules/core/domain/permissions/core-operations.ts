@@ -1,7 +1,10 @@
 import type { CorePermission } from './core-access';
 import type { OperationDeclarations } from './operation-declaration';
 
-/** What each Core operation asks for (spec #1543). */
+/**
+ * What each Core operation asks for (spec #1543). Tests check it against the
+ * OpenAPI document and the authorization matrix; it enforces nothing at runtime.
+ */
 export const coreOperations: OperationDeclarations<CorePermission> = {
   getChurchSettings: { permission: 'core:church-settings.view' },
   getChurchSlugAvailability: { permission: 'core:church-settings.view' },

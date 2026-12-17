@@ -5,6 +5,7 @@ import {
   type ChurchRecord,
   createDb,
   findChurchBySlug,
+  grantMinistryLeader,
   ministry,
   ministryMembership,
   user,
@@ -152,7 +153,12 @@ export async function runInitSystem({
         churchId: church.id,
         ministryId: adminMinistry.id,
         volunteerId: userVolunteer.id,
-        ministryAccessLevel: 'leader',
+      });
+      await grantMinistryLeader({
+        db: tx,
+        churchId: church.id,
+        ministryId: adminMinistry.id,
+        userId: adminUser.id,
       });
     }
 

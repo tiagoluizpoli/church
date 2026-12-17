@@ -40,14 +40,9 @@ export interface LockExistingMinistryMembershipInput {
 
 export interface TopUpMinistryMembershipInput {
   db: AnyDrizzleDb;
+  churchId: ChurchId;
+  ministryId: string;
+  userId: AcceptMinistryInvitationInput['userId'];
   membershipId: string;
   grantedAccessLevel: 'leader' | 'volunteer';
-}
-
-export interface InsertMinistryMembershipInput {
-  db: AnyDrizzleDb;
-  churchId: ChurchId;
-  volunteerId: string;
-  ministryId: MinistryId | string;
-  ministryAccessLevel: 'leader' | 'volunteer';
 }

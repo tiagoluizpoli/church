@@ -5,6 +5,7 @@ import {
   ministry,
   ministryMembership,
   ministryMembershipRole,
+  revokeMinistryLeader,
   role,
   volunteer,
 } from '@church/db';
@@ -40,7 +41,10 @@ import type {
 import type { PersonDetailRole } from '../../domain/entities/people-list-item';
 import { VolunteersInAnotherChurchError } from '../../domain/errors/volunteers-in-another-church';
 import type { MembershipAuditFacts } from '../../domain/membership-change-facts';
-import { leadsMinistry } from './access-conditions';
+import {
+  isMinistryLeaderForInformationOnly,
+  leadsMinistry,
+} from './access-conditions';
 import type {
   DrizzleMinistryMembershipRepositoryInput,
   HoldsAnyMembershipInput,
@@ -50,6 +54,7 @@ import { getClient, isValidUuid, withChurchIsolation } from './helpers';
 import {
   grantMinistryMembershipRoles,
   insertMinistryMembership,
+  saveMinistryLevel,
 } from './ministry-grant';
 import { isUniqueViolation } from './unique-violation';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
@@ -234,15 +239,13 @@ export class DrizzleMinistryMembershipRepository
       tx,
     } = input;
     const db = getClient({ db: this.db, tx });
-    await db
-      .update(ministryMembership)
-      .set({ ministryAccessLevel: accessLevel })
-      .where(
-        and(
-          eq(ministryMembership.id, target.membershipId),
-          withChurchIsolation({ table: ministryMembership, churchId }),
-        ),
-      );
+    await saveMinistryLevel({
+      db,
+      churchId,
+      ministryId: target.ministryId,
+      userId: target.subjectUserId,
+      ministryAccessLevel: accessLevel,
+    });
     await db.insert(identityAudit).values({
       churchId,
       actorId,
@@ -299,7 +302,8 @@ export class DrizzleMinistryMembershipRepository
     changedAt,
     tx,
   }: EndMembershipInput): Promise<void> {
-    await getClient({ db: this.db, tx })
+    const db = getClient({ db: this.db, tx });
+    await db
       .update(ministryMembership)
       .set({ status: 'inactive', leftAt: changedAt })
       .where(
@@ -308,6 +312,12 @@ export class DrizzleMinistryMembershipRepository
           withChurchIsolation({ table: ministryMembership, churchId }),
         ),
       );
+    await revokeMinistryLeader({
+      db,
+      churchId,
+      ministryIds: [target.ministryId],
+      userId: target.subjectUserId,
+    });
   }
 
   async saveEnd({
@@ -444,6 +454,7 @@ export class DrizzleMinistryMembershipRepository
       churchId,
       ministryId: target.ministryId,
       volunteerId,
+      userId: target.subjectUserId,
       ministryAccessLevel: accessLevel,
       undo: {
         undoKey: undo.undoKey,
@@ -533,7 +544,6 @@ export class DrizzleMinistryMembershipRepository
     // list-order: locks one membership by primary key
     const [membership] = await db
       .select({
-        ministryAccessLevel: ministryMembership.ministryAccessLevel,
         status: ministryMembership.status,
         volunteerId: ministryMembership.volunteerId,
         undoKey: ministryMembership.undoKey,
@@ -552,9 +562,13 @@ export class DrizzleMinistryMembershipRepository
       .for('update');
     // Gone, or moved to another profile, while this waited.
     if (!membership || membership.volunteerId !== profile.id) return undefined;
+    // After the lock, never in the locking select. An ended membership leads nothing.
     // list-order: one member per user and church (unique)
     const [subject] = await db
-      .select({ id: churchMember.id })
+      .select({
+        id: churchMember.id,
+        leads: leadsMinistry({ userId: profile.userId, churchId, ministryId }),
+      })
       .from(churchMember)
       .where(
         and(
@@ -580,7 +594,7 @@ export class DrizzleMinistryMembershipRepository
       subjectUserId: UserId.from(profile.userId),
       volunteerId: VolunteerId.from(profile.id),
       ministryId: MinistryId.from(ministryId),
-      ministryAccessLevel: membership.ministryAccessLevel,
+      ministryAccessLevel: subject.leads ? 'leader' : 'volunteer',
       status: membership.status,
       roleIds: roleRows.map((row) => RoleId.from(row.roleId)),
       ...(undoKey &&
@@ -617,6 +631,12 @@ export class DrizzleMinistryMembershipRepository
           withChurchIsolation({ table: ministryMembership, churchId }),
         ),
       );
+    await revokeMinistryLeader({
+      db,
+      churchId,
+      ministryIds: [target.ministryId],
+      userId: target.subjectUserId,
+    });
     // A later add may have placed the same new profile in another Ministry.
     const removeVolunteer =
       target.undo?.removesVolunteer === true &&
@@ -732,8 +752,15 @@ export class DrizzleMinistryMembershipRepository
     if (!isValidUuid(membershipId)) return undefined;
     // list-order: one membership by primary key
     const [found] = await this.db
-      .select({ ministryAccessLevel: ministryMembership.ministryAccessLevel })
+      .select({
+        leads: isMinistryLeaderForInformationOnly({
+          userId: volunteer.userId,
+          churchId,
+          ministryId: ministryMembership.ministryId,
+        }),
+      })
       .from(ministryMembership)
+      .innerJoin(volunteer, eq(volunteer.id, ministryMembership.volunteerId))
       .where(
         and(
           eq(ministryMembership.id, membershipId),
@@ -753,7 +780,7 @@ export class DrizzleMinistryMembershipRepository
       )
       .orderBy(asc(role.name), asc(role.id));
     return {
-      ministryAccessLevel: found.ministryAccessLevel,
+      ministryAccessLevel: found.leads ? 'leader' : 'volunteer',
       roleNames: roles.map(({ name }) => name),
     };
   }

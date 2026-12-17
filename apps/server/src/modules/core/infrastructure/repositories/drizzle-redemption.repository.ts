@@ -1,6 +1,7 @@
 import {
   invitation as churchInvitation,
   grantChurchAdmin,
+  grantMinistryLeader,
   identityAudit,
   invitationVerificationCode,
   member,
@@ -32,7 +33,6 @@ import { PendingMinistryInvitationNotFoundError } from '../../domain/errors/pend
 import type {
   AssertInvitationGrantScopeInput,
   DrizzleRedemptionRepositoryInput,
-  InsertMinistryMembershipInput,
   InsertVolunteerInput,
   LockExistingMinistryMembershipInput,
   PersistedInvitationGrant,
@@ -218,12 +218,16 @@ export class DrizzleRedemptionRepository implements RedemptionRepository {
       ? await this.topUpMinistryMembership({
           db,
           membershipId: existingMembershipId,
+          churchId,
+          userId,
+          ministryId: invitationGrant.ministryId,
           grantedAccessLevel: invitationGrant.ministryAccessLevel,
         })
-      : await this.insertMinistryMembership({
+      : await insertMinistryMembership({
           db,
           churchId,
           volunteerId,
+          userId,
           ministryId: invitationGrant.ministryId,
           ministryAccessLevel: invitationGrant.ministryAccessLevel,
         });
@@ -483,33 +487,12 @@ export class DrizzleRedemptionRepository implements RedemptionRepository {
 
   /** Existing access is never reduced: a volunteer offer leaves a leader alone. */
   private async topUpMinistryMembership({
-    db,
     membershipId,
     grantedAccessLevel,
+    ...leader
   }: TopUpMinistryMembershipInput): Promise<string> {
-    if (grantedAccessLevel === 'leader') {
-      await db
-        .update(ministryMembership)
-        .set({ ministryAccessLevel: 'leader' })
-        .where(eq(ministryMembership.id, membershipId));
-    }
+    if (grantedAccessLevel === 'leader') await grantMinistryLeader(leader);
     return membershipId;
-  }
-
-  private async insertMinistryMembership({
-    db,
-    churchId,
-    volunteerId,
-    ministryId,
-    ministryAccessLevel,
-  }: InsertMinistryMembershipInput): Promise<string> {
-    return insertMinistryMembership({
-      db,
-      churchId,
-      ministryId,
-      volunteerId,
-      ministryAccessLevel,
-    });
   }
 
   private async assertInvitationGrantScope({

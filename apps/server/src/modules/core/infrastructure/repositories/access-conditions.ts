@@ -31,6 +31,7 @@ import type {
 const queryBuilder = new QueryBuilder();
 const churchGrant = alias(accessGrant, 'access_church_grant');
 const grantedMember = alias(member, 'access_granted_member');
+const ledGrant = alias(accessGrant, 'access_led_grant');
 const ledMembership = alias(ministryMembership, 'access_led_membership');
 const ledVolunteer = alias(volunteer, 'access_led_volunteer');
 const ledMinistry = alias(ministry, 'access_led_ministry');
@@ -96,9 +97,9 @@ function countsForChurch({
 }
 
 /**
- * This person leads this Ministry: an active membership of their current
- * Volunteer profile, as leader, in a Ministry that is not archived, all of
- * this Church.
+ * This person leads this Ministry: the grant, an active membership of their
+ * current Volunteer profile, and a Ministry that is not archived, all of this
+ * Church. The grant alone gives nothing.
  */
 export function leadsMinistry(
   input: MinistryLeaderConditionInput,
@@ -108,8 +109,9 @@ export function leadsMinistry(
 
 /**
  * The same, archived Ministries included. Only to tell people something: who
- * gets the "leaders, or else admins" alert and Volunteer Transfer's digest, and
- * who is named as leader in a Schedule. Never for what somebody may do.
+ * gets the "leaders, or else admins" alert and Volunteer Transfer's digest, who
+ * is named as leader in a Schedule, and the level in the "you were added"
+ * notice. Never for what somebody may do.
  */
 export function isMinistryLeaderForInformationOnly(
   input: MinistryLeaderConditionInput,
@@ -126,18 +128,26 @@ function leadership({
   return exists(
     queryBuilder
       .select({ one: sql`1` })
-      .from(ledMembership)
-      .innerJoin(ledVolunteer, eq(ledVolunteer.id, ledMembership.volunteerId))
-      .innerJoin(ledMinistry, eq(ledMinistry.id, ledMembership.ministryId))
+      .from(ledGrant)
+      .innerJoin(ledVolunteer, eq(ledVolunteer.userId, ledGrant.userId))
+      .innerJoin(
+        ledMembership,
+        and(
+          eq(ledMembership.volunteerId, ledVolunteer.id),
+          eq(ledMembership.ministryId, ledGrant.ministryId),
+        ),
+      )
+      .innerJoin(ledMinistry, eq(ledMinistry.id, ledGrant.ministryId))
       .where(
         and(
-          eq(ledVolunteer.userId, userId),
+          eq(ledGrant.userId, userId),
+          eq(ledGrant.churchId, churchId),
+          eq(ledGrant.ministryId, ministryId),
+          eq(ledGrant.role, 'ministry-leader'),
           eq(ledVolunteer.churchId, churchId),
           isNull(ledVolunteer.leftAt),
           eq(ledMembership.churchId, churchId),
-          eq(ledMembership.ministryId, ministryId),
           eq(ledMembership.status, 'active'),
-          eq(ledMembership.ministryAccessLevel, 'leader'),
           eq(ledMinistry.churchId, churchId),
           evenArchived ? undefined : isNull(ledMinistry.deletedAt),
         ),

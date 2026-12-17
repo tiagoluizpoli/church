@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import {
+  grantMinistryLeader,
   ministryMembership,
   ministryMembershipRole,
   ministryMembershipTeam,
   volunteer,
 } from '@church/db';
 import { type Instant, toDate } from '@lunalabs/time';
+import { inArray } from 'drizzle-orm';
 import type { SeedWriter } from '../recipe';
 import { deriveSeedId } from './derived-id';
 import { buildUser, type SeededUser } from './identity';
@@ -16,8 +18,7 @@ import {
 
 export type SeededVolunteer = typeof volunteer.$inferSelect;
 export type SeededMinistryMembership = typeof ministryMembership.$inferSelect;
-export type MinistryAccessLevel =
-  SeededMinistryMembership['ministryAccessLevel'];
+export type MinistryAccessLevel = 'leader' | 'volunteer';
 export type TeamAccessLevel =
   (typeof ministryMembershipTeam.$inferSelect)['accessLevel'];
 
@@ -93,6 +94,7 @@ export interface BuildMinistryMembershipInput {
   volunteerId: string;
   ministryId: string;
   id?: string;
+  /** `leader` gives the person a grant too, while the membership is active. */
   ministryAccessLevel: MinistryAccessLevel;
   /** Active unless a fixture needs an inactive Ministry Membership. */
   status?: SeededMinistryMembership['status'];
@@ -135,7 +137,8 @@ export interface BuildMinistryMembershipsInput {
 
 /**
  * Ministry Memberships with their Role qualifications and Team Memberships,
- * in at most three statements, returned in the order given.
+ * in at most three statements, and a grant for each leader among them,
+ * returned in the order given.
  */
 export async function buildMinistryMemberships({
   db,
@@ -157,7 +160,6 @@ export async function buildMinistryMemberships({
           churchId,
           volunteerId: seed.volunteerId,
           ministryId: seed.ministryId,
-          ministryAccessLevel: seed.ministryAccessLevel,
           status: seed.status ?? 'active',
           leftAt: seed.leftAt && toDate({ instant: seed.leftAt }),
         })),
@@ -165,6 +167,15 @@ export async function buildMinistryMemberships({
       .returning(),
     expected: memberships.length,
     description: 'Ministry Memberships',
+  });
+
+  await grantLeaders({
+    db,
+    churchId,
+    leaders: planned.filter(
+      ({ ministryAccessLevel, status = 'active' }) =>
+        ministryAccessLevel === 'leader' && status === 'active',
+    ),
   });
 
   const roleRows = planned.flatMap((seed) =>
@@ -199,6 +210,48 @@ export async function buildMinistryMemberships({
   }
 
   return seeded;
+}
+
+interface GrantLeadersInput {
+  db: SeedWriter;
+  churchId: string;
+  leaders: readonly Pick<
+    MinistryMembershipSeed,
+    'volunteerId' | 'ministryId'
+  >[];
+}
+
+/** One grant each, with an id of its own, so a reload writes the same row. */
+async function grantLeaders({
+  db,
+  churchId,
+  leaders,
+}: GrantLeadersInput): Promise<void> {
+  if (leaders.length === 0) return;
+  const profiles = await db
+    .select({ id: volunteer.id, userId: volunteer.userId })
+    .from(volunteer)
+    .where(
+      inArray(
+        volunteer.id,
+        leaders.map(({ volunteerId }) => volunteerId),
+      ),
+    );
+  const userIdOf = new Map(profiles.map(({ id, userId }) => [id, userId]));
+  for (const { volunteerId, ministryId } of leaders) {
+    const userId = userIdOf.get(volunteerId);
+    if (!userId) throw new Error(`No Volunteer ${volunteerId} to make leader`);
+    await grantMinistryLeader({
+      db,
+      churchId,
+      ministryId,
+      userId,
+      id: deriveSeedId({
+        kind: 'ministry-leader-grant',
+        parentIds: [ministryId, userId],
+      }),
+    });
+  }
 }
 
 export interface BuildVolunteerWithMembershipInput {

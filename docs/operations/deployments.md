@@ -81,6 +81,22 @@ re-run the workflow.
   before any migration runs. Fix the rows as that guidance says, then deploy
   again.
 
+### The Access Roles migrations (0104 to 0108)
+
+They move admins and Ministry leaders into `access_grant`
+([#1543](https://github.com/tiagoluizpoli/church/issues/1543)). For an
+environment whose data matters:
+
+1. **Stop its `server` container in Dokploy just before the deployment.**
+   Otherwise the previous server keeps answering while they run, and an admin
+   invitation accepted in that gap is used up without making anybody admin. The
+   deployment starts the new server.
+2. **If `migrate` fails, read the log of the Postgres server**, not the one of
+   `migrate`, which only exits 1. The reason is an `ERROR` line that starts with
+   `access_grant copy:` and names the Church or Ministry.
+3. Everything rolled back. Start the previous `server` again,
+   fix the rows the line names, then deploy again from step 1.
+
 ## Development setup checklist
 
 The `development` GitHub Environment needs:
@@ -159,6 +175,6 @@ Run it only when no workflow deployment for the environment is running.
 | `… is still running; refusing to overlap its migrations` | an earlier Dokploy deployment has not finished | wait for it in Dokploy, then re-run |
 | `Required backup … failed; nothing was deployed` | backup or its storage failed | see [backups.md](backups.md) |
 | `rollout record was not saved` | verified, but recording the rollback target failed | re-run the workflow |
-| `Dokploy deployment <id> ended error` | build, preflight, migration or startup failed; the previous containers still run | read that deployment's log in Dokploy |
+| `Dokploy deployment <id> ended error` | build, preflight, migration or startup failed; the previous containers still run | read that deployment's log in Dokploy; for the [Access Roles migrations](#the-access-roles-migrations-0104-to-0108), the Postgres server's log |
 | `did not report it finished` | Dokploy kept running past 30 minutes | inspect Dokploy before re-running |
 | `did not become healthy on <sha>: …` | the public frontend or API serves another revision, or the API's database is unavailable | check routing, containers and the server log |

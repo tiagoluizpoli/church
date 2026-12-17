@@ -140,7 +140,9 @@ Startup never seeds, provisions a Church or creates users. It keeps all data.
 Migrations only change the schema. A migration with its own preflight, such as
 `0028` in `docs/agents/backend.md`, has it run by `migrate` while that
 migration is pending (`packages/db/src/deployment-preflight.ts`). A failed
-preflight stops the deployment before any migration runs.
+preflight stops the deployment before any migration runs. The Access Roles
+migrations need the previous server stopped first
+([deployments](../docs/operations/deployments.md#the-access-roles-migrations-0104-to-0108)).
 
 ## Readiness
 

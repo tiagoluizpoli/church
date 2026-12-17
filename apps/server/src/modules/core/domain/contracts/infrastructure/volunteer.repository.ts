@@ -46,8 +46,10 @@ export interface VolunteerRepository {
     input: FindVolunteerByUserIdGloballyInput,
   ): Promise<Volunteer | null>;
 
-  /** Bulk-fetch volunteers by a list of ids (all within the same church). */
-  /** By name as people read it, then id. */
+  /**
+   * Bulk-fetch volunteers by a list of ids (all within the same church), by name
+   * as people read it, then id.
+   */
   listByIds(input: ListVolunteersByIdsInput): Promise<Volunteer[]>;
 
   /**

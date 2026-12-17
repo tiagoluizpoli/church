@@ -45,7 +45,6 @@ const activeChurchResolver = {
 };
 
 const authorityGuard = {
-  canManageMinistry: vi.fn(),
   decideMinistryPermission: vi.fn(),
   decidePermissionAnywhere: vi.fn(),
 };
@@ -111,7 +110,6 @@ beforeEach(() => {
   activeChurchResolver.resolve.mockResolvedValue(
     createActiveChurchResolution(),
   );
-  authorityGuard.canManageMinistry.mockResolvedValue(true);
   authorityGuard.decideMinistryPermission.mockResolvedValue({ allowed: true });
   schedulingAuthority.decideParticipationPermission.mockResolvedValue({
     allowed: true,
@@ -483,8 +481,14 @@ describe('Prepare participation routes', () => {
   });
 
   it('GET /api/v1/prepare/ministries/:ministryId/cycles-summary returns 403 for a non-leader of the ministry', async () => {
-    authorityGuard.decideMinistryPermission.mockResolvedValue(false);
-    authorityGuard.decidePermissionAnywhere.mockResolvedValue(false);
+    authorityGuard.decideMinistryPermission.mockResolvedValue({
+      allowed: false,
+      reason: 'INSUFFICIENT_ACCESS_LEVEL',
+    });
+    authorityGuard.decidePermissionAnywhere.mockResolvedValue({
+      allowed: false,
+      reason: 'INSUFFICIENT_ACCESS_LEVEL',
+    });
 
     const response = await app.inject({
       method: 'GET',

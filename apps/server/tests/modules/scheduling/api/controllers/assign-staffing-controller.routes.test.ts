@@ -54,7 +54,6 @@ const activeChurchResolver = {
 };
 
 const authorityGuard = {
-  canManageMinistry: vi.fn(),
   decidePermissionAnywhere: vi.fn(),
   decideMinistryPermission: vi.fn(),
 };
@@ -125,7 +124,6 @@ beforeEach(() => {
     volunteerId: '44444444-4444-4444-8444-444444444444',
     autoSelected: false,
   });
-  authorityGuard.canManageMinistry.mockResolvedValue(true);
   authorityGuard.decidePermissionAnywhere.mockResolvedValue({ allowed: true });
   authorityGuard.decideMinistryPermission.mockResolvedValue({ allowed: true });
   schedulingAuthority.decideParticipationPermission.mockResolvedValue({
@@ -562,9 +560,11 @@ describe('Assign routes', () => {
 
     authorityGuard.decideMinistryPermission.mockResolvedValueOnce({
       allowed: false,
+      reason: 'INSUFFICIENT_ACCESS_LEVEL',
     });
     authorityGuard.decidePermissionAnywhere.mockResolvedValueOnce({
       allowed: false,
+      reason: 'INSUFFICIENT_ACCESS_LEVEL',
     });
     const denied = await app.inject({
       method: 'GET',
@@ -589,9 +589,11 @@ describe('Assign routes', () => {
   it('GET /api/v1/assign/cycles/:id/builder denies a TeamLeader as a plain Volunteer and ignores teamId', async () => {
     authorityGuard.decideMinistryPermission.mockResolvedValue({
       allowed: false,
+      reason: 'INSUFFICIENT_ACCESS_LEVEL',
     });
     authorityGuard.decidePermissionAnywhere.mockResolvedValue({
       allowed: false,
+      reason: 'INSUFFICIENT_ACCESS_LEVEL',
     });
 
     const response = await app.inject({
@@ -628,9 +630,11 @@ describe('Assign routes', () => {
 
     authorityGuard.decideMinistryPermission.mockResolvedValueOnce({
       allowed: false,
+      reason: 'INSUFFICIENT_ACCESS_LEVEL',
     });
     authorityGuard.decidePermissionAnywhere.mockResolvedValueOnce({
       allowed: false,
+      reason: 'INSUFFICIENT_ACCESS_LEVEL',
     });
     const denied = await parkedOnApp.inject({
       method: 'GET',
@@ -646,9 +650,11 @@ describe('Assign routes', () => {
   it('POST /api/v1/assign/cycles/:id/publish denies a non-leader of the ministry', async () => {
     authorityGuard.decideMinistryPermission.mockResolvedValueOnce({
       allowed: false,
+      reason: 'INSUFFICIENT_ACCESS_LEVEL',
     });
     authorityGuard.decidePermissionAnywhere.mockResolvedValueOnce({
       allowed: false,
+      reason: 'INSUFFICIENT_ACCESS_LEVEL',
     });
 
     const response = await app.inject({

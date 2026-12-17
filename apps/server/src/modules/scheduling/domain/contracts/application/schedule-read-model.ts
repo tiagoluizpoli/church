@@ -1,6 +1,7 @@
 import type { CalendarDay } from '@lunalabs/time';
 import type { MinistryParticipationId } from '../../branded-ids/ministry-participation-id';
 import type { ScheduleStage } from '../../entities/ministry-participation';
+import type { ScheduleListAccess } from '../../permissions/scheduling-access';
 import type {
   IScheduleChangeReader,
   ScheduleKey,
@@ -71,8 +72,7 @@ export interface ScheduleListFilters {
 
 export interface GetScheduleInsightsInput {
   churchId: ChurchId;
-  /** The led Ministries a leader is scoped to; omitted for a ChurchAdmin. */
-  ministryIds?: MinistryId[];
+  visibleTo: ScheduleListAccess;
 }
 
 /** Requirement headcount and seats held; `filled` never exceeds `needed` per requirement. */
@@ -111,8 +111,7 @@ export interface ScheduleInsightsView {
 
 export interface ListSchedulesInput {
   churchId: ChurchId;
-  /** The led Ministries a leader is scoped to; omitted for a ChurchAdmin. */
-  ministryIds?: MinistryId[];
+  visibleTo: ScheduleListAccess;
   filters: ScheduleListFilters;
   /** Opaque position of the last row of the previous page. */
   cursor?: string;
@@ -122,8 +121,7 @@ export interface ListSchedulesInput {
 /** One Schedule of a Sent or Past Cycle, within the caller's Ministries. */
 export interface GetScheduleInput {
   churchId: ChurchId;
-  /** The led Ministries a leader is scoped to; omitted for a ChurchAdmin. */
-  ministryIds?: MinistryId[];
+  visibleTo: ScheduleListAccess;
   ministryId: MinistryId;
   cycleId: CycleId;
 }

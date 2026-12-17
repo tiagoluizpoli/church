@@ -40,6 +40,7 @@ import {
   schedulingTestDb,
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
+import { schedulesOfAdmin } from '@/tests/test-support/list-access';
 import {
   createSchedulingManagers,
   seedRole,
@@ -394,6 +395,7 @@ describe('Schedules list: stages, counts, gaps and needs attention', () => {
 
     const counts = await participationRepo.countCurrentSchedulesByStage({
       churchId,
+      visibleTo: schedulesOfAdmin({ churchId }),
     });
 
     expect(counts).toEqual([
@@ -408,12 +410,14 @@ describe('Schedules list: stages, counts, gaps and needs attention', () => {
 
     const page = await participationModules.scheduleReadModel.listSchedules({
       churchId,
+      visibleTo: schedulesOfAdmin({ churchId }),
       filters: { period: 'current' },
       limit: 20,
     });
     const needingAttention =
       await participationModules.scheduleReadModel.listSchedules({
         churchId,
+        visibleTo: schedulesOfAdmin({ churchId }),
         filters: { period: 'current', attention: true },
         limit: 20,
       });
@@ -515,11 +519,13 @@ describe('coverage and staffing', () => {
 
     const staffing = await participationRepo.listMinistryStaffing({
       churchId,
+      visibleTo: schedulesOfAdmin({ churchId }),
       cycleId,
     });
     const insights =
       await participationModules.scheduleReadModel.getScheduleInsights({
         churchId,
+        visibleTo: schedulesOfAdmin({ churchId }),
       });
 
     expect(

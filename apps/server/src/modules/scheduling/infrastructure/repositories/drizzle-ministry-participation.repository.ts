@@ -69,11 +69,9 @@ import type {
   LockScheduleParticipationsInput,
   MinistryParticipationRepository,
   MinistryStaffingRow,
-  OpenSwapRequestCountsInput,
   PublishedScheduleCycleRow,
   PublishedScheduleParticipation,
   RemoveLastToldAssignmentsInput,
-  RequirementStaffingScopeInput,
   SaveScheduleLastToldInput,
   ScheduleCheckCountRow,
   ScheduleCountRow,
@@ -100,6 +98,7 @@ import {
   type ScheduleStage,
 } from '../../domain/entities/ministry-participation';
 import type { ParticipationEventTimeBlockInclusion } from '../../domain/entities/participation-event-time-block-inclusion';
+import type { ScheduleListAccess } from '../../domain/permissions/scheduling-access';
 import { SCHEDULE_LIST_PAST_BUCKET } from '../../domain/schedule-list-cursor';
 import {
   mapMinistryParticipation,
@@ -109,6 +108,8 @@ import type {
   AfterPositionInput,
   DrizzleMinistryParticipationRepositoryInput,
   InSchedulesInput,
+  OpenSwapRequestCountsInput,
+  RequirementStaffingScopeInput,
   StepCaseInput,
 } from './drizzle-ministry-participation.repository.types';
 import {
@@ -129,6 +130,7 @@ import {
   withChurchIsolation,
 } from '@/modules/core/infrastructure/repositories/helpers';
 import { liveEventTimeBlock } from '@/modules/core/infrastructure/repositories/live-event-time-block';
+import { permissionFilter } from '@/modules/core/infrastructure/repositories/permission-filter';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 const NOT_SERVING: ScheduleStage = 'not_serving';
@@ -191,6 +193,24 @@ function afterPosition({ keys }: AfterPositionInput): SQL {
     sql`false`,
   );
 }
+
+const OWN_SCOPE = { churchId: 'churchId', ministryId: 'ministryId' } as const;
+
+/** The Ministry Participations whose Schedules the caller may see. */
+const visibleParticipations = (visibleTo: ScheduleListAccess) =>
+  permissionFilter({
+    ...visibleTo,
+    table: ministryParticipation,
+    columns: OWN_SCOPE,
+  });
+
+/** The Ministries whose Schedules the caller may see. */
+const visibleMinistries = (visibleTo: ScheduleListAccess) =>
+  permissionFilter({
+    ...visibleTo,
+    table: ministry,
+    columns: { churchId: 'churchId', ministryId: 'id' },
+  });
 
 export class DrizzleMinistryParticipationRepository
   implements MinistryParticipationRepository
@@ -978,9 +998,7 @@ export class DrizzleMinistryParticipationRepository
     limit,
     ...scope
   }: ListScheduleRowsInput): Promise<ScheduleRowsPage> {
-    if (scope.ministryIds?.length === 0 || scope.cycleStates.length === 0) {
-      return { rows: [] };
-    }
+    if (scope.cycleStates.length === 0) return { rows: [] };
     const schedules = this.scheduleStages(scope);
     const nameKey = sql<string>`lower(${ministry.name})`;
     const rows = await getClient({ db: this.db, tx: scope.tx })
@@ -1068,13 +1086,12 @@ export class DrizzleMinistryParticipationRepository
 
   async countCurrentSchedulesByStage({
     churchId,
-    ministryIds,
+    visibleTo,
     tx,
   }: CountSchedulesByStageInput): Promise<ScheduleStageCountRow[]> {
-    if (ministryIds?.length === 0) return [];
     const schedules = this.scheduleStages({
       churchId,
-      ministryIds,
+      visibleTo,
       cycleStates: ['sent'],
       tx,
     });
@@ -1092,7 +1109,7 @@ export class DrizzleMinistryParticipationRepository
    */
   private scheduleStages({
     churchId,
-    ministryIds,
+    visibleTo,
     ministryId,
     cycleId,
     cycleStates,
@@ -1100,6 +1117,7 @@ export class DrizzleMinistryParticipationRepository
     tx,
   }: ScheduleStagesInput) {
     const client = getClient({ db: this.db, tx });
+    const participations = visibleParticipations(visibleTo);
     const serving = client
       .select({
         ministryId: ministryParticipation.ministryId,
@@ -1112,9 +1130,7 @@ export class DrizzleMinistryParticipationRepository
         and(
           withChurchIsolation({ table: ministryParticipation, churchId }),
           withChurchIsolation({ table: event, churchId }),
-          ministryIds
-            ? inArray(ministryParticipation.ministryId, ministryIds)
-            : undefined,
+          participations,
           exists(
             client
               .select({ one: sql`1` })
@@ -1140,9 +1156,11 @@ export class DrizzleMinistryParticipationRepository
       )
       .groupBy(ministryParticipation.ministryId, event.cycleId)
       .as('serving');
-    const swaps = this.openSwapRequestCounts({ churchId, ministryIds, tx }).as(
-      'swaps',
-    );
+    const swaps = this.openSwapRequestCounts({
+      churchId,
+      within: participations,
+      tx,
+    }).as('swaps');
     const pattern = search && containsPattern({ value: search });
     return client
       .select({
@@ -1178,7 +1196,7 @@ export class DrizzleMinistryParticipationRepository
           withChurchIsolation({ table: ministry, churchId }),
           withChurchIsolation({ table: cycle, churchId }),
           isNull(ministry.deletedAt),
-          ministryIds ? inArray(ministry.id, ministryIds) : undefined,
+          visibleMinistries(visibleTo),
           ministryId ? eq(ministry.id, ministryId) : undefined,
           cycleId ? eq(cycle.id, cycleId) : undefined,
           inArray(cycle.state, cycleStates),
@@ -1319,7 +1337,7 @@ export class DrizzleMinistryParticipationRepository
   }: ListSchedulesFactsInput): Promise<ScheduleCountRow[]> {
     return this.openSwapRequestCounts({
       churchId,
-      ministryIds,
+      within: inArray(ministryParticipation.ministryId, ministryIds),
       cycleIds,
       tx,
     }).orderBy(asc(ministryParticipation.ministryId), asc(event.cycleId));
@@ -1327,7 +1345,7 @@ export class DrizzleMinistryParticipationRepository
 
   private openSwapRequestCounts({
     churchId,
-    ministryIds,
+    within,
     cycleIds,
     tx,
   }: OpenSwapRequestCountsInput) {
@@ -1352,9 +1370,7 @@ export class DrizzleMinistryParticipationRepository
           // Same predicate as the leader list's open count (not derived-expired).
           eq(swapRequest.status, 'open'),
           gt(shift.startTime, nowAsDate()),
-          ministryIds
-            ? inArray(ministryParticipation.ministryId, ministryIds)
-            : undefined,
+          within,
           cycleIds ? inArray(event.cycleId, cycleIds) : undefined,
         ),
       )
@@ -1445,11 +1461,15 @@ export class DrizzleMinistryParticipationRepository
 
   async listCycleStaffing({
     churchId,
-    ministryIds,
+    visibleTo,
     cycleLimit,
     tx,
   }: ListCycleStaffingInput): Promise<CycleStaffingRow[]> {
-    if (ministryIds?.length === 0) return [];
+    // A Cycle has no Ministry to filter by, so its name and dates are hidden here
+    // from a caller who may see no Schedule at all.
+    const { access, permission } = visibleTo;
+    const heldIn = access.conditionsFor({ permission });
+    if (heldIn.length === 0) return [];
     const client = getClient({ db: this.db, tx });
     const recent = await client
       .select({ id: cycle.id })
@@ -1479,7 +1499,10 @@ export class DrizzleMinistryParticipationRepository
       .innerJoin(role, eq(role.id, shiftRequirement.roleId))
       .where(
         and(
-          this.requirementStaffingScope({ churchId, ministryIds }),
+          this.requirementStaffingScope({
+            churchId,
+            visible: visibleParticipations(visibleTo),
+          }),
           inArray(event.cycleId, cycleIds),
         ),
       )
@@ -1507,9 +1530,11 @@ export class DrizzleMinistryParticipationRepository
           eq(ministryMembership.status, 'active'),
           isNull(availabilityCheck.withdrawnAt),
           isNull(ministry.deletedAt),
-          ministryIds
-            ? inArray(ministryMembership.ministryId, ministryIds)
-            : undefined,
+          permissionFilter({
+            ...visibleTo,
+            table: ministryMembership,
+            columns: OWN_SCOPE,
+          }),
           inArray(availabilityCheck.cycleId, cycleIds),
         ),
       )
@@ -1542,11 +1567,10 @@ export class DrizzleMinistryParticipationRepository
 
   async listMinistryStaffing({
     churchId,
-    ministryIds,
+    visibleTo,
     cycleId,
     tx,
   }: ListMinistryStaffingInput): Promise<MinistryStaffingRow[]> {
-    if (ministryIds?.length === 0) return [];
     return getClient({ db: this.db, tx })
       .select({
         ministryId: ministry.id,
@@ -1566,7 +1590,10 @@ export class DrizzleMinistryParticipationRepository
       .innerJoin(role, eq(role.id, shiftRequirement.roleId))
       .where(
         and(
-          this.requirementStaffingScope({ churchId, ministryIds }),
+          this.requirementStaffingScope({
+            churchId,
+            visible: visibleMinistries(visibleTo),
+          }),
           eq(event.cycleId, cycleId),
         ),
       )
@@ -1581,7 +1608,7 @@ export class DrizzleMinistryParticipationRepository
   /** Active blocks of Events not cancelled, in live Ministries, Sectors and Roles. */
   private requirementStaffingScope({
     churchId,
-    ministryIds,
+    visible,
   }: RequirementStaffingScopeInput): SQL | undefined {
     return and(
       withChurchIsolation({ table: shiftRequirement, churchId }),
@@ -1589,9 +1616,7 @@ export class DrizzleMinistryParticipationRepository
       isNull(ministry.deletedAt),
       isNull(sector.archivedAt),
       isNull(role.archivedAt),
-      ministryIds
-        ? inArray(ministryParticipation.ministryId, ministryIds)
-        : undefined,
+      visible,
     );
   }
 

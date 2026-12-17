@@ -6,16 +6,15 @@ import type {
   MinistryListCounts,
   MinistryListStatus,
 } from '../../entities/ministry';
-import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { ListAccess } from '../../permissions/permission-question';
+import type {
+  ListVisibleMinistriesInput,
+  MinistryRepository,
+} from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
 import type { MinistryInvitationRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-invitation.repository';
 import type { RoleRepository } from '@/modules/core/domain/contracts/infrastructure/role.repository';
 import type { SectorRepository } from '@/modules/core/domain/contracts/infrastructure/sector.repository';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
-
-export interface ListMinistriesByIdsInput {
-  churchId: ChurchId;
-  ministryIds: MinistryId[];
-}
 
 export interface GetActiveMinistryInput {
   churchId: ChurchId;
@@ -56,8 +55,7 @@ export interface SummarizeMinistriesInput {
 
 export interface ListMinistryPageRequest {
   churchId: ChurchId;
-  /** A leader's Ministries; the whole Church for a ChurchAdmin. Resolved by the controller. */
-  ministryIds?: MinistryId[];
+  visibleTo: ListAccess;
   search?: string;
   status: MinistryListStatus;
   cursor?: string;
@@ -79,10 +77,8 @@ export interface IMinistryManager {
   ): Promise<Map<MinistryId, MinistrySummary>>;
   /** The Ministries management page: filtered, paginated, with whole-scope counts. */
   listPage(input: ListMinistryPageRequest): Promise<MinistryPage>;
-  /** Active Ministries of the Church, alphabetical ignoring case. */
-  listByChurch(churchId: ChurchId): Promise<Ministry[]>;
-  /** The active ones of these Ministries, alphabetical ignoring case. */
-  listByIds(input: ListMinistriesByIdsInput): Promise<Ministry[]>;
+  /** The active Ministries the caller may see, alphabetical ignoring case. */
+  listVisible(input: ListVisibleMinistriesInput): Promise<Ministry[]>;
   /** `NotFoundError` for an archived, missing or other-Church Ministry. */
   getActive(input: GetActiveMinistryInput): Promise<Ministry>;
   /** `MinistryNameInUseError` when an active Ministry has the name, ignoring case. */

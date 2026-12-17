@@ -10,7 +10,7 @@ import {
 } from '../dtos/participation.dto';
 import type { PrepareScheduleControllerDependencies } from './prepare-schedule-controller.types';
 import { registerActiveChurchPreValidation } from '@/modules/core/api/auth/active-church-pre-validation';
-import { requireReach } from '@/modules/core/api/auth/permission-access';
+import { requireListAccess } from '@/modules/core/api/auth/permission-access';
 import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '@/modules/core/domain/contracts/application/authority-guard';
 import type { SessionGateway } from '@/modules/core/domain/contracts/infrastructure/session-gateway';
@@ -88,7 +88,7 @@ export class PrepareScheduleController implements FastifyController {
       },
       async (request, reply) => {
         const { churchId } = request;
-        const scope = await requireReach({
+        const visibleTo = await requireListAccess({
           authorityGuard: this.authorityGuard,
           request,
           permission: 'scheduling:schedules.view',
@@ -97,7 +97,7 @@ export class PrepareScheduleController implements FastifyController {
         const { cursor, limit, ministryId, ...filters } = request.query;
         const page = await this.scheduleReadModel.listSchedules({
           churchId,
-          ministryIds: scope.kind === 'church' ? undefined : scope.ministryIds,
+          visibleTo,
           filters: {
             ...filters,
             ministryId,
@@ -126,14 +126,14 @@ export class PrepareScheduleController implements FastifyController {
       },
       async (request, reply) => {
         const { churchId } = request;
-        const scope = await requireReach({
+        const visibleTo = await requireListAccess({
           authorityGuard: this.authorityGuard,
           request,
           permission: 'scheduling:schedules.view',
         });
         const insights = await this.scheduleReadModel.getScheduleInsights({
           churchId,
-          ministryIds: scope.kind === 'church' ? undefined : scope.ministryIds,
+          visibleTo,
         });
         return reply.send(insights);
       },
@@ -158,7 +158,7 @@ export class PrepareScheduleController implements FastifyController {
       },
       async (request, reply) => {
         const { churchId } = request;
-        const scope = await requireReach({
+        const visibleTo = await requireListAccess({
           authorityGuard: this.authorityGuard,
           request,
           permission: 'scheduling:schedules.view',
@@ -166,7 +166,7 @@ export class PrepareScheduleController implements FastifyController {
         const { ministryId, cycleId } = request.params;
         const schedule = await this.scheduleReadModel.getSchedule({
           churchId,
-          ministryIds: scope.kind === 'church' ? undefined : scope.ministryIds,
+          visibleTo,
           ministryId,
           cycleId,
         });

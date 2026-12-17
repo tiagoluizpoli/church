@@ -8,6 +8,7 @@ import type {
   ScheduleStage,
 } from '../../entities/ministry-participation';
 import type { ParticipationEventTimeBlockInclusion } from '../../entities/participation-event-time-block-inclusion';
+import type { ScheduleListAccess } from '../../permissions/scheduling-access';
 import type { ScheduleAssignmentSnapshot } from '../../schedule-last-told';
 import type { ScheduleListPosition } from '../../schedule-list-cursor';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
@@ -170,8 +171,7 @@ export interface ScheduleSummaryRow {
 
 export interface ListScheduleRowsInput {
   churchId: ChurchId;
-  /** The led Ministries a leader is scoped to; omitted for a ChurchAdmin. */
-  ministryIds?: MinistryId[];
+  visibleTo: ScheduleListAccess;
   ministryId?: MinistryId;
   cycleId?: CycleId;
   cycleStates: CycleState[];
@@ -204,8 +204,7 @@ export interface ScheduleRowsPage {
 
 export interface CountSchedulesByStageInput {
   churchId: ChurchId;
-  /** The led Ministries a leader is scoped to; omitted for a ChurchAdmin. */
-  ministryIds?: MinistryId[];
+  visibleTo: ScheduleListAccess;
   tx?: TransactionContext;
 }
 
@@ -271,8 +270,7 @@ export interface ScheduleCountRow {
 
 export interface ListCycleStaffingInput {
   churchId: ChurchId;
-  /** The led Ministries a leader is scoped to; omitted for a ChurchAdmin. */
-  ministryIds?: MinistryId[];
+  visibleTo: ScheduleListAccess;
   /** How many of the latest Sent or Past Cycles to read. */
   cycleLimit: number;
   tx?: TransactionContext;
@@ -280,8 +278,7 @@ export interface ListCycleStaffingInput {
 
 export interface ListMinistryStaffingInput {
   churchId: ChurchId;
-  /** The led Ministries a leader is scoped to; omitted for a ChurchAdmin. */
-  ministryIds?: MinistryId[];
+  visibleTo: ScheduleListAccess;
   cycleId: CycleId;
   tx?: TransactionContext;
 }
@@ -518,7 +515,7 @@ export interface MinistryParticipationRepository {
 
 export interface ScheduleStagesInput {
   churchId: ChurchId;
-  ministryIds?: MinistryId[];
+  visibleTo: ScheduleListAccess;
   ministryId?: MinistryId;
   cycleId?: CycleId;
   cycleStates: CycleState[];
@@ -526,18 +523,6 @@ export interface ScheduleStagesInput {
   tx?: TransactionContext;
 }
 
-export interface OpenSwapRequestCountsInput {
-  churchId: ChurchId;
-  ministryIds?: MinistryId[];
-  cycleIds?: CycleId[];
-  tx?: TransactionContext;
-}
-
 export interface AssignmentCountInput {
   statuses: readonly AssignmentStatus[];
-}
-
-export interface RequirementStaffingScopeInput {
-  churchId: ChurchId;
-  ministryIds?: MinistryId[];
 }

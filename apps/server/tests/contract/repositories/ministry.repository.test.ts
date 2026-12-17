@@ -68,6 +68,10 @@ class MockMinistryRepository implements MinistryRepository {
     return list.sort((a, b) => a.name.localeCompare(b.name));
   }
 
+  async listVisible(): Promise<Ministry[]> {
+    throw new Error('listVisible is not part of this contract spec');
+  }
+
   async listPage(): Promise<MinistryPageRecord> {
     throw new Error('listPage is not part of this contract spec');
   }

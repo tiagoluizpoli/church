@@ -23,6 +23,7 @@ import {
   buildVolunteer,
 } from '@/seeds/builders/volunteer';
 import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
+import { leaderAccess } from '@/tests/test-support/list-access';
 
 const CHURCH = ChurchId.from('11111111-1111-1111-1111-111111111111');
 const LEADER_VOL = VolunteerId.from('aaaa0001-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
@@ -120,7 +121,7 @@ afterAll(async () => {
   await truncate();
 });
 
-describe('DbMinistryManager.listByIds (T032)', () => {
+describe('DbMinistryManager.listVisible (T032)', () => {
   const manager = new DbMinistryManager({
     ministryRepo: new DrizzleMinistryRepository({ db: db, reviewAnswers: [] }),
     invitationRepo: {} as never,
@@ -129,18 +130,23 @@ describe('DbMinistryManager.listByIds (T032)', () => {
     roleRepo: {} as never,
   });
 
-  it('returns only the Ministries asked for', async () => {
-    const result = await manager.listByIds({
-      ministryIds: [MinistryId.from(MINISTRY_A)],
+  const ledBy = (ministryIds: MinistryId[]) => ({
+    access: leaderAccess({ churchId: CHURCH, ministryIds }),
+    permission: 'core:ministries.view',
+  });
+
+  it('returns only the Ministries the caller leads', async () => {
+    const result = await manager.listVisible({
+      visibleTo: ledBy([MinistryId.from(MINISTRY_A)]),
       churchId: CHURCH,
     });
     expect(result).toHaveLength(1);
     expect(result[0]?.name).toBe('Worship');
   });
 
-  it('returns nothing, never every Ministry, when none is asked for', async () => {
-    const result = await manager.listByIds({
-      ministryIds: [],
+  it('returns nothing, never every Ministry, to a caller who leads none', async () => {
+    const result = await manager.listVisible({
+      visibleTo: ledBy([]),
       churchId: CHURCH,
     });
     expect(result).toHaveLength(0);
@@ -148,8 +154,8 @@ describe('DbMinistryManager.listByIds (T032)', () => {
 
   it('does not cross church boundaries', async () => {
     const otherChurch = ChurchId.from('22222222-2222-2222-2222-222222222222');
-    const result = await manager.listByIds({
-      ministryIds: [MinistryId.from(MINISTRY_A)],
+    const result = await manager.listVisible({
+      visibleTo: ledBy([MinistryId.from(MINISTRY_A)]),
       churchId: otherChurch,
     });
     expect(result).toHaveLength(0);

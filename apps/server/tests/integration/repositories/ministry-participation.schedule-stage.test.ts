@@ -19,6 +19,7 @@ import {
   resetSchedulingPhase3Db,
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
+import { schedulesOfAdmin } from '@/tests/test-support/list-access';
 
 /** Every subset of the serving states, the empty one included. */
 const COMBINATIONS: ParticipationState[][] = Array.from(
@@ -85,6 +86,7 @@ describe('Schedule stage in SQL', () => {
       db,
     }).listScheduleRows({
       churchId: ChurchId.from(churchId),
+      visibleTo: schedulesOfAdmin({ churchId: ChurchId.from(churchId) }),
       cycleStates: ['sent'],
       limit: 50,
     });

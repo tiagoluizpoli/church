@@ -10,7 +10,7 @@ import {
   assertMinistryPermission,
   assertPermissionHeld,
   createRoutePermissionHook,
-  requireReach,
+  requireListAccess,
 } from '../auth/permission-access';
 import { archiveBlockedResponseSchema } from '../dtos/archive-blocker.dto';
 import { ministryParamsSchema } from '../dtos/id.dto';
@@ -99,18 +99,15 @@ export class MinistryController implements FastifyController {
       },
       async (request, reply) => {
         const { churchId } = request;
-        const scope = await requireReach({
+        const visibleTo = await requireListAccess({
           permission: 'core:ministries.view',
           authorityGuard: this.authorityGuard,
           request,
         });
-        const ministries =
-          scope.kind === 'church'
-            ? await this.ministryManager.listByChurch(churchId)
-            : await this.ministryManager.listByIds({
-                churchId,
-                ministryIds: scope.ministryIds,
-              });
+        const ministries = await this.ministryManager.listVisible({
+          churchId,
+          visibleTo,
+        });
         const summaries = await this.ministryManager.summarize({
           churchId,
           ministries,
@@ -142,7 +139,7 @@ export class MinistryController implements FastifyController {
         },
       },
       async (request, reply) => {
-        const scope = await requireReach({
+        const visibleTo = await requireListAccess({
           permission: 'core:ministries.view',
           authorityGuard: this.authorityGuard,
           request,
@@ -150,7 +147,7 @@ export class MinistryController implements FastifyController {
         const page = await this.ministryManager.listPage({
           ...request.query,
           churchId: request.churchId,
-          ministryIds: scope.kind === 'church' ? undefined : scope.ministryIds,
+          visibleTo,
         });
         return reply.send(ministryMapper.toPageResponse(page));
       },

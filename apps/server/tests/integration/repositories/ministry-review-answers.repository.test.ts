@@ -13,9 +13,15 @@ import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
 } from '@/tests/scheduling-reshape/setup';
+import { adminAccess } from '@/tests/test-support/list-access';
 
 const db = schedulingTestDb;
 const CHURCH = '43333333-3333-4333-8333-333333333333' as ChurchId;
+
+const visibleTo = {
+  access: adminAccess({ churchId: CHURCH }),
+  permission: 'core:ministries.view',
+};
 
 /** A Module answer flagging the Ministries with these names. */
 function flagging(...names: string[]): MinistryReviewAnswer {
@@ -63,6 +69,7 @@ describe('DrizzleMinistryRepository with review answers', () => {
 
     const all = await repository.listPage({
       churchId: CHURCH,
+      visibleTo,
       status: 'any',
       limit: 10,
     });
@@ -70,6 +77,7 @@ describe('DrizzleMinistryRepository with review answers', () => {
 
     const review = await repository.listPage({
       churchId: CHURCH,
+      visibleTo,
       status: 'review',
       limit: 1,
     });
@@ -77,6 +85,7 @@ describe('DrizzleMinistryRepository with review answers', () => {
     expect(review.nextCursor).toBeDefined();
     const next = await repository.listPage({
       churchId: CHURCH,
+      visibleTo,
       status: 'review',
       cursor: review.nextCursor,
       limit: 1,
@@ -98,12 +107,14 @@ describe('DrizzleMinistryRepository with review answers', () => {
 
     const all = await repository.listPage({
       churchId: CHURCH,
+      visibleTo,
       status: 'any',
       limit: 10,
     });
     expect(all.counts.review).toBe(0);
     const review = await repository.listPage({
       churchId: CHURCH,
+      visibleTo,
       status: 'review',
       limit: 10,
     });

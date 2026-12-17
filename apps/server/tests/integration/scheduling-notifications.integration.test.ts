@@ -89,6 +89,7 @@ import {
 import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
 import { buildDrizzleCalendarChanges } from '@/tests/test-support/calendar-changes';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
+import { schedulesOfAdmin } from '@/tests/test-support/list-access';
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
 import {
   createSchedulingManagers,
@@ -1081,6 +1082,7 @@ describe('scheduling Notifications through enqueue and the drainer', () => {
       (
         await managers.participationModules.scheduleReadModel.listSchedules({
           churchId: publishInput.churchId,
+          visibleTo: schedulesOfAdmin(publishInput),
           filters: { period: 'current' },
           limit: 50,
         })

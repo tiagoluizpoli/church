@@ -12,7 +12,7 @@ import type {
   UpdateEventTimeBlockRepositoryInput,
 } from '@/modules/core/domain/contracts/infrastructure/event-time-block.repository';
 import { EventTimeBlock } from '@/modules/core/domain/entities/event-time-block';
-import { runEventTimeBlockRepositoryContractTests } from '@/tests/domain/contracts/contract-tests/event-time-block.contract-spec';
+import { runEventTimeBlockRepositoryContractTests } from '@/tests/modules/core/domain/contracts/infrastructure/event-time-block.contract-spec';
 
 class MockEventTimeBlockRepository implements EventTimeBlockRepository {
   private eventTimeBlocks = new Map<string, EventTimeBlock>();

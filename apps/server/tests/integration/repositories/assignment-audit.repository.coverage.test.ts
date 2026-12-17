@@ -9,7 +9,6 @@ import { AssignmentId } from '@/modules/scheduling/domain/branded-ids/assignment
 import { DrizzleAssignmentAuditRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-assignment-audit.repository';
 import { buildRole } from '@/seeds/builders/ministry';
 import { buildAssignment, buildShift } from '@/seeds/builders/scheduling';
-import { seedRequirement } from '@/tests/application/scheduling-schedule.helpers';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -17,6 +16,7 @@ import {
   schedulingTestDb,
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
+import { seedRequirement } from '@/tests/test-support/scheduling-schedule.helpers';
 
 async function seedAssignment(input: {
   churchId: string;

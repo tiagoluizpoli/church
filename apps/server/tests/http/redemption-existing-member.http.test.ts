@@ -47,7 +47,6 @@ import { buildAssignment } from '@/seeds/builders/scheduling';
 import { buildVolunteer } from '@/seeds/builders/volunteer';
 import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
-import { createSchedulingManagers } from '@/tests/application/scheduling-schedule.helpers';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
 import {
   buildAvailabilityCheckManager,
@@ -63,6 +62,7 @@ import {
 import { buildDrizzleMembershipChanges } from '@/tests/test-support/membership-changes';
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
 import { RedemptionControllers } from '@/tests/test-support/redemption-controllers';
+import { createSchedulingManagers } from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 import { storeMemberInvitation } from '@/tests/test-support/stored-member-invitation';
 

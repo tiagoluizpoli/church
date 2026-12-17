@@ -78,15 +78,6 @@ import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-o
 import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import { OtelTracing } from '@/shared/infrastructure/services/otel-tracing';
 import {
-  createSchedulingManagers,
-  seedInclusion,
-  seedRequirement,
-  seedRole,
-  seedRoleQualification,
-  seedShift,
-  seedVolunteerMembership,
-} from '@/tests/application/scheduling-schedule.helpers';
-import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
   resetSchedulingPhase3Db,
@@ -97,6 +88,15 @@ import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availabilit
 import { buildDrizzleCalendarChanges } from '@/tests/test-support/calendar-changes';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
+import {
+  createSchedulingManagers,
+  seedInclusion,
+  seedRequirement,
+  seedRole,
+  seedRoleQualification,
+  seedShift,
+  seedVolunteerMembership,
+} from '@/tests/test-support/scheduling-schedule.helpers';
 import { buildDrizzleSwapRequestManager } from '@/tests/test-support/swap-request-manager';
 
 const harness = createMinistryInvitationTestHarness({ db: schedulingTestDb });

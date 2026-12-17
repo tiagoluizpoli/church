@@ -14,7 +14,7 @@ import type {
   RenameMinistryRecordInput,
 } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
 import { Ministry } from '@/modules/core/domain/entities/ministry';
-import { runMinistryRepositoryContractTests } from '@/tests/domain/contracts/contract-tests/ministry.contract-spec';
+import { runMinistryRepositoryContractTests } from '@/tests/modules/core/domain/contracts/infrastructure/ministry.contract-spec';
 
 class MockMinistryRepository implements MinistryRepository {
   private ministries = new Map<string, Ministry>();

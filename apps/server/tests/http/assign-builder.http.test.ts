@@ -37,12 +37,6 @@ import {
 import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
-  createSchedulingManagers,
-  seedRequirement,
-  seedRole,
-  seedShift,
-} from '@/tests/application/scheduling-schedule.helpers';
-import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
   schedulingTestDb as db,
@@ -52,6 +46,12 @@ import {
 import { AssignControllers } from '@/tests/test-support/assign-controllers';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import {
+  createSchedulingManagers,
+  seedRequirement,
+  seedRole,
+  seedShift,
+} from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 import { compareStatementCounts } from '@/tests/test-support/statement-count';
 

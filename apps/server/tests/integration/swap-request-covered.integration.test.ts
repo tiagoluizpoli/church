@@ -16,14 +16,6 @@ import { DrizzleSwapRequestRepository } from '@/modules/scheduling/infrastructur
 import { buildSector } from '@/seeds/builders/ministry';
 import { buildAssignment } from '@/seeds/builders/scheduling';
 import {
-  createSchedulingManagers,
-  seedRequirement,
-  seedRole,
-  seedRoleQualification,
-  seedShift,
-  seedVolunteerMembership,
-} from '@/tests/application/scheduling-schedule.helpers';
-import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
   schedulingTestDb as db,
@@ -31,6 +23,14 @@ import {
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
+import {
+  createSchedulingManagers,
+  seedRequirement,
+  seedRole,
+  seedRoleQualification,
+  seedShift,
+  seedVolunteerMembership,
+} from '@/tests/test-support/scheduling-schedule.helpers';
 import { buildDrizzleSwapRequestManager } from '@/tests/test-support/swap-request-manager';
 
 async function seedOpenRequest() {

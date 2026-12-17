@@ -37,7 +37,7 @@ import {
   MEDIA_ID,
   type NotificationKindCase,
   WORSHIP_ID,
-} from '@/tests/domain/notification-kind-cases';
+} from '@/tests/main/di/notification-kind-cases';
 import {
   schedulingTestDb as db,
   resetSchedulingPhase3Db,

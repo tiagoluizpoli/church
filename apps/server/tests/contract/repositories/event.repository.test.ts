@@ -17,7 +17,7 @@ import {
   type EventWithEventTimeBlocks,
 } from '@/modules/core/domain/entities/event';
 import { EventTimeBlock } from '@/modules/core/domain/entities/event-time-block';
-import { runEventRepositoryContractTests } from '@/tests/domain/contracts/contract-tests/event.contract-spec';
+import { runEventRepositoryContractTests } from '@/tests/modules/core/domain/contracts/infrastructure/event.contract-spec';
 
 class MockEventRepository implements EventRepository {
   private events = new Map<string, Event>();

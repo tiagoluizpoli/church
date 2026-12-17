@@ -20,7 +20,7 @@ import {
   SCHEDULING_NOTIFICATION_CATEGORY_OPTIONS,
   schedulingNotificationKindDataSchemas,
 } from '@/modules/scheduling/domain/scheduling-notification-kinds';
-import { notificationKindCases } from '@/tests/domain/notification-kind-cases';
+import { notificationKindCases } from '@/tests/main/di/notification-kind-cases';
 
 describe('notification kinds', () => {
   it('keeps the retained scheduling kinds and N2, and none of the dropped ones', () => {

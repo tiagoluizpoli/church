@@ -22,7 +22,7 @@ import type {
   VolunteerRepository,
 } from '@/modules/core/domain/contracts/infrastructure/volunteer.repository';
 import { Volunteer } from '@/modules/core/domain/entities/volunteer';
-import { runVolunteerRepositoryContractTests } from '@/tests/domain/contracts/contract-tests/volunteer.contract-spec';
+import { runVolunteerRepositoryContractTests } from '@/tests/modules/core/domain/contracts/infrastructure/volunteer.contract-spec';
 
 class MockVolunteerRepository implements VolunteerRepository {
   private volunteers = new Map<string, Volunteer>();

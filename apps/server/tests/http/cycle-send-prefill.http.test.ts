@@ -163,7 +163,7 @@ beforeAll(async () => {
     authorityGuard,
   });
   const { createSchedulingManagers } = await import(
-    '@/tests/application/scheduling-schedule.helpers'
+    '@/tests/test-support/scheduling-schedule.helpers'
   );
   const usualSetup = new UsualSetupController({
     sessionGateway: testSessionGateway(),

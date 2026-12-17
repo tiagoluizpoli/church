@@ -496,6 +496,7 @@ function sortFailures(files: SourceFile[], paths: string[]): string[] {
   }
   // The shared base order (#1273); a missing base fails closed (#1233).
   const baseRef = resolveBase({ cwd: REPO_ROOT });
+  const touched = readTouched({ baseRef });
   // ADR-0017's Modules exception: a specifier-only rename is not a touch.
   const renames = readSpecifierRenames({ baseRef });
   const baseBaseline = readBaseBaseline<SortBaseline>({
@@ -509,10 +510,7 @@ function sortFailures(files: SourceFile[], paths: string[]): string[] {
       ...baseBaseline,
       files: followRenames({ baseline: baseBaseline.files, renames }),
     },
-    touched: withoutSpecifierRenames({
-      touched: readTouched({ baseRef }),
-      renames,
-    }),
+    touched: withoutSpecifierRenames({ touched, renames }),
   });
 }
 

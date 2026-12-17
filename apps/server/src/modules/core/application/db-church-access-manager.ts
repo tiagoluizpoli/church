@@ -9,14 +9,11 @@ import type {
 import type { ChurchAccessRepository } from '../domain/contracts/infrastructure/church-access.repository';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
-/** The Church must keep at least this many ChurchAdmins. */
-const MIN_CHURCH_ADMINS = 1;
-
 /**
  * One Church's access changes run one at a time: the Church lock is taken
- * first, then the actor's authority, the target and the admin count are read
- * fresh in the same transaction, so a racing demotion can neither remove the
- * last ChurchAdmin nor let a just-demoted actor act.
+ * first, then the actor's authority and the target are read fresh in the same
+ * transaction, so an actor demoted meanwhile can no longer act. Every Admin can
+ * be lowered, the only one included: the Owner, whose role is fixed, stays.
  */
 export class DbChurchAccessManager implements IChurchAccessManager {
   private readonly authorityManager: IAuthorityManager;
@@ -62,10 +59,6 @@ export class DbChurchAccessManager implements IChurchAccessManager {
       }
       // Nobody changes the Owner's Church-wide role, the Owner included.
       if (target.isOwner) return { kind: 'church-owner' };
-      if (accessLevel === 'member') {
-        const admins = await repository.countAdmins({ churchId, tx });
-        if (admins <= MIN_CHURCH_ADMINS) return { kind: 'last-admin' };
-      }
 
       await repository.saveChange({
         churchId,

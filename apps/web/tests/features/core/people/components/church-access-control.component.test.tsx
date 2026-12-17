@@ -79,7 +79,7 @@ function detail(churchAccess: Partial<ChurchAccess> = {}): GetPerson200 {
     volunteersInAnotherChurch: false,
     churchAccess: {
       accessLevel: 'member',
-      isLastAdmin: false,
+      isOwner: false,
       isSelf: false,
       ...churchAccess,
     },
@@ -208,21 +208,6 @@ describe('Church access control', () => {
     expect(changeChurchAccess).toHaveBeenCalledTimes(1);
   });
 
-  it('disables "Remover Administrador" for the last admin and says why', async () => {
-    getPerson.mockResolvedValue(
-      detail({ accessLevel: 'admin', isLastAdmin: true }),
-    );
-    open();
-
-    const section = await accessSection();
-    const remove = within(section).getByRole('button', {
-      name: m.people_remove_admin(),
-    });
-    expect(remove).toBeDisabled();
-    expect(remove).toHaveAccessibleDescription(m.people_last_admin_note());
-    expect(within(section).getByText(m.people_last_admin_note())).toBeVisible();
-  });
-
   it('closes on Escape only once the change is no longer pending', async () => {
     const user = userEvent.setup();
     getPerson.mockResolvedValue(detail());
@@ -274,18 +259,12 @@ describe('Church access control', () => {
     expect(toastSuccess).toHaveBeenCalledTimes(1);
   });
 
-  it.each([
-    // A stale read: another admin left after this page loaded.
-    ['a last-admin', 'LAST_CHURCH_ADMIN', m.error_last_church_admin],
-    [
-      "an Owner's-role",
-      'CHURCH_OWNER_ROLE_FIXED',
-      m.error_church_owner_role_fixed,
-    ],
-  ])('explains %s refusal and refreshes the authoritative access', async (_, code, message) => {
+  it("explains the refusal to change the Owner's access and refreshes the authoritative access", async () => {
     const user = userEvent.setup();
     getPerson.mockResolvedValue(detail({ accessLevel: 'admin' }));
-    changeChurchAccess.mockRejectedValue(refusal(409, code));
+    changeChurchAccess.mockRejectedValue(
+      refusal(409, 'CHURCH_OWNER_ROLE_FIXED'),
+    );
     open();
 
     const section = await accessSection();
@@ -300,7 +279,11 @@ describe('Church access control', () => {
       }),
     );
 
-    await waitFor(() => expect(toastError).toHaveBeenCalledWith(message()));
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        m.error_church_owner_role_fixed(),
+      ),
+    );
     await waitFor(() =>
       expect(getPerson.mock.calls.length).toBeGreaterThan(readsBefore),
     );

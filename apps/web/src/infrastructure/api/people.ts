@@ -25,7 +25,7 @@ import { apiClient } from '../../utils/api-client';
 
   export const getPeople = () => {
 /**
- * Make a Church Member an admin of the Active Church, or remove their admin access, keeping at least one admin. Nobody may change the access of the Church Owner. Only a ChurchAdmin may call it; requesting the current level changes nothing. Church Membership, Ministry Memberships and Roles stay as they are.
+ * Make a Church Member an admin of the Active Church, or remove their admin access. Nobody may change the access of the Church Owner. Only a ChurchAdmin may call it; requesting the current level changes nothing. Church Membership, Ministry Memberships and Roles stay as they are.
  * @summary Change a member's Church access
  */
 const changeChurchAccess = (

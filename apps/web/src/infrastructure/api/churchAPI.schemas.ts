@@ -12296,7 +12296,7 @@ export const GetPerson200ChurchAccessAccessLevel = {
 
 export type GetPerson200ChurchAccess = {
   accessLevel: GetPerson200ChurchAccessAccessLevel;
-  isLastAdmin: boolean;
+  isOwner: boolean;
   isSelf: boolean;
 };
 

@@ -393,7 +393,7 @@ describe('Remove from Ministry', () => {
         canChangeChurchAccess: true,
         churchAccess: {
           accessLevel: 'admin',
-          isLastAdmin: false,
+          isOwner: false,
           isSelf: true,
         },
       }),
@@ -412,7 +412,7 @@ describe('Remove from Ministry', () => {
         canChangeChurchAccess: true,
         churchAccess: {
           accessLevel: 'admin',
-          isLastAdmin: false,
+          isOwner: false,
           isSelf: true,
         },
       }),

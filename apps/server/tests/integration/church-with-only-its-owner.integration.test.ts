@@ -154,7 +154,7 @@ describe('a Church whose only admin is its Owner', () => {
     });
     expect(person?.churchAccess).toEqual({
       accessLevel: 'admin',
-      isLastAdmin: true,
+      isOwner: true,
       isSelf: true,
     });
   });

@@ -1,8 +1,5 @@
 import { m } from '@church/i18n/messages';
-import {
-  ChurchAccessControl,
-  LAST_ADMIN_NOTE_ID,
-} from '@/features/core/people/components/church-access-control';
+import { ChurchAccessControl } from '@/features/core/people/components/church-access-control';
 import type { MemberDetailProps } from '@/features/core/people/components/member-detail-page.types';
 
 /**
@@ -32,14 +29,6 @@ export function PersonAccessTab({ person }: MemberDetailProps) {
               ? m.person_access_help_admin()
               : m.person_access_help_member()}
           </p>
-          {access.isLastAdmin ? (
-            <p
-              id={LAST_ADMIN_NOTE_ID}
-              className="text-muted-foreground text-sm"
-            >
-              {m.people_last_admin_note()}
-            </p>
-          ) : null}
         </div>
         {person.canChangeChurchAccess ? (
           <div className="shrink-0">

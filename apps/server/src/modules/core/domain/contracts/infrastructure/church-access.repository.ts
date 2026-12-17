@@ -24,11 +24,6 @@ export interface ChurchAccessTarget {
   isOwner: boolean;
 }
 
-export interface CountChurchAdminsInput {
-  churchId: ChurchId;
-  tx: TransactionContext;
-}
-
 export interface SaveChurchAccessChangeInput {
   churchId: ChurchId;
   actorId: UserId;
@@ -50,7 +45,6 @@ export interface ChurchAccessRepository {
   findTarget(
     input: FindChurchAccessTargetInput,
   ): Promise<ChurchAccessTarget | undefined>;
-  countAdmins(input: CountChurchAdminsInput): Promise<number>;
   /** Writes the new access and its one `church_access_changed` audit row. */
   saveChange(input: SaveChurchAccessChangeInput): Promise<void>;
 }

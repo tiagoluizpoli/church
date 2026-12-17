@@ -5,12 +5,11 @@ import {
   member,
   revokeChurchAdmin,
 } from '@church/db';
-import { and, count, eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { UserId } from '../../domain/branded-ids/user-id';
 import type {
   ChurchAccessRepository,
   ChurchAccessTarget,
-  CountChurchAdminsInput,
   FindChurchAccessTargetInput,
   LockChurchAccessInput,
   SaveChurchAccessChangeInput,
@@ -59,19 +58,6 @@ export class DrizzleChurchAccessRepository implements ChurchAccessRepository {
       accessLevel: row.isAdmin ? 'admin' : 'member',
       isOwner: row.isOwner,
     };
-  }
-
-  async countAdmins({ churchId, tx }: CountChurchAdminsInput): Promise<number> {
-    const [row] = await getClient({ db: this.db, tx })
-      .select({ admins: count() })
-      .from(member)
-      .where(
-        and(
-          eq(member.organizationId, churchId),
-          isChurchAdmin({ userId: member.userId, churchId }),
-        ),
-      );
-    return row?.admins ?? 0;
   }
 
   async saveChange({

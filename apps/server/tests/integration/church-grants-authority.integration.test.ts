@@ -11,6 +11,10 @@ import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/aut
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+import {
+  seedTwoChurchIdentityFixture,
+  type TwoChurchIdentityFixture,
+} from '@/tests/test-support/identity-fixtures';
 
 const churchId = ChurchId.from('a3111111-1111-4111-8111-111111111111');
 const userId = UserId.from('grant-holder');
@@ -160,5 +164,56 @@ describe('a stored Church-wide grant, asked through the gatekeeper', () => {
   ])('gives nothing for %s held for the whole Church', async (role) => {
     await grant(role);
     expect(await mayDo()).toEqual(['read own notifications']);
+  });
+});
+
+describe('who may grant Finance and Owner, asked through the gatekeeper', () => {
+  const NOBODY = { finance: false, owner: false };
+  type PersonOf = (fixture: TwoChurchIdentityFixture) => string;
+
+  it.each<[string, PersonOf, typeof NOBODY]>([
+    ['the Owner', ({ adminA }) => adminA, { finance: true, owner: false }],
+    ['an Admin', ({ memberNoVolunteerA }) => memberNoVolunteerA, NOBODY],
+    ['Finance', ({ existingChurchMemberA }) => existingChurchMemberA, NOBODY],
+    [
+      'a Ministry leader',
+      ({ leaderOfMinistryOneA }) => leaderOfMinistryOneA,
+      NOBODY,
+    ],
+    ['a Volunteer', ({ teamLeaderA }) => teamLeaderA, NOBODY],
+    ['a Church Member', ({ dualMemberAB }) => dualMemberAB, NOBODY],
+    ['the Owner of another Church', ({ adminB }) => adminB, NOBODY],
+  ])('%s', async (_, personOf, expected) => {
+    await truncateAll();
+    const fixture = await seedTwoChurchIdentityFixture({ db: testDb });
+    const inChurchA = ChurchId.from(fixture.churchA.id);
+    await testDb.insert(accessGrant).values([
+      {
+        churchId: inChurchA,
+        userId: fixture.memberNoVolunteerA,
+        role: 'admin',
+      },
+      {
+        churchId: inChurchA,
+        userId: fixture.existingChurchMemberA,
+        role: 'finance',
+      },
+    ]);
+    const mayGrant = async (accessRole: 'finance' | 'owner') => {
+      const { allowed } = await authority.decidePermission({
+        churchId: inChurchA,
+        userId: UserId.from(personOf(fixture)),
+        question: {
+          permission: 'core:access-roles.change',
+          record: { churchId: inChurchA, ministryId: null, accessRole },
+        },
+      });
+      return allowed;
+    };
+
+    expect({
+      finance: await mayGrant('finance'),
+      owner: await mayGrant('owner'),
+    }).toEqual(expected);
   });
 });

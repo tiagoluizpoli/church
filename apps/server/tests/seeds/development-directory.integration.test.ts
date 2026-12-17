@@ -68,6 +68,7 @@ import {
   type DevelopmentRecipeResult,
 } from '@/seeds/recipes/development';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+import { churchesWithoutOneOwner } from '@/tests/test-support/churches-without-one-owner';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
@@ -809,6 +810,10 @@ describe('development seed recipe', () => {
         volunteersElsewhere: true,
       },
     ]);
+  });
+
+  it('gives every Church with an admin exactly one Owner', async () => {
+    expect(await churchesWithoutOneOwner()).toEqual([]);
   });
 
   it('gives Igreja Semente a second ChurchAdmin who did not redeem its provisioning invitation', async () => {

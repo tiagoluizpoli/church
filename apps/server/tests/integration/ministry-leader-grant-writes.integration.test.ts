@@ -9,7 +9,7 @@ import {
 } from '@church/db';
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import pg from 'pg';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
@@ -530,5 +530,78 @@ describe('the grant of a Ministry leader', () => {
     await accept({ person, invitationId: id });
 
     expect(await stored(person)).toEqual(LEADS);
+  });
+});
+
+describe('the Owner of a Church, with one Admin beside them', () => {
+  let owner: Person;
+
+  beforeEach(async () => {
+    owner = volunteerInB();
+    const inChurchB = eq(accessGrant.churchId, owner.churchId);
+    await db.delete(accessGrant).where(inChurchB);
+    await db.insert(accessGrant).values([
+      { churchId: owner.churchId, userId: owner.userId, role: 'owner' },
+      { churchId: owner.churchId, userId: fixture.adminB, role: 'admin' },
+    ]);
+  });
+
+  const churchRoles = async () => {
+    const grants = await db
+      .select({ userId: accessGrant.userId, role: accessGrant.role })
+      .from(accessGrant)
+      .where(
+        and(
+          eq(accessGrant.churchId, owner.churchId),
+          isNull(accessGrant.ministryId),
+        ),
+      )
+      .orderBy(asc(accessGrant.role));
+    return grants;
+  };
+  const ownerAndAdmin = () => [
+    { userId: fixture.adminB, role: 'admin' },
+    { userId: owner.userId, role: 'owner' },
+  ];
+
+  it.each([
+    ['the Admin', () => fixture.adminB],
+    ['themselves', () => owner.userId],
+  ])('is made a Ministry leader and lowered as one by %s, and stays Owner', async (_, actor) => {
+    const change = {
+      ...(await targetOf(owner)),
+      actorId: UserId.from(actor()),
+    };
+
+    const raised = await memberships.changeMinistryAccess({
+      ...change,
+      accessLevel: 'leader',
+    });
+    expect(raised).toMatchObject({ kind: 'applied', changed: true });
+    expect(await stored(owner)).toEqual(LEADS);
+    expect(await churchRoles()).toEqual(ownerAndAdmin());
+
+    const lowered = await memberships.changeMinistryAccess({
+      ...change,
+      accessLevel: 'volunteer',
+      roleIds: [RoleId.from(fixture.roleInMinistryInB)],
+    });
+    expect(lowered).toMatchObject({ kind: 'applied', changed: true });
+    expect(await stored(owner)).toEqual(VOLUNTEERS);
+    expect(await churchRoles()).toEqual(ownerAndAdmin());
+  });
+
+  it('stays Owner when a Volunteer Transfer takes them to another Church', async () => {
+    const { id } = await offer({
+      ...newcomer(),
+      userId: owner.userId,
+      inviterId: fixture.adminA,
+      level: 'leader',
+    });
+
+    await transfer({ person: owner, invitationId: id });
+
+    expect(await stored(owner)).toEqual(ENDED);
+    expect(await churchRoles()).toEqual(ownerAndAdmin());
   });
 });

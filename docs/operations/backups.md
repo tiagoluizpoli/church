@@ -237,6 +237,6 @@ window with the Church before starting.
 8. **Record** the backup file, the lost-data window, who approved it and
    the verification result on the incident issue.
 
-A failed migration can leave earlier migrations of the same deployment
-applied. Inspect the ledger and the Dokploy log before choosing between
-fixing forward and restoring.
+A failed migration rolls back every migration of the same deployment, so it
+needs no restore: see
+[after a failed migration](deployments.md#after-a-failed-migration).

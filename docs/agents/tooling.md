@@ -486,23 +486,26 @@ or it fails. `<layer>` is `api`, `application`, `domain` or `infrastructure`.
 | `composition-root` | server `main/` and `scripts/`; web `routes/`, `main.tsx`, `routeTree.gen.ts` and `components/app-shell*` | anything |
 | `database` | `packages/db/src/`: its top-level files, `schemas/`, `scripts/` and `schema/index.ts` | anything |
 | `paid` | server `modules/<module>/<layer>/` for every Module in `PAID_MODULES`, and its tables in `packages/db/src/schema/<module>/` | Core, server shared, libraries, reusable, building blocks, database |
+| `separate-core` | the same two places for every Module in `SEPARATE_CORE_MODULES`: Billing, which is part of Core, never paid, and owns the Finance role | Core, server shared, libraries, reusable, building blocks, database |
 | `core` | server `modules/core/<layer>/`, `packages/auth/`, and the tables in `schema/core/`, `schema/notifications/` and `schema/email/` | server shared, libraries, reusable, building blocks, database |
 | `server-shared` | server `shared/<layer>/` | server shared, libraries, reusable, building blocks, database |
 | `library` | `packages/` `app-config`, `domain-rules`, `env` and `i18n` | libraries, reusable, building blocks |
 | `reusable` | `libs/*` (ADR-0028) | reusable, building blocks and npm packages; never `@church/*` |
 | `building-blocks` | `libs/building-blocks/` | nothing: only relative files and `node:` built-ins, no npm or workspace package |
-| `web-feature` | web `features/core/<area>/` for every area in `CORE_WEB_AREAS`, and `features/<module>/` for every Module in `PAID_MODULES` | shared web code, libraries, reusable, building blocks |
+| `web-feature` | web `features/core/<area>/` for every area in `CORE_WEB_AREAS`, and `features/<module>/` for every Module in `PAID_MODULES` or `SEPARATE_CORE_MODULES` | shared web code, libraries, reusable, building blocks |
 | `web-shared` | web `components/`, `hooks/`, `infrastructure/`, `lib/`, `shared/`, `utils/` and three start-up files | shared web code, libraries, reusable, building blocks |
 
 Files of one Module, or of one web area, always import each other. So a paid
 Module never imports another, Core never imports a paid Module, and no Module or
-library imports the wiring. On the web, no feature or Core area imports another,
+library imports the wiring. Billing may import Core, but neither Core nor a paid
+Module imports Billing, and Billing imports no paid Module. On the web, no feature or Core area imports another,
 not even paid → Core, and shared web code imports no feature: they are put
 together only in routes and the app shell.
 
-A new Module is one line in `PAID_MODULES`, which the rules for `modules/`,
-`features/` and `packages/db/src/schema/` all read; a new Core web area is one
-in `CORE_WEB_AREAS`. A folder in neither list fails, so a misspelled one is
+A new Module is one line in `PAID_MODULES`, or in `SEPARATE_CORE_MODULES` if it
+is part of Core, which the rules for `modules/`, `features/` and
+`packages/db/src/schema/` all read; a new Core web area is one in
+`CORE_WEB_AREAS`. A folder in none of the lists fails, so a misspelled one is
 caught. A new package under `packages/`, or a new top folder, needs a rule in
 `folderRules`. Add each on purpose. A file that fails is otherwise filed wrong,
 so move it; don't widen a rule.

@@ -76,6 +76,9 @@ const CORE_ALLOWED =
 const PAID_ALLOWED =
   'paid code may import only core, server-shared, library, reusable, building-blocks, database';
 
+const SEPARATE_CORE_ALLOWED =
+  'separate-core code may import only core, server-shared, library, reusable, building-blocks, database';
+
 const crossing = (
   importer: string,
   target: string,
@@ -108,7 +111,7 @@ describe('boundary guard folders', () => {
     { path: 'packages/db/src/schema/schedulng/planning.ts' },
   ])('fails $path, outside the known folders', ({ path }) => {
     expect(check({ files: { [path]: 'export {};\n' } })).toEqual([
-      `${path}: outside the folders the boundary guard knows; file it under a Module, a shared folder or the wiring. A new Module goes in PAID_MODULES and a new Core web area in CORE_WEB_AREAS, both in tooling/validation/boundary-guard.ts (docs/agents/tooling.md#boundary-guard)`,
+      `${path}: outside the folders the boundary guard knows; file it under a Module, a shared folder or the wiring. A new Module goes in PAID_MODULES, or in SEPARATE_CORE_MODULES if it is part of Core, and a new Core web area in CORE_WEB_AREAS, all in tooling/validation/boundary-guard.ts (docs/agents/tooling.md#boundary-guard)`,
     ]);
   });
 
@@ -314,8 +317,8 @@ describe('boundary guard for Billing', () => {
       crossing(
         billing,
         SAMPLES.scheduling,
-        'billing (paid) → scheduling (paid)',
-        PAID_ALLOWED,
+        'billing (separate-core) → scheduling (paid)',
+        SEPARATE_CORE_ALLOWED,
       ),
     ]);
   });
@@ -323,12 +326,12 @@ describe('boundary guard for Billing', () => {
   it.each([
     {
       importer: SAMPLES.core,
-      direction: 'core (core) → billing (paid)',
+      direction: 'core (core) → billing (separate-core)',
       allowed: CORE_ALLOWED,
     },
     {
       importer: SAMPLES.scheduling,
-      direction: 'scheduling (paid) → billing (paid)',
+      direction: 'scheduling (paid) → billing (separate-core)',
       allowed: PAID_ALLOWED,
     },
   ])('is never imported: $direction', ({ importer, direction, allowed }) => {

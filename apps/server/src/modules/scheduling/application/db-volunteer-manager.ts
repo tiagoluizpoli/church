@@ -403,11 +403,10 @@ export class DbVolunteerManager implements IVolunteerManager {
       return item;
     });
 
-    const listed = items
-      .filter((item): item is VolunteerScheduleAssignment => item != null)
-      .sort((a, b) =>
-        compareInstants({ left: a.startTime, right: b.startTime }),
-      );
+    // Read by start, then id.
+    const listed = items.filter(
+      (item): item is VolunteerScheduleAssignment => item != null,
+    );
     // `yyyy-MM` of the Church-Timezone day.
     const monthOf = (item: VolunteerScheduleAssignment) =>
       today({ instant: item.startTime, timeZone }).slice(0, 7);
@@ -650,6 +649,10 @@ export class DbVolunteerManager implements IVolunteerManager {
         rows.map((row) => [row.sectorId, row.sectorName] as const),
       ),
     );
+    // list-order: collected from the rows of the same read, which keep their own order
+    const sectorOptions = [...sectors]
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
     return {
       ministryId: ministry.id as string,
       ministryName: ministry.name,
@@ -664,11 +667,7 @@ export class DbVolunteerManager implements IVolunteerManager {
           title,
           start,
         })),
-        sectors: [...sectors]
-          .map(([id, name]) => ({ id, name }))
-          .sort(
-            (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
-          ),
+        sectors: sectorOptions,
       },
       counts: {
         yourShifts: events

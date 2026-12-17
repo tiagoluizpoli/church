@@ -5,7 +5,6 @@
     "apps/server/src/modules/core/application/db-event-template-manager.ts": 1,
     "apps/server/src/modules/scheduling/application/db-schedule-builder-reader.ts": 2,
     "apps/server/src/modules/scheduling/application/db-usual-setup-manager.ts": 1,
-    "apps/server/src/modules/scheduling/application/db-volunteer-manager.ts": 8,
     "apps/server/src/modules/scheduling/application/participation-view-filter.ts": 3,
     "apps/web/src/components/auth-scenes/gathering-scene.tsx": 3,
     "apps/web/src/features/core/church-settings/components/church-preview.tsx": 1,

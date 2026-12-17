@@ -65,7 +65,10 @@ export interface VolunteerRepository {
   /** By name as people read it, then id. */
   listByIds(input: ListVolunteersByIdsInput): Promise<Volunteer[]>;
 
-  /** List all ministry IDs where the volunteer is an active member. */
+  /**
+   * List all ministry IDs where the volunteer is an active member: archived ones
+   * first, then by name as people read it, then id.
+   */
   listMemberMinistryIds(
     input: ListMemberMinistryIdsInput,
   ): Promise<MinistryId[]>;

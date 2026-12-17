@@ -438,12 +438,10 @@ export class DbVolunteerManager implements IVolunteerManager {
       next: serving[0] ?? null,
       options: {
         months: [...new Set(listed.map(monthOf))],
-        ministries: memberMinistryIds
-          .map((id) => ({
-            id: id as string,
-            name: ministryNames.get(id as string) ?? '',
-          }))
-          .sort((a, b) => a.name.localeCompare(b.name)),
+        ministries: memberMinistryIds.map((id) => ({
+          id: id as string,
+          name: ministryNames.get(id as string) ?? '',
+        })),
       },
     };
   }

@@ -344,9 +344,12 @@ export class DrizzleVolunteerRepository implements VolunteerRepository {
     tx,
   }: ListMemberMinistryIdsInput): Promise<MinistryId[]> {
     const db = getClient({ db: this.db, tx });
+    // An archived Ministry is shown without its name, so it comes first.
+    const shownName = sql`(case when ${ministry.deletedAt} is null then ${ministry.name} else '' end)`;
     const rows = await db
       .select({ ministryId: ministryMembership.ministryId })
       .from(ministryMembership)
+      .innerJoin(ministry, eq(ministry.id, ministryMembership.ministryId))
       .where(
         and(
           eq(ministryMembership.volunteerId, volunteerId),
@@ -354,7 +357,11 @@ export class DrizzleVolunteerRepository implements VolunteerRepository {
           eq(ministryMembership.status, 'active'),
         ),
       )
-      .orderBy(asc(ministryMembership.ministryId), asc(ministryMembership.id));
+      .orderBy(
+        asc(nameOrder({ name: shownName })),
+        asc(ministryMembership.ministryId),
+        asc(ministryMembership.id),
+      );
     return rows.map((r) => r.ministryId as MinistryId);
   }
 

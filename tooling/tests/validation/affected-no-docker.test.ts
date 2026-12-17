@@ -67,6 +67,7 @@ describe('the no-docker tier', () => {
       'migration-rollback',
       'no-migration',
       'boundaries',
+      'access-reads',
       'openapi-unchanged',
       'typecheck',
     ]);

@@ -34,6 +34,7 @@ and task ordering.
 | Server types guard (no types in implementation files) | `bun run validate:server-types` (`-- <path>…` for files) |
 | List-order guard (list queries end in an `ORDER BY` whose last key is an id; no client-side `.sort()`/`.toSorted()`, shrinking baseline) | `bun run validate:list-order` (`-- <path>…` for files) |
 | Boundary guard (a file's folder decides what it may import; a file outside the known folders fails) | `bun run validate:boundaries` |
+| Access-reads guard (who is Church admin and who leads a Ministry is asked only through the shared conditions) | `bun run validate:access-reads` (`-- <path>…` for files) |
 | Migration rollback guard (each migration after 0093 declares `-- rollback-compatible:` or `-- rollback-incompatible:`) | `bun run validate:migration-rollback` |
 | No-migration guard (`drizzle-kit generate` against the committed migrations writes nothing) | `bun run validate:no-migration` |
 | Web types guard (one type per file, shrinking baseline) | `bun run validate:web-types` |
@@ -469,6 +470,31 @@ The mode was `shrink-only` while the Modules reorganisation ran, and
 [#1542](https://github.com/tiagoluizpoli/church/issues/1542) flipped it. Never flip
 it back: every branch cut from a shrink-only base would also get back ADR-0017's
 "only moved is not a touch" exception, in four guards.
+
+## Access-reads guard
+
+`bun run validate:access-reads` (`tooling/validation/access-reads-guard.ts`)
+keeps one place that knows who is a Church admin and who leads a Ministry: the
+conditions in
+`apps/server/src/modules/core/infrastructure/repositories/access-conditions.ts`.
+It checks `apps/server/src/`, `apps/server/seeds/` and `packages/db/src/`, and
+refuses:
+
+- a read of `member.role` or `ministryMembership.ministryAccessLevel`: the
+  column under any name, the whole row, or raw SQL. Writing is not a read: the
+  keys of `.values()` and `.set()` pass. The few functions that may read are
+  listed in the guard with their reason, and one that no longer reads fails.
+- `isMinistryLeaderForInformationOnly` outside its named places. It ignores
+  archiving, so it may only tell people something, never decide.
+- a condition inside a select with `.for(…)`. A subquery there can answer from
+  before the wait for the lock: lock first, then ask in a new statement. A
+  condition that reaches the select through a helper's return value is not seen.
+
+A condition takes ids or typed columns and returns a complete `exists`
+subquery. Never write one as a raw fragment: in a select from one table, drizzle
+drops the table names of columns in the select list, and `user_id = user_id`
+makes everyone an admin. `bun run lint` and every `validate:affected` run the
+guard, with no baseline and no suppression comment.
 
 ## Boundary guard
 
@@ -1620,6 +1646,7 @@ a rule is added; a new mechanical rule lands with its check or an issue.
 | Each new migration declares `-- rollback-compatible: <why>` or `-- rollback-incompatible: <why>` | Backend | Mechanical | Validation guard | Enforced: `bun run validate:migration-rollback`, part of `lint` and `validate:affected` ([#1532](https://github.com/tiagoluizpoli/church/issues/1532)), for migrations after 0093; whether a compatibility claim holds stays with review |
 | The schema generates no migration beyond the committed ones | Backend, spec [#1536](https://github.com/tiagoluizpoli/church/issues/1536) | Mechanical | Validation guard | Enforced: `bun run validate:no-migration`, part of `lint` and `validate:affected` ([#1643](https://github.com/tiagoluizpoli/church/issues/1643)) |
 | Modules depend one way: paid ↛ paid, paid → Core → Supporting; only the composition root sees every Module | ADR-0022, ADR-0024 | Mechanical | Validation guard | Enforced: `bun run validate:boundaries`, part of `lint` and `validate:affected` ([#1644](https://github.com/tiagoluizpoli/church/issues/1644)), by folder since [#1706](https://github.com/tiagoluizpoli/church/issues/1706), with no baseline |
+| Who is Church admin and who leads a Ministry is asked only through the shared conditions | Spec [#1543](https://github.com/tiagoluizpoli/church/issues/1543) | Mechanical | Validation guard | Enforced: `bun run validate:access-reads`, part of `lint` and `validate:affected` ([#1713](https://github.com/tiagoluizpoli/church/issues/1713)) |
 | Supporting Modules import no app or church code | ADR-0022 | Mechanical | Validation guard | Enforced: `bun run validate:boundaries` (the `reusable` kind: every Supporting Module is a `libs/` package) |
 | `@lunalabs/building-blocks` imports nothing; libraries import no Module | Constitution, spec [#1536](https://github.com/tiagoluizpoli/church/issues/1536) | Mechanical | Validation guard | Enforced: `bun run validate:boundaries` (the `building-blocks` and `library` kinds) |
 | List filters, search and counts are applied in SQL, not in memory | Backend | Judgement | — | Review: an in-memory filter has many shapes |

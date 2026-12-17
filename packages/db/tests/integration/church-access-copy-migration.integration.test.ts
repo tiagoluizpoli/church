@@ -19,6 +19,7 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from 'vitest';
 import { dropDatabase } from '@/drop-databases';
 import { getIntegrationDatabaseUrl } from '@/integration-database-url';
@@ -36,6 +37,7 @@ const vazia = '34000000-0000-4000-8000-00000000000c';
 
 const FIRST = '2026-01-01T12:00:00Z';
 const LATER = '2026-02-01T12:00:00Z';
+const LAST = '2026-03-01T12:00:00Z';
 
 let admin: pg.Client;
 let scratch: pg.Client;
@@ -104,6 +106,14 @@ async function seedOffer({
      VALUES ($1, $2, $3, $4, $5, now(), 'inviter')`,
     [id, church, `${id}@copy.test`, role, status],
   );
+}
+
+/** Drops the one grant on its way in, as a broken copy would. */
+async function loseTheGrantOf(user: string) {
+  await scratch.query(`
+    CREATE FUNCTION lose_grant() RETURNS trigger LANGUAGE plpgsql AS
+      $$ BEGIN RETURN CASE WHEN NEW.user_id = '${user}' THEN NULL ELSE NEW END; END $$;
+    CREATE TRIGGER lose_grant BEFORE INSERT ON access_grant FOR EACH ROW EXECUTE FUNCTION lose_grant()`);
 }
 
 async function grants(church: string) {
@@ -207,22 +217,68 @@ describe('the copy of admins', () => {
   it('stops when an admin got no grant, and names the Church', async () => {
     await seedMember({ id: 'ana', church: semente });
     await seedMember({ id: 'bia', church: semente, at: LATER });
-    await scratch.query(`
-      CREATE FUNCTION lose_bia() RETURNS trigger LANGUAGE plpgsql AS
-        $$ BEGIN RETURN CASE WHEN NEW.user_id = 'user-bia' THEN NULL ELSE NEW END; END $$;
-      CREATE TRIGGER lose_bia BEFORE INSERT ON access_grant FOR EACH ROW EXECUTE FUNCTION lose_bia()`);
+    await loseTheGrantOf('user-bia');
 
     await expect(runMigration(COPY)).rejects.toThrow(
       `access_grant copy: admin counts differ: Igreja Semente (${semente}) had 2 admins and now has 1, 1 of them Owner`,
     );
   });
 
-  it('stops when one person is an admin of a Church twice', async () => {
-    await seedMember({ id: 'twice-1', church: videira, user: 'edu' });
-    await seedMember({ id: 'twice-2', church: videira, user: 'edu' });
+  it('gives one grant to a person stored twice, dated by their earliest row', async () => {
+    await seedMember({ id: 'edu-1', church: videira, user: 'edu', at: FIRST });
+    await seedMember({ id: 'gil', church: videira, user: 'gil', at: LATER });
+    await seedMember({ id: 'edu-2', church: videira, user: 'edu', at: LAST });
+
+    await runMigration(COPY);
+
+    expect(await grants(videira)).toEqual([
+      { userId: 'edu', role: 'owner', ministryId: null },
+      { userId: 'gil', role: 'admin', ministryId: null },
+    ]);
+  });
+
+  // A plain member who accepted an admin offer holds an old plain row and a
+  // newer admin one: they joined the Church with the first.
+  it('dates a person by a plain row too, when that is when they joined', async () => {
+    await seedMember({
+      id: 'edu-1',
+      church: videira,
+      user: 'edu',
+      role: 'member',
+      at: FIRST,
+    });
+    await seedMember({ id: 'gil', church: videira, user: 'gil', at: LATER });
+    await seedMember({ id: 'edu-2', church: videira, user: 'edu', at: LAST });
+
+    await runMigration(COPY);
+
+    expect(await grants(videira)).toEqual([
+      { userId: 'edu', role: 'owner', ministryId: null },
+      { userId: 'gil', role: 'admin', ministryId: null },
+    ]);
+  });
+
+  it('still stops on a missing grant in a Church with a person stored twice', async () => {
+    await seedMember({ id: 'ana-1', church: semente, user: 'ana' });
+    await seedMember({ id: 'ana-2', church: semente, user: 'ana', at: LATER });
+    await seedMember({ id: 'bia', church: semente, at: LATER });
+    await loseTheGrantOf('user-bia');
 
     await expect(runMigration(COPY)).rejects.toThrow(
-      `access_grant copy: admin counts differ: Igreja Videira (${videira}) had 2 admins and now has 1, 1 of them Owner`,
+      `access_grant copy: admin counts differ: Igreja Semente (${semente}) had 2 admins and now has 1, 1 of them Owner`,
+    );
+  });
+
+  it.each([
+    'an admin',
+    'an admin offer',
+  ])('stops on %s of an organization without a church row, and names it', async (held) => {
+    await scratch.query('DELETE FROM church WHERE id = $1', [vazia]);
+    if (held === 'an admin') await seedMember({ id: 'ana', church: vazia });
+    else await seedOffer({ id: 'offer', church: vazia, role: 'admin' });
+
+    await expect(runMigration(COPY)).rejects.toThrow(
+      `access_grant copy: an admin or an admin offer without a church row: Igreja Vazia (${vazia})`,
     );
   });
 
@@ -310,5 +366,123 @@ describe('the database afterwards', () => {
 
     await makeAdmin();
     await expect(makeAdmin()).rejects.toThrow(/access_grant_holder_unique/);
+  });
+});
+
+// Last in the file: it commits the migration. The statements of the previous
+// application, sent while the migration holds its locks. The lock makes them
+// wait; it doesn't make them right, and what each ends as is pinned here.
+describe('requests of the previous application that had to wait', () => {
+  const clients: pg.Client[] = [];
+  const settled: Record<string, PromiseSettledResult<pg.QueryResult>> = {};
+
+  async function connect() {
+    const url = new URL(getIntegrationDatabaseUrl());
+    url.pathname = `/${scratchName}`;
+    const client = new pg.Client({ connectionString: url.toString() });
+    await client.connect();
+    clients.push(client);
+    return client;
+  }
+
+  beforeAll(async () => {
+    await seedMember({ id: 'olga', church: semente });
+    await seedMember({ id: 'bia', church: semente, at: LATER });
+    await seedMember({
+      id: 'caio',
+      church: semente,
+      role: 'member',
+      at: LATER,
+    });
+    await seedMember({ id: 'dora', church: semente, role: 'member' });
+    await seedOffer({ id: 'offer', church: semente, role: 'admin' });
+    const watcher = await connect();
+    const waiters = async () => {
+      const { rows } = await watcher.query(
+        `SELECT count(*)::int AS "n" FROM pg_stat_activity
+         WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+      );
+      return rows[0].n;
+    };
+    const untilWaiting = (count: number) =>
+      vi.waitFor(async () => expect(await waiters()).toBe(count), {
+        timeout: 10_000,
+      });
+
+    const underWay = await connect();
+    await underWay.query('BEGIN');
+    await underWay.query(`UPDATE member SET role = 'admin' WHERE id = 'caio'`);
+
+    await scratch.query('BEGIN');
+    const copying = runMigration(COPY);
+    await untilWaiting(1);
+    await underWay.query('COMMIT');
+    await copying;
+    await runMigration(CHECKS);
+
+    const requests = {
+      raise: `UPDATE member SET role = 'admin' WHERE id = 'dora'`,
+      lower: `UPDATE member SET role = 'member' WHERE id = 'bia'`,
+      authority: `SELECT role FROM member WHERE id = 'olga'`,
+      accept: `UPDATE invitation SET status = 'accepted' WHERE id = 'offer' RETURNING role`,
+    };
+    const pending = Object.entries(requests).map(async ([name, sql]) => {
+      const client = await connect();
+      const [result] = await Promise.allSettled([client.query(sql)]);
+      settled[name] = result;
+    });
+    await untilWaiting(Object.keys(requests).length);
+    expect(settled).toEqual({});
+    await scratch.query('COMMIT');
+    await Promise.all(pending);
+  });
+
+  afterAll(async () => {
+    for (const client of clients) await client.end();
+  });
+
+  const rowsOf = (name: string) => {
+    const result = settled[name];
+    return result?.status === 'fulfilled' ? result.value.rows : result;
+  };
+
+  it('copies a change that was already under way when the migration came', async () => {
+    expect(await grants(semente)).toContainEqual({
+      userId: 'user-caio',
+      role: 'admin',
+      ministryId: null,
+    });
+  });
+
+  it('refuses to make somebody an admin in the old column', async () => {
+    expect(settled.raise).toMatchObject({
+      status: 'rejected',
+      reason: { code: '23514', constraint: 'member_plain_role_check' },
+    });
+    expect(await grants(semente)).not.toContainEqual(
+      expect.objectContaining({ userId: 'user-dora' }),
+    );
+  });
+
+  // Known and accepted: the previous server is stopped for data that matters.
+  it('lets a write that lowers an Admin succeed, and they stay an Admin', async () => {
+    expect(settled.lower).toMatchObject({
+      status: 'fulfilled',
+      value: { rowCount: 1 },
+    });
+    expect(await grants(semente)).toContainEqual({
+      userId: 'user-bia',
+      role: 'admin',
+      ministryId: null,
+    });
+  });
+
+  it('tells a request that only now reads who is an admin that nobody is', () => {
+    expect(rowsOf('authority')).toEqual([{ role: 'member' }]);
+  });
+
+  // Known and accepted, for the same reason: the offer is used up.
+  it('gives an accepted admin offer as a plain membership', () => {
+    expect(rowsOf('accept')).toEqual([{ role: 'member' }]);
   });
 });

@@ -8,7 +8,10 @@ import type { IMinistryMembershipManager } from '../../domain/contracts/applicat
 import type { IPeopleListManager } from '../../domain/contracts/application/people-list-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
-import { assertPermissionHeld, requireReach } from '../auth/permission-access';
+import {
+  assertPermissionHeld,
+  requireListAccess,
+} from '../auth/permission-access';
 import {
   changeMinistryAccessBodySchema,
   churchAccessChangeBodySchema,
@@ -275,14 +278,14 @@ export class PeopleController implements FastifyController {
       async (request, reply) => {
         const caller = requestCaller({ request });
         const { churchId, userId: callerId, actor: callerActor } = caller;
-        const scope = await requireReach({
+        const visibleTo = await requireListAccess({
           permission: 'core:people.view',
           authorityGuard: this.authorityGuard,
           request,
         });
         const result = await this.peopleListManager.get({
           churchId,
-          scope,
+          visibleTo,
           callerId,
           callerActor,
           memberId: request.params.memberId,
@@ -314,7 +317,7 @@ export class PeopleController implements FastifyController {
       async (request, reply) => {
         const caller = requestCaller({ request });
         const { churchId } = caller;
-        const scope = await requireReach({
+        const visibleTo = await requireListAccess({
           permission: 'core:people.view',
           authorityGuard: this.authorityGuard,
           request,
@@ -323,7 +326,7 @@ export class PeopleController implements FastifyController {
         return reply.send(
           await this.peopleListManager.list({
             churchId,
-            scope,
+            visibleTo,
             filters,
             cursor,
             limit,

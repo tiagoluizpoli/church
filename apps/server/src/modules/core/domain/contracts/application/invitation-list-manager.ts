@@ -7,8 +7,8 @@ import type {
   InvitationListKind,
   InvitationListPage,
   InvitationListRow,
-  InvitationListScope,
 } from '../../entities/invitation-list-item';
+import type { InvitationListAccess } from '../../permissions/core-access';
 import type { IAuthorityManager } from './authority-manager';
 import type { InvitationListRepository } from '@/modules/core/domain/contracts/infrastructure/invitation-list.repository';
 
@@ -18,8 +18,7 @@ export interface ListInvitationsRequest {
   userId: UserId;
   /** The caller as this request already read it; reused instead of a fresh read. */
   actor?: AuthorityActor;
-  /** Resolved by the controller from the caller's capabilities; never from the request. */
-  scope: InvitationListScope;
+  visibleTo: InvitationListAccess;
   filters: InvitationListFilters;
   cursor?: string;
   limit?: number;
@@ -28,7 +27,7 @@ export interface ListInvitationsRequest {
 export interface GetInvitationRequest
   extends Pick<
     ListInvitationsRequest,
-    'churchId' | 'userId' | 'actor' | 'scope'
+    'churchId' | 'userId' | 'actor' | 'visibleTo'
   > {
   kind: InvitationListKind;
   id: string;
@@ -36,7 +35,7 @@ export interface GetInvitationRequest
 
 export interface IInvitationListManager {
   list(input: ListInvitationsRequest): Promise<InvitationListPage>;
-  /** Undefined when missing, other-Church or outside the scope, so none can be told apart. */
+  /** Undefined when missing, other-Church or not visible to the caller, so none can be told apart. */
   get(input: GetInvitationRequest): Promise<InvitationDetail | undefined>;
 }
 

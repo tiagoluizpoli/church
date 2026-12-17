@@ -1,13 +1,14 @@
 import type { SQL } from 'drizzle-orm';
+import type { ChurchId } from '../../domain/branded-ids/church-id';
 import type {
   InvitationEmailDelivery,
   InvitationListFilters,
   InvitationListKind,
   InvitationListRow,
-  InvitationListScope,
   InvitationListStatus,
 } from '../../domain/entities/invitation-list-item';
 import type { InvitationListCursorPosition } from '../../domain/invitation-list-cursor';
+import type { InvitationListAccess } from '../../domain/permissions/core-access';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 export interface DrizzleInvitationListRepositoryInput {
@@ -20,8 +21,7 @@ export interface OffersPageInput {
   position?: InvitationListCursorPosition;
   filters: InvitationListFilters;
   now: Date;
-  /** A leader's Ministries; absent for an admin. */
-  ministryIds?: string[];
+  visibleTo: InvitationListAccess;
   wantsMinistryRows: boolean;
   wantsChurchRows: boolean;
   /** Narrows the query to one offer, in any status, for the single-invitation read. */
@@ -44,7 +44,8 @@ export interface DeliveryFacts {
 
 export interface DecorateInput {
   churchId: string;
-  isAdmin: boolean;
+  /** The gatekeeper's answer about an invitation with no Ministry. */
+  adminOffers: boolean;
   now: Date;
   rows: QueriedRow[];
 }
@@ -57,9 +58,14 @@ export interface DeliveryLookupInput {
   pairedParents: Map<string, string>;
 }
 
-export interface FilterOptionsInput {
-  churchId: string;
-  scope: InvitationListScope;
+export interface InvitationScopeInput {
+  churchId: ChurchId;
+  visibleTo: InvitationListAccess;
+}
+
+export interface FilterOptionsInput extends InvitationScopeInput {
+  /** The gatekeeper's answer about an invitation with no Ministry. */
+  adminOffers: boolean;
 }
 
 export interface CountScopeInput extends FilterOptionsInput {

@@ -106,9 +106,12 @@ export interface AskedAccess<TQuestion extends AskedQuestion> {
  * read by. `permissionFilter` turns it into the query's filter; only the
  * gatekeeper gives the access.
  */
-export interface ListAccess<TQuestion extends AskedQuestion = AskedQuestion> {
+export interface ListAccess<
+  TQuestion extends AskedQuestion = AskedQuestion,
+  TPermission extends ReachPermission<TQuestion> = ReachPermission<TQuestion>,
+> {
   access: AskedAccess<TQuestion>;
-  permission: ReachPermission<TQuestion>;
+  permission: TPermission;
 }
 
 /** What the gatekeeper asks: Core's own catalog, or that of every Module. */

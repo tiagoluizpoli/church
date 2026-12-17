@@ -45,6 +45,7 @@ import {
   decodeInvitationListCursor,
   encodeInvitationListCursor,
 } from '../../domain/invitation-list-cursor';
+import type { InvitationListAccess } from '../../domain/permissions/core-access';
 import { projectInvitationEmailDelivery } from '../../domain/services/invitations/invitation-email-delivery';
 import type {
   ChurchStatus,
@@ -55,6 +56,7 @@ import type {
   DeliveryLookupInput,
   DrizzleInvitationListRepositoryInput,
   FilterOptionsInput,
+  InvitationScopeInput,
   MatchesStatusInput,
   OffersPageInput,
   OrderKeyInput,
@@ -62,6 +64,7 @@ import type {
   StateConditionsInput,
 } from './drizzle-invitation-list.repository.types';
 import { containsPattern, getClient } from './helpers';
+import { permissionFilter } from './permission-filter';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 const NO_OFFERS: InvitationListCounts = { pending: 0, expired: 0, closed: 0 };
@@ -86,6 +89,15 @@ function stateConditions({
     ) as SQL,
     closed: sql`${status} in ('rejected', 'canceled')`,
   };
+}
+
+/**
+ * An admin invitation has no Ministry to filter by, so the gatekeeper is asked
+ * once about one with none. The same answer tells the Church half of a pair.
+ */
+function seesAdminOffers({ churchId, visibleTo }: InvitationScopeInput) {
+  const { access, permission } = visibleTo;
+  return access.can({ permission, record: { churchId, ministryId: null } });
 }
 
 const inviter = alias(user, 'inviter');
@@ -128,6 +140,14 @@ function orderKey({ status, expiresAt, closedAt }: OrderKeyInput) {
   };
 }
 
+/** The Ministry Invitations the caller may see. */
+const visibleMinistryOffers = (visibleTo: InvitationListAccess) =>
+  permissionFilter({
+    ...visibleTo,
+    table: ministryInvitation,
+    columns: { churchId: 'churchId', ministryId: 'ministryId' },
+  });
+
 export class DrizzleInvitationListRepository
   implements InvitationListRepository
 {
@@ -139,7 +159,7 @@ export class DrizzleInvitationListRepository
 
   async list({
     churchId,
-    scope,
+    visibleTo,
     filters,
     cursor,
     limit,
@@ -150,8 +170,12 @@ export class DrizzleInvitationListRepository
       : undefined;
     if (cursor && !position) throw new Error('Invalid invitation cursor');
 
-    const isAdmin = scope.kind === 'church';
-    const options = await this.filterOptions({ churchId, scope });
+    const adminOffers = seesAdminOffers({ churchId, visibleTo });
+    const options = await this.filterOptions({
+      churchId,
+      visibleTo,
+      adminOffers,
+    });
     // One answer for missing, archived, foreign and unmanaged Ministries.
     if (
       filters.ministryId &&
@@ -159,11 +183,12 @@ export class DrizzleInvitationListRepository
     ) {
       throw new MinistryInvitationNotFoundError();
     }
-    const ministryIds = isAdmin ? undefined : scope.ministryIds;
-    if (ministryIds?.length === 0) {
-      return { items: [], options, counts: NO_OFFERS };
-    }
-    const countsPromise = this.countScope({ churchId, scope, now });
+    const countsPromise = this.countVisible({
+      churchId,
+      visibleTo,
+      adminOffers,
+      now,
+    });
 
     const merged = await this.offersPage({
       churchId,
@@ -171,11 +196,10 @@ export class DrizzleInvitationListRepository
       position,
       filters,
       now,
-      ministryIds,
+      visibleTo,
       wantsMinistryRows: filters.invitedAs !== 'admin',
-      // Standalone admin grants are never visible to a Ministry leader, and carry no Ministry.
       wantsChurchRows:
-        isAdmin &&
+        adminOffers &&
         !filters.ministryId &&
         (!filters.invitedAs || filters.invitedAs === 'admin'),
     });
@@ -183,7 +207,7 @@ export class DrizzleInvitationListRepository
 
     const detailed = await this.decorate({
       churchId,
-      isAdmin,
+      adminOffers,
       now,
       rows: page.map(({ group: _group, sortKey: _key, ...row }) => row),
     });
@@ -214,23 +238,22 @@ export class DrizzleInvitationListRepository
 
   async get({
     churchId,
-    scope,
+    visibleTo,
     kind,
     id,
     now,
   }: GetInvitationInput): Promise<InvitationDetailRow | undefined> {
-    const isAdmin = scope.kind === 'church';
+    const adminOffers = seesAdminOffers({ churchId, visibleTo });
     // Ministry ids are UUIDs; anything else cannot exist, and must not reach the query.
     if (kind === 'ministry' && !z.uuid().safeParse(id).success) return;
-    // Standalone admin grants are never visible to a Ministry leader.
-    if (kind === 'church' && !isAdmin) return;
+    if (kind === 'church' && !adminOffers) return;
     const [row] = await this.offersPage({
       churchId,
       limit: 1,
       filters: { status: [] },
       now,
       id,
-      ministryIds: isAdmin ? undefined : scope.ministryIds,
+      visibleTo,
       wantsMinistryRows: kind === 'ministry',
       wantsChurchRows: kind === 'church',
     });
@@ -238,17 +261,17 @@ export class DrizzleInvitationListRepository
     const { group: _group, sortKey: _key, ...offer } = row;
     const [item] = await this.decorate({
       churchId,
-      isAdmin,
+      adminOffers,
       now,
       rows: [offer],
     });
     return item;
   }
 
-  /** Adds each row's roles, deliveries and closure, hiding Church-wide facts from a leader. */
+  /** Adds each row's roles, deliveries and closure, and the Church half only for who sees admin invitations. */
   private async decorate({
     churchId,
-    isAdmin,
+    adminOffers,
     now,
     rows,
   }: DecorateInput): Promise<InvitationDetailRow[]> {
@@ -273,9 +296,8 @@ export class DrizzleInvitationListRepository
 
     return rows.map(({ closureFacts: _facts, ...row }) => ({
       ...row,
-      // A leader must not learn the Church-wide grant behind a paired offer.
-      churchInvitationId: isAdmin ? row.churchInvitationId : undefined,
-      churchAccessLevel: isAdmin ? row.churchAccessLevel : undefined,
+      churchInvitationId: adminOffers ? row.churchInvitationId : undefined,
+      churchAccessLevel: adminOffers ? row.churchAccessLevel : undefined,
       roles: roles.get(row.id) ?? [],
       displayStatus:
         row.status === 'pending'
@@ -292,10 +314,11 @@ export class DrizzleInvitationListRepository
     }));
   }
 
-  /** Per-status totals for the whole scope in one aggregate per offer table; the filters and cursor never apply. */
-  private async countScope({
+  /** Per-status totals of all the caller may see, in one aggregate per offer table; the filters and cursor never apply. */
+  private async countVisible({
     churchId,
-    scope,
+    visibleTo,
+    adminOffers,
     now,
   }: CountScopeInput): Promise<InvitationListCounts> {
     const tally = (input: Omit<StateConditionsInput, 'now'>) => {
@@ -325,13 +348,10 @@ export class DrizzleInvitationListRepository
         .where(
           and(
             eq(ministryInvitation.churchId, churchId),
-            scope.kind === 'ministries'
-              ? inArray(ministryInvitation.ministryId, scope.ministryIds)
-              : undefined,
+            visibleMinistryOffers(visibleTo),
           ),
         ),
-      // Standalone admin grants are never visible to a Ministry leader.
-      scope.kind === 'church'
+      adminOffers
         ? // list-order: aggregate tally: one row
           client
             .select(
@@ -361,9 +381,9 @@ export class DrizzleInvitationListRepository
   /** The Ministries the caller may filter by (active only) and the grant types they may see. */
   private async filterOptions({
     churchId,
-    scope,
+    visibleTo,
+    adminOffers,
   }: FilterOptionsInput): Promise<InvitationListOptions> {
-    const isAdmin = scope.kind === 'church';
     const ministries = await getClient({ db: this.db })
       .select({ id: ministry.id, name: ministry.name })
       .from(ministry)
@@ -371,13 +391,17 @@ export class DrizzleInvitationListRepository
         and(
           eq(ministry.churchId, churchId),
           isNull(ministry.deletedAt),
-          isAdmin ? undefined : inArray(ministry.id, scope.ministryIds),
+          permissionFilter({
+            ...visibleTo,
+            table: ministry,
+            columns: { churchId: 'churchId', ministryId: 'id' },
+          }),
         ),
       )
       .orderBy(asc(ministry.name), asc(ministry.id));
     return {
       ministries,
-      invitedAs: isAdmin
+      invitedAs: adminOffers
         ? ['admin', 'leader', 'volunteer']
         : ['leader', 'volunteer'],
     };
@@ -470,7 +494,7 @@ export class DrizzleInvitationListRepository
     position,
     filters,
     now,
-    ministryIds,
+    visibleTo,
     wantsMinistryRows,
     wantsChurchRows,
     id,
@@ -558,9 +582,7 @@ export class DrizzleInvitationListRepository
                 // Outstanding offers die with their Ministry; its history stays readable.
                 outstanding: isNull(ministry.deletedAt),
               }),
-          ministryIds
-            ? inArray(ministryInvitation.ministryId, ministryIds)
-            : undefined,
+          visibleMinistryOffers(visibleTo),
           filters.ministryId
             ? eq(ministryInvitation.ministryId, filters.ministryId)
             : undefined,

@@ -20,6 +20,7 @@ import {
   seedTwoChurchIdentityFixture,
   type TwoChurchIdentityFixture,
 } from '@/tests/test-support/identity-fixtures';
+import { adminAccess } from '@/tests/test-support/list-access';
 import { endTransferredThrough } from '@/tests/test-support/membership-changes';
 
 // One case per place that tells, shows or counts the admins of a Church, in a
@@ -51,8 +52,14 @@ beforeEach(async () => {
   expect(grants).toEqual([{ userId: ownerId, role: 'owner' }]);
 });
 
+/** What an admin may see of people, by the gatekeeper's own rules. */
+const ofAdmin = () => ({
+  access: adminAccess({ churchId }),
+  permission: 'core:people.view' as const,
+});
+
 const listPeople = (filters: PeopleListFilters = {}) =>
-  people.list({ churchId, scope: { kind: 'church' }, filters, limit: 20 });
+  people.list({ churchId, visibleTo: ofAdmin(), filters, limit: 20 });
 
 describe('a Church whose only admin is its Owner', () => {
   it('tells the Owner of a Swap request in a Ministry without a leader', async () => {
@@ -148,7 +155,8 @@ describe('a Church whose only admin is its Owner', () => {
       );
     const person = await people.get({
       churchId,
-      scope: { kind: 'church' },
+      visibleTo: ofAdmin(),
+      tellsChurchAccess: true,
       memberId: row?.id ?? '',
       callerId: ownerId,
     });

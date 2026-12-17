@@ -5,16 +5,15 @@ import type { UserId } from '../../branded-ids/user-id';
 import type {
   PeopleListFilters,
   PeopleListPage,
-  PeopleListScope,
   PersonDetailView,
 } from '../../entities/people-list-item';
+import type { PeopleListAccess } from '../../permissions/core-access';
 import type { IAuthorityManager } from './authority-manager';
 import type { PeopleListRepository } from '@/modules/core/domain/contracts/infrastructure/people-list.repository';
 
 export interface ListPeopleRequest {
   churchId: ChurchId;
-  /** Resolved by the controller from the caller's capabilities; never from the request. */
-  scope: PeopleListScope;
+  visibleTo: PeopleListAccess;
   filters: PeopleListFilters;
   cursor?: string;
   limit?: number;
@@ -22,7 +21,7 @@ export interface ListPeopleRequest {
 
 export interface GetPersonRequest {
   churchId: ChurchId;
-  scope: PeopleListScope;
+  visibleTo: PeopleListAccess;
   memberId: string;
   callerId: UserId;
   /** The caller as this request already read it; reused for the hints instead of a fresh read. */

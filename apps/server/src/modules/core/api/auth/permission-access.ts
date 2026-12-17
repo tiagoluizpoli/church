@@ -11,6 +11,7 @@ import type { VolunteerId } from '../../domain/branded-ids/volunteer-id';
 import type {
   AskedQuestion,
   ListAccess,
+  ReachPermission,
 } from '../../domain/permissions/permission-question';
 import { recordQuestion } from '../../domain/permissions/record-question';
 import { requestCaller } from '../utils/request-caller';
@@ -118,10 +119,15 @@ export async function assertOwnVolunteerPermission<
 }
 
 /** 403 for a caller who may see none of it, then what narrows the list to theirs. */
-export async function requireListAccess<TQuestion extends AskedQuestion>({
+export async function requireListAccess<
+  TQuestion extends AskedQuestion,
+  TPermission extends ReachPermission<TQuestion>,
+>({
   permission,
   ...asked
-}: RequireListAccessInput<TQuestion>): Promise<ListAccess<TQuestion>> {
+}: RequireListAccessInput<TQuestion, TPermission>): Promise<
+  ListAccess<TQuestion, TPermission>
+> {
   const { authorityGuard, request } = asked;
   const caller = requestCaller({ request });
   // One read of the caller answers both. Facts that don't fit the Active Church

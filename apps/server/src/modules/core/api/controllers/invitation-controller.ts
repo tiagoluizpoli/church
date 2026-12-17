@@ -6,7 +6,7 @@ import type { IInvitationListManager } from '../../domain/contracts/application/
 import type { IMinistryInvitationManager } from '../../domain/contracts/application/ministry-invitation-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
-import { assertPermission, requireReach } from '../auth/permission-access';
+import { assertPermission, requireListAccess } from '../auth/permission-access';
 import {
   adminInvitationMapper,
   adminInvitationResponseSchema,
@@ -107,7 +107,7 @@ export class InvitationController implements FastifyController {
       },
       async (request, reply) => {
         const caller = requestCaller({ request });
-        const scope = await requireReach({
+        const visibleTo = await requireListAccess({
           permission: 'core:invitations.view',
           authorityGuard: this.authorityGuard,
           request,
@@ -115,7 +115,7 @@ export class InvitationController implements FastifyController {
         const { cursor, limit, ...filters } = request.query;
         const page = await this.invitationListManager.list({
           ...caller,
-          scope,
+          visibleTo,
           filters,
           cursor,
           limit,
@@ -143,7 +143,7 @@ export class InvitationController implements FastifyController {
       },
       async (request, reply) => {
         const caller = requestCaller({ request });
-        const scope = await requireReach({
+        const visibleTo = await requireListAccess({
           permission: 'core:invitations.view',
           authorityGuard: this.authorityGuard,
           request,
@@ -151,7 +151,7 @@ export class InvitationController implements FastifyController {
         const { kind, id } = request.params;
         const invitation = await this.invitationListManager.get({
           ...caller,
-          scope,
+          visibleTo,
           kind,
           id,
         });

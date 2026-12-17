@@ -676,20 +676,15 @@ describe('somebody who leads nothing', () => {
   async function listsFor(email: string) {
     const userId = UserId.from(await seededUserId(email));
     const caller = { churchId, userId };
-    const held = async (
-      permission: 'core:people.view' | 'core:invitations.view',
-    ) => {
-      const reach = await authorityManager.resolveReach({
-        ...caller,
-        permission,
-      });
-      return {
-        churchId,
-        scope: reach ?? { kind: 'ministries' as const, ministryIds: [] },
-      };
+    const access = await authorityManager.resolveAccess(caller);
+    const ofPeople = {
+      churchId,
+      visibleTo: { access, permission: 'core:people.view' as const },
     };
-    const ofPeople = await held('core:people.view');
-    const ofInvitations = await held('core:invitations.view');
+    const ofInvitations = {
+      churchId,
+      visibleTo: { access, permission: 'core:invitations.view' as const },
+    };
     return {
       listPeople: (filters = {}) =>
         peopleListManager.list({ ...ofPeople, filters }),

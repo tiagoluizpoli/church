@@ -28,12 +28,21 @@ export class DbPeopleListManager implements IPeopleListManager {
   async get(
     request: GetPersonRequest,
   ): Promise<PersonDetailResult | undefined> {
-    const record = await this.peopleListRepository.get(request);
+    const { churchId, visibleTo } = request;
+    // One question, two uses: who may change it is who is told of it.
+    const canChangeChurchAccess = visibleTo.access.can({
+      permission: 'core:access-roles.change',
+      record: { churchId, ministryId: null, accessRole: 'admin' },
+    });
+    const record = await this.peopleListRepository.get({
+      ...request,
+      tellsChurchAccess: canChangeChurchAccess,
+    });
     if (!record) return undefined;
     const { userId, ...person } = record;
     // Presentation hints only, from the same gatekeeper rules the mutations use.
     const hints = await this.authorityManager.canManageMinistryMemberships({
-      churchId: request.churchId,
+      churchId,
       userId: request.callerId,
       actor: request.callerActor,
       targets: person.ministries.map((card) => ({
@@ -55,7 +64,7 @@ export class DbPeopleListManager implements IPeopleListManager {
           };
         }),
       },
-      canChangeChurchAccess: request.scope.kind === 'church',
+      canChangeChurchAccess,
     };
   }
 

@@ -3,13 +3,13 @@ import type { UserId } from '../../branded-ids/user-id';
 import type {
   PeopleListFilters,
   PeopleListPage,
-  PeopleListScope,
   PersonDetailRecord,
 } from '../../entities/people-list-item';
+import type { PeopleListAccess } from '../../permissions/core-access';
 
 export interface ListPeopleInput {
   churchId: ChurchId;
-  scope: PeopleListScope;
+  visibleTo: PeopleListAccess;
   filters: PeopleListFilters;
   cursor?: string;
   limit: number;
@@ -17,14 +17,16 @@ export interface ListPeopleInput {
 
 export interface GetPersonInput {
   churchId: ChurchId;
-  scope: PeopleListScope;
+  visibleTo: PeopleListAccess;
+  /** Whether `churchAccess` is told at all; the gatekeeper's answer. */
+  tellsChurchAccess: boolean;
   memberId: string;
   callerId: UserId;
 }
 
 export interface PeopleListRepository {
-  /** One member within the scope, or undefined when missing, foreign or (for a leader) out of scope. */
+  /** One member the list would show, or undefined when missing, foreign or not visible to the caller. */
   get(input: GetPersonInput): Promise<PersonDetailRecord | undefined>;
-  /** Church Members within the scope ordered by name then member id. Throws MinistryInvitationNotFoundError for a Ministry filter outside the scope. */
+  /** The Church Members the caller may see, by name then member id. Throws PeopleMinistryNotFoundError for a Ministry filter they may not see. */
   list(input: ListPeopleInput): Promise<PeopleListPage>;
 }

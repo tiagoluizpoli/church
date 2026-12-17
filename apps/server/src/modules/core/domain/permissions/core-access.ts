@@ -4,7 +4,7 @@ import type { MinistryId } from '../branded-ids/ministry-id';
 import type { UserId } from '../branded-ids/user-id';
 import type { VolunteerId } from '../branded-ids/volunteer-id';
 import type { MinistryAccessLevel } from '../entities/ministry-membership';
-import type { PermissionQuestion } from './permission-question';
+import type { ListAccess, PermissionQuestion } from './permission-question';
 
 export interface ChurchScoped {
   churchId: ChurchId;
@@ -127,3 +127,15 @@ export type CallerHeldRole = CoreHeldRole | ChurchGrantedRole;
 
 /** A permission of Core with the record it is asked about. */
 export type CorePermissionQuestion = PermissionQuestion<CorePermissionRecords>;
+
+/** Which people a list shows. */
+export type PeopleListAccess = ListAccess<
+  CorePermissionQuestion,
+  'core:people.view'
+>;
+
+/** Which invitations a list shows. */
+export type InvitationListAccess = ListAccess<
+  CorePermissionQuestion,
+  'core:invitations.view'
+>;

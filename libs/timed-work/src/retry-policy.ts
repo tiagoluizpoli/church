@@ -2,7 +2,7 @@ import { addMinutes, type Instant, now } from '@lunalabs/time';
 import type {
   HasExhaustedRetriesInput,
   NextRetryAtInput,
-} from './outbox-retry-policy.types';
+} from './retry-policy.types';
 
 /** Each failed attempt doubles the wait before the next retry. */
 const BACKOFF_BASE = 2;

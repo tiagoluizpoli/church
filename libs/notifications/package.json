@@ -18,6 +18,7 @@
     "@lunalabs/building-blocks": "workspace:*",
     "@lunalabs/email": "workspace:*",
     "@lunalabs/time": "workspace:*",
+    "@lunalabs/timed-work": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

@@ -5,12 +5,12 @@ import {
 } from '@lunalabs/email';
 import {
   addMilliseconds,
-  type Instant,
   millisecondsBetween,
   now,
   nowAsDate,
   toDate,
 } from '@lunalabs/time';
+import { hasExhaustedRetries, nextRetryAt } from '@lunalabs/timed-work';
 import { emailRoutingFor } from './email-routing';
 import { SINK_NAMES } from './notifier';
 import type { INotifier } from './notifier.types';
@@ -36,16 +36,11 @@ import type {
   ProcessEmailMessageInput,
   ProcessNotificationMessageInput,
   ProcessOneInput,
-  PruneSentInput,
   ReportFailureInput,
   RetryOrFailInput,
   SkipDeliveryInput,
 } from './outbox-drainer.types';
 import type { OutboxKindLookup } from './outbox-kinds';
-import { hasExhaustedRetries, nextRetryAt } from './outbox-retry-policy';
-
-/** Sent-row pruning runs hourly, not on every poll: its delete scans the sent history. */
-const PRUNE_SENT_INTERVAL_MS = 60 * 60 * 1000;
 
 /** The tracker sees the row id and kind; the reason may quote an email. */
 class OutboxDeliveryFailedError extends Error {
@@ -66,8 +61,8 @@ function isNotificationMessage<TRecipient, TEmail extends DeliverableEmail>(
 
 /**
  * Delivers the outbox: each claimed row goes to its kind's handler (a direct
- * email message) or to every sink (a Notification), with retries, a
- * processing lease and pruning of sent history.
+ * email message) or to every sink (a Notification), with retries and a
+ * processing lease. Pruning sent history is the `outbox.prune-sent` timed job.
  */
 export class OutboxDrainer<
   TTx = unknown,
@@ -92,7 +87,6 @@ export class OutboxDrainer<
   private readonly tracing: TraceReader;
   private readonly outboxPolicy: OutboxDeliveryPolicy;
   private readonly emailIdempotencyRetentionMs: number;
-  private lastPrunedAt: Instant | undefined;
 
   constructor({
     outboxRepository,
@@ -132,8 +126,6 @@ export class OutboxDrainer<
       }),
     );
 
-    await this.pruneSent({ at: claimedAt });
-
     let sent = 0;
     let failed = 0;
     for (const message of claimed) {
@@ -147,25 +139,6 @@ export class OutboxDrainer<
     }
 
     return { claimed: claimed.length, sent, failed };
-  }
-
-  private async pruneSent({ at }: PruneSentInput): Promise<void> {
-    if (
-      this.lastPrunedAt &&
-      millisecondsBetween({ start: this.lastPrunedAt, end: at }) <
-        PRUNE_SENT_INTERVAL_MS
-    ) {
-      return;
-    }
-    this.lastPrunedAt = at;
-    await this.outboxRepository.deleteSentBefore({
-      sentBefore: toDate({
-        instant: addMilliseconds({
-          instant: at,
-          milliseconds: -this.outboxPolicy.sentRetentionMs,
-        }),
-      }),
-    });
   }
 
   /**

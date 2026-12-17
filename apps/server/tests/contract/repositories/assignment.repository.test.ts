@@ -37,7 +37,7 @@ import type {
   MoveClashCandidate,
   MoveScopeAssignment,
 } from '@/modules/scheduling/domain/services/scheduling/event-move-staffing.types';
-import { runAssignmentRepositoryContractTests } from '@/tests/domain/contracts/contract-tests/assignment.contract-spec';
+import { runAssignmentRepositoryContractTests } from '@/tests/modules/scheduling/domain/contracts/infrastructure/assignment.contract-spec';
 
 class MockAssignmentRepository implements AssignmentRepository {
   private assignments = new Map<string, Assignment>();

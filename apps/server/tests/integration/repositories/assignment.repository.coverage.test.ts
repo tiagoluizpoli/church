@@ -13,7 +13,6 @@ import { buildUser } from '@/seeds/builders/identity';
 import { buildRole } from '@/seeds/builders/ministry';
 import { buildAssignment, buildShift } from '@/seeds/builders/scheduling';
 import { buildVolunteer } from '@/seeds/builders/volunteer';
-import { seedRequirement } from '@/tests/application/scheduling-schedule.helpers';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -21,6 +20,7 @@ import {
   schedulingTestDb,
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
+import { seedRequirement } from '@/tests/test-support/scheduling-schedule.helpers';
 
 async function seedEventGraph(churchId: string, ministryId: string) {
   const cycle = await createSchedulingPhase3Cycle({

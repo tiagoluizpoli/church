@@ -1323,6 +1323,24 @@ describe('seed impact', () => {
       'scheduling',
       'apps/server/src/modules/scheduling/domain/services/shift-splitter.ts',
     ],
+    // A new Module, and a manager family filed in the other Module.
+    [
+      'persistence',
+      'apps/server/src/modules/kids/infrastructure/repositories/x.repository.ts',
+    ],
+    ['persistence', 'apps/server/src/modules/kids/domain/entities/x.ts'],
+    [
+      'scheduling',
+      'apps/server/src/modules/scheduling/application/db-ministry-x-manager.ts',
+    ],
+    [
+      'scheduling',
+      'apps/server/src/modules/core/application/db-cycle-x-manager.ts',
+    ],
+    [
+      'persistence',
+      'apps/server/src/shared/infrastructure/repositories/x.repository.ts',
+    ],
     ['schema', 'packages/db/src/index.ts'],
     ['schema', 'packages/db/src/client.ts'],
     ['schema', 'packages/db/src/schemas/system-initialization.ts'],

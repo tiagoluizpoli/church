@@ -71,7 +71,6 @@ import {
 } from '@/seeds/builders/volunteer';
 import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
-import { createSchedulingManagers } from '@/tests/application/scheduling-schedule.helpers';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
@@ -83,6 +82,7 @@ import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { buildDrizzleMembershipChanges } from '@/tests/test-support/membership-changes';
 import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
+import { createSchedulingManagers } from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({

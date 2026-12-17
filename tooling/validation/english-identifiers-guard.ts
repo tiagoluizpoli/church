@@ -283,6 +283,7 @@ if (import.meta.main) {
     process.exit(0);
   }
   const baselineFile = resolve(REPO_ROOT, BASELINE_PATH);
+  const touched = readTouched({ baseRef });
   // ADR-0017's Modules exception: a specifier-only rename is not a touch.
   const renames = readSpecifierRenames({ baseRef });
   const baseBaseline = readBaseBaseline<EnglishIdentifiersBaseline>({
@@ -296,10 +297,7 @@ if (import.meta.main) {
       : {},
     baseBaseline:
       baseBaseline && followRenames({ baseline: baseBaseline, renames }),
-    touched: withoutSpecifierRenames({
-      touched: readTouched({ baseRef }),
-      renames,
-    }),
+    touched: withoutSpecifierRenames({ touched, renames }),
   });
   if (failures.length > 0) {
     console.error(failures.join('\n'));

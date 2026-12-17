@@ -7,19 +7,19 @@ import { UserId } from '@/modules/core/domain/branded-ids/user-id';
 import { AssignmentId } from '@/modules/scheduling/domain/branded-ids/assignment-id';
 import { buildAssignment } from '@/seeds/builders/scheduling';
 import {
-  createSchedulingManagers,
-  seedRequirement,
-  seedRole,
-  seedShift,
-  seedVolunteerMembership,
-} from '@/tests/application/scheduling-schedule.helpers';
-import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
   resetSchedulingPhase3Db,
   schedulingTestDb,
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
+import {
+  createSchedulingManagers,
+  seedRequirement,
+  seedRole,
+  seedShift,
+  seedVolunteerMembership,
+} from '@/tests/test-support/scheduling-schedule.helpers';
 
 interface SeedAssignmentInput {
   churchId: string;

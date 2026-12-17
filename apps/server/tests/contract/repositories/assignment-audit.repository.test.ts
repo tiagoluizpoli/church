@@ -14,7 +14,7 @@ import type {
   ListAuditByEventInput,
 } from '@/modules/scheduling/domain/contracts/infrastructure/assignment-audit.repository';
 import { AssignmentAudit } from '@/modules/scheduling/domain/entities/assignment-audit';
-import { runAssignmentAuditRepositoryContractTests } from '@/tests/domain/contracts/contract-tests/assignment-audit.contract-spec';
+import { runAssignmentAuditRepositoryContractTests } from '@/tests/modules/scheduling/domain/contracts/infrastructure/assignment-audit.contract-spec';
 
 class MockAssignmentAuditRepository implements AssignmentAuditRepository {
   private audits = new Map<string, AssignmentAudit>();

@@ -36,14 +36,14 @@ import {
 import { buildConfirmedAvailabilityCheck } from '@/seeds/builders/unavailable-shift';
 import { buildVolunteerWithMembership } from '@/seeds/builders/volunteer';
 import {
-  createSchedulingManagers,
-  seedRole,
-} from '@/tests/application/scheduling-schedule.helpers';
-import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
+import {
+  createSchedulingManagers,
+  seedRole,
+} from '@/tests/test-support/scheduling-schedule.helpers';
 
 /**
  * Pins what every surface shows or counts for a cancelled Event and for a

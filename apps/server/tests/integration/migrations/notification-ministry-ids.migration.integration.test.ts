@@ -8,11 +8,11 @@ import { notificationMinistryIds } from '@/main/di/notification-kinds';
 import { buildChurch } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildNotification } from '@/seeds/builders/notification';
+import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
 import {
   type NotificationKindCase,
   notificationKindCases,
-} from '@/tests/domain/notification-kind-cases';
-import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+} from '@/tests/main/di/notification-kind-cases';
 
 // The backfill of each stored row's Ministry ids (spec #1425), run as shipped.
 const MIGRATION = readFileSync(

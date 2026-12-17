@@ -25,14 +25,6 @@ import {
 } from '@/seeds/builders/unavailable-shift';
 import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
-  seedInclusion,
-  seedRequirement,
-  seedRole,
-  seedRoleQualification,
-  seedShift,
-  seedVolunteerMembership,
-} from '@/tests/application/scheduling-schedule.helpers';
-import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
   schedulingTestDb as db,
@@ -41,6 +33,14 @@ import {
 } from '@/tests/scheduling-reshape/setup';
 import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
 import { waitForLockWaiter } from '@/tests/test-support/paused-calls';
+import {
+  seedInclusion,
+  seedRequirement,
+  seedRole,
+  seedRoleQualification,
+  seedShift,
+  seedVolunteerMembership,
+} from '@/tests/test-support/scheduling-schedule.helpers';
 
 const opener = buildDrizzleAvailabilityOpener({ db });
 const unitOfWork = new DrizzleUnitOfWork({ db });

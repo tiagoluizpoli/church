@@ -58,7 +58,8 @@ interface SeedImpactRule {
 export const SEED_IMPACT_TRAILER = 'Seed-Impact: none - <reason>';
 
 // First match wins, so the narrower tenancy entries precede the broader
-// persistence ones.
+// persistence ones. Server prefixes name the layer only: `layerPathOf` drops
+// the Module folder, so every Module is covered, a new one included.
 const SEED_IMPACT_RULES: SeedImpactRule[] = [
   {
     area: 'seed-subsystem',
@@ -68,9 +69,9 @@ const SEED_IMPACT_RULES: SeedImpactRule[] = [
     area: 'tenancy',
     prefixes: [
       'packages/db/src/tenancy.ts',
-      'apps/server/src/modules/core/application/db-active-church',
-      'apps/server/src/modules/core/application/db-authority-manager.ts',
-      'apps/server/src/modules/core/domain/authority/',
+      'apps/server/src/application/db-active-church',
+      'apps/server/src/application/db-authority-manager.ts',
+      'apps/server/src/domain/authority/',
       'apps/server/src/scripts/provision-church.ts',
       'apps/server/src/scripts/init-system.ts',
       'apps/server/src/scripts/ensure-platform-operator.ts',
@@ -90,46 +91,36 @@ const SEED_IMPACT_RULES: SeedImpactRule[] = [
     area: 'authentication',
     prefixes: [
       'packages/auth/src/',
-      'apps/server/src/modules/core/infrastructure/auth/',
-      'apps/server/src/modules/core/api/auth/',
-      'apps/server/src/modules/scheduling/api/auth/',
+      'apps/server/src/infrastructure/auth/',
+      'apps/server/src/api/auth/',
     ],
   },
   {
     area: 'persistence',
     prefixes: [
-      'apps/server/src/modules/core/infrastructure/repositories/',
-      'apps/server/src/modules/scheduling/infrastructure/repositories/',
-      'apps/server/src/shared/infrastructure/repositories/',
-      'apps/server/src/modules/core/infrastructure/mappers/',
-      'apps/server/src/modules/scheduling/infrastructure/mappers/',
-      'apps/server/src/modules/core/domain/entities/',
-      'apps/server/src/modules/scheduling/domain/entities/',
-      'apps/server/src/modules/core/domain/contracts/infrastructure/',
-      'apps/server/src/modules/scheduling/domain/contracts/infrastructure/',
-      'apps/server/src/shared/domain/contracts/infrastructure/',
+      'apps/server/src/infrastructure/repositories/',
+      'apps/server/src/infrastructure/mappers/',
+      'apps/server/src/domain/entities/',
+      'apps/server/src/domain/contracts/infrastructure/',
     ],
   },
   {
     area: 'scheduling',
     prefixes: [
       // Manager families, so a new manager of a family is covered too.
-      'apps/server/src/modules/scheduling/application/db-assignment',
-      'apps/server/src/modules/scheduling/application/db-availability',
-      'apps/server/src/modules/core/application/db-cycle',
-      'apps/server/src/modules/core/application/db-event',
-      'apps/server/src/modules/scheduling/application/db-event',
-      'apps/server/src/modules/core/application/db-ministry',
-      'apps/server/src/modules/scheduling/application/db-participation',
-      'apps/server/src/modules/core/application/db-planning',
-      'apps/server/src/modules/core/application/db-redemption',
-      'apps/server/src/modules/core/application/db-volunteer',
-      'apps/server/src/modules/scheduling/application/db-volunteer',
-      'apps/server/src/modules/scheduling/domain/assignment/',
-      'apps/server/src/modules/scheduling/domain/availability/',
-      'apps/server/src/modules/scheduling/domain/conflict/',
-      'apps/server/src/modules/core/domain/services/',
-      'apps/server/src/modules/scheduling/domain/services/',
+      'apps/server/src/application/db-assignment',
+      'apps/server/src/application/db-availability',
+      'apps/server/src/application/db-cycle',
+      'apps/server/src/application/db-event',
+      'apps/server/src/application/db-ministry',
+      'apps/server/src/application/db-participation',
+      'apps/server/src/application/db-planning',
+      'apps/server/src/application/db-redemption',
+      'apps/server/src/application/db-volunteer',
+      'apps/server/src/domain/assignment/',
+      'apps/server/src/domain/availability/',
+      'apps/server/src/domain/conflict/',
+      'apps/server/src/domain/services/',
     ],
   },
 ];
@@ -168,12 +159,20 @@ export const SEED_CONTRACT_TARGETS: SeedContractTarget[] = [
   ),
 ];
 
-interface IsSourcePathInput {
+interface ChangedPathInput {
   changedPath: string;
 }
 
-function isSourcePath({ changedPath }: IsSourcePathInput): boolean {
+function isSourcePath({ changedPath }: ChangedPathInput): boolean {
   return !changedPath.includes('.test.') && !changedPath.includes('/tests/');
+}
+
+const MODULE_FOLDER_PATTERN =
+  /^(apps\/server\/src\/)(?:modules\/[^/]+|shared)\//;
+
+/** The path with its Module folder (or `shared/`) left out: `apps/server/src/<layer>/…`. */
+function layerPathOf({ changedPath }: ChangedPathInput): string {
+  return changedPath.replace(MODULE_FOLDER_PATTERN, '$1');
 }
 
 export function assessSeedImpact({
@@ -182,8 +181,9 @@ export function assessSeedImpact({
 }: AssessSeedImpactInput): SeedImpact {
   const changes: SeedImpactChange[] = [];
   for (const changedPath of changedPaths) {
+    const layerPath = layerPathOf({ changedPath });
     const rule = SEED_IMPACT_RULES.find(({ prefixes }) =>
-      prefixes.some((prefix) => changedPath.startsWith(prefix)),
+      prefixes.some((prefix) => layerPath.startsWith(prefix)),
     );
     if (!rule) continue;
     // The subsystem's own tests are part of it; any other test is not source.

@@ -10,7 +10,7 @@ import { Role } from '@/modules/core/domain/entities/role';
 import {
   type RoleReadRepository,
   runRoleRepositoryContractTests,
-} from '@/tests/domain/contracts/contract-tests/role.contract-spec';
+} from '@/tests/modules/core/domain/contracts/infrastructure/role.contract-spec';
 
 class MockRoleRepository implements RoleReadRepository {
   private roles = new Map<string, Role>();

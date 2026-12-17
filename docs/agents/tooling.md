@@ -477,18 +477,32 @@ it back: every branch cut from a shrink-only base would also get back ADR-0017's
 keeps one place that knows who is a Church admin and who leads a Ministry: the
 conditions in
 `apps/server/src/modules/core/infrastructure/repositories/access-conditions.ts`.
-It checks `apps/server/src/`, `apps/server/seeds/` and `packages/db/src/`, and
+It checks `apps/server/src/`, `apps/server/seeds/` and every `packages/*/src/`
+except the table definitions in `packages/db/src/schema/`. Of the packages only
+`db` and `auth` can import `@church/db` (the boundary guard stops the rest). It
 refuses:
 
 - a read of `member.role` or `ministryMembership.ministryAccessLevel`: the
-  column under any name, the whole row, or raw SQL. Writing is not a read: the
-  keys of `.values()` and `.set()` pass. The few functions that may read are
-  listed in the guard with their reason, and one that no longer reads fails.
-- `isMinistryLeaderForInformationOnly` outside its named places. It ignores
-  archiving, so it may only tell people something, never decide.
+  column under another name, the whole row, a relation that returns it
+  (`with: { members: … }`), or raw SQL. Writing is not a read: the keys of
+  `.values()` and `.set()` pass. The few functions that may read are listed in
+  the guard with their reason, and one that no longer reads fails.
+- `isMinistryLeaderForInformationOnly` outside the four functions the guard
+  names. It ignores archiving, so it may only tell people something, never
+  decide.
 - a condition inside a select with `.for(…)`. A subquery there can answer from
   before the wait for the lock: lock first, then ask in a new statement. A
-  condition that reaches the select through a helper's return value is not seen.
+  select kept in a constant and locked in a second statement counts too.
+
+It reads one file at a time, by name, so review still watches for what it cannot
+see:
+
+- a table or condition that another file exports again under a new name, or that
+  arrives through `import()`, a parameter or an object's field;
+- a `with` object built outside the query and passed by name;
+- a condition that reaches a locking select through a helper's return value, and
+  a locking select built with `let` or over three or more statements;
+- what Better Auth reads by itself: `packages/auth` hands it the tables whole.
 
 A condition takes ids or typed columns and returns a complete `exists`
 subquery. Never write one as a raw fragment: in a select from one table, drizzle

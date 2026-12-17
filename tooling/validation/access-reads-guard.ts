@@ -6,8 +6,10 @@ import { readApplicationSourceFiles, type SourceFile } from './source-files';
 // shared conditions (#1713). Writing the two columns is not a read: the keys of
 // `.values({ … })` and `.set({ … })` are never refused.
 const CHECKED_PATH_PATTERN =
-  /^(?:apps\/server\/(?:src|seeds)|packages\/db\/src)\/(?!schema\/)/;
-const SCHEMA_MODULE_PATTERN = /^@church\/db(?:\/schema)?$|^\.{1,2}\/schema$/;
+  /^(?:apps\/server\/(?:src|seeds)|packages\/[^/]+\/src)\/(?!schema\/)/;
+// `@church/db` by any of its paths to the tables, or a relative path to them.
+const SCHEMA_MODULE_PATTERN =
+  /^@church\/db(?:\/index|\/schema(?:\/.+)?)?$|^\.{1,2}\/(?:.+\/)?schema(?:\/.+)?$/;
 
 const ACCESS_COLUMNS = {
   member: { column: 'role', sqlTable: 'member', sqlColumn: 'role' },
@@ -18,6 +20,11 @@ const ACCESS_COLUMNS = {
   },
 } as const;
 type AccessTable = keyof typeof ACCESS_COLUMNS;
+
+/** The relations of the schema that return one of the tables; a test keeps it complete. */
+export const RELATIONS_TO_ACCESS_TABLES: Record<string, AccessTable> = {
+  members: 'member',
+};
 
 const REPOSITORIES = 'apps/server/src/modules/core/infrastructure/repositories';
 const CONDITIONS_PATH = `${REPOSITORIES}/access-conditions.ts`;
@@ -78,7 +85,10 @@ const ALLOWED_READS: Allowance[] = [
   })),
 ];
 
-/** Who is told of something, and who a Schedule names as leader. */
+/**
+ * Three purposes, four functions: the "leaders, or else admins" alert, Volunteer
+ * Transfer's digest (two functions), and who a Schedule names as leader.
+ */
 const INFORMATION_PLACES: Place[] = [
   {
     path: `${REPOSITORIES}/drizzle-volunteer.repository.ts`,
@@ -338,6 +348,15 @@ function tablesRead({
       ofColumn(table, (propertyName ?? name).getText()),
     );
   }
+  if (
+    (ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) &&
+    (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) &&
+    ts.isPropertyAssignment(node.parent.parent) &&
+    node.parent.parent.name.getText() === 'with'
+  ) {
+    const table = RELATIONS_TO_ACCESS_TABLES[node.name.text];
+    return table ? [table] : [];
+  }
   if (ts.isCallExpression(node)) {
     const method = methodOf(node);
     const [first] = node.arguments;
@@ -364,59 +383,108 @@ function tablesRead({
   return tablesInSql({ node, names });
 }
 
-const conditionCalled = (node: ts.Node): string | undefined =>
-  ts.isCallExpression(node) &&
-  ts.isIdentifier(node.expression) &&
-  CONDITIONS.has(node.expression.text)
-    ? node.expression.text
-    : undefined;
-
-/** Names of the file's constants that hold a condition, `and`, `or`, `not` included. */
-function conditionNames(sourceFile: ts.SourceFile): Set<string> {
-  const names = new Set<string>();
-  const holds = (node: ts.Expression): boolean =>
-    conditionCalled(node) !== undefined ||
-    (ts.isIdentifier(node) && names.has(node.text)) ||
-    (ts.isCallExpression(node) &&
-      ts.isIdentifier(node.expression) &&
-      CONDITION_WRAPPERS.has(node.expression.text) &&
-      node.arguments.some(holds));
-  const visit = (node: ts.Node) => {
-    if (
-      ts.isVariableDeclaration(node) &&
-      ts.isIdentifier(node.name) &&
-      node.initializer &&
-      holds(node.initializer)
-    ) {
-      names.add(node.name.text);
-    }
-    ts.forEachChild(node, visit);
-  };
-  // Twice: a method may come before the constant it uses.
-  visit(sourceFile);
-  visit(sourceFile);
-  return names;
-}
-
-function asksCondition({
-  node,
-  names,
-}: {
-  node: ts.Node;
-  names: Set<string>;
-}): boolean {
-  if (conditionCalled(node)) return true;
-  if (ts.isIdentifier(node) && names.has(node.text)) return true;
-  return (
-    ts.forEachChild(node, (child) => asksCondition({ node: child, names })) ??
-    false
+/** The names the file gives to the conditions, and to the constants that hold one. */
+class ConditionNames {
+  private readonly functions = new Map(
+    [...CONDITIONS].map((name) => [name, name]),
   );
+  private readonly namespaces = new Set<string>();
+  private readonly constants = new Set<string>();
+
+  constructor(sourceFile: ts.SourceFile) {
+    const visit = (node: ts.Node) => {
+      if (ts.isNamespaceImport(node)) this.namespaces.add(node.name.text);
+      if (ts.isImportSpecifier(node)) {
+        const imported = (node.propertyName ?? node.name).text;
+        if (CONDITIONS.has(imported)) {
+          this.functions.set(node.name.text, imported);
+        }
+      }
+      if (
+        ts.isVariableDeclaration(node) &&
+        ts.isIdentifier(node.name) &&
+        node.initializer
+      ) {
+        const condition = this.conditionOf(node.initializer);
+        if (condition) this.functions.set(node.name.text, condition);
+        if (this.holds(node.initializer)) this.constants.add(node.name.text);
+      }
+      ts.forEachChild(node, visit);
+    };
+    // Twice: a method may come before the constant it uses.
+    visit(sourceFile);
+    visit(sourceFile);
+  }
+
+  /** The condition the node calls, by its own name. */
+  called(node: ts.Node): string | undefined {
+    return ts.isCallExpression(node)
+      ? this.conditionOf(node.expression)
+      : undefined;
+  }
+
+  /** Whether the node calls a condition or uses a constant that holds one. */
+  asksIn(node: ts.Node): boolean {
+    if (this.called(node)) return true;
+    if (ts.isIdentifier(node) && this.constants.has(node.text)) return true;
+    return ts.forEachChild(node, (child) => this.asksIn(child)) ?? false;
+  }
+
+  private conditionOf(node: ts.Expression): string | undefined {
+    if (ts.isIdentifier(node)) return this.functions.get(node.text);
+    return ts.isPropertyAccessExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      this.namespaces.has(node.expression.text) &&
+      CONDITIONS.has(node.name.text)
+      ? node.name.text
+      : undefined;
+  }
+
+  /** A condition, `and`, `or`, `not` included. */
+  private holds(node: ts.Expression): boolean {
+    return (
+      this.called(node) !== undefined ||
+      (ts.isIdentifier(node) && this.constants.has(node.text)) ||
+      (ts.isCallExpression(node) &&
+        ts.isIdentifier(node.expression) &&
+        CONDITION_WRAPPERS.has(node.expression.text) &&
+        node.arguments.some((argument) => this.holds(argument)))
+    );
+  }
 }
 
-const isLockingSelect = (node: ts.Node): node is ts.CallExpression =>
-  ts.isCallExpression(node) &&
-  methodOf(node) === 'for' &&
-  chainOf(node).some((link) => methodOf(link)?.startsWith('select'));
+/** What the nearest declaration of this name, going outwards, starts as. */
+function initializerOf(name: ts.Identifier): ts.Expression | undefined {
+  for (let at: ts.Node = name.parent; at; at = at.parent) {
+    if (!ts.isBlock(at) && !ts.isSourceFile(at)) continue;
+    const declaration = at.statements
+      .filter(ts.isVariableStatement)
+      .flatMap(({ declarationList }) => [...declarationList.declarations])
+      .find(
+        (candidate) =>
+          ts.isIdentifier(candidate.name) && candidate.name.text === name.text,
+      );
+    if (declaration) return declaration.initializer;
+  }
+  return undefined;
+}
+
+/** The parts of a select that takes a lock: the chain, and the constant it goes on from. */
+function lockingSelectParts(node: ts.Node): ts.Expression[] {
+  if (!ts.isCallExpression(node) || methodOf(node) !== 'for') return [];
+  const root = chainOf(node).at(-1)?.expression;
+  const start =
+    root && ts.isPropertyAccessExpression(root) ? root.expression : undefined;
+  const constant =
+    start && ts.isIdentifier(start) ? initializerOf(start) : undefined;
+  const parts = constant ? [node, constant] : [node];
+  const isSelect = parts.some(
+    (part) =>
+      ts.isCallExpression(part) &&
+      chainOf(part).some((link) => methodOf(link)?.startsWith('select')),
+  );
+  return isSelect ? parts : [];
+}
 
 function checkFile({
   file: { path, source },
@@ -432,7 +500,7 @@ function checkFile({
     true,
   );
   const names = new TableNames(sourceFile);
-  const conditions = conditionNames(sourceFile);
+  const conditions = new ConditionNames(sourceFile);
   const problems = new Set<string>();
   const used = new Set<Place>();
   const placesHere = allowed.filter((place) => place.path === path);
@@ -458,15 +526,15 @@ function checkFile({
       });
     }
     if (
-      conditionCalled(node) === INFORMATION_CONDITION &&
+      conditions.called(node) === INFORMATION_CONDITION &&
       !allowIn({ places: informationHere, node })
     ) {
       report({
         node,
-        text: `asks ${INFORMATION_CONDITION}; only its three named places may, to tell people something`,
+        text: `asks ${INFORMATION_CONDITION}; only the four functions the guard names may, to tell people something`,
       });
     }
-    if (isLockingSelect(node) && asksCondition({ node, names: conditions })) {
+    if (lockingSelectParts(node).some((part) => conditions.asksIn(part))) {
       report({
         node,
         text: 'asks a condition inside a locking select; lock first, then ask in a new statement',

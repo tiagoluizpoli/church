@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'bun:test';
-import { checkAccessReads } from '../../validation/access-reads-guard';
+import {
+  checkAccessReads,
+  RELATIONS_TO_ACCESS_TABLES,
+} from '../../validation/access-reads-guard';
 import { readApplicationSourceFiles } from '../../validation/source-files';
 
 const REPOSITORY =
@@ -10,6 +13,8 @@ const PLACES = [
   'apps/server/src/scripts/planted.ts',
   'apps/server/seeds/recipes/planted.ts',
   'packages/db/src/planted.ts',
+  'packages/auth/src/planted.ts',
+  'packages/domain-rules/src/planted.ts',
 ];
 
 const check = ({
@@ -27,6 +32,7 @@ export function planted() {
 }
 `;
 
+const INFORMATION = 'isMinistryLeaderForInformationOnly';
 const READ_FIX = 'ask a shared condition (access-conditions.ts) instead';
 
 describe('access reads guard', () => {
@@ -67,6 +73,14 @@ describe('access reads guard', () => {
     ],
     ['every column', 'return getTableColumns(member);'],
     ['a relational query', 'return db.query.member.findFirst({ where });'],
+    [
+      'a relation',
+      'return db.query.organization.findMany({ with: { members: true } });',
+    ],
+    [
+      'a relation of a relation',
+      "return db.query.church.findFirst({ with: { organization: { with: { 'members': { limit: 1 } } } } });",
+    ],
     ['a written row read back', 'return db.update(member).set(x).returning();'],
     ['raw SQL', "return sql`select m.role from member m where m.id = '1'`;"],
     // biome-ignore lint/suspicious/noTemplateCurlyInString: the planted source holds a template
@@ -97,6 +111,43 @@ class Planted {
 }`,
       }),
     ).toEqual([`${REPOSITORY}:4: Planted.${line}`]);
+  });
+
+  it.each([
+    '@church/db/index',
+    '@church/db/schema',
+    '@church/db/schema/index',
+    '@church/db/schema/core/organization',
+    './schema',
+    '../schema/core/organization',
+    '../../../db/src/schema/core/organization.ts',
+  ])('refuses a read through the tables of %s', (from) => {
+    const source = `import { member } from '${from}';
+import * as tables from '${from}';
+export const planted = () => [member.role, tables.member.role];`;
+    expect(check({ source })).toEqual([
+      `${REPOSITORY}:3: planted reads member.role; ${READ_FIX}`,
+    ]);
+    expect(
+      check({
+        source: `import { ministryMembership as held } from '${from}';
+export const planted = () => held.ministryAccessLevel;`,
+      }),
+    ).toEqual([
+      `${REPOSITORY}:2: planted reads ministryMembership.ministryAccessLevel; ${READ_FIX}`,
+    ]);
+  });
+
+  it('knows every relation of the schema that returns either table', () => {
+    const declared = readApplicationSourceFiles()
+      .filter(({ path }) => path.startsWith('packages/db/src/schema/'))
+      .flatMap(({ source }) => [
+        ...source.matchAll(
+          /(\w+):\s*(?:one|many)\(\s*(member|ministryMembership)\b/g,
+        ),
+      ])
+      .map(([, relation, table]) => [relation, table]);
+    expect(Object.fromEntries(declared)).toEqual(RELATIONS_TO_ACCESS_TABLES);
   });
 
   it('leaves the writers alone, and the offers of an invitation', () => {
@@ -138,6 +189,72 @@ class Planted {
     expect(check({ source: source('id: volunteer.id') })).toEqual([]);
   });
 
+  it.each([
+    [
+      'another name',
+      "import { isChurchAdmin as a } from './access-conditions';",
+      'a({ userId, churchId })',
+    ],
+    [
+      'a namespace',
+      "import * as access from './access-conditions';",
+      'access.isChurchAdmin({ userId, churchId })',
+    ],
+    [
+      'a second name',
+      "import { isChurchAdmin } from './access-conditions';\nconst a = isChurchAdmin;",
+      'a({ userId, churchId })',
+    ],
+  ])('refuses a condition under %s inside a locking select', (_, head, asked) => {
+    const source = `${head}
+export const planted = () => db.select({ admin: ${asked} }).from(volunteer).for('update');`;
+    const line = source.split('\n').length;
+    expect(check({ source })).toEqual([
+      `${REPOSITORY}:${line}: planted asks a condition inside a locking select; lock first, then ask in a new statement`,
+    ]);
+  });
+
+  it('refuses a locking select split over two statements', () => {
+    const source = ({ select, locked }: { select: string; locked: string }) =>
+      `import { isChurchAdmin } from './access-conditions';
+function planted() {
+  const query = db.select({ ${select} }).from(volunteer);
+  return ${locked};
+}
+function other() {
+  const query = db.select({ admin: isChurchAdmin({ userId, churchId }) }).from(volunteer);
+  return query;
+}`;
+    const admin = 'isChurchAdmin({ userId, churchId })';
+    const refused = [
+      `${REPOSITORY}:4: planted asks a condition inside a locking select; lock first, then ask in a new statement`,
+    ];
+    expect(
+      check({
+        source: source({
+          select: `admin: ${admin}`,
+          locked: "tx ? query.for('update') : query",
+        }),
+      }),
+    ).toEqual(refused);
+    expect(
+      check({
+        source: source({
+          select: 'id: volunteer.id',
+          locked: `query.where(${admin}).for('update')`,
+        }),
+      }),
+    ).toEqual(refused);
+    expect(
+      check({
+        source: source({
+          select: 'id: volunteer.id',
+          locked: "query.for('update')",
+        }),
+      }),
+    ).toEqual([]);
+  });
+
   it('allows a named function only, and refuses an allowance nobody uses', () => {
     const source = inFunction('return member.role;');
     const allowance = { path: REPOSITORY, reason: 'a reason' };
@@ -158,16 +275,20 @@ class Planted {
     ]);
   });
 
-  it('checks the information-only condition is asked in its three places', () => {
+  it.each([
+    ['its name', '{ isMinistryLeaderForInformationOnly }', INFORMATION],
+    ['another name', '{ isMinistryLeaderForInformationOnly as a }', 'a'],
+    ['a namespace', '* as access', `access.${INFORMATION}`],
+  ])('refuses the information-only condition outside its four functions, under %s', (_, imported, called) => {
     const path = 'apps/server/src/modules/core/application/planted-manager.ts';
     expect(
       check({
         path,
-        source: `import { isMinistryLeaderForInformationOnly } from '../infrastructure/repositories/access-conditions';
-export const decide = () => isMinistryLeaderForInformationOnly({ userId, churchId, ministryId });`,
+        source: `import ${imported} from '../infrastructure/repositories/access-conditions';
+export const decide = () => ${called}({ userId, churchId, ministryId });`,
       }),
     ).toEqual([
-      `${path}:2: decide asks isMinistryLeaderForInformationOnly; only its three named places may, to tell people something`,
+      `${path}:2: decide asks isMinistryLeaderForInformationOnly; only the four functions the guard names may, to tell people something`,
     ]);
   });
 

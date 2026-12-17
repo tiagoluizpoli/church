@@ -11,6 +11,8 @@ export interface ChurchGrantInput {
   userId: string;
 }
 
+type ChurchAdminIdsInput = Pick<ChurchGrantInput, 'db' | 'churchId'>;
+
 export interface GrantChurchAdminInput extends ChurchGrantInput {
   /** Supply only when a fixture pins the grant's identifier; otherwise the DB mints it. */
   id?: string;
@@ -32,6 +34,30 @@ export async function grantChurchAdmin({
   userId,
   id,
 }: GrantChurchAdminInput): Promise<void> {
+  const church = { db, churchId };
+  const admins = await churchAdminIds(church);
+  if (admins.includes(userId)) return;
+  if (admins.length === 0) {
+    const becameOwner = await db
+      .insert(accessGrant)
+      .values({ id, userId, churchId, role: 'owner' })
+      .onConflictDoNothing()
+      .returning({ id: accessGrant.id });
+    if (becameOwner.length > 0) return;
+    // Lost to another grant, which may have been this same person's.
+    const adminsNow = await churchAdminIds(church);
+    if (adminsNow.includes(userId)) return;
+  }
+  await db
+    .insert(accessGrant)
+    .values({ id, userId, churchId, role: 'admin' })
+    .onConflictDoNothing();
+}
+
+async function churchAdminIds({
+  db,
+  churchId,
+}: ChurchAdminIdsInput): Promise<string[]> {
   const admins = await db
     .select({ userId: accessGrant.userId })
     .from(accessGrant)
@@ -42,19 +68,7 @@ export async function grantChurchAdmin({
         inArray(accessGrant.role, CHURCH_ADMIN_ROLES),
       ),
     );
-  if (admins.some((admin) => admin.userId === userId)) return;
-  if (admins.length === 0) {
-    const becameOwner = await db
-      .insert(accessGrant)
-      .values({ id, userId, churchId, role: 'owner' })
-      .onConflictDoNothing()
-      .returning({ id: accessGrant.id });
-    if (becameOwner.length > 0) return;
-  }
-  await db
-    .insert(accessGrant)
-    .values({ id, userId, churchId, role: 'admin' })
-    .onConflictDoNothing();
+  return admins.map((admin) => admin.userId);
 }
 
 /** Takes a person's Admin grant of a Church away. The Owner keeps theirs. */

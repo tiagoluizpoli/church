@@ -103,7 +103,8 @@ describe('granting Admin', () => {
     ]);
   });
 
-  it('gives one Owner and one Admin when two are granted at once', async () => {
+  /** Both start before either commits: the second waits for the first. */
+  async function grantAtOnce([first, second]: [string, string]) {
     // The test pool is full with the two transactions: this one only watches.
     const watcher = new pg.Client({
       connectionString: getIntegrationDatabaseUrl(),
@@ -117,14 +118,14 @@ describe('granting Admin', () => {
     const granted = new Promise<void>((resolve) => {
       firstGranted = resolve;
     });
-    const first = testDb.transaction(async (tx) => {
-      await grantChurchAdmin({ db: tx, churchId: CHURCH, userId: 'ana' });
+    const grantingFirst = testDb.transaction(async (tx) => {
+      await grantChurchAdmin({ db: tx, churchId: CHURCH, userId: first });
       firstGranted();
       await told;
     });
     await granted;
-    const second = testDb.transaction((tx) =>
-      grantChurchAdmin({ db: tx, churchId: CHURCH, userId: 'bia' }),
+    const grantingSecond = testDb.transaction((tx) =>
+      grantChurchAdmin({ db: tx, churchId: CHURCH, userId: second }),
     );
     await expect
       .poll(async () => {
@@ -136,13 +137,23 @@ describe('granting Admin', () => {
       })
       .toBe(1);
     commitFirst();
-    await Promise.all([first, second]);
+    await Promise.all([grantingFirst, grantingSecond]);
     await watcher.end();
+  }
+
+  it('gives one Owner and one Admin when two are granted at once', async () => {
+    await grantAtOnce(['ana', 'bia']);
 
     expect(await grantsOf(CHURCH)).toEqual([
       held('ana', 'owner'),
       held('bia', 'admin'),
     ]);
+  });
+
+  it('gives one Owner grant and nothing else when one person is granted twice at once', async () => {
+    await grantAtOnce(['ana', 'ana']);
+
+    expect(await grantsOf(CHURCH)).toEqual([held('ana', 'owner')]);
   });
 });
 

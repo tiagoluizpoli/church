@@ -17,6 +17,9 @@ import { ministry } from '../core/core';
  * (ADR-0023). A row alone gives nothing: the shared conditions also ask for the
  * membership behind it, so only they and the grant repository
  * (`src/access-grants.ts`) use this table.
+ *
+ * Nothing removes a Church Membership today. Whoever first does must remove its
+ * grants too: a leftover one counts again if the membership comes back.
  */
 export const accessGrant = pgTable(
   'access_grant',

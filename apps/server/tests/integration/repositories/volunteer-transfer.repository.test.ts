@@ -517,6 +517,24 @@ describe('DrizzleVolunteerTransferRepository.executeTransfer — digest recipien
     ]);
   });
 
+  it('escalates for an archived Ministry too, when its last leader departs', async () => {
+    await promoteDepartingVolunteerToLeader();
+    await testDb
+      .update(ministry)
+      .set({ deletedAt: new Date() })
+      .where(eq(ministry.id, fixture.ministryInB));
+
+    const digests = await transferDigests();
+
+    expect(digests).toEqual([
+      {
+        kind: 'transfer_leaderless_ministry',
+        ministryId: fixture.ministryInB,
+        recipientUserIds: [fixture.adminB],
+      },
+    ]);
+  });
+
   it('selects the remaining co-leader, not an escalation, when a departing leader leaves one behind', async () => {
     await promoteDepartingVolunteerToLeader();
     await addLeader(fixture.adminB);

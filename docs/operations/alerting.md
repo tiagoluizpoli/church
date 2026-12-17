@@ -143,7 +143,7 @@ point `church-alerts`, which has two integrations:
 | --- | --- |
 | Production error-log spike | more than 10 server lines at level `error` or above (pino `level >= 50`) in 5 minutes |
 | Production outbox drain failing | any server line at level `error` (pino `level >= 50`) saying `[OutboxPoller] drain tick failed` in 10 minutes |
-| Production timed work failing | any server line at level `error` (pino `level >= 50`) containing `[TimedWork]` in 10 minutes |
+| Production timed work failing | any server line at level `error` (pino `level >= 50`) containing `[TimedWork]` in 75 minutes |
 
 The poller writes that line through the server's pino logger, so it also
 counts toward the error-log spike.
@@ -152,7 +152,10 @@ The Timed work rule matches two lines. A job writes
 `[TimedWork] job <name> failed <n> times in a row: <error name>` at its 5th
 failure in a row and at each later one, until a success. The loop writes
 `[TimedWork] tick failed: <error name>` when a tick fails. Both carry the
-error's name, never its message. Merging the rule doesn't make it live: the
+error's name, never its message. The window is 75 minutes because a failing
+job waits up to 60 minutes between tries and a try runs up to 10, so a shorter
+window would fire and clear between two failures. For the same reason its
+*resolved* message comes up to 75 minutes after the last failure. Merging the rule doesn't make it live: the
 owner pastes `homelab.compose.yml` into the Dokploy compose **observability**
 (homelab, products project) and deploys it, at the landing.
 

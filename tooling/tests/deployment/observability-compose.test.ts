@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'bun:test';
+import { appConfig } from '../../../packages/app-config/src/index';
 import { ROOT } from '../env/ci-workflow';
 
 /**
@@ -22,6 +23,8 @@ function readCompose(file: string): ObservabilityCompose {
   return Bun.YAML.parse(readFileSync(path, 'utf8')) as ObservabilityCompose;
 }
 
+const MINUTE_MS = 60_000;
+
 interface AlertModel {
   refId: string;
   expr?: string;
@@ -31,7 +34,11 @@ interface AlertRule {
   uid: string;
   title: string;
   annotations: { summary: string };
-  data: { refId: string; model: AlertModel }[];
+  data: {
+    refId: string;
+    relativeTimeRange?: { from: number; to: number };
+    model: AlertModel;
+  }[];
 }
 
 interface AlertingConfig {
@@ -67,10 +74,21 @@ describe('observability composes', () => {
   });
 });
 
-/** A rule without what may differ: name, identifier, texts, matched text. */
+/** The query's window: its `[…m]` range and its time range in seconds. */
+function queryWindow(rule: AlertRule): { range: string; fromSeconds: number } {
+  const query = rule.data.find(({ refId }) => refId === 'A');
+  const range = /\[(\d+m)\]\)\)$/.exec(query?.model.expr ?? '')?.[1] ?? '';
+  return { range, fromSeconds: query?.relativeTimeRange?.from ?? 0 };
+}
+
+/** A rule without what may differ: name, identifier, texts, matched text, window. */
 function comparable(rule: AlertRule): string {
   const { uid: _uid, title: _title, annotations: _annotations, ...rest } = rule;
-  return JSON.stringify(rest).replace(matchedText(rule), '<matched>');
+  const { range, fromSeconds } = queryWindow(rule);
+  return JSON.stringify(rest)
+    .replace(matchedText(rule), '<matched>')
+    .replace(`[${range}]`, '[<window>]')
+    .replace(`"from":${fromSeconds},`, '"from":"<window>",');
 }
 
 describe('the timed work alert rule (#1722)', () => {
@@ -95,9 +113,18 @@ describe('the timed work alert rule (#1722)', () => {
     }
   });
 
-  it('differs from the outbox rule only in its name, identifier, texts and matched text', () => {
+  it('differs from the outbox rule only in its name, identifier, texts, matched text and window', () => {
     const rule = timedWork();
     expect(rule.uid).toBe('church-timed-work-failing');
     expect(comparable(rule)).toBe(comparable(outbox()));
+    expect(queryWindow(outbox())).toEqual({ range: '10m', fromSeconds: 600 });
+    expect(queryWindow(rule)).toEqual({ range: '75m', fromSeconds: 4500 });
+  });
+
+  it("outlasts a failing job's longest wait plus its run limit", () => {
+    const { backoffCapMinutes, runLimitMs } = appConfig.timedWork;
+    const longestGapMs = backoffCapMinutes * MINUTE_MS + runLimitMs;
+    const windowMinutes = Number.parseInt(queryWindow(timedWork()).range, 10);
+    expect(windowMinutes * MINUTE_MS).toBeGreaterThan(longestGapMs);
   });
 });

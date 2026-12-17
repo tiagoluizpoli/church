@@ -342,11 +342,11 @@ configs:
               data:
                 - refId: A
                   datasourceUid: loki
-                  relativeTimeRange: { from: 600, to: 0 }
+                  relativeTimeRange: { from: 4500, to: 0 }
                   model:
                     refId: A
                     queryType: instant
-                    expr: sum(count_over_time({environment="production", service="server"} |= "[TimedWork]" | json | level >= 50 [10m]))
+                    expr: sum(count_over_time({environment="production", service="server"} |= "[TimedWork]" | json | level >= 50 [75m]))
                 - refId: B
                   datasourceUid: __expr__
                   model: { refId: B, type: reduce, expression: A, reducer: last }

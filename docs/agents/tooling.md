@@ -491,7 +491,8 @@ refuses:
   name, the whole row, a relation that returns it (`with: { members: … }`), or
   raw SQL. Writing is not a read: the keys of `.values()` and `.set()` pass.
 - `isMinistryLeaderForInformationOnly` outside the five functions the guard
-  names, one of which that no longer asks it fails. It ignores archiving, so it may only tell people something, never
+  names. If one of them stops asking it, the guard fails until it is taken off
+  the list. It ignores archiving, so it may only tell people something, never
   decide.
 - a condition inside a select with `.for(…)`. A subquery there can answer from
   before the wait for the lock: lock first, then ask in a new statement. A

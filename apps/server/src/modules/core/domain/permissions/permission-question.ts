@@ -1,3 +1,4 @@
+import type { HeldCondition } from '@lunalabs/permissions';
 import type { MinistryId } from '../branded-ids/ministry-id';
 import type {
   CallerHeldRole,
@@ -93,6 +94,10 @@ export interface AskAnywhereInput<TPermission> {
 /** What one caller may do (`PermissionAccess`), for the questions asked here. */
 export interface AskedAccess<TQuestion extends AskedQuestion> {
   can(question: TQuestion): boolean;
+  /** Where it is held, for `permissionFilter` to write a list's query from. */
+  conditionsFor(
+    input: AskAnywhereInput<TQuestion['permission']>,
+  ): readonly HeldCondition[];
   requireAnywhere(input: AskAnywhereInput<TQuestion['permission']>): void;
 }
 

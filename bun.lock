@@ -59,6 +59,8 @@
         "@scalar/fastify-api-reference": "^1.62.1",
         "@sentry/bun": "^11.14.0",
         "@types/pg": "catalog:",
+        "@ucast/core": "2.0.0",
+        "@ucast/sql": "0.4.0",
         "better-auth": "catalog:",
         "date-fns": "^4.1.0",
         "drizzle-orm": "catalog:",
@@ -1580,6 +1582,8 @@
     "@ucast/mongo": ["@ucast/mongo@3.0.0", "", { "dependencies": { "@ucast/core": "2.0.0" } }, "sha512-kwuSH+kdB4GCR0LGhy/PEDm4PCflur89AlK82kNiYD0FvsA8A/p+0sx7m+/R8mMFAlmlkAd3VXp7sM/cLLYWYg=="],
 
     "@ucast/mongo2js": ["@ucast/mongo2js@2.0.0", "", { "dependencies": { "@ucast/core": "2.0.0", "@ucast/js": "4.0.1", "@ucast/mongo": "3.0.0" } }, "sha512-vNBZzRnsfLr/TSxEoxz6W6hHQ5tmWsfEeC0nCq5z8RezC1AqIRy3cfHm8AGvlGtcn+cTSFQcZremfqnz6wm+nQ=="],
+
+    "@ucast/sql": ["@ucast/sql@0.4.0", "", { "dependencies": { "@ucast/core": "2.0.0" }, "peerDependencies": { "@mikro-orm/core": "^6.0.0 || ^7.0.0", "drizzle-orm": ">=0.36.2 <1.0.0 || ^1.0.0-rc.1", "objection": "^2.0.0 || ^3.0.0", "sequelize": "^5.0.0 || ^6.0.0", "typeorm": "^0.2.0 || ^0.3.0 || ^1.0.0" }, "optionalPeers": ["@mikro-orm/core", "drizzle-orm", "objection", "sequelize", "typeorm"] }, "sha512-ZqlXH77sCgkP88w1XsdW7a7w9VUJujiZkLSbt0SwS3SiQ5z36PBsVOIlj9C7k2EYtFxxdxuvjn6+svJseOqH5w=="],
 
     "@varlock/native-helper-darwin": ["@varlock/native-helper-darwin@1.21.0", "", { "os": "darwin" }, "sha512-rPjYt5vrcGuKx5YblF1y8xLDChN8YTjgllzslkB4CJRXEjGAPye2r76FZH6bppLV1KCbU+TcIOWrWX/2+OhASw=="],
 

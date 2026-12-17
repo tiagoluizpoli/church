@@ -602,6 +602,7 @@ describe('AuthorityService — a question without a record', () => {
     const broken = {
       accessFor: () => ({
         can: () => false,
+        conditionsFor: () => [],
         requireAnywhere: () => {
           throw new Error('broken catalog');
         },

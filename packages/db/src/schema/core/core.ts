@@ -14,7 +14,6 @@ import { user } from './auth';
 import { church } from './church';
 import {
   membershipStatusEnum,
-  ministryAccessLevelEnum,
   teamAccessLevelEnum,
   volunteerStatusEnum,
 } from './enums';
@@ -105,17 +104,10 @@ export const team = pgTable('team', {
  * Team membership hangs off `ministry_membership_team` (many-to-many, no primary
  * team) and role qualification off `ministry_membership_role`.
  *
- * **Access Level Model**: Leadership is NOT stored as a column on `team` or
- * `ministry`. Instead, `ministry_access_level` on this join table designates
- * ministry-wide leadership, and `ministry_membership_team.access_level`
- * designates leadership scoped to a specific team.
- *
- * - `leader`     → Ministry Leader (full ministry authority)
- * - `volunteer`   → Regular member
- *
- * TeamLeader is no longer a value here: it is a `ministry_membership_team`
- * row with `access_level: 'leader'`, scoped only to the teams that row
- * points at — not a ministry-wide deputy.
+ * Says who serves in a Ministry, never who leads it: that is a grant in
+ * `access_grant`, which counts only with an active row here. Whoever writes one
+ * locks this row first. `ministry_membership_team.access_level` designates
+ * leadership scoped to a specific team.
  */
 export const ministryMembership = pgTable(
   'ministry_membership',
@@ -130,10 +122,6 @@ export const ministryMembership = pgTable(
     ministryId: uuid('ministry_id')
       .notNull()
       .references(() => ministry.id, { onDelete: 'cascade' }),
-    /** Ministry-wide access level — sole source of truth for ministry leadership designation. */
-    ministryAccessLevel: ministryAccessLevelEnum('ministry_access_level')
-      .default('volunteer')
-      .notNull(),
     status: membershipStatusEnum('status').default('active').notNull(),
     joinedAt: timestamp('joined_at', { withTimezone: true, mode: 'date' })
       .defaultNow()

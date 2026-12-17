@@ -1,8 +1,26 @@
-import { member, ministry, ministryMembership, volunteer } from '@church/db';
-import { and, eq, exists, isNull, type SQL, sql } from 'drizzle-orm';
+import {
+  accessGrant,
+  CHURCH_ADMIN_ROLES,
+  MINISTRY_LEADER_ROLE,
+  member,
+  ministry,
+  ministryMembership,
+  volunteer,
+} from '@church/db';
+import {
+  and,
+  asc,
+  eq,
+  exists,
+  inArray,
+  isNull,
+  type SQL,
+  sql,
+} from 'drizzle-orm';
 import { alias, QueryBuilder } from 'drizzle-orm/pg-core';
 import type {
-  ChurchAdminConditionInput,
+  ChurchGrantConditionInput,
+  ChurchRoleConditionInput,
   LeadershipConditionInput,
   MinistryLeaderConditionInput,
 } from './access-conditions.types';
@@ -13,34 +31,77 @@ import type {
 // `user_id = user_id` would make everyone an admin. The tables inside carry
 // their own names, so a caller selecting from the same table stays correlated.
 const queryBuilder = new QueryBuilder();
-const adminMember = alias(member, 'access_admin_member');
+const churchGrant = alias(accessGrant, 'access_church_grant');
+const grantedMember = alias(member, 'access_granted_member');
+const ledGrant = alias(accessGrant, 'access_led_grant');
 const ledMembership = alias(ministryMembership, 'access_led_membership');
 const ledVolunteer = alias(volunteer, 'access_led_volunteer');
 const ledMinistry = alias(ministry, 'access_led_ministry');
 
-/** This person is an admin of this Church. */
-export function isChurchAdmin({
-  userId,
-  churchId,
-}: ChurchAdminConditionInput): SQL<boolean> {
-  return exists(
-    queryBuilder
-      .select({ one: sql`1` })
-      .from(adminMember)
-      .where(
-        and(
-          eq(adminMember.userId, userId),
-          eq(adminMember.organizationId, churchId),
-          eq(adminMember.role, 'admin'),
-        ),
-      ),
-  ).mapWith(Boolean);
+/** This person is an admin of this Church: its Owner or an Admin. */
+export function isChurchAdmin(input: ChurchGrantConditionInput): SQL<boolean> {
+  return holdsChurchRole({ ...input, roles: CHURCH_ADMIN_ROLES });
+}
+
+/** This person is the Owner of this Church. */
+export function isChurchOwner(input: ChurchGrantConditionInput): SQL<boolean> {
+  return holdsChurchRole({ ...input, roles: ['owner'] });
 }
 
 /**
- * This person leads this Ministry: an active membership of their current
- * Volunteer profile, as leader, in a Ministry that is not archived, all of
- * this Church.
+ * The Access Roles this person holds for this whole Church, of any Module, for
+ * the gatekeeper. A complete `array(select …)`.
+ */
+export function churchRolesHeld(
+  input: ChurchGrantConditionInput,
+): SQL<string[]> {
+  const held = queryBuilder
+    .select({ role: churchGrant.role })
+    .from(churchGrant)
+    .where(countsForChurch(input))
+    .orderBy(asc(churchGrant.role), asc(churchGrant.id));
+  return sql<string[]>`array${held}`;
+}
+
+function holdsChurchRole({
+  roles,
+  ...person
+}: ChurchRoleConditionInput): SQL<boolean> {
+  return exists(
+    queryBuilder
+      .select({ one: sql`1` })
+      .from(churchGrant)
+      .where(and(countsForChurch(person), inArray(churchGrant.role, roles))),
+  ).mapWith(Boolean);
+}
+
+/** A Church-wide grant counts only with the Church Membership. */
+function countsForChurch({
+  userId,
+  churchId,
+}: ChurchGrantConditionInput): SQL | undefined {
+  return and(
+    eq(churchGrant.userId, userId),
+    eq(churchGrant.churchId, churchId),
+    isNull(churchGrant.ministryId),
+    exists(
+      queryBuilder
+        .select({ one: sql`1` })
+        .from(grantedMember)
+        .where(
+          and(
+            eq(grantedMember.userId, churchGrant.userId),
+            eq(grantedMember.organizationId, churchGrant.churchId),
+          ),
+        ),
+    ),
+  );
+}
+
+/**
+ * This person leads this Ministry: the grant, an active membership of their
+ * current Volunteer profile, and a Ministry that is not archived, all of this
+ * Church. The grant alone gives nothing.
  */
 export function leadsMinistry(
   input: MinistryLeaderConditionInput,
@@ -50,8 +111,9 @@ export function leadsMinistry(
 
 /**
  * The same, archived Ministries included. Only to tell people something: who
- * gets the "leaders, or else admins" alert and Volunteer Transfer's digest, and
- * who is named as leader in a Schedule. Never for what somebody may do.
+ * gets the "leaders, or else admins" alert and Volunteer Transfer's digest, who
+ * is named as leader in a Schedule, and the level in the "you were added"
+ * notice. Never for what somebody may do.
  */
 export function isMinistryLeaderForInformationOnly(
   input: MinistryLeaderConditionInput,
@@ -68,18 +130,26 @@ function leadership({
   return exists(
     queryBuilder
       .select({ one: sql`1` })
-      .from(ledMembership)
-      .innerJoin(ledVolunteer, eq(ledVolunteer.id, ledMembership.volunteerId))
-      .innerJoin(ledMinistry, eq(ledMinistry.id, ledMembership.ministryId))
+      .from(ledGrant)
+      .innerJoin(ledVolunteer, eq(ledVolunteer.userId, ledGrant.userId))
+      .innerJoin(
+        ledMembership,
+        and(
+          eq(ledMembership.volunteerId, ledVolunteer.id),
+          eq(ledMembership.ministryId, ledGrant.ministryId),
+        ),
+      )
+      .innerJoin(ledMinistry, eq(ledMinistry.id, ledGrant.ministryId))
       .where(
         and(
-          eq(ledVolunteer.userId, userId),
+          eq(ledGrant.userId, userId),
+          eq(ledGrant.churchId, churchId),
+          eq(ledGrant.ministryId, ministryId),
+          eq(ledGrant.role, MINISTRY_LEADER_ROLE),
           eq(ledVolunteer.churchId, churchId),
           isNull(ledVolunteer.leftAt),
           eq(ledMembership.churchId, churchId),
-          eq(ledMembership.ministryId, ministryId),
           eq(ledMembership.status, 'active'),
-          eq(ledMembership.ministryAccessLevel, 'leader'),
           eq(ledMinistry.churchId, churchId),
           evenArchived ? undefined : isNull(ledMinistry.deletedAt),
         ),

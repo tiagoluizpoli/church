@@ -92,7 +92,7 @@ function detail(ministries = [card()], isSelf = false): GetPerson200 {
     canChangeChurchAccess: false,
     addableMinistries: [],
     volunteersInAnotherChurch: false,
-    churchAccess: { accessLevel: 'member', isLastAdmin: false, isSelf },
+    churchAccess: { accessLevel: 'member', isOwner: false, isSelf },
     ministries,
   };
 }

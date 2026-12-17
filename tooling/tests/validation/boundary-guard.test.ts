@@ -121,6 +121,7 @@ describe('boundary guard folders', () => {
     { path: 'apps/web/src/features/scheduling/board.ts' },
     { path: 'apps/web/src/features/scheduling/volunteers/home.ts' },
     { path: 'packages/db/src/schema/scheduling/cycle.ts' },
+    { path: 'packages/db/src/schema/permissions/access-grants.ts' },
     ...[
       'calendar',
       'church-settings',
@@ -137,6 +138,22 @@ describe('boundary guard folders', () => {
     expect(
       checkBoundaries({ root: writeTree(files), paths: Object.keys(files) }),
     ).toEqual([]);
+  });
+
+  it('keeps the grant table from code that knows no Church', () => {
+    const path = 'apps/server/src/shared/infrastructure/grants.ts';
+    const files = {
+      'packages/db/src/schema/permissions/access-grants.ts':
+        'export const accessGrant = {};\n',
+      'packages/db/src/schema/index.ts':
+        "export * from './permissions/access-grants';\n",
+      [path]: "import { accessGrant } from '@church/db';\n",
+    };
+    expect(check({ files })).toEqual([
+      expect.stringContaining(
+        'across a boundary (server-shared (server-shared) → core (core))',
+      ),
+    ]);
   });
 });
 

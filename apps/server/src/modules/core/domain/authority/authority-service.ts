@@ -1,7 +1,7 @@
 import { PermissionNotHeldError } from '@lunalabs/permissions';
 import type { MinistryId } from '../branded-ids/ministry-id';
 import type {
-  CoreHeldRole,
+  CallerHeldRole,
   CorePermissionQuestion,
 } from '../permissions/core-access';
 import type {
@@ -45,7 +45,14 @@ interface RefusalReasonInput {
   scope: PermissionScope;
 }
 
-/** Church Membership `admin` is the Church Access Level that manages church-wide. */
+/** Core's roles that are never held for a whole Church, whatever a row says. */
+const NEVER_CHURCH_WIDE: ReadonlySet<string> = new Set([
+  'ministry-leader',
+  'volunteer',
+  'member',
+]);
+
+/** `admin` is the Church Access Level of the Owner and of an Admin. */
 function isChurchAdmin(input: IsChurchAdminInput): boolean {
   return input.accessLevel === 'admin';
 }
@@ -71,14 +78,15 @@ function findMinistryMembership(
  * that contradict the Active Church give none: a stale Church Membership, or a
  * Ministry Membership of another Church.
  */
-function heldRoles({ actor }: HeldRolesInput): CoreHeldRole[] {
+function heldRoles({ actor }: HeldRolesInput): CallerHeldRole[] {
   const { activeChurchId: churchId, churchMembership, userId } = actor;
   if (churchMembership?.churchId !== churchId) return [];
-  const roles: CoreHeldRole[] = [
+  const roles: CallerHeldRole[] = [
     { role: 'member', facts: { churchId, userId } },
   ];
-  if (isChurchAdmin(churchMembership)) {
-    roles.push({ role: 'admin', facts: { churchId } });
+  for (const role of churchMembership.accessRoles) {
+    if (NEVER_CHURCH_WIDE.has(role)) continue;
+    roles.push({ role, facts: { churchId } });
   }
   const { volunteerId } = actor;
   if (!volunteerId) return roles;

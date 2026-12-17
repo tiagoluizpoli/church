@@ -206,7 +206,8 @@ async function churchOffer(input: ChurchOfferInput = {}) {
     id,
     organizationId: CHURCH_A,
     email: input.email ?? `${id}@invitee.test`,
-    role: input.role ?? 'admin',
+    betterAuthRole: 'member',
+    offeredAccessRole: (input.role ?? 'admin') === 'admin' ? 'admin' : null,
     status: input.status ?? 'pending',
     expiresAt: input.expiresAt ?? FUTURE,
     inviterId: userIds.admin,
@@ -357,7 +358,7 @@ describe('POST /invitations/church/:invitationId/revoke — authority', () => {
     expect(res.statusCode).toBe(204);
     expect(await churchRow(id)).toMatchObject({
       ...revokedBy('admin'),
-      role: 'admin',
+      offeredAccessRole: 'admin',
       inviterId: userIds.admin,
       expiresAt: PAST,
     });
@@ -434,7 +435,7 @@ describe('POST /invitations/church/:invitationId/revoke — shared offer', () =>
     expect(res.statusCode).toBe(204);
     expect(await churchRow(id)).toMatchObject({
       ...revokedBy('admin'),
-      role: 'admin',
+      offeredAccessRole: 'admin',
     });
     expect(await ministryRow(worshipHalf)).toMatchObject({
       ...revokedBy('admin'),

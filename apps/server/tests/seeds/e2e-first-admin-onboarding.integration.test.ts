@@ -46,7 +46,7 @@ describe('first-admin-onboarding E2E journey recipe', () => {
     expect(pending).toMatchObject({
       organizationId: journey.church.id,
       email: journey.adminEmail,
-      role: 'admin',
+      offeredAccessRole: 'admin',
       status: 'pending',
       inviterId: SEED_PLATFORM_OPERATOR_ID,
     });

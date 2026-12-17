@@ -729,6 +729,41 @@
       "when": 1797510882266,
       "tag": "0103_timed_job",
       "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1797522186206,
+      "tag": "0104_access_grant",
+      "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1797522187699,
+      "tag": "0105_church_access_copy",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1797522189195,
+      "tag": "0106_church_access_checks",
+      "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1797524988480,
+      "tag": "0107_ministry_leader_copy",
+      "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1797524990105,
+      "tag": "0108_ministry_access_level_drop",
+      "breakpoints": true
     }
   ]
 }

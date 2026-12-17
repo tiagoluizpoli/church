@@ -28,7 +28,7 @@ describe('redemption sign-up identity', () => {
       id: invitationId,
       organizationId: fixture.churchA.id,
       email,
-      role: 'member',
+      betterAuthRole: 'member',
       inviterId: fixture.adminA,
       expiresAt: new Date(Date.now() + 60 * 60_000),
     });

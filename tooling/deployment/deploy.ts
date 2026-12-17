@@ -736,7 +736,8 @@ async function awaitDokploy(input: AwaitDokployInput): Promise<string> {
       // Its errorMessage can quote the compose's secrets; the log is in Dokploy.
       throw new DeployFailure(
         `Dokploy deployment ${ours.deploymentId} ended ${ours.status}. ` +
-          'A failed migration or backup leaves the previous application running; see its Dokploy log for the reason.',
+          'If its migration failed, the site is down: the previous containers were already replaced. ' +
+          'See its Dokploy log for the reason and docs/operations/deployments.md for the way back.',
       );
     }
     await sleep(pollIntervalMs);

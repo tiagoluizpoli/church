@@ -16,7 +16,8 @@ export type ChurchAccessLevel = (typeof CHURCH_ACCESS_LEVEL_OPTIONS)[number];
 
 export interface ChurchMembershipFact {
   churchId: ChurchId;
-  accessLevel: ChurchAccessLevel;
+  /** The Access Roles granted for the whole Church, by name, of any Module. */
+  accessRoles: readonly string[];
 }
 
 /** The one fact the Church-admin question reads: the caller's Church Access Level. */

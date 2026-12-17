@@ -40,6 +40,8 @@ import {
   mergeRootKinds,
 } from '@/seeds/e2e/recipes/assign-church';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+import { storedChurchRole } from '@/tests/test-support/stored-church-role';
+import { storedMinistryLevel } from '@/tests/test-support/stored-ministry-level';
 
 const PLAN = {
   ministries: {
@@ -192,12 +194,12 @@ describe('Assign Church base for E2E journey recipes', () => {
     ]);
 
     const roles = await testDb
-      .select({ userId: member.userId, role: member.role })
+      .select({ userId: member.userId, role: storedChurchRole })
       .from(member)
       .where(eq(member.organizationId, graph.church.id));
     expect(roles).toEqual(
       expect.arrayContaining([
-        { userId: graph.personas.leader.userId, role: 'admin' },
+        { userId: graph.personas.leader.userId, role: 'owner' },
         { userId: graph.personas.usher.userId, role: 'member' },
         { userId: graph.personas.volunteer.userId, role: 'member' },
         { userId: graph.pool.grace.userId, role: 'member' },
@@ -249,7 +251,7 @@ describe('Assign Church base for E2E journey recipes', () => {
     ).toEqual([]);
 
     const [leaderMembership] = await testDb
-      .select({ accessLevel: ministryMembership.ministryAccessLevel })
+      .select({ accessLevel: storedMinistryLevel })
       .from(ministryMembership)
       .where(
         eq(ministryMembership.volunteerId, graph.personas.leader.volunteerId),
@@ -519,7 +521,7 @@ describe('scoped Assign Churches', () => {
     const shared = churchA.personas.volunteer;
 
     const memberships = await testDb
-      .select({ churchId: member.organizationId, role: member.role })
+      .select({ churchId: member.organizationId, role: storedChurchRole })
       .from(member)
       .where(eq(member.userId, shared.userId));
     expect(memberships).toEqual(

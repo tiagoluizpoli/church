@@ -1,11 +1,15 @@
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
-export interface InsertMinistryMembershipInput {
+export interface SaveMinistryLevelInput {
   db: AnyDrizzleDb;
   churchId: string;
   ministryId: string;
-  volunteerId: string;
+  userId: string;
   ministryAccessLevel: 'leader' | 'volunteer';
+}
+
+export interface InsertMinistryMembershipInput extends SaveMinistryLevelInput {
+  volunteerId: string;
   /** A direct add by someone else: its undo window, kept until undone. */
   undo?: MinistryMembershipUndoColumns;
 }

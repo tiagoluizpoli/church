@@ -74,6 +74,10 @@ export function createAuth({
   const isSecureOrigin = env.BETTER_AUTH_URL.startsWith('https://');
   const organizationPlugin = organization({
     roles: organizationRoles,
+    schema: {
+      member: { fields: { role: 'betterAuthRole' } },
+      invitation: { fields: { role: 'betterAuthRole' } },
+    },
     creatorRole: organizationCreatorRole,
     // Churches are provisioned by the Platform Operator, never over HTTP,
     // so the plugin's create-organization route stays shut.
@@ -88,8 +92,8 @@ export function createAuth({
     // No invitation mailer: the plugin therefore sends nothing and mints no
     // token or link. Invitation delivery is the application's own concern.
     organizationHooks: {
-      // The plugin's own role validation still accepts its built-in
-      // `owner`, and `add-member` validates nothing. These close it.
+      // The plugin's own role validation still accepts its built-in `admin`
+      // and `owner`, and `add-member` validates nothing. These close it.
       beforeAddMember: async ({ member: newMember }) => {
         assertConfiguredRole({ role: newMember.role });
       },

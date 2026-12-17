@@ -11,6 +11,7 @@ import { hashPassword } from 'better-auth/crypto';
 import { and, eq } from 'drizzle-orm';
 import { SEED_PERSONA_PASSWORD } from '../../blueprints/credentials';
 import {
+  buildChurchMembership,
   buildProvisionedChurch,
   redeemChurchInvitation,
 } from '../../builders/church';
@@ -622,7 +623,7 @@ export async function addAssignChurchMembership({
     kind: `shared-church-membership:${church.id}:${userId}`,
   });
   // Direct state by purpose (ADR 0006), as for every non-admin persona.
-  await addChurchMember({
+  await buildChurchMembership({
     db,
     churchId: church.id,
     userId,

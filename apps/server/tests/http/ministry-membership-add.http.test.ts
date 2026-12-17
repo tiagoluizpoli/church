@@ -84,6 +84,7 @@ import { buildDrizzleMembershipChanges } from '@/tests/test-support/membership-c
 import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
 import { createSchedulingManagers } from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
+import { storedMinistryLevel } from '@/tests/test-support/stored-ministry-level';
 
 vi.mock('@/main/di/server-auth', () => ({
   auth: { api: { getSession: vi.fn() } },
@@ -413,7 +414,7 @@ beforeEach(async () => {
     id: 'inv-a',
     organizationId: CHURCH_A,
     email: 'inv@add.test',
-    role: 'member',
+    betterAuthRole: 'member',
     status: 'pending',
     expiresAt: new Date('2026-12-31T00:00:00.000Z'),
     inviterId: 'ada',
@@ -451,7 +452,7 @@ const activeMemberships = async (userId: string, ministryId: string) =>
     .select({
       id: ministryMembership.id,
       status: ministryMembership.status,
-      level: ministryMembership.ministryAccessLevel,
+      level: storedMinistryLevel,
     })
     .from(ministryMembership)
     .innerJoin(volunteer, eq(volunteer.id, ministryMembership.volunteerId))

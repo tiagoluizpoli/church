@@ -71,7 +71,7 @@ The act of bringing a Church into existence: the Platform Operator atomically cr
 _Avoid_: Church signup, tenant creation, onboarding
 
 **Owner** (pt-BR: Responsável):
-The Access Role held by exactly one Church Member, which holds every permission in its Church, including those of Modules added later. The first ChurchAdmin admitted by Church Provisioning becomes the Owner. It is never granted or revoked: only the Owner hands it to another Church Member through an Ownership Transfer, and the previous Owner then becomes a ChurchAdmin. The Owner cannot leave the Church without handing it on; if the Owner is gone for good, the Platform Operator reassigns it.
+The Access Role held by exactly one Church Member, which holds every management permission in its Church, including those of Modules added later. Serving permissions and a person's own come only with the automatic Access Roles (Volunteer, Member), so an Owner who doesn't serve isn't a Volunteer. The first ChurchAdmin admitted by Church Provisioning becomes the Owner. It is never granted or revoked: only the Owner hands it to another Church Member through an Ownership Transfer, and the previous Owner then becomes a ChurchAdmin. The Owner cannot leave the Church without handing it on; if the Owner is gone for good, the Platform Operator reassigns it.
 _Avoid_: Super admin, main admin, account holder
 
 **Ownership Transfer** (pt-BR: Transferência de responsável):
@@ -155,7 +155,7 @@ How long after a block, or after the Ministry's last Shift in it, a Ministry kee
 _Avoid_: buffer, teardown
 
 **Church Membership**:
-The Scoped Membership that grants a Person access to a Church. Its Access Level is `member` (pt-BR: Membro) or `admin` (UI: Admin · pt-BR: Administrador), and it is independent of whether the Person is a Volunteer. Only a ChurchAdmin raises a Church Member to `admin` or lowers one to `member`; a Church always keeps at least one ChurchAdmin, so the last one cannot be lowered.
+The Scoped Membership that makes a Person a Church Member. It says that they belong to the Church, not what they manage there, which comes from the Access Roles they hold, and it is independent of whether the Person is a Volunteer. Only a ChurchAdmin makes a Church Member a ChurchAdmin or takes that away again. Nobody can do either to the Owner, so a Church always has somebody who manages it.
 _Avoid_: Organization membership, tenant membership
 
 **Church Member** (pt-BR: Membro):
@@ -163,7 +163,7 @@ A Person associated with a Church through Church Membership: anyone registered i
 _Avoid_: Organization member, tenant member
 
 **Church Invitation** (pt-BR: Convite para a igreja):
-An email-addressed invitation for a person outside a Church to become a Church Member, creating or connecting their User identity as needed. It grants the `member` or `admin` Access Level; only a ChurchAdmin may invite at `admin`. A person has at most one pending Church Invitation per Church: inviting them as admin while a `member` one is pending raises that one to `admin`, keeping any Ministry Invitation paired with it. Only a ChurchAdmin acts on an `admin` one: a Ministry leader's Ministry Invitation pairs with it as it is, never extends, re-sends or revokes it, and is refused while it has expired.
+An email-addressed invitation for a person outside a Church to become a Church Member, creating or connecting their User identity as needed. Accepting it gives them Church Membership (a `member` invitation) and, when the invitation offers it, the Admin Access Role too (an `admin` one); only a ChurchAdmin may invite at `admin`. A person has at most one pending Church Invitation per Church: inviting them as admin while a `member` one is pending raises that one to `admin`, keeping any Ministry Invitation paired with it. Only a ChurchAdmin acts on an `admin` one: a Ministry leader's Ministry Invitation pairs with it as it is, never extends, re-sends or revokes it, and is refused while it has expired.
 _Avoid_: Sign-up link, magic link, organization invitation
 
 **Ministry Invitation** (pt-BR: Convite para o ministério):
@@ -175,7 +175,7 @@ The Church selected as the current scope of an authenticated session. Every prot
 _Avoid_: Active organization, current tenant
 
 **Scoped Membership**:
-An association granting a Person access within one domain scope, such as a Church or a Ministry. Each Scoped Membership carries an Access Level defined by that scope.
+An association that places a Person in one domain scope, such as a Church or a Ministry. It carries no permissions itself: an automatic Access Role follows it (Member, Volunteer), and a granted one counts in that scope only while the person has it.
 _Avoid_: Global role, system role
 
 **Access Role** (pt-BR: Perfil de acesso):
@@ -183,7 +183,7 @@ A bundle of permissions, defined by the platform and owned by one Module, that a
 _Avoid_: Role, Access Level, permission group, custom role
 
 **Access Level**:
-A named level of permitted actions within one Scoped Membership. Access Levels are scope-specific and do not describe the functions a Volunteer performs.
+The short name a screen gives a person's access in one scope: `admin` or `member` in a Church, `leader` or `volunteer` in a Ministry. It is read from the Access Roles the person holds and never kept on the Scoped Membership; an invitation names the one it offers. Access Levels are scope-specific and do not describe the functions a Volunteer performs.
 _Avoid_: Role, permission flag
 
 **Ministry** (pt-BR: Ministério):
@@ -191,11 +191,11 @@ A high-level department or service area within a Church (e.g., "Kids Ministry", 
 _Avoid_: Department, group
 
 **Ministry Membership**:
-The Scoped Membership that grants a Volunteer access to one Ministry. It carries the Volunteer’s Ministry Access Level and Ministry Roles. A Church Member gets one by being **added** (pt-BR: Adicionar ao ministério), at once and with no acceptance step, by whoever may issue a Ministry Invitation for that Ministry, under the same limits: a ChurchAdmin adds any Church Member, themselves included, to any Ministry at either level; a Ministry leader adds Church Members to their own Ministry at `volunteer` level only; at `volunteer` level the add names at least one Role. The added person is told by Notification unless they added themselves. An add by someone else has an **Undo window**, and its Notification is held until it ends: until then, only the person who made the add can take it back, which deletes the membership, its Roles and the Volunteer profile the add created, so the person is back where they were and never told; after it, the way back is ending the membership. A Church Member who is an active Volunteer in another Church cannot be added until they make a Volunteer Transfer; they are invited instead (see Ministry Invitation). Only a ChurchAdmin changes its Ministry Access Level. A ChurchAdmin may change the Roles of any Ministry Membership or end it; a Ministry leader may change the Roles of the `volunteer`-level members of their own Ministry and their own, and may end only `volunteer`-level memberships there. Ending a membership can carry an optional message. The person is told when someone else ends their membership or changes their Ministry Access Level; a change to their Roles sends nothing. A `volunteer`-level membership always keeps at least one active Role: a Role edit or a demotion that would leave it with none, or only archived ones, is refused. A Role cannot be taken away, nor the membership ended, while an Assignment in that Ministry on an Event not yet past still depends on it. An ended membership is kept with its Roles as history; rejoining is a new add, creating a fresh membership.
+The Scoped Membership that places a Volunteer in one Ministry. It carries the Volunteer’s Ministry Roles. Leading the Ministry is an Access Role, Ministry Leader, granted for that Ministry: it needs an active Ministry Membership there and ends with it. A Church Member gets one by being **added** (pt-BR: Adicionar ao ministério), at once and with no acceptance step, by whoever may issue a Ministry Invitation for that Ministry, under the same limits: a ChurchAdmin adds any Church Member, themselves included, to any Ministry at either level; a Ministry leader adds Church Members to their own Ministry at `volunteer` level only; at `volunteer` level the add names at least one Role. The added person is told by Notification unless they added themselves. An add by someone else has an **Undo window**, and its Notification is held until it ends: until then, only the person who made the add can take it back, which deletes the membership, its Roles and the Volunteer profile the add created, so the person is back where they were and never told; after it, the way back is ending the membership. A Church Member who is an active Volunteer in another Church cannot be added until they make a Volunteer Transfer; they are invited instead (see Ministry Invitation). Only a ChurchAdmin changes a member's Ministry Access Level. A ChurchAdmin may change the Roles of any Ministry Membership or end it; a Ministry leader may change the Roles of the `volunteer`-level members of their own Ministry and their own, and may end only `volunteer`-level memberships there. Ending a membership can carry an optional message. The person is told when someone else ends their membership or changes their Ministry Access Level; a change to their Roles sends nothing. A `volunteer`-level membership always keeps at least one active Role: a Role edit or a demotion that would leave it with none, or only archived ones, is refused. A Role cannot be taken away, nor the membership ended, while an Assignment in that Ministry on an Event not yet past still depends on it. An ended membership is kept with its Roles as history; rejoining is a new add, creating a fresh membership.
 _Avoid_: Organization team membership, ministry volunteer
 
 **Ministry Access Level**:
-The permission level attached to one Ministry Membership: `volunteer` (pt-BR: Voluntário) or `leader` (pt-BR: Líder). It applies only within that Ministry. A `leader` may hold no Roles, leading without serving, but is still a Volunteer of that Church, so a Person leads Ministries only in the one Church where they volunteer.
+The Access Level of a person with a Ministry Membership: `leader` (pt-BR: Líder) when they hold the Ministry Leader Access Role for that Ministry, `volunteer` (pt-BR: Voluntário) otherwise. It applies only within that Ministry. A `leader` may hold no Roles, leading without serving, but is still a Volunteer of that Church, so a Person leads Ministries only in the one Church where they volunteer.
 _Avoid_: System role, global role
 
 **Team** (pt-BR: Equipe):
@@ -338,7 +338,7 @@ The person who performed an audited action in the scheduling system. An Actor ma
 _Avoid_: Leader (when the action may also be performed by volunteers or admins)
 
 **ChurchAdmin** (UI: Admin · pt-BR: Administrador):
-A Church Member whose Church Membership grants management authority across every subordinate scope in that Church. Participation still requires the relevant Scoped Membership.
+A Church Member who holds the Admin Access Role: every management permission across every subordinate scope in that Church, except the bills. The Owner may do everything this glossary lets a ChurchAdmin do. Participation still requires the relevant Scoped Membership.
 _Avoid_: Owner, superadmin, manager
 
 **AvailabilityCheck** (UI: Availability · pt-BR: Disponibilidade):

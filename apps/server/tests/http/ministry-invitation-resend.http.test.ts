@@ -168,7 +168,8 @@ async function churchOffer(input: ChurchOfferInput) {
     id: input.id,
     organizationId: CHURCH_A,
     email: input.email,
-    role: input.role ?? 'member',
+    betterAuthRole: 'member',
+    offeredAccessRole: input.role === 'admin' ? 'admin' : null,
     status: input.status ?? 'pending',
     expiresAt: input.expiresAt ?? FUTURE,
     inviterId: fx.userIds.admin,
@@ -522,7 +523,7 @@ describe('POST .../resend — shared Church offer', () => {
     expect(res.json().expiresAt).toBe(expected.toISOString());
     const parent = await churchRow('ci-shared');
     expect(parent).toMatchObject({
-      role: 'admin',
+      offeredAccessRole: 'admin',
       status: 'pending',
       expiresAt: expected,
     });

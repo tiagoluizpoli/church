@@ -1,8 +1,8 @@
 import { appConfig } from '@church/app-config';
 import * as schema from '@church/db';
 import {
+  accessGrant,
   assignment,
-  ministryMembership,
   ministryParticipation,
   outboxMessage,
   swapRequest,
@@ -633,9 +633,7 @@ describe('N7 swap request alert enqueue', () => {
 
   it('alerts every ChurchAdmin, once each, when the Ministry has no leader', async () => {
     const { mine, churchId } = await seedGraph();
-    await db
-      .update(ministryMembership)
-      .set({ ministryAccessLevel: 'volunteer' });
+    await db.delete(accessGrant).where(eq(accessGrant.role, 'ministry-leader'));
     await buildUser({
       db,
       id: 'second-admin',

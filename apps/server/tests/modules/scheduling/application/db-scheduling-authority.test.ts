@@ -18,7 +18,7 @@ function memberActor(): AuthorityActor {
     userId,
     volunteerId: null,
     activeChurchId: churchId,
-    churchMembership: { churchId, accessLevel: 'member' },
+    churchMembership: { churchId, accessRoles: [] },
     ministryMemberships: [],
   };
 }
@@ -81,7 +81,7 @@ it('is refused even to an admin by a gatekeeper that knows only Core', async () 
   });
   actorRepository.resolveActor.mockResolvedValue({
     ...memberActor(),
-    churchMembership: { churchId, accessLevel: 'admin' },
+    churchMembership: { churchId, accessRoles: ['admin'] },
   });
   ministryRepository.resolveShiftMinistry.mockResolvedValue(ministryId);
   const input = {

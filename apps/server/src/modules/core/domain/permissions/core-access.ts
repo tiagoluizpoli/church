@@ -113,5 +113,17 @@ export type CorePermission = keyof CorePermissionRecords;
 /** A role of Core a person holds, with the facts that say where. */
 export type CoreHeldRole = HeldRole<CoreRoleFacts>;
 
+/**
+ * An Access Role granted for a whole Church, which another Module may own. The
+ * catalog gives nothing for a name no Module declares.
+ */
+export interface ChurchGrantedRole {
+  role: string;
+  facts: ChurchScoped;
+}
+
+/** Any role the gatekeeper says a person holds. */
+export type CallerHeldRole = CoreHeldRole | ChurchGrantedRole;
+
 /** A permission of Core with the record it is asked about. */
 export type CorePermissionQuestion = PermissionQuestion<CorePermissionRecords>;

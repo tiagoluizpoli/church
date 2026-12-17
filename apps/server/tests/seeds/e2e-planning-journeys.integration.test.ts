@@ -19,6 +19,8 @@ import { createEventTemplatesRecipe } from '@/seeds/e2e/recipes/event-templates'
 import { createMinistryWorkspaceIndexRecipe } from '@/seeds/e2e/recipes/ministry-workspace-index';
 import { createPlanningAdminRecipe } from '@/seeds/e2e/recipes/planning-admin';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+import { storedChurchRole } from '@/tests/test-support/stored-church-role';
+import { storedMinistryLevel } from '@/tests/test-support/stored-ministry-level';
 
 const ANCHOR: CalendarDay = parseCalendarDay({ value: '2026-12-28' });
 
@@ -38,7 +40,7 @@ async function cyclesOf({ churchId }: ChurchIdInput) {
 
 async function accessLevelsOf({ churchId }: ChurchIdInput) {
   const rows = await testDb
-    .select({ accessLevel: member.role })
+    .select({ accessLevel: storedChurchRole })
     .from(member)
     .where(eq(member.organizationId, churchId));
   return rows.map((row) => row.accessLevel).sort();
@@ -64,9 +66,9 @@ describe('planning journey recipes (#329 planning cluster)', () => {
 
     expect(await cyclesOf({ churchId: journey.church.id })).toEqual([]);
     expect(await accessLevelsOf({ churchId: journey.church.id })).toEqual([
-      'admin',
       'member',
       'member',
+      'owner',
     ]);
     expect(journey.personas.admin.userId).not.toBe(
       journey.personas.leader.userId,
@@ -79,7 +81,7 @@ describe('planning journey recipes (#329 planning cluster)', () => {
       .select({
         volunteerId: ministryMembership.volunteerId,
         ministryId: ministryMembership.ministryId,
-        accessLevel: ministryMembership.ministryAccessLevel,
+        accessLevel: storedMinistryLevel,
       })
       .from(ministryMembership)
       .where(eq(ministryMembership.churchId, journey.church.id));
@@ -171,7 +173,7 @@ describe('planning journey recipes (#329 planning cluster)', () => {
 
     expect(await cyclesOf({ churchId: journey.church.id })).toEqual([]);
     expect(await accessLevelsOf({ churchId: journey.church.id })).toEqual([
-      'admin',
+      'owner',
     ]);
     expect(journey.templates.map((template) => template.name)).toEqual([
       'Culto de domingo',
@@ -233,8 +235,8 @@ describe('planning journey recipes (#329 planning cluster)', () => {
     expect(journey.ministries.worship.name).toBe('Louvor');
     expect(journey.ministries.care.name).toBe('Cuidado');
     expect(await accessLevelsOf({ churchId: journey.church.id })).toEqual([
-      'admin',
       'member',
+      'owner',
     ]);
   });
 });

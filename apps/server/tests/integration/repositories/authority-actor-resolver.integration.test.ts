@@ -222,7 +222,10 @@ describe('DrizzleAuthorityActorResolver + AuthorityService (integration)', () =>
     });
 
     expect(actor.volunteerId).toBeNull();
-    expect(actor.churchMembership).toEqual({ churchId, accessLevel: 'admin' });
+    expect(actor.churchMembership).toEqual({
+      churchId,
+      accessRoles: ['owner'],
+    });
     expect(actor.ministryMemberships).toEqual([]);
 
     const manage = ask({ actor, question: changesCalendar });
@@ -341,7 +344,7 @@ describe('DrizzleAuthorityActorResolver + AuthorityService (integration)', () =>
     });
 
     expect(actor.volunteerId).toBeNull();
-    expect(actor.churchMembership).toEqual({ churchId, accessLevel: 'member' });
+    expect(actor.churchMembership).toEqual({ churchId, accessRoles: [] });
     expect(actor.ministryMemberships).toEqual([]);
 
     const decision = ask({
@@ -375,9 +378,8 @@ describe('DrizzleAuthorityActorResolver + AuthorityService (integration)', () =>
   });
   it('parked Team leadership grants no Ministry management authority', async () => {
     await testDb
-      .update(schema.ministryMembership)
-      .set({ ministryAccessLevel: 'volunteer' })
-      .where(eq(schema.ministryMembership.volunteerId, leaderVolunteerId));
+      .delete(schema.accessGrant)
+      .where(eq(schema.accessGrant.userId, leaderUserId));
     const resolver = new DrizzleAuthorityActorResolver({ db: testDb });
     const actor = await resolver.resolveActor({
       userId: leaderUserId,

@@ -29,15 +29,12 @@ import { peopleApi } from '@/utils/api-instances';
 
 /** Refusals that mean the shown access was stale; each refreshes the detail. */
 const REFUSALS: Record<string, () => string> = {
-  LAST_CHURCH_ADMIN: () => m.error_last_church_admin(),
+  CHURCH_OWNER_ROLE_FIXED: () => m.error_church_owner_role_fixed(),
   FORBIDDEN: () => m.error_forbidden(),
   NOT_FOUND: () => m.people_detail_not_found(),
 };
 
-/** The visible "only Admin" note that explains the disabled removal. */
-export const LAST_ADMIN_NOTE_ID = 'person-last-admin-note';
-
-/** Make admin / Remove admin behind a confirmation; the server enforces who may and the last-admin rule. */
+/** Make admin / Remove admin behind a confirmation; the server enforces who may. */
 export function ChurchAccessControl({
   person,
   churchAccess,
@@ -51,7 +48,6 @@ export function ChurchAccessControl({
   const { id: memberId, name } = person;
   const promoting = churchAccess.accessLevel === 'member';
   const selfDemotion = !promoting && churchAccess.isSelf;
-  const lastAdmin = !promoting && churchAccess.isLastAdmin;
   const actionLabel = promoting
     ? m.people_make_admin()
     : m.people_remove_admin();
@@ -114,8 +110,6 @@ export function ChurchAccessControl({
         type="button"
         size="sm"
         variant="outline"
-        disabled={lastAdmin}
-        aria-describedby={lastAdmin ? LAST_ADMIN_NOTE_ID : undefined}
         onClick={() => setOpen(true)}
       >
         {actionLabel}

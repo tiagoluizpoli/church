@@ -103,7 +103,8 @@ export const personDetailResponseSchema = z.object({
   churchAccess: z
     .object({
       accessLevel: z.enum(['member', 'admin']),
-      isLastAdmin: z.boolean(),
+      /** The Church's Owner, who reads as `admin` and whose Church access nobody changes. */
+      isOwner: z.boolean(),
       /** The member is the caller; demoting them ends the caller's own administration. */
       isSelf: z.boolean(),
     })

@@ -115,27 +115,16 @@ describe('Organization Schema', () => {
       .values({ id: 'member-1', organizationId, userId })
       .returning();
 
-    expect(inserted?.role).toBe('member');
+    expect(inserted?.betterAuthRole).toBe('member');
   });
 
-  it('stores an admin membership for the first user of an organization', async () => {
-    const { userId, organizationId } = await seedOrganizationWithUser();
-
-    const [inserted] = await testDb
-      .insert(member)
-      .values({ id: 'member-1', organizationId, userId, role: 'admin' })
-      .returning();
-
-    expect(inserted?.role).toBe('admin');
-  });
-
-  it('defaults an invitation status to pending and keeps role optional', async () => {
+  it('defaults an invitation status to pending and offers no Access Role', async () => {
     const { userId, organizationId } = await seedOrganizationWithUser();
 
     const inserted = await seedInvitation({ userId, organizationId });
 
     expect(inserted?.status).toBe('pending');
-    expect(inserted?.role).toBeNull();
+    expect(inserted?.offeredAccessRole).toBeNull();
   });
 
   it('cascades membership and invitation removal from the organization', async () => {

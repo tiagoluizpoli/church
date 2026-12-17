@@ -7,6 +7,7 @@ import {
   ministryInvitationRole,
   ministryMembership,
   organization,
+  revokeMinistryLeader,
   role,
   user,
   volunteer,
@@ -285,14 +286,21 @@ export class DrizzleVolunteerTransferRepository
       .set({ leftAt: confirmedAt })
       .where(eq(volunteer.id, activeProfile.id));
 
-    // 5. Former-Church Ministry Memberships go inactive; Role / Team
-    //    qualification rows and UnavailableShift records are left untouched.
+    // 5. Former-Church Ministry Memberships go inactive and their leader grants
+    //    go (who led was read at step 2); Role / Team qualification rows and
+    //    UnavailableShift records are left untouched.
     const membershipIds = sourceMemberships.map(({ id }) => id);
     if (membershipIds.length > 0) {
       await db
         .update(ministryMembership)
         .set({ status: 'inactive', leftAt: confirmedAt })
         .where(inArray(ministryMembership.id, membershipIds));
+      await revokeMinistryLeader({
+        db,
+        churchId: sourceChurchId,
+        ministryIds: sourceMemberships.map(({ ministryId }) => ministryId),
+        userId,
+      });
     }
 
     // 6. The membership change answers clean up after the ended memberships
@@ -354,6 +362,7 @@ export class DrizzleVolunteerTransferRepository
       churchId: destinationChurchId,
       ministryId: invitationRow.ministryId,
       volunteerId: newProfile.id,
+      userId,
       ministryAccessLevel: invitationRow.ministryAccessLevel,
     });
     await grantMinistryMembershipRoles({

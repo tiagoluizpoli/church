@@ -12,6 +12,8 @@ import { clearDatabase, testDb } from '@/tests/setup';
 
 interface DeclaredField {
   required?: boolean;
+  /** The drizzle column, when it isn't called as the plugin calls the field. */
+  fieldName?: string;
 }
 
 interface DeclaredModel {
@@ -56,8 +58,8 @@ interface OrganizationFixture {
   organizationId: string;
   candidateUserId: string;
   memberId: string;
-  adminMemberId: string;
-  adminCookie: string;
+  callerMemberId: string;
+  callerCookie: string;
 }
 
 interface RequestOrganizationEndpointInput {
@@ -140,7 +142,7 @@ async function signUp({ email }: SignUpInput): Promise<AuthResponse> {
 }
 
 async function createOrganizationFixture(): Promise<OrganizationFixture> {
-  const admin = await signUp({ email: 'admin@example.com' });
+  const caller = await signUp({ email: 'caller@example.com' });
   const candidate = await signUp({ email: 'candidate@example.com' });
   const member = await signUp({ email: 'member@example.com' });
   const { adapter } = await auth.$context;
@@ -151,15 +153,15 @@ async function createOrganizationFixture(): Promise<OrganizationFixture> {
     model: 'organization',
     data: { name: 'Role Test Church', slug: 'role-test-church' },
   });
-  const adminMember = await adapter.create<
+  const callerMember = await adapter.create<
     Record<string, unknown>,
     CreatedMember
   >({
     model: 'member',
     data: {
       organizationId: organization.id,
-      userId: admin.user.id,
-      role: 'admin',
+      userId: caller.user.id,
+      role: 'member',
     },
   });
   const existingMember = await adapter.create<
@@ -177,8 +179,8 @@ async function createOrganizationFixture(): Promise<OrganizationFixture> {
     organizationId: organization.id,
     candidateUserId: candidate.user.id,
     memberId: existingMember.id,
-    adminMemberId: adminMember.id,
-    adminCookie: admin.cookie,
+    callerMemberId: callerMember.id,
+    callerCookie: caller.cookie,
   };
 }
 
@@ -211,16 +213,16 @@ describe('organization plugin', () => {
     expect(getOrganizationPlugin().id).toBe('organization');
   });
 
-  it('configures the role set to exactly member and admin', () => {
-    expect(Object.keys(organizationRoles).sort()).toEqual(['admin', 'member']);
-    expect(
-      Object.keys(getOrganizationPlugin().options.roles ?? {}).sort(),
-    ).toEqual(['admin', 'member']);
+  it('configures member as the only role', () => {
+    expect(Object.keys(organizationRoles)).toEqual(['member']);
+    expect(Object.keys(getOrganizationPlugin().options.roles ?? {})).toEqual([
+      'member',
+    ]);
   });
 
-  it("gives an organization's creating user the admin role", () => {
-    expect(organizationCreatorRole).toBe('admin');
-    expect(getOrganizationPlugin().options.creatorRole).toBe('admin');
+  it("makes an organization's creating user a plain member", () => {
+    expect(organizationCreatorRole).toBe('member');
+    expect(getOrganizationPlugin().options.creatorRole).toBe('member');
   });
 
   it("neither uses nor maps Better Auth's owner tier", () => {
@@ -231,8 +233,9 @@ describe('organization plugin', () => {
   });
 
   it.each([
+    'admin',
     'owner',
-    'admin,owner',
+    'member,admin',
   ])('rejects %s through add-member', async (role) => {
     await expect(
       addMemberEndpoint({
@@ -242,7 +245,7 @@ describe('organization plugin', () => {
           role,
         },
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow('Unknown organization role');
   });
 
   it.each([
@@ -251,7 +254,7 @@ describe('organization plugin', () => {
   ])('rejects %s through update-member-role', async (role) => {
     const response = await requestOrganizationEndpoint({
       path: 'update-member-role',
-      cookie: fixture.adminCookie,
+      cookie: fixture.callerCookie,
       body: {
         memberId: fixture.memberId,
         organizationId: fixture.organizationId,
@@ -262,19 +265,18 @@ describe('organization plugin', () => {
   });
 
   it.each([
-    { memberId: 'member', role: 'admin', expectedRole: 'member' },
-    { memberId: 'member', role: 'member', expectedRole: 'member' },
-    { memberId: 'admin', role: 'member', expectedRole: 'admin' },
+    { memberId: 'member', role: 'admin' },
+    { memberId: 'caller', role: 'admin' },
+    { memberId: 'caller', role: 'owner' },
   ])('does not change the persisted $memberId role through update-member-role to $role', async ({
     memberId,
     role,
-    expectedRole,
   }) => {
     const targetMemberId =
-      memberId === 'admin' ? fixture.adminMemberId : fixture.memberId;
+      memberId === 'caller' ? fixture.callerMemberId : fixture.memberId;
     const response = await requestOrganizationEndpoint({
       path: 'update-member-role',
-      cookie: fixture.adminCookie,
+      cookie: fixture.callerCookie,
       body: {
         memberId: targetMemberId,
         organizationId: fixture.organizationId,
@@ -282,34 +284,37 @@ describe('organization plugin', () => {
       },
     });
     const [persistedMember] = await testDb
-      .select({ role: organizationSchema.member.role })
+      .select({ role: organizationSchema.member.betterAuthRole })
       .from(organizationSchema.member)
       .where(eq(organizationSchema.member.id, targetMemberId));
 
     expect(response.status).toBe(404);
-    expect(persistedMember?.role).toBe(expectedRole);
+    expect(persistedMember?.role).toBe('member');
   });
 
   it.each([
+    'member',
+    'admin',
     'owner',
-    'admin,owner',
-  ])('rejects %s through the trusted create-invitation API', async (role) => {
+  ])('lets nobody invite as %s, not even through the trusted create-invitation API', async (role) => {
     await expect(
       createInvitationEndpoint({
-        headers: new Headers({ cookie: fixture.adminCookie }),
+        headers: new Headers({ cookie: fixture.callerCookie }),
         body: {
           email: 'invited@example.com',
           organizationId: fixture.organizationId,
           role,
         },
       }),
-    ).rejects.toThrow('Unknown organization role: owner');
+    ).rejects.toThrow(
+      'You are not allowed to invite users to this organization',
+    );
   });
 
   it('does not expose invite-member over HTTP', async () => {
     const response = await requestOrganizationEndpoint({
       path: 'invite-member',
-      cookie: fixture.adminCookie,
+      cookie: fixture.callerCookie,
       body: {
         email: 'invited@example.com',
         organizationId: fixture.organizationId,
@@ -339,7 +344,7 @@ describe('organization plugin', () => {
 
       const columns = getTableColumns(table);
       for (const [fieldName, field] of Object.entries(model.fields)) {
-        const column = columns[fieldName];
+        const column = columns[field.fieldName ?? fieldName];
         expect(column, `${modelName}.${fieldName} is missing`).toBeDefined();
         expect(
           column?.notNull,
@@ -347,6 +352,12 @@ describe('organization plugin', () => {
         ).toBe(field.required === true);
       }
     }
+  });
+
+  it('reads and writes its role through betterAuthRole', () => {
+    const { schema } = getOrganizationPlugin();
+    expect(schema.member?.fields.role?.fieldName).toBe('betterAuthRole');
+    expect(schema.invitation?.fields.role?.fieldName).toBe('betterAuthRole');
   });
 
   it('declares no team tables while teams are disabled', () => {

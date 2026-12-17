@@ -182,7 +182,7 @@ async function signIn({ persona = 'admin' }: SignInInput = {}) {
     volunteerId: isLeader ? VolunteerId.from(seed.adminVolunteerId) : null,
     churchMembership: {
       churchId,
-      accessLevel: persona === 'admin' ? 'admin' : 'member',
+      accessRoles: persona === 'admin' ? ['admin'] : [],
     },
     ministryMemberships: isLeader
       ? [

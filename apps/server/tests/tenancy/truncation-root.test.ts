@@ -162,7 +162,7 @@ async function seedEveryTenantedTable(): Promise<void> {
     id: 'truncation-root-invitation',
     organizationId: IDS.church,
     email: 'invited@test.com',
-    role: 'member',
+    betterAuthRole: 'member',
     status: 'pending',
     expiresAt: new Date('2030-01-01T00:00:00Z'),
     inviterId: IDS.user,

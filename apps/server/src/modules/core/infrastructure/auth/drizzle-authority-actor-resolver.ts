@@ -20,7 +20,7 @@ import type {
   ResolveAuthorityActorInput,
 } from '../../domain/contracts/infrastructure/authority-actor.repository';
 import {
-  isChurchAdmin,
+  churchRolesHeld,
   leadsMinistry,
 } from '../repositories/access-conditions';
 import { getClient, withActiveVolunteer } from '../repositories/helpers';
@@ -103,15 +103,13 @@ export class DrizzleAuthorityActorResolver implements AuthorityActorRepository {
   ): Promise<ChurchMembershipFact | null> {
     const { db, churchId, userId } = input;
     const [row] = await db
-      .select({ isAdmin: isChurchAdmin({ userId, churchId }) })
+      .select({ accessRoles: churchRolesHeld({ userId, churchId }) })
       .from(member)
       .where(
         and(eq(member.organizationId, churchId), eq(member.userId, userId)),
       )
       .limit(1);
-    return row
-      ? { churchId, accessLevel: row.isAdmin ? 'admin' : 'member' }
-      : null;
+    return row ? { churchId, accessRoles: row.accessRoles } : null;
   }
 
   private async findOwnVolunteerId(

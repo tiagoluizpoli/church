@@ -362,7 +362,7 @@ describe('POST /ministries/:ministryId/invitations — delivery by recipient', (
     expect(churchRows).toEqual([
       expect.objectContaining({
         email: 'new.person@mint.test',
-        role: 'member',
+        offeredAccessRole: null,
         status: 'pending',
       }),
     ]);
@@ -577,7 +577,8 @@ describe('POST /ministries/:ministryId/invitations — shared Church offer', () 
       id: 'admin-offer',
       organizationId: CHURCH_A,
       email: 'future.admin@mint.test',
-      role: 'admin',
+      betterAuthRole: 'member',
+      offeredAccessRole: 'admin',
       status: 'pending',
       expiresAt: new Date('2026-11-05T12:00:00.000Z'),
       inviterId: fx.userIds.admin,
@@ -598,7 +599,7 @@ describe('POST /ministries/:ministryId/invitations — shared Church offer', () 
     expect(churchRows).toEqual([
       expect.objectContaining({
         id: 'admin-offer',
-        role: 'admin',
+        offeredAccessRole: 'admin',
         expiresAt: new Date('2026-11-05T12:00:00.000Z'),
       }),
     ]);
@@ -644,7 +645,8 @@ describe('POST /ministries/:ministryId/invitations — a leader next to an Admin
       id: 'admin-offer',
       organizationId: CHURCH_A,
       email: 'future.admin@mint.test',
-      role: 'admin',
+      betterAuthRole: 'member',
+      offeredAccessRole: 'admin',
       status: 'pending',
       expiresAt,
       inviterId: fx.userIds.admin,
@@ -663,7 +665,11 @@ describe('POST /ministries/:ministryId/invitations — a leader next to an Admin
 
     expect(res.statusCode).toBe(201);
     expect(await db.select().from(churchInvitation)).toEqual([
-      expect.objectContaining({ id: 'admin-offer', role: 'admin', expiresAt }),
+      expect.objectContaining({
+        id: 'admin-offer',
+        offeredAccessRole: 'admin',
+        expiresAt,
+      }),
     ]);
     expect((await outboxKinds()).map((row) => row.kind)).toEqual([
       'invitation.chained',
@@ -733,7 +739,7 @@ describe('Church/address uniqueness backstop', () => {
         id,
         organizationId: CHURCH_A,
         email,
-        role: 'member',
+        betterAuthRole: 'member',
         status: 'pending',
         expiresAt: new Date('2026-10-01T12:00:00.000Z'),
         inviterId: fx.userIds.admin,

@@ -20,11 +20,8 @@ export interface ChurchAccessTarget {
   memberId: string;
   userId: UserId;
   accessLevel: ChurchAccessLevel;
-}
-
-export interface CountChurchAdminsInput {
-  churchId: ChurchId;
-  tx: TransactionContext;
+  /** The Church's Owner, who reads as `admin`. */
+  isOwner: boolean;
 }
 
 export interface SaveChurchAccessChangeInput {
@@ -38,8 +35,8 @@ export interface SaveChurchAccessChangeInput {
 }
 
 /**
- * Better Auth's `member.role` is the only Church access store. Every method
- * runs inside the caller's transaction, after `lockChurch`.
+ * Church access is an Admin or Owner grant. Every method runs inside the
+ * caller's transaction, after `lockChurch`.
  */
 export interface ChurchAccessRepository {
   /** Serializes every Church access change of one Church until the transaction ends. */
@@ -48,7 +45,6 @@ export interface ChurchAccessRepository {
   findTarget(
     input: FindChurchAccessTargetInput,
   ): Promise<ChurchAccessTarget | undefined>;
-  countAdmins(input: CountChurchAdminsInput): Promise<number>;
   /** Writes the new access and its one `church_access_changed` audit row. */
   saveChange(input: SaveChurchAccessChangeInput): Promise<void>;
 }

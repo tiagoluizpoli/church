@@ -243,7 +243,8 @@ async function churchOffer(input: ChurchOfferInput) {
     id: input.id,
     organizationId: input.churchId ?? CHURCH_A,
     email: input.email,
-    role: input.role ?? 'member',
+    betterAuthRole: 'member',
+    offeredAccessRole: input.role === 'admin' ? 'admin' : null,
     status: input.status ?? 'pending',
     expiresAt: input.expiresAt ?? FUTURE,
     inviterId: fx.userIds.worshipLeader,
@@ -407,7 +408,7 @@ describe('POST /ministries/:ministryId/archive — shared Church offers', () => 
     expect((await archive(fx.worshipId)).statusCode).toBe(204);
     expect(await churchRow('ci-admin')).toMatchObject({
       ...archivedBy('admin'),
-      role: 'admin',
+      offeredAccessRole: 'admin',
     });
   });
 

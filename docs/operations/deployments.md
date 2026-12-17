@@ -35,11 +35,14 @@ Nothing here configures live infrastructure. Set up the environment first
       `compose.mailpit.yml`) and the two digests (`SERVER_IMAGE`,
       `WEB_IMAGE`) to the Dokploy compose, keeping its other variables;
    4. asks Dokploy to deploy, then waits until Dokploy reports the
-      deployment **done**. Acceptance alone is not success. In the compose,
-      `migrate` runs the migration preflights and then pending migrations
-      once, before the new `server` starts. A failed preflight or migration
-      fails the Dokploy deployment, and the previous containers keep
-      running;
+      deployment **done**. Acceptance alone is not success. Compose first
+      replaces the `server` and `web` containers, so the previous ones are
+      gone. Then `migrate` runs the migration preflights and the pending
+      migrations once, and only then the new `server` and `web` start. The
+      site is down while `migrate` runs. A failed preflight or migration
+      fails the Dokploy deployment and **leaves the site down**: the new
+      containers are created and never start. See
+      [after a failed migration](#after-a-failed-migration);
    5. waits until `<PUBLIC_ORIGIN>/revision.txt` and `/api/health` both
       report the revision and the API answers HTTP 2xx with status and
       database `ok`. A still healthy old container does not count;
@@ -80,6 +83,46 @@ re-run the workflow.
   [backend guidance](../agents/backend.md)). A collision stops the deployment
   before any migration runs. Fix the rows as that guidance says, then deploy
   again.
+
+### After a failed migration
+
+The site is down, and every migration of that deployment rolled back. Two
+ways back:
+
+- fix the cause while the site is down, then deploy again; or
+- put the previous `SERVER_IMAGE` and `WEB_IMAGE` digests back in the Dokploy
+  compose's environment and deploy there. The previous `migrate` finds nothing
+  pending and the previous application starts. Fix the cause, then deploy the
+  new revision again.
+
+Roll Back is not a third way when a migration of that deployment isn't marked
+`-- rollback-compatible:`. It refuses, even though the migration rolled back,
+because it reads what was deployed, not what was applied.
+
+### The Access Roles migrations (0104 to 0108)
+
+They move admins and Ministry leaders into `access_grant`
+([#1543](https://github.com/tiagoluizpoli/church/issues/1543)). Nothing of the
+previous version may run while they run: a change it makes then is lost, and an
+admin invitation accepted then is used up without making anybody admin. A
+deployment takes care of that. Whoever runs them by hand stops the previous
+server first.
+
+For an environment whose data matters:
+
+1. **Rehearse.** Restore its latest backup into an empty, separate database, as
+   in the [restore exercise](backups.md#restore-exercise-before-the-production-launch),
+   and run the migrations there. They stop on data they don't expect; fix those
+   rows before the real deployment.
+2. **Write down the two running digests**, `SERVER_IMAGE` and `WEB_IMAGE`, from
+   Dokploy or the summary of the last deployment. The deployment overwrites them
+   in Dokploy.
+3. **Deploy as usual.**
+4. **If a migration fails**, choose one of the
+   [two ways back](#after-a-failed-migration); Roll Back refuses here. The reason
+   is in the log of the Postgres server, not in the one of `migrate`, which only
+   exits 1: an `ERROR` line that starts with `access_grant copy:` and names the
+   Church or Ministry.
 
 ## Development setup checklist
 
@@ -159,6 +202,6 @@ Run it only when no workflow deployment for the environment is running.
 | `… is still running; refusing to overlap its migrations` | an earlier Dokploy deployment has not finished | wait for it in Dokploy, then re-run |
 | `Required backup … failed; nothing was deployed` | backup or its storage failed | see [backups.md](backups.md) |
 | `rollout record was not saved` | verified, but recording the rollback target failed | re-run the workflow |
-| `Dokploy deployment <id> ended error` | build, preflight, migration or startup failed; the previous containers still run | read that deployment's log in Dokploy |
+| `Dokploy deployment <id> ended error` | image pull, preflight, migration or startup failed; after a failed preflight or migration the site is down | read that deployment's log in Dokploy, then see [after a failed migration](#after-a-failed-migration); for the [Access Roles migrations](#the-access-roles-migrations-0104-to-0108), the Postgres server's log |
 | `did not report it finished` | Dokploy kept running past 30 minutes | inspect Dokploy before re-running |
 | `did not become healthy on <sha>: …` | the public frontend or API serves another revision, or the API's database is unavailable | check routing, containers and the server log |

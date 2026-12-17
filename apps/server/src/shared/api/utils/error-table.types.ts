@@ -23,7 +23,7 @@ export type RefusalCode =
   | 'ACTIVE_CHURCH_SELECTION_REQUIRED'
   | 'RATE_LIMITED'
   | 'INVITATION_UNAVAILABLE'
-  | 'LAST_CHURCH_ADMIN';
+  | 'CHURCH_OWNER_ROLE_FIXED';
 
 /** Core's domain codes that become an HTTP response. */
 export type CoreDomainCode =

@@ -96,6 +96,8 @@ import { buildDrizzleMembershipChanges } from '@/tests/test-support/membership-c
 import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
 import { createSchedulingManagers } from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
+import { storedChurchRole } from '@/tests/test-support/stored-church-role';
+import { storedMinistryLevel } from '@/tests/test-support/stored-ministry-level';
 
 vi.mock('@/main/di/server-auth', () => ({
   auth: { api: { getSession: vi.fn() } },
@@ -1348,8 +1350,8 @@ describe('PUT /people/:memberId/ministry-memberships/:membershipId/roles', () =>
               await client.query('BEGIN');
               await client.query(lockChurch);
               await client.query(
-                `UPDATE ministry_membership SET ministry_access_level = 'volunteer' WHERE id = $1`,
-                [memberships.get(`lea:${f.worship}`)],
+                `DELETE FROM access_grant WHERE user_id = 'lea' AND ministry_id = $1`,
+                [f.worship],
               );
               await client.query('COMMIT');
             } finally {
@@ -1556,7 +1558,7 @@ function changeAccess({
 const levelOf = async (membershipId: string) =>
   (
     await db
-      .select({ level: ministryMembership.ministryAccessLevel })
+      .select({ level: storedMinistryLevel })
       .from(ministryMembership)
       .where(eq(ministryMembership.id, membershipId))
   )[0]?.level;
@@ -2068,7 +2070,7 @@ async function membershipRow(id: string) {
     .select({
       status: ministryMembership.status,
       leftAt: ministryMembership.leftAt,
-      ministryAccessLevel: ministryMembership.ministryAccessLevel,
+      ministryAccessLevel: storedMinistryLevel,
     })
     .from(ministryMembership)
     .where(eq(ministryMembership.id, id));
@@ -2304,7 +2306,7 @@ describe('DELETE /people/:memberId/ministry-memberships/:membershipId', () => {
       expect(res.statusCode).toBe(200);
       expect(await membershipRow(ws('pia'))).toMatchObject({
         status: 'inactive',
-        ministryAccessLevel: 'leader',
+        ministryAccessLevel: 'volunteer',
       });
     });
 
@@ -2396,7 +2398,7 @@ describe('DELETE /people/:memberId/ministry-memberships/:membershipId', () => {
       .where(eq(volunteerTable.userId, 'val'));
     expect(profile).toEqual({ leftAt: null });
     const [churchMembership] = await db
-      .select({ role: member.role })
+      .select({ role: storedChurchRole })
       .from(member)
       .where(eq(member.id, memberId('val')));
     expect(churchMembership).toEqual({ role: 'member' });

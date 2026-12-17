@@ -92,7 +92,7 @@ export class PeopleController implements FastifyController {
           operationId: 'changeChurchAccess',
           summary: "Change a member's Church access",
           description:
-            'Make a Church Member an admin of the Active Church, or remove their admin access, keeping at least one admin. Only a ChurchAdmin may call it; requesting the current level changes nothing. Church Membership, Ministry Memberships and Roles stay as they are.',
+            'Make a Church Member an admin of the Active Church, or remove their admin access. Nobody may change the access of the Church Owner. Only a ChurchAdmin may call it; requesting the current level changes nothing. Church Membership, Ministry Memberships and Roles stay as they are.',
           params: personParamsSchema,
           body: churchAccessChangeBodySchema,
           response: {
@@ -116,8 +116,8 @@ export class PeopleController implements FastifyController {
           memberId,
           accessLevel,
         });
-        if (outcome.kind === 'last-admin') {
-          throw new RefusalError({ code: 'LAST_CHURCH_ADMIN' });
+        if (outcome.kind === 'church-owner') {
+          throw new RefusalError({ code: 'CHURCH_OWNER_ROLE_FIXED' });
         }
         return reply.send(membershipOutcomeMapper.toResponse(outcome));
       },

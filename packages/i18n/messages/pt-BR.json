@@ -77,7 +77,7 @@
   "error_public_info_locked": "Público e local só podem ser alterados antes do início do horário.",
   "error_admin_cancellation_window_closed": "Só é possível cancelar antes do início.",
   "error_last_remaining_event_time_block": "Um evento precisa de pelo menos um horário. Adicione outro horário antes de remover este.",
-  "error_last_church_admin": "A Igreja precisa de pelo menos um Administrador. Torne outra pessoa Administrador primeiro.",
+  "error_church_owner_role_fixed": "O acesso do Responsável por esta Igreja não pode ser alterado.",
   "error_shift_out_of_bounds": "O turno deve estar dentro do seu bloco de horário.",
   "error_hard_constraint_violation": "Isso deixaria um voluntário em dois turnos ao mesmo tempo ou quebraria uma regra obrigatória.",
   "error_below_full_publish": "Publicar sem todas as vagas preenchidas precisa da sua confirmação.",
@@ -1034,7 +1034,7 @@
   "people_church_access": "Acesso à Igreja",
   "people_church_access_admin": "Administrador da Igreja",
   "people_church_access_member": "Membro da Igreja",
-  "people_last_admin_note": "O único Administrador desta Igreja. Torne outra pessoa Administrador antes de remover este acesso.",
+  "people_church_access_owner": "Responsável",
   "people_make_admin": "Tornar Administrador",
   "people_remove_admin": "Remover Administrador",
   "people_make_admin_title": "Tornar {name} Administrador?",
@@ -2818,5 +2818,7 @@
   "person_ministry_view_label": "Ver os membros de {ministry}",
   "person_ministry_actions_label": "Ações de {name} em {ministry}",
   "person_access_help_member": "Serve nos ministérios em que está. Administradores gerenciam a igreja inteira: pessoas, ministérios e configurações.",
-  "person_access_help_admin": "Gerencia a igreja inteira: pessoas, ministérios e configurações."
+  "person_access_help_admin": "Gerencia a igreja inteira: pessoas, ministérios e configurações.",
+  "person_access_help_owner": "Gerencia a igreja inteira: pessoas, ministérios e configurações. Toda igreja tem uma pessoa responsável, por isso este acesso não pode ser alterado.",
+  "person_access_help_owner_self": "Você gerencia a igreja inteira: pessoas, ministérios e configurações. Toda igreja tem uma pessoa responsável, por isso este acesso não pode ser alterado."
 }

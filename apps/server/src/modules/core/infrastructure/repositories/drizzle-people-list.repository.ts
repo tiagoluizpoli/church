@@ -44,7 +44,11 @@ import {
   decodePeopleListCursor,
   encodePeopleListCursor,
 } from '../../domain/people-list-cursor';
-import { isChurchAdmin, leadsMinistry } from './access-conditions';
+import {
+  isChurchAdmin,
+  isChurchOwner,
+  leadsMinistry,
+} from './access-conditions';
 import type {
   DrizzlePeopleListRepositoryInput,
   MemberFilterInput,
@@ -201,6 +205,7 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
         name: user.name,
         email: user.email,
         isAdmin: rowIsAdmin,
+        isOwner: isChurchOwner({ userId: churchMember.userId, churchId }),
       })
       .from(churchMember)
       .innerJoin(user, eq(user.id, churchMember.userId))
@@ -339,20 +344,11 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
       volunteersInAnotherChurch: Boolean(elsewhere),
     };
     if (scope.kind !== 'church') return detail;
-    const { isAdmin } = row;
-    const admins = isAdmin
-      ? // list-order: counts up to two admins to spot the last one; order unused
-        await client
-          .select({ id: churchMember.id })
-          .from(churchMember)
-          .where(and(eq(churchMember.organizationId, churchId), rowIsAdmin))
-          .limit(2)
-      : [];
     return {
       ...detail,
       churchAccess: {
-        accessLevel: isAdmin ? 'admin' : 'member',
-        isLastAdmin: admins.length === 1,
+        accessLevel: row.isAdmin ? 'admin' : 'member',
+        isOwner: row.isOwner,
         isSelf: row.userId === callerId,
       },
     };

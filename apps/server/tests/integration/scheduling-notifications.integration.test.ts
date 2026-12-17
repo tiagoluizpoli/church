@@ -1,11 +1,13 @@
 import { appConfig } from '@church/app-config';
 import {
+  accessGrant,
   assignment,
   assignmentAudit,
   availabilityAsk,
   availabilityCheck,
   cycle,
   member,
+  ministry,
   ministryMembership,
   ministryMembershipRole,
   ministryParticipation,
@@ -4209,9 +4211,8 @@ describe('ministry_added through the outbox', () => {
   /** Makes the seeded membership a volunteer holding Vocal and Violão. */
   async function makeVolunteerWithRoles() {
     await schedulingTestDb
-      .update(ministryMembership)
-      .set({ ministryAccessLevel: 'volunteer' })
-      .where(eq(ministryMembership.id, membershipId));
+      .delete(accessGrant)
+      .where(eq(accessGrant.ministryId, ids.ministryId));
     for (const name of ['Violão', 'Vocal']) {
       const held = await buildRole({
         db: schedulingTestDb,
@@ -4287,6 +4288,39 @@ describe('ministry_added through the outbox', () => {
       ministryAccessLevel: 'leader',
       roleNames: [],
     });
+  });
+
+  it.each([
+    [
+      'a volunteer, when the membership ended before it was sent',
+      'volunteer',
+      () =>
+        schedulingTestDb
+          .update(ministryMembership)
+          .set({ status: 'inactive', leftAt: new Date() })
+          .where(eq(ministryMembership.id, membershipId)),
+    ],
+    [
+      'a leader, when the Ministry was archived before it was sent',
+      'leader',
+      () =>
+        schedulingTestDb
+          .update(ministry)
+          .set({ deletedAt: new Date() })
+          .where(eq(ministry.id, ids.ministryId)),
+    ],
+  ])('tells someone added as Ministry leader that they are %s', async (_, level, happened) => {
+    await enqueueAdded();
+    await happened();
+    const emailSender = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
+
+    await buildDrainer(emailSender).drainOnce({ limit: 10 });
+
+    const [row] = await schedulingTestDb.select().from(notification);
+    expect(row?.data).toMatchObject({ ministryAccessLevel: level });
   });
 
   it('skips and logs both channels, not fails, when the adder or the membership is gone', async () => {

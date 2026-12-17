@@ -625,7 +625,7 @@ async function loadMemberInbox({
           ministryId: structure.ministryId,
           ministryName: ministryBlueprint.name,
           actorName: firstLeader({ ministry: ministryBlueprint }).name,
-          ministryAccessLevel: membership.ministryAccessLevel,
+          ministryAccessLevel: 'volunteer',
           roleNames: [...roleNames],
         },
       },

@@ -70,7 +70,7 @@ describe('operator commands', () => {
       .where(eq(invitation.id, result?.invitationId ?? ''));
     expect(row).toMatchObject({
       email: 'admin@first-church.test',
-      role: 'admin',
+      offeredAccessRole: 'admin',
       status: 'pending',
     });
   });

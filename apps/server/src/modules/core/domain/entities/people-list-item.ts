@@ -81,7 +81,8 @@ export interface PersonDetailMinistry {
 /** The member's Church access as a ChurchAdmin sees it. */
 export interface PersonChurchAccess {
   accessLevel: 'member' | 'admin';
-  isLastAdmin: boolean;
+  /** The Church's Owner, who reads as `admin` and whose Church access nobody changes. */
+  isOwner: boolean;
   /** The member is the caller: a demotion here removes the caller's own administration. */
   isSelf: boolean;
 }

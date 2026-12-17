@@ -1,5 +1,6 @@
 import { relations, sql } from 'drizzle-orm';
 import {
+  check,
   index,
   integer,
   pgTable,
@@ -7,6 +8,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  varchar,
 } from 'drizzle-orm/pg-core';
 import { user } from './auth';
 import { invitationRevocationReasonEnum } from './enums';
@@ -46,7 +48,8 @@ export const member = pgTable(
     userId: text('user_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
-    role: text('role').default('member').notNull(),
+    /** Better Auth's own role, always a plain membership: what a person may do is in `access_grant`. */
+    betterAuthRole: text('role').$type<'member'>().default('member').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' })
       .defaultNow()
       .notNull(),
@@ -62,6 +65,7 @@ export const member = pgTable(
   (table) => [
     index('member_organizationId_idx').on(table.organizationId),
     index('member_userId_idx').on(table.userId),
+    check('member_plain_role_check', sql`${table.betterAuthRole} = 'member'`),
   ],
 );
 
@@ -73,7 +77,12 @@ export const invitation = pgTable(
       .notNull()
       .references(() => organization.id, { onDelete: 'cascade' }),
     email: text('email').notNull(),
-    role: text('role'),
+    /** Better Auth copies it into `member.role` on acceptance, so it offers nothing but membership. */
+    betterAuthRole: text('role').$type<'member'>(),
+    /** The Church-wide Access Role acceptance grants; null offers plain membership. */
+    offeredAccessRole: varchar('offered_access_role', {
+      length: 64,
+    }).$type<'admin'>(),
     status: text('status').default('pending').notNull(),
     expiresAt: timestamp('expires_at', {
       withTimezone: true,
@@ -115,6 +124,10 @@ export const invitation = pgTable(
   (table) => [
     index('invitation_organizationId_idx').on(table.organizationId),
     index('invitation_email_idx').on(table.email),
+    check(
+      'invitation_plain_role_check',
+      sql`${table.betterAuthRole} = 'member'`,
+    ),
     // One stored-pending Church offer per Church and address, expired included.
     uniqueIndex('invitation_organization_email_pending_idx')
       .on(table.organizationId, sql`lower(${table.email})`)

@@ -16,6 +16,7 @@ import {
 } from '@/seeds/e2e/journey-recipe';
 import { E2E_JOURNEY_RECIPES } from '@/seeds/e2e/journey-recipes';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+import { churchesWithoutOneOwner } from '@/tests/test-support/churches-without-one-owner';
 
 const ANCHOR: CalendarDay = parseCalendarDay({ value: '2026-03-15' });
 const RECIPE_NAMES = Object.keys(E2E_JOURNEY_RECIPES) as E2eJourneyRecipeName[];
@@ -63,6 +64,7 @@ describe.each(RECIPE_NAMES)('journey recipe contract: %s', (recipeName) => {
   it('reloading a key yields an identical whole-database snapshot', async () => {
     await loadJourney({ recipeName, journeyKey: 'alpha' });
     await expectAssignmentRequirementsToAgree();
+    expect(await churchesWithoutOneOwner()).toEqual([]);
     const first = await snapshotAllRows();
 
     await loadJourney({ recipeName, journeyKey: 'alpha' });

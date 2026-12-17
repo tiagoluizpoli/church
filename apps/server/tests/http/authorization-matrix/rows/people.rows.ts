@@ -17,8 +17,12 @@ import {
  */
 const PERSON_EMAIL = 'alice.viana@igreja-semente.test';
 
+/** Helena Duarte, the Owner of Igreja Semente. */
+const OWNER_EMAIL = 'helena.duarte@igreja-semente.test';
+
 interface PeopleTargets {
   memberId: string;
+  ownerMemberId: string;
   kidsMembershipId: string;
   kidsRoleId: string;
 }
@@ -31,6 +35,7 @@ export const peopleRows = defineRowGroup<PeopleTargets>({
     const kidsId = await ministryIdOf({ churchId, name: 'Kids' });
     return {
       memberId: await churchMemberIdOf({ email: PERSON_EMAIL, churchId }),
+      ownerMemberId: await churchMemberIdOf({ email: OWNER_EMAIL, churchId }),
       kidsMembershipId: await ministryMembershipIdOf({
         email: PERSON_EMAIL,
         ministryId: kidsId,
@@ -91,6 +96,28 @@ export const peopleRows = defineRowGroup<PeopleTargets>({
         noChurch: denied(403, 'FORBIDDEN'),
         churchOwner: allowed(200),
         churchAdmin: allowed(200),
+        ministryAdmin: denied(403, 'FORBIDDEN'),
+        leader: denied(403, 'FORBIDDEN'),
+        member: denied(403, 'FORBIDDEN'),
+        volunteer: denied(403, 'FORBIDDEN'),
+        secondChurchAdmin: denied(404, 'NOT_FOUND'),
+        staleMembership: denied(403, 'FORBIDDEN'),
+      },
+    },
+    {
+      method: 'PATCH',
+      route: '/api/v1/people/{memberId}/church-access',
+      operationId: 'changeChurchAccess',
+      target: 'Helena Duarte, the Owner, made a plain member',
+      request: ({ ownerMemberId }) => ({
+        params: { memberId: ownerMemberId },
+        body: { accessLevel: 'member' },
+      }),
+      expected: {
+        signedOut: denied(401, 'UNAUTHORIZED'),
+        noChurch: denied(403, 'FORBIDDEN'),
+        churchOwner: denied(409, 'CHURCH_OWNER_ROLE_FIXED'),
+        churchAdmin: denied(409, 'CHURCH_OWNER_ROLE_FIXED'),
         ministryAdmin: denied(403, 'FORBIDDEN'),
         leader: denied(403, 'FORBIDDEN'),
         member: denied(403, 'FORBIDDEN'),

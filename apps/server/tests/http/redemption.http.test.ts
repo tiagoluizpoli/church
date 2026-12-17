@@ -1,5 +1,6 @@
 import { appConfig } from '@church/app-config';
 import {
+  accessGrant,
   account,
   invitation as churchInvitation,
   member,
@@ -14,7 +15,7 @@ import {
   volunteer,
 } from '@church/db';
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import pg from 'pg';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { emailTemplates } from '@/main/di/email-templates';
@@ -49,6 +50,7 @@ import type {
   AcceptChurchInvitationInput,
   CreateRedemptionAccountInput,
   CreateRedemptionAccountOutput,
+  SetActiveRedemptionChurchInput,
 } from '@/modules/core/domain/contracts/infrastructure/redemption-identity-gateway';
 import { DrizzleInvitationVerificationCodeRepository } from '@/modules/core/infrastructure/repositories/drizzle-invitation-verification-code.repository';
 import { DrizzleRedemptionRepository } from '@/modules/core/infrastructure/repositories/drizzle-redemption.repository';
@@ -60,6 +62,7 @@ import { CaptureEmailSender } from '@/modules/core/infrastructure/services/captu
 import { runOperatorCommand } from '@/scripts/operator';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
+import { buildChurchInvitation } from '@/seeds/builders/invitation';
 import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
@@ -78,14 +81,21 @@ import { buildDrizzleMembershipChanges } from '@/tests/test-support/membership-c
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
 import { RedemptionControllers } from '@/tests/test-support/redemption-controllers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
+import { storedChurchRole } from '@/tests/test-support/stored-church-role';
+import { storedMinistryLevel } from '@/tests/test-support/stored-ministry-level';
 
-type IdentityFault = 'after-account' | 'after-church-admission';
+type IdentityFault =
+  | 'after-account'
+  | 'after-church-admission'
+  | 'after-church-grant';
 
 /** The real Better Auth gateway, with failures injected after its writes. */
 class FaultInjectingIdentityGateway extends BetterAuthRedemptionIdentityGateway {
   failNext: IdentityFault | undefined;
   /** Runs before sign-up: lets a test commit a racing User first. */
   beforeAccount: (() => Promise<void>) | undefined;
+  /** Runs once the Church half is recorded and granted, before the commit. */
+  afterGrant: (() => Promise<void>) | undefined;
 
   constructor() {
     super({ auth, createTransactionAuth: createServerAuth });
@@ -105,6 +115,13 @@ class FaultInjectingIdentityGateway extends BetterAuthRedemptionIdentityGateway 
   ): Promise<void> {
     await super.acceptChurchInvitation(input);
     this.trip({ fault: 'after-church-admission' });
+  }
+
+  /** The step after the acceptance is recorded, so the grant already exists. */
+  async setActiveChurch(input: SetActiveRedemptionChurchInput): Promise<void> {
+    this.trip({ fault: 'after-church-grant' });
+    await this.afterGrant?.();
+    await super.setActiveChurch(input);
   }
 
   private trip({ fault }: TripInput): void {
@@ -553,7 +570,11 @@ describe('Church invitation redemption HTTP boundary', () => {
       volunteerId: createdVolunteer.id,
     });
     const [membership] = await testDb
-      .select()
+      .select({
+        id: ministryMembership.id,
+        ministryId: ministryMembership.ministryId,
+        ministryAccessLevel: storedMinistryLevel,
+      })
       .from(ministryMembership)
       .where(eq(ministryMembership.volunteerId, createdVolunteer.id));
     expect(membership?.ministryId).toBe(fixture.ministryOneA);
@@ -620,7 +641,11 @@ describe('Church invitation redemption HTTP boundary', () => {
       .where(eq(volunteer.userId, redeemedUser.id));
     expect(profiles).toHaveLength(1);
     const memberships = await testDb
-      .select()
+      .select({
+        id: ministryMembership.id,
+        ministryId: ministryMembership.ministryId,
+        ministryAccessLevel: storedMinistryLevel,
+      })
       .from(ministryMembership)
       .where(eq(ministryMembership.volunteerId, profiles[0]?.id ?? ''));
     expect(memberships).toEqual([
@@ -1405,6 +1430,33 @@ async function findPlainAdmin() {
   return found;
 }
 
+const SECOND_ADMIN_EMAIL = 'second-admin@plain.test';
+
+/** A second admin offer of a Church whose first one may still be open. */
+async function inviteSecondAdmin(churchId: string): Promise<string> {
+  const id = crypto.randomUUID();
+  await buildChurchInvitation({
+    db: testDb,
+    id,
+    churchId,
+    email: SECOND_ADMIN_EMAIL,
+    accessLevel: 'admin',
+    inviterId: fixture.adminA,
+    createdAt: new Date(),
+    expiresAt: new Date(Date.now() + 60 * 60_000),
+  });
+  return id;
+}
+
+function churchGrantsOf(churchId: string) {
+  return testDb
+    .select({ email: user.email, role: accessGrant.role })
+    .from(accessGrant)
+    .innerJoin(user, eq(user.id, accessGrant.userId))
+    .where(eq(accessGrant.churchId, churchId))
+    .orderBy(asc(user.email));
+}
+
 describe('plain first-admin Church Invitation over HTTP', () => {
   it('previews the printed first-admin link without a Ministry', async () => {
     const plain = await provisionPlainInvitation();
@@ -1462,11 +1514,11 @@ describe('plain first-admin Church Invitation over HTTP', () => {
     const admin = await findPlainAdmin();
     if (!admin) throw new Error('Expected the first admin.');
     const memberships = await testDb
-      .select({ organizationId: member.organizationId, role: member.role })
+      .select({ organizationId: member.organizationId, role: storedChurchRole })
       .from(member)
       .where(eq(member.userId, admin.id));
     expect(memberships).toEqual([
-      { organizationId: plain.churchId, role: 'admin' },
+      { organizationId: plain.churchId, role: 'owner' },
     ]);
     expect(
       await testDb
@@ -1496,6 +1548,7 @@ describe('plain first-admin Church Invitation over HTTP', () => {
   it.each([
     'after-account',
     'after-church-admission',
+    'after-church-grant',
   ] as const)('rolls back a plain join that fails %s and lets the same invitation retry', async (fault) => {
     const plain = await provisionPlainInvitation();
     const { app, identityGateway } = await createHarness();
@@ -1522,6 +1575,15 @@ describe('plain first-admin Church Invitation over HTTP', () => {
         .from(member)
         .where(eq(member.organizationId, plain.churchId)),
     ).toHaveLength(0);
+    expect(await churchGrantsOf(plain.churchId)).toEqual([]);
+    const [offer] = await testDb
+      .select({
+        status: churchInvitation.status,
+        acceptedAt: churchInvitation.acceptedAt,
+      })
+      .from(churchInvitation)
+      .where(eq(churchInvitation.id, plain.invitationId));
+    expect(offer).toEqual({ status: 'pending', acceptedAt: null });
 
     const retry = await redeemPlain({
       app,
@@ -1529,6 +1591,120 @@ describe('plain first-admin Church Invitation over HTTP', () => {
       idempotencyKey,
     });
     expect(retry.json()).toEqual({ kind: 'full-success', volunteerId: null });
+    expect(await churchGrantsOf(plain.churchId)).toEqual([
+      { email: PLAIN_ADMIN_EMAIL, role: 'owner' },
+    ]);
+  });
+
+  it('makes the second admin of a new Church an Admin', async () => {
+    const plain = await provisionPlainInvitation();
+    const second = await inviteSecondAdmin(plain.churchId);
+    const { app } = await createHarness();
+
+    for (const invitationId of [plain.invitationId, second]) {
+      await requestCode({ invitationId });
+      const response = await redeemPlain({
+        app,
+        invitationId,
+        idempotencyKey: crypto.randomUUID(),
+      });
+      expect(response.json().kind).toBe('full-success');
+    }
+
+    expect(await churchGrantsOf(plain.churchId)).toEqual([
+      { email: PLAIN_ADMIN_EMAIL, role: 'owner' },
+      { email: SECOND_ADMIN_EMAIL, role: 'admin' },
+    ]);
+  });
+
+  it('makes one Owner and one Admin of two people who accept at once', async () => {
+    const plain = await provisionPlainInvitation();
+    const second = await inviteSecondAdmin(plain.churchId);
+    const { app, identityGateway } = await createHarness();
+    await requestCode({ invitationId: plain.invitationId });
+    await requestCode({ invitationId: second });
+    const watcher = new pg.Client({
+      connectionString: getIntegrationDatabaseUrl(),
+    });
+    await watcher.connect();
+    // Whoever is granted first commits only once the other waits for its row.
+    identityGateway.afterGrant = async () => {
+      identityGateway.afterGrant = undefined;
+      await expect
+        .poll(async () => {
+          const { rowCount } = await watcher.query(
+            `select 1 from pg_stat_activity where datname = current_database()
+               and wait_event_type = 'Lock' and query ilike 'insert into "access_grant"%'`,
+          );
+          return rowCount;
+        })
+        .toBe(1);
+    };
+
+    const responses = await Promise.all(
+      [plain.invitationId, second].map((invitationId) =>
+        redeemPlain({
+          app,
+          invitationId,
+          idempotencyKey: crypto.randomUUID(),
+        }),
+      ),
+    );
+    await watcher.end();
+
+    expect(responses.map(({ statusCode }) => statusCode)).toEqual([200, 200]);
+    expect(responses.map((response) => response.json().kind)).toEqual([
+      'full-success',
+      'full-success',
+    ]);
+    const roles = (await churchGrantsOf(plain.churchId)).map(
+      ({ role }) => role,
+    );
+    expect(roles).toHaveLength(2);
+    expect(roles).toEqual(expect.arrayContaining(['owner', 'admin']));
+  });
+
+  it('makes an accepting admin only an Admin while the Owner is missing and an Admin is there', async () => {
+    const plain = await provisionPlainInvitation();
+    await testDb.insert(member).values({
+      id: 'standing-admin',
+      organizationId: plain.churchId,
+      userId: fixture.adminB,
+    });
+    await testDb.insert(accessGrant).values({
+      churchId: plain.churchId,
+      userId: fixture.adminB,
+      role: 'admin',
+    });
+    const { app } = await createHarness();
+    await requestCode({ invitationId: plain.invitationId });
+
+    const response = await redeemPlain({
+      app,
+      invitationId: plain.invitationId,
+      idempotencyKey: crypto.randomUUID(),
+    });
+
+    expect(response.json().kind).toBe('full-success');
+    const grants = await churchGrantsOf(plain.churchId);
+    expect(grants.map(({ role }) => role)).toEqual(['admin', 'admin']);
+  });
+
+  it('keeps the Better Auth role a plain membership for an Owner', async () => {
+    const plain = await provisionPlainInvitation();
+    const { app } = await createHarness();
+    await requestCode({ invitationId: plain.invitationId });
+    await redeemPlain({
+      app,
+      invitationId: plain.invitationId,
+      idempotencyKey: crypto.randomUUID(),
+    });
+
+    const rows = await testDb
+      .select({ betterAuthRole: member.betterAuthRole })
+      .from(member)
+      .where(eq(member.organizationId, plain.churchId));
+    expect(rows).toEqual([{ betterAuthRole: 'member' }]);
   });
 
   it.each([
@@ -1602,7 +1778,7 @@ describe('admin Church Invitations from the Invite dialog over HTTP (Spec 15)', 
       .where(eq(user.email, email));
     if (!redeemed) throw new Error('Expected the redeemed User.');
     const memberships = await testDb
-      .select({ organizationId: member.organizationId, role: member.role })
+      .select({ organizationId: member.organizationId, role: storedChurchRole })
       .from(member)
       .where(eq(member.userId, redeemed.id));
     const profiles = await testDb
@@ -1615,7 +1791,7 @@ describe('admin Church Invitations from the Invite dialog over HTTP (Spec 15)', 
       : await testDb
           .select({
             ministryId: ministryMembership.ministryId,
-            ministryAccessLevel: ministryMembership.ministryAccessLevel,
+            ministryAccessLevel: storedMinistryLevel,
           })
           .from(ministryMembership)
           .where(eq(ministryMembership.volunteerId, profile.id));

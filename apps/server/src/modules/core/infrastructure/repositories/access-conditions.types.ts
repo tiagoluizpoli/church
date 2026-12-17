@@ -16,9 +16,13 @@ export type MinistryRef =
   | typeof ministry.id
   | AnyPgColumn<{ data: string; name: 'ministry_id' }>;
 
-export interface ChurchAdminConditionInput {
+export interface ChurchGrantConditionInput {
   userId: UserRef;
   churchId: ChurchRef;
+}
+
+export interface ChurchRoleConditionInput extends ChurchGrantConditionInput {
+  roles: string[];
 }
 
 export interface MinistryLeaderConditionInput {

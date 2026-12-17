@@ -107,7 +107,12 @@ export interface RedemptionRepository {
   declineChurchInvitation(
     input: DeclineChurchInvitationInput,
   ): Promise<DeclineChurchInvitationResult>;
-  /** Stamps who accepted and when on a Church Invitation Better Auth just accepted; keeps any earlier stamp. */
+  /**
+   * Records the acceptance of a Church Invitation Better Auth just accepted,
+   * the step every acceptance path shares: who and when, keeping any earlier
+   * stamp, and the grant of the Access Role it offered. The Church's first
+   * admin becomes its Owner.
+   */
   recordChurchInvitationAcceptance(
     input: RecordChurchInvitationAcceptanceInput,
   ): Promise<void>;

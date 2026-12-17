@@ -17,7 +17,7 @@ export interface ChangeChurchAccessRequest {
 export type ChangeChurchAccessOutcome =
   | { kind: 'forbidden' }
   | { kind: 'not-found' }
-  | { kind: 'last-admin' }
+  | { kind: 'church-owner' }
   | {
       kind: 'applied';
       memberId: string;
@@ -26,7 +26,7 @@ export type ChangeChurchAccessOutcome =
     };
 
 export interface IChurchAccessManager {
-  /** Sets a Church Member's Church access, keeping at least one ChurchAdmin. */
+  /** Sets a Church Member's Church access; the Owner's is fixed. */
   changeChurchAccess(
     input: ChangeChurchAccessRequest,
   ): Promise<ChangeChurchAccessOutcome>;

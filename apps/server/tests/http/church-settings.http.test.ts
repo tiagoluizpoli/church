@@ -163,7 +163,7 @@ function signIn({ persona = 'admin', churchId = CHURCH_A }: SignInInput = {}) {
     volunteerId: null,
     churchMembership: {
       churchId: ChurchId.from(churchId),
-      accessLevel: persona,
+      accessRoles: persona === 'admin' ? ['admin'] : [],
     },
     ministryMemberships: [],
   });

@@ -91,6 +91,85 @@ Owner rule. `bun run lint` and `validate:affected` fail on an `interface` or
   a method on it, such as `Shift.overlaps`; a type that only copies an
   entity's fields is the smell that points there.
 
+## Permissions
+
+Who may do what is declared, then asked through `AuthorityService`
+([ADR-0009](../adr/0009-authorization-rules-only-gatekeeper-over-module-facts.md),
+[ADR-0023](../adr/0023-access-roles-are-module-owned-bundles.md)). Never check a
+role by hand. Each Module declares its own in
+`src/modules/<module>/domain/permissions/`. Example: Scheduling's
+`scheduling:usual-setup.change`, which lets a leader save their Ministry's Usual
+setup.
+
+1. **The record**, in `scheduling-access.ts`: what the question is asked about. No
+   record, no permission.
+
+   ```ts
+   'scheduling:usual-setup.change': MinistryScoped;
+   ```
+
+2. **The permission**, in `scheduling-permissions.ts`. `kind` is `read` or
+   `change` (a `POST` that only previews is a read). `source: 'grant'` is a
+   management permission: the Owner and an Admin hold it with no line of their
+   own (`withheldFrom: ['admin']` leaves it to the Owner, as for bills).
+   `source: 'fact'` is a serving or own permission: only the automatic roles,
+   Volunteer and Member, can hold it.
+
+   ```ts
+   'scheduling:usual-setup.change': { kind: 'change', source: 'grant' },
+   ```
+
+3. **The other roles that hold it**, in the same file under `holds`, with the
+   condition on the record. Conditions use equality, `in` and empty, never "not
+   equal". A paid Module adds to Core's roles here; Core never names a paid
+   Module's permission.
+
+   ```ts
+   'ministry-leader': { 'scheduling:usual-setup.change': inMinistry },
+   ```
+
+4. **The operation**, one line per `operationId` in `scheduling-operations.ts`: a
+   permission, or the reason it needs none. It enforces nothing: the controller
+   or the application class still asks.
+
+   ```ts
+   saveUsualSetupBlock: { permission: 'scheduling:usual-setup.change' },
+   ```
+
+5. **Who holds it**, one row in `tests/main/di/permission-catalog.test.ts`, and
+   rows in the authorization matrix. The matrix folder fails an operation without
+   a line, a permission no operation uses, and a line the request didn't ask.
+
+A new Module also joins `main/di/permission-catalog.ts` and its `.types.ts`, and
+its operations join the two lists in `tests/http/authorization-matrix/`
+(`declared-operations.test.ts`, `asked-permissions.ts`).
+
+**Reading access in SQL.** Use the conditions in
+`modules/core/infrastructure/repositories/access-conditions.ts`
+(`isChurchAdmin`, `isChurchOwner`, `leadsMinistry`), never the grant table. They
+avoid a trap that made everyone an admin with no error, and it has two ways in:
+
+- In a select from one table, drizzle drops the table names of columns written in
+  a raw fragment of the select list, so `access_grant.user_id = member.user_id`
+  becomes `user_id = user_id`, which is always true. A condition is therefore a
+  complete `exists` subquery made with the query builder.
+- A subquery over the same table as the caller's compares the column with itself
+  even when it is complete. Every inner table therefore has a name of its own
+  (`alias(member, 'access_granted_member')`).
+
+Test a new condition in a select from one table where **somebody else** holds the
+access and the caller must get "no".
+
+**Lock first, then ask.** Never put a condition in a select that locks rows
+(`.for(...)`): it can answer from before the wait. Lock, then ask in a new
+statement.
+
+**Writing grants.** Only the functions in `packages/db/src/access-grants.ts` write
+the grant table, and they ask nobody's permission: the caller asks first. A
+Ministry Leader grant also needs the person's Ministry Membership locked, or
+written in the same transaction. The callers allowed today, and the guard that
+keeps all this, are in [tooling](tooling.md#access-reads-guard).
+
 ## List queries
 
 Owner rules: the backend owns ordering and filtering.
@@ -154,7 +233,8 @@ below, added when the file is created.
 
 Tables live in one folder per Module under `packages/db/src/schema/`: `core/`,
 `scheduling/`, and one per Supporting Module that owns tables
-(`notifications/`, `email/`, `timed-work/`). Each file holds one Module's tables, because the
+(`notifications/`, `email/`, `permissions/`,
+`timed-work/`). Each file holds one Module's tables, because the
 boundary guard reads a table's Module from its folder. `schema/index.ts`
 re-exports every file, so `@church/db` imports never name the folder.
 

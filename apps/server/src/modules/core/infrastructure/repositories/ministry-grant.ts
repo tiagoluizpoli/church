@@ -1,27 +1,58 @@
-import { ministryMembership, ministryMembershipRole } from '@church/db';
+import {
+  grantMinistryLeader,
+  ministryMembership,
+  ministryMembershipRole,
+  revokeMinistryLeader,
+} from '@church/db';
 import type {
   GrantMinistryMembershipRolesInput,
   InsertMinistryMembershipInput,
+  SaveMinistryLevelInput,
 } from './ministry-grant.types';
 
 /**
- * Shared by checkpoint-three redemption (`DrizzleRedemptionRepository`) and
- * Volunteer Transfer (`DrizzleVolunteerTransferRepository`) — both grant a
- * fresh `ministry_membership` row at the invitation's Access Level.
+ * Makes the person's grant say this level, whatever it said before. Only with
+ * their Ministry Membership locked, or written in this transaction.
+ */
+export async function saveMinistryLevel({
+  ministryAccessLevel,
+  ministryId,
+  ...person
+}: SaveMinistryLevelInput): Promise<void> {
+  if (ministryAccessLevel === 'leader') {
+    await grantMinistryLeader({ ...person, ministryId });
+  } else {
+    await revokeMinistryLeader({ ...person, ministryIds: [ministryId] });
+  }
+}
+
+/**
+ * Shared by checkpoint-three redemption (`DrizzleRedemptionRepository`),
+ * Volunteer Transfer (`DrizzleVolunteerTransferRepository`) and a direct add —
+ * each makes a fresh `ministry_membership` row and the grant its level asks
+ * for. A volunteer's removes a leftover grant, which would count again with it.
  */
 export async function insertMinistryMembership({
   db,
   churchId,
   ministryId,
   volunteerId,
+  userId,
   ministryAccessLevel,
   undo,
 }: InsertMinistryMembershipInput): Promise<string> {
   const [membership] = await db
     .insert(ministryMembership)
-    .values({ churchId, ministryId, volunteerId, ministryAccessLevel, ...undo })
+    .values({ churchId, ministryId, volunteerId, ...undo })
     .returning({ id: ministryMembership.id });
   if (!membership) throw new Error('Ministry membership insert failed');
+  await saveMinistryLevel({
+    db,
+    churchId,
+    ministryId,
+    userId,
+    ministryAccessLevel,
+  });
   return membership.id;
 }
 

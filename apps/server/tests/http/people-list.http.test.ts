@@ -652,7 +652,7 @@ describe('GET /people/{memberId}', () => {
       canChangeChurchAccess: true,
       addableMinistries: [{ id: ushersId, name: 'Ushers' }],
       volunteersInAnotherChurch: false,
-      churchAccess: { accessLevel: 'member', isLastAdmin: false },
+      churchAccess: { accessLevel: 'member', isOwner: false },
     });
     expect(
       body.ministries.map((m: { ministryName: string }) => m.ministryName),
@@ -663,14 +663,14 @@ describe('GET /people/{memberId}', () => {
     ]);
   });
 
-  it('lets an admin inspect a Ministry-less admin and flags the last admin', async () => {
+  it('lets an admin inspect a Ministry-less admin and says they are the Owner', async () => {
     signIn('admin');
     const { res, body } = await get(member('admin'));
     expect(res.statusCode).toBe(200);
     expect(body.ministries).toEqual([]);
     expect(body.churchAccess).toEqual({
       accessLevel: 'admin',
-      isLastAdmin: true,
+      isOwner: true,
       isSelf: true,
     });
   });

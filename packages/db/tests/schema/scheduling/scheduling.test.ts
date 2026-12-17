@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  accessGrant,
   actuallyServes,
   assignment,
   availabilityCheck,
@@ -72,9 +73,14 @@ async function seedSchedulingBase(): Promise<SchedulingSeed> {
       churchId: churchA.id,
       ministryId: insertedMinistry.id,
       volunteerId: insertedVolunteer.id,
-      ministryAccessLevel: 'leader',
     })
     .returning();
+  await testDb.insert(accessGrant).values({
+    churchId: churchA.id,
+    ministryId: insertedMinistry.id,
+    userId,
+    role: 'ministry-leader',
+  });
   const [insertedRole] = await testDb
     .insert(role)
     .values({
@@ -87,15 +93,16 @@ async function seedSchedulingBase(): Promise<SchedulingSeed> {
     throw new Error('Membership or role seed failed');
   }
 
-  // Church Membership at the `admin` Access Level — independent of the
-  // Ministry Membership above, per CONTEXT.md's Church Membership /
-  // Ministry Access Level split.
+  // Church Membership with the Admin Access Role — independent of the
+  // Ministry Membership above.
   await testDb.insert(member).values({
     id: `member-${userId}`,
     organizationId: churchA.id,
     userId,
-    role: 'admin',
   });
+  await testDb
+    .insert(accessGrant)
+    .values({ userId, churchId: churchA.id, role: 'admin' });
 
   return {
     churchAId: churchA.id,
@@ -349,21 +356,17 @@ describe('Scheduling reshape schema', () => {
   it('lets one user hold Church Membership at admin and Ministry Membership at leader independently', async () => {
     const seed = await seedSchedulingBase();
 
-    // Church Membership (`member.role`) and Ministry Membership
-    // (`ministry_membership.ministry_access_level`) are separate Scoped
-    // Memberships in separate tables — holding one says nothing about the
-    // other.
-    const admins = await testDb
-      .select()
-      .from(member)
-      .where(eq(member.userId, seed.userId));
-    const memberships = await testDb
-      .select()
-      .from(ministryMembership)
-      .where(eq(ministryMembership.volunteerId, seed.volunteerId));
+    // Two rows of `access_grant`, one for the Church and one for the Ministry:
+    // holding one says nothing about the other.
+    const grants = await testDb
+      .select({ role: accessGrant.role, ministryId: accessGrant.ministryId })
+      .from(accessGrant)
+      .where(eq(accessGrant.userId, seed.userId))
+      .orderBy(accessGrant.role);
 
-    expect(admins).toHaveLength(1);
-    expect(admins[0]?.role).toBe('admin');
-    expect(memberships[0]?.ministryAccessLevel).toBe('leader');
+    expect(grants).toEqual([
+      { role: 'admin', ministryId: null },
+      { role: 'ministry-leader', ministryId: seed.ministryId },
+    ]);
   });
 });

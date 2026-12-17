@@ -4,7 +4,7 @@ import type { TransactionContext } from '@/shared/domain/contracts/infrastructur
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 export interface ChurchAccessLevelOfInput {
-  role: string | null;
+  offeredAccessRole: string | null;
 }
 
 export interface HydrateMinistryInvitationInput {

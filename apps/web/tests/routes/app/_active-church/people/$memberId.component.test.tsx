@@ -94,7 +94,7 @@ function detail(overrides: Partial<GetPerson200> = {}): GetPerson200 {
       { id: 'm-youth', name: 'Youth' },
     ],
     volunteersInAnotherChurch: false,
-    churchAccess: { accessLevel: 'member', isLastAdmin: false, isSelf: false },
+    churchAccess: { accessLevel: 'member', isOwner: false, isSelf: false },
     ministries: [
       {
         membershipId: 'mm-1',
@@ -405,13 +405,13 @@ describe('Member detail', () => {
     ).toBeVisible();
   });
 
-  it('flags the last admin and shows no Ministries state for a Ministry-less member', async () => {
+  it('explains admin access and shows no Ministries state for a Ministry-less admin', async () => {
     getPerson.mockResolvedValue(
       detail({
         ministries: [],
         churchAccess: {
           accessLevel: 'admin',
-          isLastAdmin: true,
+          isOwner: false,
           isSelf: false,
         },
       }),
@@ -424,8 +424,10 @@ describe('Member detail', () => {
     unmount();
 
     open('mem-1', '/access');
-    expect(await screen.findByText(m.people_last_admin_note())).toBeVisible();
-    expect(screen.getByText(m.person_access_help_admin())).toBeVisible();
+    expect(await screen.findByText(m.person_access_help_admin())).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: m.people_remove_admin() }),
+    ).toBeEnabled();
   });
 
   it('hides Church access and its tab for a leader and renders only the add action', async () => {
@@ -626,7 +628,7 @@ describe('Member detail', () => {
       detail({
         churchAccess: {
           accessLevel: 'admin',
-          isLastAdmin: false,
+          isOwner: false,
           isSelf: true,
         },
       }),

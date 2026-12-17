@@ -172,7 +172,8 @@ async function churchOffer(input: ChurchOfferInput) {
     id: input.id,
     organizationId: CHURCH_A,
     email: input.email,
-    role: input.role ?? 'member',
+    betterAuthRole: 'member',
+    offeredAccessRole: input.role === 'admin' ? 'admin' : null,
     status: input.status ?? 'pending',
     expiresAt: input.expiresAt ?? FUTURE,
     inviterId: fx.userIds.admin,
@@ -606,7 +607,7 @@ describe('POST .../revoke — shared Church offer', () => {
     expect((await revoke(fx.worshipId, id)).statusCode).toBe(204);
     expect(await churchRow('ci-admin')).toMatchObject({
       ...revokedBy('admin'),
-      role: 'admin',
+      offeredAccessRole: 'admin',
     });
   });
 
@@ -623,7 +624,7 @@ describe('POST .../revoke — shared Church offer', () => {
     expect(await invitationRow(id)).toMatchObject(revokedBy('worshipLeader'));
     expect(await churchRow('ci-admin-leader')).toMatchObject({
       status: 'pending',
-      role: 'admin',
+      offeredAccessRole: 'admin',
     });
   });
 

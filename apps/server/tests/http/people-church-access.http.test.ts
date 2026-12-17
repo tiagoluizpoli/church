@@ -1,8 +1,13 @@
-import { identityAudit, member, ministryMembership } from '@church/db';
+import {
+  accessGrant,
+  identityAudit,
+  member,
+  ministryMembership,
+} from '@church/db';
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { m } from '@church/i18n/messages';
 import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import pg from 'pg';
 import {
   afterAll,
@@ -40,6 +45,8 @@ import {
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
+import { storedChurchRole } from '@/tests/test-support/stored-church-role';
+import { storedMinistryLevel } from '@/tests/test-support/stored-ministry-level';
 
 vi.mock('@/main/di/server-auth', () => ({
   auth: { api: { getSession: vi.fn() } },
@@ -112,7 +119,7 @@ afterAll(async () => {
 interface PersonInput {
   key: string;
   church?: string;
-  access?: 'admin' | 'member';
+  access?: 'owner' | 'admin' | 'member';
   leads?: string;
 }
 
@@ -136,8 +143,15 @@ async function person({
     id: memberId(key, church),
     churchId: church,
     userId: key,
-    accessLevel: access,
+    accessLevel: 'member',
   });
+  // Granted directly: built as an admin, a Church's first one is its Owner,
+  // whose access nobody changes.
+  if (access !== 'member') {
+    await db
+      .insert(accessGrant)
+      .values({ churchId: church, userId: key, role: access });
+  }
   if (!leads) return;
   const volunteer = await buildVolunteer({ db, churchId: church, userId: key });
   await buildMinistryMembership({
@@ -220,13 +234,38 @@ function change({ as, target, accessLevel, locale }: ChangeInput) {
 
 async function roleOf(id: string) {
   const [row] = await db
-    .select({ role: member.role })
+    .select({ role: storedChurchRole })
     .from(member)
     .where(eq(member.id, id));
   return row?.role;
 }
 
 const audits = () => db.select().from(identityAudit);
+
+/** Who holds a Church-wide grant of this Church, as stored: `ada admin`. */
+async function adminsOf(churchId: string) {
+  const grants = await db
+    .select()
+    .from(accessGrant)
+    .where(
+      and(eq(accessGrant.churchId, churchId), isNull(accessGrant.ministryId)),
+    );
+  return grants.map(({ userId, role }) => `${userId} ${role}`).toSorted();
+}
+
+async function restoreAdmins(held: string[]) {
+  await db
+    .delete(accessGrant)
+    .where(
+      and(eq(accessGrant.churchId, CHURCH_A), isNull(accessGrant.ministryId)),
+    );
+  await db.insert(accessGrant).values(
+    held.map((entry) => {
+      const [userId = '', role = ''] = entry.split(' ');
+      return { churchId: CHURCH_A, userId, role };
+    }),
+  );
+}
 
 describe('PATCH /people/:memberId/church-access', () => {
   it('promotes a member and records one complete audit at the server clock', async () => {
@@ -263,7 +302,7 @@ describe('PATCH /people/:memberId/church-access', () => {
     expect(rows[0]?.correlationId.length).toBeGreaterThan(0);
   });
 
-  it('demotes an admin while another remains, leaving Ministry participation intact', async () => {
+  it('demotes an admin, leaving Ministry participation intact', async () => {
     const res = await change({
       as: 'ada',
       target: memberId('ben'),
@@ -279,7 +318,7 @@ describe('PATCH /people/:memberId/church-access', () => {
     expect(await roleOf(memberId('ben'))).toBe('member');
     const memberships = await db
       .select({
-        level: ministryMembership.ministryAccessLevel,
+        level: storedMinistryLevel,
         status: ministryMembership.status,
       })
       .from(ministryMembership)
@@ -312,26 +351,7 @@ describe('PATCH /people/:memberId/church-access', () => {
     expect(await audits()).toEqual([]);
   });
 
-  it('refuses to remove the last admin, in the request locale, without writing', async () => {
-    await change({ as: 'ada', target: memberId('ben'), accessLevel: 'member' });
-
-    const res = await change({
-      as: 'ada',
-      target: memberId('ada'),
-      accessLevel: 'member',
-      locale: 'en',
-    });
-
-    expect(res.statusCode).toBe(409);
-    expect(res.json()).toEqual({
-      error: 'LAST_CHURCH_ADMIN',
-      message: m.error_last_church_admin({}, { locale: 'en' }),
-    });
-    expect(await roleOf(memberId('ada'))).toBe('admin');
-    expect(await audits()).toHaveLength(1);
-  });
-
-  it('lets an admin remove their own access while another admin remains, and refuses their next privileged request', async () => {
+  it('lets an admin remove their own access, and refuses their next privileged request', async () => {
     const res = await change({
       as: 'ada',
       target: memberId('ada'),
@@ -451,12 +471,191 @@ describe('PATCH /people/:memberId/church-access', () => {
 
     expect((await detail(memberId('ada'))).json().churchAccess).toEqual({
       accessLevel: 'admin',
-      isLastAdmin: false,
+      isOwner: false,
       isSelf: true,
     });
     expect((await detail(memberId('ben'))).json().churchAccess.isSelf).toBe(
       false,
     );
+  });
+
+  describe('the Owner', () => {
+    beforeEach(() => person({ key: 'olga', access: 'owner' }));
+
+    it.each([
+      ['an Admin', 'ada'],
+      ['the Owner', 'olga'],
+    ])('is never lowered by %s: 409, nothing written', async (_, as) => {
+      const res = await change({
+        as,
+        target: memberId('olga'),
+        accessLevel: 'member',
+        locale: 'en',
+      });
+
+      expect(res.statusCode).toBe(409);
+      expect(res.json()).toEqual({
+        error: 'CHURCH_OWNER_ROLE_FIXED',
+        message: m.error_church_owner_role_fixed({}, { locale: 'en' }),
+      });
+      expect(await roleOf(memberId('olga'))).toBe('owner');
+      expect(await audits()).toEqual([]);
+    });
+
+    it('is told so alone in the Church too', async () => {
+      await db.delete(accessGrant).where(eq(accessGrant.role, 'admin'));
+      const res = await change({
+        as: 'olga',
+        target: memberId('olga'),
+        accessLevel: 'member',
+      });
+      expect(res.statusCode).toBe(409);
+      expect(res.json()).toEqual({
+        error: 'CHURCH_OWNER_ROLE_FIXED',
+        message: m.error_church_owner_role_fixed(
+          {},
+          { locale: testLocale.defaultLocale },
+        ),
+      });
+    });
+
+    it('reads as an admin, so making them one changes nothing', async () => {
+      const res = await change({
+        as: 'ada',
+        target: memberId('olga'),
+        accessLevel: 'admin',
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({
+        memberId: memberId('olga'),
+        accessLevel: 'admin',
+        changed: false,
+      });
+      expect(await roleOf(memberId('olga'))).toBe('owner');
+    });
+
+    it('makes and unmakes an Admin, who never becomes Owner', async () => {
+      for (const [accessLevel, stored] of [
+        ['admin', 'admin'],
+        ['member', 'member'],
+      ] as const) {
+        const res = await change({
+          as: 'olga',
+          target: memberId('pat'),
+          accessLevel,
+        });
+        expect(res.statusCode).toBe(200);
+        expect(await roleOf(memberId('pat'))).toBe(stored);
+      }
+    });
+
+    it.each([
+      ['the Owner', 'olga'],
+      ['themselves', 'ada'],
+    ])('stays when the only Admin is lowered by %s', async (_, as) => {
+      await change({
+        as: 'olga',
+        target: memberId('ben'),
+        accessLevel: 'member',
+      });
+      expect(await adminsOf(CHURCH_A)).toEqual(['ada admin', 'olga owner']);
+
+      const res = await change({
+        as,
+        target: memberId('ada'),
+        accessLevel: 'member',
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({
+        memberId: memberId('ada'),
+        accessLevel: 'member',
+        changed: true,
+      });
+      expect(await adminsOf(CHURCH_A)).toEqual(['olga owner']);
+      expect(await audits()).toHaveLength(2);
+    });
+
+    // Every request from every state these requests can reach, so it holds
+    // after any sequence of them.
+    it('is the one Owner after any sequence of changes', async () => {
+      const people = ['olga', 'ada', 'pat'];
+      const reached = [['ada admin', 'olga owner']];
+      const seen = new Set(reached.map(String));
+      for (const state of reached) {
+        for (const as of people) {
+          for (const target of people) {
+            for (const accessLevel of ['admin', 'member']) {
+              await restoreAdmins(state);
+              await change({ as, target: memberId(target), accessLevel });
+
+              const after = await adminsOf(CHURCH_A);
+              expect(
+                after.filter((held) => held.endsWith(' owner')),
+                `${as} makes ${target} ${accessLevel} from ${state}`,
+              ).toEqual(['olga owner']);
+              if (seen.has(String(after))) continue;
+              seen.add(String(after));
+              reached.push(after);
+            }
+          }
+        }
+      }
+      // Neither, either or both of the others are Admin.
+      expect([...seen].toSorted()).toEqual([
+        'ada admin,olga owner',
+        'ada admin,olga owner,pat admin',
+        'olga owner',
+        'olga owner,pat admin',
+      ]);
+    });
+
+    it('is named as Owner only to those who see the Church access of a person', async () => {
+      const detail = async (as: string, target: string) =>
+        (
+          await app.inject({
+            method: 'GET',
+            url: `/api/v1/people/${target}`,
+            headers: { [USER_HEADER]: as },
+          })
+        ).json();
+      await buildMinistryMembership({
+        db,
+        churchId: CHURCH_A,
+        volunteerId: (
+          await buildVolunteer({ db, churchId: CHURCH_A, userId: 'olga' })
+        ).id,
+        ministryId: worshipId,
+        ministryAccessLevel: 'volunteer',
+        status: 'active',
+        roleIds: [],
+      });
+
+      for (const as of ['olga', 'ada']) {
+        const owner = await detail(as, memberId('olga'));
+        expect(owner.churchAccess).toEqual({
+          accessLevel: 'admin',
+          isOwner: true,
+          isSelf: as === 'olga',
+        });
+        const admin = await detail(as, memberId('ben'));
+        expect(admin.churchAccess.isOwner).toBe(false);
+      }
+      // A leader opens the same person and reads nothing of it.
+      const seenByLeader = await detail('wes', memberId('olga'));
+      expect(seenByLeader.name).toBe('olga');
+      expect(seenByLeader).not.toHaveProperty('churchAccess');
+      expect(JSON.stringify(seenByLeader)).not.toMatch(/owner/i);
+    });
+
+    it('says nothing of the Owner to somebody who may not grant roles', async () => {
+      const res = await change({
+        as: 'wes',
+        target: memberId('olga'),
+        accessLevel: 'member',
+      });
+      expect(res.statusCode).toBe(403);
+    });
   });
 
   describe('when requests race', () => {
@@ -512,19 +711,20 @@ describe('PATCH /people/:memberId/church-access', () => {
     }
 
     const adminCount = async () =>
-      (await db.select().from(member)).filter(
-        (row) => row.organizationId === CHURCH_A && row.role === 'admin',
+      (await db.select().from(accessGrant)).filter(
+        (row) => row.churchId === CHURCH_A && row.role === 'admin',
       ).length;
 
-    it('keeps one admin when two admins demote themselves at once', async () => {
+    it('lowers both Admins who lower themselves at once, and the Owner stays', async () => {
+      await person({ key: 'olga', access: 'owner' });
       const responses = await race([
         { as: 'ada', target: memberId('ada'), accessLevel: 'member' },
         { as: 'ben', target: memberId('ben'), accessLevel: 'member' },
       ]);
 
-      expect(responses.map((res) => res.statusCode).sort()).toEqual([200, 409]);
-      expect(await adminCount()).toBe(1);
-      expect(await audits()).toHaveLength(1);
+      expect(responses.map((res) => res.statusCode)).toEqual([200, 200]);
+      expect(await adminsOf(CHURCH_A)).toEqual(['olga owner']);
+      expect(await audits()).toHaveLength(2);
     });
 
     it('refuses the waiting request of an admin the winner demoted', async () => {

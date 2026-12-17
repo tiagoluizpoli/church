@@ -1,7 +1,7 @@
 import type { MinistryId } from '../branded-ids/ministry-id';
 import type {
+  CallerHeldRole,
   ChurchScoped,
-  CoreHeldRole,
   MinistryReachRecord,
   MinistryScoped,
   OwnedByMember,
@@ -83,7 +83,7 @@ export type RecordQuestionInput<TQuestion> =
   | { permission: VolunteerPermission<TQuestion>; record: OwnedByVolunteer };
 
 export interface AccessForCallerInput {
-  heldRoles: readonly CoreHeldRole[];
+  heldRoles: readonly CallerHeldRole[];
 }
 
 export interface AskAnywhereInput<TPermission> {

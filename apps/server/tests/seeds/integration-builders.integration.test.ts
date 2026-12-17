@@ -1,4 +1,5 @@
 import {
+  accessGrant,
   actuallyServes,
   assignment,
   assignmentAudit,
@@ -48,6 +49,7 @@ import {
   buildVolunteerWithMembership,
 } from '@/seeds/builders/volunteer';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+import { storedChurchRole } from '@/tests/test-support/stored-church-role';
 
 const CHURCH_ID = '11111111-1111-4111-8111-111111111111';
 const ADMIN_USER_ID = 'builders-admin';
@@ -120,11 +122,10 @@ describe('integration composition of the shared seed builders', () => {
     });
 
     const members = await testDb
-      .select()
+      .select({ userId: member.userId, role: storedChurchRole })
       .from(member)
       .where(eq(member.organizationId, built.id));
-    expect(members).toHaveLength(1);
-    expect(members[0]).toMatchObject({ userId: ADMIN_USER_ID, role: 'admin' });
+    expect(members).toEqual([{ userId: ADMIN_USER_ID, role: 'owner' }]);
   });
 
   it('builds a Ministry structure of Sectors and Roles inside one Church', async () => {
@@ -357,9 +358,23 @@ describe('integration composition of the shared seed builders', () => {
       churchId: CHURCH_ID,
       ministryId: ministry.id,
       volunteerId: built.volunteer.id,
-      ministryAccessLevel: 'leader',
       status: 'active',
     });
+    const grants = await testDb
+      .select({
+        churchId: accessGrant.churchId,
+        ministryId: accessGrant.ministryId,
+        role: accessGrant.role,
+      })
+      .from(accessGrant)
+      .where(eq(accessGrant.userId, built.user.id));
+    expect(grants).toEqual([
+      {
+        churchId: CHURCH_ID,
+        ministryId: ministry.id,
+        role: 'ministry-leader',
+      },
+    ]);
   });
 
   it('composes a scheduling graph from Cycle to audited Assignment', async () => {

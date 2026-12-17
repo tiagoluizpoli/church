@@ -73,6 +73,9 @@ function check({ files }: { files: Record<string, string> }) {
 const CORE_ALLOWED =
   'core code may import only server-shared, library, reusable, building-blocks, database';
 
+const PAID_ALLOWED =
+  'paid code may import only core, server-shared, library, reusable, building-blocks, database';
+
 const crossing = (
   importer: string,
   target: string,
@@ -111,6 +114,7 @@ describe('boundary guard folders', () => {
 
   it.each([
     { path: 'apps/server/src/modules/scheduling/domain/shift.ts' },
+    { path: 'apps/server/src/modules/billing/domain/bill.ts' },
     { path: 'apps/web/src/features/scheduling/board.ts' },
     { path: 'apps/web/src/features/scheduling/volunteers/home.ts' },
     { path: 'packages/db/src/schema/scheduling/cycle.ts' },
@@ -279,6 +283,63 @@ describe('boundary guard directions', () => {
         CORE_ALLOWED,
       ),
     ]);
+  });
+});
+
+describe('boundary guard for Billing', () => {
+  const billing =
+    'apps/server/src/modules/billing/domain/permissions/billing-permissions.ts';
+
+  // With the repository's own list of paid Modules, not this file's.
+  const checkOwn = (files: Record<string, string>) => {
+    const tree = { ...PROJECT_FILES, ...sampleFiles, ...files };
+    const paths = Object.keys(tree).filter(
+      (path) => path !== SAMPLES.kids && path !== SAMPLES.webKids,
+    );
+    return checkBoundaries({ root: writeTree(tree), paths });
+  };
+  const importing = (specifier: string) =>
+    `import { value } from '${specifier}';\nexport const used = value;\n`;
+
+  it('may import Core', () => {
+    expect(
+      checkOwn({ [billing]: importing('@/modules/core/domain/ministry') }),
+    ).toEqual([]);
+  });
+
+  it('never imports Volunteer Scheduling', () => {
+    expect(
+      checkOwn({ [billing]: importing('@/modules/scheduling/domain/shift') }),
+    ).toEqual([
+      crossing(
+        billing,
+        SAMPLES.scheduling,
+        'billing (paid) → scheduling (paid)',
+        PAID_ALLOWED,
+      ),
+    ]);
+  });
+
+  it.each([
+    {
+      importer: SAMPLES.core,
+      direction: 'core (core) → billing (paid)',
+      allowed: CORE_ALLOWED,
+    },
+    {
+      importer: SAMPLES.scheduling,
+      direction: 'scheduling (paid) → billing (paid)',
+      allowed: PAID_ALLOWED,
+    },
+  ])('is never imported: $direction', ({ importer, direction, allowed }) => {
+    const specifier =
+      '@/modules/billing/domain/permissions/billing-permissions';
+    expect(
+      checkOwn({
+        [billing]: 'export const value = 1;\n',
+        [importer]: importing(specifier),
+      }),
+    ).toEqual([crossing(importer, billing, direction, allowed)]);
   });
 });
 

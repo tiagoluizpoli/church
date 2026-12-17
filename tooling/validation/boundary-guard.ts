@@ -49,7 +49,7 @@ interface FolderRule {
 const LAYERS = '(?:api|application|domain|infrastructure)';
 
 /** Every paid Module, by its folder name; a new one is added here on purpose. */
-const PAID_MODULES = ['scheduling'];
+const PAID_MODULES = ['scheduling', 'billing'];
 
 /** Every folder under the web's `features/core/` (ADR-0024). */
 const CORE_WEB_AREAS = [

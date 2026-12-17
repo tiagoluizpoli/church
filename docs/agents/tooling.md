@@ -509,6 +509,24 @@ see:
 - a condition that reaches a locking select through a helper's return value, and
   a locking select built with `let` or over three or more statements;
 - what Better Auth reads by itself: `packages/auth` hands it the tables whole.
+- the name `access_grant` put together from parts, or the table found by walking
+  the schema object;
+- raw SQL that reaches `member` through a comma (`from organization o, member m`),
+  a row's `betterAuthRole` handed over by another function, and Better Auth's
+  `auth.api.getActiveMemberRole`. These matter little: that column always says
+  `member`.
+
+**Giving access is a function call, and the guard doesn't check who makes it.**
+`grantChurchAdmin` and `revokeChurchAdmin` (`packages/db/src/access-grants.ts`),
+and `addChurchMember` (`packages/db/src/tenancy.ts`), make and unmake a Church
+admin from any file, and they ask nobody's permission. So review looks at every
+new caller. Today's are:
+
+| Function | Callers |
+| --- | --- |
+| `grantChurchAdmin` | the redemption repository (an accepted admin offer), the Church access repository (after the gatekeeper's check under the Church lock), `addChurchMember`, the seed builders |
+| `revokeChurchAdmin` | the Church access repository, `addChurchMember` |
+| `addChurchMember` | `init-system`, the seed builders and recipes |
 
 A condition takes ids or typed columns and returns a complete `exists`
 subquery. Never write one as a raw fragment: in a select from one table, drizzle

@@ -90,3 +90,5 @@ export type {
 export type * from './outbox-kinds';
 export { OutboxPoller } from './outbox-poller';
 export type { IOutboxPoller, OutboxPollerOptions } from './outbox-poller.types';
+export { PruneSentOutboxJob } from './prune-sent-outbox-job';
+export type * from './prune-sent-outbox-job.types';

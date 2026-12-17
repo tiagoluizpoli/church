@@ -74,6 +74,8 @@ export const appConfigSchema = z.object({
      * `notification` row or an Invitation's delivery history still reads them.
      */
     sentRetentionMs: positiveInt,
+    /** How often the `outbox.prune-sent` timed job deletes sent rows past their retention. */
+    sentPruneIntervalMs: positiveInt,
   }),
   /** Timed work: the app's repeating jobs, run on their own loop (spec #1548). */
   timedWork: z.object({
@@ -180,6 +182,7 @@ export const appConfig = appConfigSchema.parse({
     processingLeaseMs: 10 * MINUTE_MS,
     emailIdempotencyRetentionMs: DAY_MS,
     sentRetentionMs: 30 * DAY_MS,
+    sentPruneIntervalMs: HOUR_MS,
   },
   timedWork: {
     pollIntervalMs: 10 * SECOND_MS,

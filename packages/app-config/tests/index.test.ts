@@ -141,3 +141,10 @@ describe('timed work config', () => {
     }
   });
 });
+
+describe('outbox sent pruning', () => {
+  it('prunes sent rows every hour, keeping them 30 days', () => {
+    expect(appConfig.outbox.sentPruneIntervalMs).toBe(60 * 60 * 1000);
+    expect(appConfig.outbox.sentRetentionMs).toBe(30 * 24 * 60 * 60 * 1000);
+  });
+});

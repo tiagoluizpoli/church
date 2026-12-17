@@ -10,6 +10,7 @@ const manager = {
   decidePermission: vi.fn(),
   decidePermissionAnywhere: vi.fn(),
   decideMinistryPermission: vi.fn(),
+  resolveAccess: vi.fn(),
   resolveReach: vi.fn(),
 };
 
@@ -26,12 +27,14 @@ describe('AuthorityGuard', () => {
     guard.decidePermission(input);
     guard.decidePermissionAnywhere(input);
     guard.decideMinistryPermission(input);
+    guard.resolveAccess(input);
     guard.resolveReach(input);
 
     expect(manager.resolveCallerCapabilities).toHaveBeenCalledWith(input);
     expect(manager.decidePermission).toHaveBeenCalledWith(input);
     expect(manager.decidePermissionAnywhere).toHaveBeenCalledWith(input);
     expect(manager.decideMinistryPermission).toHaveBeenCalledWith(input);
+    expect(manager.resolveAccess).toHaveBeenCalledWith(input);
     expect(manager.resolveReach).toHaveBeenCalledWith(input);
   });
 });

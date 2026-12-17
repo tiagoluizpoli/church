@@ -8,6 +8,7 @@ import type {
 import type { ChurchId } from '../domain/branded-ids/church-id';
 import type { MinistryId } from '../domain/branded-ids/ministry-id';
 import type {
+  AuthorityCaller,
   CallerCapabilitiesProjection,
   CanManageInvitationsInput,
   CanManageMinistryMembershipsInput,
@@ -34,6 +35,7 @@ import type { SchedulingScopeRepository } from '../domain/contracts/infrastructu
 import type { CorePermissionQuestion } from '../domain/permissions/core-access';
 import { corePermissionCatalog } from '../domain/permissions/core-permission-catalog';
 import type {
+  AskedAccess,
   AskedCatalog,
   AskedQuestion,
   MinistryPermission,
@@ -117,6 +119,12 @@ export class DbAuthorityManager<
       record: { churchId, ministryId },
     });
     return this.decide({ actor, question, scope: 'object' });
+  }
+
+  async resolveAccess(input: AuthorityCaller): Promise<AskedAccess<TQuestion>> {
+    const { catalog } = this;
+    const actor = await this.resolveActor(input);
+    return AuthorityService.accessOf({ catalog, actor });
   }
 
   async resolveReach(

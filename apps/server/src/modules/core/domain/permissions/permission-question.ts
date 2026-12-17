@@ -101,6 +101,16 @@ export interface AskedAccess<TQuestion extends AskedQuestion> {
   requireAnywhere(input: AskAnywhereInput<TQuestion['permission']>): void;
 }
 
+/**
+ * Whose rows a list shows: what the caller may do, and the permission the list is
+ * read by. `permissionFilter` turns it into the query's filter; only the
+ * gatekeeper gives the access.
+ */
+export interface ListAccess<TQuestion extends AskedQuestion = AskedQuestion> {
+  access: AskedAccess<TQuestion>;
+  permission: ReachPermission<TQuestion>;
+}
+
 /** What the gatekeeper asks: Core's own catalog, or that of every Module. */
 export interface AskedCatalog<TQuestion extends AskedQuestion> {
   accessFor(input: AccessForCallerInput): AskedAccess<TQuestion>;

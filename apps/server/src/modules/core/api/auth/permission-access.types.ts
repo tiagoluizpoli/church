@@ -43,6 +43,13 @@ export interface ResolvePermittedMinistryInput<
   ministryManager: IMinistryManager;
 }
 
+/** For one permission a list is read by. */
+export interface RequireListAccessInput<
+  TQuestion extends AskedQuestion = CorePermissionQuestion,
+> extends PermissionAccessInput<TQuestion> {
+  permission: ReachPermission<TQuestion>;
+}
+
 export interface RequireReachInput<
   TQuestion extends AskedQuestion = CorePermissionQuestion,
 > extends PermissionAccessInput<TQuestion> {

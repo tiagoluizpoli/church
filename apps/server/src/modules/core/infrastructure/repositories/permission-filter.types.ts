@@ -3,9 +3,8 @@ import type { FieldRequirement, HeldCondition } from '@lunalabs/permissions';
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core';
 import type { CorePermissionQuestion } from '../../domain/permissions/core-access';
 import type {
-  AskedAccess,
   AskedQuestion,
-  ReachPermission,
+  ListAccess,
 } from '../../domain/permissions/permission-question';
 
 type ColumnsOf<TTable extends PgTable> = TTable['_']['columns'];
@@ -40,11 +39,7 @@ export interface ScopeColumns<TTable extends PgTable> {
 export interface PermissionFilterInput<
   TTable extends PgTable,
   TQuestion extends AskedQuestion = CorePermissionQuestion,
-> {
-  /** What the caller may do, from the catalog. */
-  access: AskedAccess<TQuestion>;
-  /** One a list is read by. The caller's own permissions are none of these. */
-  permission: ReachPermission<TQuestion>;
+> extends ListAccess<TQuestion> {
   /** The table as the query names it: its alias, when it has one. */
   table: TTable;
   columns: ScopeColumns<TTable>;

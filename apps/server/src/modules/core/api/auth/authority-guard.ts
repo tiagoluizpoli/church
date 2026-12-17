@@ -7,6 +7,7 @@ import type {
   IAuthorityGuard,
 } from '../../domain/contracts/application/authority-guard';
 import type {
+  AuthorityCaller,
   CallerCapabilitiesProjection,
   DecideMinistryPermissionRequest,
   DecidePermissionAnywhereRequest,
@@ -17,6 +18,7 @@ import type {
 } from '../../domain/contracts/application/authority-manager';
 import type { CorePermissionQuestion } from '../../domain/permissions/core-access';
 import type {
+  AskedAccess,
   AskedQuestion,
   MinistryPermission,
   ReachPermission,
@@ -53,6 +55,10 @@ export class AuthorityGuard<
     input: DecideMinistryPermissionRequest<MinistryPermission<TQuestion>>,
   ): Promise<AuthorityDecision> {
     return this.manager.decideMinistryPermission(input);
+  }
+
+  resolveAccess(input: AuthorityCaller): Promise<AskedAccess<TQuestion>> {
+    return this.manager.resolveAccess(input);
   }
 
   resolveReach(

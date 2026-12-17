@@ -8,7 +8,10 @@
 import type { MinistryReach } from '../../domain/authority/types';
 import type { MinistryId } from '../../domain/branded-ids/ministry-id';
 import type { VolunteerId } from '../../domain/branded-ids/volunteer-id';
-import type { AskedQuestion } from '../../domain/permissions/permission-question';
+import type {
+  AskedQuestion,
+  ListAccess,
+} from '../../domain/permissions/permission-question';
 import { recordQuestion } from '../../domain/permissions/record-question';
 import { requestCaller } from '../utils/request-caller';
 import type {
@@ -18,6 +21,7 @@ import type {
   AssertPermissionInput,
   CreateRoutePermissionHookInput,
   PermissionHook,
+  RequireListAccessInput,
   RequireReachInput,
   ResolvePermittedMinistryInput,
 } from './permission-access.types';
@@ -111,6 +115,18 @@ export async function assertOwnVolunteerPermission<
   const record = { churchId, volunteerId: volunteerId as VolunteerId };
   const question = recordQuestion<TQuestion>({ permission, record });
   await assertPermission({ ...access, question });
+}
+
+/** 403 for a caller who may see none of it, then what narrows the list to theirs. */
+export async function requireListAccess<TQuestion extends AskedQuestion>({
+  permission,
+  ...asked
+}: RequireListAccessInput<TQuestion>): Promise<ListAccess<TQuestion>> {
+  await assertPermissionHeld({ ...asked, permission });
+  const { authorityGuard, request } = asked;
+  const caller = requestCaller({ request });
+  const access = await authorityGuard.resolveAccess(caller);
+  return { access, permission };
 }
 
 /** Where the caller may read a list: 403 for nowhere. */

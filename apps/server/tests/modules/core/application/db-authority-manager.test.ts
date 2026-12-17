@@ -305,6 +305,28 @@ describe('DbAuthorityManager', () => {
     await expect(ask(ministryId)).rejects.toThrow('no database');
   });
 
+  it('resolveAccess hands out what each caller may do, and nothing to facts of another Church', async () => {
+    const manager = createManager();
+    const heldBy = async (actor: AuthorityActor) => {
+      actorRepository.resolveActor.mockResolvedValueOnce(actor);
+      const access = await manager.resolveAccess({ churchId, userId });
+      return access.conditionsFor({ permission: 'core:people.view' });
+    };
+    const stale = { churchId: otherChurchId, accessRoles: ['admin'] };
+
+    expect(await heldBy(adminActor())).toEqual([{ churchId }]);
+    expect(await heldBy(ministryLeaderActor())).toEqual([
+      { churchId, ministryId },
+    ]);
+    expect(await heldBy(memberActor())).toEqual([]);
+    expect(
+      await heldBy({ ...ministryLeaderActor(), churchMembership: stale }),
+    ).toEqual([]);
+    expect(await heldBy({ ...adminActor(), churchMembership: null })).toEqual(
+      [],
+    );
+  });
+
   it('resolveReach gives an admin the Church, a leader their Ministries and a member nothing', async () => {
     const manager = createManager();
     const reach = { churchId, userId, permission: 'core:people.view' as const };

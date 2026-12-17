@@ -79,6 +79,12 @@ export interface HeldRolesInput {
   actor: AuthorityActor;
 }
 
+export interface AccessOfInput<
+  TQuestion extends AskedQuestion = CorePermissionQuestion,
+> extends HeldRolesInput {
+  catalog: AskedCatalog<TQuestion>;
+}
+
 export interface DecidePermissionInput<
   TQuestion extends AskedQuestion = CorePermissionQuestion,
 > extends HeldRolesInput {
@@ -91,8 +97,7 @@ export interface DecidePermissionInput<
 
 export interface DecidePermissionAnywhereInput<
   TQuestion extends AskedQuestion = CorePermissionQuestion,
-> extends HeldRolesInput {
-  catalog: AskedCatalog<TQuestion>;
+> extends AccessOfInput<TQuestion> {
   permission: TQuestion['permission'];
 }
 

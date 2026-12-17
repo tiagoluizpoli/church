@@ -15,6 +15,7 @@ import type {
   MinistryMemberRecord,
 } from '../../permissions/core-access';
 import type {
+  AskedAccess,
   AskedCatalog,
   AskedQuestion,
   MinistryPermission,
@@ -152,6 +153,11 @@ export interface IAuthorityManager<
   decideMinistryPermission(
     input: DecideMinistryPermissionRequest<MinistryPermission<TQuestion>>,
   ): Promise<AuthorityDecision>;
+  /**
+   * All the caller may do, for a list's filter; it answers no question by itself.
+   * A caller whose facts don't fit the Church holds nothing.
+   */
+  resolveAccess(input: AuthorityCaller): Promise<AskedAccess<TQuestion>>;
   /** Where the caller may read a list; null for nowhere. */
   resolveReach(
     input: ResolveReachRequest<ReachPermission<TQuestion>>,

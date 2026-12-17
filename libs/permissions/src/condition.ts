@@ -29,3 +29,16 @@ export type Condition<TRecord> = {
 export type ConditionsFor<TFacts, TRecord> = (
   facts: TFacts,
 ) => readonly Condition<TRecord>[];
+
+type HeldValue = NonNullable<FieldValue>;
+
+/** What one field of a held condition must be, whatever the permission. */
+export type FieldRequirement = HeldValue | OneOf<HeldValue> | Empty;
+
+/**
+ * One place where a person holds a permission: every named field must match, and
+ * at least one is named. Plain values, so an app can write it as a query or send
+ * it as JSON. Whoever reads it refuses a form it doesn't know: leaving a field
+ * out widens it.
+ */
+export type HeldCondition = Readonly<Record<string, FieldRequirement>>;

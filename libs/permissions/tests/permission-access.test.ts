@@ -6,6 +6,8 @@ import { PermissionNotHeldError } from '@/permission-not-held-error';
 
 /** CASL's own words, which no condition or record may speak. */
 const ENGINE_NOT = '$ne';
+const ENGINE_ANY_OF = '$or';
+const INHERITED_NAME: string = 'constructor';
 const ENGINE_TAGS = ['__caslSubjectType__', '__typename', 'kind'];
 
 const permission = 'orders:order.change';
@@ -98,6 +100,19 @@ describe('a condition', () => {
     },
     { name: 'a list that is none', condition: { shopId: { in: 'shop-1' } } },
     { name: 'a false empty', condition: { branchId: { isEmpty: false } } },
+    {
+      name: 'a second word beside the one it knows',
+      condition: { branchId: { in: ['north'], not: 'north' } },
+    },
+    {
+      name: 'an engine operator as a field',
+      condition: { [ENGINE_ANY_OF]: 'shop-1' },
+    },
+    {
+      name: 'a name every object has, which the engine takes for an operator',
+      condition: { [INHERITED_NAME]: 'shop-1' },
+    },
+    { name: 'a path in place of a field', condition: { 'shop.id': 'shop-1' } },
   ])('is refused with $name', ({ condition }) => {
     expect(() => clerkWhere([condition])).toThrow(
       'orders:order.change has a condition the library cannot hold',
@@ -176,6 +191,44 @@ describe('the answer is no', () => {
     expect(
       boss.can({ permission, record: { ...record, shopId: 'shop-2' } }),
     ).toBe(false);
+  });
+});
+
+describe('conditionsFor', () => {
+  it('says where the permission is held, role by role, in plain values', () => {
+    const access = shop.accessFor({
+      heldRoles: [
+        { role: 'boss', facts: { shopId: 'shop-1' } },
+        { role: 'clerk', facts: { shopId: 'shop-2', branchId: 'north' } },
+      ],
+    });
+
+    expect(access.conditionsFor({ permission })).toEqual([
+      { shopId: 'shop-1' },
+      { shopId: 'shop-2', branchId: 'north', status: 'open' },
+    ]);
+  });
+
+  it('keeps the two other forms as they were declared', () => {
+    const conditions = [
+      { branchId: { in: ['north', 'south'] } },
+      { branchId: { isEmpty: true } },
+    ];
+
+    expect(clerkWhere(conditions).conditionsFor({ permission })).toEqual(
+      conditions,
+    );
+  });
+
+  it('is empty for a permission held nowhere, or that can match nothing', () => {
+    const emptyList = clerkWhere([{ shopId: 'shop-1', branchId: { in: [] } }]);
+
+    expect(nobody.conditionsFor({ permission })).toEqual([]);
+    expect(emptyList.conditionsFor({ permission })).toEqual([]);
+    expect(
+      // @ts-expect-error an unknown permission
+      boss.conditionsFor({ permission: 'constructor' }),
+    ).toEqual([]);
   });
 });
 

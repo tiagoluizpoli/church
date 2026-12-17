@@ -76,11 +76,13 @@ export class PermissionCatalog<TRecords, THeldRole extends AnyHeldRole> {
     heldRoles,
   }: AccessForInput<THeldRole>): PermissionAccess<TRecords> {
     const granted = heldRoles.flatMap(({ role, facts }) =>
-      (this.bundles.get(role) ?? []).flatMap(({ permission, conditionsFor }) =>
-        conditionsFor(facts as never).map((condition) => ({
-          permission,
-          condition,
-        })),
+      (this.bundles.get(role) ?? []).flatMap(
+        ({ permission, source, conditionsFor }) =>
+          conditionsFor(facts as never).map((condition) => ({
+            permission,
+            source,
+            condition,
+          })),
       ),
     );
     return new CaslPermissionAccess({ granted });
@@ -94,6 +96,8 @@ export class PermissionCatalog<TRecords, THeldRole extends AnyHeldRole> {
     const stated = modules.flatMap(({ holds }) =>
       Object.entries(holds[role] ?? {}).map(([permission, conditionsFor]) => ({
         permission,
+        // A role only holds permissions of its own source: checked below.
+        source,
         conditionsFor,
       })),
     );
@@ -112,7 +116,11 @@ export class PermissionCatalog<TRecords, THeldRole extends AnyHeldRole> {
         ([name, permission]) =>
           !statedNames.has(name) && mayHold({ role, source, permission }),
       )
-      .map(([permission]) => ({ permission, conditionsFor: everyPermission }));
+      .map(([permission]) => ({
+        permission,
+        source,
+        conditionsFor: everyPermission,
+      }));
     return [...stated, ...derived];
   }
 }

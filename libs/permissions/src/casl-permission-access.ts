@@ -5,14 +5,23 @@ import {
   type MongoQuery,
   mongoQueryMatcher,
 } from '@casl/ability';
-import type { CaslPermissionAccessOptions } from './casl-permission-access.types';
+import type {
+  CaslPermissionAccessOptions,
+  HeldPermission,
+} from './casl-permission-access.types';
+import type { HeldCondition } from './condition';
 import { toConditionQuery } from './condition-query';
+import { toHeldCondition } from './held-condition';
 import type {
   CheckPermissionInput,
+  ConditionsForInput,
   PermissionAccess,
   RequireAnywhereInput,
+  ToRulesInput,
 } from './permission-access';
+import type { RoleSource } from './permission-module';
 import { PermissionNotHeldError } from './permission-not-held-error';
+import { type PermissionRules, RULES_VERSION } from './permission-rules';
 
 /** CASL's subject type. Every record has this one: the permission is the action. */
 const RECORD = 'record';
@@ -35,14 +44,20 @@ export class CaslPermissionAccess<TRecords>
   implements PermissionAccess<TRecords>
 {
   private readonly ability: MongoAbility;
+  private readonly held: readonly HeldPermission[];
 
   constructor({ granted }: CaslPermissionAccessOptions) {
-    const rules = granted.flatMap(({ permission, condition }) => {
-      const conditions = toConditionQuery({ permission, condition });
-      return conditions
-        ? [{ action: permission, subject: RECORD, conditions }]
-        : [];
-    });
+    this.held = granted.flatMap(
+      ({ permission, condition: declared, source }) => {
+        const condition = toHeldCondition({ permission, condition: declared });
+        return condition ? [{ permission, condition, source }] : [];
+      },
+    );
+    const rules = this.held.map(({ permission, condition }) => ({
+      action: permission,
+      subject: RECORD,
+      conditions: toConditionQuery(condition),
+    }));
     this.ability = createMongoAbility(rules, {
       conditionsMatcher: matchWholeRecords,
       // Never read from the record, which could carry a tag of its own.
@@ -58,6 +73,35 @@ export class CaslPermissionAccess<TRecords>
     // "some record would pass", can never reach it.
     const copy = { ...(record as object) };
     return this.ability.can(permission as string, copy);
+  }
+
+  conditionsFor({
+    permission,
+  }: ConditionsForInput<keyof TRecords>): readonly HeldCondition[] {
+    return this.held
+      .filter((held) => held.permission === permission)
+      .map(({ condition }) => condition);
+  }
+
+  toRules({ scopeId }: ToRulesInput): PermissionRules {
+    const namesOf = (source: RoleSource): string[] => [
+      ...new Set(
+        this.held
+          .filter((held) => held.source === source)
+          .map(({ permission }) => permission),
+      ),
+    ];
+    return {
+      version: RULES_VERSION,
+      scopeId,
+      held: namesOf('grant').map((permission) => ({
+        permission,
+        conditions: this.conditionsFor({
+          permission: permission as keyof TRecords,
+        }),
+      })),
+      own: namesOf('fact'),
+    };
   }
 
   requireAnywhere({ permission }: RequireAnywhereInput<keyof TRecords>): void {

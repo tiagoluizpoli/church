@@ -281,6 +281,30 @@ describe('a Church-wide grant that counts for nothing', () => {
     expect(await asked(HOLDER)).toEqual(OWNER);
   });
 
+  // The caller's table is `member` too: an inner table of the same name would
+  // compare the column with itself and find anybody's membership.
+  it('has no membership of its own, asked from the rows of other members', async () => {
+    await db
+      .insert(accessGrant)
+      .values({ churchId: OTHER_CHURCH, userId: CALLER, role: 'admin' });
+    const rows = await db
+      .select({
+        userId: member.userId,
+        isAdmin: isChurchAdmin({
+          userId: member.userId,
+          churchId: OTHER_CHURCH,
+        }),
+      })
+      .from(member)
+      .where(eq(member.organizationId, CHURCH))
+      .orderBy(member.userId);
+    expect(rows).toEqual([
+      { userId: CALLER, isAdmin: false },
+      { userId: ELSEWHERE, isAdmin: true },
+      { userId: HOLDER, isAdmin: false },
+    ]);
+  });
+
   it('is of another Church', async () => {
     expect(await asked(ELSEWHERE)).toEqual(NOTHING);
   });

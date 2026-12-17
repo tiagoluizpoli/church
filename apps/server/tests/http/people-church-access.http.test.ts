@@ -472,6 +472,86 @@ describe('PATCH /people/:memberId/church-access', () => {
     );
   });
 
+  describe('the Owner', () => {
+    beforeEach(() => person({ key: 'olga', access: 'owner' }));
+
+    it.each([
+      ['an Admin', 'ada'],
+      ['the Owner', 'olga'],
+    ])('is never lowered by %s: 409, nothing written', async (_, as) => {
+      const res = await change({
+        as,
+        target: memberId('olga'),
+        accessLevel: 'member',
+        locale: 'en',
+      });
+
+      expect(res.statusCode).toBe(409);
+      expect(res.json()).toEqual({
+        error: 'CHURCH_OWNER_ROLE_FIXED',
+        message: m.error_church_owner_role_fixed({}, { locale: 'en' }),
+      });
+      expect(await roleOf(memberId('olga'))).toBe('owner');
+      expect(await audits()).toEqual([]);
+    });
+
+    it('is told so before the last-admin rule, alone in the Church', async () => {
+      await db.delete(accessGrant).where(eq(accessGrant.role, 'admin'));
+      const res = await change({
+        as: 'olga',
+        target: memberId('olga'),
+        accessLevel: 'member',
+      });
+      expect(res.statusCode).toBe(409);
+      expect(res.json()).toEqual({
+        error: 'CHURCH_OWNER_ROLE_FIXED',
+        message: m.error_church_owner_role_fixed(
+          {},
+          { locale: testLocale.defaultLocale },
+        ),
+      });
+    });
+
+    it('reads as an admin, so making them one changes nothing', async () => {
+      const res = await change({
+        as: 'ada',
+        target: memberId('olga'),
+        accessLevel: 'admin',
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({
+        memberId: memberId('olga'),
+        accessLevel: 'admin',
+        changed: false,
+      });
+      expect(await roleOf(memberId('olga'))).toBe('owner');
+    });
+
+    it('makes and unmakes an Admin, who never becomes Owner', async () => {
+      for (const [accessLevel, stored] of [
+        ['admin', 'admin'],
+        ['member', 'member'],
+      ] as const) {
+        const res = await change({
+          as: 'olga',
+          target: memberId('pat'),
+          accessLevel,
+        });
+        expect(res.statusCode).toBe(200);
+        expect(await roleOf(memberId('pat'))).toBe(stored);
+      }
+    });
+
+    it('says nothing of the Owner to somebody who may not grant roles', async () => {
+      const res = await change({
+        as: 'wes',
+        target: memberId('olga'),
+        accessLevel: 'member',
+      });
+      expect(res.statusCode).toBe(403);
+    });
+  });
+
   describe('when requests race', () => {
     /**
      * Holds the Church row lock from outside the app until both requests wait

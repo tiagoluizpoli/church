@@ -327,23 +327,6 @@ describe('DbAuthorityManager', () => {
     );
   });
 
-  it('resolveReach gives an admin the Church, a leader their Ministries and a member nothing', async () => {
-    const manager = createManager();
-    const reach = { churchId, userId, permission: 'core:people.view' as const };
-
-    actorRepository.resolveActor.mockResolvedValueOnce(adminActor());
-    await expect(manager.resolveReach(reach)).resolves.toEqual({
-      kind: 'church',
-    });
-    actorRepository.resolveActor.mockResolvedValueOnce(ministryLeaderActor());
-    await expect(manager.resolveReach(reach)).resolves.toEqual({
-      kind: 'ministries',
-      ministryIds: [ministryId],
-    });
-    actorRepository.resolveActor.mockResolvedValueOnce(memberActor());
-    await expect(manager.resolveReach(reach)).resolves.toBeNull();
-  });
-
   describe('a Ministry leader and the level of a membership', () => {
     const level = (target: 'leader' | 'volunteer', where: MinistryId) => ({
       ministryId: where,

@@ -5,7 +5,6 @@
  * permission nowhere, then 404 for an object they may not reach,
  * indistinguishable from a missing one.
  */
-import type { MinistryReach } from '../../domain/authority/types';
 import type { MinistryId } from '../../domain/branded-ids/ministry-id';
 import type { VolunteerId } from '../../domain/branded-ids/volunteer-id';
 import type {
@@ -23,7 +22,6 @@ import type {
   CreateRoutePermissionHookInput,
   PermissionHook,
   RequireListAccessInput,
-  RequireReachInput,
   ResolvePermittedMinistryInput,
 } from './permission-access.types';
 import { RefusalError } from '@/shared/api/utils/refusal-error';
@@ -136,20 +134,6 @@ export async function requireListAccess<
   const heldIn = access.conditionsFor({ permission });
   if (heldIn.length === 0) throw new RefusalError({ code: 'FORBIDDEN' });
   return { access, permission };
-}
-
-/** Where the caller may read a list: 403 for nowhere. */
-export async function requireReach<TQuestion extends AskedQuestion>({
-  authorityGuard,
-  request,
-  permission,
-}: RequireReachInput<TQuestion>): Promise<MinistryReach> {
-  const reach = await authorityGuard.resolveReach({
-    ...requestCaller({ request }),
-    permission,
-  });
-  if (!reach) throw new RefusalError({ code: 'FORBIDDEN' });
-  return reach;
 }
 
 /**

@@ -3,7 +3,6 @@ import { AuthorityService } from '../domain/authority/authority-service';
 import type {
   AuthorityActor,
   AuthorityDecision,
-  MinistryReach,
 } from '../domain/authority/types';
 import type { ChurchId } from '../domain/branded-ids/church-id';
 import type { MinistryId } from '../domain/branded-ids/ministry-id';
@@ -27,7 +26,6 @@ import type {
   MinistryMembershipQuestionInput,
   ResolveActorInput,
   ResolveCallerCapabilitiesInput,
-  ResolveReachRequest,
 } from '../domain/contracts/application/authority-manager';
 import type { AuthorityActorRepository } from '../domain/contracts/infrastructure/authority-actor.repository';
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
@@ -39,7 +37,6 @@ import type {
   AskedCatalog,
   AskedQuestion,
   MinistryPermission,
-  ReachPermission,
 } from '../domain/permissions/permission-question';
 import { recordQuestion } from '../domain/permissions/record-question';
 
@@ -125,15 +122,6 @@ export class DbAuthorityManager<
     const { catalog } = this;
     const actor = await this.resolveActor(input);
     return AuthorityService.accessOf({ catalog, actor });
-  }
-
-  async resolveReach(
-    input: ResolveReachRequest<ReachPermission<TQuestion>>,
-  ): Promise<MinistryReach | null> {
-    const { permission } = input;
-    const { catalog } = this;
-    const actor = await this.resolveActor(input);
-    return AuthorityService.resolveReach({ catalog, actor, permission });
   }
 
   async canManageInvitations(

@@ -2,7 +2,6 @@ import type {
   AuthorityActor,
   AuthorityDecision,
   DecidePermissionInput,
-  MinistryReach,
   PermissionScope,
 } from '../../authority/types';
 import type { ChurchId } from '../../branded-ids/church-id';
@@ -19,7 +18,6 @@ import type {
   AskedCatalog,
   AskedQuestion,
   MinistryPermission,
-  ReachPermission,
 } from '../../permissions/permission-question';
 import type { AuthorityActorRepository } from '@/modules/core/domain/contracts/infrastructure/authority-actor.repository';
 import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
@@ -56,10 +54,6 @@ export interface DecideMinistryPermissionRequest<TPermission>
   extends AuthorityCaller {
   permission: TPermission;
   ministryId: MinistryId;
-}
-
-export interface ResolveReachRequest<TPermission> extends AuthorityCaller {
-  permission: TPermission;
 }
 
 /** One stored offer: a Ministry Invitation's Ministry and stored level, or neither for a Church offer. */
@@ -158,10 +152,6 @@ export interface IAuthorityManager<
    * A caller whose facts don't fit the Church holds nothing.
    */
   resolveAccess(input: AuthorityCaller): Promise<AskedAccess<TQuestion>>;
-  /** Where the caller may read a list; null for nowhere. */
-  resolveReach(
-    input: ResolveReachRequest<ReachPermission<TQuestion>>,
-  ): Promise<MinistryReach | null>;
   /** Whether the caller may resend or revoke each offer, in input order; one actor read. */
   canManageInvitations(input: CanManageInvitationsInput): Promise<boolean[]>;
   /** The gatekeeper's target-aware Ministry Membership decision for one stored target. */

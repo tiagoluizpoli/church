@@ -8,7 +8,6 @@ import type { CorePermissionQuestion } from '../permissions/core-access';
 import type {
   AskedCatalog,
   AskedQuestion,
-  ReachPermission,
 } from '../permissions/permission-question';
 
 export const CHURCH_ACCESS_LEVEL_OPTIONS = ['member', 'admin'] as const;
@@ -100,14 +99,3 @@ export interface DecidePermissionAnywhereInput<
 > extends AccessOfInput<TQuestion> {
   permission: TQuestion['permission'];
 }
-
-export interface ResolveReachInput<
-  TQuestion extends AskedQuestion = CorePermissionQuestion,
-> extends Pick<DecidePermissionInput<TQuestion>, 'catalog' | 'actor'> {
-  permission: ReachPermission<TQuestion>;
-}
-
-/** Every Ministry of the Church, or only the ones listed. */
-export type MinistryReach =
-  | { kind: 'church' }
-  | { kind: 'ministries'; ministryIds: MinistryId[] };

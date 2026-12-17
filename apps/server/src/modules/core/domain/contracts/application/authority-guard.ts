@@ -17,6 +17,5 @@ export type IAuthorityGuard<
   | 'decidePermissionAnywhere'
   | 'decideMinistryPermission'
   | 'resolveAccess'
-  | 'resolveReach'
   | 'resolveCallerCapabilities'
 >;

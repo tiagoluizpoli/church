@@ -51,12 +51,6 @@ export interface RequireListAccessInput<
   permission: TPermission;
 }
 
-export interface RequireReachInput<
-  TQuestion extends AskedQuestion = CorePermissionQuestion,
-> extends PermissionAccessInput<TQuestion> {
-  permission: ReachPermission<TQuestion>;
-}
-
 /** For one permission about the caller's own Volunteer profile. */
 export interface AssertOwnVolunteerPermissionInput<
   TQuestion extends AskedQuestion = CorePermissionQuestion,

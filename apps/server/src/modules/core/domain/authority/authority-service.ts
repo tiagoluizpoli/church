@@ -9,7 +9,6 @@ import type {
   AskedQuestion,
   AskedRecord,
 } from '../permissions/permission-question';
-import { recordQuestion } from '../permissions/record-question';
 import type {
   AccessOfInput,
   AuthorityActor,
@@ -20,9 +19,7 @@ import type {
   HeldRolesInput,
   IsChurchAdminInput,
   MinistryMembershipFact,
-  MinistryReach,
   PermissionScope,
-  ResolveReachInput,
 } from './types';
 
 interface DenyInput {
@@ -196,31 +193,6 @@ export const AuthorityService = {
       if (!(error instanceof PermissionNotHeldError)) throw error;
       return deny({ reason: 'INSUFFICIENT_ACCESS_LEVEL' });
     }
-  },
-
-  /**
-   * Where a caller may read a list: the whole Church, else each Ministry of
-   * theirs, in membership order; null for nowhere.
-   */
-  resolveReach<TQuestion extends AskedQuestion>({
-    catalog,
-    actor,
-    permission,
-  }: ResolveReachInput<TQuestion>): MinistryReach | null {
-    const { activeChurchId: churchId } = actor;
-    const holds = (ministryId: MinistryId | null) => {
-      const question = recordQuestion<TQuestion>({
-        permission,
-        record: { churchId, ministryId },
-      });
-      return AuthorityService.decide({ catalog, actor, question }).allowed;
-    };
-    if (holds(null)) return { kind: 'church' };
-    const memberOf = actor.ministryMemberships.map(
-      ({ ministryId }) => ministryId,
-    );
-    const held = [...new Set(memberOf)].filter(holds);
-    return held.length > 0 ? { kind: 'ministries', ministryIds: held } : null;
   },
 
   /**

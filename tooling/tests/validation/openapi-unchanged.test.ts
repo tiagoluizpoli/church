@@ -38,6 +38,22 @@ const logWith = (...keys: string[]) => `# Modules behaviour changes
 | A change | #1 | owner decided ([spec](https://example.com)) | ${keys.map((key) => `\`${key}\``).join('<br>')} |
 `;
 
+/** A log whose table holds one row per entry, each row with its Change text and keys. */
+const logWithRows = (
+  ...rows: [string, string[]][]
+) => `# Modules behaviour changes
+
+## Log
+
+| Change | Child | Reason | Explains |
+| --- | --- | --- | --- |
+${rows.map(([change, keys]) => `| ${change} | #1 | owner decided ([spec](https://example.com)) | ${keys.map((key) => `\`${key}\``).join('<br>')} |`).join('\n')}
+`;
+
+const UNLOGGED_PEOPLE = [
+  'listPeople: the OpenAPI operation changed; log `api:listPeople` in docs/modules-behaviour-changes.md if the change is intended',
+];
+
 describe('checkOpenApiUnchanged', () => {
   it('passes identical documents', () => {
     expect(
@@ -98,6 +114,45 @@ describe('checkOpenApiUnchanged', () => {
     ).toEqual([
       'listPeople: the OpenAPI operation changed; log `api:listPeople` in docs/modules-behaviour-changes.md if the change is intended',
     ]);
+  });
+
+  it('lets a new row explain an operation an earlier row already logged', () => {
+    expect(
+      checkOpenApiUnchanged({
+        base: BASE,
+        head: PEOPLE_CHANGED,
+        log: logWithRows(
+          ['An earlier change', ['api:listPeople']],
+          ['A new change', ['api:listPeople']],
+        ),
+        baseLog: logWithRows(['An earlier change', ['api:listPeople']]),
+      }),
+    ).toEqual([]);
+  });
+
+  it('does not let an earlier row reworded, with no new row, explain a new difference', () => {
+    expect(
+      checkOpenApiUnchanged({
+        base: BASE,
+        head: PEOPLE_CHANGED,
+        log: logWithRows(['An earlier change, reworded', ['api:listPeople']]),
+        baseLog: logWithRows(['An earlier change', ['api:listPeople']]),
+      }),
+    ).toEqual(UNLOGGED_PEOPLE);
+  });
+
+  it('counts a key written twice in one row once', () => {
+    expect(
+      checkOpenApiUnchanged({
+        base: BASE,
+        head: PEOPLE_CHANGED,
+        log: logWithRows([
+          'An earlier change',
+          ['api:listPeople', 'api:listPeople'],
+        ]),
+        baseLog: logWithRows(['An earlier change', ['api:listPeople']]),
+      }),
+    ).toEqual(UNLOGGED_PEOPLE);
   });
 
   it('passes a difference explained by an api: key added since the merge base', () => {

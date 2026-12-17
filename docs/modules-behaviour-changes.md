@@ -49,8 +49,10 @@ happens, where it was found and how to reproduce it.
   `bun run validate:openapi-unchanged` generates the document at the merge
   base with `develop-modules` and at the branch, and fails on any byte
   difference unless every changed operation (added, removed or altered) has
-  its key, added to the log since that merge base: a key an earlier step
-  logged explains only its own change. A difference outside every
+  its key in a row added to the log since that merge base: a key explains a
+  change only when more rows of the Log table carry it than at the merge
+  base, so an earlier row, reworded or not, explains only its own change, and
+  a key twice in one row counts once. A difference outside every
   operation, such as `info` or `tags`, has no key and always fails. The
   comparison harness compares screens, so it must skip `api:` keys.
 

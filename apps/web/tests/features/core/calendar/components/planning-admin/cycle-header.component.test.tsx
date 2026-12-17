@@ -90,7 +90,7 @@ describe('CycleHeader (T058)', () => {
     expect(nameStatusChip).not.toBe(periodChip);
     expect(nameStatusChip).toHaveTextContent('August 2026');
     expect(screen.getByTestId('selected-cycle-state')).toHaveTextContent(
-      m.cycle_state_sent(),
+      m.cycle_state_open(),
     );
     expect(periodChip).toHaveTextContent('01/08/2026');
     expect(periodChip).toHaveTextContent('31/08/2026');

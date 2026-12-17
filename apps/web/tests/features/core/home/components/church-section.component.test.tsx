@@ -384,7 +384,7 @@ describe('Cycle band timeline', () => {
       'Planejar um ciclo',
     );
     expect(m.home_setup_cycle({}, { locale: 'pt-BR' })).toBe(
-      'Planeje e envie um ciclo',
+      'Planeje e abra um ciclo',
     );
   });
 });

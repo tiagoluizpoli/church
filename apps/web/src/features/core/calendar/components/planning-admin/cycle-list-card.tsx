@@ -56,7 +56,7 @@ function statusName({ status }: StatusNameInput): string {
   if (status === CURRENT) return m.cycles_status_current();
   if (status === 'all') return m.cycles_status_all();
   if (status === 'draft') return m.cycles_chip_draft();
-  if (status === 'open') return m.cycles_chip_sent();
+  if (status === 'open') return m.cycles_chip_open();
   return m.cycles_chip_past();
 }
 

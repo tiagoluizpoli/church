@@ -163,7 +163,7 @@ test.describe('DL4-X2 network failure on open', () => {
 
     // The confirmation stays open with the failure, ready to retry.
     await expect(page.getByTestId('cycle-open-error')).toHaveText(
-      m.cycle_send_failed({}, { locale: 'pt-BR' }),
+      m.cycle_open_failed({}, { locale: 'pt-BR' }),
     );
     await expect(page.getByTestId('confirm-cycle-open-button')).toBeEnabled();
     await expect(page.getByTestId('selected-cycle-state')).toHaveText(

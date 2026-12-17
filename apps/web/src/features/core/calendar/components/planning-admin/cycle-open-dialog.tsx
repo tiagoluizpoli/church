@@ -49,7 +49,7 @@ export function CycleOpenAction({
         aria-describedby={isEmpty ? 'open-cycle-empty-reason' : undefined}
         onClick={() => setIsConfirming(true)}
       >
-        {m.cycle_review_send()}
+        {m.cycle_review_open()}
       </Button>
       {isEmpty ? (
         <p
@@ -101,15 +101,15 @@ function isRecoverableSummaryError({ error }: RefusalInput) {
 function refusalMessage({ error }: RefusalInput) {
   return isAxiosError(error) && error.response
     ? requestErrorMessage(error)
-    : m.cycle_send_failed();
+    : m.cycle_open_failed();
 }
 
 function prefillMessage(count: number) {
-  if (count === 0) return m.cycle_send_prefill_zero();
+  if (count === 0) return m.cycle_open_prefill_zero();
   return pluralMessage({
     count,
-    one: m.cycle_send_prefill_one,
-    other: () => m.cycle_send_prefill_other({ count }),
+    one: m.cycle_open_prefill_one,
+    other: () => m.cycle_open_prefill_other({ count }),
   });
 }
 
@@ -157,7 +157,7 @@ export function CycleOpenDialog({
         // Open Cycles now appear in every leader's Schedules.
         ...cycleOpened.map((filters) => queryClient.invalidateQueries(filters)),
       ]);
-      toast.success(m.cycle_send_success());
+      toast.success(m.cycle_open_success());
       onClose();
     },
   });
@@ -180,16 +180,16 @@ export function CycleOpenDialog({
       >
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {m.cycle_send_title({ cycleName })}
+            {m.cycle_open_title({ cycleName })}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {m.cycle_send_irreversible()}
+            {m.cycle_open_irreversible()}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogBody className="dialog-list-fade grid gap-4 md:max-h-96">
           {summary.isPending ? (
             <Pending
-              label={m.cycle_send_summary_loading()}
+              label={m.cycle_open_summary_loading()}
               className="space-y-2"
             >
               <Skeleton className="h-4 w-full" />
@@ -197,7 +197,7 @@ export function CycleOpenDialog({
             </Pending>
           ) : canRetrySummary ? (
             <RetryAlert
-              message={m.cycle_send_summary_error()}
+              message={m.cycle_open_summary_error()}
               testId="cycle-open-summary-error"
               onRetry={() => summary.refetch()}
               disabled={summary.isFetching}
@@ -207,9 +207,9 @@ export function CycleOpenDialog({
               <li>
                 {pluralMessage({
                   count: summary.data.eventCount,
-                  one: m.cycle_send_events_one,
+                  one: m.cycle_open_events_one,
                   other: () =>
-                    m.cycle_send_events_other({
+                    m.cycle_open_events_other({
                       count: summary.data.eventCount,
                     }),
                 })}
@@ -236,7 +236,7 @@ export function CycleOpenDialog({
         </AlertDialogBody>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={opening.isPending}>
-            {m.cycle_send_cancel()}
+            {m.cycle_open_cancel()}
           </AlertDialogCancel>
           <AlertDialogAction
             disabled={
@@ -251,8 +251,8 @@ export function CycleOpenDialog({
           >
             {opening.isPending ? <Spinner /> : null}
             {opening.isPending
-              ? m.cycle_review_sending()
-              : m.cycle_review_send()}
+              ? m.cycle_review_opening()
+              : m.cycle_review_open()}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

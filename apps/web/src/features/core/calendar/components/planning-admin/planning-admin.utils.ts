@@ -343,7 +343,7 @@ export function cycleIsReadOnly({ cycle }: SelectedCycleInput): boolean {
 }
 
 export function cycleStateLabel({ state }: CycleStateLabelInput): string {
-  if (state === 'open') return m.cycle_state_sent();
+  if (state === 'open') return m.cycle_state_open();
   if (state === 'past') return m.cycle_state_past();
   return m.cycle_state_draft();
 }

@@ -236,7 +236,7 @@ test.describe('Cycles table view — desktop (US1/US2)', () => {
     await page.getByTestId('open-cycle-button').click();
     await page.getByTestId('confirm-cycle-open-button').click();
     await expect(page.getByTestId('selected-cycle-state')).toHaveText(
-      m.cycle_state_sent({}, { locale: 'pt-BR' }),
+      m.cycle_state_open({}, { locale: 'pt-BR' }),
     );
 
     const calendarTable = page.getByRole('grid', {
@@ -407,7 +407,7 @@ test.describe('Cycles day/time block edit and delete (US3)', () => {
     await page.getByTestId('open-cycle-button').click();
     await page.getByTestId('confirm-cycle-open-button').click();
     await expect(page.getByTestId('selected-cycle-state')).toHaveText(
-      m.cycle_state_sent({}, { locale: 'pt-BR' }),
+      m.cycle_state_open({}, { locale: 'pt-BR' }),
     );
     await expect(
       table.getByRole('button', { name: /^Excluir dia/ }),
@@ -522,7 +522,7 @@ test.describe('Cycles mobile add/edit/delete (US1, 021)', () => {
     await page.getByTestId('open-cycle-button').click();
     await page.getByTestId('confirm-cycle-open-button').click();
     await expect(page.getByTestId('selected-cycle-state')).toHaveText(
-      m.cycle_state_sent({}, { locale: 'pt-BR' }),
+      m.cycle_state_open({}, { locale: 'pt-BR' }),
     );
     // An Open Cycle still takes a new Event through the complete editor.
     await expect(
@@ -572,7 +572,7 @@ test.describe('Cycles mobile add/edit/delete (US1, 021)', () => {
     await secondPage.getByTestId('open-cycle-button').click();
     await secondPage.getByTestId('confirm-cycle-open-button').click();
     await expect(secondPage.getByTestId('selected-cycle-state')).toHaveText(
-      m.cycle_state_sent({}, { locale: 'pt-BR' }),
+      m.cycle_state_open({}, { locale: 'pt-BR' }),
     );
     await secondContext.close();
 

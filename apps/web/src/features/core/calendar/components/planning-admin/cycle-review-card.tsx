@@ -234,7 +234,7 @@ export function CycleReviewCard({
                     {m.cycle_review_title()}
                   </div>
                   <div className="text-muted-foreground text-xs">
-                    {m.cycle_review_send_hint()}
+                    {m.cycle_review_open_hint()}
                   </div>
                 </div>
                 <CycleOpenAction

@@ -55,7 +55,7 @@ function render({ eventCount = 3, queryClient }: RenderInput = {}) {
 async function openConfirmation({ queryClient }: RenderInput = {}) {
   const user = userEvent.setup();
   render({ queryClient });
-  await user.click(screen.getByRole('button', { name: m.cycle_review_send() }));
+  await user.click(screen.getByRole('button', { name: m.cycle_review_open() }));
   return user;
 }
 
@@ -89,7 +89,7 @@ describe('Open Cycle confirmation', () => {
   it('disables Open on an empty Draft and says why', () => {
     render({ eventCount: 0 });
 
-    const button = screen.getByRole('button', { name: m.cycle_review_send() });
+    const button = screen.getByRole('button', { name: m.cycle_review_open() });
     expect(button).toBeDisabled();
     expect(button).toHaveAccessibleDescription(m.error_empty_cycle());
   });
@@ -99,13 +99,13 @@ describe('Open Cycle confirmation', () => {
 
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent(
-      m.cycle_send_title({ cycleName: 'Outubro' }),
+      m.cycle_open_title({ cycleName: 'Outubro' }),
     );
-    expect(dialog).toHaveTextContent(m.cycle_send_irreversible());
+    expect(dialog).toHaveTextContent(m.cycle_open_irreversible());
     expect(
-      await screen.findByText(m.cycle_send_events_other({ count: 3 })),
+      await screen.findByText(m.cycle_open_events_other({ count: 3 })),
     ).toBeVisible();
-    expect(screen.getByText(m.cycle_send_prefill_one())).toBeVisible();
+    expect(screen.getByText(m.cycle_open_prefill_one())).toBeVisible();
     expect(getCycleOpenSummary).toHaveBeenCalledWith('cycle-1');
   });
 
@@ -123,7 +123,7 @@ describe('Open Cycle confirmation', () => {
     const confirm = await screen.findByTestId('confirm-cycle-open-button');
 
     const loading = screen.getByRole('status', {
-      name: m.cycle_send_summary_loading(),
+      name: m.cycle_open_summary_loading(),
     });
     expect(loading).toHaveAttribute('aria-busy', 'true');
     await waitFor(() =>
@@ -170,7 +170,7 @@ describe('Open Cycle confirmation', () => {
     const user = await openConfirmation();
     const alert = await screen.findByTestId('cycle-open-summary-error');
     const confirm = screen.getByTestId('confirm-cycle-open-button');
-    expect(alert).toHaveTextContent(m.cycle_send_summary_error());
+    expect(alert).toHaveTextContent(m.cycle_open_summary_error());
     expect(confirm).toBeDisabled();
     await user.click(confirm);
     expect(openCycle).not.toHaveBeenCalled();
@@ -195,7 +195,7 @@ describe('Open Cycle confirmation', () => {
     const user = await openConfirmation();
 
     await user.click(
-      await screen.findByRole('button', { name: m.cycle_send_cancel() }),
+      await screen.findByRole('button', { name: m.cycle_open_cancel() }),
     );
 
     await waitFor(() =>
@@ -218,13 +218,13 @@ describe('Open Cycle confirmation', () => {
     await user.click(confirm);
 
     expect(confirm).toBeDisabled();
-    expect(confirm).toHaveTextContent(m.cycle_review_sending());
+    expect(confirm).toHaveTextContent(m.cycle_review_opening());
     expect(openCycle).toHaveBeenCalledTimes(1);
     finish();
     await waitFor(() =>
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
     );
-    expect(toast.success).toHaveBeenCalledWith(m.cycle_send_success());
+    expect(toast.success).toHaveBeenCalledWith(m.cycle_open_success());
   });
 
   it('refreshes the Cycle and every Prepare read after Open, and leaves the builder alone', async () => {
@@ -264,7 +264,7 @@ describe('Open Cycle confirmation', () => {
     await user.click(confirm);
 
     expect(await screen.findByTestId('cycle-open-error')).toHaveTextContent(
-      m.cycle_send_failed(),
+      m.cycle_open_failed(),
     );
     await user.click(confirm);
     await waitFor(() =>
@@ -340,19 +340,19 @@ describe('Open Cycle summary refetch', () => {
       { queryClient },
     );
     await user.click(
-      screen.getByRole('button', { name: m.cycle_review_send() }),
+      screen.getByRole('button', { name: m.cycle_review_open() }),
     );
     expect(
-      await screen.findByText(m.cycle_send_events_other({ count: 3 })),
+      await screen.findByText(m.cycle_open_events_other({ count: 3 })),
     ).toBeVisible();
 
     await startHangingRefetch({ queryClient, read: getCycleOpenSummary });
 
     expect(
-      screen.getByText(m.cycle_send_events_other({ count: 3 })),
+      screen.getByText(m.cycle_open_events_other({ count: 3 })),
     ).toBeVisible();
     expect(
-      screen.queryByRole('status', { name: m.cycle_send_summary_loading() }),
+      screen.queryByRole('status', { name: m.cycle_open_summary_loading() }),
     ).toBeNull();
   });
 });

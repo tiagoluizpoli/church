@@ -97,7 +97,7 @@ describe('CycleListCard', () => {
     }
     const row = within(table).getByRole('row', { name: /Agosto/ });
     expect(row).toHaveTextContent('01/08/2026 – 28/08/2026');
-    expect(row).toHaveTextContent(m.cycle_state_sent());
+    expect(row).toHaveTextContent(m.cycle_state_open());
     const open = within(row).getByRole('link', {
       name: m.row_actions_view_label({ name: 'Agosto' }),
     });

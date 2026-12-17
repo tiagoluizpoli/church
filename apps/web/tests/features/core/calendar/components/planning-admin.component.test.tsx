@@ -153,7 +153,7 @@ describe('Cycles routes step-sequence gating (T038, T056)', () => {
     );
 
     expect(await screen.findByTestId('selected-cycle-state')).toHaveTextContent(
-      m.cycle_state_sent(),
+      m.cycle_state_open(),
     );
     expect(
       screen.queryByTestId('open-apply-templates-dialog-button'),
@@ -751,7 +751,7 @@ describe('Cycle header visibility (chip-leak fix)', () => {
       `${m.cycles_chip_draft()}1`,
     );
     expect(screen.getByTestId('cycles-open-chip')).toHaveTextContent(
-      `${m.cycles_chip_sent()}2`,
+      `${m.cycles_chip_open()}2`,
     );
     expect(screen.getByTestId('cycles-past-chip')).toHaveTextContent(
       `${m.cycles_chip_past()}3`,
@@ -914,7 +914,7 @@ describe('Direct Cycle review route', () => {
     renderCycles('/app/cycles/cycle-1');
 
     expect(await screen.findByTestId('selected-cycle-state')).toHaveTextContent(
-      state === 'open' ? m.cycle_state_sent() : m.cycle_state_past(),
+      state === 'open' ? m.cycle_state_open() : m.cycle_state_past(),
     );
     expect(screen.getByTestId('cycle-event-count-chip')).toHaveTextContent('1');
     expect(
@@ -950,11 +950,11 @@ describe('Direct Cycle review route', () => {
     renderCycles('/app/cycles/cycle-1');
 
     await user.click(await screen.findByTestId('open-cycle-button'));
-    expect(await screen.findByText(m.cycle_send_prefill_zero())).toBeVisible();
+    expect(await screen.findByText(m.cycle_open_prefill_zero())).toBeVisible();
     await user.click(screen.getByTestId('confirm-cycle-open-button'));
 
     expect(await screen.findByTestId('selected-cycle-state')).toHaveTextContent(
-      m.cycle_state_sent(),
+      m.cycle_state_open(),
     );
     await waitFor(() =>
       expect(screen.queryByTestId('open-cycle-button')).not.toBeInTheDocument(),

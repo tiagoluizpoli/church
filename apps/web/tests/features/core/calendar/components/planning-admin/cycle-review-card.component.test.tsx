@@ -375,7 +375,7 @@ describe('CycleReviewCard table view (US2)', () => {
     await selectTheOnlyCycle();
 
     expect(await screen.findByTestId('open-cycle-button')).toHaveTextContent(
-      'Enviar aos ministérios',
+      'Abrir ciclo',
     );
     expect(
       screen.getByText(/Confirme as datas, os horários e os tipos de evento/),

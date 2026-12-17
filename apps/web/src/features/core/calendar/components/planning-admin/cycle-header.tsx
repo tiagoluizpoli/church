@@ -86,7 +86,7 @@ export function CycleListStats() {
       />
       <HeaderStatChip
         testId="cycles-open-chip"
-        label={m.cycles_chip_sent()}
+        label={m.cycles_chip_open()}
         value={String(counts.open)}
       />
       <HeaderStatChip

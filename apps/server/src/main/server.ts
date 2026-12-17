@@ -1,6 +1,6 @@
 import { db } from '@church/db';
 import { env } from '@church/env/server';
-import { type IOutboxPoller, OutboxPoller } from '@lunalabs/notifications';
+import type { IOutboxPoller } from '@lunalabs/notifications';
 import { sql } from 'drizzle-orm';
 import { createCompositionRoot } from './di/composition-root';
 import { ElapsedCyclePoller } from './elapsed-cycle-poller';
@@ -8,12 +8,12 @@ import { registerErrorReportTunnel } from './fastify/error-report-tunnel';
 import { registerReadiness } from './fastify/readiness';
 import { registerControllers } from './fastify/register-controllers';
 import { createFastify } from './fastify/setup';
+import { createOutboxPoller } from './outbox-poller';
 import { createShutdown, logUnhandledRejection } from './shutdown';
 import type { LogEntry } from './shutdown.types';
 import type { IElapsedCyclePoller } from '@/modules/core/domain/contracts/application/elapsed-cycle-poller';
 import { serializeError } from '@/modules/core/infrastructure/privacy/privacy';
 import { initErrorReporting } from '@/modules/core/infrastructure/services/sentry-error-reporter';
-import { OtelTracing } from '@/shared/infrastructure/services/otel-tracing';
 
 async function start(): Promise<void> {
   const reportingDsn = initErrorReporting({
@@ -58,12 +58,11 @@ async function start(): Promise<void> {
       ? app.log.info(message)
       : app.log.error({ err: error }, message);
 
-  const outboxPoller: IOutboxPoller = new OutboxPoller({
+  const outboxPoller: IOutboxPoller = createOutboxPoller({
+    app,
     drainer: root.outboxDrainer,
     intervalMs: env.OUTBOX_POLL_INTERVAL_MS,
     batchSize: env.OUTBOX_DRAIN_BATCH_SIZE,
-    logError: (message) => app.log.error(message),
-    tracing: new OtelTracing(),
   });
   outboxPoller.start();
   const elapsedCyclePoller: IElapsedCyclePoller = new ElapsedCyclePoller({

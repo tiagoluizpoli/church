@@ -6,7 +6,7 @@ Shared config read by the server and the web app: policy values and `parked` swi
 
 1. Add it to `appConfigSchema` in `src/index.ts` with a real constraint (`positiveInt` for durations, caps, days, minutes; `z.boolean()` for switches), then to the `appConfig` value, grouped by section (`churchInvitation`, `outbox`, ...). `AppConfig` is inferred from the schema; never hand-write it. `appConfig` is parsed once at module load, so a bad value fails at startup.
 2. Name by unit: durations `...Ms` (use the `SECOND_MS`/`MINUTE_MS`/`HOUR_MS`/`DAY_MS` constants), day counts `...Days`, minutes `...Minutes`, counts and caps plain names (`maxAttempts`, `dailyCap`).
-3. Add a schema test for the new constraint in `tests/app-config.test.ts`.
+3. Add a schema test for the new constraint in `tests/index.test.ts`.
 
 ## Read it
 

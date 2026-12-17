@@ -240,6 +240,7 @@ describe('no-docker unit tests picked by import graph', () => {
         '@lunalabs/notifications',
         '@lunalabs/permissions',
         '@lunalabs/time',
+        '@lunalabs/timed-work',
       ]),
     ]);
   });

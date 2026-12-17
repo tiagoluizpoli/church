@@ -90,5 +90,5 @@ export type {
 export type * from './outbox-kinds';
 export { OutboxPoller } from './outbox-poller';
 export type { IOutboxPoller, OutboxPollerOptions } from './outbox-poller.types';
-export { hasExhaustedRetries, nextRetryAt } from './outbox-retry-policy';
-export type * from './outbox-retry-policy.types';
+export { PruneSentOutboxJob } from './prune-sent-outbox-job';
+export type * from './prune-sent-outbox-job.types';

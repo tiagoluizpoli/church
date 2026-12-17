@@ -50,6 +50,7 @@
         "@lunalabs/notifications": "workspace:*",
         "@lunalabs/permissions": "workspace:*",
         "@lunalabs/time": "workspace:*",
+        "@lunalabs/timed-work": "workspace:*",
         "@opentelemetry/api": "^1.10.0",
         "@opentelemetry/exporter-trace-otlp-http": "^0.302.0",
         "@opentelemetry/instrumentation-pg": "^0.79.0",
@@ -210,6 +211,7 @@
         "@lunalabs/building-blocks": "workspace:*",
         "@lunalabs/email": "workspace:*",
         "@lunalabs/time": "workspace:*",
+        "@lunalabs/timed-work": "workspace:*",
         "zod": "catalog:",
       },
       "devDependencies": {
@@ -237,6 +239,18 @@
       "dependencies": {
         "date-fns": "^4.1.0",
         "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@types/bun": "catalog:",
+        "typescript": "^5",
+        "vitest": "catalog:",
+      },
+    },
+    "libs/timed-work": {
+      "name": "@lunalabs/timed-work",
+      "version": "1.0.0",
+      "dependencies": {
+        "@lunalabs/time": "workspace:*",
       },
       "devDependencies": {
         "@types/bun": "catalog:",
@@ -974,6 +988,8 @@
     "@lunalabs/permissions": ["@lunalabs/permissions@workspace:libs/permissions"],
 
     "@lunalabs/time": ["@lunalabs/time@workspace:libs/time"],
+
+    "@lunalabs/timed-work": ["@lunalabs/timed-work@workspace:libs/timed-work"],
 
     "@modelcontextprotocol/core": ["@modelcontextprotocol/core@2.4.0", "", { "dependencies": { "zod": "^4.2.0" } }, "sha512-z8QBKqdfXLPzkLQuG4xp8hrVEMm1PZ1IgxMN2sMbJiFiAKOWXnAzogXn2W4aqIBlP1ea6U5yiqVquvUNM1Cj6Q=="],
 

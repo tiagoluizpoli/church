@@ -112,6 +112,38 @@ Owner rules: the backend owns ordering and filtering.
   (grouped by its keys, `DISTINCT` over its keys, a table with no `id`) names
   its unique key the same way.
 
+## Timed work
+
+Timed work (`@lunalabs/timed-work`, spec
+[#1548](https://github.com/tiagoluizpoli/church/issues/1548)) runs the app's
+repeating jobs on its own loop, apart from the outbox's. A job is a
+`TimedJob`: a name (`<area>.<verb-object>`), an interval from platform
+configuration, and a `run`. Its `timed_job` row remembers when it last
+succeeded, so a restart runs nothing early. A job is one file, plus one entry
+in the job list of `main/di/composition-root.ts`. Its rules (the `TimedJob`
+doc comment has them in general words):
+
+- **Safe to run twice.** A run past its limit may still be working when the
+  next one starts.
+- **Small batches.** Ten minutes is the limit for every job. A job that can
+  grow with the number of Churches works in small batches and leaves the rest
+  for its next run.
+- **Check again.** It reads the current state when it runs, and does nothing
+  if it isn't needed.
+- **Module state.** Timed work never checks it; the job does. A paid Module's
+  job picks only Churches where its Module is on. Under the Billing Lock, a
+  job that only informs still runs, and one that starts new work doesn't.
+  Legal, retention and billing jobs never filter.
+
+A job that keeps failing tells the owner. At its 5th failure in a row
+(`timedWork.reportAfterFailures`) the runner sends one `TimedJobFailedError`
+report tagged `timed_job` and `timed_job_error`, and from then on writes
+`[TimedWork] job <name> failed <n> times in a row: <error name>` at error level
+for each failure. A lost run counts too. The row, the line and the report get
+the same name from one function, never the message; the report never carries
+the job's error. The Grafana rule is in
+[alerting](../operations/alerting.md).
+
 ## Migrations come from drizzle
 
 Change the schema in `packages/db/src/schema`, then run `bun run db:generate`
@@ -122,7 +154,8 @@ below, added when the file is created.
 
 Tables live in one folder per Module under `packages/db/src/schema/`: `core/`,
 `scheduling/`, and one per Supporting Module that owns tables
-(`notifications/`, `email/`, `permissions/`). Each file holds one Module's tables, because the
+(`notifications/`, `email/`, `permissions/`,
+`timed-work/`). Each file holds one Module's tables, because the
 boundary guard reads a table's Module from its folder. `schema/index.ts`
 re-exports every file, so `@church/db` imports never name the folder.
 

@@ -23,3 +23,4 @@ export * from './scheduling/participation';
 export * from './scheduling/planning';
 export * from './scheduling/scheduling';
 export * from './scheduling/swap-requests';
+export * from './timed-work/timed-job';

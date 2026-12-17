@@ -46,6 +46,7 @@ import {
   team,
   templatePrecedence,
   templateTimeBlock,
+  timedJob,
   todo,
   unavailableShift,
   user,
@@ -315,6 +316,11 @@ async function seedEveryTenantedTable(): Promise<void> {
   await testDb.insert(runtimeConfiguration).values({
     code: 'email_delivery_mode',
     value: 'mailpit',
+  });
+
+  await testDb.insert(timedJob).values({
+    name: 'truncation-root.job',
+    lastSuccessAt: new Date('2030-01-01T00:00:00Z'),
   });
 
   await testDb.insert(cycle).values({

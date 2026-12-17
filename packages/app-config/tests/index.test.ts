@@ -119,3 +119,43 @@ describe('undo window policy', () => {
     }
   });
 });
+
+describe('timed work config', () => {
+  it('polls every 10 seconds, limits a run to 10 minutes, waits at most 60 minutes to retry and reports at 5 failures', () => {
+    expect(appConfig.timedWork).toEqual({
+      pollIntervalMs: 10_000,
+      runLimitMs: 10 * 60 * 1000,
+      backoffCapMinutes: 60,
+      reportAfterFailures: 5,
+    });
+  });
+
+  it('refuses a zero or fractional number', () => {
+    for (const timedWork of [
+      { ...appConfig.timedWork, pollIntervalMs: 0 },
+      { ...appConfig.timedWork, runLimitMs: 1.5 },
+      { ...appConfig.timedWork, backoffCapMinutes: -60 },
+      { ...appConfig.timedWork, reportAfterFailures: 0 },
+    ]) {
+      expect(
+        appConfigSchema.safeParse({ ...appConfig, timedWork }).success,
+      ).toBe(false);
+    }
+  });
+});
+
+describe('outbox sent pruning', () => {
+  it('prunes sent rows every hour, keeping them 30 days', () => {
+    expect(appConfig.outbox.sentPruneIntervalMs).toBe(60 * 60 * 1000);
+    expect(appConfig.outbox.sentRetentionMs).toBe(30 * 24 * 60 * 60 * 1000);
+  });
+
+  it('refuses a zero, negative or fractional prune interval', () => {
+    for (const sentPruneIntervalMs of [0, -1000, 1.5]) {
+      const outbox = { ...appConfig.outbox, sentPruneIntervalMs };
+      expect(appConfigSchema.safeParse({ ...appConfig, outbox }).success).toBe(
+        false,
+      );
+    }
+  });
+});

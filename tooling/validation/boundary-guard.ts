@@ -114,7 +114,7 @@ const folderRules = ({ paidModules }: FolderRulesInput): FolderRule[] => [
   },
   {
     folder:
-      /^packages\/db\/src\/schema\/(?:core|notifications|email|permissions)\//,
+      /^packages\/db\/src\/schema\/(?:core|notifications|email|permissions|timed-work)\//,
     kind: 'core',
     owner: 'core',
   },

@@ -98,6 +98,8 @@ const ALLOWED_TAGS: ReadonlySet<string> = new Set([
   'church_id',
   'outbox_message_id',
   'outbox_kind',
+  'timed_job',
+  'timed_job_error',
 ]);
 
 // Zod drops unknown keys, so each schema is the allowlist: the exception

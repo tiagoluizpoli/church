@@ -74,6 +74,19 @@ export const appConfigSchema = z.object({
      * `notification` row or an Invitation's delivery history still reads them.
      */
     sentRetentionMs: positiveInt,
+    /** How often the `outbox.prune-sent` timed job deletes sent rows past their retention. */
+    sentPruneIntervalMs: positiveInt,
+  }),
+  /** Timed work: the app's repeating jobs, run on their own loop (spec #1548). */
+  timedWork: z.object({
+    /** How often the loop looks for due jobs; a job runs at most this late. */
+    pollIntervalMs: positiveInt,
+    /** A run past this counts as failed, and a claim this old is a lost run. */
+    runLimitMs: positiveInt,
+    /** The longest wait before a failed job is tried again. */
+    backoffCapMinutes: positiveInt,
+    /** The failure in a row that sends the one error report. */
+    reportAfterFailures: positiveInt,
   }),
   swapRequest: z.object({
     /** The reason (the request's note) needs at least this many trimmed characters. */
@@ -171,6 +184,13 @@ export const appConfig = appConfigSchema.parse({
     processingLeaseMs: 10 * MINUTE_MS,
     emailIdempotencyRetentionMs: DAY_MS,
     sentRetentionMs: 30 * DAY_MS,
+    sentPruneIntervalMs: HOUR_MS,
+  },
+  timedWork: {
+    pollIntervalMs: 10 * SECOND_MS,
+    runLimitMs: 10 * MINUTE_MS,
+    backoffCapMinutes: 60,
+    reportAfterFailures: 5,
   },
   swapRequest: { noteMinLength: 10, noteMaxLength: 500 },
   undoWindow: { lengthMs: 10 * SECOND_MS },

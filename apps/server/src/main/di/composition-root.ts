@@ -1,6 +1,8 @@
 import { appConfig } from '@church/app-config';
 import { db } from '@church/db';
 import { env } from '@church/env/server';
+import { PruneSentOutboxJob } from '@lunalabs/notifications';
+import { type TimedJob, TimedWorkRunner } from '@lunalabs/timed-work';
 import { buildAuth } from './build-auth';
 import { buildControllers } from './build-controllers';
 import { buildManagers } from './build-managers';
@@ -40,10 +42,29 @@ export function createCompositionRoot(
     auth,
   });
 
+  // Every job Timed work runs: adding one is one entry here.
+  const { outboxRepository, timedJobRepository } = repositories;
+  const timedJobs: TimedJob[] = [
+    new PruneSentOutboxJob({ outboxRepository, policy: config.outbox }),
+  ];
+  const { pollIntervalMs, runLimitMs, backoffCapMinutes, reportAfterFailures } =
+    config.timedWork;
+
   return {
     controllers,
     outboxDrainer: managers.outboxDrainer,
     elapsedCycleResolver: managers.elapsedCycleResolver,
+    timedWork: {
+      runner: new TimedWorkRunner({
+        jobs: timedJobs,
+        repository: timedJobRepository,
+        runLimitMs,
+        backoffCapMinutes,
+        reportAfterFailures,
+        errorReporter: services.errorReporter,
+      }),
+      pollIntervalMs,
+    },
     errorReportTunnel: config.errorReportTunnel,
     errorReporter: services.errorReporter,
     locale: {

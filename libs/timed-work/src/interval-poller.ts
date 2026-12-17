@@ -46,7 +46,7 @@ export abstract class IntervalPoller {
       .then(() => undefined)
       .catch((error: unknown) => {
         // Never the raw error: it may echo bound values (an email address in a
-        // Postgres constraint message), so logs stay redacted (spec §6.6).
+        // Postgres constraint message), so logs stay redacted.
         const name = error instanceof Error ? error.name : 'UnknownError';
         this.logError(`${this.failureMessage}: ${name}`);
       })

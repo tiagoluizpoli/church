@@ -21,7 +21,8 @@ import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { env } from '@church/env/server';
 import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { hashPassword, makeSignature } from 'better-auth/crypto';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import type { LightMyRequestResponse } from 'fastify';
 import pg from 'pg';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { emailTemplates } from '@/main/di/email-templates';
@@ -42,7 +43,11 @@ import { DrizzleVolunteerRepository } from '@/modules/core/infrastructure/reposi
 import { DrizzleVolunteerTransferRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer-transfer.repository';
 import { BetterAuthRedemptionIdentityGateway } from '@/modules/core/infrastructure/services/better-auth-redemption-identity-gateway';
 import { CaptureEmailSender } from '@/modules/core/infrastructure/services/capture-email-sender';
-import { buildRole } from '@/seeds/builders/ministry';
+import {
+  buildMinistry,
+  buildMinistryInvitation,
+  buildRole,
+} from '@/seeds/builders/ministry';
 import { buildAssignment } from '@/seeds/builders/scheduling';
 import { buildVolunteer } from '@/seeds/builders/volunteer';
 import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
@@ -1256,6 +1261,169 @@ describe('accepting a Ministry Invitation while its Ministry asks for availabili
     expect(
       (await queued()).filter(({ kind }) => kind === 'availability_opened'),
     ).toEqual([]);
+  });
+});
+
+describe('accepting an invitation of the old Church while leaving it by Volunteer Transfer', () => {
+  const PASSWORD = 'correct horse battery staple';
+
+  /** dualMemberAB serves in Church B, and holds a leader offer of a second Ministry there and an offer of Church A. */
+  async function bothOffers() {
+    const userId = fixture.dualMemberAB;
+    const { churchA, churchB, adminA, adminB } = fixture;
+    const secondInB = await buildMinistry({
+      db: testDb,
+      churchId: churchB.id,
+      name: 'Second in B',
+    });
+    const offer = { db: testDb, inviteeUserId: userId };
+    const expiresAt = new Date(Date.now() + 60 * 60_000);
+    const intoA = await buildMinistryInvitation({
+      ...offer,
+      churchId: churchA.id,
+      ministryId: fixture.ministryOneA,
+      inviterId: adminA,
+      ministryAccessLevel: 'volunteer',
+      expiresAt,
+    });
+    const intoB = await buildMinistryInvitation({
+      ...offer,
+      churchId: churchB.id,
+      ministryId: secondInB.id,
+      inviterId: adminB,
+      ministryAccessLevel: 'leader',
+      expiresAt,
+    });
+    await testDb.insert(account).values({
+      id: crypto.randomUUID(),
+      accountId: userId,
+      providerId: 'credential',
+      userId,
+      password: await hashPassword(PASSWORD),
+    });
+    const cookie = await createSessionCookie({ userId });
+    const payload = await reviewedAcceptance({
+      invitationId: intoB.id,
+      cookie,
+    });
+    const transfer = () =>
+      app.inject({
+        method: 'POST',
+        url: `/api/v1/redemption/transfer/${intoA.id}/confirm`,
+        headers: { cookie },
+        payload: {
+          destinationChurchName: churchA.name,
+          password: PASSWORD,
+          idempotencyKey: crypto.randomUUID(),
+        },
+      });
+    const accept = () =>
+      app.inject({
+        method: 'POST',
+        url: `/api/v1/redemption/ministry/${intoB.id}/accept`,
+        headers: { cookie },
+        payload,
+      });
+    return { transfer, accept, secondInB };
+  }
+
+  /** Every Ministry Membership the person holds, and whether its profile has left. */
+  async function membershipsHeld() {
+    const rows = await testDb
+      .select({
+        ministryId: ministryMembership.ministryId,
+        status: ministryMembership.status,
+        leftAt: volunteer.leftAt,
+      })
+      .from(ministryMembership)
+      .innerJoin(volunteer, eq(volunteer.id, ministryMembership.volunteerId))
+      .where(eq(volunteer.userId, fixture.dualMemberAB))
+      .orderBy(asc(ministryMembership.joinedAt), asc(ministryMembership.id));
+    return rows.map(({ ministryId, status, leftAt }) => ({
+      ministryId,
+      status,
+      profile: leftAt ? 'left' : 'current',
+    }));
+  }
+
+  const oneByOne = async (
+    requests: (() => Promise<LightMyRequestResponse>)[],
+  ) => {
+    const answers: LightMyRequestResponse[] = [];
+    for (const send of requests) answers.push(await send());
+    return answers;
+  };
+  // Each stops where only its own insert needs the Church: the transfer after it
+  // retired the old profile, the acceptance after it read that profile as current.
+  const atOnce = ({ church }: { church: string }) => {
+    const lock = `SELECT 1 FROM church WHERE id = '${church}' FOR UPDATE`;
+    return async (requests: (() => Promise<LightMyRequestResponse>)[]) =>
+      (await holding({ lock, steps: requests })) as LightMyRequestResponse[];
+  };
+
+  it.each([
+    'one after the other',
+    'at the same moment',
+  ])('gives nothing in the old Church once the transfer has won, sent %s', async (sent) => {
+    const { transfer, accept, secondInB } = await bothOffers();
+    const run =
+      sent === 'at the same moment'
+        ? atOnce({ church: fixture.churchA.id })
+        : oneByOne;
+
+    const [transferred, accepted] = await run([transfer, accept]);
+
+    expect(transferred?.json()).toMatchObject({ kind: 'transferred' });
+    expect(accepted?.statusCode).toBe(200);
+    expect(accepted?.json()).toEqual({
+      kind: 'church-only',
+      sourceChurchName: fixture.churchA.name,
+      destinationChurchId: fixture.churchB.id,
+      destinationChurchName: fixture.churchB.name,
+      ministryInvitationId: expect.any(String),
+      ministryName: secondInB.name,
+    });
+    expect(await membershipsHeld()).toEqual([
+      {
+        ministryId: fixture.ministryInB,
+        status: 'inactive',
+        profile: 'left',
+      },
+      {
+        ministryId: fixture.ministryOneA,
+        status: 'active',
+        profile: 'current',
+      },
+    ]);
+  });
+
+  it.each([
+    'one after the other',
+    'at the same moment',
+  ])('ends what the acceptance gave once it has won, sent %s', async (sent) => {
+    const { transfer, accept, secondInB } = await bothOffers();
+    const run =
+      sent === 'at the same moment'
+        ? atOnce({ church: fixture.churchB.id })
+        : oneByOne;
+
+    const [accepted, transferred] = await run([accept, transfer]);
+
+    expect(accepted?.json()).toMatchObject({ kind: 'full-success' });
+    expect(transferred?.json()).toMatchObject({ kind: 'transferred' });
+    expect(await membershipsHeld()).toEqual([
+      {
+        ministryId: fixture.ministryInB,
+        status: 'inactive',
+        profile: 'left',
+      },
+      { ministryId: secondInB.id, status: 'inactive', profile: 'left' },
+      {
+        ministryId: fixture.ministryOneA,
+        status: 'active',
+        profile: 'current',
+      },
+    ]);
   });
 });
 

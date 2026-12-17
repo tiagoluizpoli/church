@@ -1,6 +1,5 @@
 import type { ChurchId } from '../../domain/branded-ids/church-id';
 import type { MinistryId } from '../../domain/branded-ids/ministry-id';
-import type { UserId } from '../../domain/branded-ids/user-id';
 import type { AcceptMinistryInvitationInput } from '../../domain/contracts/infrastructure/redemption.repository';
 import type { VolunteerRepository } from '../../domain/contracts/infrastructure/volunteer.repository';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
@@ -12,11 +11,6 @@ export interface PersistedInvitationGrant {
 
 export interface PendingInvitationRole {
   roleId: string;
-}
-
-export interface ExistingMinistryMembership {
-  id: string;
-  ministryAccessLevel: 'leader' | 'volunteer';
 }
 
 export interface DrizzleRedemptionRepositoryInput {
@@ -37,17 +31,16 @@ export interface InsertVolunteerInput {
   userId: AcceptMinistryInvitationInput['userId'];
 }
 
-export interface FindExistingMinistryMembershipInput {
+export interface LockExistingMinistryMembershipInput {
   db: AnyDrizzleDb;
   churchId: ChurchId;
-  userId: UserId;
   volunteerId: string;
   ministryId: MinistryId | string;
 }
 
 export interface TopUpMinistryMembershipInput {
   db: AnyDrizzleDb;
-  existingMembership: ExistingMinistryMembership;
+  membershipId: string;
   grantedAccessLevel: 'leader' | 'volunteer';
 }
 

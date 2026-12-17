@@ -29,18 +29,16 @@ import type {
 import type { VolunteerRepository } from '../../domain/contracts/infrastructure/volunteer.repository';
 import { CrossChurchVolunteerConflictError } from '../../domain/errors/cross-church-volunteer-conflict';
 import { PendingMinistryInvitationNotFoundError } from '../../domain/errors/pending-ministry-invitation-not-found';
-import { leadsMinistry } from './access-conditions';
 import type {
   AssertInvitationGrantScopeInput,
   DrizzleRedemptionRepositoryInput,
-  ExistingMinistryMembership,
-  FindExistingMinistryMembershipInput,
   InsertMinistryMembershipInput,
   InsertVolunteerInput,
+  LockExistingMinistryMembershipInput,
   PersistedInvitationGrant,
   TopUpMinistryMembershipInput,
 } from './drizzle-redemption.repository.types';
-import { getClient, withChurchIsolation } from './helpers';
+import { getClient, withActiveVolunteer, withChurchIsolation } from './helpers';
 import {
   grantMinistryMembershipRoles,
   insertMinistryMembership,
@@ -186,10 +184,10 @@ export class DrizzleRedemptionRepository implements RedemptionRepository {
       invitationRoles,
     });
 
-    const existingVolunteer = await this.volunteerRepository.findByUserId({
+    const currentVolunteerId = await this.lockCurrentVolunteer({
+      db,
       churchId,
       userId,
-      tx,
     });
     // Spec §7.5: an active Volunteer profile in another Church makes the
     // one-active-profile rule refuse the Ministry half. Thrown before any
@@ -197,7 +195,7 @@ export class DrizzleRedemptionRepository implements RedemptionRepository {
     // stays `pending` for a later Volunteer Transfer (§8). The partial unique
     // index on `volunteer(user_id) WHERE left_at IS NULL` is the structural
     // backstop under this check.
-    if (!existingVolunteer) {
+    if (!currentVolunteerId) {
       const activeElsewhere =
         await this.volunteerRepository.findByUserIdGlobally({ userId, tx });
       if (activeElsewhere && activeElsewhere.churchId !== churchId) {
@@ -207,20 +205,19 @@ export class DrizzleRedemptionRepository implements RedemptionRepository {
       }
     }
     const volunteerId =
-      existingVolunteer?.id ??
+      currentVolunteerId ??
       (await this.insertVolunteer({ db, churchId, userId }));
 
-    const existingMembership = await this.findExistingMinistryMembership({
+    const existingMembershipId = await this.lockExistingMinistryMembership({
       db,
       churchId,
-      userId,
       volunteerId,
       ministryId: invitationGrant.ministryId,
     });
-    const membershipId = existingMembership
+    const membershipId = existingMembershipId
       ? await this.topUpMinistryMembership({
           db,
-          existingMembership,
+          membershipId: existingMembershipId,
           grantedAccessLevel: invitationGrant.ministryAccessLevel,
         })
       : await this.insertMinistryMembership({
@@ -419,6 +416,32 @@ export class DrizzleRedemptionRepository implements RedemptionRepository {
     });
   }
 
+  /**
+   * The person's Volunteer profile in this Church, locked before it is used: a
+   * Volunteer Transfer, an undo or a direct add either waits for this
+   * acceptance or is seen by it. A profile that left while this waited is no
+   * longer current, so it comes back empty. Their order: profile, then membership.
+   */
+  private async lockCurrentVolunteer({
+    db,
+    churchId,
+    userId,
+  }: InsertVolunteerInput): Promise<string | undefined> {
+    // list-order: locks the one live volunteer profile per user (unique index)
+    const [profile] = await db
+      .select({ id: volunteer.id })
+      .from(volunteer)
+      .where(
+        and(
+          eq(volunteer.userId, userId),
+          withChurchIsolation({ table: volunteer, churchId }),
+          withActiveVolunteer(volunteer),
+        ),
+      )
+      .for('no key update');
+    return profile?.id;
+  }
+
   private async insertVolunteer({
     db,
     churchId,
@@ -436,18 +459,14 @@ export class DrizzleRedemptionRepository implements RedemptionRepository {
    * Scoped to `status = 'active'` — an inactive/left membership is not
    * "existing access" to preserve; acceptance grants a fresh one instead.
    */
-  private async findExistingMinistryMembership({
+  private async lockExistingMinistryMembership({
     db,
     churchId,
-    userId,
     volunteerId,
     ministryId,
-  }: FindExistingMinistryMembershipInput): Promise<ExistingMinistryMembership | null> {
+  }: LockExistingMinistryMembershipInput): Promise<string | undefined> {
     const [row] = await db
-      .select({
-        id: ministryMembership.id,
-        leads: leadsMinistry({ userId, churchId, ministryId }),
-      })
+      .select({ id: ministryMembership.id })
       .from(ministryMembership)
       .where(
         and(
@@ -457,30 +476,24 @@ export class DrizzleRedemptionRepository implements RedemptionRepository {
           eq(ministryMembership.status, 'active'),
         ),
       )
-      .limit(1);
-    return row
-      ? { id: row.id, ministryAccessLevel: row.leads ? 'leader' : 'volunteer' }
-      : null;
+      .limit(1)
+      .for('no key update');
+    return row?.id;
   }
 
-  /** Existing access is never reduced: 'leader' beats 'volunteer' either way. */
+  /** Existing access is never reduced: a volunteer offer leaves a leader alone. */
   private async topUpMinistryMembership({
     db,
-    existingMembership,
+    membershipId,
     grantedAccessLevel,
   }: TopUpMinistryMembershipInput): Promise<string> {
-    const resolvedAccessLevel =
-      existingMembership.ministryAccessLevel === 'leader' ||
-      grantedAccessLevel === 'leader'
-        ? 'leader'
-        : 'volunteer';
-    if (resolvedAccessLevel !== existingMembership.ministryAccessLevel) {
+    if (grantedAccessLevel === 'leader') {
       await db
         .update(ministryMembership)
-        .set({ ministryAccessLevel: resolvedAccessLevel })
-        .where(eq(ministryMembership.id, existingMembership.id));
+        .set({ ministryAccessLevel: 'leader' })
+        .where(eq(ministryMembership.id, membershipId));
     }
-    return existingMembership.id;
+    return membershipId;
   }
 
   private async insertMinistryMembership({

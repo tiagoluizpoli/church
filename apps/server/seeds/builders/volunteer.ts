@@ -241,16 +241,11 @@ async function grantLeaders({
   for (const { volunteerId, ministryId } of leaders) {
     const userId = userIdOf.get(volunteerId);
     if (!userId) throw new Error(`No Volunteer ${volunteerId} to make leader`);
-    await grantMinistryLeader({
-      db,
-      churchId,
-      ministryId,
-      userId,
-      id: deriveSeedId({
-        kind: 'ministry-leader-grant',
-        parentIds: [ministryId, userId],
-      }),
+    const id = deriveSeedId({
+      kind: 'ministry-leader-grant',
+      parentIds: [ministryId, userId],
     });
+    await grantMinistryLeader({ db, churchId, ministryId, userId, id });
   }
 }
 

@@ -143,7 +143,9 @@ export async function redeemChurchInvitation({
     );
   }
 
-  const accessLevel = pending.offeredAccessRole ?? 'member';
+  const { organizationId: churchId, offeredAccessRole } = pending;
+  const accessLevel = offeredAccessRole ?? 'member';
+  const grantId = churchGrantSeedId({ churchId, userId });
 
   await db
     .update(invitation)
@@ -152,14 +154,11 @@ export async function redeemChurchInvitation({
 
   await addChurchMember({
     db,
-    churchId: pending.organizationId,
+    churchId,
     userId,
     accessLevel,
     id: churchMembershipId,
-    grantId: churchGrantSeedId({
-      churchId: pending.organizationId,
-      userId,
-    }),
+    grantId,
   });
 }
 
@@ -397,13 +396,14 @@ export async function buildChurchMembership({
   accessLevel,
   id,
 }: BuildChurchMembershipInput): Promise<void> {
+  const grantId = churchGrantSeedId({ churchId, userId });
   await addChurchMember({
     db,
     churchId,
     userId,
     accessLevel,
     id,
-    grantId: churchGrantSeedId({ churchId, userId }),
+    grantId,
   });
 }
 
@@ -457,12 +457,8 @@ export async function buildNewChurchMemberships({
   );
   if (accessLevel !== 'admin') return;
   for (const userId of userIds) {
-    await grantChurchAdmin({
-      db,
-      churchId: organizationId,
-      userId,
-      id: churchGrantSeedId({ churchId, userId }),
-    });
+    const id = churchGrantSeedId({ churchId, userId });
+    await grantChurchAdmin({ db, churchId: organizationId, userId, id });
   }
 }
 

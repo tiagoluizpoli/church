@@ -287,7 +287,8 @@ export class DrizzleVolunteerTransferRepository
       .where(eq(volunteer.id, activeProfile.id));
 
     // 5. Former-Church Ministry Memberships go inactive and their leader grants
-    //    go (who led was read at step 2); Role / Team qualification rows and UnavailableShift records are left untouched.
+    //    go (who led was read at step 2); Role / Team qualification rows and
+    //    UnavailableShift records are left untouched.
     const membershipIds = sourceMemberships.map(({ id }) => id);
     if (membershipIds.length > 0) {
       await db

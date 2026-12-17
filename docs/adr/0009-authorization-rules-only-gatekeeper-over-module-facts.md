@@ -2,7 +2,7 @@
 
 ## Status
 
-accepted
+accepted. [ADR-0023](0023-access-roles-are-module-owned-bundles.md) replaced two bullets of the Decision and the last sentence of the Consequences, each marked below, and chose the central grant table this record had rejected. The Context describes the app as it was then. The rest holds.
 
 ## Context
 
@@ -11,8 +11,8 @@ The app will grow from scheduling into a whole church system, and the MVP adds n
 ## Decision
 
 - **One gatekeeper, rules only.** `AuthorityService` is the single place that answers "may this person do this here?" for every module. It stores nothing: each request resolves the caller, the Active Church and the target scope, the facts are read from their owners and handed in, and it allows or denies. A new module adds rules (and, when needed, permissions of its own), never its own permission table or inline check.
-- **Facts stay with their owners.** Church access (`member` / `admin`) is Better Auth `member.role`, used for real; Better Auth's own role-change endpoint is blocked, so every change goes through the app's service with the last-admin guard. Ministry Membership, its Ministry Access Level and Roles stay in the Ministry module, which is the source of truth for who serves and who leads where.
-- **Leading stays on Ministry Membership.** A leader holds a Ministry Membership at `leader` level, possibly with no Roles (leads without serving), and therefore an active Volunteer profile in that Church; accepting a leader invitation creates the profile if missing. No data migration.
+- **Facts stay with their owners.** *Replaced by [ADR-0023](0023-access-roles-are-module-owned-bundles.md): `member.role` is now a plain membership, who is an admin and who leads are grants, and the last-admin guard ended because a Church always has its Owner. Original text:* Church access (`member` / `admin`) is Better Auth `member.role`, used for real; Better Auth's own role-change endpoint is blocked, so every change goes through the app's service with the last-admin guard. Ministry Membership, its Ministry Access Level and Roles stay in the Ministry module, which is the source of truth for who serves and who leads where.
+- **Leading stays on Ministry Membership.** *Replaced by [ADR-0023](0023-access-roles-are-module-owned-bundles.md): leading is a grant for that Ministry, which still requires the Ministry Membership. Original text:* A leader holds a Ministry Membership at `leader` level, possibly with no Roles (leads without serving), and therefore an active Volunteer profile in that Church; accepting a leader invitation creates the profile if missing. No data migration.
 - **Status codes.** 401 only for "not signed in"; 403 when the caller lacks the capability; 404 for an object outside the caller's scope. Missing a Volunteer profile is never a 401: such paths ask the gatekeeper.
 - **Teams leave the gatekeeper.** The `team` resource and Team facts are removed with the parked Teams code; Team tables stay as data.
 
@@ -25,4 +25,4 @@ The app will grow from scheduling into a whole church system, and the MVP adds n
 ## Consequences
 
 - A Person can lead Ministries only in the one Church where they volunteer. Revisit when a second Church is onboarded (parked in [MVP parked ideas](https://github.com/tiagoluizpoli/church/issues/396)).
-- Finer permissions later are added inside `AuthorityService` as new actions or rules over the same facts.
+- *Replaced by [ADR-0023](0023-access-roles-are-module-owned-bundles.md): each Module declares its permissions in its own `domain/permissions/` folder ([backend guidance](../agents/backend.md#permissions)), and `AuthorityService` asks them. Original text:* Finer permissions later are added inside `AuthorityService` as new actions or rules over the same facts.

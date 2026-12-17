@@ -52,7 +52,7 @@ const NEVER_CHURCH_WIDE: ReadonlySet<string> = new Set([
   'member',
 ]);
 
-/** Church Membership `admin` is the Church Access Level that manages church-wide. */
+/** `admin` is the Church Access Level of the Owner and of an Admin. */
 function isChurchAdmin(input: IsChurchAdminInput): boolean {
   return input.accessLevel === 'admin';
 }

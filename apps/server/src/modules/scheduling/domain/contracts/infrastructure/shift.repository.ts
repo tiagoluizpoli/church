@@ -118,6 +118,11 @@ export interface ListRequirementsByParticipationInput {
   participationId: MinistryParticipationId;
   /** Omitted: `all`. */
   requirements?: RequirementSelection;
+  /**
+   * `name`: Sector, then Role, as people read names. Omitted, both in lower case in
+   * the database's own order, which the boards show.
+   */
+  order?: 'name';
   tx?: TransactionContext;
 }
 

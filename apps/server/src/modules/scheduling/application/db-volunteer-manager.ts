@@ -748,6 +748,7 @@ export class DbVolunteerManager implements IVolunteerManager {
         this.shiftRepo.listRequirementsByParticipation({
           churchId,
           participationId,
+          order: 'name',
         }),
         this.assignmentRepo.listByShift({ churchId, shiftId }),
       ]);
@@ -808,12 +809,7 @@ export class DbVolunteerManager implements IVolunteerManager {
           })),
           openCount,
         };
-      })
-      .sort(
-        (a, b) =>
-          a.sectorName.localeCompare(b.sectorName) ||
-          a.roleName.localeCompare(b.roleName),
-      );
+      });
     const ownRequirement = requirements.find((requirement) =>
       assignment
         ? requirement.id === assignment.shiftRequirementId

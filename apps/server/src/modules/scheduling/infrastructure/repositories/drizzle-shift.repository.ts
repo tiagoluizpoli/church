@@ -49,6 +49,7 @@ import { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-b
 import {
   getClient,
   isValidUuid,
+  nameOrder,
   withChurchIsolation,
 } from '@/modules/core/infrastructure/repositories/helpers';
 import {
@@ -549,8 +550,12 @@ export class DrizzleShiftRepository implements ShiftRepository {
         ),
       )
       .orderBy(
-        asc(sql`lower(${sector.name})`),
-        asc(sql`lower(${role.name})`),
+        ...(input.order === 'name'
+          ? [
+              asc(nameOrder({ name: sector.name })),
+              asc(nameOrder({ name: role.name })),
+            ]
+          : [asc(sql`lower(${sector.name})`), asc(sql`lower(${role.name})`)]),
         asc(shiftRequirement.id),
       );
 

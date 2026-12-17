@@ -1,5 +1,10 @@
+import { PermissionNotHeldError } from '@lunalabs/permissions';
 import type { MinistryId } from '../branded-ids/ministry-id';
 import type { VolunteerId } from '../branded-ids/volunteer-id';
+import type {
+  CoreHeldRole,
+  MinistryReachRecord,
+} from '../permissions/core-access';
 import type {
   AuthorityAction,
   AuthorityActor,
@@ -7,11 +12,17 @@ import type {
   AuthorityDenyReason,
   AuthorityRequest,
   ChurchResource,
+  DecidePermissionAnywhereInput,
+  DecidePermissionInput,
+  HeldRolesInput,
   InvitationResource,
   IsChurchAdminInput,
   MinistryMembershipFact,
   MinistryMembershipResource,
+  MinistryReach,
   MinistryResource,
+  PermissionScope,
+  ResolveReachInput,
 } from './types';
 
 interface AuthorizeChurchResourceInput {
@@ -49,6 +60,21 @@ interface DenyInput {
 interface FindMinistryMembershipInput {
   actor: AuthorityActor;
   ministryId: MinistryId;
+}
+
+type ScopedRecord = Pick<MinistryReachRecord, 'churchId'> &
+  Partial<MinistryReachRecord>;
+
+interface FindScopeMismatchInput {
+  actor: AuthorityActor;
+  /** Left out when no record is asked about. */
+  record?: ScopedRecord;
+}
+
+interface RefusalReasonInput {
+  access: ReturnType<DecidePermissionInput['catalog']['accessFor']>;
+  record: ScopedRecord;
+  scope: PermissionScope;
 }
 
 interface EvaluateOwnedParticipationInput {
@@ -206,7 +232,141 @@ function authorizeMinistryMembershipResource(
   return permitted ? allow() : deny({ reason: 'INSUFFICIENT_ACCESS_LEVEL' });
 }
 
+/**
+ * The caller's facts as Access Roles, and the one place they become roles. Facts
+ * that contradict the Active Church give none: a stale Church Membership, or a
+ * Ministry Membership of another Church.
+ */
+function heldRoles({ actor }: HeldRolesInput): CoreHeldRole[] {
+  const { activeChurchId: churchId, churchMembership, userId } = actor;
+  if (churchMembership?.churchId !== churchId) return [];
+  const roles: CoreHeldRole[] = [
+    { role: 'member', facts: { churchId, userId } },
+  ];
+  if (isChurchAdmin(churchMembership)) {
+    roles.push({ role: 'admin', facts: { churchId } });
+  }
+  const { volunteerId } = actor;
+  if (!volunteerId) return roles;
+  const memberships = actor.ministryMemberships.filter(
+    (membership) => membership.churchId === churchId,
+  );
+  if (memberships.length > 0) {
+    roles.push({ role: 'volunteer', facts: { churchId, volunteerId } });
+  }
+  for (const { accessLevel, ministryId } of memberships) {
+    if (accessLevel !== 'leader') continue;
+    roles.push({
+      role: 'ministry-leader',
+      facts: { churchId, ministryId, userId },
+    });
+  }
+  return roles;
+}
+
+/** Facts that don't fit the Active Church refuse before any permission is asked. */
+function findScopeMismatch({
+  actor,
+  record,
+}: FindScopeMismatchInput): AuthorityDenyReason | null {
+  const { activeChurchId, churchMembership } = actor;
+  if (!churchMembership) return 'NO_CHURCH_MEMBERSHIP';
+  if (churchMembership.churchId !== activeChurchId) {
+    return 'STALE_CHURCH_MEMBERSHIP';
+  }
+  if (!record) return null;
+  if (record.churchId !== activeChurchId) return 'CROSS_CHURCH_RESOURCE';
+  const { ministryId } = record;
+  const membership =
+    ministryId && findMinistryMembership({ actor, ministryId });
+  return membership && membership.churchId !== activeChurchId
+    ? 'CONFLICTING_SCOPE'
+    : null;
+}
+
+/**
+ * Why the catalog's "no" is a 403 or a 404, for every permission: the caller of
+ * `decide` says by `scope` what a refusal may reveal (`PermissionScope`).
+ */
+function refusalReason({
+  access,
+  record: { churchId, ministryId },
+  scope,
+}: RefusalReasonInput): AuthorityDenyReason {
+  if (scope === 'function') return 'INSUFFICIENT_ACCESS_LEVEL';
+  const seesMinistry =
+    scope === 'withinMinistry' &&
+    Boolean(ministryId) &&
+    access.can({
+      permission: 'core:ministries.view',
+      record: { churchId, ministryId: ministryId ?? null },
+    });
+  return seesMinistry ? 'INSUFFICIENT_ACCESS_LEVEL' : 'OUTSIDE_SCOPE';
+}
+
 export const AuthorityService = {
+  heldRoles,
+
+  /** May this caller do this to this very record? */
+  decide({
+    catalog,
+    actor,
+    question,
+    scope = 'function',
+  }: DecidePermissionInput): AuthorityDecision {
+    const { record } = question;
+    const mismatch = findScopeMismatch({ actor, record });
+    if (mismatch) return deny({ reason: mismatch });
+    const access = catalog.accessFor({ heldRoles: heldRoles({ actor }) });
+    if (access.can(question)) return allow();
+    return deny({ reason: refusalReason({ access, record, scope }) });
+  },
+
+  /**
+   * Could this caller do it to any record at all? It answers the 403 that comes
+   * before a 404, and is never a "yes" about a record.
+   */
+  decideAnywhere({
+    catalog,
+    actor,
+    permission,
+  }: DecidePermissionAnywhereInput): AuthorityDecision {
+    const mismatch = findScopeMismatch({ actor });
+    if (mismatch) return deny({ reason: mismatch });
+    const access = catalog.accessFor({ heldRoles: heldRoles({ actor }) });
+    try {
+      access.requireAnywhere({ permission });
+      return allow();
+    } catch (error) {
+      if (!(error instanceof PermissionNotHeldError)) throw error;
+      return deny({ reason: 'INSUFFICIENT_ACCESS_LEVEL' });
+    }
+  },
+
+  /**
+   * Where a caller may read a list: the whole Church, else each Ministry of
+   * theirs, in membership order; null for nowhere.
+   */
+  resolveReach({
+    catalog,
+    actor,
+    permission,
+  }: ResolveReachInput): MinistryReach | null {
+    const { activeChurchId: churchId } = actor;
+    const holds = (ministryId: MinistryId | null) =>
+      AuthorityService.decide({
+        catalog,
+        actor,
+        question: { permission, record: { churchId, ministryId } },
+      }).allowed;
+    if (holds(null)) return { kind: 'church' };
+    const ministryIds = new Set(
+      actor.ministryMemberships.map(({ ministryId }) => ministryId),
+    );
+    const held = [...ministryIds].filter(holds);
+    return held.length > 0 ? { kind: 'ministries', ministryIds: held } : null;
+  },
+
   /**
    * Answers "is this caller a Church admin?" from their Church Access Level
    * alone, for a caller whose Church Membership is already known to be in the

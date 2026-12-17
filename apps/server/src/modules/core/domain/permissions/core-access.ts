@@ -1,3 +1,4 @@
+import type { HeldRole, PermissionCatalog } from '@lunalabs/permissions';
 import type { ChurchId } from '../branded-ids/church-id';
 import type { MinistryId } from '../branded-ids/ministry-id';
 import type { UserId } from '../branded-ids/user-id';
@@ -32,9 +33,18 @@ export interface MinistryMemberRecord extends MinistryScoped {
   operation: 'add' | 'editRoles' | 'endMembership';
 }
 
-/** The Access Role being given or taken, which another Module may own. */
+/**
+ * The Access Role being given or taken, which another Module may own, and the
+ * Ministry it is held in; null for a Church-wide role.
+ */
 export interface AccessRoleRecord extends ChurchScoped {
   accessRole: string;
+  ministryId: MinistryId | null;
+}
+
+/** One Ministry, or null for every Ministry of the Church at once. */
+export interface MinistryReachRecord extends ChurchScoped {
+  ministryId: MinistryId | null;
 }
 
 /**
@@ -63,7 +73,7 @@ export interface CorePermissionRecords {
   'core:calendar.change': ChurchScoped;
   'core:event-templates.view': ChurchScoped;
   'core:event-templates.change': ChurchScoped;
-  'core:ministries.view': MinistryScoped;
+  'core:ministries.view': MinistryReachRecord;
   'core:ministries.change': ChurchScoped;
   'core:ministry-structure.view': MinistryScoped;
   'core:ministry-structure.change': MinistryScoped;
@@ -96,3 +106,48 @@ export interface CoreAccess {
   records: CorePermissionRecords;
   roles: CoreRoleFacts;
 }
+
+export type CorePermission = keyof CorePermissionRecords;
+
+/** A role of Core a person holds, with the facts that say where. */
+export type CoreHeldRole = HeldRole<CoreRoleFacts>;
+
+/** What the gatekeeper asks: Core's own catalog, or that of every Module. */
+export type CorePermissionCatalog = Pick<
+  PermissionCatalog<CorePermissionRecords, CoreHeldRole>,
+  'accessFor'
+>;
+
+/** A permission with the record it is asked about. */
+export type CorePermissionQuestion = {
+  [TPermission in CorePermission]: {
+    permission: TPermission;
+    record: CorePermissionRecords[TPermission];
+  };
+}[CorePermission];
+
+/** The permissions asked about a Ministry, or something in it. */
+export type CoreMinistryPermission = {
+  [TPermission in CorePermission]: MinistryScoped extends CorePermissionRecords[TPermission]
+    ? 'ministryId' extends keyof CorePermissionRecords[TPermission]
+      ? TPermission
+      : never
+    : never;
+}[CorePermission];
+
+/**
+ * The permissions a list is read by: a null Ministry asks about the whole
+ * Church, so a Ministry leader holds them only Ministry by Ministry.
+ */
+export type CoreReachPermission = {
+  [TPermission in CoreMinistryPermission]: MinistryReachRecord extends CorePermissionRecords[TPermission]
+    ? TPermission
+    : never;
+}[CoreMinistryPermission];
+
+/** The permissions asked about the Church, or about the caller's own records. */
+export type CoreCallerPermission = {
+  [TPermission in CorePermission]: OwnedByMember extends CorePermissionRecords[TPermission]
+    ? TPermission
+    : never;
+}[CorePermission];

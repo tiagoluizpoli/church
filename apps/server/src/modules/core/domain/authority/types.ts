@@ -4,6 +4,12 @@ import type { RoleId } from '../branded-ids/role-id';
 import type { UserId } from '../branded-ids/user-id';
 import type { VolunteerId } from '../branded-ids/volunteer-id';
 import type { MinistryAccessLevel } from '../entities/ministry-membership';
+import type {
+  CorePermission,
+  CorePermissionCatalog,
+  CorePermissionQuestion,
+  CoreReachPermission,
+} from '../permissions/core-access';
 
 export const CHURCH_ACCESS_LEVEL_OPTIONS = ['member', 'admin'] as const;
 export type ChurchAccessLevel = (typeof CHURCH_ACCESS_LEVEL_OPTIONS)[number];
@@ -132,3 +138,38 @@ export type AuthorityDenyReason =
 export type AuthorityDecision =
   | { allowed: true }
   | { allowed: false; reason: AuthorityDenyReason };
+
+/**
+ * What a refusal tells the caller about the record:
+ * - `function`: they lack the permission (403);
+ * - `object`: the record is hidden, as if it were missing (404);
+ * - `withinMinistry`: 403 for a record of a Ministry they see, else hidden.
+ */
+export type PermissionScope = AuthorityScope | 'withinMinistry';
+
+export interface HeldRolesInput {
+  actor: AuthorityActor;
+}
+
+interface AskPermissionInput extends HeldRolesInput {
+  catalog: CorePermissionCatalog;
+}
+
+export interface DecidePermissionInput extends AskPermissionInput {
+  question: CorePermissionQuestion;
+  /** `function` when left out. */
+  scope?: PermissionScope;
+}
+
+export interface DecidePermissionAnywhereInput extends AskPermissionInput {
+  permission: CorePermission;
+}
+
+export interface ResolveReachInput extends AskPermissionInput {
+  permission: CoreReachPermission;
+}
+
+/** Every Ministry of the Church, or only the ones listed. */
+export type MinistryReach =
+  | { kind: 'church' }
+  | { kind: 'ministries'; ministryIds: MinistryId[] };

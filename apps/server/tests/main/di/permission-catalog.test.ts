@@ -105,7 +105,7 @@ const TABLE: {
   'core:access-roles.change': {
     kind: 'change',
     who: ADMIN,
-    record: { churchId, accessRole: 'admin' },
+    record: { churchId, accessRole: 'admin', ministryId: null },
   },
   'core:invitations.view': { kind: 'read', who: LEADER, record: inMinistry },
   'core:invitations.change': {
@@ -396,7 +396,7 @@ describe('who may grant which role', () => {
       ROLES.filter((role) =>
         accessOf(role).can({
           permission: 'core:access-roles.change',
-          record: { churchId, accessRole },
+          record: { churchId, accessRole, ministryId: null },
         }),
       ),
     ).toEqual(who);

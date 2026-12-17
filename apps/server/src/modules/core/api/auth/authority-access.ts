@@ -1,5 +1,6 @@
 /**
- * The authority guards every controller shares. Each one is an assertion:
+ * The authority guards Volunteer Scheduling's controllers share until they ask by
+ * permission (#1712); Core's are in `permission-access`. Each one is an assertion:
  * it returns when the caller may go on and throws a `RefusalError` the
  * global error handler answers. The order is fixed here: 403 when the caller
  * lacks the function, then 404 for an object they may not reach,

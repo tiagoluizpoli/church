@@ -12,7 +12,10 @@ const manager = {
   decideManageMinistry: vi.fn(),
   resolveCallerCapabilities: vi.fn(),
   canManageChurch: vi.fn(),
-  canManageMinistry: vi.fn(),
+  decidePermission: vi.fn(),
+  decidePermissionAnywhere: vi.fn(),
+  decideMinistryPermission: vi.fn(),
+  resolveReach: vi.fn(),
 };
 
 function createGuard(): AuthorityGuard {
@@ -29,14 +32,20 @@ describe('AuthorityGuard', () => {
     guard.decideManageMinistry(input);
     guard.resolveCallerCapabilities(input);
     guard.canManageChurch(input);
-    guard.canManageMinistry(input);
+    guard.decidePermission(input);
+    guard.decidePermissionAnywhere(input);
+    guard.decideMinistryPermission(input);
+    guard.resolveReach(input);
 
     expect(manager.decideAuthority).toHaveBeenCalledWith(input);
     expect(manager.decideManageAnyMinistry).toHaveBeenCalledWith(input);
     expect(manager.decideManageMinistry).toHaveBeenCalledWith(input);
     expect(manager.resolveCallerCapabilities).toHaveBeenCalledWith(input);
     expect(manager.canManageChurch).toHaveBeenCalledWith(input);
-    expect(manager.canManageMinistry).toHaveBeenCalledWith(input);
+    expect(manager.decidePermission).toHaveBeenCalledWith(input);
+    expect(manager.decidePermissionAnywhere).toHaveBeenCalledWith(input);
+    expect(manager.decideMinistryPermission).toHaveBeenCalledWith(input);
+    expect(manager.resolveReach).toHaveBeenCalledWith(input);
   });
 });
 

@@ -19,8 +19,9 @@ import type {
 } from '@/modules/core/domain/permissions/core-access';
 
 /**
- * The old rules and the catalog, asked the same questions about every kind of
- * caller: same answer, same refusal reason.
+ * The rules Volunteer Scheduling still asks and the catalog, asked the same
+ * questions about every kind of caller: same answer, same refusal reason. It
+ * goes with the last old rule (#1712).
  */
 const home = ChurchId.from('home');
 const away = ChurchId.from('away');
@@ -28,7 +29,6 @@ const [worship, kids, media] = ['worship', 'kids', 'media'].map(
   MinistryId.from,
 ) as [MinistryId, MinistryId, MinistryId];
 const ana = UserId.from('ana');
-const bia = UserId.from('bia');
 const anaVolunteer = VolunteerId.from('ana-volunteer');
 const biaVolunteer = VolunteerId.from('bia-volunteer');
 
@@ -93,7 +93,7 @@ interface Compared {
 
 interface CompareInput {
   actor: AuthorityActor;
-  action: 'manage' | 'participate' | 'access';
+  action: 'manage' | 'participate';
   resource: AuthorityResource;
   question: CorePermissionQuestion;
   oldScope?: 'function' | 'object';
@@ -180,20 +180,6 @@ const recordsOf = (actor: AuthorityActor): Compared[] =>
           oldScope,
         }),
       ),
-      ...(
-        [
-          'core:own-notifications.view',
-          'core:own-notifications.change',
-        ] as const
-      ).map((permission) =>
-        compare({
-          actor,
-          action: 'access',
-          resource: { type: 'church', churchId },
-          question: { permission, record: { churchId, userId: ana } },
-          oldScope,
-        }),
-      ),
       ...[anaVolunteer, biaVolunteer].map((volunteerId) =>
         compare({
           actor,
@@ -218,62 +204,6 @@ const recordsOf = (actor: AuthorityActor): Compared[] =>
         ),
       ),
     ]),
-    ...MINISTRIES.flatMap((ministryId) =>
-      LEVELS.flatMap((ministryAccessLevel) => [
-        compare({
-          actor,
-          action: 'manage',
-          resource: {
-            type: 'invitation',
-            churchId,
-            ministryId,
-            ministryAccessLevel,
-          },
-          question: {
-            permission: 'core:invitations.change',
-            record: { churchId, ministryId, ministryAccessLevel },
-          },
-        }),
-        ...[ana, bia].flatMap((subjectUserId) =>
-          (['add', 'editRoles', 'endMembership', 'changeLevel'] as const).map(
-            (operation) =>
-              compare({
-                actor,
-                action: 'manage',
-                resource: {
-                  type: 'ministryMembership',
-                  churchId,
-                  ministryId,
-                  subjectUserId,
-                  ministryAccessLevel,
-                  operation,
-                },
-                question:
-                  operation === 'changeLevel'
-                    ? {
-                        permission: 'core:access-roles.change',
-                        record: {
-                          churchId,
-                          accessRole: 'ministry-leader',
-                          ministryId,
-                        },
-                      }
-                    : {
-                        permission: 'core:ministry-members.change',
-                        record: {
-                          churchId,
-                          ministryId,
-                          subjectUserId,
-                          ministryAccessLevel,
-                          operation,
-                        },
-                      },
-                scope: 'withinMinistry',
-              }),
-          ),
-        ),
-      ]),
-    ),
   ]);
 
 /** Who could do it to any record at all: the question behind every 403. */
@@ -290,7 +220,7 @@ const anywhere = (actor: AuthorityActor): Compared[] => {
     action: 'participate',
     resource: church,
   });
-  const before: Record<CorePermission, AuthorityDecision> = {
+  const before: Partial<Record<CorePermission, AuthorityDecision>> = {
     'core:church-settings.view': manageChurch,
     'core:church-settings.change': manageChurch,
     'core:calendar.view': manageChurch,
@@ -307,28 +237,21 @@ const anywhere = (actor: AuthorityActor): Compared[] => {
     'core:access-roles.change': manageChurch,
     'core:invitations.view': managesOne ?? manageChurch,
     'core:invitations.change': managesOne ?? manageChurch,
-    'core:own-notifications.view': AuthorityService.authorize({
-      actor,
-      action: 'access',
-      resource: church,
-    }),
-    'core:own-notifications.change': AuthorityService.authorize({
-      actor,
-      action: 'access',
-      resource: church,
-    }),
     'core:own-dashboard.view': serves,
   };
-  return (Object.keys(before) as CorePermission[]).map((permission) => ({
-    actor,
-    asked: `${permission} anywhere`,
-    before: before[permission],
-    after: AuthorityService.decideAnywhere({
-      catalog: permissionCatalog,
+  return Object.entries(before).map(([name, decision]) => {
+    const permission = name as CorePermission;
+    return {
       actor,
-      permission,
-    }),
-  }));
+      asked: `${permission} anywhere`,
+      before: decision,
+      after: AuthorityService.decideAnywhere({
+        catalog: permissionCatalog,
+        actor,
+        permission,
+      }),
+    };
+  });
 };
 
 describe('the catalog answers as the old rules do', () => {
@@ -344,8 +267,8 @@ describe('the catalog answers as the old rules do', () => {
     const allowed = compared.filter(({ before }) => before.allowed).length;
     // Counted, so a question that stops being asked is noticed.
     expect({ asked: compared.length, allowed }).toEqual({
-      asked: 13_350,
-      allowed: 1_648,
+      asked: 7_450,
+      allowed: 940,
     });
   });
 

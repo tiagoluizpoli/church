@@ -24,6 +24,7 @@ import type {
   GetMinistryInvitationDeliveryStatusInput,
   IMinistryInvitationManager,
   LockActiveMinistryForMintInput,
+  MayChangeAdminOffersInput,
   MinistryInvitationDeliveryStatus,
   MintAdminInvitationInput,
   MintChainedInput,
@@ -431,15 +432,15 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
         tx,
       });
       if (existing?.status !== 'pending') throw new InvitationNotPendingError();
-      const callerIsChurchAdmin = await this.authorityManager.canManageChurch({
+      const changesAdminOffers = await this.mayChangeAdminOffers({
         churchId,
-        userId: callerId,
+        callerId,
         actor,
         tx,
       });
       // A leader's resend never touches an Administrador offer (#1597).
       const leaderResendsAdminOffer =
-        parent?.churchAccessLevel === 'admin' && !callerIsChurchAdmin;
+        parent?.churchAccessLevel === 'admin' && !changesAdminOffers;
 
       const now = nowInstant();
       const throttleState: ResendThrottleState = {
@@ -567,9 +568,9 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
         ministryAccessLevel: target.ministryAccessLevel,
         tx,
       });
-      const callerIsChurchAdmin = await this.authorityManager.canManageChurch({
+      const changesAdminOffers = await this.mayChangeAdminOffers({
         churchId,
-        userId: callerId,
+        callerId,
         actor,
         tx,
       });
@@ -579,7 +580,7 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
         ministryInvitationId,
         churchInvitationId: target.churchInvitationId,
         revocation: { actorId: callerId, at: nowAsDate(), reason: 'manual' },
-        revokedByLeader: !callerIsChurchAdmin,
+        revokedByLeader: !changesAdminOffers,
         tx,
       });
       if (!revoked) throw new InvitationNotPendingError();
@@ -739,9 +740,9 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
     // Only an admin revives an expired Administrador offer (#1597).
     if (
       existing.churchAccessLevel === 'admin' &&
-      !(await this.authorityManager.canManageChurch({
+      !(await this.mayChangeAdminOffers({
         churchId,
-        userId: inviterId,
+        callerId: inviterId,
         actor,
         tx,
       }))
@@ -805,13 +806,37 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
       throw error;
     }
 
-    const canManage = await this.authorityManager.canManageMinistry({
+    const { allowed } = await this.authorityManager.decidePermission({
       churchId,
-      ministryId,
       userId: callerId,
       actor,
+      question: {
+        permission: 'core:invitations.view',
+        record: { churchId, ministryId },
+      },
+      scope: 'object',
     });
-    if (!canManage) throw new MinistryInvitationNotFoundError();
+    if (!allowed) throw new MinistryInvitationNotFoundError();
+  }
+
+  /** An Administrador offer has no Ministry, so a Ministry leader never changes one. */
+  private async mayChangeAdminOffers({
+    churchId,
+    callerId,
+    actor,
+    tx,
+  }: MayChangeAdminOffersInput): Promise<boolean> {
+    const { allowed } = await this.authorityManager.decidePermission({
+      churchId,
+      userId: callerId,
+      actor,
+      question: {
+        permission: 'core:invitations.change',
+        record: { churchId, ministryId: null, ministryAccessLevel: null },
+      },
+      tx,
+    });
+    return allowed;
   }
 
   /** Within a manageable Ministry, a leader handles volunteer-level offers only. */

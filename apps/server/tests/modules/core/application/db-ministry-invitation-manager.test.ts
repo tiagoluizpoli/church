@@ -42,7 +42,7 @@ const repo = {
 const roleRepository = { lockActiveForUse: vi.fn() };
 const ministryRepository = { getById: vi.fn(), lockActive: vi.fn() };
 const authorityManager = {
-  canManageMinistry: vi.fn(),
+  decidePermission: vi.fn(),
   canManageInvitations: vi.fn(),
 };
 const unitOfWork = { run: vi.fn((fn: (tx: unknown) => unknown) => fn(fakeTx)) };
@@ -77,7 +77,7 @@ function baseMintInput() {
 beforeEach(() => {
   vi.resetAllMocks();
   ministryRepository.getById.mockResolvedValue({ id: ministryId, churchId });
-  authorityManager.canManageMinistry.mockResolvedValue(true);
+  authorityManager.decidePermission.mockResolvedValue({ allowed: true });
   authorityManager.canManageInvitations.mockResolvedValue([true]);
   roleRepository.lockActiveForUse.mockResolvedValue([{ id: roleId }]);
   repo.findChurchMemberByEmail.mockResolvedValue(null);
@@ -99,11 +99,14 @@ describe('DbMinistryInvitationManager.mint — scope resolution', () => {
     await expect(createManager().mint(baseMintInput())).rejects.toBeInstanceOf(
       MinistryInvitationNotFoundError,
     );
-    expect(authorityManager.canManageMinistry).not.toHaveBeenCalled();
+    expect(authorityManager.decidePermission).not.toHaveBeenCalled();
   });
 
   it('throws MinistryInvitationNotFoundError when the caller cannot manage the Ministry', async () => {
-    authorityManager.canManageMinistry.mockResolvedValueOnce(false);
+    authorityManager.decidePermission.mockResolvedValueOnce({
+      allowed: false,
+      reason: 'OUTSIDE_SCOPE',
+    });
 
     await expect(createManager().mint(baseMintInput())).rejects.toBeInstanceOf(
       MinistryInvitationNotFoundError,

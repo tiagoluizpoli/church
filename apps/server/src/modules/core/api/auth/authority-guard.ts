@@ -1,4 +1,7 @@
-import type { AuthorityDecision } from '../../domain/authority/types';
+import type {
+  AuthorityDecision,
+  MinistryReach,
+} from '../../domain/authority/types';
 import type {
   AuthorityGuardDependencies,
   IAuthorityGuard,
@@ -8,13 +11,18 @@ import type {
   CanManageChurchInput,
   CanManageMinistryInput,
   DecideAuthorityInput,
+  DecideMinistryPermissionRequest,
+  DecidePermissionAnywhereRequest,
+  DecidePermissionRequest,
   IAuthorityManager,
   ResolveCallerCapabilitiesInput,
+  ResolveReachRequest,
 } from '../../domain/contracts/application/authority-manager';
 
 /**
  * The controller-facing subset of `IAuthorityManager`, passed straight
- * through. Controllers ask it through the shared guards in `authority-access`
+ * through. Controllers ask it through the shared guards in `permission-access`
+ * (Core) and `authority-access` (Scheduling, until #1712)
  * (which fix the 403-before-404 order and send the refusal), or directly
  * for an object decision those guards then answer.
  */
@@ -23,6 +31,26 @@ export class AuthorityGuard implements IAuthorityGuard {
 
   constructor({ manager }: AuthorityGuardDependencies) {
     this.manager = manager;
+  }
+
+  decidePermission(input: DecidePermissionRequest): Promise<AuthorityDecision> {
+    return this.manager.decidePermission(input);
+  }
+
+  decidePermissionAnywhere(
+    input: DecidePermissionAnywhereRequest,
+  ): Promise<AuthorityDecision> {
+    return this.manager.decidePermissionAnywhere(input);
+  }
+
+  decideMinistryPermission(
+    input: DecideMinistryPermissionRequest,
+  ): Promise<AuthorityDecision> {
+    return this.manager.decideMinistryPermission(input);
+  }
+
+  resolveReach(input: ResolveReachRequest): Promise<MinistryReach | null> {
+    return this.manager.resolveReach(input);
   }
 
   decideAuthority(input: DecideAuthorityInput): Promise<AuthorityDecision> {
@@ -43,10 +71,6 @@ export class AuthorityGuard implements IAuthorityGuard {
 
   canManageChurch(input: CanManageChurchInput): Promise<boolean> {
     return this.manager.canManageChurch(input);
-  }
-
-  canManageMinistry(input: CanManageMinistryInput): Promise<boolean> {
-    return this.manager.canManageMinistry(input);
   }
 
   resolveCallerCapabilities(

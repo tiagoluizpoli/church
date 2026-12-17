@@ -3,6 +3,7 @@ import { AuthorityService } from '../domain/authority/authority-service';
 import type {
   AuthorityActor,
   AuthorityDecision,
+  MinistryReach,
 } from '../domain/authority/types';
 import type { ChurchId } from '../domain/branded-ids/church-id';
 import type { MinistryId } from '../domain/branded-ids/ministry-id';
@@ -14,32 +15,109 @@ import type {
   CanManageMinistryMembershipsInput,
   DbAuthorityManagerDependencies,
   DecideAuthorityInput,
+  DecideForActorInput,
   DecideManageMinistryMembershipInput,
+  DecideMinistryPermissionRequest,
+  DecidePermissionAnywhereRequest,
+  DecidePermissionRequest,
   IAuthorityManager,
   LedMinistryCapability,
   ListSchedulingChurchIdsInput,
-  MinistryMembershipHintInput,
+  MinistryExistsInput,
+  MinistryMembershipAuthorityTarget,
   MinistryMembershipHints,
+  MinistryMembershipQuestionInput,
   ResolveActorInput,
   ResolveCallerCapabilitiesInput,
+  ResolveReachRequest,
 } from '../domain/contracts/application/authority-manager';
 import type { AuthorityActorRepository } from '../domain/contracts/infrastructure/authority-actor.repository';
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { SchedulingScopeRepository } from '../domain/contracts/infrastructure/scheduling-scope.repository';
+import type {
+  CorePermissionCatalog,
+  CorePermissionQuestion,
+} from '../domain/permissions/core-access';
+import { corePermissionCatalog } from '../domain/permissions/core-permission-catalog';
+
+/** The Access Roles that manage a whole Church. */
+const ADMIN_ROLES: ReadonlySet<string> = new Set(['owner', 'admin']);
+
+/** Making or unmaking a leader gives or takes an Access Role; the rest changes the membership. */
+function membershipQuestion({
+  churchId,
+  target: { operation, ...target },
+}: MinistryMembershipQuestionInput): CorePermissionQuestion {
+  if (operation === 'changeLevel') {
+    const { ministryId } = target;
+    return {
+      permission: 'core:access-roles.change',
+      record: { churchId, ministryId, accessRole: 'ministry-leader' },
+    };
+  }
+  return {
+    permission: 'core:ministry-members.change',
+    record: { churchId, ...target, operation },
+  };
+}
 
 export class DbAuthorityManager implements IAuthorityManager {
   private readonly actorRepository: AuthorityActorRepository;
   private readonly scopeRepository: SchedulingScopeRepository;
   private readonly ministryRepository: MinistryRepository;
+  private readonly catalog: CorePermissionCatalog;
 
   constructor({
     actorRepository,
     scopeRepository,
     ministryRepository,
+    permissionCatalog = corePermissionCatalog,
   }: DbAuthorityManagerDependencies) {
     this.actorRepository = actorRepository;
     this.scopeRepository = scopeRepository;
     this.ministryRepository = ministryRepository;
+    this.catalog = permissionCatalog;
+  }
+
+  async decidePermission(
+    input: DecidePermissionRequest,
+  ): Promise<AuthorityDecision> {
+    const { question, scope } = input;
+    const actor = await this.resolveActor(input);
+    return this.decide({ actor, question, scope });
+  }
+
+  async decidePermissionAnywhere(
+    input: DecidePermissionAnywhereRequest,
+  ): Promise<AuthorityDecision> {
+    const { permission } = input;
+    const { catalog } = this;
+    const actor = await this.resolveActor(input);
+    return AuthorityService.decideAnywhere({ catalog, actor, permission });
+  }
+
+  async decideMinistryPermission(
+    input: DecideMinistryPermissionRequest,
+  ): Promise<AuthorityDecision> {
+    const { churchId, ministryId, permission } = input;
+    if (!(await this.ministryExists(input))) {
+      return { allowed: false, reason: 'RESOURCE_NOT_FOUND' };
+    }
+    const actor = await this.resolveActor(input);
+    return this.decide({
+      actor,
+      question: { permission, record: { churchId, ministryId } },
+      scope: 'object',
+    });
+  }
+
+  async resolveReach(
+    input: ResolveReachRequest,
+  ): Promise<MinistryReach | null> {
+    const { permission } = input;
+    const { catalog } = this;
+    const actor = await this.resolveActor(input);
+    return AuthorityService.resolveReach({ catalog, actor, permission });
   }
 
   async decideAuthority(
@@ -96,19 +174,6 @@ export class DbAuthorityManager implements IAuthorityManager {
     }).allowed;
   }
 
-  async canManageMinistry(input: CanManageMinistryInput): Promise<boolean> {
-    const actor = await this.resolveActor(input);
-    return AuthorityService.authorize({
-      actor,
-      action: 'manage',
-      resource: {
-        type: 'ministry',
-        churchId: input.churchId,
-        ministryId: input.ministryId,
-      },
-    }).allowed;
-  }
-
   async canManageInvitations(
     input: CanManageInvitationsInput,
   ): Promise<boolean[]> {
@@ -116,10 +181,12 @@ export class DbAuthorityManager implements IAuthorityManager {
     const actor = await this.resolveActor(input);
     return invitations.map(
       (invitation) =>
-        AuthorityService.authorize({
+        this.decide({
           actor,
-          action: 'manage',
-          resource: { type: 'invitation', churchId, ...invitation },
+          question: {
+            permission: 'core:invitations.change',
+            record: { churchId, ...invitation },
+          },
         }).allowed,
     );
   }
@@ -127,12 +194,11 @@ export class DbAuthorityManager implements IAuthorityManager {
   async decideManageMinistryMembership(
     input: DecideManageMinistryMembershipInput,
   ): Promise<AuthorityDecision> {
-    const { churchId, target } = input;
     const actor = await this.resolveActor(input);
-    return AuthorityService.authorize({
+    return this.decide({
       actor,
-      action: 'manage',
-      resource: { type: 'ministryMembership', churchId, ...target },
+      question: membershipQuestion(input),
+      scope: 'withinMinistry',
     });
   }
 
@@ -141,21 +207,15 @@ export class DbAuthorityManager implements IAuthorityManager {
   ): Promise<MinistryMembershipHints[]> {
     const { churchId, targets } = input;
     const actor = await this.resolveActor(input);
-    const allows = ({ target, operation }: MinistryMembershipHintInput) =>
-      AuthorityService.authorize({
+    const allows = (target: MinistryMembershipAuthorityTarget) =>
+      this.decide({
         actor,
-        action: 'manage',
-        resource: {
-          type: 'ministryMembership',
-          churchId,
-          ...target,
-          operation,
-        },
+        question: membershipQuestion({ churchId, target }),
       }).allowed;
     return targets.map((target) => ({
-      editRoles: allows({ target, operation: 'editRoles' }),
-      changeLevel: allows({ target, operation: 'changeLevel' }),
-      endMembership: allows({ target, operation: 'endMembership' }),
+      editRoles: allows({ ...target, operation: 'editRoles' }),
+      changeLevel: allows({ ...target, operation: 'changeLevel' }),
+      endMembership: allows({ ...target, operation: 'endMembership' }),
     }));
   }
 
@@ -163,13 +223,8 @@ export class DbAuthorityManager implements IAuthorityManager {
     input: CanManageMinistryInput,
   ): Promise<AuthorityDecision> {
     const { churchId, ministryId, userId, actor } = input;
-    try {
-      await this.ministryRepository.getById({ churchId, id: ministryId });
-    } catch (error) {
-      if (error instanceof NotFoundError) {
-        return { allowed: false, reason: 'RESOURCE_NOT_FOUND' };
-      }
-      throw error;
+    if (!(await this.ministryExists(input))) {
+      return { allowed: false, reason: 'RESOURCE_NOT_FOUND' };
     }
     return this.decideAuthority({
       churchId,
@@ -186,47 +241,28 @@ export class DbAuthorityManager implements IAuthorityManager {
   ): Promise<CallerCapabilitiesProjection> {
     const { churchId } = input;
     const actor = await this.resolveActor(input);
-    const churchResource = { type: 'church' as const, churchId };
-    const churchDecision = AuthorityService.authorize({
-      actor,
-      action: 'manage',
-      resource: churchResource,
-    });
-    const servingDecision = AuthorityService.authorize({
-      actor,
-      action: 'participate',
-      resource: churchResource,
-    });
+    const heldRoles = AuthorityService.heldRoles({ actor });
+    const ledMinistryIds = new Set(
+      heldRoles.flatMap((held) =>
+        held.role === 'ministry-leader' ? [held.facts.ministryId] : [],
+      ),
+    );
     // Keyed by Ministry, in membership order, so one Ministry is listed once.
-    const ledMinistries = new Map<MinistryId, LedMinistryCapability>();
-    for (const membership of actor.ministryMemberships) {
-      if (
-        !actor.volunteerId ||
-        membership.accessLevel !== 'leader' ||
-        membership.churchId !== churchId
-      )
-        continue;
-      const decision = AuthorityService.authorize({
-        actor,
-        action: 'manage',
-        resource: {
-          type: 'ministry',
-          churchId,
-          ministryId: membership.ministryId,
-        },
-      });
-      if (decision.allowed && !ledMinistries.has(membership.ministryId)) {
-        ledMinistries.set(membership.ministryId, {
-          ministryId: membership.ministryId,
-          name: membership.ministryName,
-        });
-      }
-    }
+    const ledMinistries = new Map<MinistryId, LedMinistryCapability>(
+      actor.ministryMemberships
+        .filter(({ ministryId }) => ledMinistryIds.has(ministryId))
+        .map(({ ministryId, ministryName }) => [
+          ministryId,
+          { ministryId, name: ministryName },
+        ]),
+    );
     return {
       churchId,
-      isChurchAdmin: churchDecision.allowed,
+      isChurchAdmin: heldRoles.some(({ role }) => ADMIN_ROLES.has(role)),
       ledMinistries: [...ledMinistries.values()],
-      hasVolunteerMembership: servingDecision.allowed,
+      hasVolunteerMembership: heldRoles.some(
+        ({ role }) => role === 'volunteer',
+      ),
     };
   }
 
@@ -241,6 +277,23 @@ export class DbAuthorityManager implements IAuthorityManager {
           leadsMinistry,
       )
       .map(({ churchId }) => churchId);
+  }
+
+  private decide(input: DecideForActorInput): AuthorityDecision {
+    return AuthorityService.decide({ catalog: this.catalog, ...input });
+  }
+
+  private async ministryExists({
+    churchId,
+    ministryId,
+  }: MinistryExistsInput): Promise<boolean> {
+    try {
+      await this.ministryRepository.getById({ churchId, id: ministryId });
+      return true;
+    } catch (error) {
+      if (error instanceof NotFoundError) return false;
+      throw error;
+    }
   }
 
   /**

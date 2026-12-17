@@ -1560,6 +1560,38 @@ const levelOf = async (membershipId: string) =>
 describe('PATCH /people/:memberId/ministry-memberships/:membershipId/access', () => {
   const ws = (key: string) => memberships.get(`${key}:${f.worship}`) ?? '';
 
+  it('refuses a leader any level change with one 403, wherever the target is', async () => {
+    const targets = [
+      // In the Ministry they lead: a volunteer, a peer leader and themselves.
+      { member: 'val', membership: ws('val') },
+      { member: 'pia', membership: ws('pia') },
+      { member: 'lea', membership: ws('lea') },
+      // In a Ministry they don't lead, then one that doesn't exist.
+      { member: 'kim', membership: memberships.get(`kim:${f.kids}`) ?? '' },
+      { member: 'val', membership: crypto.randomUUID() },
+    ];
+    for (const target of targets) {
+      const before = await levelOf(target.membership);
+      const res = await changeAccess({
+        as: 'lea',
+        ...target,
+        accessLevel: before === 'leader' ? 'volunteer' : 'leader',
+      });
+      expect(res.statusCode).toBe(403);
+      expect(res.json()).toMatchObject({ error: 'FORBIDDEN' });
+      expect(await levelOf(target.membership)).toBe(before);
+    }
+    // The body is read before the caller's permission is asked.
+    const invalid = await changeAccess({
+      as: 'lea',
+      member: 'val',
+      membership: ws('val'),
+      accessLevel: 'owner',
+    });
+    expect(invalid.statusCode).toBe(422);
+    expect(await audits()).toEqual([]);
+  });
+
   it('lets an admin without a Volunteer profile promote a volunteer, keeping Roles and recording one audit', async () => {
     const res = await changeAccess({
       as: 'ada',

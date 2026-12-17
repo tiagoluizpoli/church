@@ -119,11 +119,9 @@ export class DbActiveChurchResolver implements IActiveChurchResolver {
       status: 'resolved',
       churchId,
       volunteerId: actor.volunteerId,
-      hasVolunteerMembership: AuthorityService.authorize({
-        actor,
-        action: 'participate',
-        resource: { type: 'church', churchId },
-      }).allowed,
+      hasVolunteerMembership: AuthorityService.heldRoles({ actor }).some(
+        ({ role }) => role === 'volunteer',
+      ),
       actor,
       autoSelected,
     };

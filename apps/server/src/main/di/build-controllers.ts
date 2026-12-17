@@ -270,6 +270,7 @@ export function buildControllers({
       volunteerHomeManager,
       activeChurchResolver,
       sessionGateway,
+      authorityGuard,
       memberNotifications,
     }),
     new VolunteerSchedulingController({

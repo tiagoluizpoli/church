@@ -52,6 +52,11 @@ function ministryLeaderActor(): AuthorityActor {
   };
 }
 
+const seesOffers = {
+  permission: 'core:invitations.view',
+  record: { churchId, ministryId },
+} as const;
+
 const actorRepository = { resolveActor: vi.fn() };
 const scopeRepository = { listSchedulingScopes: vi.fn() };
 const ministryRepository = { getById: vi.fn() };
@@ -207,18 +212,155 @@ describe('DbAuthorityManager', () => {
     });
   });
 
-  it('canManageMinistry allows the Ministry leader and denies a plain member', async () => {
+  it('decidePermission allows the Ministry leader and denies a plain member', async () => {
     const manager = createManager();
 
     actorRepository.resolveActor.mockResolvedValueOnce(ministryLeaderActor());
     await expect(
-      manager.canManageMinistry({ churchId, ministryId, userId }),
-    ).resolves.toBe(true);
+      manager.decidePermission({ churchId, userId, question: seesOffers }),
+    ).resolves.toEqual({ allowed: true });
 
     actorRepository.resolveActor.mockResolvedValueOnce(memberActor());
     await expect(
-      manager.canManageMinistry({ churchId, ministryId, userId }),
-    ).resolves.toBe(false);
+      manager.decidePermission({ churchId, userId, question: seesOffers }),
+    ).resolves.toEqual({
+      allowed: false,
+      reason: 'INSUFFICIENT_ACCESS_LEVEL',
+    });
+  });
+
+  it('decidePermissionAnywhere answers the function alone, for any record', async () => {
+    const manager = createManager();
+    const permission = 'core:ministry-members.change';
+
+    actorRepository.resolveActor.mockResolvedValueOnce(ministryLeaderActor());
+    await expect(
+      manager.decidePermissionAnywhere({ churchId, userId, permission }),
+    ).resolves.toEqual({ allowed: true });
+
+    actorRepository.resolveActor.mockResolvedValueOnce(memberActor());
+    await expect(
+      manager.decidePermissionAnywhere({ churchId, userId, permission }),
+    ).resolves.toEqual({
+      allowed: false,
+      reason: 'INSUFFICIENT_ACCESS_LEVEL',
+    });
+  });
+
+  it('decideMinistryPermission hides a Ministry that is missing or out of reach', async () => {
+    const manager = createManager();
+    const ask = (asked: MinistryId) =>
+      manager.decideMinistryPermission({
+        churchId,
+        userId,
+        ministryId: asked,
+        permission: 'core:ministry-structure.change',
+      });
+    actorRepository.resolveActor.mockResolvedValue(adminActor());
+    ministryRepository.getById.mockRejectedValueOnce(
+      new NotFoundError('missing'),
+    );
+    await expect(ask(ministryId)).resolves.toEqual({
+      allowed: false,
+      reason: 'RESOURCE_NOT_FOUND',
+    });
+
+    ministryRepository.getById.mockResolvedValue({ id: ministryId });
+    await expect(ask(ministryId)).resolves.toEqual({ allowed: true });
+    actorRepository.resolveActor.mockResolvedValue(ministryLeaderActor());
+    await expect(ask(ministryId)).resolves.toEqual({ allowed: true });
+    await expect(ask('min_kids' as MinistryId)).resolves.toEqual({
+      allowed: false,
+      reason: 'OUTSIDE_SCOPE',
+    });
+
+    ministryRepository.getById.mockRejectedValueOnce(new Error('no database'));
+    await expect(ask(ministryId)).rejects.toThrow('no database');
+  });
+
+  it('resolveReach gives an admin the Church, a leader their Ministries and a member nothing', async () => {
+    const manager = createManager();
+    const reach = { churchId, userId, permission: 'core:people.view' as const };
+
+    actorRepository.resolveActor.mockResolvedValueOnce(adminActor());
+    await expect(manager.resolveReach(reach)).resolves.toEqual({
+      kind: 'church',
+    });
+    actorRepository.resolveActor.mockResolvedValueOnce(ministryLeaderActor());
+    await expect(manager.resolveReach(reach)).resolves.toEqual({
+      kind: 'ministries',
+      ministryIds: [ministryId],
+    });
+    actorRepository.resolveActor.mockResolvedValueOnce(memberActor());
+    await expect(manager.resolveReach(reach)).resolves.toBeNull();
+  });
+
+  describe('a Ministry leader and the level of a membership', () => {
+    const level = (target: 'leader' | 'volunteer', where: MinistryId) => ({
+      ministryId: where,
+      subjectUserId: 'usr_2' as UserId,
+      ministryAccessLevel: target,
+    });
+    const elsewhere = 'min_kids' as MinistryId;
+
+    // Today's answers: 403 in a Ministry they lead, 404 (hidden) in any other.
+    it.each([
+      {
+        target: level('volunteer', ministryId),
+        reason: 'INSUFFICIENT_ACCESS_LEVEL',
+      },
+      {
+        target: level('leader', ministryId),
+        reason: 'INSUFFICIENT_ACCESS_LEVEL',
+      },
+      { target: level('volunteer', elsewhere), reason: 'OUTSIDE_SCOPE' },
+      { target: level('leader', elsewhere), reason: 'OUTSIDE_SCOPE' },
+    ])('is refused $target.ministryAccessLevel in $target.ministryId as $reason', async ({
+      target,
+      reason,
+    }) => {
+      actorRepository.resolveActor.mockResolvedValue(ministryLeaderActor());
+      await expect(
+        createManager().decideManageMinistryMembership({
+          churchId,
+          userId,
+          target: { ...target, operation: 'changeLevel' },
+        }),
+      ).resolves.toEqual({ allowed: false, reason });
+    });
+
+    it('is never offered as an action, in or out of their Ministries', async () => {
+      actorRepository.resolveActor.mockResolvedValue(ministryLeaderActor());
+      await expect(
+        createManager().canManageMinistryMemberships({
+          churchId,
+          userId,
+          targets: [
+            level('volunteer', ministryId),
+            level('leader', ministryId),
+            level('volunteer', elsewhere),
+          ],
+        }),
+      ).resolves.toEqual([
+        { editRoles: true, changeLevel: false, endMembership: true },
+        { editRoles: false, changeLevel: false, endMembership: false },
+        { editRoles: false, changeLevel: false, endMembership: false },
+      ]);
+    });
+
+    it('is offered to an admin everywhere', async () => {
+      actorRepository.resolveActor.mockResolvedValue(adminActor());
+      await expect(
+        createManager().canManageMinistryMemberships({
+          churchId,
+          userId,
+          targets: [level('leader', ministryId), level('volunteer', elsewhere)],
+        }),
+      ).resolves.toEqual([
+        { editRoles: true, changeLevel: true, endMembership: true },
+        { editRoles: true, changeLevel: true, endMembership: true },
+      ]);
+    });
   });
 
   it('preserves simultaneous admin, actual leadership and serving capacities without Roles', async () => {
@@ -391,12 +533,15 @@ describe('DbAuthorityManager', () => {
       churchMembership: { churchId: otherChurchId, accessLevel: 'member' },
     });
     await expect(
-      manager.canManageMinistry({
+      manager.decidePermission({
         churchId: otherChurchId,
-        ministryId,
         userId,
+        question: {
+          permission: 'core:invitations.view',
+          record: { churchId: otherChurchId, ministryId },
+        },
       }),
-    ).resolves.toBe(false);
+    ).resolves.toMatchObject({ allowed: false });
   });
   it('distinguishes missing objects, hidden objects and denied functions through the scope-aware seam', async () => {
     const manager = createManager();

@@ -4,7 +4,7 @@ import { billingPermissions } from '@/modules/billing/domain/permissions/billing
 import { corePermissions } from '@/modules/core/domain/permissions/core-permissions';
 import { schedulingPermissions } from '@/modules/scheduling/domain/permissions/scheduling-permissions';
 
-/** What every Module declares. Nothing asks it yet (#1711, #1712). */
+/** What every Module declares, for the authority manager to ask. */
 export const permissionCatalog = new PermissionCatalog<
   ChurchRecords,
   ChurchHeldRole

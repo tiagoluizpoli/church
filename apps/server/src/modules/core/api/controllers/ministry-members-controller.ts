@@ -7,9 +7,9 @@ import type { IMinistryMembershipManager } from '../../domain/contracts/applicat
 import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import {
-  assertMinistryFunction,
-  assertMinistryManagement,
-} from '../auth/authority-access';
+  assertMinistryPermission,
+  assertPermissionHeld,
+} from '../auth/permission-access';
 import { ministryParamsSchema } from '../dtos/id.dto';
 import {
   addMinistryMemberBodySchema,
@@ -91,7 +91,8 @@ export class MinistryMembersController implements FastifyController {
       },
       async (request, reply) => {
         const { ministryId } = request.params;
-        await assertMinistryManagement({
+        await assertMinistryPermission({
+          permission: 'core:ministries.view',
           authorityGuard: this.authorityGuard,
           request,
           ministryId,
@@ -129,7 +130,8 @@ export class MinistryMembersController implements FastifyController {
       },
       async (request, reply) => {
         const { ministryId } = request.params;
-        await assertMinistryManagement({
+        await assertMinistryPermission({
+          permission: 'core:ministry-members.view',
           authorityGuard: this.authorityGuard,
           request,
           ministryId,
@@ -172,7 +174,8 @@ export class MinistryMembersController implements FastifyController {
       },
       async (request, reply) => {
         const { ministryId } = request.params;
-        await assertMinistryManagement({
+        await assertMinistryPermission({
+          permission: 'core:ministry-members.view',
           authorityGuard: this.authorityGuard,
           request,
           ministryId,
@@ -214,7 +217,8 @@ export class MinistryMembersController implements FastifyController {
       },
       async (request, reply) => {
         // The function gate (403); the manager decides the Ministry and level under the Church lock.
-        await assertMinistryFunction({
+        await assertPermissionHeld({
+          permission: 'core:ministry-members.change',
           authorityGuard: this.authorityGuard,
           request,
         });
@@ -254,7 +258,8 @@ export class MinistryMembersController implements FastifyController {
         },
       },
       async (request, reply) => {
-        await assertMinistryFunction({
+        await assertPermissionHeld({
+          permission: 'core:ministry-members.change',
           authorityGuard: this.authorityGuard,
           request,
         });

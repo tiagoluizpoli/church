@@ -42,12 +42,17 @@ export class DbChurchAccessManager implements IChurchAccessManager {
     const repository = this.churchAccessRepository;
     return this.unitOfWork.run(async (tx) => {
       await repository.lockChurch({ churchId, tx });
-      const isAdmin = await this.authorityManager.canManageChurch({
+      // Granting Admin and taking it away are one permission.
+      const { allowed } = await this.authorityManager.decidePermission({
         churchId,
         userId: actorId,
+        question: {
+          permission: 'core:access-roles.change',
+          record: { churchId, accessRole: 'admin', ministryId: null },
+        },
         tx,
       });
-      if (!isAdmin) return { kind: 'forbidden' };
+      if (!allowed) return { kind: 'forbidden' };
 
       const target = await repository.findTarget({ churchId, memberId, tx });
       if (!target) return { kind: 'not-found' };

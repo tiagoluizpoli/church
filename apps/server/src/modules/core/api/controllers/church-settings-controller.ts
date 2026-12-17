@@ -9,7 +9,7 @@ import {
   LogoUnsupportedTypeError,
 } from '../../domain/errors/church-logo';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
-import { createChurchAdminHook } from '../auth/authority-access';
+import { createRoutePermissionHook } from '../auth/permission-access';
 import {
   type ChurchSettingsValidationIssue,
   churchAddressUsageBodySchema,
@@ -71,12 +71,13 @@ export class ChurchSettingsController implements FastifyController {
 
     app.addHook(
       'preValidation',
-      createChurchAdminHook({ authorityGuard: this.authorityGuard }),
+      createRoutePermissionHook({ authorityGuard: this.authorityGuard }),
     );
 
     app.get(
       '',
       {
+        config: { permission: 'core:church-settings.view' },
         schema: {
           tags: ['church-settings'],
           operationId: 'getChurchSettings',
@@ -101,6 +102,7 @@ export class ChurchSettingsController implements FastifyController {
     app.get(
       '/slug-availability',
       {
+        config: { permission: 'core:church-settings.view' },
         schema: {
           tags: ['church-settings'],
           operationId: 'getChurchSlugAvailability',
@@ -127,6 +129,7 @@ export class ChurchSettingsController implements FastifyController {
     app.post(
       '/addresses/usage',
       {
+        config: { permission: 'core:church-settings.view' },
         schema: {
           tags: ['church-settings'],
           operationId: 'getChurchAddressUsage',
@@ -155,6 +158,7 @@ export class ChurchSettingsController implements FastifyController {
       '',
       {
         attachValidation: true,
+        config: { permission: 'core:church-settings.change' },
         schema: {
           tags: ['church-settings'],
           operationId: 'updateChurchSettings',
@@ -209,6 +213,7 @@ export class ChurchSettingsController implements FastifyController {
       {
         // The body schema documents the form; the handler reads the multipart stream itself.
         attachValidation: true,
+        config: { permission: 'core:church-settings.change' },
         schema: {
           tags: ['church-settings'],
           operationId: 'uploadChurchLogo',
@@ -245,6 +250,7 @@ export class ChurchSettingsController implements FastifyController {
     app.delete(
       '/logo',
       {
+        config: { permission: 'core:church-settings.change' },
         schema: {
           tags: ['church-settings'],
           operationId: 'removeChurchLogo',
@@ -265,6 +271,7 @@ export class ChurchSettingsController implements FastifyController {
     app.put(
       '/logo/restore',
       {
+        config: { permission: 'core:church-settings.change' },
         schema: {
           tags: ['church-settings'],
           operationId: 'restoreChurchLogo',

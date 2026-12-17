@@ -47,6 +47,10 @@ import {
   createUnitOfWorkFake,
   createVolunteerRepositoryFake,
 } from '@/tests/test-support/repository-contract-fakes';
+import {
+  createRequestAuthorityGuard,
+  servingActor,
+} from '@/tests/test-support/request-authority';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 import { buildVolunteerManagers } from '@/tests/test-support/volunteer-managers';
 
@@ -99,6 +103,7 @@ beforeAll(async () => {
     config: appConfig,
   });
   const controller = new VolunteerController({
+    authorityGuard: createRequestAuthorityGuard(),
     sessionGateway: testSessionGateway(),
     memberNotifications: memberNotificationSchemas({ inboxKinds }),
     volunteerHomeManager: manager,
@@ -108,6 +113,7 @@ beforeAll(async () => {
         churchId,
         volunteerId,
         hasVolunteerMembership: true,
+        actor: servingActor({ churchId, userId, volunteerId }),
         autoSelected: false,
       }),
     } as never,

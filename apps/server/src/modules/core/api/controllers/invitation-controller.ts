@@ -1,3 +1,4 @@
+import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
@@ -5,10 +6,7 @@ import type { IInvitationListManager } from '../../domain/contracts/application/
 import type { IMinistryInvitationManager } from '../../domain/contracts/application/ministry-invitation-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
-import {
-  createChurchAdminHook,
-  resolveLeadershipScope,
-} from '../auth/authority-access';
+import { assertPermission, requireReach } from '../auth/permission-access';
 import {
   adminInvitationMapper,
   adminInvitationResponseSchema,
@@ -74,9 +72,18 @@ export class InvitationController implements FastifyController {
       resolver: this.activeChurchResolver,
       sessionGateway: this.sessionGateway,
     });
-    const churchAdminOnly = createChurchAdminHook({
-      authorityGuard: this.authorityGuard,
-    });
+    // An admin offer has no Ministry, so only who reaches the whole Church passes.
+    const mayChangeAdminOffers = (request: FastifyRequest) => {
+      const { churchId } = request;
+      return assertPermission({
+        authorityGuard: this.authorityGuard,
+        request,
+        question: {
+          permission: 'core:invitations.change',
+          record: { churchId, ministryId: null, ministryAccessLevel: null },
+        },
+      });
+    };
 
     app.get(
       '/',
@@ -100,7 +107,8 @@ export class InvitationController implements FastifyController {
       },
       async (request, reply) => {
         const caller = requestCaller({ request });
-        const scope = await resolveLeadershipScope({
+        const scope = await requireReach({
+          permission: 'core:invitations.view',
           authorityGuard: this.authorityGuard,
           request,
         });
@@ -135,7 +143,8 @@ export class InvitationController implements FastifyController {
       },
       async (request, reply) => {
         const caller = requestCaller({ request });
-        const scope = await resolveLeadershipScope({
+        const scope = await requireReach({
+          permission: 'core:invitations.view',
           authorityGuard: this.authorityGuard,
           request,
         });
@@ -168,7 +177,7 @@ export class InvitationController implements FastifyController {
             409: mintAdminInvitationConflictSchema,
           },
         },
-        preHandler: churchAdminOnly,
+        preHandler: mayChangeAdminOffers,
       },
       async (request, reply) => {
         const caller = requestCaller({ request });
@@ -203,7 +212,7 @@ export class InvitationController implements FastifyController {
             429: errorResponseSchema,
           },
         },
-        preHandler: churchAdminOnly,
+        preHandler: mayChangeAdminOffers,
       },
       async (request, reply) => {
         const caller = requestCaller({ request });
@@ -235,7 +244,7 @@ export class InvitationController implements FastifyController {
             409: errorResponseSchema,
           },
         },
-        preHandler: churchAdminOnly,
+        preHandler: mayChangeAdminOffers,
       },
       async (request, reply) => {
         const caller = requestCaller({ request });

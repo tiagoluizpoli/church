@@ -40,7 +40,7 @@ const notificationManager = {
   markAllRead: vi.fn(),
 };
 const activeChurchResolver = { resolve: vi.fn() };
-const authorityGuard = { decideAuthority: vi.fn() };
+const authorityGuard = { decidePermission: vi.fn() };
 
 let app: FastifyTypedInstance;
 
@@ -78,7 +78,7 @@ beforeEach(() => {
     user: { id: 'current-user' },
     session: { activeOrganizationId: CHURCH_ID },
   } as never);
-  authorityGuard.decideAuthority.mockResolvedValue({ allowed: true });
+  authorityGuard.decidePermission.mockResolvedValue({ allowed: true });
   // A Church Member with no Volunteer profile, e.g. a ChurchAdmin.
   activeChurchResolver.resolve.mockResolvedValue({
     status: 'resolved',
@@ -151,7 +151,7 @@ describe('Notification routes refusals', () => {
   it.each(
     operations,
   )('$method $url returns 403 when AuthorityService denies member access', async (op) => {
-    authorityGuard.decideAuthority.mockResolvedValue({
+    authorityGuard.decidePermission.mockResolvedValue({
       allowed: false,
       reason: 'NO_CHURCH_MEMBERSHIP',
     });
@@ -160,12 +160,16 @@ describe('Notification routes refusals', () => {
 
     expect(response.statusCode).toBe(403);
     expect(response.json().error).toBe('FORBIDDEN');
-    expect(authorityGuard.decideAuthority).toHaveBeenCalledWith({
+    expect(authorityGuard.decidePermission).toHaveBeenCalledWith({
       churchId: CHURCH_ID,
       userId: 'current-user',
-      action: 'access',
-      resource: { type: 'church', churchId: CHURCH_ID },
-      scope: 'function',
+      question: {
+        permission:
+          op.method === 'GET'
+            ? 'core:own-notifications.view'
+            : 'core:own-notifications.change',
+        record: { churchId: CHURCH_ID, userId: 'current-user' },
+      },
     });
     expect(notificationManager.list).not.toHaveBeenCalled();
     expect(notificationManager.markRead).not.toHaveBeenCalled();

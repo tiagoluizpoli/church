@@ -41,6 +41,7 @@ import {
 } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { createRequestAuthorityGuard } from '@/tests/test-support/request-authority';
 import {
   createSchedulingManagers,
   seedRequirement,
@@ -76,11 +77,13 @@ beforeAll(async () => {
   });
   const controllers = [
     new VolunteerScheduleController({
+      authorityGuard: createRequestAuthorityGuard(),
       sessionGateway: testSessionGateway(),
       volunteerManager,
       activeChurchResolver,
     }),
     new VolunteerSchedulingController({
+      authorityGuard: createRequestAuthorityGuard(),
       sessionGateway: testSessionGateway(),
       volunteerManager,
       activeChurchResolver,

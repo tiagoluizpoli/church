@@ -34,6 +34,7 @@ and task ordering.
 | Server types guard (no types in implementation files) | `bun run validate:server-types` (`-- <path>…` for files) |
 | List-order guard (list queries end in an `ORDER BY` whose last key is an id; no client-side `.sort()`/`.toSorted()`, shrinking baseline) | `bun run validate:list-order` (`-- <path>…` for files) |
 | Boundary guard (a file's folder decides what it may import; a file outside the known folders fails) | `bun run validate:boundaries` |
+| Access-reads guard (who is Church admin and who leads a Ministry is asked only through the shared conditions) | `bun run validate:access-reads` (`-- <path>…` for files) |
 | Migration rollback guard (each migration after 0093 declares `-- rollback-compatible:` or `-- rollback-incompatible:`) | `bun run validate:migration-rollback` |
 | No-migration guard (`drizzle-kit generate` against the committed migrations writes nothing) | `bun run validate:no-migration` |
 | Web types guard (one type per file, shrinking baseline) | `bun run validate:web-types` |
@@ -470,6 +471,45 @@ The mode was `shrink-only` while the Modules reorganisation ran, and
 it back: every branch cut from a shrink-only base would also get back ADR-0017's
 "only moved is not a touch" exception, in four guards.
 
+## Access-reads guard
+
+`bun run validate:access-reads` (`tooling/validation/access-reads-guard.ts`)
+keeps one place that knows who is a Church admin and who leads a Ministry: the
+conditions in
+`apps/server/src/modules/core/infrastructure/repositories/access-conditions.ts`.
+It checks `apps/server/src/`, `apps/server/seeds/` and every `packages/*/src/`
+except the table definitions in `packages/db/src/schema/`. Of the packages only
+`db` and `auth` can import `@church/db` (the boundary guard stops the rest). It
+refuses:
+
+- a read of `member.role` or `ministryMembership.ministryAccessLevel`: the
+  column under another name, the whole row, a relation that returns it
+  (`with: { members: … }`), or raw SQL. Writing is not a read: the keys of
+  `.values()` and `.set()` pass. The few functions that may read are listed in
+  the guard with their reason, and one that no longer reads fails.
+- `isMinistryLeaderForInformationOnly` outside the four functions the guard
+  names. It ignores archiving, so it may only tell people something, never
+  decide.
+- a condition inside a select with `.for(…)`. A subquery there can answer from
+  before the wait for the lock: lock first, then ask in a new statement. A
+  select kept in a constant and locked in a second statement counts too.
+
+It reads one file at a time, by name, so review still watches for what it cannot
+see:
+
+- a table or condition that another file exports again under a new name, or that
+  arrives through `import()`, a parameter or an object's field;
+- a `with` object built outside the query and passed by name;
+- a condition that reaches a locking select through a helper's return value, and
+  a locking select built with `let` or over three or more statements;
+- what Better Auth reads by itself: `packages/auth` hands it the tables whole.
+
+A condition takes ids or typed columns and returns a complete `exists`
+subquery. Never write one as a raw fragment: in a select from one table, drizzle
+drops the table names of columns in the select list, and `user_id = user_id`
+makes everyone an admin. `bun run lint` and every `validate:affected` run the
+guard, with no baseline and no suppression comment.
+
 ## Boundary guard
 
 `bun run validate:boundaries` (`tooling/validation/boundary-guard.ts`) holds
@@ -486,23 +526,26 @@ or it fails. `<layer>` is `api`, `application`, `domain` or `infrastructure`.
 | `composition-root` | server `main/` and `scripts/`; web `routes/`, `main.tsx`, `routeTree.gen.ts` and `components/app-shell*` | anything |
 | `database` | `packages/db/src/`: its top-level files, `schemas/`, `scripts/` and `schema/index.ts` | anything |
 | `paid` | server `modules/<module>/<layer>/` for every Module in `PAID_MODULES`, and its tables in `packages/db/src/schema/<module>/` | Core, server shared, libraries, reusable, building blocks, database |
+| `separate-core` | the same two places for every Module in `SEPARATE_CORE_MODULES`: Billing, which is part of Core, never paid, and owns the Finance role | Core, server shared, libraries, reusable, building blocks, database |
 | `core` | server `modules/core/<layer>/`, `packages/auth/`, and the tables in `schema/core/`, `schema/notifications/` and `schema/email/` | server shared, libraries, reusable, building blocks, database |
 | `server-shared` | server `shared/<layer>/` | server shared, libraries, reusable, building blocks, database |
 | `library` | `packages/` `app-config`, `domain-rules`, `env` and `i18n` | libraries, reusable, building blocks |
 | `reusable` | `libs/*` (ADR-0028) | reusable, building blocks and npm packages; never `@church/*` |
 | `building-blocks` | `libs/building-blocks/` | nothing: only relative files and `node:` built-ins, no npm or workspace package |
-| `web-feature` | web `features/core/<area>/` for every area in `CORE_WEB_AREAS`, and `features/<module>/` for every Module in `PAID_MODULES` | shared web code, libraries, reusable, building blocks |
+| `web-feature` | web `features/core/<area>/` for every area in `CORE_WEB_AREAS`, and `features/<module>/` for every Module in `PAID_MODULES` or `SEPARATE_CORE_MODULES` | shared web code, libraries, reusable, building blocks |
 | `web-shared` | web `components/`, `hooks/`, `infrastructure/`, `lib/`, `shared/`, `utils/` and three start-up files | shared web code, libraries, reusable, building blocks |
 
 Files of one Module, or of one web area, always import each other. So a paid
 Module never imports another, Core never imports a paid Module, and no Module or
-library imports the wiring. On the web, no feature or Core area imports another,
+library imports the wiring. Billing may import Core, but neither Core nor a paid
+Module imports Billing, and Billing imports no paid Module. On the web, no feature or Core area imports another,
 not even paid → Core, and shared web code imports no feature: they are put
 together only in routes and the app shell.
 
-A new Module is one line in `PAID_MODULES`, which the rules for `modules/`,
-`features/` and `packages/db/src/schema/` all read; a new Core web area is one
-in `CORE_WEB_AREAS`. A folder in neither list fails, so a misspelled one is
+A new Module is one line in `PAID_MODULES`, or in `SEPARATE_CORE_MODULES` if it
+is part of Core, which the rules for `modules/`, `features/` and
+`packages/db/src/schema/` all read; a new Core web area is one in
+`CORE_WEB_AREAS`. A folder in none of the lists fails, so a misspelled one is
 caught. A new package under `packages/`, or a new top folder, needs a rule in
 `folderRules`. Add each on purpose. A file that fails is otherwise filed wrong,
 so move it; don't widen a rule.
@@ -513,7 +556,8 @@ import one; one imports only other reusable packages, building blocks, npm
 packages and `node:` built-ins. Any `@church/*` import fails, even one of a
 package no rule covers (`@church/config`), and so does a `@church/*` name in
 any dependency list of a `libs/*/package.json`. The Supporting Modules (email,
-notifications, file storage, document rendering) are all `libs/` packages.
+notifications, file storage, document rendering, permissions) are all `libs/`
+packages.
 
 A `libs/` package's scripts, configs and `.env.schema` never reach `../../`
 (`validate:workspace-scope` fails them): its scripts are plain Vitest. The
@@ -1616,6 +1660,7 @@ a rule is added; a new mechanical rule lands with its check or an issue.
 | Each new migration declares `-- rollback-compatible: <why>` or `-- rollback-incompatible: <why>` | Backend | Mechanical | Validation guard | Enforced: `bun run validate:migration-rollback`, part of `lint` and `validate:affected` ([#1532](https://github.com/tiagoluizpoli/church/issues/1532)), for migrations after 0093; whether a compatibility claim holds stays with review |
 | The schema generates no migration beyond the committed ones | Backend, spec [#1536](https://github.com/tiagoluizpoli/church/issues/1536) | Mechanical | Validation guard | Enforced: `bun run validate:no-migration`, part of `lint` and `validate:affected` ([#1643](https://github.com/tiagoluizpoli/church/issues/1643)) |
 | Modules depend one way: paid ↛ paid, paid → Core → Supporting; only the composition root sees every Module | ADR-0022, ADR-0024 | Mechanical | Validation guard | Enforced: `bun run validate:boundaries`, part of `lint` and `validate:affected` ([#1644](https://github.com/tiagoluizpoli/church/issues/1644)), by folder since [#1706](https://github.com/tiagoluizpoli/church/issues/1706), with no baseline |
+| Who is Church admin and who leads a Ministry is asked only through the shared conditions | Spec [#1543](https://github.com/tiagoluizpoli/church/issues/1543) | Mechanical | Validation guard | Enforced: `bun run validate:access-reads`, part of `lint` and `validate:affected` ([#1713](https://github.com/tiagoluizpoli/church/issues/1713)) |
 | Supporting Modules import no app or church code | ADR-0022 | Mechanical | Validation guard | Enforced: `bun run validate:boundaries` (the `reusable` kind: every Supporting Module is a `libs/` package) |
 | `@lunalabs/building-blocks` imports nothing; libraries import no Module | Constitution, spec [#1536](https://github.com/tiagoluizpoli/church/issues/1536) | Mechanical | Validation guard | Enforced: `bun run validate:boundaries` (the `building-blocks` and `library` kinds) |
 | List filters, search and counts are applied in SQL, not in memory | Backend | Judgement | — | Review: an in-memory filter has many shapes |
@@ -1650,6 +1695,7 @@ a rule is added; a new mechanical rule lands with its check or an issue.
 | UI is built from shadcn components where one exists | Frontend | Judgement | — | Review: whether a component fits is a design call |
 | The web reads `appConfig` by direct import | Frontend | Judgement | — | Review: states the allowed path; there is no fixed pattern to forbid |
 | Parked UI is gated at the mount point, not with CSS | Frontend | Judgement | — | Review: hiding by CSS has many shapes |
+| Only `@lunalabs/permissions` imports CASL (`@casl/*`), types included | Spec [#1543](https://github.com/tiagoluizpoli/church/issues/1543) | Mechanical | Grit plugin | Enforced: `tooling/biome/no-casl-import.grit`, with its fixture test. Not `noRestrictedImports`: the per-folder overrides in `biome.json` replace those options |
 | The web makes ids with `randomId()`, never `crypto.randomUUID` (undefined outside a secure context) | Frontend | Mechanical | Grit plugin | Enforced: `tooling/biome/no-random-uuid.grit` in `apps/web/src` outside `shared/utils/id.ts`, with its fixture test |
 | Component tests flip parked switches with `withAllParkedOn` | Frontend | Judgement | — | Review: a mock of `@church/app-config` may stub other values for other reasons |
 | Component tests wait on UI state, not on a frame landing in time | Frontend | Judgement | — | Review: slow frames (`apps/web/tests/setup/slow-frames.ts`) make most such races fail, but not every delay-dependent one |

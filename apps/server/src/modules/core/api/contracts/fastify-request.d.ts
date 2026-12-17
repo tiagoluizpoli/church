@@ -1,6 +1,12 @@
 export {};
 
 declare module 'fastify' {
+  interface FastifyContextConfig {
+    /** What `createRoutePermissionHook` asks before the route runs. */
+    permission?: import('../../domain/permissions/permission-question').CallerPermission<
+      import('../../domain/permissions/core-access').CorePermissionQuestion
+    >;
+  }
   interface FastifyRequest {
     userId: import('../../domain/branded-ids/user-id').UserId;
     /** Absent for a caller with Church Membership but no Volunteer profile in the active Church — a Church admin, for instance. */

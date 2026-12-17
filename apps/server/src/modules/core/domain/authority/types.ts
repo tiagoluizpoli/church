@@ -4,20 +4,15 @@ import type { RoleId } from '../branded-ids/role-id';
 import type { UserId } from '../branded-ids/user-id';
 import type { VolunteerId } from '../branded-ids/volunteer-id';
 import type { MinistryAccessLevel } from '../entities/ministry-membership';
+import type { CorePermissionQuestion } from '../permissions/core-access';
+import type {
+  AskedCatalog,
+  AskedQuestion,
+  ReachPermission,
+} from '../permissions/permission-question';
 
 export const CHURCH_ACCESS_LEVEL_OPTIONS = ['member', 'admin'] as const;
 export type ChurchAccessLevel = (typeof CHURCH_ACCESS_LEVEL_OPTIONS)[number];
-
-/**
- * `manage` is the administrative/leadership capability over a scope.
- * `participate` is the capability to be the subject of a scope's own
- * activity (e.g. served, assigned, scheduled) — a Church Membership `admin`
- * override never grants it; only an actual Ministry Membership, or
- * being the resource's own owner, does. `access` is the plain Church Member
- * capability to use the Church's member-level features (e.g. one's own
- * Notification inbox): any current Church Membership, no Volunteer profile.
- */
-export type AuthorityAction = 'manage' | 'participate' | 'access';
 
 export interface ChurchMembershipFact {
   churchId: ChurchId;
@@ -58,68 +53,6 @@ export interface AuthorityActor {
   ministryMemberships: MinistryMembershipFact[];
 }
 
-export interface ChurchResource {
-  type: 'church';
-  churchId: ChurchId;
-  ownerVolunteerId?: VolunteerId;
-}
-
-export interface MinistryResource {
-  type: 'ministry';
-  churchId: ChurchId;
-  ministryId: MinistryId;
-  /** Present for a resource that belongs to one Volunteer (e.g. their own AvailabilityCheck). */
-  ownerVolunteerId?: VolunteerId;
-}
-
-/**
- * One stored invitation being managed (resent, revoked): a Ministry
- * Invitation carries its Ministry and the stored Access Level it grants; a
- * Church/admin offer carries neither.
- */
-export interface InvitationResource {
-  type: 'invitation';
-  churchId: ChurchId;
-  ministryId?: MinistryId;
-  ministryAccessLevel?: MinistryAccessLevel;
-}
-
-/** What a `manage` request does to one Ministry Membership; `add` creates it at the stated level. */
-export type MinistryMembershipOperation =
-  | 'add'
-  | 'changeLevel'
-  | 'editRoles'
-  | 'endMembership';
-
-/**
- * One Ministry Membership being managed, with the stored facts the rules are
- * target-aware about: whose it is and its current Ministry Access Level (for
- * an `add`, the level it is created at).
- */
-export interface MinistryMembershipResource {
-  type: 'ministryMembership';
-  churchId: ChurchId;
-  ministryId: MinistryId;
-  subjectUserId: UserId;
-  ministryAccessLevel: MinistryAccessLevel;
-  operation: MinistryMembershipOperation;
-}
-
-export type AuthorityResource =
-  | ChurchResource
-  | MinistryResource
-  | InvitationResource
-  | MinistryMembershipResource;
-
-export type AuthorityScope = 'function' | 'object';
-
-export interface AuthorityRequest {
-  actor: AuthorityActor;
-  action: AuthorityAction;
-  resource: AuthorityResource;
-  scope?: AuthorityScope;
-}
-
 export type AuthorityDenyReason =
   | 'RESOURCE_NOT_FOUND'
   | 'OUTSIDE_SCOPE'
@@ -132,3 +65,43 @@ export type AuthorityDenyReason =
 export type AuthorityDecision =
   | { allowed: true }
   | { allowed: false; reason: AuthorityDenyReason };
+
+/**
+ * What a refusal tells the caller about the record:
+ * - `function`: they lack the permission (403);
+ * - `object`: the record is hidden, as if it were missing (404);
+ * - `withinMinistry`: 403 for a record of a Ministry they see, else hidden.
+ */
+export type PermissionScope = 'function' | 'object' | 'withinMinistry';
+
+export interface HeldRolesInput {
+  actor: AuthorityActor;
+}
+
+export interface DecidePermissionInput<
+  TQuestion extends AskedQuestion = CorePermissionQuestion,
+> extends HeldRolesInput {
+  /** Holds Core's permissions too: a refusal's reason asks one. */
+  catalog: AskedCatalog<TQuestion | CorePermissionQuestion>;
+  question: TQuestion;
+  /** `function` when left out. */
+  scope?: PermissionScope;
+}
+
+export interface DecidePermissionAnywhereInput<
+  TQuestion extends AskedQuestion = CorePermissionQuestion,
+> extends HeldRolesInput {
+  catalog: AskedCatalog<TQuestion>;
+  permission: TQuestion['permission'];
+}
+
+export interface ResolveReachInput<
+  TQuestion extends AskedQuestion = CorePermissionQuestion,
+> extends Pick<DecidePermissionInput<TQuestion>, 'catalog' | 'actor'> {
+  permission: ReachPermission<TQuestion>;
+}
+
+/** Every Ministry of the Church, or only the ones listed. */
+export type MinistryReach =
+  | { kind: 'church' }
+  | { kind: 'ministries'; ministryIds: MinistryId[] };

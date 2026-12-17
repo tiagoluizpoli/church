@@ -80,7 +80,6 @@ describe('DbActiveChurchResolver', () => {
       status: 'resolved',
       churchId,
       volunteerId,
-      hasVolunteerMembership: false,
       actor: actorWithMembership({
         churchId,
         accessLevel: 'admin',
@@ -117,7 +116,6 @@ describe('DbActiveChurchResolver', () => {
     expect(result).toMatchObject({
       status: 'resolved',
       volunteerId,
-      hasVolunteerMembership: true,
     });
   });
 
@@ -169,7 +167,6 @@ describe('DbActiveChurchResolver', () => {
       status: 'resolved',
       churchId: otherChurchId,
       volunteerId: null,
-      hasVolunteerMembership: false,
       actor: actorWithMembership({
         churchId: otherChurchId,
         accessLevel: 'member',
@@ -223,7 +220,6 @@ describe('DbActiveChurchResolver', () => {
       status: 'resolved',
       churchId,
       volunteerId: null,
-      hasVolunteerMembership: false,
       actor: actorWithMembership({ churchId, accessLevel: 'member' }),
       autoSelected: true,
     });

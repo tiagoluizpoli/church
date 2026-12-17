@@ -1,3 +1,4 @@
+import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { RoleId } from '../../domain/branded-ids/role-id';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
@@ -7,10 +8,7 @@ import type { IMinistryMembershipManager } from '../../domain/contracts/applicat
 import type { IPeopleListManager } from '../../domain/contracts/application/people-list-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
-import {
-  createChurchAdminHook,
-  resolveLeadershipScope,
-} from '../auth/authority-access';
+import { assertPermissionHeld, requireReach } from '../auth/permission-access';
 import {
   changeMinistryAccessBodySchema,
   churchAccessChangeBodySchema,
@@ -79,9 +77,12 @@ export class PeopleController implements FastifyController {
       resolver: this.activeChurchResolver,
       sessionGateway: this.sessionGateway,
     });
-    const churchAdminOnly = createChurchAdminHook({
-      authorityGuard: this.authorityGuard,
-    });
+    const mayGrantRoles = (request: FastifyRequest) =>
+      assertPermissionHeld({
+        authorityGuard: this.authorityGuard,
+        request,
+        permission: 'core:access-roles.change',
+      });
 
     app.patch(
       '/:memberId/church-access',
@@ -102,7 +103,7 @@ export class PeopleController implements FastifyController {
           },
         },
         // A non-admin is refused before any target lookup; the manager rechecks under the Church lock.
-        preHandler: churchAdminOnly,
+        preHandler: mayGrantRoles,
       },
       async (request, reply) => {
         const caller = requestCaller({ request });
@@ -149,7 +150,8 @@ export class PeopleController implements FastifyController {
         const caller = requestCaller({ request });
         const { churchId, userId: actorId } = caller;
         // The area gate; the manager decides the target under the Church lock.
-        await resolveLeadershipScope({
+        await assertPermissionHeld({
+          permission: 'core:ministry-members.change',
           authorityGuard: this.authorityGuard,
           request,
         });
@@ -189,7 +191,7 @@ export class PeopleController implements FastifyController {
           },
         },
         // A non-admin is refused before any target lookup; the manager rechecks under the Church lock.
-        preHandler: churchAdminOnly,
+        preHandler: mayGrantRoles,
       },
       async (request, reply) => {
         const caller = requestCaller({ request });
@@ -235,7 +237,8 @@ export class PeopleController implements FastifyController {
         const caller = requestCaller({ request });
         const { churchId, userId: actorId } = caller;
         // The area gate; the manager decides the target under the Church lock.
-        await resolveLeadershipScope({
+        await assertPermissionHeld({
+          permission: 'core:ministry-members.change',
           authorityGuard: this.authorityGuard,
           request,
         });
@@ -272,7 +275,8 @@ export class PeopleController implements FastifyController {
       async (request, reply) => {
         const caller = requestCaller({ request });
         const { churchId, userId: callerId, actor: callerActor } = caller;
-        const scope = await resolveLeadershipScope({
+        const scope = await requireReach({
+          permission: 'core:people.view',
           authorityGuard: this.authorityGuard,
           request,
         });
@@ -310,7 +314,8 @@ export class PeopleController implements FastifyController {
       async (request, reply) => {
         const caller = requestCaller({ request });
         const { churchId } = caller;
-        const scope = await resolveLeadershipScope({
+        const scope = await requireReach({
+          permission: 'core:people.view',
           authorityGuard: this.authorityGuard,
           request,
         });

@@ -4,6 +4,7 @@ import type {
   ISwapRequestManager,
   UnmarkSwapRequestCommand,
 } from '../../domain/contracts/application/swap-request-manager';
+import type { SchedulingPermissionQuestion } from '../../domain/permissions/scheduling-access';
 import { swapRequestIdSchema } from '../dtos/scheduling-id.dto';
 import {
   coverSwapRequestBodySchema,
@@ -21,7 +22,7 @@ import type {
   SwapRequestListControllerDependencies,
 } from './swap-request-list-controller.types';
 import { registerActiveChurchPreValidation } from '@/modules/core/api/auth/active-church-pre-validation';
-import { assertManagedMinistry } from '@/modules/core/api/auth/authority-access';
+import { assertPermittedMinistry } from '@/modules/core/api/auth/permission-access';
 import { ministryIdSchema } from '@/modules/core/api/dtos/id.dto';
 import { undoWindowResponseSchema } from '@/modules/core/api/dtos/undo-window.dto';
 import { UndoKey } from '@/modules/core/domain/branded-ids/undo-key';
@@ -44,7 +45,7 @@ export class SwapRequestListController implements FastifyController {
   private readonly swapRequestManager: ISwapRequestManager;
   private readonly activeChurchResolver: IActiveChurchResolver;
   private readonly sessionGateway: SessionGateway;
-  private readonly authorityGuard: IAuthorityGuard;
+  private readonly authorityGuard: IAuthorityGuard<SchedulingPermissionQuestion>;
 
   constructor({
     swapRequestListManager,
@@ -94,9 +95,10 @@ export class SwapRequestListController implements FastifyController {
         const { cycleId, status } = request.query;
         const { churchId, userId } = request;
         // Concealed: no 403 first, so a caller cannot tell a foreign Ministry from a missing one.
-        await assertManagedMinistry({
+        await assertPermittedMinistry({
           authorityGuard: this.authorityGuard,
           request,
+          permission: 'scheduling:swap-requests.view',
           ministryId,
         });
         return reply.send(
@@ -133,9 +135,10 @@ export class SwapRequestListController implements FastifyController {
       },
       async (request) => {
         const { ministryId, swapRequestId } = request.params;
-        await assertManagedMinistry({
+        await assertPermittedMinistry({
           authorityGuard: this.authorityGuard,
           request,
+          permission: 'scheduling:swap-requests.view',
           ministryId,
         });
         return this.swapRequestListManager.readForLeader({
@@ -173,9 +176,10 @@ export class SwapRequestListController implements FastifyController {
         const { ministryId, swapRequestId } = request.params;
         const body = request.body;
         const { churchId, userId } = request;
-        await assertManagedMinistry({
+        await assertPermittedMinistry({
           authorityGuard: this.authorityGuard,
           request,
+          permission: 'scheduling:swap-requests.change',
           ministryId,
         });
         return this.swapRequestManager.keep({
@@ -215,9 +219,10 @@ export class SwapRequestListController implements FastifyController {
         const { ministryId, swapRequestId } = request.params;
         const { replacementVolunteerId, reply, placedMessage } = request.body;
         const { churchId, userId } = request;
-        await assertManagedMinistry({
+        await assertPermittedMinistry({
           authorityGuard: this.authorityGuard,
           request,
+          permission: 'scheduling:swap-requests.change',
           ministryId,
         });
         return this.swapRequestManager.cover({
@@ -259,9 +264,10 @@ export class SwapRequestListController implements FastifyController {
       async (request, reply) => {
         const { ministryId, swapRequestId } = request.params;
         const { churchId, userId } = request;
-        await assertManagedMinistry({
+        await assertPermittedMinistry({
           authorityGuard: this.authorityGuard,
           request,
+          permission: 'scheduling:swap-requests.change',
           ministryId,
         });
         await this.swapRequestManager.undo({
@@ -348,9 +354,10 @@ export class SwapRequestListController implements FastifyController {
     swapRequestId,
   }: MarkTargetInput): Promise<UnmarkSwapRequestCommand> {
     const { churchId, userId } = request;
-    await assertManagedMinistry({
+    await assertPermittedMinistry({
       authorityGuard: this.authorityGuard,
       request,
+      permission: 'scheduling:swap-requests.change',
       ministryId,
     });
     return { churchId, userId, ministryId, swapRequestId };

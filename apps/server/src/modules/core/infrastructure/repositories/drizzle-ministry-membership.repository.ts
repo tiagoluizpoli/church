@@ -40,6 +40,7 @@ import type {
 import type { PersonDetailRole } from '../../domain/entities/people-list-item';
 import { VolunteersInAnotherChurchError } from '../../domain/errors/volunteers-in-another-church';
 import type { MembershipAuditFacts } from '../../domain/membership-change-facts';
+import { leadsMinistry } from './access-conditions';
 import type {
   DrizzleMinistryMembershipRepositoryInput,
   HoldsAnyMembershipInput,
@@ -128,7 +129,6 @@ export class DrizzleMinistryMembershipRepository
     const [membership] = await db
       .select({
         ministryId: ministryMembership.ministryId,
-        ministryAccessLevel: ministryMembership.ministryAccessLevel,
         status: ministryMembership.status,
       })
       .from(ministryMembership)
@@ -143,25 +143,42 @@ export class DrizzleMinistryMembershipRepository
       )
       .for('no key update', { of: ministryMembership });
     if (!membership) return undefined;
+    // The level must be read by a statement after the lock, never by the locking one, to see what it waited for.
     // list-order: role ids, diffed as Sets and sorted in the audit
-    const roleRows = await db
-      .select({ roleId: ministryMembershipRole.roleId })
-      .from(ministryMembershipRole)
-      .where(
+    const standing = await db
+      .select({
+        leads: leadsMinistry({
+          userId: subject.userId,
+          churchId,
+          ministryId: ministryMembership.ministryId,
+        }),
+        roleId: ministryMembershipRole.roleId,
+      })
+      .from(ministryMembership)
+      .leftJoin(
+        ministryMembershipRole,
         and(
-          eq(ministryMembershipRole.ministryMembershipId, membershipId),
+          eq(
+            ministryMembershipRole.ministryMembershipId,
+            ministryMembership.id,
+          ),
           withChurchIsolation({ table: ministryMembershipRole, churchId }),
         ),
-      );
+      )
+      .where(eq(ministryMembership.id, membershipId));
     return {
       memberId,
       membershipId,
       subjectUserId: UserId.from(subject.userId),
       volunteerId: VolunteerId.from(profile.id),
       ministryId: MinistryId.from(membership.ministryId),
-      ministryAccessLevel: membership.ministryAccessLevel,
+      ministryAccessLevel: standing.some(({ leads }) => leads)
+        ? 'leader'
+        : 'volunteer',
       status: membership.status,
-      roleIds: roleRows.map((row) => RoleId.from(row.roleId)),
+      roleIds: standing.flatMap(({ roleId }) =>
+        roleId ? [RoleId.from(roleId)] : [],
+      ),
     };
   }
 

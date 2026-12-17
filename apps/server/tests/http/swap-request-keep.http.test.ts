@@ -21,6 +21,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
 import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
@@ -117,6 +118,7 @@ function makeManager(database: typeof db = db) {
       }),
     }),
     authorityManager: new DbAuthorityManager({
+      permissionCatalog,
       actorRepository: new DrizzleAuthorityActorResolver({ db: database }),
       scopeRepository: new DrizzleSchedulingScopeResolver({ db: database }),
       ministryRepository: ministryRepo,
@@ -148,6 +150,7 @@ beforeAll(async () => {
     }),
     authorityGuard: new AuthorityGuard({
       manager: new DbAuthorityManager({
+        permissionCatalog,
         actorRepository,
         scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
         ministryRepository: new DrizzleMinistryRepository({

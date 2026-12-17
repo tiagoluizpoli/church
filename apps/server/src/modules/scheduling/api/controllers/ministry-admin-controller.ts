@@ -1,4 +1,5 @@
 import type { IUsualSetupManager } from '../../domain/contracts/application/usual-setup-manager';
+import type { SchedulingPermissionQuestion } from '../../domain/permissions/scheduling-access';
 import {
   ministryDirectionResponseSchema,
   setDefaultDirectionBodySchema,
@@ -6,7 +7,10 @@ import {
 } from '../dtos/usual-setup.dto';
 import type { MinistryAdminControllerDependencies } from './ministry-admin-controller.types';
 import { registerActiveChurchPreValidation } from '@/modules/core/api/auth/active-church-pre-validation';
-import { createChurchAdminHook } from '@/modules/core/api/auth/authority-access';
+import {
+  assertPermission,
+  assertPermissionHeld,
+} from '@/modules/core/api/auth/permission-access';
 import { ministryParamsSchema } from '@/modules/core/api/dtos/id.dto';
 import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '@/modules/core/domain/contracts/application/authority-guard';
@@ -22,7 +26,7 @@ export class MinistryAdminController implements FastifyController {
   private readonly usualSetupManager: IUsualSetupManager;
   private readonly activeChurchResolver: IActiveChurchResolver;
   private readonly sessionGateway: SessionGateway;
-  private readonly authorityGuard: IAuthorityGuard;
+  private readonly authorityGuard: IAuthorityGuard<SchedulingPermissionQuestion>;
 
   constructor({
     usualSetupManager,
@@ -47,9 +51,11 @@ export class MinistryAdminController implements FastifyController {
       sessionGateway: this.sessionGateway,
     });
 
-    app.addHook(
-      'preValidation',
-      createChurchAdminHook({ authorityGuard: this.authorityGuard }),
+    const authorityGuard = this.authorityGuard;
+    const permission = 'scheduling:ministry-settings.change';
+    // Before the input is read: a caller who could set none learns nothing of it.
+    app.addHook('preValidation', (request) =>
+      assertPermissionHeld({ authorityGuard, request, permission }),
     );
 
     app.patch(
@@ -71,9 +77,14 @@ export class MinistryAdminController implements FastifyController {
       },
       async (request, reply) => {
         const { ministryId } = request.params;
-        const body = request.body;
+        const { churchId, body } = request;
+        const question = {
+          permission,
+          record: { churchId, ministryId },
+        } as const;
+        await assertPermission({ authorityGuard, request, question });
         const set = await this.usualSetupManager.setDefaultDirection({
-          churchId: request.churchId,
+          churchId,
           ministryId,
           defaultDirection: body.defaultDirection,
         });

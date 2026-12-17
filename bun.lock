@@ -48,6 +48,7 @@
         "@lunalabs/email": "workspace:*",
         "@lunalabs/file-storage": "workspace:*",
         "@lunalabs/notifications": "workspace:*",
+        "@lunalabs/permissions": "workspace:*",
         "@lunalabs/time": "workspace:*",
         "@opentelemetry/api": "^1.10.0",
         "@opentelemetry/exporter-trace-otlp-http": "^0.302.0",
@@ -210,6 +211,19 @@
         "@lunalabs/email": "workspace:*",
         "@lunalabs/time": "workspace:*",
         "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@types/bun": "catalog:",
+        "typescript": "^5",
+        "vitest": "catalog:",
+      },
+    },
+    "libs/permissions": {
+      "name": "@lunalabs/permissions",
+      "version": "1.0.0",
+      "dependencies": {
+        "@casl/ability": "^7.1.4",
+        "@lunalabs/building-blocks": "workspace:*",
       },
       "devDependencies": {
         "@types/bun": "catalog:",
@@ -637,6 +651,8 @@
 
     "@canvas/image-data": ["@canvas/image-data@1.1.0", "", {}, "sha512-QdObRRjRbcXGmM1tmJ+MrHcaz1MftF2+W7YI+MsphnsCrmtyfS0d5qJbk0MeSbUeyM/jCb0hmnkXPsy026L7dA=="],
 
+    "@casl/ability": ["@casl/ability@7.1.4", "", { "dependencies": { "@ucast/mongo2js": "^2.0.0" } }, "sha512-dvhWAqYkwsFoTS9bvIUvuDGi6DymI6Q40c48POXHP+PELGY6YM7zcHn+iG5jxLb3Cp5DJRTneqC168PZkOIr/Q=="],
+
     "@church/app-config": ["@church/app-config@workspace:packages/app-config"],
 
     "@church/auth": ["@church/auth@workspace:packages/auth"],
@@ -954,6 +970,8 @@
     "@lunalabs/file-storage": ["@lunalabs/file-storage@workspace:libs/file-storage"],
 
     "@lunalabs/notifications": ["@lunalabs/notifications@workspace:libs/notifications"],
+
+    "@lunalabs/permissions": ["@lunalabs/permissions@workspace:libs/permissions"],
 
     "@lunalabs/time": ["@lunalabs/time@workspace:libs/time"],
 
@@ -1538,6 +1556,14 @@
     "@types/validate-npm-package-name": ["@types/validate-npm-package-name@4.0.2", "", {}, "sha512-lrpDziQipxCEeK5kWxvljWYhUvOiB2A9izZd9B2AFarYAkqZshb4lPbRs7zKEic6eGtH8V/2qJW+dPp9OtF6bw=="],
 
     "@types/webxr": ["@types/webxr@0.5.24", "", {}, "sha512-h8fgEd/DpoS9CBrjEQXR+dIDraopAEfu4wYVNY2tEPwk60stPWhvZMf4Foo5FakuQ7HFZoa8WceaWFervK2Ovg=="],
+
+    "@ucast/core": ["@ucast/core@2.0.0", "", {}, "sha512-4XVx6LzPXZGvnZO5jp39cm/G4UvuwvEdtmg+9+4+zl6uFkCcB7UJacvtMYeBE56GJVT99Zqy6Pii7dGJq3Kz9Q=="],
+
+    "@ucast/js": ["@ucast/js@4.0.1", "", { "dependencies": { "@ucast/core": "2.0.0" } }, "sha512-9O5xPBvwEWQk2WvO69Eh2WJB8QljVZ2vRVdFvfnKjlZwWXcYxp1lqLBhwXBU1AtuSgCvKhJPkXdjKJggUmAmQQ=="],
+
+    "@ucast/mongo": ["@ucast/mongo@3.0.0", "", { "dependencies": { "@ucast/core": "2.0.0" } }, "sha512-kwuSH+kdB4GCR0LGhy/PEDm4PCflur89AlK82kNiYD0FvsA8A/p+0sx7m+/R8mMFAlmlkAd3VXp7sM/cLLYWYg=="],
+
+    "@ucast/mongo2js": ["@ucast/mongo2js@2.0.0", "", { "dependencies": { "@ucast/core": "2.0.0", "@ucast/js": "4.0.1", "@ucast/mongo": "3.0.0" } }, "sha512-vNBZzRnsfLr/TSxEoxz6W6hHQ5tmWsfEeC0nCq5z8RezC1AqIRy3cfHm8AGvlGtcn+cTSFQcZremfqnz6wm+nQ=="],
 
     "@varlock/native-helper-darwin": ["@varlock/native-helper-darwin@1.21.0", "", { "os": "darwin" }, "sha512-rPjYt5vrcGuKx5YblF1y8xLDChN8YTjgllzslkB4CJRXEjGAPye2r76FZH6bppLV1KCbU+TcIOWrWX/2+OhASw=="],
 

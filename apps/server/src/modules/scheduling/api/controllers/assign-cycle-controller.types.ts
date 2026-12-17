@@ -3,6 +3,7 @@ import type { IAssignmentManager } from '../../domain/contracts/application/assi
 import type { IAssignmentProposalManager } from '../../domain/contracts/application/assignment-proposal-manager';
 import type { IScheduleBuilderReader } from '../../domain/contracts/application/schedule-builder-reader';
 import type { ISchedulePublisher } from '../../domain/contracts/application/schedule-publisher';
+import type { SchedulingPermissionQuestion } from '../../domain/permissions/scheduling-access';
 import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '@/modules/core/domain/contracts/application/authority-guard';
 import type { SessionGateway } from '@/modules/core/domain/contracts/infrastructure/session-gateway';
@@ -14,6 +15,6 @@ export interface AssignCycleControllerDependencies {
   assignmentManager: IAssignmentManager;
   activeChurchResolver: IActiveChurchResolver;
   sessionGateway: SessionGateway;
-  authorityGuard: IAuthorityGuard;
+  authorityGuard: IAuthorityGuard<SchedulingPermissionQuestion>;
   config: AppConfig;
 }

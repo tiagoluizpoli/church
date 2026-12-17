@@ -61,7 +61,6 @@ const RESOLVED: ActiveChurchResolution = {
   status: 'resolved',
   churchId: ChurchId.from(ID),
   volunteerId: VolunteerId.from(ID),
-  hasVolunteerMembership: true,
   actor: {} as never,
   autoSelected: false,
 };

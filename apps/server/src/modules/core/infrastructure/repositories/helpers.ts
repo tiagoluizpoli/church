@@ -1,5 +1,5 @@
 import { churchAddress, ministry } from '@church/db';
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm';
 import { PlaceAddressNotFoundError } from '../../domain/errors/place-address-not-found';
 import type {
   AssertPlaceAddressesInput,
@@ -7,6 +7,7 @@ import type {
   ContainsPatternInput,
   GetClientInput,
   LockActiveMinistriesInput,
+  NameOrderInput,
   WithChurchIsolationInput,
 } from './helpers.types';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
@@ -54,6 +55,15 @@ export function getClient({ db, tx }: GetClientInput): AnyDrizzleDb {
 /** ILIKE pattern matching the value literally anywhere: `%`, `_` and `\` are escaped. */
 export function containsPattern({ value }: ContainsPatternInput): string {
   return `%${value.replace(/[\\%_]/g, '\\$&')}%`;
+}
+
+/**
+ * Names in the order JavaScript's `localeCompare` gives, for a list people read:
+ * accents, capitals and spaces count. The database's own collation skips spaces,
+ * or goes by character code, depending on the machine.
+ */
+export function nameOrder({ name }: NameOrderInput): SQL {
+  return sql`${name} collate "pt-x-icu"`;
 }
 
 /** Refuses a time-block place naming an address another Church (or nobody) has. */

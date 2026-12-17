@@ -706,13 +706,18 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
     });
     if (!target) return { kind: 'not-found' };
     if (target.status !== 'active') {
-      // Only an admin learns that the membership ended; to anyone else it is gone.
-      const isAdmin = await this.authorityManager.canManageChurch({
+      // An ended membership puts the person in no Ministry as far as this one
+      // goes: only who sees the whole Church learns of it; to a leader it is gone.
+      const { allowed } = await this.authorityManager.decidePermission({
         churchId,
         userId: actorId,
+        question: {
+          permission: 'core:people.view',
+          record: { churchId, ministryId: null },
+        },
         tx,
       });
-      if (!isAdmin) return { kind: 'not-found' };
+      if (!allowed) return { kind: 'not-found' };
       throw new MinistryMembershipInactiveError();
     }
     const decision = await this.authorityManager.decideManageMinistryMembership(

@@ -6,13 +6,6 @@ import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-
 export interface CreateActiveChurchPreValidationInput {
   resolver: IActiveChurchResolver;
   sessionGateway: SessionGateway;
-  /**
-   * The route serves the caller's own Volunteer — e.g. their dashboard — so it
-   * needs an active serving Membership, not just a leftover profile. A Church
-   * admin with no Volunteer profile is a valid caller everywhere else, per the
-   * authority matrix.
-   */
-  requireVolunteer?: boolean;
 }
 
 // named-parameters-ignore: Fastify preValidation hook signature (request, reply)

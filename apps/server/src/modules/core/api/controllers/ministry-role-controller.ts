@@ -4,7 +4,7 @@ import type { IAuthorityGuard } from '../../domain/contracts/application/authori
 import type { IMinistryRoleManager } from '../../domain/contracts/application/ministry-role-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
-import { assertMinistryManagement } from '../auth/authority-access';
+import { assertMinistryPermission } from '../auth/permission-access';
 import { archiveBlockedResponseSchema } from '../dtos/archive-blocker.dto';
 import { ministryParamsSchema } from '../dtos/id.dto';
 import {
@@ -77,7 +77,8 @@ export class MinistryRoleController implements FastifyController {
       },
       async (request, reply) => {
         const { ministryId } = request.params;
-        await assertMinistryManagement({
+        await assertMinistryPermission({
+          permission: 'core:ministry-structure.view',
           authorityGuard,
           request,
           ministryId,
@@ -111,7 +112,8 @@ export class MinistryRoleController implements FastifyController {
       },
       async (request, reply) => {
         const { ministryId } = request.params;
-        await assertMinistryManagement({
+        await assertMinistryPermission({
+          permission: 'core:ministry-structure.change',
           authorityGuard,
           request,
           ministryId,
@@ -148,7 +150,8 @@ export class MinistryRoleController implements FastifyController {
       async (request, reply) => {
         const { params } = request;
         const { ministryId } = params;
-        await assertMinistryManagement({
+        await assertMinistryPermission({
+          permission: 'core:ministry-structure.change',
           authorityGuard,
           request,
           ministryId,
@@ -185,7 +188,8 @@ export class MinistryRoleController implements FastifyController {
       async (request, reply) => {
         const { params } = request;
         const { ministryId } = params;
-        await assertMinistryManagement({
+        await assertMinistryPermission({
+          permission: 'core:ministry-structure.change',
           authorityGuard,
           request,
           ministryId,

@@ -145,7 +145,6 @@ describe('DbActiveChurchResolver (integration, real repeatable-read transaction)
       status: 'resolved',
       churchId: churchAId,
       volunteerId: null,
-      hasVolunteerMembership: false,
       actor: {
         userId: singleMemberUserId,
         volunteerId: null,
@@ -202,7 +201,6 @@ describe('DbActiveChurchResolver (integration, real repeatable-read transaction)
       status: 'resolved',
       churchId: churchBId,
       volunteerId: null,
-      hasVolunteerMembership: false,
       actor: {
         userId: dualMemberUserId,
         volunteerId: null,
@@ -237,7 +235,6 @@ describe('DbActiveChurchResolver (integration, real repeatable-read transaction)
       status: 'resolved',
       churchId: churchBId,
       volunteerId: null,
-      hasVolunteerMembership: false,
       actor: {
         userId: removedSingleRemainUserId,
         volunteerId: null,

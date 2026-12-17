@@ -20,6 +20,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import { ChurchRecipients } from '@/modules/core/application/church-recipients';
@@ -62,6 +63,7 @@ import {
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { createRequestAuthorityGuard } from '@/tests/test-support/request-authority';
 import {
   createSchedulingManagers,
   seedRequirement,
@@ -126,6 +128,7 @@ function makeManager(
       }),
     }),
     authorityManager: new DbAuthorityManager({
+      permissionCatalog,
       actorRepository: new DrizzleAuthorityActorResolver({ db: database }),
       scopeRepository: new DrizzleSchedulingScopeResolver({ db: database }),
       ministryRepository: ministryRepo,
@@ -165,11 +168,13 @@ beforeAll(async () => {
   });
   const controllers = [
     new SwapRequestController({
+      authorityGuard: createRequestAuthorityGuard(),
       sessionGateway: testSessionGateway(),
       activeChurchResolver,
       swapRequestManager: makeManager(),
     }),
     new VolunteerSchedulingController({
+      authorityGuard: createRequestAuthorityGuard(),
       sessionGateway: testSessionGateway(),
       volunteerManager: createSchedulingManagers().volunteerManager,
       activeChurchResolver,

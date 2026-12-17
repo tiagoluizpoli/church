@@ -6,6 +6,9 @@ import { MinistryController } from '@/modules/core/api/controllers/ministry-cont
 import { MinistryRoleController } from '@/modules/core/api/controllers/ministry-role-controller';
 import { PeopleController } from '@/modules/core/api/controllers/people-controller';
 import { SectorController } from '@/modules/core/api/controllers/sector-controller';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
 import { EventGroupController } from '@/modules/scheduling/api/controllers/event-group-controller';
 import { ScheduleExportController } from '@/modules/scheduling/api/controllers/schedule-export-controller';
 import { SwapRequestController } from '@/modules/scheduling/api/controllers/swap-request-controller';
@@ -15,6 +18,10 @@ import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
+import {
+  createRequestAuthorityGuard,
+  servingActor,
+} from '@/tests/test-support/request-authority';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -28,6 +35,7 @@ vi.mock('@/main/di/server-auth', () => ({
   },
 }));
 
+const VOLUNTEER_ID = '33333333-3333-4333-8333-333333333333';
 const CHURCH_ID = '11111111-1111-4111-8111-111111111111';
 const ID = '22222222-2222-4222-8222-222222222222';
 const BAD = 'not-a-uuid';
@@ -42,8 +50,12 @@ const activeChurchResolver = {
   resolve: vi.fn().mockResolvedValue({
     status: 'resolved',
     churchId: CHURCH_ID,
-    volunteerId: '33333333-3333-4333-8333-333333333333',
-    hasVolunteerMembership: true,
+    volunteerId: VOLUNTEER_ID,
+    actor: servingActor({
+      churchId: ChurchId.from(CHURCH_ID),
+      userId: UserId.from('user-1'),
+      volunteerId: VolunteerId.from(VOLUNTEER_ID),
+    }),
     autoSelected: false,
   }),
 };
@@ -301,11 +313,15 @@ beforeAll(async () => {
     new SwapRequestController({
       sessionGateway: testSessionGateway(),
       ...deps,
+      // These routes ask who serves before they read the input.
+      authorityGuard: createRequestAuthorityGuard(),
       swapRequestManager: none,
     }),
     new VolunteerSchedulingController({
       sessionGateway: testSessionGateway(),
       ...deps,
+      // These routes ask who serves before they read the input.
+      authorityGuard: createRequestAuthorityGuard(),
       volunteerManager: none,
     }),
     new PeopleController({

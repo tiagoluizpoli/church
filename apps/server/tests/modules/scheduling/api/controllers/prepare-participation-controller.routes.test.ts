@@ -45,19 +45,18 @@ const activeChurchResolver = {
 };
 
 const authorityGuard = {
-  canManageMinistry: vi.fn(),
-  decideManageMinistry: vi.fn(),
-  decideManageAnyMinistry: vi.fn(),
+  decideMinistryPermission: vi.fn(),
+  decidePermissionAnywhere: vi.fn(),
 };
 
 const schedulingAuthority = {
-  decideManageParticipation: vi.fn(),
-  decideManageShift: vi.fn(),
+  decideParticipationPermission: vi.fn(),
+  decideShiftPermission: vi.fn(),
 };
 
 /** Each object decision's mock: Core's for a Ministry, Scheduling's for its own objects. */
 const decisionMocks = {
-  decideManageMinistry: authorityGuard.decideManageMinistry,
+  decideMinistryPermission: authorityGuard.decideMinistryPermission,
   ...schedulingAuthority,
 };
 
@@ -111,13 +110,14 @@ beforeEach(() => {
   activeChurchResolver.resolve.mockResolvedValue(
     createActiveChurchResolution(),
   );
-  authorityGuard.canManageMinistry.mockResolvedValue(true);
-  authorityGuard.decideManageMinistry.mockResolvedValue({ allowed: true });
-  schedulingAuthority.decideManageParticipation.mockResolvedValue({
+  authorityGuard.decideMinistryPermission.mockResolvedValue({ allowed: true });
+  schedulingAuthority.decideParticipationPermission.mockResolvedValue({
     allowed: true,
   });
-  schedulingAuthority.decideManageShift.mockResolvedValue({ allowed: true });
-  authorityGuard.decideManageAnyMinistry.mockResolvedValue({ allowed: true });
+  schedulingAuthority.decideShiftPermission.mockResolvedValue({
+    allowed: true,
+  });
+  authorityGuard.decidePermissionAnywhere.mockResolvedValue({ allowed: true });
 });
 
 const MINISTRY = '55555555-5555-5555-8555-555555555555';
@@ -127,9 +127,9 @@ const BLOCK = '33333333-3333-3333-8333-333333333333';
 const SHIFT = '66666666-6666-6666-8666-666666666666';
 
 type ScopeDecision =
-  | 'decideManageMinistry'
-  | 'decideManageParticipation'
-  | 'decideManageShift';
+  | 'decideMinistryPermission'
+  | 'decideParticipationPermission'
+  | 'decideShiftPermission';
 
 interface ScopedPrepareRoute {
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -142,29 +142,29 @@ const scopedPrepareRoutes: ScopedPrepareRoute[] = [
   {
     method: 'GET',
     url: `/api/v1/prepare/cycles/${CYCLE}/participation?ministryId=${MINISTRY}`,
-    decision: 'decideManageMinistry',
+    decision: 'decideMinistryPermission',
   },
   {
     method: 'GET',
     url: `/api/v1/prepare/ministries/${MINISTRY}/cycles-summary`,
-    decision: 'decideManageMinistry',
+    decision: 'decideMinistryPermission',
   },
   {
     method: 'POST',
     url: `/api/v1/prepare/cycles/${CYCLE}/ask-availability`,
-    decision: 'decideManageMinistry',
+    decision: 'decideMinistryPermission',
     payload: { ministryId: MINISTRY },
   },
   {
     method: 'PUT',
     url: `/api/v1/prepare/participations/${PARTICIPATION}/event-time-blocks/${BLOCK}/preparation`,
-    decision: 'decideManageParticipation',
+    decision: 'decideParticipationPermission',
     payload: { serves: false },
   },
   {
     method: 'GET',
     url: `/api/v1/prepare/cycles/${CYCLE}/availability-status?ministryId=${MINISTRY}`,
-    decision: 'decideManageMinistry',
+    decision: 'decideMinistryPermission',
   },
 ];
 
@@ -181,45 +181,45 @@ const retiredPrepareRoutes: ScopedPrepareRoute[] = [
   {
     method: 'POST',
     url: `/api/v1/prepare/participations/${PARTICIPATION}/ask-availability`,
-    decision: 'decideManageParticipation',
+    decision: 'decideParticipationPermission',
   },
   {
     method: 'POST',
     url: `/api/v1/prepare/participations/${PARTICIPATION}/resend-availability`,
-    decision: 'decideManageParticipation',
+    decision: 'decideParticipationPermission',
   },
   {
     method: 'GET',
     url: `/api/v1/prepare/participations/${PARTICIPATION}/availability-status`,
-    decision: 'decideManageParticipation',
+    decision: 'decideParticipationPermission',
   },
   {
     method: 'PUT',
     url: `/api/v1/prepare/participations/${PARTICIPATION}/inclusions`,
-    decision: 'decideManageParticipation',
+    decision: 'decideParticipationPermission',
     payload: { eventTimeBlockIds: [] },
   },
   {
     method: 'POST',
     url: `/api/v1/prepare/participations/${PARTICIPATION}/event-time-blocks/${BLOCK}/shifts`,
-    decision: 'decideManageParticipation',
+    decision: 'decideParticipationPermission',
     payload: { strategy: { kind: 'equal-n', n: 2 } },
   },
   {
     method: 'PATCH',
     url: `/api/v1/prepare/shifts/${SHIFT}`,
-    decision: 'decideManageShift',
+    decision: 'decideShiftPermission',
     payload: { label: 'Renamed' },
   },
   {
     method: 'DELETE',
     url: `/api/v1/prepare/shifts/${SHIFT}`,
-    decision: 'decideManageShift',
+    decision: 'decideShiftPermission',
   },
   {
     method: 'PUT',
     url: `/api/v1/prepare/shifts/${SHIFT}/requirements`,
-    decision: 'decideManageShift',
+    decision: 'decideShiftPermission',
     payload: { sectorId: 'sector-1', roleId: 'role-1', peopleNeeded: 1 },
   },
 ];
@@ -290,7 +290,7 @@ describe('Prepare route refusals', () => {
       allowed: false,
       reason: 'INSUFFICIENT_ACCESS_LEVEL',
     });
-    authorityGuard.decideManageAnyMinistry.mockResolvedValue({
+    authorityGuard.decidePermissionAnywhere.mockResolvedValue({
       allowed: false,
       reason: 'INSUFFICIENT_ACCESS_LEVEL',
     });
@@ -481,8 +481,14 @@ describe('Prepare participation routes', () => {
   });
 
   it('GET /api/v1/prepare/ministries/:ministryId/cycles-summary returns 403 for a non-leader of the ministry', async () => {
-    authorityGuard.decideManageMinistry.mockResolvedValue(false);
-    authorityGuard.decideManageAnyMinistry.mockResolvedValue(false);
+    authorityGuard.decideMinistryPermission.mockResolvedValue({
+      allowed: false,
+      reason: 'INSUFFICIENT_ACCESS_LEVEL',
+    });
+    authorityGuard.decidePermissionAnywhere.mockResolvedValue({
+      allowed: false,
+      reason: 'INSUFFICIENT_ACCESS_LEVEL',
+    });
 
     const response = await app.inject({
       method: 'GET',

@@ -42,8 +42,8 @@ const mockGetSession = vi.mocked(
 
 const activeChurchResolver = { resolve: vi.fn() };
 const authorityGuard = {
-  decideManageAnyMinistry: vi.fn(),
-  decideManageParticipation: vi.fn(),
+  decidePermissionAnywhere: vi.fn(),
+  decideParticipationPermission: vi.fn(),
 };
 
 let app: FastifyTypedInstance;
@@ -98,8 +98,10 @@ async function seedPreparingShift() {
     volunteerId: seed.adminVolunteerId,
     autoSelected: false,
   });
-  authorityGuard.decideManageAnyMinistry.mockResolvedValue({ allowed: true });
-  authorityGuard.decideManageParticipation.mockResolvedValue({ allowed: true });
+  authorityGuard.decidePermissionAnywhere.mockResolvedValue({ allowed: true });
+  authorityGuard.decideParticipationPermission.mockResolvedValue({
+    allowed: true,
+  });
 
   const cycle = await createSchedulingPhase3Cycle({
     churchId: seed.churchAId,

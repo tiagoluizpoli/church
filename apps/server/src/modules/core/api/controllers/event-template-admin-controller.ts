@@ -4,7 +4,7 @@ import type { IAuthorityGuard } from '../../domain/contracts/application/authori
 import type { IEventTemplateManager } from '../../domain/contracts/application/event-template-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
-import { createChurchAdminHook } from '../auth/authority-access';
+import { createRoutePermissionHook } from '../auth/permission-access';
 import {
   changeTemplatePrecedenceBodySchema,
   createEventTemplateBodySchema,
@@ -67,12 +67,13 @@ export class EventTemplateAdminController implements FastifyController {
 
     app.addHook(
       'preValidation',
-      createChurchAdminHook({ authorityGuard: this.authorityGuard }),
+      createRoutePermissionHook({ authorityGuard: this.authorityGuard }),
     );
 
     app.post(
       '/event-templates',
       {
+        config: { permission: 'core:event-templates.change' },
         schema: {
           tags: ['planning'],
           operationId: 'createEventTemplate',
@@ -106,6 +107,7 @@ export class EventTemplateAdminController implements FastifyController {
     app.get(
       '/event-templates',
       {
+        config: { permission: 'core:event-templates.view' },
         schema: {
           tags: ['planning'],
           operationId: 'listEventTemplates',
@@ -128,6 +130,7 @@ export class EventTemplateAdminController implements FastifyController {
     app.get(
       '/event-templates/:templateId',
       {
+        config: { permission: 'core:event-templates.view' },
         schema: {
           params: templateParamsSchema,
           tags: ['planning'],
@@ -151,6 +154,7 @@ export class EventTemplateAdminController implements FastifyController {
     app.get(
       '/event-templates/:templateId/usage',
       {
+        config: { permission: 'core:event-templates.view' },
         schema: {
           params: templateParamsSchema,
           tags: ['planning'],
@@ -177,6 +181,7 @@ export class EventTemplateAdminController implements FastifyController {
     app.patch(
       '/event-templates/:templateId',
       {
+        config: { permission: 'core:event-templates.change' },
         schema: {
           params: templateParamsSchema,
           tags: ['planning'],
@@ -213,6 +218,7 @@ export class EventTemplateAdminController implements FastifyController {
     app.get(
       '/event-templates/:templateId/precedences',
       {
+        config: { permission: 'core:event-templates.view' },
         schema: {
           params: templateParamsSchema,
           tags: ['planning'],
@@ -241,6 +247,7 @@ export class EventTemplateAdminController implements FastifyController {
     app.put(
       '/event-templates/:templateId/precedences/:otherTemplateId',
       {
+        config: { permission: 'core:event-templates.change' },
         schema: {
           params: templatePrecedenceParamsSchema,
           tags: ['planning'],
@@ -272,6 +279,7 @@ export class EventTemplateAdminController implements FastifyController {
     app.delete(
       '/event-templates/:templateId',
       {
+        config: { permission: 'core:event-templates.change' },
         schema: {
           params: templateParamsSchema,
           tags: ['planning'],

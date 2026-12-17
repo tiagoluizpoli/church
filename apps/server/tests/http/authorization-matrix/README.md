@@ -17,6 +17,8 @@ so it survives the Access Roles switch replacing the inside of
 | `seeded-targets.ts` | Lookups for targets by natural key (email, name) |
 | `rows/<area>.rows.ts` | One row group per area |
 | `coverage.ts` | The check that every OpenAPI operation has rows |
+| `declared-operations.ts` | The check that every operation has one declaration |
+| `asked-permissions.ts` | What each request asked, against its declaration |
 | `<area>.matrix.http.test.ts` | Runs that group: `describeRowGroup(<area>Rows)` |
 
 ## Personas
@@ -81,6 +83,25 @@ the document or another operationId. Better Auth's paths are rows on the
 document's one `/api/auth/{*}` operation per method, told apart by `variant`:
 any of them may have rows, none is required. A new operation therefore fails
 the check until its row group lists it.
+
+## Declared permissions
+
+Each Module declares, per `operationId`, the permission an operation asks for or
+why it needs none (`<module>/domain/permissions/<module>-operations.ts`).
+`declared-operations.test.ts` compares the declarations with the whole OpenAPI
+document: one line per operation, none for an operation that is gone, and no
+permission left unused. A permission that waits for its first operation is named
+in the test's `NOT_YET_USED` with the reason, and fails there once one uses it.
+
+The declaration must also be true. The runner watches the catalog the
+composition root injects and checks every row:
+
+- an operation with a permission asks it for each of the seven personas with an
+  Active Church, so none passes because no request reached the check;
+- `signedOut`, `noChurch` and `staleMembership` are refused before anything is
+  asked, so they ask nothing;
+- an operation declared to need no permission asks nothing;
+- an operation nobody declared fails.
 
 ## Adding a row group
 

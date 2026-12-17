@@ -3,13 +3,13 @@ import type { IAuthorityGuard } from '../../domain/contracts/application/authori
 import type { INotificationManager } from '../../domain/contracts/application/notification-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
+import { createRoutePermissionHook } from '../auth/permission-access';
 import {
   type MemberNotificationSchemas,
   markedResponseSchema,
   memberNotificationParamsSchema,
   notificationMinistryOptionsResponseSchema,
 } from '../dtos/member-notification.dto';
-import { requestCaller } from '../utils/request-caller';
 import type { NotificationControllerDependencies } from './notification-controller.types';
 import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
 import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
@@ -18,7 +18,6 @@ import {
   errorResponseSchema,
 } from '@/shared/api/dtos/error-response.dto';
 import { withPageLimit } from '@/shared/api/dtos/page-limit.dto';
-import { RefusalError } from '@/shared/api/utils/refusal-error';
 
 /**
  * A Church Member's own inbox. The session supplies User and Active Church —
@@ -67,18 +66,11 @@ export class NotificationController implements FastifyController {
     });
 
     // Every route is the caller's own inbox: the owner is the session User,
-    // never a parameter, so member-level access is the only rule to ask.
-    app.addHook('preHandler', async (request) => {
-      const caller = requestCaller({ request });
-      const { churchId } = caller;
-      const decision = await this.authorityGuard.decideAuthority({
-        ...caller,
-        action: 'access',
-        resource: { type: 'church', churchId },
-        scope: 'function',
-      });
-      if (!decision.allowed) throw new RefusalError({ code: 'FORBIDDEN' });
-    });
+    // never a parameter.
+    app.addHook(
+      'preHandler',
+      createRoutePermissionHook({ authorityGuard: this.authorityGuard }),
+    );
 
     const refusals = {
       ...authErrorResponses,
@@ -89,6 +81,7 @@ export class NotificationController implements FastifyController {
     app.get(
       '/notifications',
       {
+        config: { permission: 'core:own-notifications.view' },
         schema: {
           tags: ['notifications'],
           operationId: 'getNotifications',
@@ -118,6 +111,7 @@ export class NotificationController implements FastifyController {
     app.get(
       '/notifications/ministries',
       {
+        config: { permission: 'core:own-notifications.view' },
         schema: {
           tags: ['notifications'],
           operationId: 'getNotificationMinistryOptions',
@@ -142,6 +136,7 @@ export class NotificationController implements FastifyController {
     app.patch(
       '/notifications/:notificationId',
       {
+        config: { permission: 'core:own-notifications.change' },
         schema: {
           tags: ['notifications'],
           operationId: 'markNotificationRead',
@@ -169,6 +164,7 @@ export class NotificationController implements FastifyController {
     app.post(
       '/notifications/read-all',
       {
+        config: { permission: 'core:own-notifications.change' },
         schema: {
           tags: ['notifications'],
           operationId: 'markAllNotificationsRead',

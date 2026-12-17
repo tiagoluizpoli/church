@@ -8,10 +8,8 @@ import type {
   FindVolunteerByUserIdGloballyInput,
   FindVolunteerByUserIdInput,
   GetVolunteerByIdInput,
-  HasLeadershipInMinistryInput,
   HasMembershipInMinistryInput,
   HasRoleQualificationInput,
-  ListLedMinistriesInput,
   ListMemberMinistryIdsInput,
   ListMinistryMembershipsInput,
   ListQualifiedVolunteersForRoleInput,
@@ -156,19 +154,6 @@ class MockVolunteerRepository implements VolunteerRepository {
       if (v.userId === userId && !v.isRetired) return v;
     }
     return null;
-  }
-
-  async hasLeadershipInMinistry({
-    volunteerId,
-    ministryId,
-  }: HasLeadershipInMinistryInput): Promise<boolean> {
-    return this.memberships.has(`${volunteerId}:${ministryId}:leader`);
-  }
-
-  async listLedMinistries(
-    _input: ListLedMinistriesInput,
-  ): Promise<{ ministryId: MinistryId; ministryName: string }[]> {
-    return [];
   }
 
   async listByIds({

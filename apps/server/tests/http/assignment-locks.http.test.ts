@@ -25,6 +25,7 @@ import { and, eq, inArray, lt, ne } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
+import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
 import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
@@ -61,7 +62,6 @@ import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositor
 import { DrizzlePlanningEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-planning-event.repository';
 import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
 import { DrizzleTemplatePrecedenceRepository } from '@/modules/core/infrastructure/repositories/drizzle-template-precedence.repository';
-import { DrizzleVolunteerRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer.repository';
 import { DbSchedulingAuthority } from '@/modules/scheduling/application/db-scheduling-authority';
 import { AvailabilityCheckId } from '@/modules/scheduling/domain/branded-ids/availability-check-id';
 import { MinistryParticipationId } from '@/modules/scheduling/domain/branded-ids/ministry-participation-id';
@@ -130,6 +130,7 @@ beforeAll(async () => {
   });
   managers = createSchedulingManagers({ notifications });
   const authorityManager = new DbAuthorityManager({
+    permissionCatalog,
     actorRepository,
     scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
     ministryRepository,
@@ -156,7 +157,6 @@ beforeAll(async () => {
   // Archives the Ministry while Apply races it.
   ministryManager = new DbMinistryManager({
     ministryRepo: ministryRepository,
-    volunteerRepo: new DrizzleVolunteerRepository({ db }),
     invitationRepo: new DrizzleMinistryInvitationRepository({
       db,
       config: appConfig,

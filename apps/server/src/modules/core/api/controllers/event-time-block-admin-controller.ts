@@ -4,7 +4,7 @@ import type { IAuthorityGuard } from '../../domain/contracts/application/authori
 import type { IPlanningEventManager } from '../../domain/contracts/application/planning-event-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
-import { createChurchAdminHook } from '../auth/authority-access';
+import { createRoutePermissionHook } from '../auth/permission-access';
 import {
   createEventTimeBlockBodySchema,
   cycleEventTimeBlockParamsSchema,
@@ -70,12 +70,13 @@ export class EventTimeBlockAdminController implements FastifyController {
 
     app.addHook(
       'preValidation',
-      createChurchAdminHook({ authorityGuard: this.authorityGuard }),
+      createRoutePermissionHook({ authorityGuard: this.authorityGuard }),
     );
 
     app.post(
       '/cycles/:cycleId/events/:eventId/event-time-blocks',
       {
+        config: { permission: 'core:calendar.change' },
         schema: {
           params: cycleEventParamsSchema,
           tags: ['planning'],
@@ -113,6 +114,7 @@ export class EventTimeBlockAdminController implements FastifyController {
     app.post(
       '/cycles/:cycleId/events/:eventId/event-time-blocks/:eventTimeBlockId/move/preview',
       {
+        config: { permission: 'core:calendar.view' },
         schema: {
           params: cycleEventTimeBlockParamsSchema,
           tags: ['planning'],
@@ -151,6 +153,7 @@ export class EventTimeBlockAdminController implements FastifyController {
     app.post(
       '/cycles/:cycleId/events/:eventId/event-time-blocks/:eventTimeBlockId/move',
       {
+        config: { permission: 'core:calendar.change' },
         schema: {
           params: cycleEventTimeBlockParamsSchema,
           tags: ['planning'],
@@ -190,6 +193,7 @@ export class EventTimeBlockAdminController implements FastifyController {
     app.post(
       '/cycles/:cycleId/events/:eventId/event-time-blocks/:eventTimeBlockId/cancel/preview',
       {
+        config: { permission: 'core:calendar.view' },
         schema: {
           params: cycleEventTimeBlockParamsSchema,
           tags: ['planning'],
@@ -223,6 +227,7 @@ export class EventTimeBlockAdminController implements FastifyController {
     app.post(
       '/cycles/:cycleId/events/:eventId/event-time-blocks/:eventTimeBlockId/cancel',
       {
+        config: { permission: 'core:calendar.change' },
         schema: {
           params: cycleEventTimeBlockParamsSchema,
           tags: ['planning'],
@@ -261,6 +266,7 @@ export class EventTimeBlockAdminController implements FastifyController {
     app.patch(
       '/cycles/:cycleId/events/:eventId/event-time-blocks/:eventTimeBlockId',
       {
+        config: { permission: 'core:calendar.change' },
         schema: {
           params: cycleEventTimeBlockParamsSchema,
           tags: ['planning'],
@@ -299,6 +305,7 @@ export class EventTimeBlockAdminController implements FastifyController {
     app.delete(
       '/cycles/:cycleId/events/:eventId/event-time-blocks/:eventTimeBlockId',
       {
+        config: { permission: 'core:calendar.change' },
         schema: {
           params: cycleEventTimeBlockParamsSchema,
           tags: ['planning'],

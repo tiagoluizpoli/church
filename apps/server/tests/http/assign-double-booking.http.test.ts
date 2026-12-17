@@ -66,10 +66,11 @@ const mockGetSession = vi.mocked(
 
 const activeChurchResolver = { resolve: vi.fn() };
 const authorityGuard = {
-  decideManageAnyMinistry: vi.fn(),
-  decideManageMinistry: vi.fn(),
-  decideManageParticipation: vi.fn(),
-  decideManageShift: vi.fn(),
+  decidePermission: vi.fn(),
+  decidePermissionAnywhere: vi.fn(),
+  decideMinistryPermission: vi.fn(),
+  decideParticipationPermission: vi.fn(),
+  decideShiftPermission: vi.fn(),
 };
 
 const DOUBLE_BOOKED_REFUSAL = {
@@ -101,6 +102,7 @@ beforeAll(async () => {
         prefix: controller.prefix,
       });
       const volunteerController = new VolunteerSchedulingController({
+        authorityGuard: authorityGuard as never,
         sessionGateway: testSessionGateway(),
         volunteerManager: managers.volunteerManager,
         activeChurchResolver: activeChurchResolver as never,
@@ -150,13 +152,15 @@ async function seedCrossMinistryOverlap({
     status: 'resolved',
     churchId: seed.churchAId,
     volunteerId: seed.adminVolunteerId,
-    hasVolunteerMembership: true,
     autoSelected: false,
   });
-  authorityGuard.decideManageAnyMinistry.mockResolvedValue({ allowed: true });
-  authorityGuard.decideManageMinistry.mockResolvedValue({ allowed: true });
-  authorityGuard.decideManageParticipation.mockResolvedValue({ allowed: true });
-  authorityGuard.decideManageShift.mockResolvedValue({ allowed: true });
+  authorityGuard.decidePermission.mockResolvedValue({ allowed: true });
+  authorityGuard.decidePermissionAnywhere.mockResolvedValue({ allowed: true });
+  authorityGuard.decideMinistryPermission.mockResolvedValue({ allowed: true });
+  authorityGuard.decideParticipationPermission.mockResolvedValue({
+    allowed: true,
+  });
+  authorityGuard.decideShiftPermission.mockResolvedValue({ allowed: true });
 
   const otherMinistry = await buildMinistry({
     db: schedulingTestDb,
@@ -722,13 +726,20 @@ describe('Assignment proposal preview', () => {
       participationId: seed.targetParticipationId,
       state: 'assigning',
     });
-    authorityGuard.decideManageMinistry.mockResolvedValue({ allowed: false });
-    authorityGuard.decideManageAnyMinistry.mockResolvedValue({
+    authorityGuard.decideMinistryPermission.mockResolvedValue({
+      allowed: false,
+    });
+    authorityGuard.decidePermissionAnywhere.mockResolvedValue({
       allowed: false,
     });
     expect((await propose(seed)).statusCode).toBe(403);
 
-    authorityGuard.decideManageMinistry.mockResolvedValue({ allowed: true });
+    authorityGuard.decideMinistryPermission.mockResolvedValue({
+      allowed: true,
+    });
+    authorityGuard.decidePermissionAnywhere.mockResolvedValue({
+      allowed: true,
+    });
     const foreign = await app.inject({
       method: 'GET',
       url: `/api/v1/assign/cycles/${seed.cycleId}/assignment-proposal?ministryId=${seed.foreignMinistryId}`,
@@ -1159,14 +1170,21 @@ describe('Assignment proposal preview', () => {
       const seed = await seedReviewedProposal();
       const body = reviewedBody({ preview: seed.preview });
 
-      authorityGuard.decideManageMinistry.mockResolvedValue({ allowed: false });
-      authorityGuard.decideManageAnyMinistry.mockResolvedValue({
+      authorityGuard.decideMinistryPermission.mockResolvedValue({
+        allowed: false,
+      });
+      authorityGuard.decidePermissionAnywhere.mockResolvedValue({
         allowed: false,
       });
       expect((await apply({ seed, body })).statusCode).toBe(403);
       expect(await targetAssignments(seed)).toEqual([]);
 
-      authorityGuard.decideManageMinistry.mockResolvedValue({ allowed: true });
+      authorityGuard.decideMinistryPermission.mockResolvedValue({
+        allowed: true,
+      });
+      authorityGuard.decidePermissionAnywhere.mockResolvedValue({
+        allowed: true,
+      });
       await setScheduleState({
         participationId: seed.targetParticipationId,
         state: 'published',
@@ -1185,7 +1203,6 @@ describe('Assignment proposal preview', () => {
         status: 'resolved',
         churchId: seed.foreignChurchId,
         volunteerId: null,
-        hasVolunteerMembership: false,
         autoSelected: false,
       });
       // Another Church neither finds the Schedule nor recovers the outcome.
@@ -1936,7 +1953,7 @@ describe('requirement-bound Assignment HTTP contract', () => {
 describe('requirement coverage and published placement HTTP contract', () => {
   it('keeps an empty Sector open at 50% even when the other Sector has two active Assignments', async () => {
     const seed = await seedCrossMinistryOverlap();
-    authorityGuard.decideManageParticipation.mockResolvedValue({
+    authorityGuard.decideParticipationPermission.mockResolvedValue({
       allowed: true,
     });
     await schedulingTestDb

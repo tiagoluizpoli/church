@@ -537,7 +537,7 @@ describe('volunteer dashboard', () => {
       ]);
       f.participationRepo.listByMinistries.mockResolvedValue([participation]);
       f.assignmentRepo.listPublishedByVolunteer.mockResolvedValue(
-        ['far', 'ended', 'running']
+        ['ended', 'running', 'far']
           .map(makeAssignment)
           .map((assignment) => ({ assignment, cancelled: false })),
       );

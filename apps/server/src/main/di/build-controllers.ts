@@ -270,22 +270,26 @@ export function buildControllers({
       volunteerHomeManager,
       activeChurchResolver,
       sessionGateway,
+      authorityGuard,
       memberNotifications,
     }),
     new VolunteerSchedulingController({
       volunteerManager,
       activeChurchResolver,
       sessionGateway,
+      authorityGuard,
     }),
     new VolunteerScheduleController({
       volunteerManager,
       activeChurchResolver,
       sessionGateway,
+      authorityGuard,
     }),
     new SwapRequestController({
       swapRequestManager,
       activeChurchResolver,
       sessionGateway,
+      authorityGuard,
     }),
     new SwapRequestListController({
       swapRequestListManager,

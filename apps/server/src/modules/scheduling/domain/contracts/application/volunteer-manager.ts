@@ -21,6 +21,7 @@ import type { MinistryRepository } from '@/modules/core/domain/contracts/infrast
 import type { RoleRepository } from '@/modules/core/domain/contracts/infrastructure/role.repository';
 import type { VolunteerRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer.repository';
 import type { EventWithEventTimeBlocks } from '@/modules/core/domain/entities/event';
+import type { Volunteer } from '@/modules/core/domain/entities/volunteer';
 import type { AssignmentRepository } from '@/modules/scheduling/domain/contracts/infrastructure/assignment.repository';
 import type {
   AvailabilityCheckRepository,
@@ -30,6 +31,7 @@ import type { MinistryParticipationRepository } from '@/modules/scheduling/domai
 import type { ShiftRepository } from '@/modules/scheduling/domain/contracts/infrastructure/shift.repository';
 import type { SwapRequestRepository } from '@/modules/scheduling/domain/contracts/infrastructure/swap-request.repository';
 import type { UnavailableShiftRepository } from '@/modules/scheduling/domain/contracts/infrastructure/unavailable-shift.repository';
+import type { SchedulingPermissionQuestion } from '@/modules/scheduling/domain/permissions/scheduling-access';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
@@ -366,6 +368,11 @@ export interface ServingMonthsInput {
   count: number;
 }
 
+export interface InVolunteerOrderInput {
+  assignments: Assignment[];
+  volunteers: Volunteer[];
+}
+
 export interface RequirementCoverageInput {
   requirement: ShiftRequirement;
   assignments: Assignment[];
@@ -423,7 +430,10 @@ export interface DbVolunteerManagerDependencies {
   roleRepo: RoleRepository;
   availabilityCheckRepo: AvailabilityCheckRepository;
   churchRepo: ChurchRepository;
-  authorityManager: Pick<IAuthorityManager, 'decideAuthority'>;
+  authorityManager: Pick<
+    IAuthorityManager<SchedulingPermissionQuestion>,
+    'decidePermission'
+  >;
   unitOfWork: UnitOfWork;
 }
 

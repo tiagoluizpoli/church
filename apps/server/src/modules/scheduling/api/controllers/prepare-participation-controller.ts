@@ -3,6 +3,7 @@ import type { IAvailabilityCheckManager } from '../../domain/contracts/applicati
 import type { IPrepareManager } from '../../domain/contracts/application/prepare-manager';
 import type { IScheduleReadModel } from '../../domain/contracts/application/schedule-read-model';
 import type { ISchedulingAuthority } from '../../domain/contracts/application/scheduling-authority';
+import type { SchedulingPermissionQuestion } from '../../domain/permissions/scheduling-access';
 import { assertParticipationScope } from '../auth/scheduling-authority-access';
 import {
   askPreviewResponseSchema,
@@ -20,13 +21,12 @@ import {
 } from '../dtos/participation.dto';
 import type { PrepareParticipationControllerDependencies } from './prepare-participation-controller.types';
 import { registerActiveChurchPreValidation } from '@/modules/core/api/auth/active-church-pre-validation';
-import { assertAllowedDecision } from '@/modules/core/api/auth/authority-access';
+import { assertMinistryPermission } from '@/modules/core/api/auth/permission-access';
 import { cycleParamsSchema } from '@/modules/core/api/dtos/cycle.dto';
 import {
   ministryIdSchema,
   ministryParamsSchema,
 } from '@/modules/core/api/dtos/id.dto';
-import { requestCaller } from '@/modules/core/api/utils/request-caller';
 import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '@/modules/core/domain/contracts/application/authority-guard';
 import type { SessionGateway } from '@/modules/core/domain/contracts/infrastructure/session-gateway';
@@ -57,7 +57,7 @@ export class PrepareParticipationController implements FastifyController {
   private readonly availabilityCheckManager: IAvailabilityCheckManager;
   private readonly activeChurchResolver: IActiveChurchResolver;
   private readonly sessionGateway: SessionGateway;
-  private readonly authorityGuard: IAuthorityGuard;
+  private readonly authorityGuard: IAuthorityGuard<SchedulingPermissionQuestion>;
   private readonly schedulingAuthority: ISchedulingAuthority;
 
   constructor({
@@ -119,14 +119,11 @@ export class PrepareParticipationController implements FastifyController {
           needsAttention,
         } = request.query;
 
-        const decision = await this.authorityGuard.decideManageMinistry({
-          ...requestCaller({ request }),
-          ministryId,
-        });
-        await assertAllowedDecision({
+        await assertMinistryPermission({
           authorityGuard: this.authorityGuard,
           request,
-          allowed: decision.allowed,
+          permission: 'scheduling:schedules.view',
+          ministryId,
         });
 
         const view = await this.prepareManager.getCycleParticipation({
@@ -166,14 +163,11 @@ export class PrepareParticipationController implements FastifyController {
         const { cycleId } = request.params;
         const { ministryId } = request.query;
 
-        const decision = await this.authorityGuard.decideManageMinistry({
-          ...requestCaller({ request }),
-          ministryId,
-        });
-        await assertAllowedDecision({
+        await assertMinistryPermission({
           authorityGuard: this.authorityGuard,
           request,
-          allowed: decision.allowed,
+          permission: 'scheduling:availability.view',
+          ministryId,
         });
 
         const preview = await this.availabilityCheckManager.getAskPreview({
@@ -205,14 +199,11 @@ export class PrepareParticipationController implements FastifyController {
       async (request, reply) => {
         const { ministryId } = request.params;
 
-        const decision = await this.authorityGuard.decideManageMinistry({
-          ...requestCaller({ request }),
-          ministryId,
-        });
-        await assertAllowedDecision({
+        await assertMinistryPermission({
           authorityGuard: this.authorityGuard,
           request,
-          allowed: decision.allowed,
+          permission: 'scheduling:schedules.view',
+          ministryId,
         });
 
         const views = await this.scheduleReadModel.listScheduleSummaries({
@@ -256,6 +247,7 @@ export class PrepareParticipationController implements FastifyController {
           authorityGuard: this.authorityGuard,
           schedulingAuthority: this.schedulingAuthority,
           request,
+          permission: 'scheduling:schedules.change',
           participationId,
         });
 

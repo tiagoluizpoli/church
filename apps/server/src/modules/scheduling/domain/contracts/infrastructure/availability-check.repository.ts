@@ -132,17 +132,6 @@ export interface CheckShiftRow {
   label?: string;
 }
 
-export interface ListMinistryLeaderVolunteerIdsInput {
-  churchId: ChurchId;
-  ministryIds: MinistryId[];
-  tx?: TransactionContext;
-}
-
-export interface MinistryLeaderRow {
-  ministryId: MinistryId;
-  volunteerId: VolunteerId;
-}
-
 export interface ConfirmCheckInput {
   churchId: ChurchId;
   checkId: AvailabilityCheckId;
@@ -327,8 +316,5 @@ export interface AvailabilityCheckRepository {
   listCheckShiftsByChecks(
     input: ListCheckShiftsByChecksInput,
   ): Promise<CheckShiftOfCheckRow[]>;
-  listMinistryLeaderVolunteerIds(
-    input: ListMinistryLeaderVolunteerIdsInput,
-  ): Promise<MinistryLeaderRow[]>;
   confirm(input: ConfirmCheckInput): Promise<void>;
 }

@@ -90,8 +90,8 @@ export function createAuth({
     organizationHooks: {
       // The plugin's own role validation still accepts its built-in
       // `owner`, and `add-member` validates nothing. These close it.
-      beforeAddMember: async ({ member }) => {
-        assertConfiguredRole({ role: member.role });
+      beforeAddMember: async ({ member: newMember }) => {
+        assertConfiguredRole({ role: newMember.role });
       },
       beforeUpdateMemberRole: async ({ newRole }) => {
         assertConfiguredRole({ role: newRole });

@@ -8,6 +8,7 @@ import type {
   IScheduleExportReader,
   ScheduleExport,
 } from '../../domain/contracts/application/schedule-export-reader';
+import type { SchedulingPermissionQuestion } from '../../domain/permissions/scheduling-access';
 import {
   scheduleExportDataSchema,
   scheduleExportFileQuerySchema,
@@ -30,7 +31,7 @@ import type {
   ScheduleExportReadInput,
 } from './schedule-export-controller.types';
 import { registerActiveChurchPreValidation } from '@/modules/core/api/auth/active-church-pre-validation';
-import { assertMinistryManagement } from '@/modules/core/api/auth/authority-access';
+import { assertMinistryPermission } from '@/modules/core/api/auth/permission-access';
 import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '@/modules/core/domain/contracts/application/authority-guard';
 import type { SessionGateway } from '@/modules/core/domain/contracts/infrastructure/session-gateway';
@@ -77,7 +78,7 @@ export class ScheduleExportController implements FastifyController {
   private readonly scheduleExportReader: IScheduleExportReader;
   private readonly activeChurchResolver: IActiveChurchResolver;
   private readonly sessionGateway: SessionGateway;
-  private readonly authorityGuard: IAuthorityGuard;
+  private readonly authorityGuard: IAuthorityGuard<SchedulingPermissionQuestion>;
 
   constructor({
     scheduleExportReader,
@@ -269,9 +270,10 @@ export class ScheduleExportController implements FastifyController {
     range,
   }: ScheduleExportReadInput): Promise<ScheduleExport> {
     const { ministryId } = params;
-    await assertMinistryManagement({
+    await assertMinistryPermission({
       authorityGuard: this.authorityGuard,
       request,
+      permission: 'scheduling:schedules.view',
       ministryId,
     });
     const { from, to, split, names } = range;

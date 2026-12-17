@@ -20,7 +20,7 @@ import { refuse } from '@/shared/api/utils/refuse';
 export function createActiveChurchPreValidation(
   input: CreateActiveChurchPreValidationInput,
 ): ActiveChurchPreValidation {
-  const { resolver, sessionGateway, requireVolunteer = false } = input;
+  const { resolver, sessionGateway } = input;
 
   // named-parameters-ignore: Fastify preValidation hook signature (request, reply)
   return async (request, reply) => {
@@ -45,10 +45,6 @@ export function createActiveChurchPreValidation(
     if (resolution.status === 'no_membership') {
       // A stale active organization, if any, was already cleared by
       // resolveActiveChurchAndPersist above.
-      return refuse({ reply, request, code: 'FORBIDDEN' });
-    }
-
-    if (requireVolunteer && !resolution.hasVolunteerMembership) {
       return refuse({ reply, request, code: 'FORBIDDEN' });
     }
 

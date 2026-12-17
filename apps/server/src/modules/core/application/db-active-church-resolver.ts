@@ -1,4 +1,3 @@
-import { AuthorityService } from '../domain/authority/authority-service';
 import type {
   ActiveChurchResolution,
   AutoSelectChurchInput,
@@ -119,11 +118,6 @@ export class DbActiveChurchResolver implements IActiveChurchResolver {
       status: 'resolved',
       churchId,
       volunteerId: actor.volunteerId,
-      hasVolunteerMembership: AuthorityService.authorize({
-        actor,
-        action: 'participate',
-        resource: { type: 'church', churchId },
-      }).allowed,
       actor,
       autoSelected,
     };

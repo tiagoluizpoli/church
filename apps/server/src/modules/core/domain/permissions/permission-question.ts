@@ -1,0 +1,102 @@
+import type { MinistryId } from '../branded-ids/ministry-id';
+import type {
+  ChurchScoped,
+  CoreHeldRole,
+  MinistryReachRecord,
+  MinistryScoped,
+  OwnedByMember,
+  OwnedByVolunteer,
+} from './core-access';
+
+/** What the gatekeeper reads of any record, whatever else it holds. */
+export interface AskedRecord extends ChurchScoped {
+  ministryId?: MinistryId | null;
+}
+
+/**
+ * Any Module's question. The gatekeeper's types take the questions their caller
+ * may ask: Core names only its own, and each Module brings the ones it declares.
+ */
+export interface AskedQuestion {
+  permission: string;
+  record: AskedRecord;
+}
+
+/** Each permission of a Module with the record it is asked about. */
+export type PermissionQuestion<TRecords> = {
+  [TPermission in keyof TRecords]: {
+    permission: TPermission;
+    record: TRecords[TPermission];
+  };
+}[keyof TRecords];
+
+/** The permissions whose record is `TRecord`, told by the field it must have. */
+type PermissionAbout<TQuestion, TRecord, TField> = TQuestion extends {
+  permission: infer TPermission;
+  record: infer TAsked;
+}
+  ? TRecord extends TAsked
+    ? TField extends keyof TAsked
+      ? TPermission
+      : never
+    : never
+  : never;
+
+/** The permissions asked about a Ministry, or something in it. */
+export type MinistryPermission<TQuestion> = PermissionAbout<
+  TQuestion,
+  MinistryScoped,
+  'ministryId'
+>;
+
+/**
+ * The permissions a list is read by: a null Ministry asks about the whole
+ * Church, so a Ministry leader holds them only Ministry by Ministry.
+ */
+export type ReachPermission<TQuestion> = PermissionAbout<
+  TQuestion,
+  MinistryReachRecord,
+  'ministryId'
+>;
+
+/** The permissions asked about the caller's own Volunteer profile. */
+export type VolunteerPermission<TQuestion> = PermissionAbout<
+  TQuestion,
+  OwnedByVolunteer,
+  'volunteerId'
+>;
+
+/** The permissions asked about the Church, or about the caller's own records. */
+export type CallerPermission<TQuestion> = PermissionAbout<
+  TQuestion,
+  OwnedByMember,
+  'churchId'
+>;
+
+/**
+ * One Ministry, null (the whole Church) only where a list is read by it, or one
+ * Volunteer.
+ */
+export type RecordQuestionInput<TQuestion> =
+  | { permission: MinistryPermission<TQuestion>; record: MinistryScoped }
+  | { permission: ReachPermission<TQuestion>; record: MinistryReachRecord }
+  | { permission: VolunteerPermission<TQuestion>; record: OwnedByVolunteer };
+
+export interface AccessForCallerInput {
+  heldRoles: readonly CoreHeldRole[];
+}
+
+export interface AskAnywhereInput<TPermission> {
+  permission: TPermission;
+}
+
+/** What one caller may do (`PermissionAccess`), for the questions asked here. */
+export interface AskedAccess<TQuestion extends AskedQuestion> {
+  can(question: TQuestion): boolean;
+  requireAnywhere(input: AskAnywhereInput<TQuestion['permission']>): void;
+}
+
+/** What the gatekeeper asks: Core's own catalog, or that of every Module. */
+export interface AskedCatalog<TQuestion extends AskedQuestion> {
+  accessFor(input: AccessForCallerInput): AskedAccess<TQuestion>;
+}

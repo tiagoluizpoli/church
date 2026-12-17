@@ -12,6 +12,7 @@ import {
 import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { permissionCatalog } from '@/main/di/permission-catalog';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import { ChurchRecipients } from '@/modules/core/application/church-recipients';
 import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
@@ -499,6 +500,7 @@ function swapRequestManager(swapRequestRepo: DrizzleSwapRequestRepository) {
       }),
     }),
     authorityManager: new DbAuthorityManager({
+      permissionCatalog,
       actorRepository: new DrizzleAuthorityActorResolver({ db }),
       scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
       ministryRepository: ministryRepo,

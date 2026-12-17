@@ -1,4 +1,5 @@
 import type { Auth, BuildAuthInput } from './build-auth.types';
+import { permissionCatalog } from './permission-catalog';
 import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
 import { DbActiveChurchResolver } from '@/modules/core/application/db-active-church-resolver';
 import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
@@ -26,6 +27,7 @@ export function buildAuth({
       actorRepository: authorityActorRepository,
       scopeRepository,
       ministryRepository,
+      permissionCatalog,
     });
   const authorityGuard =
     overrides.authorityGuard ??

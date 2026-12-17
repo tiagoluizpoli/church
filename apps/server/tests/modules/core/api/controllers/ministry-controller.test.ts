@@ -32,7 +32,7 @@ const mockGetSession = vi.mocked(
 
 const ministryManager = {
   listByChurch: vi.fn(),
-  listByLeader: vi.fn(),
+  listByIds: vi.fn(),
   summarize: vi.fn(async () => new Map()),
   archive: vi.fn(),
 };
@@ -48,9 +48,9 @@ const activeChurchResolver = {
 };
 
 const authorityGuard = {
-  resolveCallerCapabilities: vi.fn(),
-  decideManageAnyMinistry: vi.fn(),
-  canManageChurch: vi.fn(),
+  resolveReach: vi.fn(),
+  decidePermissionAnywhere: vi.fn(),
+  decidePermission: vi.fn(),
 };
 
 let app: FastifyTypedInstance;
@@ -101,13 +101,11 @@ beforeEach(() => {
   activeChurchResolver.resolve.mockResolvedValue(
     createActiveChurchResolution(),
   );
-  authorityGuard.resolveCallerCapabilities.mockResolvedValue({
-    churchId: '11111111-1111-4111-8111-111111111111',
-    isChurchAdmin: false,
-    ledMinistries: [{ ministryId: 'ministry-1', name: 'Worship' }],
-    hasVolunteerMembership: true,
+  authorityGuard.resolveReach.mockResolvedValue({
+    kind: 'ministries',
+    ministryIds: ['ministry-1'],
   });
-  authorityGuard.decideManageAnyMinistry.mockResolvedValue({ allowed: true });
+  authorityGuard.decidePermissionAnywhere.mockResolvedValue({ allowed: true });
 });
 
 describe('Ministry controller authorization wiring', () => {
@@ -120,11 +118,11 @@ describe('Ministry controller authorization wiring', () => {
     });
 
     expect(response.statusCode).toBe(401);
-    expect(ministryManager.listByLeader).not.toHaveBeenCalled();
+    expect(ministryManager.listByIds).not.toHaveBeenCalled();
   });
 
   it('GET /api/v1/ministries returns led Ministries for a leader and every Ministry for an admin', async () => {
-    ministryManager.listByLeader.mockResolvedValue([]);
+    ministryManager.listByIds.mockResolvedValue([]);
 
     const allowed = await app.inject({
       method: 'GET',
@@ -132,12 +130,7 @@ describe('Ministry controller authorization wiring', () => {
     });
     expect(allowed.statusCode).toBe(200);
 
-    authorityGuard.resolveCallerCapabilities.mockResolvedValueOnce({
-      churchId: '11111111-1111-4111-8111-111111111111',
-      isChurchAdmin: true,
-      ledMinistries: [],
-      hasVolunteerMembership: false,
-    });
+    authorityGuard.resolveReach.mockResolvedValueOnce({ kind: 'church' });
     ministryManager.listByChurch.mockResolvedValueOnce([]);
     const admin = await app.inject({
       method: 'GET',
@@ -145,7 +138,10 @@ describe('Ministry controller authorization wiring', () => {
     });
     expect(admin.statusCode).toBe(200);
     expect(ministryManager.listByChurch).toHaveBeenCalledTimes(1);
-    expect(ministryManager.listByLeader).toHaveBeenCalledTimes(1);
+    expect(ministryManager.listByIds).toHaveBeenCalledExactlyOnceWith({
+      churchId: '11111111-1111-4111-8111-111111111111',
+      ministryIds: ['ministry-1'],
+    });
   });
 
   it('GET /api/v1/ministries returns 403 for a plain Church Member without a Volunteer profile', async () => {
@@ -154,12 +150,7 @@ describe('Ministry controller authorization wiring', () => {
       volunteerId: null,
     });
 
-    authorityGuard.resolveCallerCapabilities.mockResolvedValueOnce({
-      churchId: '11111111-1111-4111-8111-111111111111',
-      isChurchAdmin: false,
-      ledMinistries: [],
-      hasVolunteerMembership: false,
-    });
+    authorityGuard.resolveReach.mockResolvedValueOnce(null);
     const response = await app.inject({
       method: 'GET',
       url: '/api/v1/ministries',
@@ -169,7 +160,7 @@ describe('Ministry controller authorization wiring', () => {
       error: 'FORBIDDEN',
       message: m.error_forbidden(),
     });
-    expect(ministryManager.listByLeader).not.toHaveBeenCalled();
+    expect(ministryManager.listByIds).not.toHaveBeenCalled();
   });
 });
 
@@ -292,7 +283,7 @@ describe('Ministry Invitation minting routes', () => {
     url,
     payload,
   }) => {
-    authorityGuard.decideManageAnyMinistry.mockResolvedValue({
+    authorityGuard.decidePermissionAnywhere.mockResolvedValue({
       allowed: false,
       reason: 'INSUFFICIENT_ACCESS_LEVEL',
     });
@@ -343,7 +334,7 @@ describe('Ministry Invitation minting routes', () => {
 
 describe('Ministry archive reply (#1222)', () => {
   it('POST /ministries/:ministryId/archive answers 204 with an empty body', async () => {
-    authorityGuard.canManageChurch.mockResolvedValue(true);
+    authorityGuard.decidePermission.mockResolvedValue({ allowed: true });
 
     const response = await app.inject({
       method: 'POST',

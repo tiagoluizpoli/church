@@ -149,9 +149,11 @@ export const AuthorityService = {
     const { record } = question;
     const mismatch = findScopeMismatch({ actor, record });
     if (mismatch) return deny({ reason: mismatch });
-    const access = catalog.accessFor({ heldRoles: heldRoles({ actor }) });
+    const roles = heldRoles({ actor });
+    const access = catalog.accessFor({ heldRoles: roles });
     if (access.can(question)) return allow();
-    return deny({ reason: refusalReason({ access, record, scope }) });
+    const reason = refusalReason({ access, record, scope });
+    return deny({ reason });
   },
 
   /**
@@ -165,7 +167,8 @@ export const AuthorityService = {
   }: DecidePermissionAnywhereInput<TQuestion>): AuthorityDecision {
     const mismatch = findScopeMismatch({ actor });
     if (mismatch) return deny({ reason: mismatch });
-    const access = catalog.accessFor({ heldRoles: heldRoles({ actor }) });
+    const roles = heldRoles({ actor });
+    const access = catalog.accessFor({ heldRoles: roles });
     try {
       access.requireAnywhere({ permission });
       return allow();
@@ -185,20 +188,18 @@ export const AuthorityService = {
     permission,
   }: ResolveReachInput<TQuestion>): MinistryReach | null {
     const { activeChurchId: churchId } = actor;
-    const holds = (ministryId: MinistryId | null) =>
-      AuthorityService.decide({
-        catalog,
-        actor,
-        question: recordQuestion<TQuestion>({
-          permission,
-          record: { churchId, ministryId },
-        }),
-      }).allowed;
+    const holds = (ministryId: MinistryId | null) => {
+      const question = recordQuestion<TQuestion>({
+        permission,
+        record: { churchId, ministryId },
+      });
+      return AuthorityService.decide({ catalog, actor, question }).allowed;
+    };
     if (holds(null)) return { kind: 'church' };
-    const ministryIds = new Set(
-      actor.ministryMemberships.map(({ ministryId }) => ministryId),
+    const memberOf = actor.ministryMemberships.map(
+      ({ ministryId }) => ministryId,
     );
-    const held = [...ministryIds].filter(holds);
+    const held = [...new Set(memberOf)].filter(holds);
     return held.length > 0 ? { kind: 'ministries', ministryIds: held } : null;
   },
 

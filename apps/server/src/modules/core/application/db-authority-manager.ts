@@ -112,14 +112,11 @@ export class DbAuthorityManager<
       return { allowed: false, reason: 'RESOURCE_NOT_FOUND' };
     }
     const actor = await this.resolveActor(input);
-    return this.decide({
-      actor,
-      question: recordQuestion<TQuestion>({
-        permission,
-        record: { churchId, ministryId },
-      }),
-      scope: 'object',
+    const question = recordQuestion<TQuestion>({
+      permission,
+      record: { churchId, ministryId },
     });
+    return this.decide({ actor, question, scope: 'object' });
   }
 
   async resolveReach(
@@ -152,11 +149,8 @@ export class DbAuthorityManager<
     input: DecideManageMinistryMembershipInput,
   ): Promise<AuthorityDecision> {
     const actor = await this.resolveActor(input);
-    return this.decideCore({
-      actor,
-      question: membershipQuestion(input),
-      scope: 'withinMinistry',
-    });
+    const question = membershipQuestion(input);
+    return this.decideCore({ actor, question, scope: 'withinMinistry' });
   }
 
   async canManageMinistryMemberships(
@@ -164,11 +158,10 @@ export class DbAuthorityManager<
   ): Promise<MinistryMembershipHints[]> {
     const { churchId, targets } = input;
     const actor = await this.resolveActor(input);
-    const allows = (target: MinistryMembershipAuthorityTarget) =>
-      this.decideCore({
-        actor,
-        question: membershipQuestion({ churchId, target }),
-      }).allowed;
+    const allows = (target: MinistryMembershipAuthorityTarget) => {
+      const question = membershipQuestion({ churchId, target });
+      return this.decideCore({ actor, question }).allowed;
+    };
     return targets.map((target) => ({
       editRoles: allows({ ...target, operation: 'editRoles' }),
       changeLevel: allows({ ...target, operation: 'changeLevel' }),
@@ -182,20 +175,20 @@ export class DbAuthorityManager<
     const { churchId } = input;
     const actor = await this.resolveActor(input);
     const heldRoles = AuthorityService.heldRoles({ actor });
-    const ledMinistryIds = new Set(
-      heldRoles.flatMap((held) =>
-        held.role === 'ministry-leader' ? [held.facts.ministryId] : [],
-      ),
+    const leaderOf = heldRoles.flatMap((held) =>
+      held.role === 'ministry-leader' ? [held.facts.ministryId] : [],
     );
+    const ledMinistryIds = new Set(leaderOf);
     // Keyed by Ministry, in membership order, so one Ministry is listed once.
-    const ledMinistries = new Map<MinistryId, LedMinistryCapability>(
-      actor.ministryMemberships
-        .filter(({ ministryId }) => ledMinistryIds.has(ministryId))
-        .map(({ ministryId, ministryName }) => [
+    const ledEntries = actor.ministryMemberships
+      .filter(({ ministryId }) => ledMinistryIds.has(ministryId))
+      .map<[MinistryId, LedMinistryCapability]>(
+        ({ ministryId, ministryName }) => [
           ministryId,
           { ministryId, name: ministryName },
-        ]),
-    );
+        ],
+      );
+    const ledMinistries = new Map(ledEntries);
     return {
       churchId,
       isChurchAdmin: heldRoles.some(({ role }) => ADMIN_ROLES.has(role)),

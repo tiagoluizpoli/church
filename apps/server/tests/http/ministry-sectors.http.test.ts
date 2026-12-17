@@ -33,7 +33,6 @@ import { SectorId } from '@/modules/core/domain/branded-ids/sector-id';
 import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleSectorRepository } from '@/modules/core/infrastructure/repositories/drizzle-sector.repository';
-import { DrizzleVolunteerRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer.repository';
 import { UsualSetupController } from '@/modules/scheduling/api/controllers/usual-setup-controller';
 import { DrizzleSchedulingArchiveBlockers } from '@/modules/scheduling/infrastructure/repositories/drizzle-scheduling-archive-blockers';
 import { DrizzleUsualSetupRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-usual-setup.repository';
@@ -100,7 +99,6 @@ beforeAll(async () => {
   });
   const ministryManager = new DbMinistryManager({
     ministryRepo,
-    volunteerRepo: new DrizzleVolunteerRepository({ db }),
     invitationRepo: {} as never,
     unitOfWork: new DrizzleUnitOfWork({ db }),
     sectorRepo: {} as never,

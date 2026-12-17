@@ -62,7 +62,6 @@ import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositor
 import { DrizzlePlanningEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-planning-event.repository';
 import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
 import { DrizzleTemplatePrecedenceRepository } from '@/modules/core/infrastructure/repositories/drizzle-template-precedence.repository';
-import { DrizzleVolunteerRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer.repository';
 import { DbSchedulingAuthority } from '@/modules/scheduling/application/db-scheduling-authority';
 import { AvailabilityCheckId } from '@/modules/scheduling/domain/branded-ids/availability-check-id';
 import { MinistryParticipationId } from '@/modules/scheduling/domain/branded-ids/ministry-participation-id';
@@ -158,7 +157,6 @@ beforeAll(async () => {
   // Archives the Ministry while Apply races it.
   ministryManager = new DbMinistryManager({
     ministryRepo: ministryRepository,
-    volunteerRepo: new DrizzleVolunteerRepository({ db }),
     invitationRepo: new DrizzleMinistryInvitationRepository({
       db,
       config: appConfig,

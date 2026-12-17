@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { RoleId } from '../../domain/branded-ids/role-id';
-import type { VolunteerId } from '../../domain/branded-ids/volunteer-id';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IMinistryInvitationManager } from '../../domain/contracts/application/ministry-invitation-manager';
@@ -108,9 +107,9 @@ export class MinistryController implements FastifyController {
         const ministries =
           scope.kind === 'church'
             ? await this.ministryManager.listByChurch(churchId)
-            : await this.ministryManager.listByLeader({
+            : await this.ministryManager.listByIds({
                 churchId,
-                leaderId: request.volunteerId as VolunteerId,
+                ministryIds: scope.ministryIds,
               });
         const summaries = await this.ministryManager.summarize({
           churchId,

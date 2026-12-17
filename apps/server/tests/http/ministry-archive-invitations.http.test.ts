@@ -87,7 +87,6 @@ async function buildApp({ wrapRepo = (repo) => repo }: BuildAppInput = {}) {
     config: appConfig,
     ministryManager: new DbMinistryManager({
       ministryRepo: harness.ministryRepository,
-      volunteerRepo: harness.volunteerRepository,
       invitationRepo: wrapRepo(harness.ministryInvitationRepository),
       unitOfWork: harness.unitOfWork,
       sectorRepo: {} as never,

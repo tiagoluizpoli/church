@@ -25,7 +25,6 @@ import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/reposit
 import { DrizzlePeopleListRepository } from '@/modules/core/infrastructure/repositories/drizzle-people-list.repository';
 import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
 import { DrizzleSectorRepository } from '@/modules/core/infrastructure/repositories/drizzle-sector.repository';
-import { DrizzleVolunteerRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer.repository';
 import type { UsualSetupShiftSplit } from '@/modules/scheduling/domain/entities/usual-setup';
 import { SchedulingMinistryReview } from '@/modules/scheduling/infrastructure/repositories/ministry-needs-review.sql';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
@@ -90,7 +89,6 @@ beforeAll(async () => {
       config: appConfig,
       ministryManager: new DbMinistryManager({
         ministryRepo,
-        volunteerRepo: new DrizzleVolunteerRepository({ db }),
         invitationRepo: {} as never,
         unitOfWork,
         sectorRepo: new DrizzleSectorRepository({ db }),
@@ -279,7 +277,7 @@ describe('Home counters statement budget', () => {
     }).toEqual(
       userId === ADMIN
         ? { small: [6, 7, 7, 7], large: [6, 7, 7, 7] }
-        : { small: [9, 9, 9, 9], large: [9, 9, 9, 9] },
+        : { small: [8, 9, 9, 9], large: [8, 9, 9, 9] },
     );
   });
 

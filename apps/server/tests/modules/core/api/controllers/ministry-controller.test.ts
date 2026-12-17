@@ -32,7 +32,7 @@ const mockGetSession = vi.mocked(
 
 const ministryManager = {
   listByChurch: vi.fn(),
-  listByLeader: vi.fn(),
+  listByIds: vi.fn(),
   summarize: vi.fn(async () => new Map()),
   archive: vi.fn(),
 };
@@ -118,11 +118,11 @@ describe('Ministry controller authorization wiring', () => {
     });
 
     expect(response.statusCode).toBe(401);
-    expect(ministryManager.listByLeader).not.toHaveBeenCalled();
+    expect(ministryManager.listByIds).not.toHaveBeenCalled();
   });
 
   it('GET /api/v1/ministries returns led Ministries for a leader and every Ministry for an admin', async () => {
-    ministryManager.listByLeader.mockResolvedValue([]);
+    ministryManager.listByIds.mockResolvedValue([]);
 
     const allowed = await app.inject({
       method: 'GET',
@@ -138,7 +138,10 @@ describe('Ministry controller authorization wiring', () => {
     });
     expect(admin.statusCode).toBe(200);
     expect(ministryManager.listByChurch).toHaveBeenCalledTimes(1);
-    expect(ministryManager.listByLeader).toHaveBeenCalledTimes(1);
+    expect(ministryManager.listByIds).toHaveBeenCalledExactlyOnceWith({
+      churchId: '11111111-1111-4111-8111-111111111111',
+      ministryIds: ['ministry-1'],
+    });
   });
 
   it('GET /api/v1/ministries returns 403 for a plain Church Member without a Volunteer profile', async () => {
@@ -157,7 +160,7 @@ describe('Ministry controller authorization wiring', () => {
       error: 'FORBIDDEN',
       message: m.error_forbidden(),
     });
-    expect(ministryManager.listByLeader).not.toHaveBeenCalled();
+    expect(ministryManager.listByIds).not.toHaveBeenCalled();
   });
 });
 

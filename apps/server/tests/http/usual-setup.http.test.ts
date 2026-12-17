@@ -25,7 +25,6 @@ import { DbAuthorityManager } from '@/modules/core/application/db-authority-mana
 import { DbMinistryManager } from '@/modules/core/application/db-ministry-manager';
 import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleVolunteerRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer.repository';
 import { UsualSetupController } from '@/modules/scheduling/api/controllers/usual-setup-controller';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
@@ -83,7 +82,6 @@ beforeAll(async () => {
     sessionGateway: testSessionGateway(),
     ministryManager: new DbMinistryManager({
       ministryRepo,
-      volunteerRepo: new DrizzleVolunteerRepository({ db }),
       invitationRepo: {} as never,
       unitOfWork: new DrizzleUnitOfWork({ db }),
       sectorRepo: {} as never,

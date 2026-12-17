@@ -37,7 +37,6 @@ import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/reposit
 import { DrizzleMinistryInvitationRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-invitation.repository';
 import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
 import { DrizzleSectorRepository } from '@/modules/core/infrastructure/repositories/drizzle-sector.repository';
-import { DrizzleVolunteerRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer.repository';
 import { getClient } from '@/modules/core/infrastructure/repositories/helpers';
 import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
@@ -91,7 +90,6 @@ beforeAll(async () => {
     config: appConfig,
     ministryManager: new DbMinistryManager({
       ministryRepo,
-      volunteerRepo: new DrizzleVolunteerRepository({ db }),
       invitationRepo: new DrizzleMinistryInvitationRepository({
         db,
         config: appConfig,

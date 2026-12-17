@@ -17,6 +17,12 @@ import {
   useCycleSelection,
   useIsPlanningAccessDenied,
 } from './planning-admin/planning-admin-context';
+import type {
+  CyclesActionsProps,
+  DescribePlanningIntroInput,
+  PathnameInput,
+  PlanningIntroContent,
+} from './planning-admin.types';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Card,
@@ -30,10 +36,6 @@ import {
 } from '@/components/workspace-page';
 
 const CYCLES_PATH = '/app/cycles';
-
-interface PathnameInput {
-  pathname: string;
-}
 
 function isTemplatesPath({ pathname }: PathnameInput): boolean {
   return pathname.includes('/app/event-templates');
@@ -51,16 +53,6 @@ function isReviewingCyclePath({ pathname }: PathnameInput): boolean {
     !isTemplatesPath({ pathname }) &&
     !isEventEditorPath({ pathname })
   );
-}
-
-interface DescribePlanningIntroInput {
-  pathname: string;
-  selectedCycleName: string | null;
-}
-
-interface PlanningIntroContent {
-  title: string;
-  description: string;
 }
 
 function describePlanningIntro({
@@ -156,10 +148,6 @@ function PlanningAdminLayout() {
       <Outlet />
     </WorkspacePage>
   );
-}
-
-interface CyclesActionsProps {
-  pathname: string;
 }
 
 function CyclesActions({ pathname }: CyclesActionsProps) {

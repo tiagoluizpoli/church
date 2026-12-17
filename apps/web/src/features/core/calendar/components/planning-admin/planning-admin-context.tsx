@@ -1,7 +1,13 @@
-import { createContext, type ReactNode, useContext } from 'react';
-import type { CyclePlannedCounts, SelectedCycle } from './planning-admin.types';
+import { createContext, useContext } from 'react';
+import type {
+  CycleHeaderModel,
+  CycleReviewCardModel,
+  CycleSelectionModel,
+  PlanningAdminProviderProps,
+  PlanningStep,
+  PlanningTemplateLibraryStatsModel,
+} from './planning-admin-context.types';
 import {
-  type SelectCycleInput,
   type UsePlanningAdminResult,
   usePlanningAdmin,
 } from './use-planning-admin';
@@ -13,10 +19,6 @@ import type {
 const PlanningAdminContext = createContext<UsePlanningAdminResult | undefined>(
   undefined,
 );
-
-interface PlanningAdminProviderProps {
-  children: ReactNode;
-}
 
 export function PlanningAdminProvider({
   children,
@@ -46,11 +48,6 @@ export function useIsPlanningAccessDenied(): boolean {
   return usePlanningAdminContext().isAccessDenied;
 }
 
-export type PlanningStep =
-  | 'create-cycle'
-  | 'template-and-review'
-  | 'open-review';
-
 /**
  * Derives the active guided step from existing query state (`research.md`
  * R4) — no persisted status field. `create-cycle` covers both "no cycles
@@ -70,12 +67,6 @@ export function usePlanningStep(): PlanningStep {
   return 'template-and-review';
 }
 
-export interface CycleSelectionModel {
-  selectedCycleId: string | null;
-  handleSelectCycle: (input: SelectCycleInput) => void;
-  handleClearSelectedCycle: () => void;
-}
-
 /**
  * Route-boundary sync point: `cycles` route files call this to keep
  * `usePlanningAdmin`'s internal `selectedCycleId` state aligned with the
@@ -90,22 +81,6 @@ export function useCycleSelection(): CycleSelectionModel {
     handleSelectCycle: context.handleSelectCycle,
     handleClearSelectedCycle: context.handleClearSelectedCycle,
   };
-}
-
-export interface CycleHeaderNameAndStatus {
-  name: string;
-  status: SelectedCycle['state'];
-}
-
-export interface CycleHeaderPeriod {
-  startDate: string;
-  endDate: string;
-}
-
-export interface CycleHeaderModel {
-  nameAndStatus: CycleHeaderNameAndStatus | null;
-  period: CycleHeaderPeriod | null;
-  counts: CyclePlannedCounts | null;
 }
 
 /**
@@ -144,10 +119,6 @@ export function useCycleListNext(): ListCycles200Next | null {
   return usePlanningAdminContext().cycleNext;
 }
 
-export interface PlanningTemplateLibraryStatsModel {
-  totalCount: number;
-}
-
 /**
  * The template library's own stat chip (saved-template count) — the block
  * count per template isn't meaningful at the library level, so this stays a
@@ -158,19 +129,6 @@ export function usePlanningTemplateLibraryStats(): PlanningTemplateLibraryStatsM
 
   return { totalCount: templates.length };
 }
-
-export type CycleReviewCardModel = Pick<
-  UsePlanningAdminResult,
-  | 'selectedCycleId'
-  | 'selectedCycle'
-  | 'cycleDetailsLoading'
-  | 'cycleDetailsError'
-  | 'refetchCycleDetails'
-  | 'cycleEvents'
-  | 'plannedCounts'
-  | 'deleteEventTimeBlockPending'
-  | 'handleDeleteEventTimeBlock'
->;
 
 export function useCycleReviewCard(): CycleReviewCardModel {
   const context = usePlanningAdminContext();

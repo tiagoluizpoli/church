@@ -1,8 +1,8 @@
 import * as schema from '@church/db/schema';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { clearDatabase, testDb } from './setup';
 import { createAuth } from '@/index';
+import { clearDatabase, testDb } from '@/tests/setup';
 
 const auth = createAuth({ database: testDb });
 
@@ -135,7 +135,7 @@ describe('Better Auth id generation', () => {
       data: {
         organizationId: organization.id,
         userId: signUp.user.id,
-        role: 'admin',
+        role: 'member',
       },
     });
 

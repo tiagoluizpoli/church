@@ -8,12 +8,12 @@ interface AssertConfiguredRoleInput {
 const configuredRoles = new Set(Object.keys(organizationRoles));
 
 /**
- * Rejects any role outside the configured `member | admin` set.
+ * Rejects any role but the configured `member`.
  *
  * Better Auth validates invited roles against its own defaults unioned with
- * ours, and does not validate `add-member` roles at all, so `owner` would
- * otherwise reach the database through those endpoints. Wired into the
- * plugin's before-hooks, this keeps `owner` unnameable end to end.
+ * ours, and does not validate `add-member` roles at all, so `admin` or `owner`
+ * would otherwise get as far as the database check. Wired into the plugin's
+ * before-hooks, this keeps both unnameable end to end.
  *
  * Roles arrive as a comma-separated string when a caller assigns several.
  */

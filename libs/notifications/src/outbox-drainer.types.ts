@@ -1,5 +1,6 @@
 import type { DeliverableEmail, EmailTransport } from '@lunalabs/email';
 import type { Instant } from '@lunalabs/time';
+import type { OutboxRetryPolicy } from '@lunalabs/timed-work';
 import type { INotifier } from './notifier.types';
 import type { ErrorReporter, TraceReader, UnitOfWork } from './observability';
 import type {
@@ -10,7 +11,6 @@ import type {
   OutboxRepository,
 } from './outbox.repository';
 import type { OutboxKindLookup } from './outbox-kinds';
-import type { OutboxRetryPolicy } from './outbox-retry-policy.types';
 
 export interface DrainOnceInput {
   limit: number;

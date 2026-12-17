@@ -1,4 +1,4 @@
-import { IntervalPoller } from './interval-poller';
+import { IntervalPoller } from '@lunalabs/timed-work';
 import type {
   ElapsedCyclePollerOptions,
   IElapsedCyclePoller,

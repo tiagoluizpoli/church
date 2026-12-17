@@ -11,6 +11,7 @@ import {
   nowAsDate,
   toDate,
 } from '@lunalabs/time';
+import { hasExhaustedRetries, nextRetryAt } from '@lunalabs/timed-work';
 import { emailRoutingFor } from './email-routing';
 import { SINK_NAMES } from './notifier';
 import type { INotifier } from './notifier.types';
@@ -42,7 +43,6 @@ import type {
   SkipDeliveryInput,
 } from './outbox-drainer.types';
 import type { OutboxKindLookup } from './outbox-kinds';
-import { hasExhaustedRetries, nextRetryAt } from './outbox-retry-policy';
 
 /** Sent-row pruning runs hourly, not on every poll: its delete scans the sent history. */
 const PRUNE_SENT_INTERVAL_MS = 60 * 60 * 1000;

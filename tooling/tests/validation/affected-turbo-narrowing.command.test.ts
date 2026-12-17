@@ -24,6 +24,7 @@ const EVERY_WORKSPACE = [
   '@lunalabs/file-storage',
   '@lunalabs/notifications',
   '@lunalabs/time',
+  '@lunalabs/timed-work',
 ];
 
 interface TurboFixture {

@@ -76,6 +76,19 @@ describe('classifyChanges', () => {
     expect(plan.testLayers).toEqual(['test:unit', 'test:integration']);
   });
 
+  it('runs the timed-work package with the notifications package and the server', () => {
+    const plan = classifyChanges({
+      changedPaths: ['libs/timed-work/src/interval-poller.ts'],
+    });
+
+    expect(plan.workspaceNames).toEqual([
+      '@church/server',
+      '@lunalabs/notifications',
+      '@lunalabs/timed-work',
+    ]);
+    expect(plan.testLayers).toEqual(['test:unit', 'test:integration']);
+  });
+
   it('runs both test layers of the file-storage package and its server dependent', () => {
     const plan = classifyChanges({
       changedPaths: ['libs/file-storage/src/s3-object-storage.ts'],
@@ -146,6 +159,7 @@ describe('classifyChanges', () => {
       '@church/web',
       '@lunalabs/notifications',
       '@lunalabs/time',
+      '@lunalabs/timed-work',
     ]);
   });
 

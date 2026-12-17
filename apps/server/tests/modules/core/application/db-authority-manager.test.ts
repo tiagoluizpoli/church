@@ -52,6 +52,11 @@ function ministryLeaderActor(): AuthorityActor {
   };
 }
 
+const changesCalendar = {
+  permission: 'core:calendar.change',
+  record: { churchId },
+} as const;
+
 const seesOffers = {
   permission: 'core:invitations.view',
   record: { churchId, ministryId },
@@ -133,18 +138,18 @@ describe('DbAuthorityManager', () => {
     ).resolves.toEqual([]);
   });
 
-  it('canManageChurch allows a Church admin and denies a plain member', async () => {
+  it('decidePermission allows a Church admin and denies a plain member', async () => {
     const manager = createManager();
 
     actorRepository.resolveActor.mockResolvedValueOnce(adminActor());
-    await expect(manager.canManageChurch({ churchId, userId })).resolves.toBe(
-      true,
-    );
+    await expect(
+      manager.decidePermission({ churchId, userId, question: changesCalendar }),
+    ).resolves.toEqual({ allowed: true });
 
     actorRepository.resolveActor.mockResolvedValueOnce(memberActor());
-    await expect(manager.canManageChurch({ churchId, userId })).resolves.toBe(
-      false,
-    );
+    await expect(
+      manager.decidePermission({ churchId, userId, question: changesCalendar }),
+    ).resolves.toEqual({ allowed: false, reason: 'INSUFFICIENT_ACCESS_LEVEL' });
 
     expect(actorRepository.resolveActor).toHaveBeenCalledWith({
       userId,
@@ -155,19 +160,34 @@ describe('DbAuthorityManager', () => {
   it("reuses the request's own caller and reads afresh for any other User or Church", async () => {
     const manager = createManager();
     await expect(
-      manager.canManageChurch({ churchId, userId, actor: adminActor() }),
-    ).resolves.toBe(true);
+      manager.decidePermission({
+        churchId,
+        userId,
+        actor: adminActor(),
+        question: changesCalendar,
+      }),
+    ).resolves.toEqual({ allowed: true });
     expect(actorRepository.resolveActor).not.toHaveBeenCalled();
 
     actorRepository.resolveActor.mockResolvedValue(memberActor());
     const otherUser = { ...adminActor(), userId: 'usr_2' as UserId };
     await expect(
-      manager.canManageChurch({ churchId, userId, actor: otherUser }),
-    ).resolves.toBe(false);
+      manager.decidePermission({
+        churchId,
+        userId,
+        actor: otherUser,
+        question: changesCalendar,
+      }),
+    ).resolves.toEqual({ allowed: false, reason: 'INSUFFICIENT_ACCESS_LEVEL' });
     const otherChurch = { ...adminActor(), activeChurchId: otherChurchId };
     await expect(
-      manager.canManageChurch({ churchId, userId, actor: otherChurch }),
-    ).resolves.toBe(false);
+      manager.decidePermission({
+        churchId,
+        userId,
+        actor: otherChurch,
+        question: changesCalendar,
+      }),
+    ).resolves.toEqual({ allowed: false, reason: 'INSUFFICIENT_ACCESS_LEVEL' });
     expect(actorRepository.resolveActor).toHaveBeenCalledTimes(2);
     expect(actorRepository.resolveActor).toHaveBeenCalledWith({
       userId,
@@ -181,8 +201,14 @@ describe('DbAuthorityManager', () => {
     actorRepository.resolveActor.mockResolvedValueOnce(memberActor());
 
     await expect(
-      manager.canManageChurch({ churchId, userId, actor: adminActor(), tx }),
-    ).resolves.toBe(false);
+      manager.decidePermission({
+        churchId,
+        userId,
+        actor: adminActor(),
+        tx,
+        question: changesCalendar,
+      }),
+    ).resolves.toEqual({ allowed: false, reason: 'INSUFFICIENT_ACCESS_LEVEL' });
     expect(actorRepository.resolveActor).toHaveBeenCalledExactlyOnceWith({
       userId,
       activeChurchId: churchId,
@@ -190,22 +216,23 @@ describe('DbAuthorityManager', () => {
     });
   });
 
-  it('decideManageAnyMinistry admits ChurchAdmins and actual leaders, but not plain members', async () => {
+  it('decidePermissionAnywhere admits ChurchAdmins and actual leaders, but not plain members', async () => {
     const manager = createManager();
+    const permission = 'core:ministry-structure.change';
 
     actorRepository.resolveActor.mockResolvedValueOnce(adminActor());
     await expect(
-      manager.decideManageAnyMinistry({ churchId, userId }),
+      manager.decidePermissionAnywhere({ churchId, userId, permission }),
     ).resolves.toEqual({ allowed: true });
 
     actorRepository.resolveActor.mockResolvedValueOnce(ministryLeaderActor());
     await expect(
-      manager.decideManageAnyMinistry({ churchId, userId }),
+      manager.decidePermissionAnywhere({ churchId, userId, permission }),
     ).resolves.toEqual({ allowed: true });
 
     actorRepository.resolveActor.mockResolvedValueOnce(memberActor());
     await expect(
-      manager.decideManageAnyMinistry({ churchId, userId }),
+      manager.decidePermissionAnywhere({ churchId, userId, permission }),
     ).resolves.toEqual({
       allowed: false,
       reason: 'INSUFFICIENT_ACCESS_LEVEL',
@@ -511,16 +538,27 @@ describe('DbAuthorityManager', () => {
 
   it('conceals missing and unauthorized management targets through object decisions', async () => {
     const manager = createManager();
+    const permission = 'core:ministry-structure.change';
     ministryRepository.getById.mockRejectedValueOnce(
       new NotFoundError('missing'),
     );
     await expect(
-      manager.decideManageMinistry({ churchId, ministryId, userId }),
+      manager.decideMinistryPermission({
+        churchId,
+        ministryId,
+        userId,
+        permission,
+      }),
     ).resolves.toEqual({ allowed: false, reason: 'RESOURCE_NOT_FOUND' });
     ministryRepository.getById.mockResolvedValueOnce({ id: ministryId });
     actorRepository.resolveActor.mockResolvedValue(memberActor());
     await expect(
-      manager.decideManageMinistry({ churchId, ministryId, userId }),
+      manager.decideMinistryPermission({
+        churchId,
+        ministryId,
+        userId,
+        permission,
+      }),
     ).resolves.toEqual({ allowed: false, reason: 'OUTSIDE_SCOPE' });
   });
 
@@ -543,35 +581,15 @@ describe('DbAuthorityManager', () => {
       }),
     ).resolves.toMatchObject({ allowed: false });
   });
-  it('distinguishes missing objects, hidden objects and denied functions through the scope-aware seam', async () => {
+  it('distinguishes hidden records from a lacked permission by scope', async () => {
     const manager = createManager();
-    await expect(
-      manager.decideAuthority({
-        churchId,
-        userId,
-        action: 'manage',
-        resource: null,
-        scope: 'object',
-      }),
-    ).resolves.toEqual({ allowed: false, reason: 'RESOURCE_NOT_FOUND' });
     actorRepository.resolveActor.mockResolvedValue(memberActor());
+    const asked = { churchId, userId, question: seesOffers };
     await expect(
-      manager.decideAuthority({
-        churchId,
-        userId,
-        action: 'manage',
-        resource: { type: 'ministry', churchId, ministryId },
-        scope: 'object',
-      }),
+      manager.decidePermission({ ...asked, scope: 'object' }),
     ).resolves.toEqual({ allowed: false, reason: 'OUTSIDE_SCOPE' });
     await expect(
-      manager.decideAuthority({
-        churchId,
-        userId,
-        action: 'manage',
-        resource: { type: 'church', churchId },
-        scope: 'function',
-      }),
+      manager.decidePermission({ ...asked, scope: 'function' }),
     ).resolves.toEqual({ allowed: false, reason: 'INSUFFICIENT_ACCESS_LEVEL' });
   });
 });

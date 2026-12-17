@@ -25,6 +25,7 @@ import { and, eq, inArray, lt, ne } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
+import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
 import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
@@ -130,6 +131,7 @@ beforeAll(async () => {
   });
   managers = createSchedulingManagers({ notifications });
   const authorityManager = new DbAuthorityManager({
+    permissionCatalog,
     actorRepository,
     scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
     ministryRepository,

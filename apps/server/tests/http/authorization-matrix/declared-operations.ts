@@ -7,20 +7,20 @@ export interface FindDeclarationGapsInput {
   declarations: readonly OperationDeclarations<string>[];
   /** Every permission some operation must use. */
   permissions: readonly string[];
-  /** Operations whose Module doesn't declare them yet. */
-  undeclared?: readonly string[];
+  /** The permissions no operation uses yet, each with the reason. */
+  notYetUsed?: Readonly<Record<string, string>>;
 }
 
 /**
  * One line per way the declarations and the document differ: an operation with
- * no declaration or with several, a declaration of no operation, and a
- * permission no operation uses.
+ * no declaration or with several, a declaration of no operation, a permission no
+ * operation uses, and a `notYetUsed` line that is no longer true.
  */
 export function findDeclarationGaps({
   document,
   declarations,
   permissions,
-  undeclared = [],
+  notYetUsed = {},
 }: FindDeclarationGapsInput): string[] {
   const operations = new Set(
     listOperations({ document }).map(
@@ -36,19 +36,19 @@ export function findDeclarationGaps({
   );
   return [
     ...[...operations]
-      .filter((name) => !declared.has(name) && !undeclared.includes(name))
+      .filter((name) => !declared.has(name))
       .map((name) => `${name}: no declaration`),
     ...names
       .filter((name, index) => names.indexOf(name) !== index)
       .map((name) => `${name}: declared twice`),
-    ...[...declared, ...undeclared]
+    ...[...declared]
       .filter((name) => !operations.has(name))
       .map((name) => `${name}: names no operation of the OpenAPI document`),
-    ...undeclared
-      .filter((name) => declared.has(name))
-      .map((name) => `${name}: declared, so no longer undeclared`),
     ...permissions
-      .filter((permission) => !used.has(permission))
-      .map((permission) => `${permission}: no operation uses it`),
+      .filter((name) => !used.has(name) && !Object.hasOwn(notYetUsed, name))
+      .map((name) => `${name}: no operation uses it`),
+    ...Object.keys(notYetUsed)
+      .filter((name) => used.has(name) || !permissions.includes(name))
+      .map((name) => `${name}: listed as not yet used, which is stale`),
   ];
 }

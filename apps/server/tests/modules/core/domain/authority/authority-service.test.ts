@@ -3,8 +3,6 @@ import { AuthorityService } from '@/modules/core/domain/authority/authority-serv
 import type {
   AuthorityActor,
   AuthorityDecision,
-  AuthorityRequest,
-  AuthorityResource,
   ChurchMembershipFact,
   DecidePermissionInput,
   MinistryMembershipFact,
@@ -68,14 +66,21 @@ function actor(overrides: Partial<AuthorityActor> = {}): AuthorityActor {
   };
 }
 
-function request(overrides: Partial<AuthorityRequest> = {}): AuthorityRequest {
-  return {
-    actor: actor(),
-    action: 'manage',
-    resource: { type: 'church', churchId },
-    ...overrides,
-  };
-}
+/** Management of the whole Church, of one Ministry, and a Volunteer's own record. */
+const manageChurch: CorePermissionQuestion = {
+  permission: 'core:calendar.change',
+  record: { churchId },
+};
+const manageMinistry: CorePermissionQuestion = {
+  permission: 'core:ministry-structure.change',
+  record: { churchId, ministryId },
+};
+const participate = (
+  ownerVolunteerId: VolunteerId,
+): CorePermissionQuestion => ({
+  permission: 'core:own-dashboard.view',
+  record: { churchId, volunteerId: ownerVolunteerId },
+});
 
 /** A catalog question, refused as today unless the caller says otherwise. */
 function ask(input: Omit<DecidePermissionInput, 'catalog'>): AuthorityDecision {
@@ -95,332 +100,144 @@ function denyReason(decision: AuthorityDecision): string | undefined {
 // ---------------------------------------------------------------------------
 
 describe('AuthorityService — scope-data integrity', () => {
-  it('denies with NO_CHURCH_MEMBERSHIP when the actor has no Church Membership', () => {
-    const decision = AuthorityService.authorize(
-      request({ actor: actor({ churchMembership: null }) }),
-    );
-    expect(allowed(decision)).toBe(false);
-    expect(denyReason(decision)).toBe('NO_CHURCH_MEMBERSHIP');
-  });
-
-  it('denies with STALE_CHURCH_MEMBERSHIP when the Church Membership belongs to a different Church than the Active Church', () => {
-    const decision = AuthorityService.authorize(
-      request({
-        actor: actor({
-          churchMembership: churchMembership({
-            accessLevel: 'admin',
-            membershipChurchId: otherChurchId,
-          }),
-        }),
-      }),
-    );
-    expect(allowed(decision)).toBe(false);
-    expect(denyReason(decision)).toBe('STALE_CHURCH_MEMBERSHIP');
-  });
-
-  it('denies with CROSS_CHURCH_RESOURCE when the resource belongs to a different Church than the Active Church', () => {
-    const decision = AuthorityService.authorize(
-      request({ resource: { type: 'church', churchId: otherChurchId } }),
-    );
-    expect(allowed(decision)).toBe(false);
-    expect(denyReason(decision)).toBe('CROSS_CHURCH_RESOURCE');
-  });
-
-  it('denies with CONFLICTING_SCOPE when a Ministry Membership fact carries a different churchId than the Active Church', () => {
-    const decision = AuthorityService.authorize(
-      request({
-        actor: actor({
-          ministryMemberships: [
-            ministryMembership({
-              churchId: otherChurchId,
-              accessLevel: 'leader',
-            }),
-          ],
-        }),
-        resource: { type: 'ministry', churchId, ministryId },
-      }),
-    );
-    expect(allowed(decision)).toBe(false);
-    expect(denyReason(decision)).toBe('CONFLICTING_SCOPE');
-  });
-
-  it('denies participation when the owned object has no active Ministry Membership', () => {
-    const decision = AuthorityService.authorize(
-      request({
-        actor: actor({ ministryMemberships: [] }),
-        action: 'participate',
-        resource: {
-          type: 'ministry',
-          churchId,
-          ministryId,
-          ownerVolunteerId: volunteerId,
-        },
-      }),
-    );
-    expect(allowed(decision)).toBe(false);
-    expect(denyReason(decision)).toBe('INSUFFICIENT_ACCESS_LEVEL');
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Church resource — Church Membership admin override
-// ---------------------------------------------------------------------------
-
-describe('AuthorityService — church resource', () => {
-  const resource: AuthorityResource = { type: 'church', churchId };
-
   it.each([
     {
-      accessLevel: 'admin' as const,
-      action: 'manage' as const,
-      expectAllowed: true,
+      reason: 'NO_CHURCH_MEMBERSHIP',
+      name: 'the actor has no Church Membership',
+      facts: { churchMembership: null },
+      question: manageChurch,
     },
     {
-      accessLevel: 'member' as const,
-      action: 'manage' as const,
-      expectAllowed: false,
+      reason: 'STALE_CHURCH_MEMBERSHIP',
+      name: 'the Church Membership belongs to a different Church than the Active Church',
+      facts: {
+        churchMembership: churchMembership({
+          accessLevel: 'admin',
+          membershipChurchId: otherChurchId,
+        }),
+      },
+      question: manageChurch,
     },
     {
-      accessLevel: 'admin' as const,
-      action: 'participate' as const,
-      expectAllowed: false,
+      reason: 'CROSS_CHURCH_RESOURCE',
+      name: 'the record belongs to a different Church than the Active Church',
+      facts: {},
+      question: {
+        permission: 'core:calendar.change',
+        record: { churchId: otherChurchId },
+      },
     },
     {
-      accessLevel: 'member' as const,
-      action: 'participate' as const,
-      expectAllowed: false,
+      reason: 'CONFLICTING_SCOPE',
+      name: 'a Ministry Membership fact carries a different churchId than the Active Church',
+      facts: {
+        ministryMemberships: [
+          ministryMembership({
+            churchId: otherChurchId,
+            accessLevel: 'leader',
+          }),
+        ],
+      },
+      question: manageMinistry,
     },
-  ])('accessLevel=$accessLevel action=$action -> allowed=$expectAllowed', ({
-    accessLevel,
-    action,
-    expectAllowed,
+    {
+      reason: 'INSUFFICIENT_ACCESS_LEVEL',
+      name: 'the own record’s Volunteer has no active Ministry Membership',
+      facts: { ministryMemberships: [] },
+      question: participate(volunteerId),
+    },
+  ] as const)('denies with $reason when $name', ({
+    reason,
+    facts,
+    question,
   }) => {
-    const decision = AuthorityService.authorize(
-      request({
-        actor: actor({ churchMembership: churchMembership({ accessLevel }) }),
-        action,
-        resource,
-      }),
-    );
-    expect(allowed(decision)).toBe(expectAllowed);
-    if (!expectAllowed)
-      expect(denyReason(decision)).toBe('INSUFFICIENT_ACCESS_LEVEL');
-  });
-
-  it('a Church Membership admin override grants management but no participatory capability, even over their own resource', () => {
-    const manage = AuthorityService.authorize(
-      request({
-        actor: actor({
-          churchMembership: churchMembership({ accessLevel: 'admin' }),
-        }),
-        action: 'manage',
-        resource,
-      }),
-    );
-    const participate = AuthorityService.authorize(
-      request({
-        actor: actor({
-          churchMembership: churchMembership({ accessLevel: 'admin' }),
-        }),
-        action: 'participate',
-        resource,
-      }),
-    );
-    expect(allowed(manage)).toBe(true);
-    expect(allowed(participate)).toBe(false);
+    const overrides = facts as Partial<AuthorityActor>;
+    expect(ask({ actor: actor(overrides), question })).toEqual({
+      allowed: false,
+      reason,
+    });
   });
 });
 
 // ---------------------------------------------------------------------------
-// Ministry resource
+// Managing and participating
 // ---------------------------------------------------------------------------
 
-describe('AuthorityService — ministry resource', () => {
-  const resource: AuthorityResource = {
-    type: 'ministry',
-    churchId,
-    ministryId,
-  };
+describe('AuthorityService — managing and participating', () => {
+  const admin = churchMembership({ accessLevel: 'admin' });
+  const member = churchMembership({ accessLevel: 'member' });
+  const leads = [ministryMembership({ accessLevel: 'leader' })];
+  const leadsAnother = [
+    ministryMembership({ ministryId: otherMinistryId, accessLevel: 'leader' }),
+  ];
+  const serves = [ministryMembership({ accessLevel: 'volunteer' })];
+  const own = participate(volunteerId);
+  const anothers = participate(otherVolunteerId);
 
   it.each([
-    {
-      name: 'church admin, no Ministry Membership, manage -> allowed (admin override)',
-      churchAccessLevel: 'admin' as const,
-      ministryMemberships: [] as MinistryMembershipFact[],
-      action: 'manage' as const,
-      expectAllowed: true,
-      expectReason: undefined,
-    },
-    {
-      name: 'ordinary member, Ministry Membership leader (this ministry), manage -> allowed',
-      churchAccessLevel: 'member' as const,
-      ministryMemberships: [ministryMembership({ accessLevel: 'leader' })],
-      action: 'manage' as const,
-      expectAllowed: true,
-      expectReason: undefined,
-    },
-    {
-      name: 'ordinary member, Ministry Membership leader of a DIFFERENT ministry, manage -> denied',
-      churchAccessLevel: 'member' as const,
-      ministryMemberships: [
-        ministryMembership({
-          ministryId: otherMinistryId,
-          accessLevel: 'leader',
-        }),
-      ],
-      action: 'manage' as const,
-      expectAllowed: false,
-      expectReason: 'INSUFFICIENT_ACCESS_LEVEL',
-    },
-    {
-      name: 'ordinary member, Ministry Membership volunteer (this ministry), manage -> denied',
-      churchAccessLevel: 'member' as const,
-      ministryMemberships: [ministryMembership({ accessLevel: 'volunteer' })],
-      action: 'manage' as const,
-      expectAllowed: false,
-      expectReason: 'INSUFFICIENT_ACCESS_LEVEL',
-    },
-    {
-      name: 'ordinary member, no Ministry Membership, manage -> denied',
-      churchAccessLevel: 'member' as const,
-      ministryMemberships: [] as MinistryMembershipFact[],
-      action: 'manage' as const,
-      expectAllowed: false,
-      expectReason: 'INSUFFICIENT_ACCESS_LEVEL',
-    },
-    {
-      name: 'church admin, no Ministry Membership, participate -> denied (no participatory capability)',
-      churchAccessLevel: 'admin' as const,
-      ministryMemberships: [] as MinistryMembershipFact[],
-      action: 'participate' as const,
-      expectAllowed: false,
-      expectReason: 'INSUFFICIENT_ACCESS_LEVEL',
-    },
-    {
-      name: 'ordinary member, Ministry Membership volunteer, participate -> allowed',
-      churchAccessLevel: 'member' as const,
-      ministryMemberships: [ministryMembership({ accessLevel: 'volunteer' })],
-      action: 'participate' as const,
-      expectAllowed: true,
-      expectReason: undefined,
-    },
-    {
-      name: 'ordinary member, Ministry Membership leader, participate -> allowed',
-      churchAccessLevel: 'member' as const,
-      ministryMemberships: [ministryMembership({ accessLevel: 'leader' })],
-      action: 'participate' as const,
-      expectAllowed: true,
-      expectReason: undefined,
-    },
-    {
-      name: 'ordinary member, no Ministry Membership, participate -> denied',
-      churchAccessLevel: 'member' as const,
-      ministryMemberships: [] as MinistryMembershipFact[],
-      action: 'participate' as const,
-      expectAllowed: false,
-      expectReason: 'INSUFFICIENT_ACCESS_LEVEL',
-    },
-  ])('$name', ({
-    churchAccessLevel,
-    ministryMemberships,
-    action,
-    expectAllowed,
-    expectReason,
-  }) => {
-    const decision = AuthorityService.authorize(
-      request({
-        actor: actor({
-          churchMembership: churchMembership({
-            accessLevel: churchAccessLevel,
-          }),
-          ministryMemberships,
-        }),
-        action,
-        resource,
-      }),
+    ['a Church admin manages the Church', admin, [], manageChurch, true],
+    ['a member does not manage the Church', member, [], manageChurch, false],
+    ['a leader does not manage the Church', member, leads, manageChurch, false],
+    ['a Church admin manages any Ministry', admin, [], manageMinistry, true],
+    ['a leader manages their Ministry', member, leads, manageMinistry, true],
+    [
+      'a leader does not manage another Ministry',
+      member,
+      leadsAnother,
+      manageMinistry,
+      false,
+    ],
+    ['a volunteer does not manage', member, serves, manageMinistry, false],
+    ['a member does not manage a Ministry', member, [], manageMinistry, false],
+    [
+      'a Church admin who does not serve has no own record',
+      admin,
+      [],
+      own,
+      false,
+    ],
+    ['a member who does not serve has no own record', member, [], own, false],
+    ['a volunteer reaches their own record', member, serves, own, true],
+    ['a leader reaches their own record', member, leads, own, true],
+    ['a volunteer does not reach another’s', member, serves, anothers, false],
+    ['leading gives nobody else’s own record', member, leads, anothers, false],
+    [
+      'a Church admin who serves reaches only theirs',
+      admin,
+      serves,
+      anothers,
+      false,
+    ],
+  ] as const)('%s', (_name, churchMembership, ministryMemberships, question, expected) => {
+    const asking = actor({
+      churchMembership,
+      ministryMemberships: [...ministryMemberships],
+    });
+    expect(ask({ actor: asking, question })).toEqual(
+      expected
+        ? { allowed: true }
+        : { allowed: false, reason: 'INSUFFICIENT_ACCESS_LEVEL' },
     );
-    expect(allowed(decision)).toBe(expectAllowed);
-    if (expectReason) expect(denyReason(decision)).toBe(expectReason);
+    // The same refusal about a record they may not know of hides it.
+    expect(ask({ actor: asking, question, scope: 'object' })).toEqual(
+      expected
+        ? { allowed: true }
+        : { allowed: false, reason: 'OUTSIDE_SCOPE' },
+    );
   });
 
-  describe('ownership', () => {
-    it('owner participating in their own resource, with a matching Ministry Membership -> allowed', () => {
-      const decision = AuthorityService.authorize(
-        request({
-          actor: actor({ ministryMemberships: [ministryMembership()] }),
-          action: 'participate',
-          resource: { ...resource, ownerVolunteerId: volunteerId },
-        }),
-      );
-      expect(allowed(decision)).toBe(true);
-    });
-
-    it("non-owner attempting to participate in someone else's resource -> denied", () => {
-      const decision = AuthorityService.authorize(
-        request({
-          actor: actor({ ministryMemberships: [ministryMembership()] }),
-          action: 'participate',
-          resource: { ...resource, ownerVolunteerId: otherVolunteerId },
-        }),
-      );
-      expect(allowed(decision)).toBe(false);
-      expect(denyReason(decision)).toBe('INSUFFICIENT_ACCESS_LEVEL');
-    });
-
-    it("ministry leader cannot participate in a colleague's owned resource merely by leading the ministry", () => {
-      const decision = AuthorityService.authorize(
-        request({
-          actor: actor({
-            ministryMemberships: [
-              ministryMembership({ accessLevel: 'leader' }),
-            ],
-          }),
-          action: 'participate',
-          resource: { ...resource, ownerVolunteerId: otherVolunteerId },
-        }),
-      );
-      expect(allowed(decision)).toBe(false);
-      expect(denyReason(decision)).toBe('INSUFFICIENT_ACCESS_LEVEL');
-    });
-  });
-});
-
-describe('AuthorityService — scope-aware decisions', () => {
-  it('hides an owned object from a non-owner without turning missing capability into a conflict', () => {
-    expect(
-      AuthorityService.authorize(
-        request({
-          actor: actor({
-            churchMembership: churchMembership({ accessLevel: 'admin' }),
-          }),
-          action: 'participate',
-          resource: {
-            type: 'ministry',
-            churchId,
-            ministryId,
-            ownerVolunteerId: otherVolunteerId,
-          },
-          scope: 'object',
-        }),
-      ),
-    ).toEqual({ allowed: false, reason: 'OUTSIDE_SCOPE' });
-  });
   it('allows a serving collection for a leader without Roles but denies an orphan Volunteer profile', () => {
-    expect(
-      AuthorityService.authorize(
-        request({
-          actor: actor({
-            ministryMemberships: [
-              ministryMembership({ accessLevel: 'leader' }),
-            ],
-          }),
-          action: 'participate',
-        }),
-      ),
-    ).toEqual({ allowed: true });
-    expect(
-      AuthorityService.authorize(request({ action: 'participate' })),
-    ).toEqual({ allowed: false, reason: 'INSUFFICIENT_ACCESS_LEVEL' });
+    const anywhere = (ministryMemberships: MinistryMembershipFact[]) =>
+      AuthorityService.decideAnywhere({
+        catalog: corePermissionCatalog,
+        actor: actor({ ministryMemberships }),
+        permission: 'core:own-dashboard.view',
+      });
+    expect(anywhere(leads)).toEqual({ allowed: true });
+    expect(anywhere([])).toEqual({
+      allowed: false,
+      reason: 'INSUFFICIENT_ACCESS_LEVEL',
+    });
   });
 });
 

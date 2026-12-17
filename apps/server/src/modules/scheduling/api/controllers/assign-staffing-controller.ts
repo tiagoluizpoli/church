@@ -6,6 +6,7 @@ import type { IAssignmentManager } from '../../domain/contracts/application/assi
 import type { IScheduleBuilderReader } from '../../domain/contracts/application/schedule-builder-reader';
 import type { IScheduleReadModel } from '../../domain/contracts/application/schedule-read-model';
 import type { ISchedulingAuthority } from '../../domain/contracts/application/scheduling-authority';
+import type { SchedulingPermissionQuestion } from '../../domain/permissions/scheduling-access';
 import {
   assertParticipationScope,
   assertShiftScope,
@@ -33,7 +34,7 @@ import type {
   AssignStaffingControllerDependencies,
 } from './assign-staffing-controller.types';
 import { registerActiveChurchPreValidation } from '@/modules/core/api/auth/active-church-pre-validation';
-import { assertAllowedDecision } from '@/modules/core/api/auth/authority-access';
+import { assertPermissionHeld } from '@/modules/core/api/auth/permission-access';
 import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
 import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '@/modules/core/domain/contracts/application/authority-guard';
@@ -44,6 +45,7 @@ import {
   authErrorResponses,
   errorResponseSchema,
 } from '@/shared/api/dtos/error-response.dto';
+import { RefusalError } from '@/shared/api/utils/refusal-error';
 
 const shiftParamsSchema = z.object({ shiftId: shiftIdSchema });
 const participationParamsSchema = z.object({
@@ -63,7 +65,7 @@ export class AssignStaffingController implements FastifyController {
   private readonly assignmentManager: IAssignmentManager;
   private readonly activeChurchResolver: IActiveChurchResolver;
   private readonly sessionGateway: SessionGateway;
-  private readonly authorityGuard: IAuthorityGuard;
+  private readonly authorityGuard: IAuthorityGuard<SchedulingPermissionQuestion>;
   private readonly schedulingAuthority: ISchedulingAuthority;
 
   constructor({
@@ -118,6 +120,7 @@ export class AssignStaffingController implements FastifyController {
           authorityGuard: this.authorityGuard,
           schedulingAuthority: this.schedulingAuthority,
           request,
+          permission: 'scheduling:schedules.view',
           shiftId,
         });
 
@@ -157,6 +160,7 @@ export class AssignStaffingController implements FastifyController {
           authorityGuard: this.authorityGuard,
           schedulingAuthority: this.schedulingAuthority,
           request,
+          permission: 'scheduling:schedules.change',
           shiftId,
         });
 
@@ -297,6 +301,7 @@ export class AssignStaffingController implements FastifyController {
           authorityGuard: this.authorityGuard,
           schedulingAuthority: this.schedulingAuthority,
           request,
+          permission: 'scheduling:schedules.view',
           participationId,
         });
 
@@ -317,7 +322,11 @@ export class AssignStaffingController implements FastifyController {
     request,
     assignmentId,
   }: AssertAssignmentScopeInput): Promise<void> {
-    const access = { authorityGuard: this.authorityGuard, request };
+    const access = {
+      authorityGuard: this.authorityGuard,
+      request,
+      permission: 'scheduling:schedules.change',
+    } as const;
     let shiftId: ShiftId | undefined;
     try {
       const assignment = await this.assignmentManager.getAssignment({
@@ -328,7 +337,10 @@ export class AssignStaffingController implements FastifyController {
     } catch (error) {
       if (!(error instanceof NotFoundError)) throw error;
     }
-    if (!shiftId) return assertAllowedDecision({ ...access, allowed: false });
+    if (!shiftId) {
+      await assertPermissionHeld(access);
+      throw new RefusalError({ code: 'NOT_FOUND' });
+    }
     await assertShiftScope({
       ...access,
       schedulingAuthority: this.schedulingAuthority,

@@ -1,9 +1,6 @@
 import type {
-  AuthorityAction,
   AuthorityActor,
   AuthorityDecision,
-  AuthorityResource,
-  AuthorityScope,
   DecidePermissionInput,
   MinistryReach,
   PermissionScope,
@@ -13,14 +10,14 @@ import type { MinistryId } from '../../branded-ids/ministry-id';
 import type { UserId } from '../../branded-ids/user-id';
 import type { MinistryAccessLevel } from '../../entities/ministry-membership';
 import type {
-  CorePermissionRecords,
+  CorePermissionQuestion,
   InvitationChangeRecord,
   MinistryMemberRecord,
 } from '../../permissions/core-access';
 import type {
   AskedCatalog,
+  AskedQuestion,
   MinistryPermission,
-  PermissionQuestion,
   ReachPermission,
 } from '../../permissions/permission-question';
 import type { AuthorityActorRepository } from '@/modules/core/domain/contracts/infrastructure/authority-actor.repository';
@@ -39,24 +36,6 @@ export interface AuthorityCaller {
   churchId: ChurchId;
   userId: UserId;
   actor?: AuthorityActor;
-}
-
-/** Target facts must come from a Church-scoped repository; null is a missing target. */
-export interface DecideAuthorityInput extends AuthorityCaller {
-  action: AuthorityAction;
-  resource: AuthorityResource | null;
-  scope: AuthorityScope;
-  /** Reads inside the caller's transaction, so it never needs a second connection. */
-  tx?: TransactionContext;
-}
-
-export interface CanManageChurchInput extends AuthorityCaller {
-  /** Reads the actor's authority inside this transaction (e.g. after a lock); omitted, it reads committed state. */
-  tx?: TransactionContext;
-}
-
-export interface CanManageMinistryInput extends AuthorityCaller {
-  ministryId: MinistryId;
 }
 
 export interface DecidePermissionRequest<TQuestion> extends AuthorityCaller {
@@ -155,34 +134,28 @@ export interface CallerCapabilitiesProjection {
 
 /**
  * Resolves the calling `AuthorityActor`, then asks `AuthorityService` for a
- * decision. `TRecords` is what its caller may ask about: Core's permissions, or
+ * decision. `TQuestion` is what its caller may ask about: Core's permissions, or
  * another Module's and Core's.
  */
-export interface IAuthorityManager<TRecords = CorePermissionRecords> {
+export interface IAuthorityManager<
+  TQuestion extends AskedQuestion = CorePermissionQuestion,
+> {
   /** May the caller do this to this very record? */
   decidePermission(
-    input: DecidePermissionRequest<PermissionQuestion<TRecords>>,
+    input: DecidePermissionRequest<TQuestion>,
   ): Promise<AuthorityDecision>;
   /** Could the caller do it to any record at all? The 403 before a 404. */
   decidePermissionAnywhere(
-    input: DecidePermissionAnywhereRequest<keyof TRecords>,
+    input: DecidePermissionAnywhereRequest<TQuestion['permission']>,
   ): Promise<AuthorityDecision>;
   /** A permission over one Ministry; a missing Ministry is refused as hidden. */
   decideMinistryPermission(
-    input: DecideMinistryPermissionRequest<MinistryPermission<TRecords>>,
+    input: DecideMinistryPermissionRequest<MinistryPermission<TQuestion>>,
   ): Promise<AuthorityDecision>;
   /** Where the caller may read a list; null for nowhere. */
   resolveReach(
-    input: ResolveReachRequest<ReachPermission<TRecords>>,
+    input: ResolveReachRequest<ReachPermission<TQuestion>>,
   ): Promise<MinistryReach | null>;
-  decideAuthority(input: DecideAuthorityInput): Promise<AuthorityDecision>;
-  decideManageAnyMinistry(
-    input: CanManageChurchInput,
-  ): Promise<AuthorityDecision>;
-  decideManageMinistry(
-    input: CanManageMinistryInput,
-  ): Promise<AuthorityDecision>;
-  canManageChurch(input: CanManageChurchInput): Promise<boolean>;
   /** Whether the caller may resend or revoke each offer, in input order; one actor read. */
   canManageInvitations(input: CanManageInvitationsInput): Promise<boolean[]>;
   /** The gatekeeper's target-aware Ministry Membership decision for one stored target. */
@@ -215,8 +188,8 @@ export interface MinistryExistsInput {
   ministryId: MinistryId;
 }
 
-export type DecideForActorInput<TRecords> = Omit<
-  DecidePermissionInput<TRecords>,
+export type DecideForActorInput<TQuestion extends AskedQuestion> = Omit<
+  DecidePermissionInput<TQuestion>,
   'catalog'
 >;
 
@@ -225,10 +198,10 @@ export interface ResolveActorInput extends AuthorityCaller {
 }
 
 export interface DbAuthorityManagerDependencies<
-  TRecords = CorePermissionRecords,
+  TQuestion extends AskedQuestion = CorePermissionQuestion,
 > {
   /** Every Module's permissions; Core's alone when left out. */
-  permissionCatalog?: AskedCatalog<TRecords>;
+  permissionCatalog?: AskedCatalog<TQuestion | CorePermissionQuestion>;
   actorRepository: AuthorityActorRepository;
   scopeRepository: SchedulingScopeRepository;
   ministryRepository: MinistryRepository;

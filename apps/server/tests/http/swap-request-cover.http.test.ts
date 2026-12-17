@@ -17,6 +17,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
 import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
 import { DbActiveChurchResolver } from '@/modules/core/application/db-active-church-resolver';
@@ -83,6 +84,7 @@ beforeAll(async () => {
     }),
     authorityGuard: new AuthorityGuard({
       manager: new DbAuthorityManager({
+        permissionCatalog,
         actorRepository,
         scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
         ministryRepository: new DrizzleMinistryRepository({

@@ -112,7 +112,6 @@ beforeAll(async () => {
         status: 'resolved',
         churchId,
         volunteerId,
-        hasVolunteerMembership: true,
         actor: servingActor({ churchId, userId, volunteerId }),
         autoSelected: false,
       }),

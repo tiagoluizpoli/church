@@ -8,9 +8,6 @@ import type {
 } from '../../domain/contracts/application/authority-guard';
 import type {
   CallerCapabilitiesProjection,
-  CanManageChurchInput,
-  CanManageMinistryInput,
-  DecideAuthorityInput,
   DecideMinistryPermissionRequest,
   DecidePermissionAnywhereRequest,
   DecidePermissionRequest,
@@ -18,71 +15,50 @@ import type {
   ResolveCallerCapabilitiesInput,
   ResolveReachRequest,
 } from '../../domain/contracts/application/authority-manager';
-import type { CorePermissionRecords } from '../../domain/permissions/core-access';
+import type { CorePermissionQuestion } from '../../domain/permissions/core-access';
 import type {
+  AskedQuestion,
   MinistryPermission,
-  PermissionQuestion,
   ReachPermission,
 } from '../../domain/permissions/permission-question';
 
 /**
  * The controller-facing subset of `IAuthorityManager`, passed straight
- * through. Controllers ask it through the shared guards in `permission-access`
- * (Core) and `authority-access` (Scheduling, until #1712)
- * (which fix the 403-before-404 order and send the refusal), or directly
- * for an object decision those guards then answer.
+ * through. Controllers ask it through the shared guards in `permission-access`,
+ * which fix the 403-before-404 order and send the refusal.
  */
-export class AuthorityGuard<TRecords = CorePermissionRecords>
-  implements IAuthorityGuard<TRecords>
+export class AuthorityGuard<
+  TQuestion extends AskedQuestion = CorePermissionQuestion,
+> implements IAuthorityGuard<TQuestion>
 {
-  private readonly manager: IAuthorityManager<TRecords>;
+  private readonly manager: IAuthorityManager<TQuestion>;
 
-  constructor({ manager }: AuthorityGuardDependencies<TRecords>) {
+  constructor({ manager }: AuthorityGuardDependencies<TQuestion>) {
     this.manager = manager;
   }
 
   decidePermission(
-    input: DecidePermissionRequest<PermissionQuestion<TRecords>>,
+    input: DecidePermissionRequest<TQuestion>,
   ): Promise<AuthorityDecision> {
     return this.manager.decidePermission(input);
   }
 
   decidePermissionAnywhere(
-    input: DecidePermissionAnywhereRequest<keyof TRecords>,
+    input: DecidePermissionAnywhereRequest<TQuestion['permission']>,
   ): Promise<AuthorityDecision> {
     return this.manager.decidePermissionAnywhere(input);
   }
 
   decideMinistryPermission(
-    input: DecideMinistryPermissionRequest<MinistryPermission<TRecords>>,
+    input: DecideMinistryPermissionRequest<MinistryPermission<TQuestion>>,
   ): Promise<AuthorityDecision> {
     return this.manager.decideMinistryPermission(input);
   }
 
   resolveReach(
-    input: ResolveReachRequest<ReachPermission<TRecords>>,
+    input: ResolveReachRequest<ReachPermission<TQuestion>>,
   ): Promise<MinistryReach | null> {
     return this.manager.resolveReach(input);
-  }
-
-  decideAuthority(input: DecideAuthorityInput): Promise<AuthorityDecision> {
-    return this.manager.decideAuthority(input);
-  }
-
-  decideManageAnyMinistry(
-    input: CanManageChurchInput,
-  ): Promise<AuthorityDecision> {
-    return this.manager.decideManageAnyMinistry(input);
-  }
-
-  decideManageMinistry(
-    input: CanManageMinistryInput,
-  ): Promise<AuthorityDecision> {
-    return this.manager.decideManageMinistry(input);
-  }
-
-  canManageChurch(input: CanManageChurchInput): Promise<boolean> {
-    return this.manager.canManageChurch(input);
   }
 
   resolveCallerCapabilities(

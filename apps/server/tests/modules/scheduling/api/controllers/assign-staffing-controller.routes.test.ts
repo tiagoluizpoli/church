@@ -55,18 +55,18 @@ const activeChurchResolver = {
 
 const authorityGuard = {
   canManageMinistry: vi.fn(),
-  decideManageAnyMinistry: vi.fn(),
-  decideManageMinistry: vi.fn(),
+  decidePermissionAnywhere: vi.fn(),
+  decideMinistryPermission: vi.fn(),
 };
 
 const schedulingAuthority = {
-  decideManageParticipation: vi.fn(),
-  decideManageShift: vi.fn(),
+  decideParticipationPermission: vi.fn(),
+  decideShiftPermission: vi.fn(),
 };
 
 /** Each object decision's mock: Core's for a Ministry, Scheduling's for its own objects. */
 const decisionMocks = {
-  decideManageMinistry: authorityGuard.decideManageMinistry,
+  decideMinistryPermission: authorityGuard.decideMinistryPermission,
   ...schedulingAuthority,
 };
 
@@ -126,12 +126,14 @@ beforeEach(() => {
     autoSelected: false,
   });
   authorityGuard.canManageMinistry.mockResolvedValue(true);
-  authorityGuard.decideManageAnyMinistry.mockResolvedValue({ allowed: true });
-  authorityGuard.decideManageMinistry.mockResolvedValue({ allowed: true });
-  schedulingAuthority.decideManageParticipation.mockResolvedValue({
+  authorityGuard.decidePermissionAnywhere.mockResolvedValue({ allowed: true });
+  authorityGuard.decideMinistryPermission.mockResolvedValue({ allowed: true });
+  schedulingAuthority.decideParticipationPermission.mockResolvedValue({
     allowed: true,
   });
-  schedulingAuthority.decideManageShift.mockResolvedValue({ allowed: true });
+  schedulingAuthority.decideShiftPermission.mockResolvedValue({
+    allowed: true,
+  });
   assignmentManager.getAssignment.mockResolvedValue({
     shiftId: '66666666-6666-6666-8666-666666666666',
   });
@@ -147,9 +149,9 @@ interface ScopedAssignRoute {
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
   url: string;
   decision:
-    | 'decideManageMinistry'
-    | 'decideManageParticipation'
-    | 'decideManageShift';
+    | 'decideMinistryPermission'
+    | 'decideParticipationPermission'
+    | 'decideShiftPermission';
   payload?: Record<string, unknown>;
   /** Routes addressed by Assignment id: "missing" is an unknown Assignment. */
   byAssignment?: boolean;
@@ -159,28 +161,28 @@ const scopedAssignRoutes: ScopedAssignRoute[] = [
   {
     method: 'GET',
     url: `/api/v1/assign/cycles/${ASSIGN_CYCLE}/builder?ministryId=${ASSIGN_MINISTRY}`,
-    decision: 'decideManageMinistry',
+    decision: 'decideMinistryPermission',
   },
   {
     method: 'POST',
     url: `/api/v1/assign/cycles/${ASSIGN_CYCLE}/publish?ministryId=${ASSIGN_MINISTRY}`,
-    decision: 'decideManageMinistry',
+    decision: 'decideMinistryPermission',
     payload: {},
   },
   {
     method: 'POST',
     url: `/api/v1/assign/cycles/${ASSIGN_CYCLE}/send-updates?ministryId=${ASSIGN_MINISTRY}`,
-    decision: 'decideManageMinistry',
+    decision: 'decideMinistryPermission',
   },
   {
     method: 'GET',
     url: `/api/v1/assign/shifts/${ASSIGN_SHIFT}/eligible-volunteers`,
-    decision: 'decideManageShift',
+    decision: 'decideShiftPermission',
   },
   {
     method: 'POST',
     url: `/api/v1/assign/shifts/${ASSIGN_SHIFT}/assignments`,
-    decision: 'decideManageShift',
+    decision: 'decideShiftPermission',
     payload: {
       volunteerId: 'volunteer-2',
       shiftRequirementId: 'requirement-1',
@@ -189,27 +191,27 @@ const scopedAssignRoutes: ScopedAssignRoute[] = [
   {
     method: 'DELETE',
     url: `/api/v1/assign/assignments/${ASSIGN_ASSIGNMENT}`,
-    decision: 'decideManageShift',
+    decision: 'decideShiftPermission',
     byAssignment: true,
   },
   {
     method: 'PATCH',
     url: `/api/v1/assign/assignments/${ASSIGN_ASSIGNMENT}/reassign`,
-    decision: 'decideManageShift',
+    decision: 'decideShiftPermission',
     payload: { volunteerId: 'volunteer-2' },
     byAssignment: true,
   },
   {
     method: 'PATCH',
     url: `/api/v1/assign/assignments/${ASSIGN_ASSIGNMENT}/move`,
-    decision: 'decideManageShift',
+    decision: 'decideShiftPermission',
     payload: { shiftRequirementId: '99999999-9999-4999-8999-999999999999' },
     byAssignment: true,
   },
   {
     method: 'GET',
     url: `/api/v1/assign/participations/${ASSIGN_PARTICIPATION}/completion`,
-    decision: 'decideManageParticipation',
+    decision: 'decideParticipationPermission',
   },
 ];
 
@@ -271,7 +273,7 @@ describe('Assign route refusals', () => {
       allowed: false,
       reason: 'INSUFFICIENT_ACCESS_LEVEL',
     });
-    authorityGuard.decideManageAnyMinistry.mockResolvedValue({
+    authorityGuard.decidePermissionAnywhere.mockResolvedValue({
       allowed: false,
       reason: 'INSUFFICIENT_ACCESS_LEVEL',
     });
@@ -533,7 +535,7 @@ describe('Assign routes', () => {
     });
 
     expect(response.statusCode).toBe(404);
-    expect(schedulingAuthority.decideManageShift).not.toHaveBeenCalled();
+    expect(schedulingAuthority.decideShiftPermission).not.toHaveBeenCalled();
     expect(
       assignmentManager.reassignParticipationAssignment,
     ).not.toHaveBeenCalled();
@@ -558,10 +560,10 @@ describe('Assign routes', () => {
     });
     expect(allowed.statusCode).toBe(200);
 
-    authorityGuard.decideManageMinistry.mockResolvedValueOnce({
+    authorityGuard.decideMinistryPermission.mockResolvedValueOnce({
       allowed: false,
     });
-    authorityGuard.decideManageAnyMinistry.mockResolvedValueOnce({
+    authorityGuard.decidePermissionAnywhere.mockResolvedValueOnce({
       allowed: false,
     });
     const denied = await app.inject({
@@ -585,8 +587,10 @@ describe('Assign routes', () => {
   });
 
   it('GET /api/v1/assign/cycles/:id/builder denies a TeamLeader as a plain Volunteer and ignores teamId', async () => {
-    authorityGuard.decideManageMinistry.mockResolvedValue({ allowed: false });
-    authorityGuard.decideManageAnyMinistry.mockResolvedValue({
+    authorityGuard.decideMinistryPermission.mockResolvedValue({
+      allowed: false,
+    });
+    authorityGuard.decidePermissionAnywhere.mockResolvedValue({
       allowed: false,
     });
 
@@ -622,10 +626,10 @@ describe('Assign routes', () => {
       ministryId: '22222222-2222-2222-8222-222222222222',
     });
 
-    authorityGuard.decideManageMinistry.mockResolvedValueOnce({
+    authorityGuard.decideMinistryPermission.mockResolvedValueOnce({
       allowed: false,
     });
-    authorityGuard.decideManageAnyMinistry.mockResolvedValueOnce({
+    authorityGuard.decidePermissionAnywhere.mockResolvedValueOnce({
       allowed: false,
     });
     const denied = await parkedOnApp.inject({
@@ -640,10 +644,10 @@ describe('Assign routes', () => {
   });
 
   it('POST /api/v1/assign/cycles/:id/publish denies a non-leader of the ministry', async () => {
-    authorityGuard.decideManageMinistry.mockResolvedValueOnce({
+    authorityGuard.decideMinistryPermission.mockResolvedValueOnce({
       allowed: false,
     });
-    authorityGuard.decideManageAnyMinistry.mockResolvedValueOnce({
+    authorityGuard.decidePermissionAnywhere.mockResolvedValueOnce({
       allowed: false,
     });
 

@@ -41,6 +41,7 @@ import type { AssignmentAuditRepository } from '@/modules/scheduling/domain/cont
 import type { MinistryParticipationRepository } from '@/modules/scheduling/domain/contracts/infrastructure/ministry-participation.repository';
 import type { ShiftRepository } from '@/modules/scheduling/domain/contracts/infrastructure/shift.repository';
 import type { SwapRequestRepository } from '@/modules/scheduling/domain/contracts/infrastructure/swap-request.repository';
+import type { SchedulingPermissionQuestion } from '@/modules/scheduling/domain/permissions/scheduling-access';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
@@ -217,7 +218,10 @@ export interface DbSwapRequestManagerDependencies {
   coverNotices: ISwapRequestCoverNotices;
   scheduleBaseline: IScheduleBaseline;
   cycleRepo: CycleRepository;
-  authorityManager: Pick<IAuthorityManager, 'decideAuthority'>;
+  authorityManager: Pick<
+    IAuthorityManager<SchedulingPermissionQuestion>,
+    'decidePermission'
+  >;
   unitOfWork: UnitOfWork;
   config: AppConfig;
 }

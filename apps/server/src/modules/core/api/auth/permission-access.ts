@@ -7,9 +7,13 @@
  */
 import type { MinistryReach } from '../../domain/authority/types';
 import type { MinistryId } from '../../domain/branded-ids/ministry-id';
+import type { VolunteerId } from '../../domain/branded-ids/volunteer-id';
+import type { AskedQuestion } from '../../domain/permissions/permission-question';
+import { recordQuestion } from '../../domain/permissions/record-question';
 import { requestCaller } from '../utils/request-caller';
 import type {
   AssertMinistryPermissionInput,
+  AssertOwnVolunteerPermissionInput,
   AssertPermissionHeldInput,
   AssertPermissionInput,
   CreateRoutePermissionHookInput,
@@ -20,11 +24,11 @@ import type {
 import { RefusalError } from '@/shared/api/utils/refusal-error';
 
 /** 403 for a caller who may not do this to this record. */
-export async function assertPermission<TRecords>({
+export async function assertPermission<TQuestion extends AskedQuestion>({
   authorityGuard,
   request,
   question,
-}: AssertPermissionInput<TRecords>): Promise<void> {
+}: AssertPermissionInput<TQuestion>): Promise<void> {
   const decision = await authorityGuard.decidePermission({
     ...requestCaller({ request }),
     question,
@@ -33,11 +37,11 @@ export async function assertPermission<TRecords>({
 }
 
 /** 403 for a caller who could do this to no record; the record is still to be asked. */
-export async function assertPermissionHeld<TRecords>({
+export async function assertPermissionHeld<TQuestion extends AskedQuestion>({
   authorityGuard,
   request,
   permission,
-}: AssertPermissionHeldInput<TRecords>): Promise<void> {
+}: AssertPermissionHeldInput<TQuestion>): Promise<void> {
   const decision = await authorityGuard.decidePermissionAnywhere({
     ...requestCaller({ request }),
     permission,
@@ -46,24 +50,14 @@ export async function assertPermissionHeld<TRecords>({
 }
 
 /** The function check (403), then 404 for a Ministry out of reach or missing. */
-export async function assertMinistryPermission<TRecords>({
+export async function assertMinistryPermission<
+  TQuestion extends AskedQuestion,
+>({
   ministryId,
   ...held
-}: AssertMinistryPermissionInput<TRecords>): Promise<void> {
+}: AssertMinistryPermissionInput<TQuestion>): Promise<void> {
   await assertPermissionHeld(held);
-  await assertPermittedMinistry({ ...held, ministryId });
-}
-
-/**
- * 404 for a Ministry out of reach or missing, also for a caller who holds the
- * permission nowhere: for a route that never answers 403.
- */
-export async function assertPermittedMinistry<TRecords>({
-  authorityGuard,
-  request,
-  permission,
-  ministryId,
-}: AssertMinistryPermissionInput<TRecords>): Promise<void> {
+  const { authorityGuard, request, permission } = held;
   const decision = await authorityGuard.decideMinistryPermission({
     ...requestCaller({ request }),
     permission,
@@ -73,25 +67,58 @@ export async function assertPermittedMinistry<TRecords>({
 }
 
 /**
+ * `assertMinistryPermission` for a route that never answers 403: a caller who
+ * holds the permission nowhere gets the 404 of a missing Ministry.
+ */
+export async function assertPermittedMinistry<TQuestion extends AskedQuestion>(
+  access: AssertMinistryPermissionInput<TQuestion>,
+): Promise<void> {
+  const { authorityGuard, request, permission, ministryId } = access;
+  const asked = { ...requestCaller({ request }), permission };
+  const held = await authorityGuard.decidePermissionAnywhere(asked);
+  const { allowed } = held.allowed
+    ? await authorityGuard.decideMinistryPermission({ ...asked, ministryId })
+    : held;
+  if (!allowed) throw new RefusalError({ code: 'NOT_FOUND' });
+}
+
+/**
  * `assertMinistryPermission`, then an archived Ministry is 404 too. Returns the
  * Ministry.
  */
-export async function resolvePermittedMinistry<TRecords>({
+export async function resolvePermittedMinistry<
+  TQuestion extends AskedQuestion,
+>({
   ministryManager,
   ...access
-}: ResolvePermittedMinistryInput<TRecords>): Promise<MinistryId> {
+}: ResolvePermittedMinistryInput<TQuestion>): Promise<MinistryId> {
   const { ministryId, request } = access;
   await assertMinistryPermission(access);
   await ministryManager.getActive({ churchId: request.churchId, ministryId });
   return ministryId;
 }
 
+/** 403 for a caller who doesn't hold it over their own Volunteer profile. */
+export async function assertOwnVolunteerPermission<
+  TQuestion extends AskedQuestion,
+>({
+  permission,
+  ...access
+}: AssertOwnVolunteerPermissionInput<TQuestion>): Promise<void> {
+  await assertPermissionHeld({ ...access, permission });
+  const { churchId, volunteerId } = access.request;
+  // Held only by who serves, so the caller's own profile is there to ask about.
+  const record = { churchId, volunteerId: volunteerId as VolunteerId };
+  const question = recordQuestion<TQuestion>({ permission, record });
+  await assertPermission({ ...access, question });
+}
+
 /** Where the caller may read a list: 403 for nowhere. */
-export async function requireReach<TRecords>({
+export async function requireReach<TQuestion extends AskedQuestion>({
   authorityGuard,
   request,
   permission,
-}: RequireReachInput<TRecords>): Promise<MinistryReach> {
+}: RequireReachInput<TQuestion>): Promise<MinistryReach> {
   const reach = await authorityGuard.resolveReach({
     ...requestCaller({ request }),
     permission,

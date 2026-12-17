@@ -30,11 +30,6 @@ export interface ResolvedActiveChurch extends MembershipRemovalNotice {
   /** The caller's own Volunteer profile in `churchId`, if any — a Church admin may have none. */
   volunteerId: VolunteerId | null;
   /**
-   * The caller serves here: an active Volunteer profile with at least one
-   * active Ministry Membership in `churchId` — the gate for serving-only routes.
-   */
-  hasVolunteerMembership: boolean;
-  /**
    * The whole caller this resolution was decided on, read fresh for this
    * request: the request's authority checks reuse it instead of reading the
    * caller again. Never kept across requests.

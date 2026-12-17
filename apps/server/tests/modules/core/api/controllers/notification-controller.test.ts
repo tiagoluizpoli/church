@@ -84,7 +84,6 @@ beforeEach(() => {
     status: 'resolved',
     churchId: CHURCH_ID,
     volunteerId: null,
-    hasVolunteerMembership: false,
     autoSelected: false,
   });
 });

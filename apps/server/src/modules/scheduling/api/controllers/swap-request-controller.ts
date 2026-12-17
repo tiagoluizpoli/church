@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import type { ISwapRequestManager } from '../../domain/contracts/application/swap-request-manager';
 import { AssignmentAccessDeniedError } from '../../domain/errors/assignment-access-denied';
+import type { SchedulingPermissionQuestion } from '../../domain/permissions/scheduling-access';
+import { createOwnPermissionHook } from '../auth/scheduling-authority-access';
 import { assignmentParamsSchema } from '../dtos/scheduling-id.dto';
 import {
   raiseSwapRequestBodySchema,
@@ -9,6 +11,7 @@ import {
 import type { SwapRequestControllerDependencies } from './swap-request-controller.types';
 import { registerActiveChurchPreValidation } from '@/modules/core/api/auth/active-church-pre-validation';
 import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
+import type { IAuthorityGuard } from '@/modules/core/domain/contracts/application/authority-guard';
 import type { SessionGateway } from '@/modules/core/domain/contracts/infrastructure/session-gateway';
 import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
 import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
@@ -27,15 +30,18 @@ export class SwapRequestController implements FastifyController {
   private readonly swapRequestManager: ISwapRequestManager;
   private readonly activeChurchResolver: IActiveChurchResolver;
   private readonly sessionGateway: SessionGateway;
+  private readonly authorityGuard: IAuthorityGuard<SchedulingPermissionQuestion>;
 
   constructor({
     swapRequestManager,
     activeChurchResolver,
     sessionGateway,
+    authorityGuard,
   }: SwapRequestControllerDependencies) {
     this.swapRequestManager = swapRequestManager;
     this.activeChurchResolver = activeChurchResolver;
     this.sessionGateway = sessionGateway;
+    this.authorityGuard = authorityGuard;
   }
 
   // named-parameters-ignore: Fastify plugin signature (instance, opts); registered through app.register
@@ -47,12 +53,16 @@ export class SwapRequestController implements FastifyController {
       app,
       resolver: this.activeChurchResolver,
       sessionGateway: this.sessionGateway,
-      requireVolunteer: true,
     });
+    app.addHook(
+      'preValidation',
+      createOwnPermissionHook({ authorityGuard: this.authorityGuard }),
+    );
 
     app.post(
       '/assignments/:assignmentId/swap-requests',
       {
+        config: { ownPermission: 'scheduling:own-swap-requests.change' },
         schema: {
           tags: ['volunteer'],
           operationId: 'raiseSwapRequest',
@@ -90,6 +100,7 @@ export class SwapRequestController implements FastifyController {
     app.delete(
       '/assignments/:assignmentId/swap-requests/current',
       {
+        config: { ownPermission: 'scheduling:own-swap-requests.change' },
         schema: {
           tags: ['volunteer'],
           operationId: 'withdrawSwapRequest',

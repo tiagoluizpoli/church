@@ -30,6 +30,7 @@ import type { MinistryParticipationRepository } from '@/modules/scheduling/domai
 import type { ShiftRepository } from '@/modules/scheduling/domain/contracts/infrastructure/shift.repository';
 import type { SwapRequestRepository } from '@/modules/scheduling/domain/contracts/infrastructure/swap-request.repository';
 import type { UnavailableShiftRepository } from '@/modules/scheduling/domain/contracts/infrastructure/unavailable-shift.repository';
+import type { SchedulingPermissionQuestion } from '@/modules/scheduling/domain/permissions/scheduling-access';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
@@ -423,7 +424,10 @@ export interface DbVolunteerManagerDependencies {
   roleRepo: RoleRepository;
   availabilityCheckRepo: AvailabilityCheckRepository;
   churchRepo: ChurchRepository;
-  authorityManager: Pick<IAuthorityManager, 'decideAuthority'>;
+  authorityManager: Pick<
+    IAuthorityManager<SchedulingPermissionQuestion>,
+    'decidePermission'
+  >;
   unitOfWork: UnitOfWork;
 }
 

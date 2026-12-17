@@ -87,11 +87,11 @@ the check until its row group lists it.
 ## Declared permissions
 
 Each Module declares, per `operationId`, the permission an operation asks for or
-why it needs none (`core/domain/permissions/core-operations.ts`).
-`declared-operations.test.ts` compares the declarations with the OpenAPI
+why it needs none (`<module>/domain/permissions/<module>-operations.ts`).
+`declared-operations.test.ts` compares the declarations with the whole OpenAPI
 document: one line per operation, none for an operation that is gone, and no
-permission left unused. Volunteer Scheduling's are still listed there as
-undeclared (#1712).
+permission left unused. A permission that waits for its first operation is named
+in the test's `NOT_YET_USED` with the reason, and fails there once one uses it.
 
 The declaration must also be true. The runner watches the catalog the
 composition root injects and checks every row:
@@ -100,7 +100,8 @@ composition root injects and checks every row:
   Active Church, so none passes because no request reached the check;
 - `signedOut`, `noChurch` and `staleMembership` are refused before anything is
   asked, so they ask nothing;
-- an operation declared to need no permission asks nothing.
+- an operation declared to need no permission asks nothing;
+- an operation nobody declared fails.
 
 ## Adding a row group
 

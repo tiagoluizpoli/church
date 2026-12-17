@@ -4,24 +4,15 @@ import type { RoleId } from '../branded-ids/role-id';
 import type { UserId } from '../branded-ids/user-id';
 import type { VolunteerId } from '../branded-ids/volunteer-id';
 import type { MinistryAccessLevel } from '../entities/ministry-membership';
-import type { CorePermissionRecords } from '../permissions/core-access';
+import type { CorePermissionQuestion } from '../permissions/core-access';
 import type {
   AskedCatalog,
-  PermissionQuestion,
+  AskedQuestion,
   ReachPermission,
 } from '../permissions/permission-question';
 
 export const CHURCH_ACCESS_LEVEL_OPTIONS = ['member', 'admin'] as const;
 export type ChurchAccessLevel = (typeof CHURCH_ACCESS_LEVEL_OPTIONS)[number];
-
-/**
- * `manage` is the administrative/leadership capability over a scope.
- * `participate` is the capability to be the subject of a scope's own
- * activity (e.g. served, assigned, scheduled) — a Church Membership `admin`
- * override never grants it; only an actual Ministry Membership, or
- * being the resource's own owner, does.
- */
-export type AuthorityAction = 'manage' | 'participate';
 
 export interface ChurchMembershipFact {
   churchId: ChurchId;
@@ -62,31 +53,6 @@ export interface AuthorityActor {
   ministryMemberships: MinistryMembershipFact[];
 }
 
-export interface ChurchResource {
-  type: 'church';
-  churchId: ChurchId;
-  ownerVolunteerId?: VolunteerId;
-}
-
-export interface MinistryResource {
-  type: 'ministry';
-  churchId: ChurchId;
-  ministryId: MinistryId;
-  /** Present for a resource that belongs to one Volunteer (e.g. their own AvailabilityCheck). */
-  ownerVolunteerId?: VolunteerId;
-}
-
-export type AuthorityResource = ChurchResource | MinistryResource;
-
-export type AuthorityScope = 'function' | 'object';
-
-export interface AuthorityRequest {
-  actor: AuthorityActor;
-  action: AuthorityAction;
-  resource: AuthorityResource;
-  scope?: AuthorityScope;
-}
-
 export type AuthorityDenyReason =
   | 'RESOURCE_NOT_FOUND'
   | 'OUTSIDE_SCOPE'
@@ -106,31 +72,33 @@ export type AuthorityDecision =
  * - `object`: the record is hidden, as if it were missing (404);
  * - `withinMinistry`: 403 for a record of a Ministry they see, else hidden.
  */
-export type PermissionScope = AuthorityScope | 'withinMinistry';
+export type PermissionScope = 'function' | 'object' | 'withinMinistry';
 
 export interface HeldRolesInput {
   actor: AuthorityActor;
 }
 
-interface AskPermissionInput<TRecords> extends HeldRolesInput {
-  catalog: AskedCatalog<TRecords>;
-}
-
-export interface DecidePermissionInput<TRecords = CorePermissionRecords>
-  extends AskPermissionInput<TRecords> {
-  question: PermissionQuestion<TRecords>;
+export interface DecidePermissionInput<
+  TQuestion extends AskedQuestion = CorePermissionQuestion,
+> extends HeldRolesInput {
+  /** Holds Core's permissions too: a refusal's reason asks one. */
+  catalog: AskedCatalog<TQuestion | CorePermissionQuestion>;
+  question: TQuestion;
   /** `function` when left out. */
   scope?: PermissionScope;
 }
 
-export interface DecidePermissionAnywhereInput<TRecords = CorePermissionRecords>
-  extends AskPermissionInput<TRecords> {
-  permission: keyof TRecords;
+export interface DecidePermissionAnywhereInput<
+  TQuestion extends AskedQuestion = CorePermissionQuestion,
+> extends HeldRolesInput {
+  catalog: AskedCatalog<TQuestion>;
+  permission: TQuestion['permission'];
 }
 
-export interface ResolveReachInput<TRecords = CorePermissionRecords>
-  extends AskPermissionInput<TRecords> {
-  permission: ReachPermission<TRecords>;
+export interface ResolveReachInput<
+  TQuestion extends AskedQuestion = CorePermissionQuestion,
+> extends Pick<DecidePermissionInput<TQuestion>, 'catalog' | 'actor'> {
+  permission: ReachPermission<TQuestion>;
 }
 
 /** Every Ministry of the Church, or only the ones listed. */

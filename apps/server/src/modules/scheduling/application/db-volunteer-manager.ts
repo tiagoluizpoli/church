@@ -76,6 +76,7 @@ import type { VolunteerRepository } from '@/modules/core/domain/contracts/infras
 import { IllegalStateTransitionError } from '@/modules/core/domain/errors/illegal-state-transition';
 import { IsolationBreachError } from '@/modules/core/domain/errors/isolation-breach-error';
 import { isEventTimeBlockCancelled } from '@/modules/core/domain/event-time-block-cancellation';
+import type { SchedulingPermissionQuestion } from '@/modules/scheduling/domain/permissions/scheduling-access';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 /** Cancelled work: its Event or its own EventTimeBlock is cancelled. */
@@ -177,7 +178,10 @@ export class DbVolunteerManager implements IVolunteerManager {
   private readonly roleRepo: RoleRepository;
   private readonly availabilityCheckRepo: AvailabilityCheckRepository;
   private readonly churchRepo: ChurchRepository;
-  private readonly authorityManager: Pick<IAuthorityManager, 'decideAuthority'>;
+  private readonly authorityManager: Pick<
+    IAuthorityManager<SchedulingPermissionQuestion>,
+    'decidePermission'
+  >;
   private readonly unitOfWork: UnitOfWork;
 
   constructor({
@@ -689,14 +693,13 @@ export class DbVolunteerManager implements IVolunteerManager {
       : await this.findCoveredSpot({ churchId, assignmentId, userId });
     if (!assignment && !coveredSpot) throw notFound();
     // Self-service only (ADR-0009): the caller must be the Assignment's own Volunteer.
-    const decision = await this.authorityManager.decideAuthority({
+    const ownerVolunteerId = assignment?.volunteerId ?? volunteerId;
+    const decision = await this.authorityManager.decidePermission({
       churchId,
       userId,
-      action: 'participate',
-      resource: {
-        type: 'church',
-        churchId,
-        ownerVolunteerId: assignment?.volunteerId ?? volunteerId,
+      question: {
+        permission: 'scheduling:own-schedule.view',
+        record: { churchId, volunteerId: ownerVolunteerId },
       },
       scope: 'object',
     });

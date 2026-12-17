@@ -1,4 +1,5 @@
 import type { IUsualSetupManager } from '../../domain/contracts/application/usual-setup-manager';
+import type { SchedulingPermissionQuestion } from '../../domain/permissions/scheduling-access';
 import {
   usualSetupBlockListResponseSchema,
   usualSetupBlockParamsSchema,
@@ -8,7 +9,7 @@ import {
 } from '../dtos/usual-setup.dto';
 import type { UsualSetupControllerDependencies } from './usual-setup-controller.types';
 import { registerActiveChurchPreValidation } from '@/modules/core/api/auth/active-church-pre-validation';
-import { resolveManagedMinistry } from '@/modules/core/api/auth/authority-access';
+import { resolvePermittedMinistry } from '@/modules/core/api/auth/permission-access';
 import { ministryParamsSchema } from '@/modules/core/api/dtos/id.dto';
 import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '@/modules/core/domain/contracts/application/authority-guard';
@@ -29,7 +30,7 @@ export class UsualSetupController implements FastifyController {
   private readonly usualSetupManager: IUsualSetupManager;
   private readonly activeChurchResolver: IActiveChurchResolver;
   private readonly sessionGateway: SessionGateway;
-  private readonly authorityGuard: IAuthorityGuard;
+  private readonly authorityGuard: IAuthorityGuard<SchedulingPermissionQuestion>;
 
   constructor({
     ministryManager,
@@ -74,8 +75,9 @@ export class UsualSetupController implements FastifyController {
         },
       },
       async (request, reply) => {
-        const ministryId = await resolveManagedMinistry({
+        const ministryId = await resolvePermittedMinistry({
           authorityGuard: this.authorityGuard,
+          permission: 'scheduling:usual-setup.view',
           ministryManager: this.ministryManager,
           request,
           ministryId: request.params.ministryId,
@@ -107,8 +109,9 @@ export class UsualSetupController implements FastifyController {
         },
       },
       async (request, reply) => {
-        const ministryId = await resolveManagedMinistry({
+        const ministryId = await resolvePermittedMinistry({
           authorityGuard: this.authorityGuard,
+          permission: 'scheduling:usual-setup.change',
           ministryManager: this.ministryManager,
           request,
           ministryId: request.params.ministryId,

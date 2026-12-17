@@ -4,7 +4,10 @@ import type {
   MinistryScoped,
   OwnedByVolunteer,
 } from '@/modules/core/domain/permissions/core-access';
-import type { MinistryPermission } from '@/modules/core/domain/permissions/permission-question';
+import type {
+  MinistryPermission,
+  PermissionQuestion,
+} from '@/modules/core/domain/permissions/permission-question';
 
 /** Scheduling's permissions, and the record each one is checked against. */
 export interface SchedulingPermissionRecords {
@@ -37,6 +40,10 @@ export interface SchedulingKnownAccess {
 
 export type SchedulingPermission = keyof SchedulingPermissionRecords;
 
+/** A permission of Scheduling with the record it is asked about. */
+export type SchedulingPermissionQuestion =
+  PermissionQuestion<SchedulingPermissionRecords>;
+
 /** A permission of Scheduling asked about one Ministry. */
 export type SchedulingMinistryPermission =
-  MinistryPermission<SchedulingPermissionRecords>;
+  MinistryPermission<SchedulingPermissionQuestion>;

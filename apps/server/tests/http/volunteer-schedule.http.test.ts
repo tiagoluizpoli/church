@@ -81,6 +81,7 @@ beforeAll(async () => {
   });
   const controllers = [
     new VolunteerScheduleController({
+      authorityGuard: createRequestAuthorityGuard(),
       sessionGateway: testSessionGateway(),
       volunteerManager,
       activeChurchResolver,
@@ -93,6 +94,7 @@ beforeAll(async () => {
       activeChurchResolver,
     }),
     new VolunteerSchedulingController({
+      authorityGuard: createRequestAuthorityGuard(),
       sessionGateway: testSessionGateway(),
       volunteerManager,
       activeChurchResolver,

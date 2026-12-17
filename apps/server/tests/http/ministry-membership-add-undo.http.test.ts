@@ -234,7 +234,6 @@ beforeEach(async () => {
       status: 'resolved',
       churchId: CHURCH,
       volunteerId: volunteers.get(userId) ?? null,
-      hasVolunteerMembership: volunteers.has(userId),
       autoSelected: false,
     }),
   );

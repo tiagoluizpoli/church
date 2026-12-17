@@ -13,6 +13,7 @@ import type { RoleRepository } from '@/modules/core/domain/contracts/infrastruct
 import type { SectorRepository } from '@/modules/core/domain/contracts/infrastructure/sector.repository';
 import type { UsuallyServesRepository } from '@/modules/core/domain/contracts/infrastructure/usually-serves.repository';
 import type { VolunteerRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer.repository';
+import type { AskedQuestion } from '@/modules/core/domain/permissions/permission-question';
 import type { AssignmentRepository } from '@/modules/scheduling/domain/contracts/infrastructure/assignment.repository';
 import type { AssignmentAuditRepository } from '@/modules/scheduling/domain/contracts/infrastructure/assignment-audit.repository';
 import type { AvailabilityCheckRepository } from '@/modules/scheduling/domain/contracts/infrastructure/availability-check.repository';
@@ -520,7 +521,9 @@ export function createVolunteerRepositoryFake() {
 
 export function createAuthorityManagerFake() {
   return {
-    decideAuthority: vi.fn<IAuthorityManager['decideAuthority']>(async () => ({
+    decidePermission: vi.fn<
+      IAuthorityManager<AskedQuestion>['decidePermission']
+    >(async () => ({
       allowed: true,
     })),
   };

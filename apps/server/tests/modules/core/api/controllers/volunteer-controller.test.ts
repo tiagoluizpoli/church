@@ -82,6 +82,7 @@ beforeAll(async () => {
       activeChurchResolver: activeChurchResolver as never,
     }),
     new VolunteerSchedulingController({
+      authorityGuard: createRequestAuthorityGuard(),
       sessionGateway: testSessionGateway(),
       volunteerManager: volunteerSchedulingManager as never,
       activeChurchResolver: activeChurchResolver as never,
@@ -114,7 +115,6 @@ beforeEach(() => {
     status: 'resolved',
     churchId: CHURCH_ID,
     volunteerId: VOLUNTEER_ID,
-    hasVolunteerMembership: true,
     actor: ACTOR,
     autoSelected: false,
   });
@@ -177,7 +177,6 @@ describe('Volunteer route access', () => {
       status: 'resolved',
       churchId: CHURCH_ID,
       volunteerId: VOLUNTEER_ID,
-      hasVolunteerMembership: false,
       actor: { ...ACTOR, ministryMemberships: [] },
       autoSelected: false,
     });

@@ -4,7 +4,7 @@ declare module 'fastify' {
   interface FastifyContextConfig {
     /** What `createRoutePermissionHook` asks before the route runs. */
     permission?: import('../../domain/permissions/permission-question').CallerPermission<
-      import('../../domain/permissions/core-access').CorePermissionRecords
+      import('../../domain/permissions/core-access').CorePermissionQuestion
     >;
   }
   interface FastifyRequest {

@@ -9,12 +9,9 @@ import type { ChurchId } from '../domain/branded-ids/church-id';
 import type { MinistryId } from '../domain/branded-ids/ministry-id';
 import type {
   CallerCapabilitiesProjection,
-  CanManageChurchInput,
   CanManageInvitationsInput,
-  CanManageMinistryInput,
   CanManageMinistryMembershipsInput,
   DbAuthorityManagerDependencies,
-  DecideAuthorityInput,
   DecideForActorInput,
   DecideManageMinistryMembershipInput,
   DecideMinistryPermissionRequest,
@@ -34,19 +31,15 @@ import type {
 import type { AuthorityActorRepository } from '../domain/contracts/infrastructure/authority-actor.repository';
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { SchedulingScopeRepository } from '../domain/contracts/infrastructure/scheduling-scope.repository';
-import type {
-  CorePermissionQuestion,
-  CorePermissionRecords,
-} from '../domain/permissions/core-access';
+import type { CorePermissionQuestion } from '../domain/permissions/core-access';
 import { corePermissionCatalog } from '../domain/permissions/core-permission-catalog';
-import { ministryQuestion } from '../domain/permissions/ministry-question';
 import type {
   AskedCatalog,
-  KnownRecords,
+  AskedQuestion,
   MinistryPermission,
-  PermissionQuestion,
   ReachPermission,
 } from '../domain/permissions/permission-question';
+import { recordQuestion } from '../domain/permissions/record-question';
 
 /** The Access Roles that manage a whole Church. */
 const ADMIN_ROLES: ReadonlySet<string> = new Set(['owner', 'admin']);
@@ -70,20 +63,20 @@ function membershipQuestion({
 }
 
 export class DbAuthorityManager<
-  TRecords extends KnownRecords<TRecords> = CorePermissionRecords,
-> implements IAuthorityManager<TRecords>
+  TQuestion extends AskedQuestion = CorePermissionQuestion,
+> implements IAuthorityManager<TQuestion>
 {
   private readonly actorRepository: AuthorityActorRepository;
   private readonly scopeRepository: SchedulingScopeRepository;
   private readonly ministryRepository: MinistryRepository;
-  private readonly catalog: AskedCatalog<TRecords>;
+  private readonly catalog: AskedCatalog<TQuestion | CorePermissionQuestion>;
 
   constructor({
     actorRepository,
     scopeRepository,
     ministryRepository,
     permissionCatalog = corePermissionCatalog,
-  }: DbAuthorityManagerDependencies<TRecords>) {
+  }: DbAuthorityManagerDependencies<TQuestion>) {
     this.actorRepository = actorRepository;
     this.scopeRepository = scopeRepository;
     this.ministryRepository = ministryRepository;
@@ -91,7 +84,7 @@ export class DbAuthorityManager<
   }
 
   async decidePermission(
-    input: DecidePermissionRequest<PermissionQuestion<TRecords>>,
+    input: DecidePermissionRequest<TQuestion>,
   ): Promise<AuthorityDecision> {
     const { question, scope } = input;
     const actor = await this.resolveActor(input);
@@ -99,16 +92,20 @@ export class DbAuthorityManager<
   }
 
   async decidePermissionAnywhere(
-    input: DecidePermissionAnywhereRequest<keyof TRecords>,
+    input: DecidePermissionAnywhereRequest<TQuestion['permission']>,
   ): Promise<AuthorityDecision> {
     const { permission } = input;
     const { catalog } = this;
     const actor = await this.resolveActor(input);
-    return AuthorityService.decideAnywhere({ catalog, actor, permission });
+    return AuthorityService.decideAnywhere<TQuestion>({
+      catalog,
+      actor,
+      permission,
+    });
   }
 
   async decideMinistryPermission(
-    input: DecideMinistryPermissionRequest<MinistryPermission<TRecords>>,
+    input: DecideMinistryPermissionRequest<MinistryPermission<TQuestion>>,
   ): Promise<AuthorityDecision> {
     const { churchId, ministryId, permission } = input;
     if (!(await this.ministryExists(input))) {
@@ -117,7 +114,7 @@ export class DbAuthorityManager<
     const actor = await this.resolveActor(input);
     return this.decide({
       actor,
-      question: ministryQuestion<TRecords>({
+      question: recordQuestion<TQuestion>({
         permission,
         record: { churchId, ministryId },
       }),
@@ -126,66 +123,12 @@ export class DbAuthorityManager<
   }
 
   async resolveReach(
-    input: ResolveReachRequest<ReachPermission<TRecords>>,
+    input: ResolveReachRequest<ReachPermission<TQuestion>>,
   ): Promise<MinistryReach | null> {
     const { permission } = input;
     const { catalog } = this;
     const actor = await this.resolveActor(input);
     return AuthorityService.resolveReach({ catalog, actor, permission });
-  }
-
-  async decideAuthority(
-    input: DecideAuthorityInput,
-  ): Promise<AuthorityDecision> {
-    const { resource, action, scope } = input;
-    if (!resource) return { allowed: false, reason: 'RESOURCE_NOT_FOUND' };
-    const actor = await this.resolveActor(input);
-    return AuthorityService.authorize({ actor, action, resource, scope });
-  }
-
-  async decideManageAnyMinistry(
-    input: CanManageChurchInput,
-  ): Promise<AuthorityDecision> {
-    const { churchId } = input;
-    const actor = await this.resolveActor(input);
-    const churchDecision = AuthorityService.authorize({
-      actor,
-      action: 'manage',
-      resource: { type: 'church', churchId },
-      scope: 'function',
-    });
-    if (churchDecision.allowed) return churchDecision;
-    if (
-      !actor.churchMembership ||
-      actor.churchMembership.churchId !== churchId
-    ) {
-      return churchDecision;
-    }
-
-    for (const membership of actor.ministryMemberships) {
-      if (membership.churchId !== churchId) continue;
-      const ministryDecision = AuthorityService.authorize({
-        actor,
-        action: 'manage',
-        resource: {
-          type: 'ministry',
-          churchId,
-          ministryId: membership.ministryId,
-        },
-        scope: 'function',
-      });
-      if (ministryDecision.allowed) return ministryDecision;
-    }
-    return { allowed: false, reason: 'INSUFFICIENT_ACCESS_LEVEL' };
-  }
-
-  async canManageChurch(input: CanManageChurchInput): Promise<boolean> {
-    const actor = await this.resolveActor(input);
-    return AuthorityService.authorize({
-      actor,
-      action: 'manage',
-      resource: { type: 'church', churchId: input.churchId },
-    }).allowed;
   }
 
   async canManageInvitations(
@@ -233,23 +176,6 @@ export class DbAuthorityManager<
     }));
   }
 
-  async decideManageMinistry(
-    input: CanManageMinistryInput,
-  ): Promise<AuthorityDecision> {
-    const { churchId, ministryId, userId, actor } = input;
-    if (!(await this.ministryExists(input))) {
-      return { allowed: false, reason: 'RESOURCE_NOT_FOUND' };
-    }
-    return this.decideAuthority({
-      churchId,
-      userId,
-      actor,
-      action: 'manage',
-      resource: { type: 'ministry', churchId, ministryId },
-      scope: 'object',
-    });
-  }
-
   async resolveCallerCapabilities(
     input: ResolveCallerCapabilitiesInput,
   ): Promise<CallerCapabilitiesProjection> {
@@ -293,15 +219,15 @@ export class DbAuthorityManager<
       .map(({ churchId }) => churchId);
   }
 
-  private decide(input: DecideForActorInput<TRecords>): AuthorityDecision {
+  private decide(input: DecideForActorInput<TQuestion>): AuthorityDecision {
     return AuthorityService.decide({ catalog: this.catalog, ...input });
   }
 
   /** A question of Core's own, which every catalog answers. */
   private decideCore(
-    input: DecideForActorInput<CorePermissionRecords>,
+    input: DecideForActorInput<CorePermissionQuestion>,
   ): AuthorityDecision {
-    return AuthorityService.decide<CorePermissionRecords>({
+    return AuthorityService.decide<CorePermissionQuestion>({
       catalog: this.catalog,
       ...input,
     });

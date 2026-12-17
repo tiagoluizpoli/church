@@ -3,9 +3,13 @@ import type { PersonaKey } from './personas';
 import { permissionCatalog } from '@/main/di/permission-catalog';
 import { coreOperations } from '@/modules/core/domain/permissions/core-operations';
 import type { OperationDeclarations } from '@/modules/core/domain/permissions/operation-declaration';
+import { schedulingOperations } from '@/modules/scheduling/domain/permissions/scheduling-operations';
 
-/** Each Module's declarations; a Module missing here isn't checked yet (#1712). */
-const declarations: OperationDeclarations<string> = { ...coreOperations };
+/** Every Module's declarations; an operation missing here fails the check. */
+const declarations: OperationDeclarations<string> = {
+  ...coreOperations,
+  ...schedulingOperations,
+};
 
 /**
  * Refused before any permission is asked: signed out, in no Church, or with a
@@ -67,7 +71,7 @@ export function findFalseDeclaration({
   asked,
 }: CheckDeclarationInput): string | null {
   const declaration = declarations[operation];
-  if (!declaration) return null;
+  if (!declaration) return `${operation} has no declaration`;
   const heard = asked.length > 0 ? asked.join(', ') : 'nothing';
   if ('noPermission' in declaration) {
     return asked.length === 0

@@ -178,17 +178,21 @@ beforeAll(async () => {
     assignmentManager: scheduling.assignmentManager,
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: {
-      decideManageMinistry: async () => ({ allowed: true }),
-      decideManageAnyMinistry: async () => ({ allowed: true }),
+      decideMinistryPermission: async () => ({ allowed: true }),
+      decidePermissionAnywhere: async () => ({ allowed: true }),
     } as never,
     schedulingAuthority: {
-      decideManageParticipation: async () => ({ allowed: true }),
-      decideManageShift: async () => ({ allowed: true }),
+      decideParticipationPermission: async () => ({ allowed: true }),
+      decideShiftPermission: async () => ({ allowed: true }),
     },
     config: appConfig,
   });
   // The Volunteer's own check links and the leader's Ask/Remind, behind the same stubbed area gate.
   const volunteer = new VolunteerSchedulingController({
+    authorityGuard: {
+      decidePermissionAnywhere: async () => ({ allowed: true }),
+      decidePermission: async () => ({ allowed: true }),
+    } as never,
     sessionGateway: testSessionGateway(),
     volunteerManager: scheduling.volunteerManager,
     activeChurchResolver: activeChurchResolver as never,
@@ -217,7 +221,8 @@ beforeAll(async () => {
     }),
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: {
-      decideManageMinistry: async () => ({ allowed: true }),
+      decidePermissionAnywhere: async () => ({ allowed: true }),
+      decideMinistryPermission: async () => ({ allowed: true }),
     } as never,
     schedulingAuthority: {} as never,
   });
@@ -344,7 +349,6 @@ beforeEach(async () => {
         status: 'resolved',
         churchId: CHURCH_A,
         volunteerId,
-        hasVolunteerMembership: volunteerId !== null,
         autoSelected: false,
       };
     },

@@ -20,6 +20,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
 import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
 import { SectorController } from '@/modules/core/api/controllers/sector-controller';
@@ -91,6 +92,7 @@ beforeAll(async () => {
   // Active Church selection are seams.
   const authorityGuard = new AuthorityGuard({
     manager: new DbAuthorityManager({
+      permissionCatalog,
       actorRepository: new DrizzleAuthorityActorResolver({ db }),
       scopeRepository: {} as never,
       ministryRepository: ministryRepo,

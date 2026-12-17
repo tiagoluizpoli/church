@@ -1,49 +1,28 @@
-import {
-  type PermissionAccess,
-  PermissionNotHeldError,
-} from '@lunalabs/permissions';
+import { PermissionNotHeldError } from '@lunalabs/permissions';
 import type { MinistryId } from '../branded-ids/ministry-id';
-import type { VolunteerId } from '../branded-ids/volunteer-id';
 import type {
   CoreHeldRole,
-  CorePermissionRecords,
+  CorePermissionQuestion,
 } from '../permissions/core-access';
-import { ministryQuestion } from '../permissions/ministry-question';
 import type {
+  AskedAccess,
+  AskedQuestion,
   AskedRecord,
-  KnownRecords,
 } from '../permissions/permission-question';
+import { recordQuestion } from '../permissions/record-question';
 import type {
-  AuthorityAction,
   AuthorityActor,
   AuthorityDecision,
   AuthorityDenyReason,
-  AuthorityRequest,
-  ChurchResource,
   DecidePermissionAnywhereInput,
   DecidePermissionInput,
   HeldRolesInput,
   IsChurchAdminInput,
   MinistryMembershipFact,
   MinistryReach,
-  MinistryResource,
   PermissionScope,
   ResolveReachInput,
 } from './types';
-
-interface AuthorizeChurchResourceInput {
-  actor: AuthorityActor;
-  action: AuthorityAction;
-  resource: ChurchResource;
-  isAdmin: boolean;
-}
-
-interface AuthorizeMinistryResourceInput {
-  actor: AuthorityActor;
-  action: AuthorityAction;
-  resource: MinistryResource;
-  isAdmin: boolean;
-}
 
 interface DenyInput {
   reason: AuthorityDenyReason;
@@ -61,15 +40,9 @@ interface FindScopeMismatchInput {
 }
 
 interface RefusalReasonInput {
-  access: PermissionAccess<CorePermissionRecords>;
+  access: AskedAccess<CorePermissionQuestion>;
   record: AskedRecord;
   scope: PermissionScope;
-}
-
-interface EvaluateOwnedParticipationInput {
-  actor: AuthorityActor;
-  ownerVolunteerId: VolunteerId;
-  hasMatchingMembership: boolean;
 }
 
 /** Church Membership `admin` is the Church Access Level that manages church-wide. */
@@ -91,76 +64,6 @@ function findMinistryMembership(
   return input.actor.ministryMemberships.find(
     (membership) => membership.ministryId === input.ministryId,
   );
-}
-
-/**
- * `participate` on a resource owned by one Volunteer is self-service only:
- * the actor must be that Volunteer and retain an active Membership.
- */
-function evaluateOwnedParticipation(
-  input: EvaluateOwnedParticipationInput,
-): AuthorityDecision {
-  const { actor, ownerVolunteerId, hasMatchingMembership } = input;
-  if (ownerVolunteerId !== actor.volunteerId) {
-    return deny({ reason: 'INSUFFICIENT_ACCESS_LEVEL' });
-  }
-  return hasMatchingMembership
-    ? allow()
-    : deny({ reason: 'INSUFFICIENT_ACCESS_LEVEL' });
-}
-
-/** Church Membership `admin` grants management church-wide; it is never participatory. */
-function authorizeChurchResource(
-  input: AuthorizeChurchResourceInput,
-): AuthorityDecision {
-  const { actor, action, resource, isAdmin } = input;
-  if (action === 'participate') {
-    const hasMatchingMembership =
-      Boolean(actor.volunteerId) &&
-      actor.ministryMemberships.some(
-        (membership) => membership.churchId === actor.activeChurchId,
-      );
-    if (resource.ownerVolunteerId) {
-      return evaluateOwnedParticipation({
-        actor,
-        ownerVolunteerId: resource.ownerVolunteerId,
-        hasMatchingMembership,
-      });
-    }
-    return hasMatchingMembership
-      ? allow()
-      : deny({ reason: 'INSUFFICIENT_ACCESS_LEVEL' });
-  }
-  return isAdmin ? allow() : deny({ reason: 'INSUFFICIENT_ACCESS_LEVEL' });
-}
-
-function authorizeMinistryResource(
-  input: AuthorizeMinistryResourceInput,
-): AuthorityDecision {
-  const { actor, action, resource, isAdmin } = input;
-  const membership = findMinistryMembership({
-    actor,
-    ministryId: resource.ministryId,
-  });
-  if (membership && membership.churchId !== actor.activeChurchId) {
-    return deny({ reason: 'CONFLICTING_SCOPE' });
-  }
-
-  if (action === 'manage') {
-    if (isAdmin) return allow();
-    if (membership?.accessLevel === 'leader') return allow();
-    return deny({ reason: 'INSUFFICIENT_ACCESS_LEVEL' });
-  }
-
-  if (resource.ownerVolunteerId) {
-    return evaluateOwnedParticipation({
-      actor,
-      ownerVolunteerId: resource.ownerVolunteerId,
-      hasMatchingMembership: Boolean(membership),
-    });
-  }
-
-  return membership ? allow() : deny({ reason: 'INSUFFICIENT_ACCESS_LEVEL' });
 }
 
 /**
@@ -237,12 +140,12 @@ export const AuthorityService = {
   heldRoles,
 
   /** May this caller do this to this very record? */
-  decide<TRecords extends KnownRecords<TRecords>>({
+  decide<TQuestion extends AskedQuestion>({
     catalog,
     actor,
     question,
     scope = 'function',
-  }: DecidePermissionInput<TRecords>): AuthorityDecision {
+  }: DecidePermissionInput<TQuestion>): AuthorityDecision {
     const { record } = question;
     const mismatch = findScopeMismatch({ actor, record });
     if (mismatch) return deny({ reason: mismatch });
@@ -255,11 +158,11 @@ export const AuthorityService = {
    * Could this caller do it to any record at all? It answers the 403 that comes
    * before a 404, and is never a "yes" about a record.
    */
-  decideAnywhere<TRecords>({
+  decideAnywhere<TQuestion extends AskedQuestion>({
     catalog,
     actor,
     permission,
-  }: DecidePermissionAnywhereInput<TRecords>): AuthorityDecision {
+  }: DecidePermissionAnywhereInput<TQuestion>): AuthorityDecision {
     const mismatch = findScopeMismatch({ actor });
     if (mismatch) return deny({ reason: mismatch });
     const access = catalog.accessFor({ heldRoles: heldRoles({ actor }) });
@@ -276,17 +179,17 @@ export const AuthorityService = {
    * Where a caller may read a list: the whole Church, else each Ministry of
    * theirs, in membership order; null for nowhere.
    */
-  resolveReach<TRecords extends KnownRecords<TRecords>>({
+  resolveReach<TQuestion extends AskedQuestion>({
     catalog,
     actor,
     permission,
-  }: ResolveReachInput<TRecords>): MinistryReach | null {
+  }: ResolveReachInput<TQuestion>): MinistryReach | null {
     const { activeChurchId: churchId } = actor;
     const holds = (ministryId: MinistryId | null) =>
       AuthorityService.decide({
         catalog,
         actor,
-        question: ministryQuestion<TRecords>({
+        question: recordQuestion<TQuestion>({
           permission,
           record: { churchId, ministryId },
         }),
@@ -305,54 +208,4 @@ export const AuthorityService = {
    * Church being asked about.
    */
   isChurchAdmin,
-
-  /**
-   * The rule before the catalog, kept for Volunteer Scheduling until it asks by
-   * permission (#1712). Answers one question, dispatching internally
-   * by `resource.type`. Missing, stale, cross-Church, or conflicting scope
-   * data all deny before any resource-specific rule runs.
-   */
-  authorize(request: AuthorityRequest): AuthorityDecision {
-    const { actor, action, resource } = request;
-
-    if (!actor.churchMembership) {
-      return deny({ reason: 'NO_CHURCH_MEMBERSHIP' });
-    }
-    if (actor.churchMembership.churchId !== actor.activeChurchId) {
-      return deny({ reason: 'STALE_CHURCH_MEMBERSHIP' });
-    }
-    if (resource.churchId !== actor.activeChurchId) {
-      return deny({ reason: 'CROSS_CHURCH_RESOURCE' });
-    }
-
-    const isAdmin = isChurchAdmin(actor.churchMembership);
-
-    let decision: AuthorityDecision;
-    switch (resource.type) {
-      case 'church':
-        decision = authorizeChurchResource({
-          actor,
-          action,
-          resource,
-          isAdmin,
-        });
-        break;
-      case 'ministry':
-        decision = authorizeMinistryResource({
-          actor,
-          action,
-          resource,
-          isAdmin,
-        });
-        break;
-    }
-    if (
-      !decision.allowed &&
-      decision.reason === 'INSUFFICIENT_ACCESS_LEVEL' &&
-      request.scope === 'object'
-    ) {
-      return deny({ reason: 'OUTSIDE_SCOPE' });
-    }
-    return decision;
-  },
 } as const;

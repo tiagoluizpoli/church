@@ -1,9 +1,7 @@
-import type { PermissionAccess } from '@lunalabs/permissions';
 import type { MinistryId } from '../branded-ids/ministry-id';
 import type {
   ChurchScoped,
   CoreHeldRole,
-  CorePermissionRecords,
   MinistryReachRecord,
   MinistryScoped,
   OwnedByMember,
@@ -16,14 +14,15 @@ export interface AskedRecord extends ChurchScoped {
 }
 
 /**
- * Core's records and those of any other Module: Core's code names its own
- * permissions only, and leaves the rest to the Module that declares them.
+ * Any Module's question. The gatekeeper's types take the questions their caller
+ * may ask: Core names only its own, and each Module brings the ones it declares.
  */
-export type KnownRecords<TRecords> = CorePermissionRecords & {
-  [TPermission in keyof TRecords]: AskedRecord;
-};
+export interface AskedQuestion {
+  permission: string;
+  record: AskedRecord;
+}
 
-/** A permission with the record it is asked about. */
+/** Each permission of a Module with the record it is asked about. */
 export type PermissionQuestion<TRecords> = {
   [TPermission in keyof TRecords]: {
     permission: TPermission;
@@ -31,53 +30,73 @@ export type PermissionQuestion<TRecords> = {
   };
 }[keyof TRecords];
 
-/** The permissions asked about a Ministry, or something in it. */
-export type MinistryPermission<TRecords> = {
-  [TPermission in keyof TRecords]: MinistryScoped extends TRecords[TPermission]
-    ? 'ministryId' extends keyof TRecords[TPermission]
+/** The permissions whose record is `TRecord`, told by the field it must have. */
+type PermissionAbout<TQuestion, TRecord, TField> = TQuestion extends {
+  permission: infer TPermission;
+  record: infer TAsked;
+}
+  ? TRecord extends TAsked
+    ? TField extends keyof TAsked
       ? TPermission
       : never
-    : never;
-}[keyof TRecords];
+    : never
+  : never;
+
+/** The permissions asked about a Ministry, or something in it. */
+export type MinistryPermission<TQuestion> = PermissionAbout<
+  TQuestion,
+  MinistryScoped,
+  'ministryId'
+>;
 
 /**
  * The permissions a list is read by: a null Ministry asks about the whole
  * Church, so a Ministry leader holds them only Ministry by Ministry.
  */
-export type ReachPermission<TRecords> = {
-  [TPermission in keyof TRecords]: MinistryReachRecord extends TRecords[TPermission]
-    ? 'ministryId' extends keyof TRecords[TPermission]
-      ? TPermission
-      : never
-    : never;
-}[keyof TRecords];
+export type ReachPermission<TQuestion> = PermissionAbout<
+  TQuestion,
+  MinistryReachRecord,
+  'ministryId'
+>;
 
-/** One Ministry; null, for the whole Church, only where a list is read by it. */
-export type MinistryQuestionInput<TRecords> =
-  | { permission: MinistryPermission<TRecords>; record: MinistryScoped }
-  | { permission: ReachPermission<TRecords>; record: MinistryReachRecord };
+/** The permissions asked about the caller's own Volunteer profile. */
+export type VolunteerPermission<TQuestion> = PermissionAbout<
+  TQuestion,
+  OwnedByVolunteer,
+  'volunteerId'
+>;
 
 /** The permissions asked about the Church, or about the caller's own records. */
-export type CallerPermission<TRecords> = {
-  [TPermission in keyof TRecords]: OwnedByMember extends TRecords[TPermission]
-    ? TPermission
-    : never;
-}[keyof TRecords];
+export type CallerPermission<TQuestion> = PermissionAbout<
+  TQuestion,
+  OwnedByMember,
+  'churchId'
+>;
 
-/** The permissions asked about a record of the caller's own Volunteer profile. */
-export type VolunteerPermission<TRecords> = {
-  [TPermission in keyof TRecords]: OwnedByVolunteer extends TRecords[TPermission]
-    ? 'volunteerId' extends keyof TRecords[TPermission]
-      ? TPermission
-      : never
-    : never;
-}[keyof TRecords];
+/**
+ * One Ministry, null (the whole Church) only where a list is read by it, or one
+ * Volunteer.
+ */
+export type RecordQuestionInput<TQuestion> =
+  | { permission: MinistryPermission<TQuestion>; record: MinistryScoped }
+  | { permission: ReachPermission<TQuestion>; record: MinistryReachRecord }
+  | { permission: VolunteerPermission<TQuestion>; record: OwnedByVolunteer };
 
 export interface AccessForCallerInput {
   heldRoles: readonly CoreHeldRole[];
 }
 
+export interface AskAnywhereInput<TPermission> {
+  permission: TPermission;
+}
+
+/** What one caller may do (`PermissionAccess`), for the questions asked here. */
+export interface AskedAccess<TQuestion extends AskedQuestion> {
+  can(question: TQuestion): boolean;
+  requireAnywhere(input: AskAnywhereInput<TQuestion['permission']>): void;
+}
+
 /** What the gatekeeper asks: Core's own catalog, or that of every Module. */
-export interface AskedCatalog<TRecords> {
-  accessFor(input: AccessForCallerInput): PermissionAccess<TRecords>;
+export interface AskedCatalog<TQuestion extends AskedQuestion> {
+  accessFor(input: AccessForCallerInput): AskedAccess<TQuestion>;
 }

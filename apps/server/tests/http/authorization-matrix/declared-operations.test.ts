@@ -1,59 +1,19 @@
 import { describe, expect, it } from 'vitest';
+import { findFalseDeclaration } from './asked-permissions';
 import type { OpenApiPaths } from './coverage';
 import { findDeclarationGaps } from './declared-operations';
+import { permissionCatalog } from '@/main/di/permission-catalog';
 import { coreOperations } from '@/modules/core/domain/permissions/core-operations';
-import { corePermissions } from '@/modules/core/domain/permissions/core-permissions';
+import { schedulingOperations } from '@/modules/scheduling/domain/permissions/scheduling-operations';
 import { createOpenApiApp } from '@/scripts/openapi-app';
 
-/** Volunteer Scheduling's operations, until it declares them (#1712). */
-const SCHEDULING_OPERATIONS = [
-  'answerAvailabilityCheck',
-  'applyAssignmentProposal',
-  'askScheduleAvailability',
-  'coverSwapRequest',
-  'createParticipationAssignment',
-  'deleteParticipationAssignment',
-  'getAskPreview',
-  'getAssignmentDetail',
-  'getAssignmentProposal',
-  'getAvailabilityCheck',
-  'getCycleAuditLog',
-  'getCycleAvailabilityStatus',
-  'getCycleBuilderData',
-  'getCycleParticipation',
-  'getEventGroups',
-  'getMinistrySchedule',
-  'getMinistrySwapRequest',
-  'getParticipationCompletion',
-  'getPublishedVolunteerSchedule',
-  'getSchedule',
-  'getScheduleExportData',
-  'getScheduleExportFile',
-  'getScheduleExportPreview',
-  'getScheduleInsights',
-  'keepSwapRequest',
-  'listAvailabilityChecks',
-  'listEligibleVolunteers',
-  'listMinistrySwapRequests',
-  'listSchedules',
-  'listScheduleSummaries',
-  'listUsualSetup',
-  'markSwapRequest',
-  'moveParticipationAssignment',
-  'publishCycle',
-  'raiseSwapRequest',
-  'reassignParticipationAssignment',
-  'remindSchedule',
-  'saveEventGroups',
-  'saveEventTimeBlockPreparation',
-  'saveUsualSetupBlock',
-  'sendScheduleUpdates',
-  'setAvailabilityDeadline',
-  'setMinistryDefaultDirection',
-  'undoSwapRequest',
-  'unmarkSwapRequest',
-  'withdrawSwapRequest',
-];
+const NO_BILLS_YET = 'Billing has no operation before its first bill screen';
+
+/** Declared with no operation to use them; a line goes when one does. */
+const NOT_YET_USED = {
+  'billing:bills.view': NO_BILLS_YET,
+  'billing:bills.change': NO_BILLS_YET,
+};
 
 const document: OpenApiPaths = {
   paths: {
@@ -105,33 +65,58 @@ describe('operation declarations', () => {
     ]);
   });
 
-  it('let go of the list of undeclared operations as they are declared', () => {
+  it('let a permission wait for its first operation, and no longer', () => {
+    const { createThing: _removed, ...rest } = things;
+    const { post: _createThing, ...listThings } =
+      document.paths?.['/things'] ?? {};
+    const withoutCreate = {
+      paths: { ...document.paths, '/things': listThings },
+    };
+    const notYetUsed = { 'things.change': 'nothing creates a thing yet' };
+    expect(
+      findDeclarationGaps({
+        document: withoutCreate,
+        declarations: [rest],
+        permissions,
+        notYetUsed,
+      }),
+    ).toEqual([]);
     expect(
       findDeclarationGaps({
         document,
         declarations: [things],
         permissions,
-        undeclared: ['listThings', 'gone'],
+        notYetUsed: { ...notYetUsed, 'things.gone': 'never declared' },
       }),
     ).toEqual([
-      'gone: names no operation of the OpenAPI document',
-      'listThings: declared, so no longer undeclared',
+      'things.change: listed as not yet used, which is stale',
+      'things.gone: listed as not yet used, which is stale',
     ]);
   });
 
-  it('cover every Core operation of the generated OpenAPI document', async () => {
+  it('cover every operation of the generated OpenAPI document', async () => {
     const app = await createOpenApiApp();
     try {
       expect(
         findDeclarationGaps({
           document: app.swagger() as OpenApiPaths,
-          declarations: [coreOperations],
-          permissions: Object.keys(corePermissions.permissions),
-          undeclared: SCHEDULING_OPERATIONS,
+          declarations: [coreOperations, schedulingOperations],
+          permissions: [...permissionCatalog.permissions.keys()],
+          notYetUsed: NOT_YET_USED,
         }),
       ).toEqual([]);
     } finally {
       await app.close();
     }
   });
+});
+
+it('what a request asked is never right for an operation nobody declared', () => {
+  expect(
+    findFalseDeclaration({
+      operation: 'dropThing',
+      persona: 'churchAdmin',
+      asked: ['things.change'],
+    }),
+  ).toBe('dropThing has no declaration');
 });

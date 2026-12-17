@@ -3,6 +3,7 @@ import type { db } from '@church/db';
 import type { TypstRenderer } from '@lunalabs/document-rendering';
 import type { ObjectStorage } from '@lunalabs/file-storage';
 import type { IOutboxDrainer } from '@lunalabs/notifications';
+import type { ChurchPermissionQuestion } from './permission-catalog.types';
 import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
 import type { IActiveChurchSelectionManager } from '@/modules/core/domain/contracts/application/active-church-selection-manager';
 import type { IAuthorityGuard } from '@/modules/core/domain/contracts/application/authority-guard';
@@ -166,8 +167,8 @@ export interface CompositionRootDependencies {
   // Auth
   scopeRepository: SchedulingScopeRepository;
   authorityActorRepository: AuthorityActorRepository;
-  authorityManager: IAuthorityManager;
-  authorityGuard: IAuthorityGuard;
+  authorityManager: IAuthorityManager<ChurchPermissionQuestion>;
+  authorityGuard: IAuthorityGuard<ChurchPermissionQuestion>;
   churchMembershipRepository: ChurchMembershipRepository;
   activeChurchResolver: IActiveChurchResolver;
   // Managers

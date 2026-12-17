@@ -1,5 +1,4 @@
 import { m } from '@church/i18n/messages';
-import { compareCalendarDays, parseCalendarDay } from '@lunalabs/time';
 import type {
   BuildScheduleSummariesInput,
   CycleDateRangeFilter,
@@ -10,7 +9,6 @@ import type {
   PrepareCountsSummaryInput,
   PrepareCycleSummary,
 } from './cycle-list.utils.types';
-import { toCalendarDateString } from '@/features/scheduling/components/participation-prepare.utils';
 import { formatCalendarDateOnly } from '@/shared/utils/church-time';
 import { pluralMessage } from '@/shared/utils/plural';
 
@@ -50,28 +48,19 @@ function isDateWithinRange({ date, filter }: IsDateWithinRangeInput): boolean {
 export function buildScheduleSummaries({
   cycles,
 }: BuildScheduleSummariesInput): PrepareCycleSummary[] {
-  return [...cycles]
-    .sort((left, right) =>
-      compareCalendarDays({
-        left: parseCalendarDay({ value: toCalendarDateString(left.startDate) }),
-        right: parseCalendarDay({
-          value: toCalendarDateString(right.startDate),
-        }),
-      }),
-    )
-    .map((cycle) => ({
-      id: cycle.cycleId,
-      name: cycle.name,
-      window: `${formatCalendarDateOnly({ value: cycle.startDate })} - ${formatCalendarDateOnly({ value: cycle.endDate })}`,
-      startDate: cycle.startDate,
-      endDate: cycle.endDate,
-      eventCount: cycle.eventCount,
-      eventTimeBlockCount: cycle.eventTimeBlockCount,
-      status: cycle.status,
-      isPartOf: cycle.isPartOf,
-      availabilityRequestedForAll: cycle.availabilityRequestedForAll,
-      availabilityRequestedForAny: cycle.availabilityRequestedForAny,
-    }));
+  return cycles.map((cycle) => ({
+    id: cycle.cycleId,
+    name: cycle.name,
+    window: `${formatCalendarDateOnly({ value: cycle.startDate })} - ${formatCalendarDateOnly({ value: cycle.endDate })}`,
+    startDate: cycle.startDate,
+    endDate: cycle.endDate,
+    eventCount: cycle.eventCount,
+    eventTimeBlockCount: cycle.eventTimeBlockCount,
+    status: cycle.status,
+    isPartOf: cycle.isPartOf,
+    availabilityRequestedForAll: cycle.availabilityRequestedForAll,
+    availabilityRequestedForAny: cycle.availabilityRequestedForAny,
+  }));
 }
 
 export function filterCycleSummaries({

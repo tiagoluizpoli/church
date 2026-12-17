@@ -137,11 +137,6 @@ export interface ErrorStatusInput {
   error: unknown;
 }
 
-export interface CompareRowsInput {
-  left: CycleCalendarTableRow;
-  right: CycleCalendarTableRow;
-}
-
 export interface GroupRowsByWeekInput {
   rows: CycleCalendarTableRow[];
   timeZone: string;

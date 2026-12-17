@@ -74,16 +74,16 @@ describe('buildScheduleSummaries (US2/Iteration 3 — real columns, sole data so
         // string, even though 2026 comes first chronologically — this is
         // the exact bug the fix replaces (research/critique P1).
         makeCycleSummary({
-          cycleId: 'cycle-2027',
-          name: 'Later Cycle',
-          startDate: '2027-09-01',
-          endDate: '2027-09-05',
-        }),
-        makeCycleSummary({
           cycleId: 'cycle-2026',
           name: 'Earlier Cycle',
           startDate: '2026-09-02',
           endDate: '2026-09-06',
+        }),
+        makeCycleSummary({
+          cycleId: 'cycle-2027',
+          name: 'Later Cycle',
+          startDate: '2027-09-01',
+          endDate: '2027-09-05',
         }),
       ],
     });

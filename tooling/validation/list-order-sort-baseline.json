@@ -15,8 +15,6 @@
     "apps/web/src/features/scheduling/components/builder/board/cycle-builder-date-strip.tsx": 2,
     "apps/web/src/features/scheduling/components/builder/board/cycle-builder-matrix.tsx": 2,
     "apps/web/src/features/scheduling/components/builder/cycle-builder.tsx": 1,
-    "apps/web/src/features/core/calendar/components/planning-admin/planning-admin.utils.ts": 2,
-    "apps/web/src/features/scheduling/components/prepare/cycle-list.utils.ts": 1,
     "apps/web/src/features/scheduling/hooks/use-answers-remind.ts": 1,
     "apps/web/src/features/scheduling/hooks/use-volunteer-pool.ts": 1,
     "apps/web/src/features/scheduling/utils/builder/assignment-proposal.utils.ts": 2,

@@ -884,10 +884,10 @@ describe('CycleReviewCard weekly review', () => {
   it('orders Events by start inside Church-local weeks, using the Church day rather than the UTC day', async () => {
     const table = await renderWeeks([
       reviewEvent({
-        id: 'e3',
-        title: 'Next Sunday',
-        start: '2026-10-18T13:00:00Z',
-        end: '2026-10-18T15:00:00Z',
+        id: 'e1',
+        title: 'First Sunday',
+        start: '2026-10-11T13:00:00Z',
+        end: '2026-10-11T15:00:00Z',
       }),
       reviewEvent({
         id: 'e2',
@@ -896,10 +896,10 @@ describe('CycleReviewCard weekly review', () => {
         end: '2026-10-18T04:00:00Z',
       }),
       reviewEvent({
-        id: 'e1',
-        title: 'First Sunday',
-        start: '2026-10-11T13:00:00Z',
-        end: '2026-10-11T15:00:00Z',
+        id: 'e3',
+        title: 'Next Sunday',
+        start: '2026-10-18T13:00:00Z',
+        end: '2026-10-18T15:00:00Z',
       }),
     ]);
 

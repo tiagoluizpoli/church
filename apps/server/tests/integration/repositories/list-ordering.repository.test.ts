@@ -532,6 +532,50 @@ describe('repository list ordering', () => {
         'zeta',
       ]);
     });
+    it('listCycleEvents breaks start ties by end, title as the Cycles screen compares it, then id', async () => {
+      const base = await seedBase();
+      // Same start; titles differ by capital, accent and space, which the
+      // database's default collation orders apart from the screen's.
+      for (const [n, title, end] of [
+        [9, 'Same', '02T16:00'],
+        [6, 'Cultoa', '02T15:00'],
+        [8, 'Same', '02T15:00'],
+        [2, 'Culto', '02T15:00'],
+        [5, 'Culto b', '02T15:00'],
+        [7, 'Same', '02T15:00'],
+        [4, 'Ćulto', '02T15:00'],
+        [3, 'culto', '02T15:00'],
+      ] as const) {
+        await buildEvent({
+          db,
+          churchId: base.seed.churchAId,
+          cycleId: base.cycleId,
+          id: uuid(n),
+          title,
+          start: at('02T13:00'),
+          end: at(end),
+          status: 'scheduled',
+        });
+      }
+      const events = await new DrizzlePlanningEventRepository({
+        db,
+      }).listCycleEvents({
+        churchId: base.churchId,
+        cycleId: CycleId.from(base.cycleId),
+      });
+      expect(
+        events.map(({ event }) => [event.title, event.id as string]),
+      ).toEqual([
+        ['culto', uuid(3)],
+        ['Culto', uuid(2)],
+        ['Ćulto', uuid(4)],
+        ['Culto b', uuid(5)],
+        ['Cultoa', uuid(6)],
+        ['Same', uuid(7)],
+        ['Same', uuid(8)],
+        ['Same', uuid(9)],
+      ]);
+    });
   });
 
   describe('availability checks', () => {

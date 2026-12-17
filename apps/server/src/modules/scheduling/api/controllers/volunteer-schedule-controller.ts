@@ -3,6 +3,8 @@ import { ShiftId } from '../../domain/branded-ids/shift-id';
 import type { IVolunteerManager } from '../../domain/contracts/application/volunteer-manager';
 import { AssignmentAccessDeniedError } from '../../domain/errors/assignment-access-denied';
 import { CheckAccessDeniedError } from '../../domain/errors/check-access-denied';
+import type { SchedulingPermissionQuestion } from '../../domain/permissions/scheduling-access';
+import { createOwnPermissionHook } from '../auth/scheduling-authority-access';
 import { assignmentParamsSchema } from '../dtos/scheduling-id.dto';
 import {
   answerAvailabilityCheckBodySchema,
@@ -25,6 +27,7 @@ import {
 } from '@/modules/core/api/dtos/id.dto';
 import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
 import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
+import type { IAuthorityGuard } from '@/modules/core/domain/contracts/application/authority-guard';
 import type { SessionGateway } from '@/modules/core/domain/contracts/infrastructure/session-gateway';
 import { IsolationBreachError } from '@/modules/core/domain/errors/isolation-breach-error';
 import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
@@ -64,15 +67,18 @@ export class VolunteerSchedulingController implements FastifyController {
   private readonly volunteerManager: IVolunteerManager;
   private readonly activeChurchResolver: IActiveChurchResolver;
   private readonly sessionGateway: SessionGateway;
+  private readonly authorityGuard: IAuthorityGuard<SchedulingPermissionQuestion>;
 
   constructor({
     volunteerManager,
     activeChurchResolver,
     sessionGateway,
+    authorityGuard,
   }: VolunteerScheduleControllerDependencies) {
     this.volunteerManager = volunteerManager;
     this.activeChurchResolver = activeChurchResolver;
     this.sessionGateway = sessionGateway;
+    this.authorityGuard = authorityGuard;
   }
 
   // named-parameters-ignore: Fastify plugin signature (instance, opts); registered through app.register
@@ -84,12 +90,16 @@ export class VolunteerSchedulingController implements FastifyController {
       app,
       resolver: this.activeChurchResolver,
       sessionGateway: this.sessionGateway,
-      requireVolunteer: true,
     });
+    app.addHook(
+      'preValidation',
+      createOwnPermissionHook({ authorityGuard: this.authorityGuard }),
+    );
 
     app.get(
       '/assignments/:assignmentId',
       {
+        config: { ownPermission: 'scheduling:own-schedule.view' },
         schema: {
           tags: ['volunteer'],
           operationId: 'getAssignmentDetail',
@@ -123,6 +133,7 @@ export class VolunteerSchedulingController implements FastifyController {
     app.get(
       '/ministries/:ministryId/schedule',
       {
+        config: { ownPermission: 'scheduling:own-schedule.view' },
         schema: {
           tags: ['volunteer'],
           operationId: 'getMinistrySchedule',
@@ -161,6 +172,7 @@ export class VolunteerSchedulingController implements FastifyController {
     app.get(
       '/availability-checks',
       {
+        config: { ownPermission: 'scheduling:own-availability.view' },
         schema: {
           tags: ['volunteer'],
           operationId: 'listAvailabilityChecks',
@@ -199,6 +211,7 @@ export class VolunteerSchedulingController implements FastifyController {
     app.get(
       '/availability-checks/:checkId',
       {
+        config: { ownPermission: 'scheduling:own-availability.view' },
         schema: {
           tags: ['volunteer'],
           operationId: 'getAvailabilityCheck',
@@ -233,6 +246,7 @@ export class VolunteerSchedulingController implements FastifyController {
     app.put(
       '/availability-checks/:checkId/answer',
       {
+        config: { ownPermission: 'scheduling:own-availability.change' },
         schema: {
           tags: ['volunteer'],
           operationId: 'answerAvailabilityCheck',
@@ -277,15 +291,18 @@ export class VolunteerScheduleController implements FastifyController {
   private readonly volunteerManager: IVolunteerManager;
   private readonly activeChurchResolver: IActiveChurchResolver;
   private readonly sessionGateway: SessionGateway;
+  private readonly authorityGuard: IAuthorityGuard<SchedulingPermissionQuestion>;
 
   constructor({
     volunteerManager,
     activeChurchResolver,
     sessionGateway,
+    authorityGuard,
   }: VolunteerScheduleControllerDependencies) {
     this.volunteerManager = volunteerManager;
     this.activeChurchResolver = activeChurchResolver;
     this.sessionGateway = sessionGateway;
+    this.authorityGuard = authorityGuard;
   }
 
   // named-parameters-ignore: Fastify plugin signature (instance, opts); registered through app.register
@@ -297,12 +314,16 @@ export class VolunteerScheduleController implements FastifyController {
       app,
       resolver: this.activeChurchResolver,
       sessionGateway: this.sessionGateway,
-      requireVolunteer: true,
     });
+    app.addHook(
+      'preValidation',
+      createOwnPermissionHook({ authorityGuard: this.authorityGuard }),
+    );
 
     app.get(
       '/schedule',
       {
+        config: { ownPermission: 'scheduling:own-schedule.view' },
         schema: {
           tags: ['volunteer'],
           operationId: 'getPublishedVolunteerSchedule',

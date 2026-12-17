@@ -19,5 +19,5 @@ The boundary guard enforces the import rules with the `reusable` kind: it may im
 
 - Each Supporting Module is split: its mechanism moves to `libs/`, and what it means for Church (payload kinds, templates, wording, repositories) stays in the server, owned by Core or the Module that uses it.
 - Generic names replace Church ones inside a package (`scopeId` for a Church, `tags` for Ministries), while the table columns keep theirs, so no migration is needed.
-- Every folder under `libs/` takes the `reusable` kind by its path. File storage, document rendering, email ([#1658](https://github.com/tiagoluizpoli/church/issues/1658)) and notifications ([#1663](https://github.com/tiagoluizpoli/church/issues/1663)) all live there now.
-- Later specs (payments, NFS-e, the permission engine, Broadcast) put their reusable parts in `libs/` under these rules.
+- Every folder under `libs/` takes the `reusable` kind by its path. File storage, document rendering, email ([#1658](https://github.com/tiagoluizpoli/church/issues/1658)), notifications ([#1663](https://github.com/tiagoluizpoli/church/issues/1663)) and the permission engine ([#1710](https://github.com/tiagoluizpoli/church/issues/1710)) all live there now.
+- Later specs (payments, NFS-e, Broadcast) put their reusable parts in `libs/` under these rules.

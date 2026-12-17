@@ -21,7 +21,6 @@ import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/aut
 import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
 import { DrizzleSectorRepository } from '@/modules/core/infrastructure/repositories/drizzle-sector.repository';
-import { DrizzleVolunteerRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer.repository';
 import { SchedulingMinistryReview } from '@/modules/scheduling/infrastructure/repositories/ministry-needs-review.sql';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
@@ -79,7 +78,6 @@ beforeAll(async () => {
     config: appConfig,
     ministryManager: new DbMinistryManager({
       ministryRepo,
-      volunteerRepo: new DrizzleVolunteerRepository({ db }),
       invitationRepo: {} as never,
       unitOfWork: new DrizzleUnitOfWork({ db }),
       sectorRepo: new DrizzleSectorRepository({ db }),

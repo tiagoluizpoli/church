@@ -125,6 +125,7 @@ import {
   getClient,
   isValidUuid,
   lockActiveMinistries,
+  nameOrder,
   withChurchIsolation,
 } from '@/modules/core/infrastructure/repositories/helpers';
 import { liveEventTimeBlock } from '@/modules/core/infrastructure/repositories/live-event-time-block';
@@ -549,6 +550,8 @@ export class DrizzleMinistryParticipationRepository
       .select(getTableColumns(ministryParticipation))
       .from(ministryParticipation)
       .innerJoin(event, eq(event.id, ministryParticipation.eventId))
+      .innerJoin(cycle, eq(cycle.id, event.cycleId))
+      .innerJoin(ministry, eq(ministry.id, ministryParticipation.ministryId))
       .where(
         and(
           inArray(ministryParticipation.ministryId, ministryIds),
@@ -556,7 +559,12 @@ export class DrizzleMinistryParticipationRepository
           state ? eq(ministryParticipation.state, state) : undefined,
         ),
       )
-      .orderBy(asc(event.start), asc(ministryParticipation.id));
+      .orderBy(
+        asc(nameOrder({ name: ministry.name })),
+        asc(nameOrder({ name: cycle.name })),
+        asc(event.start),
+        asc(ministryParticipation.id),
+      );
     return rows.map(mapMinistryParticipation);
   }
 

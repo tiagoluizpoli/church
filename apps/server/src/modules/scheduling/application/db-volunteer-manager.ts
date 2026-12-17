@@ -23,6 +23,7 @@ import type {
   GetPublishedScheduleInput,
   HasStartedInput,
   InCancelledScopeInput,
+  InVolunteerOrderInput,
   IVolunteerManager,
   ListAvailabilityChecksInput,
   MinistrySchedule,
@@ -50,7 +51,10 @@ import type {
   SwapRequestSpot,
 } from '../domain/contracts/infrastructure/swap-request.repository';
 import type { UnavailableShiftRepository } from '../domain/contracts/infrastructure/unavailable-shift.repository';
-import type { AssignmentStatus } from '../domain/entities/assignment';
+import type {
+  Assignment,
+  AssignmentStatus,
+} from '../domain/entities/assignment';
 import { isSwapRequestExpired } from '../domain/entities/swap-request';
 import { AssignmentAccessDeniedError } from '../domain/errors/assignment-access-denied';
 import { CheckAccessDeniedError } from '../domain/errors/check-access-denied';
@@ -76,6 +80,7 @@ import type { VolunteerRepository } from '@/modules/core/domain/contracts/infras
 import { IllegalStateTransitionError } from '@/modules/core/domain/errors/illegal-state-transition';
 import { IsolationBreachError } from '@/modules/core/domain/errors/isolation-breach-error';
 import { isEventTimeBlockCancelled } from '@/modules/core/domain/event-time-block-cancellation';
+import type { SchedulingPermissionQuestion } from '@/modules/scheduling/domain/permissions/scheduling-access';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 /** Cancelled work: its Event or its own EventTimeBlock is cancelled. */
@@ -113,6 +118,24 @@ function projectRequirementCoverage({
   );
   const openCount = Math.max(0, requirement.peopleNeeded - bound.length);
   return { bound, openCount };
+}
+
+/**
+ * The Assignments in the order their Volunteers were read in. One whose Volunteer
+ * wasn't read has no name, so it comes first, as a blank name does. SQL can't own
+ * this order: the names come from the Volunteer read, the Assignments from another.
+ */
+function inVolunteerOrder({
+  assignments,
+  volunteers,
+}: InVolunteerOrderInput): Assignment[] {
+  const read = new Set(volunteers.map(({ id }) => id));
+  return [
+    ...assignments.filter(({ volunteerId }) => !read.has(volunteerId)),
+    ...volunteers.flatMap(({ id }) =>
+      assignments.filter(({ volunteerId }) => volunteerId === id),
+    ),
+  ];
 }
 
 /** Lowercase without accents, so "jose" finds "José". */
@@ -177,7 +200,10 @@ export class DbVolunteerManager implements IVolunteerManager {
   private readonly roleRepo: RoleRepository;
   private readonly availabilityCheckRepo: AvailabilityCheckRepository;
   private readonly churchRepo: ChurchRepository;
-  private readonly authorityManager: Pick<IAuthorityManager, 'decideAuthority'>;
+  private readonly authorityManager: Pick<
+    IAuthorityManager<SchedulingPermissionQuestion>,
+    'decidePermission'
+  >;
   private readonly unitOfWork: UnitOfWork;
 
   constructor({
@@ -294,13 +320,10 @@ export class DbVolunteerManager implements IVolunteerManager {
         compareCalendarDays({ left: cycle.endDate, right: churchToday }) >= 0
       );
     });
-    const scheduleList = currentSchedules
-      .map((s) => ({ ...s, cycleName: cycles.get(s.cycleId)?.name ?? '' }))
-      .sort(
-        (a, b) =>
-          a.ministryName.localeCompare(b.ministryName) ||
-          a.cycleName.localeCompare(b.cycleName),
-      );
+    const scheduleList = currentSchedules.map((s) => ({
+      ...s,
+      cycleName: cycles.get(s.cycleId)?.name ?? '',
+    }));
 
     const assignmentIds = assignments.map((a) => a.id);
     const [openSwapIds, replacingIds] = await Promise.all([
@@ -381,11 +404,10 @@ export class DbVolunteerManager implements IVolunteerManager {
       return item;
     });
 
-    const listed = items
-      .filter((item): item is VolunteerScheduleAssignment => item != null)
-      .sort((a, b) =>
-        compareInstants({ left: a.startTime, right: b.startTime }),
-      );
+    // Read by start, then id.
+    const listed = items.filter(
+      (item): item is VolunteerScheduleAssignment => item != null,
+    );
     // `yyyy-MM` of the Church-Timezone day.
     const monthOf = (item: VolunteerScheduleAssignment) =>
       today({ instant: item.startTime, timeZone }).slice(0, 7);
@@ -413,12 +435,10 @@ export class DbVolunteerManager implements IVolunteerManager {
       next: serving[0] ?? null,
       options: {
         months: [...new Set(listed.map(monthOf))],
-        ministries: memberMinistryIds
-          .map((id) => ({
-            id: id as string,
-            name: ministryNames.get(id as string) ?? '',
-          }))
-          .sort((a, b) => a.name.localeCompare(b.name)),
+        ministries: memberMinistryIds.map((id) => ({
+          id: id as string,
+          name: ministryNames.get(id as string) ?? '',
+        })),
       },
     };
   }
@@ -585,31 +605,21 @@ export class DbVolunteerManager implements IVolunteerManager {
             ) {
               openPlaces += openCount;
             }
-            const assignmentRows = bound
-              .map((assignment) => ({
-                id: assignment.volunteerId as string,
+            const assignmentRows = inVolunteerOrder({
+              assignments: bound,
+              volunteers,
+            }).map((assignment) => {
+              const isYou = assignment.volunteerId === volunteerId;
+              return {
+                ...place,
                 volunteerDisplayName: volunteerNames.get(
                   assignment.volunteerId as string,
                 ),
+                isYou,
                 // Only the caller's own place links to its Assignment.
-                own:
-                  assignment.volunteerId === volunteerId
-                    ? { assignmentId: assignment.id as string }
-                    : null,
-              }))
-              // Alphabetical, as on the Assignment detail roster.
-              .sort(
-                (a, b) =>
-                  (a.volunteerDisplayName ?? '').localeCompare(
-                    b.volunteerDisplayName ?? '',
-                  ) || a.id.localeCompare(b.id),
-              )
-              .map(({ volunteerDisplayName, own }) => ({
-                ...place,
-                volunteerDisplayName,
-                isYou: own !== null,
-                ...own,
-              }));
+                ...(isYou ? { assignmentId: assignment.id as string } : null),
+              };
+            });
             const openRows = Array.from({ length: openCount }, () => ({
               ...place,
               isYou: false,
@@ -640,6 +650,10 @@ export class DbVolunteerManager implements IVolunteerManager {
         rows.map((row) => [row.sectorId, row.sectorName] as const),
       ),
     );
+    // list-order: collected from the rows of the same read, which keep their own order
+    const sectorOptions = [...sectors]
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
     return {
       ministryId: ministry.id as string,
       ministryName: ministry.name,
@@ -654,11 +668,7 @@ export class DbVolunteerManager implements IVolunteerManager {
           title,
           start,
         })),
-        sectors: [...sectors]
-          .map(([id, name]) => ({ id, name }))
-          .sort(
-            (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
-          ),
+        sectors: sectorOptions,
       },
       counts: {
         yourShifts: events
@@ -689,14 +699,13 @@ export class DbVolunteerManager implements IVolunteerManager {
       : await this.findCoveredSpot({ churchId, assignmentId, userId });
     if (!assignment && !coveredSpot) throw notFound();
     // Self-service only (ADR-0009): the caller must be the Assignment's own Volunteer.
-    const decision = await this.authorityManager.decideAuthority({
+    const ownerVolunteerId = assignment?.volunteerId ?? volunteerId;
+    const decision = await this.authorityManager.decidePermission({
       churchId,
       userId,
-      action: 'participate',
-      resource: {
-        type: 'church',
-        churchId,
-        ownerVolunteerId: assignment?.volunteerId ?? volunteerId,
+      question: {
+        permission: 'scheduling:own-schedule.view',
+        record: { churchId, volunteerId: ownerVolunteerId },
       },
       scope: 'object',
     });
@@ -739,6 +748,7 @@ export class DbVolunteerManager implements IVolunteerManager {
         this.shiftRepo.listRequirementsByParticipation({
           churchId,
           participationId,
+          order: 'name',
         }),
         this.assignmentRepo.listByShift({ churchId, shiftId }),
       ]);
@@ -789,26 +799,17 @@ export class DbVolunteerManager implements IVolunteerManager {
         return {
           sectorName: requirement.sectorName,
           roleName: roleNameOf(requirement.roleId as string),
-          people: bound
-            .map((item) => ({
-              name: namesById.get(item.volunteerId as string) ?? '',
-              isYou: item.volunteerId === volunteerId,
-              id: item.volunteerId as string,
-            }))
-            // Alphabetical for every viewer; the caller is flagged, not moved first.
-            .sort(
-              (a, b) =>
-                a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
-            )
-            .map(({ name, isYou }) => ({ name, isYou })),
+          // Alphabetical for every viewer; the caller is flagged, not moved first.
+          people: inVolunteerOrder({
+            assignments: bound,
+            volunteers: people,
+          }).map((item) => ({
+            name: namesById.get(item.volunteerId as string) ?? '',
+            isYou: item.volunteerId === volunteerId,
+          })),
           openCount,
         };
-      })
-      .sort(
-        (a, b) =>
-          a.sectorName.localeCompare(b.sectorName) ||
-          a.roleName.localeCompare(b.roleName),
-      );
+      });
     const ownRequirement = requirements.find((requirement) =>
       assignment
         ? requirement.id === assignment.shiftRequirementId
@@ -818,8 +819,7 @@ export class DbVolunteerManager implements IVolunteerManager {
     );
     const [leaderName] = leaderIds
       .map((id) => namesById.get(id as string))
-      .filter((name): name is string => !!name)
-      .sort();
+      .filter((name): name is string => !!name);
 
     // Only the raiser's own detail read reaches here, so the note is theirs to see.
     const [latestSwapRequest, keptAt, replacing] = await Promise.all([

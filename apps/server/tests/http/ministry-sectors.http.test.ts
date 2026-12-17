@@ -20,6 +20,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
 import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
 import { SectorController } from '@/modules/core/api/controllers/sector-controller';
@@ -32,7 +33,6 @@ import { SectorId } from '@/modules/core/domain/branded-ids/sector-id';
 import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleSectorRepository } from '@/modules/core/infrastructure/repositories/drizzle-sector.repository';
-import { DrizzleVolunteerRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer.repository';
 import { UsualSetupController } from '@/modules/scheduling/api/controllers/usual-setup-controller';
 import { DrizzleSchedulingArchiveBlockers } from '@/modules/scheduling/infrastructure/repositories/drizzle-scheduling-archive-blockers';
 import { DrizzleUsualSetupRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-usual-setup.repository';
@@ -91,6 +91,7 @@ beforeAll(async () => {
   // Active Church selection are seams.
   const authorityGuard = new AuthorityGuard({
     manager: new DbAuthorityManager({
+      permissionCatalog,
       actorRepository: new DrizzleAuthorityActorResolver({ db }),
       scopeRepository: {} as never,
       ministryRepository: ministryRepo,
@@ -98,7 +99,6 @@ beforeAll(async () => {
   });
   const ministryManager = new DbMinistryManager({
     ministryRepo,
-    volunteerRepo: new DrizzleVolunteerRepository({ db }),
     invitationRepo: {} as never,
     unitOfWork: new DrizzleUnitOfWork({ db }),
     sectorRepo: {} as never,

@@ -192,6 +192,7 @@ export const WORKSPACES: Workspace[] = [
   { name: '@lunalabs/document-rendering', path: 'libs/document-rendering/' },
   { name: '@lunalabs/notifications', path: 'libs/notifications/' },
   { name: '@lunalabs/timed-work', path: 'libs/timed-work/' },
+  { name: '@lunalabs/permissions', path: 'libs/permissions/' },
 ];
 
 const DEPENDENTS: Record<string, string[]> = {
@@ -210,12 +211,14 @@ const DEPENDENTS: Record<string, string[]> = {
     '@lunalabs/document-rendering',
     '@lunalabs/email',
     '@lunalabs/notifications',
+    '@lunalabs/permissions',
   ],
   '@lunalabs/document-rendering': ['@church/server'],
   '@lunalabs/email': ['@church/server', '@lunalabs/notifications'],
   '@lunalabs/file-storage': ['@church/server', '@lunalabs/document-rendering'],
   '@lunalabs/notifications': ['@church/server'],
   '@lunalabs/timed-work': ['@church/server', '@lunalabs/notifications'],
+  '@lunalabs/permissions': ['@church/server'],
   '@lunalabs/time': [
     '@church/auth',
     '@church/db',
@@ -679,6 +682,7 @@ function getTestLayersForWorkspace({
     workspaceName === '@lunalabs/email' ||
     workspaceName === '@lunalabs/notifications' ||
     workspaceName === '@lunalabs/timed-work' ||
+    workspaceName === '@lunalabs/permissions' ||
     workspaceName === '@church/web'
   ) {
     return ['test:unit'];
@@ -763,7 +767,8 @@ function getTestLayer({
     workspaceName === '@lunalabs/building-blocks' ||
     workspaceName === '@lunalabs/email' ||
     workspaceName === '@lunalabs/notifications' ||
-    workspaceName === '@lunalabs/timed-work'
+    workspaceName === '@lunalabs/timed-work' ||
+    workspaceName === '@lunalabs/permissions'
   ) {
     return 'test:unit';
   }

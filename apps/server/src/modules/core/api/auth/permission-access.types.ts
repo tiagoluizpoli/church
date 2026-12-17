@@ -1,0 +1,64 @@
+import type { FastifyRequest } from 'fastify';
+import type { MinistryId } from '../../domain/branded-ids/ministry-id';
+import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
+import type { IMinistryManager } from '../../domain/contracts/application/ministry-manager';
+import type { CorePermissionQuestion } from '../../domain/permissions/core-access';
+import type {
+  AskedQuestion,
+  MinistryPermission,
+  ReachPermission,
+  VolunteerPermission,
+} from '../../domain/permissions/permission-question';
+
+/** Who asks, through a gatekeeper that knows the Module's permissions. */
+export interface PermissionAccessInput<
+  TQuestion extends AskedQuestion = CorePermissionQuestion,
+> {
+  authorityGuard: IAuthorityGuard<TQuestion>;
+  request: FastifyRequest;
+}
+
+export interface AssertPermissionInput<
+  TQuestion extends AskedQuestion = CorePermissionQuestion,
+> extends PermissionAccessInput<TQuestion> {
+  question: TQuestion;
+}
+
+export interface AssertPermissionHeldInput<
+  TQuestion extends AskedQuestion = CorePermissionQuestion,
+> extends PermissionAccessInput<TQuestion> {
+  permission: TQuestion['permission'];
+}
+
+export interface AssertMinistryPermissionInput<
+  TQuestion extends AskedQuestion = CorePermissionQuestion,
+> extends PermissionAccessInput<TQuestion> {
+  permission: MinistryPermission<TQuestion>;
+  ministryId: MinistryId;
+}
+
+export interface ResolvePermittedMinistryInput<
+  TQuestion extends AskedQuestion = CorePermissionQuestion,
+> extends AssertMinistryPermissionInput<TQuestion> {
+  ministryManager: IMinistryManager;
+}
+
+export interface RequireReachInput<
+  TQuestion extends AskedQuestion = CorePermissionQuestion,
+> extends PermissionAccessInput<TQuestion> {
+  permission: ReachPermission<TQuestion>;
+}
+
+/** For one permission about the caller's own Volunteer profile. */
+export interface AssertOwnVolunteerPermissionInput<
+  TQuestion extends AskedQuestion = CorePermissionQuestion,
+> extends PermissionAccessInput<TQuestion> {
+  permission: VolunteerPermission<TQuestion>;
+}
+
+export type CreateRoutePermissionHookInput = Pick<
+  PermissionAccessInput,
+  'authorityGuard'
+>;
+
+export type PermissionHook = (request: FastifyRequest) => Promise<void>;

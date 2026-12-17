@@ -53,6 +53,7 @@ import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availabilit
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
+import { createRequestAuthorityGuard } from '@/tests/test-support/request-authority';
 import {
   createSchedulingManagers,
   seedRequirement,
@@ -84,6 +85,7 @@ beforeAll(async () => {
     membershipRepository: new DrizzleChurchMembershipRepository({ db }),
   });
   const controller = new VolunteerSchedulingController({
+    authorityGuard: createRequestAuthorityGuard(),
     sessionGateway: testSessionGateway(),
     volunteerManager: managers.volunteerManager,
     activeChurchResolver,
@@ -94,7 +96,8 @@ beforeAll(async () => {
     assignmentManager: managers.assignmentManager,
     activeChurchResolver,
     authorityGuard: {
-      decideManageMinistry: async () => ({ allowed: true }),
+      decidePermissionAnywhere: async () => ({ allowed: true }),
+      decideMinistryPermission: async () => ({ allowed: true }),
     } as never,
     schedulingAuthority: {} as never,
     config: appConfig,
@@ -125,7 +128,8 @@ beforeAll(async () => {
     }),
     activeChurchResolver,
     authorityGuard: {
-      decideManageMinistry: async () => ({ allowed: true }),
+      decidePermissionAnywhere: async () => ({ allowed: true }),
+      decideMinistryPermission: async () => ({ allowed: true }),
     } as never,
     schedulingAuthority: {} as never,
   });

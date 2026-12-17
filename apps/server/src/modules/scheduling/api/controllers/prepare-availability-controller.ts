@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { IAvailabilityCheckManager } from '../../domain/contracts/application/availability-check-manager';
+import type { SchedulingPermissionQuestion } from '../../domain/permissions/scheduling-access';
 import {
   answersQuerystringSchema,
   answersResponseSchema,
@@ -15,9 +16,8 @@ import {
 } from '../dtos/participation.dto';
 import type { PrepareAvailabilityControllerDependencies } from './prepare-availability-controller.types';
 import { registerActiveChurchPreValidation } from '@/modules/core/api/auth/active-church-pre-validation';
-import { assertAllowedDecision } from '@/modules/core/api/auth/authority-access';
+import { assertMinistryPermission } from '@/modules/core/api/auth/permission-access';
 import { cycleParamsSchema } from '@/modules/core/api/dtos/cycle.dto';
-import { requestCaller } from '@/modules/core/api/utils/request-caller';
 import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '@/modules/core/domain/contracts/application/authority-guard';
@@ -44,7 +44,7 @@ export class PrepareAvailabilityController implements FastifyController {
   private readonly availabilityCheckManager: IAvailabilityCheckManager;
   private readonly activeChurchResolver: IActiveChurchResolver;
   private readonly sessionGateway: SessionGateway;
-  private readonly authorityGuard: IAuthorityGuard;
+  private readonly authorityGuard: IAuthorityGuard<SchedulingPermissionQuestion>;
   private readonly answersMaxPageSize: number;
 
   constructor({
@@ -99,14 +99,11 @@ export class PrepareAvailabilityController implements FastifyController {
         const { cycleId } = request.params;
         const { ministryId, answerBy } = request.body;
 
-        const decision = await this.authorityGuard.decideManageMinistry({
-          ...requestCaller({ request }),
-          ministryId: MinistryId.from(ministryId),
-        });
-        await assertAllowedDecision({
+        await assertMinistryPermission({
           authorityGuard: this.authorityGuard,
           request,
-          allowed: decision.allowed,
+          permission: 'scheduling:availability.change',
+          ministryId: MinistryId.from(ministryId),
         });
 
         const result = await this.availabilityCheckManager.askSchedule({
@@ -143,14 +140,11 @@ export class PrepareAvailabilityController implements FastifyController {
         const { cycleId } = request.params;
         const { ministryId, answerBy } = request.body;
 
-        const decision = await this.authorityGuard.decideManageMinistry({
-          ...requestCaller({ request }),
-          ministryId: MinistryId.from(ministryId),
-        });
-        await assertAllowedDecision({
+        await assertMinistryPermission({
           authorityGuard: this.authorityGuard,
           request,
-          allowed: decision.allowed,
+          permission: 'scheduling:availability.change',
+          ministryId: MinistryId.from(ministryId),
         });
 
         await this.availabilityCheckManager.setDeadline({
@@ -186,14 +180,11 @@ export class PrepareAvailabilityController implements FastifyController {
         const { cycleId } = request.params;
         const { ministryId } = request.body;
 
-        const decision = await this.authorityGuard.decideManageMinistry({
-          ...requestCaller({ request }),
-          ministryId: MinistryId.from(ministryId),
-        });
-        await assertAllowedDecision({
+        await assertMinistryPermission({
           authorityGuard: this.authorityGuard,
           request,
-          allowed: decision.allowed,
+          permission: 'scheduling:availability.change',
+          ministryId: MinistryId.from(ministryId),
         });
 
         const result = await this.availabilityCheckManager.remindSchedule({
@@ -230,14 +221,11 @@ export class PrepareAvailabilityController implements FastifyController {
         const { cycleId } = request.params;
         const { ministryId, status, q, cursor, limit } = request.query;
 
-        const decision = await this.authorityGuard.decideManageMinistry({
-          ...requestCaller({ request }),
-          ministryId,
-        });
-        await assertAllowedDecision({
+        await assertMinistryPermission({
           authorityGuard: this.authorityGuard,
           request,
-          allowed: decision.allowed,
+          permission: 'scheduling:availability.view',
+          ministryId,
         });
 
         const answers =

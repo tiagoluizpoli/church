@@ -27,6 +27,10 @@ const KINDS = {
   // Assembles every Module's tables; a table counts against its own Module.
   database: { mayImport: ['*'] },
   paid: { mayImport: ['core', 'server-shared', ...UNIVERSAL, 'database'] },
+  // Part of Core, so never paid, but nothing else in Core may import it.
+  'separate-core': {
+    mayImport: ['core', 'server-shared', ...UNIVERSAL, 'database'],
+  },
   core: { mayImport: ['server-shared', ...UNIVERSAL, 'database'] },
   'server-shared': { mayImport: ['server-shared', ...UNIVERSAL, 'database'] },
   library: { mayImport: UNIVERSAL },
@@ -50,6 +54,10 @@ const LAYERS = '(?:api|application|domain|infrastructure)';
 
 /** Every paid Module, by its folder name; a new one is added here on purpose. */
 const PAID_MODULES = ['scheduling'];
+
+/** Core's Modules with a folder of their own: Billing, which owns the Finance role. */
+const SEPARATE_CORE_MODULES = ['billing'];
+const SEPARATE_CORE = SEPARATE_CORE_MODULES.join('|');
 
 /** Every folder under the web's `features/core/` (ADR-0024). */
 const CORE_WEB_AREAS = [
@@ -88,6 +96,13 @@ const folderRules = ({ paidModules }: FolderRulesInput): FolderRule[] => [
     owner: '$1',
   },
   {
+    folder: new RegExp(
+      `^apps/server/src/modules/(${SEPARATE_CORE})/${LAYERS}/`,
+    ),
+    kind: 'separate-core',
+    owner: '$1',
+  },
+  {
     folder: new RegExp(`^apps/server/src/shared/${LAYERS}/`),
     kind: 'server-shared',
     owner: 'server-shared',
@@ -106,6 +121,11 @@ const folderRules = ({ paidModules }: FolderRulesInput): FolderRule[] => [
   {
     folder: new RegExp(`^packages/db/src/schema/(${paidModules.join('|')})/`),
     kind: 'paid',
+    owner: '$1',
+  },
+  {
+    folder: new RegExp(`^packages/db/src/schema/(${SEPARATE_CORE})/`),
+    kind: 'separate-core',
     owner: '$1',
   },
   {
@@ -139,7 +159,9 @@ const folderRules = ({ paidModules }: FolderRulesInput): FolderRule[] => [
     owner: 'web-core-$1',
   },
   {
-    folder: new RegExp(`^apps/web/src/features/(${paidModules.join('|')})/`),
+    folder: new RegExp(
+      `^apps/web/src/features/(${[...paidModules, ...SEPARATE_CORE_MODULES].join('|')})/`,
+    ),
     kind: 'web-feature',
     owner: 'web-$1',
   },
@@ -285,7 +307,7 @@ export function checkBoundaries({
     const importer = ownerOf({ path, rules });
     if (!importer) {
       misfiled.push(
-        `${path}: outside the folders the boundary guard knows; file it under a Module, a shared folder or the wiring. A new Module goes in PAID_MODULES and a new Core web area in CORE_WEB_AREAS, both in tooling/validation/boundary-guard.ts (docs/agents/tooling.md#boundary-guard)`,
+        `${path}: outside the folders the boundary guard knows; file it under a Module, a shared folder or the wiring. A new Module goes in PAID_MODULES, or in SEPARATE_CORE_MODULES if it is part of Core, and a new Core web area in CORE_WEB_AREAS, all in tooling/validation/boundary-guard.ts (docs/agents/tooling.md#boundary-guard)`,
       );
       continue;
     }

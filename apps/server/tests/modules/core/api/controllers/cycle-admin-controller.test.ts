@@ -41,7 +41,7 @@ const activeChurchResolver = {
 };
 
 const authorityGuard = {
-  canManageChurch: vi.fn(),
+  decidePermission: vi.fn(),
 };
 
 let app: FastifyTypedInstance;
@@ -91,7 +91,7 @@ beforeEach(() => {
   activeChurchResolver.resolve.mockResolvedValue(
     createActiveChurchResolution(),
   );
-  authorityGuard.canManageChurch.mockResolvedValue(true);
+  authorityGuard.decidePermission.mockResolvedValue({ allowed: true });
 });
 
 describe('Church admin planning routes', () => {
@@ -155,7 +155,10 @@ describe('Church admin planning routes', () => {
 
     expect(ok.statusCode).toBe(204);
 
-    authorityGuard.canManageChurch.mockResolvedValueOnce(false);
+    authorityGuard.decidePermission.mockResolvedValueOnce({
+      allowed: false,
+      reason: 'INSUFFICIENT_ACCESS_LEVEL',
+    });
 
     const forbidden = await app.inject({
       method: 'POST',

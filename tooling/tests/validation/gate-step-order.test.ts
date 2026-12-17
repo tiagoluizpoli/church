@@ -19,6 +19,7 @@ const GUARD_LABELS = [
   'migration-rollback',
   'no-migration',
   'boundaries',
+  'access-reads',
   'openapi-unchanged',
 ];
 

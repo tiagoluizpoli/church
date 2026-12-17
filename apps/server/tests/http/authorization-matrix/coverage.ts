@@ -12,6 +12,23 @@ function operationKey(method: string, route: string): string {
   return `${method.toUpperCase()} ${route}`;
 }
 
+/** Every operation of the document, as `METHOD /path` with its operationId. */
+export function listOperations({ document }: { document: OpenApiPaths }) {
+  return Object.entries(document.paths ?? {}).flatMap(([route, item]) =>
+    HTTP_METHODS.flatMap((method) => {
+      const operation = item[method];
+      return operation
+        ? [
+            {
+              key: operationKey(method, route),
+              operationId: operation.operationId ?? null,
+            },
+          ]
+        : [];
+    }),
+  );
+}
+
 /**
  * One line per gap between the document and the row groups: an operation
  * with no rows, a row missing a persona, or a row naming no operation of the
@@ -26,18 +43,11 @@ export function findCoverageGaps({
   document: OpenApiPaths;
   groups: readonly RowGroup<never>[];
 }): string[] {
-  const operationIds = new Map<string, string | null>();
-  for (const [route, item] of Object.entries(document.paths ?? {})) {
-    for (const method of HTTP_METHODS) {
-      const operation = item[method];
-      if (operation) {
-        operationIds.set(
-          operationKey(method, route),
-          operation.operationId ?? null,
-        );
-      }
-    }
-  }
+  const operationIds = new Map(
+    listOperations({ document }).map(
+      ({ key, operationId }) => [key, operationId] as const,
+    ),
+  );
 
   const gaps: string[] = [];
   const covered = new Set<string>();

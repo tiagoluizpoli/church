@@ -16,12 +16,10 @@ import type {
   FindVolunteerByUserIdGloballyInput,
   FindVolunteerByUserIdInput,
   GetVolunteerByIdInput,
-  HasLeadershipInMinistryInput,
   HasMembershipInMinistryInput,
   HasRoleQualificationInput,
   ListActiveLeaderUserIdsInput,
   ListActiveMinistryLeadershipsInput,
-  ListLedMinistriesInput,
   ListMemberMinistryIdsInput,
   ListMinistryMembershipsInput,
   ListQualifiedVolunteersForRoleInput,
@@ -29,12 +27,14 @@ import type {
   ListVolunteersByIdsInput,
   MinistryMembership,
   UpdateVolunteerStatusInput,
-  VolunteerLeadership,
   VolunteerRepository,
 } from '../../domain/contracts/infrastructure/volunteer.repository';
-import type { MinistryAccessLevel } from '../../domain/entities/ministry-membership';
 import type { Volunteer } from '../../domain/entities/volunteer';
 import { mapVolunteer } from '../mappers/volunteer.mapper';
+import {
+  isMinistryLeaderForInformationOnly,
+  leadsMinistry,
+} from './access-conditions';
 import type {
   DrizzleVolunteerRepositoryInput,
   GroupByMembershipInput,
@@ -43,6 +43,7 @@ import type {
 import {
   getClient,
   isValidUuid,
+  nameOrder,
   withActiveVolunteer,
   withChurchIsolation,
 } from './helpers';
@@ -262,58 +263,6 @@ export class DrizzleVolunteerRepository implements VolunteerRepository {
       : null;
   }
 
-  async hasLeadershipInMinistry({
-    churchId,
-    volunteerId,
-    ministryId,
-    tx,
-  }: HasLeadershipInMinistryInput): Promise<boolean> {
-    const db = getClient({ db: this.db, tx });
-    const [row] = await db
-      .select({ id: ministryMembership.id })
-      .from(ministryMembership)
-      .where(
-        and(
-          eq(ministryMembership.volunteerId, volunteerId),
-          eq(ministryMembership.ministryId, ministryId),
-          eq(ministryMembership.churchId, churchId),
-          eq(ministryMembership.status, 'active'),
-          eq(ministryMembership.ministryAccessLevel, 'leader'),
-        ),
-      )
-      .limit(1);
-    return row != null;
-  }
-
-  async listLedMinistries({
-    churchId,
-    volunteerId,
-    tx,
-  }: ListLedMinistriesInput): Promise<VolunteerLeadership[]> {
-    const db = getClient({ db: this.db, tx });
-    const rows = await db
-      .select({
-        ministryId: ministryMembership.ministryId,
-        ministryName: ministry.name,
-      })
-      .from(ministryMembership)
-      .innerJoin(ministry, eq(ministry.id, ministryMembership.ministryId))
-      .where(
-        and(
-          eq(ministryMembership.volunteerId, volunteerId),
-          eq(ministryMembership.churchId, churchId),
-          eq(ministryMembership.status, 'active'),
-          eq(ministryMembership.ministryAccessLevel, 'leader'),
-          isNull(ministry.deletedAt),
-        ),
-      )
-      .orderBy(asc(sql`lower(${ministry.name})`), asc(ministry.id));
-    return rows.map((r) => ({
-      ministryId: r.ministryId as MinistryId,
-      ministryName: r.ministryName,
-    }));
-  }
-
   async listByIds({
     churchId,
     ids,
@@ -331,7 +280,7 @@ export class DrizzleVolunteerRepository implements VolunteerRepository {
           inArray(volunteer.id, ids),
         ),
       )
-      .orderBy(asc(sql`lower(${user.name})`), asc(volunteer.id));
+      .orderBy(asc(nameOrder({ name: user.name })), asc(volunteer.id));
     return rows.map((r) =>
       mapVolunteer({ row: r.volunteer, name: r.userName }),
     );
@@ -343,9 +292,12 @@ export class DrizzleVolunteerRepository implements VolunteerRepository {
     tx,
   }: ListMemberMinistryIdsInput): Promise<MinistryId[]> {
     const db = getClient({ db: this.db, tx });
+    // An archived Ministry is shown without its name, so it comes first.
+    const shownName = sql`(case when ${ministry.deletedAt} is null then ${ministry.name} else '' end)`;
     const rows = await db
       .select({ ministryId: ministryMembership.ministryId })
       .from(ministryMembership)
+      .innerJoin(ministry, eq(ministry.id, ministryMembership.ministryId))
       .where(
         and(
           eq(ministryMembership.volunteerId, volunteerId),
@@ -353,7 +305,11 @@ export class DrizzleVolunteerRepository implements VolunteerRepository {
           eq(ministryMembership.status, 'active'),
         ),
       )
-      .orderBy(asc(ministryMembership.ministryId), asc(ministryMembership.id));
+      .orderBy(
+        asc(nameOrder({ name: shownName })),
+        asc(ministryMembership.ministryId),
+        asc(ministryMembership.id),
+      );
     return rows.map((r) => r.ministryId as MinistryId);
   }
 
@@ -374,11 +330,20 @@ export class DrizzleVolunteerRepository implements VolunteerRepository {
         .select({
           id: ministryMembership.id,
           volunteerId: ministryMembership.volunteerId,
-          ministryAccessLevel: ministryMembership.ministryAccessLevel,
+          // Who a Schedule names as leader, one of an archived Ministry included.
+          namedLeader: isMinistryLeaderForInformationOnly({
+            userId: volunteer.userId,
+            churchId,
+            ministryId,
+          }),
         })
         .from(ministryMembership)
+        .innerJoin(volunteer, eq(volunteer.id, ministryMembership.volunteerId))
+        .innerJoin(user, eq(user.id, volunteer.userId))
         .where(membershipScope)
         .orderBy(
+          // By character code: which leader an Assignment names depends on it.
+          asc(sql`${user.name} collate "C"`),
           asc(ministryMembership.volunteerId),
           asc(ministryMembership.id),
         ),
@@ -411,7 +376,7 @@ export class DrizzleVolunteerRepository implements VolunteerRepository {
     return rows.map((r) => ({
       volunteerId: r.volunteerId as VolunteerId,
       qualifiedRoleIds: roleIdsByMembership.get(r.id) ?? [],
-      ministryAccessLevel: r.ministryAccessLevel as MinistryAccessLevel,
+      ministryAccessLevel: r.namedLeader ? 'leader' : 'volunteer',
     }));
   }
 
@@ -430,7 +395,11 @@ export class DrizzleVolunteerRepository implements VolunteerRepository {
           eq(ministryMembership.ministryId, ministryId),
           eq(ministryMembership.churchId, churchId),
           eq(ministryMembership.status, 'active'),
-          eq(ministryMembership.ministryAccessLevel, 'leader'),
+          isMinistryLeaderForInformationOnly({
+            userId: volunteer.userId,
+            churchId,
+            ministryId,
+          }),
         ),
       )
       .orderBy(asc(volunteer.userId), asc(ministryMembership.id));
@@ -457,7 +426,11 @@ export class DrizzleVolunteerRepository implements VolunteerRepository {
           isNull(ministry.deletedAt),
           isNull(volunteer.leftAt),
           eq(ministryMembership.status, 'active'),
-          eq(ministryMembership.ministryAccessLevel, 'leader'),
+          leadsMinistry({
+            userId: volunteer.userId,
+            churchId,
+            ministryId: ministryMembership.ministryId,
+          }),
         ),
       )
       .orderBy(

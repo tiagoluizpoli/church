@@ -55,11 +55,13 @@ describe("DbAuthorityManager inside the caller's transaction", () => {
 
     const [decision, invitations] = await inOneConnectionTransaction(
       async (manager, tx) => [
-        await manager.decideAuthority({
+        await manager.decidePermission({
           churchId,
           userId,
-          action: 'manage',
-          resource: { type: 'church', churchId },
+          question: {
+            permission: 'core:calendar.change',
+            record: { churchId },
+          },
           scope: 'object',
           tx,
         }),

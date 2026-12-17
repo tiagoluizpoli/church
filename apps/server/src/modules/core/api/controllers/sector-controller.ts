@@ -5,7 +5,7 @@ import type { IMinistryManager } from '../../domain/contracts/application/minist
 import type { ISectorManager } from '../../domain/contracts/application/sector-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
-import { resolveManagedMinistry } from '../auth/authority-access';
+import { resolvePermittedMinistry } from '../auth/permission-access';
 import { archiveBlockedResponseSchema } from '../dtos/archive-blocker.dto';
 import { ministryParamsSchema } from '../dtos/id.dto';
 import {
@@ -76,7 +76,8 @@ export class SectorController implements FastifyController {
         },
       },
       async (request, reply) => {
-        const ministryId = await resolveManagedMinistry({
+        const ministryId = await resolvePermittedMinistry({
+          permission: 'core:ministry-structure.view',
           authorityGuard: this.authorityGuard,
           ministryManager: this.ministryManager,
           request,
@@ -110,7 +111,8 @@ export class SectorController implements FastifyController {
         },
       },
       async (request, reply) => {
-        const ministryId = await resolveManagedMinistry({
+        const ministryId = await resolvePermittedMinistry({
+          permission: 'core:ministry-structure.change',
           authorityGuard: this.authorityGuard,
           ministryManager: this.ministryManager,
           request,
@@ -146,7 +148,8 @@ export class SectorController implements FastifyController {
         },
       },
       async (request, reply) => {
-        const ministryId = await resolveManagedMinistry({
+        const ministryId = await resolvePermittedMinistry({
+          permission: 'core:ministry-structure.change',
           authorityGuard: this.authorityGuard,
           ministryManager: this.ministryManager,
           request,
@@ -183,7 +186,8 @@ export class SectorController implements FastifyController {
         },
       },
       async (request, reply) => {
-        const ministryId = await resolveManagedMinistry({
+        const ministryId = await resolvePermittedMinistry({
+          permission: 'core:ministry-structure.change',
           authorityGuard: this.authorityGuard,
           ministryManager: this.ministryManager,
           request,

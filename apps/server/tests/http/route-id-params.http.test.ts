@@ -32,8 +32,9 @@ const activeChurchResolver = {
 // Managers are empty on purpose: a malformed id must be refused before any
 // manager runs, so reaching one would surface as a 500 TypeError.
 const authorityGuard = {
-  canManageChurch: vi.fn().mockResolvedValue(true),
-  decideManageMinistry: vi.fn().mockResolvedValue({ allowed: true }),
+  decidePermissionAnywhere: vi.fn().mockResolvedValue({ allowed: true }),
+  decidePermission: vi.fn().mockResolvedValue({ allowed: true }),
+  decideMinistryPermission: vi.fn().mockResolvedValue({ allowed: true }),
 };
 
 const ROUTES = [

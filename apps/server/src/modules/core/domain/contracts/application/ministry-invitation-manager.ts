@@ -149,6 +149,11 @@ export interface EnsureOfferAuthorityInput {
   tx?: TransactionContext;
 }
 
+export type MayChangeAdminOffersInput = Omit<
+  EnsureOfferAuthorityInput,
+  'ministryId' | 'ministryAccessLevel'
+>;
+
 export interface MintChainedInput extends MintMinistryInvitationInput {
   tx: TransactionContext;
 }

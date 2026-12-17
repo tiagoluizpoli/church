@@ -77,6 +77,7 @@ import { ChurchLegalDocumentTakenError } from '../../domain/errors/church-legal-
 import { ChurchSlugTakenError } from '../../domain/errors/church-slug-taken';
 import type { ChurchSocialLink } from '../../domain/social-link';
 import { mapChurch } from '../mappers/church.mapper';
+import { isChurchAdmin } from './access-conditions';
 import type {
   AddressesInUseInput,
   ChangeSlugInput,
@@ -139,8 +140,7 @@ export class DrizzleChurchRepository implements ChurchRepository {
 
   /**
    * Church-wide administration has no domain table of its own — it's read
-   * from Better Auth's `member.role = 'admin'` for the organization whose id
-   * equals the Church id (spec §4.5).
+   * from the Church Memberships whose person is an admin (spec §4.5).
    */
   async listAdminUserIds({
     id,
@@ -149,7 +149,12 @@ export class DrizzleChurchRepository implements ChurchRepository {
     const rows = await getClient({ db: this.db, tx })
       .select({ userId: member.userId })
       .from(member)
-      .where(and(eq(member.organizationId, id), eq(member.role, 'admin')))
+      .where(
+        and(
+          eq(member.organizationId, id),
+          isChurchAdmin({ userId: member.userId, churchId: id }),
+        ),
+      )
       .orderBy(asc(member.userId), asc(member.id));
     return rows.map((row) => row.userId as UserId);
   }

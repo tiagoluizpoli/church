@@ -3,6 +3,7 @@ import { ministryParticipation, sector } from '@church/db';
 import { fromDate } from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
 import { inboxKinds } from '@/main/di/notification-kinds';
+import { permissionCatalog } from '@/main/di/permission-catalog';
 import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
 import type { DbVolunteerHomeManager } from '@/modules/core/application/db-volunteer-home-manager';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
@@ -215,6 +216,7 @@ export function createSchedulingManagers({
       cycleRepo: new DrizzleCycleRepository({ db: schedulingTestDb }),
       churchRepo: new DrizzleChurchRepository({ db: schedulingTestDb }),
       authorityManager: new DbAuthorityManager({
+        permissionCatalog,
         actorRepository: new DrizzleAuthorityActorResolver({
           db: schedulingTestDb,
         }),

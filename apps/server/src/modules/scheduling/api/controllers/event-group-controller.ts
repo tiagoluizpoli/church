@@ -1,11 +1,12 @@
 import type { IEventGroupManager } from '../../domain/contracts/application/event-group-manager';
+import type { SchedulingPermissionQuestion } from '../../domain/permissions/scheduling-access';
 import {
   eventGroupsBodySchema,
   eventGroupsResponseSchema,
 } from '../dtos/event-group.dto';
 import type { EventGroupControllerDependencies } from './event-group-controller.types';
 import { registerActiveChurchPreValidation } from '@/modules/core/api/auth/active-church-pre-validation';
-import { assertMinistryManagement } from '@/modules/core/api/auth/authority-access';
+import { assertMinistryPermission } from '@/modules/core/api/auth/permission-access';
 import { ministryParamsSchema } from '@/modules/core/api/dtos/id.dto';
 import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '@/modules/core/domain/contracts/application/authority-guard';
@@ -27,7 +28,7 @@ export class EventGroupController implements FastifyController {
   private readonly eventGroupManager: IEventGroupManager;
   private readonly activeChurchResolver: IActiveChurchResolver;
   private readonly sessionGateway: SessionGateway;
-  private readonly authorityGuard: IAuthorityGuard;
+  private readonly authorityGuard: IAuthorityGuard<SchedulingPermissionQuestion>;
 
   constructor({
     eventGroupManager,
@@ -69,7 +70,12 @@ export class EventGroupController implements FastifyController {
       },
       async (request, reply) => {
         const { ministryId } = request.params;
-        await assertMinistryManagement({ authorityGuard, request, ministryId });
+        await assertMinistryPermission({
+          authorityGuard,
+          request,
+          permission: 'scheduling:usual-setup.view',
+          ministryId,
+        });
         return reply.send(
           await this.eventGroupManager.read({
             churchId: request.churchId,
@@ -95,7 +101,12 @@ export class EventGroupController implements FastifyController {
       },
       async (request, reply) => {
         const { ministryId } = request.params;
-        await assertMinistryManagement({ authorityGuard, request, ministryId });
+        await assertMinistryPermission({
+          authorityGuard,
+          request,
+          permission: 'scheduling:usual-setup.change',
+          ministryId,
+        });
         const { groups, catchAllName } = request.body;
         return reply.send(
           await this.eventGroupManager.save({

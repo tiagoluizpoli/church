@@ -1,4 +1,5 @@
 import { appConfig } from '@church/app-config';
+import { permissionCatalog } from '@/main/di/permission-catalog';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import { ChurchRecipients } from '@/modules/core/application/church-recipients';
 import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
@@ -67,6 +68,7 @@ export function buildDrizzleSwapRequestManager({
     auditRepo: new DrizzleAssignmentAuditRepository({ db }),
     ...buildDrizzleSwapRequestCoverDependencies({ db, notifications }),
     authorityManager: new DbAuthorityManager({
+      permissionCatalog,
       actorRepository: new DrizzleAuthorityActorResolver({ db }),
       scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
       ministryRepository: ministryRepo,

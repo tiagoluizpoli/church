@@ -13,12 +13,19 @@ import { inboxKinds } from '@/main/di/notification-kinds';
 import { createFastify } from '@/main/fastify/setup';
 import { VolunteerController } from '@/modules/core/api/controllers/volunteer-controller';
 import { memberNotificationSchemas } from '@/modules/core/api/dtos/member-notification.dto';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
 import { IsolationBreachError } from '@/modules/core/domain/errors/isolation-breach-error';
 import { VolunteerSchedulingController } from '@/modules/scheduling/api/controllers/volunteer-schedule-controller';
 import { CheckAccessDeniedError } from '@/modules/scheduling/domain/errors/check-access-denied';
 import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import {
+  createRequestAuthorityGuard,
+  servingActor,
+} from '@/tests/test-support/request-authority';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -52,6 +59,11 @@ let app: FastifyTypedInstance;
 
 const CHURCH_ID = '11111111-1111-4111-8111-111111111111';
 const VOLUNTEER_ID = '55555555-5555-4555-8555-555555555551';
+const ACTOR = servingActor({
+  churchId: ChurchId.from(CHURCH_ID),
+  userId: UserId.from('volunteer-user'),
+  volunteerId: VolunteerId.from(VOLUNTEER_ID),
+});
 const MINISTRY_ID = '66666666-6666-4666-8666-666666666661';
 const CYCLE_ID = '99999999-9999-4999-8999-999999999999';
 
@@ -63,12 +75,14 @@ beforeAll(async () => {
   // Core's Home first, then Scheduling's routes on the same prefix, as the app registers them.
   const controllers = [
     new VolunteerController({
+      authorityGuard: createRequestAuthorityGuard(),
       sessionGateway: testSessionGateway(),
       memberNotifications: memberNotificationSchemas({ inboxKinds }),
       volunteerHomeManager: volunteerHomeManager as never,
       activeChurchResolver: activeChurchResolver as never,
     }),
     new VolunteerSchedulingController({
+      authorityGuard: createRequestAuthorityGuard(),
       sessionGateway: testSessionGateway(),
       volunteerManager: volunteerSchedulingManager as never,
       activeChurchResolver: activeChurchResolver as never,
@@ -101,7 +115,7 @@ beforeEach(() => {
     status: 'resolved',
     churchId: CHURCH_ID,
     volunteerId: VOLUNTEER_ID,
-    hasVolunteerMembership: true,
+    actor: ACTOR,
     autoSelected: false,
   });
 });
@@ -163,7 +177,7 @@ describe('Volunteer route access', () => {
       status: 'resolved',
       churchId: CHURCH_ID,
       volunteerId: VOLUNTEER_ID,
-      hasVolunteerMembership: false,
+      actor: { ...ACTOR, ministryMemberships: [] },
       autoSelected: false,
     });
 

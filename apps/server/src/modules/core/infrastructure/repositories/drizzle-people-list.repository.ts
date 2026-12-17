@@ -44,6 +44,7 @@ import {
   decodePeopleListCursor,
   encodePeopleListCursor,
 } from '../../domain/people-list-cursor';
+import { isChurchAdmin, leadsMinistry } from './access-conditions';
 import type {
   DrizzlePeopleListRepositoryInput,
   MemberFilterInput,
@@ -112,7 +113,7 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
         userId: churchMember.userId,
         name: user.name,
         email: user.email,
-        role: churchMember.role,
+        isAdmin: rowIsAdmin,
       })
       .from(churchMember)
       .innerJoin(user, eq(user.id, churchMember.userId))
@@ -142,7 +143,7 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
         id: row.id,
         name: row.name,
         email: row.email,
-        isAdmin: row.role === 'admin',
+        isAdmin: row.isAdmin,
         ministries: badges.get(row.userId) ?? [],
       })),
       nextCursor:
@@ -165,7 +166,7 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
     const [row] = await getClient({ db: this.db })
       .select({
         total: count(),
-        admins: countWhere(eq(churchMember.role, 'admin')),
+        admins: countWhere(rowIsAdmin),
         leaders: countWhere(
           this.hasVisibleMembership({ churchId, scope, level: 'leader' }),
         ),
@@ -199,7 +200,7 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
         userId: churchMember.userId,
         name: user.name,
         email: user.email,
-        role: churchMember.role,
+        isAdmin: rowIsAdmin,
       })
       .from(churchMember)
       .innerJoin(user, eq(user.id, churchMember.userId))
@@ -217,9 +218,9 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
         membershipId: ministryMembership.id,
         ministryId: ministry.id,
         ministryName: ministry.name,
-        ministryAccessLevel: ministryMembership.ministryAccessLevel,
+        leads: rowLeads,
         isLastLeader: sql<boolean>`${and(
-          eq(ministryMembership.ministryAccessLevel, 'leader'),
+          rowLeads,
           notExists(
             client
               .select({ one: sql`1` })
@@ -232,7 +233,11 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
                 and(
                   eq(otherLeader.ministryId, ministryMembership.ministryId),
                   ne(otherLeader.id, ministryMembership.id),
-                  eq(otherLeader.ministryAccessLevel, 'leader'),
+                  leadsMinistry({
+                    userId: otherLeaderVolunteer.userId,
+                    churchId: otherLeader.churchId,
+                    ministryId: otherLeader.ministryId,
+                  }),
                   eq(otherLeader.status, 'active'),
                   isNull(otherLeader.leftAt),
                   isNull(otherLeaderVolunteer.leftAt),
@@ -273,12 +278,15 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
               ),
             )
             .orderBy(asc(role.name), asc(role.id));
-    const ministries: PersonDetailMinistry[] = cards.map((card) => ({
-      ...card,
-      roles: roleRows
-        .filter((r) => r.membershipId === card.membershipId)
-        .map((r) => ({ id: r.id, name: r.name, archived: !!r.archivedAt })),
-    }));
+    const ministries: PersonDetailMinistry[] = cards.map(
+      ({ leads, ...card }) => ({
+        ...card,
+        ministryAccessLevel: leads ? 'leader' : 'volunteer',
+        roles: roleRows
+          .filter((r) => r.membershipId === card.membershipId)
+          .map((r) => ({ id: r.id, name: r.name, archived: !!r.archivedAt })),
+      }),
+    );
 
     // The person's active Ministries anywhere in the Church, not just the visible cards.
     const held = client
@@ -331,18 +339,13 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
       volunteersInAnotherChurch: Boolean(elsewhere),
     };
     if (scope.kind !== 'church') return detail;
-    const isAdmin = row.role === 'admin';
+    const { isAdmin } = row;
     const admins = isAdmin
       ? // list-order: counts up to two admins to spot the last one; order unused
         await client
           .select({ id: churchMember.id })
           .from(churchMember)
-          .where(
-            and(
-              eq(churchMember.organizationId, churchId),
-              eq(churchMember.role, 'admin'),
-            ),
-          )
+          .where(and(eq(churchMember.organizationId, churchId), rowIsAdmin))
           .limit(2)
       : [];
     return {
@@ -377,7 +380,7 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
             ilike(user.email, containsPattern({ value: search })),
           )
         : undefined,
-      access === 'admin' ? eq(churchMember.role, 'admin') : undefined,
+      access === 'admin' ? rowIsAdmin : undefined,
       membership,
       // The same predicate as `counts.withoutMinistry`; with a leader/volunteer filter it matches nobody.
       withoutMinistry
@@ -403,9 +406,8 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
             eq(volunteer.userId, churchMember.userId),
             ...activeMembershipVisible({ churchId, scope }),
             ministryId ? eq(ministry.id, ministryId) : undefined,
-            level
-              ? eq(ministryMembership.ministryAccessLevel, level)
-              : undefined,
+            level === 'leader' ? rowLeads : undefined,
+            level === 'volunteer' ? not(rowLeads) : undefined,
           ),
         ),
     );
@@ -424,7 +426,7 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
         userId: volunteer.userId,
         id: ministry.id,
         name: ministry.name,
-        ministryAccessLevel: ministryMembership.ministryAccessLevel,
+        leads: rowLeads,
       })
       .from(ministryMembership)
       .innerJoin(volunteer, eq(volunteer.id, ministryMembership.volunteerId))
@@ -436,12 +438,29 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
         ),
       )
       .orderBy(asc(ministry.name), asc(ministry.id));
-    for (const { userId, ...badge } of rows) {
+    for (const { userId, leads, ...ministryOfRow } of rows) {
+      const badge: PeopleListMinistry = {
+        ...ministryOfRow,
+        ministryAccessLevel: leads ? 'leader' : 'volunteer',
+      };
       byUser.set(userId, [...(byUser.get(userId) ?? []), badge]);
     }
     return byUser;
   }
 }
+
+/** The Church Member of the row is an admin of their Church. */
+const rowIsAdmin = isChurchAdmin({
+  userId: churchMember.userId,
+  churchId: churchMember.organizationId,
+});
+
+/** The Volunteer of the row leads the Ministry of its membership. */
+const rowLeads = leadsMinistry({
+  userId: volunteer.userId,
+  churchId: ministryMembership.churchId,
+  ministryId: ministryMembership.ministryId,
+});
 
 /** Another membership of the card's Ministry, for the only-leader check. */
 const otherLeader = alias(ministryMembership, 'other_leader');

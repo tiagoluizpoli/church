@@ -72,6 +72,7 @@ describe('classifyChanges', () => {
       '@lunalabs/document-rendering',
       '@lunalabs/email',
       '@lunalabs/notifications',
+      '@lunalabs/permissions',
     ]);
     expect(plan.testLayers).toEqual(['test:unit', 'test:integration']);
   });
@@ -87,6 +88,37 @@ describe('classifyChanges', () => {
       '@lunalabs/timed-work',
     ]);
     expect(plan.testLayers).toEqual(['test:unit', 'test:integration']);
+  });
+
+  it('runs the unit tests of the permission library and its server dependent', () => {
+    const changedPath = 'libs/permissions/src/condition-query.ts';
+    const plan = classifyChanges({ changedPaths: [changedPath] });
+
+    expect(plan.workspaceNames).toEqual([
+      '@church/server',
+      '@lunalabs/permissions',
+    ]);
+    expect(plan.testLayers).toEqual(['test:unit', 'test:integration']);
+    expect(plan.testLayerSelectionReasons).toContainEqual({
+      changedPath,
+      detail: 'direct',
+      testLayer: 'test:unit',
+      workspaceName: '@lunalabs/permissions',
+    });
+  });
+
+  it('targets a changed permission library test at its unit layer', () => {
+    const plan = classifyChanges({
+      changedPaths: ['libs/permissions/tests/permission-access.test.ts'],
+    });
+
+    expect(plan.testTargets).toEqual([
+      {
+        testLayer: 'test:unit',
+        testPath: 'tests/permission-access.test.ts',
+        workspaceName: '@lunalabs/permissions',
+      },
+    ]);
   });
 
   it('runs both test layers of the file-storage package and its server dependent', () => {

@@ -36,7 +36,8 @@ const activeChurchResolver = {
 };
 
 const authorityGuard = {
-  canManageChurch: vi.fn(),
+  decidePermission: vi.fn(),
+  decidePermissionAnywhere: vi.fn(),
 };
 
 let app: FastifyTypedInstance;
@@ -97,7 +98,8 @@ beforeEach(() => {
   activeChurchResolver.resolve.mockResolvedValue(
     createActiveChurchResolution(),
   );
-  authorityGuard.canManageChurch.mockResolvedValue(true);
+  authorityGuard.decidePermission.mockResolvedValue({ allowed: true });
+  authorityGuard.decidePermissionAnywhere.mockResolvedValue({ allowed: true });
 });
 
 describe('Church admin planning routes', () => {

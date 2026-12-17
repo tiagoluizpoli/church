@@ -67,6 +67,7 @@ describe('the no-docker tier', () => {
       'migration-rollback',
       'no-migration',
       'boundaries',
+      'access-reads',
       'openapi-unchanged',
       'typecheck',
     ]);
@@ -86,6 +87,8 @@ describe('the no-docker tier', () => {
           '@lunalabs/email',
           '--filter',
           '@lunalabs/notifications',
+          '--filter',
+          '@lunalabs/permissions',
           '--only',
           '--',
         ],
@@ -162,6 +165,9 @@ describe('no-docker unit tests picked by import graph', () => {
       relatedStep('@lunalabs/notifications', [
         '../building-blocks/src/entity.ts',
       ]),
+      relatedStep('@lunalabs/permissions', [
+        '../building-blocks/src/entity.ts',
+      ]),
     ]);
   });
 
@@ -232,6 +238,7 @@ describe('no-docker unit tests picked by import graph', () => {
         '@lunalabs/email',
         '@lunalabs/file-storage',
         '@lunalabs/notifications',
+        '@lunalabs/permissions',
         '@lunalabs/time',
         '@lunalabs/timed-work',
       ]),
@@ -251,6 +258,7 @@ describe('no-docker unit tests picked by import graph', () => {
         '@lunalabs/document-rendering',
         '@lunalabs/email',
         '@lunalabs/notifications',
+        '@lunalabs/permissions',
       ]),
     ]);
   });

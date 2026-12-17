@@ -36,6 +36,7 @@
     "@lunalabs/file-storage": "workspace:*",
     "@lunalabs/notifications": "workspace:*",
     "@lunalabs/timed-work": "workspace:*",
+    "@lunalabs/permissions": "workspace:*",
     "@church/db": "workspace:*",
     "@church/env": "workspace:*",
     "@church/i18n": "workspace:*",

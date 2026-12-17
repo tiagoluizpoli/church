@@ -7,32 +7,47 @@ import type {
   IAuthorityManager,
 } from '@/modules/core/domain/contracts/application/authority-manager';
 import type { SchedulingMinistryRepository } from '@/modules/scheduling/domain/contracts/infrastructure/scheduling-ministry.repository';
+import type {
+  SchedulingMinistryPermission,
+  SchedulingPermissionQuestion,
+} from '@/modules/scheduling/domain/permissions/scheduling-access';
 
-export interface DecideManageParticipationInput extends AuthorityCaller {
+/** Who asks, and for which permission. */
+interface AskedOfMinistryInput extends AuthorityCaller {
+  permission: SchedulingMinistryPermission;
+}
+
+export interface DecideParticipationPermissionInput
+  extends AskedOfMinistryInput {
   participationId: MinistryParticipationId;
 }
 
-export interface DecideManageShiftInput extends AuthorityCaller {
+export interface DecideShiftPermissionInput extends AskedOfMinistryInput {
   shiftId: ShiftId;
 }
 
 /** The owning Ministry a lookup found; null when it found none. */
-export interface DecideManageOwningMinistryInput extends AuthorityCaller {
+export interface DecideOwningMinistryInput extends AskedOfMinistryInput {
   ministryId: MinistryId | null;
 }
 
 /**
- * Whether the caller may manage a Shift or a Ministry Participation: Scheduling
- * reads the owning Ministry, then asks Core's `decideAuthority` about it.
+ * A permission over a Shift or a Ministry Participation: Scheduling reads the
+ * owning Ministry, then asks the gatekeeper about it.
  */
 export interface ISchedulingAuthority {
-  decideManageParticipation(
-    input: DecideManageParticipationInput,
+  decideParticipationPermission(
+    input: DecideParticipationPermissionInput,
   ): Promise<AuthorityDecision>;
-  decideManageShift(input: DecideManageShiftInput): Promise<AuthorityDecision>;
+  decideShiftPermission(
+    input: DecideShiftPermissionInput,
+  ): Promise<AuthorityDecision>;
 }
 
 export interface SchedulingAuthorityDependencies {
   ministryRepository: SchedulingMinistryRepository;
-  authorityManager: Pick<IAuthorityManager, 'decideAuthority'>;
+  authorityManager: Pick<
+    IAuthorityManager<SchedulingPermissionQuestion>,
+    'decidePermission'
+  >;
 }

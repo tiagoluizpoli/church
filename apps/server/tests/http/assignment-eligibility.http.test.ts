@@ -70,10 +70,10 @@ const mockGetSession = vi.mocked(
 
 const activeChurchResolver = { resolve: vi.fn() };
 const authorityGuard = {
-  decideManageAnyMinistry: vi.fn(),
-  decideManageMinistry: vi.fn(),
-  decideManageParticipation: vi.fn(),
-  decideManageShift: vi.fn(),
+  decidePermissionAnywhere: vi.fn(),
+  decideMinistryPermission: vi.fn(),
+  decideParticipationPermission: vi.fn(),
+  decideShiftPermission: vi.fn(),
 };
 
 const BEFORE_START = '2026-09-07T08:55:00.000Z';
@@ -168,7 +168,6 @@ async function seedSchedule() {
     status: 'resolved',
     churchId: seed.churchAId,
     volunteerId: seed.adminVolunteerId,
-    hasVolunteerMembership: true,
     autoSelected: false,
   });
   for (const decide of Object.values(authorityGuard))

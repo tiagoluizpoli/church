@@ -174,6 +174,7 @@ describe('lint scripts', () => {
       'bun run validate:migration-rollback',
       'bun run validate:no-migration',
       'bun run validate:boundaries',
+      'bun run validate:access-reads',
     ]);
   });
 

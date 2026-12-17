@@ -5,6 +5,7 @@ import type {
   IScheduleExportReader,
   ScheduleExportData,
 } from '../../domain/contracts/application/schedule-export-reader';
+import type { SchedulingPermissionQuestion } from '../../domain/permissions/scheduling-access';
 import type {
   ScheduleExportParams,
   ScheduleExportRangeQuery,
@@ -17,7 +18,7 @@ export interface ScheduleExportControllerDependencies {
   scheduleExportReader: IScheduleExportReader;
   activeChurchResolver: IActiveChurchResolver;
   sessionGateway: SessionGateway;
-  authorityGuard: IAuthorityGuard;
+  authorityGuard: IAuthorityGuard<SchedulingPermissionQuestion>;
 }
 
 export interface ScheduleExportReadInput {

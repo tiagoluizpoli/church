@@ -16,6 +16,9 @@ import type {
   InvitationListPage,
 } from '../domain/entities/invitation-list-item';
 
+/** An admin offer has no Ministry, so a Ministry leader never manages it. */
+const ADMIN_OFFER = { ministryId: null, ministryAccessLevel: null };
+
 export class DbInvitationListManager implements IInvitationListManager {
   private readonly invitationListRepository: InvitationListRepository;
   private readonly authorityManager: IAuthorityManager;
@@ -91,11 +94,13 @@ export class DbInvitationListManager implements IInvitationListManager {
     actor,
     rows,
   }: WithActionsInput<R>): Promise<WithActions<R>[]> {
-    // Church rows carry no Ministry, so only an admin may manage them.
     const invitations = rows.map(({ kind, ministryId, ministryAccessLevel }) =>
       kind === 'ministry'
-        ? { ministryId: ministryId as MinistryId, ministryAccessLevel }
-        : {},
+        ? {
+            ministryId: ministryId as MinistryId,
+            ministryAccessLevel: ministryAccessLevel ?? null,
+          }
+        : ADMIN_OFFER,
     );
     const manageable = await this.authorityManager.canManageInvitations({
       churchId,

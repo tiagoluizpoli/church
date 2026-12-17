@@ -144,10 +144,10 @@ beforeAll(async () => {
   const scheduling = createSchedulingManagers();
   // The leader's Ask, answers and Publish, behind stubbed area gates: their authority is not under test.
   const stubbedGate = {
-    decideManageMinistry: async () => ({ allowed: true }),
-    decideManageAnyMinistry: async () => ({ allowed: true }),
-    decideManageParticipation: async () => ({ allowed: true }),
-    decideManageShift: async () => ({ allowed: true }),
+    decideMinistryPermission: async () => ({ allowed: true }),
+    decidePermissionAnywhere: async () => ({ allowed: true }),
+    decideParticipationPermission: async () => ({ allowed: true }),
+    decideShiftPermission: async () => ({ allowed: true }),
   } as never;
   const assign = new AssignControllers({
     sessionGateway: testSessionGateway(),
@@ -311,7 +311,6 @@ beforeEach(async () => {
         status: 'resolved',
         churchId: CHURCH_A,
         volunteerId,
-        hasVolunteerMembership: volunteerId !== null,
         autoSelected: false,
       };
     },

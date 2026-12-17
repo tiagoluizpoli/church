@@ -220,7 +220,6 @@ export function buildManagers({
     overrides.ministryManager ??
     new DbMinistryManager({
       ministryRepo: ministryRepository,
-      volunteerRepo: volunteerRepository,
       invitationRepo: ministryInvitationRepository,
       unitOfWork,
       sectorRepo: sectorRepository,

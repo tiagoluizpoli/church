@@ -95,6 +95,12 @@ const BOUNDARIES_STEP = {
   label: 'boundaries',
 };
 
+const ACCESS_READS_STEP = {
+  args: ['run', 'validate:access-reads'],
+  command: 'bun',
+  label: 'access-reads',
+};
+
 const OPENAPI_UNCHANGED_STEP = {
   args: ['run', 'validate:openapi-unchanged'],
   command: 'bun',
@@ -141,6 +147,7 @@ describe('buildValidationSteps', () => {
       MIGRATION_ROLLBACK_STEP,
       NO_MIGRATION_STEP,
       BOUNDARIES_STEP,
+      ACCESS_READS_STEP,
       OPENAPI_UNCHANGED_STEP,
     ]);
     expect(steps.checkedLabels).toContain('test-placement');
@@ -231,6 +238,7 @@ describe('buildValidationSteps', () => {
       MIGRATION_ROLLBACK_STEP,
       NO_MIGRATION_STEP,
       BOUNDARIES_STEP,
+      ACCESS_READS_STEP,
       OPENAPI_UNCHANGED_STEP,
       {
         args: [

@@ -5,7 +5,7 @@ import type { ICycleManager } from '../../domain/contracts/application/cycle-man
 import type { ISetupProgressManager } from '../../domain/contracts/application/setup-progress-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
-import { createChurchAdminHook } from '../auth/authority-access';
+import { createRoutePermissionHook } from '../auth/permission-access';
 import {
   createCycleBodySchema,
   createCycleConflictResponseSchema,
@@ -71,12 +71,13 @@ export class CycleAdminController implements FastifyController {
 
     app.addHook(
       'preValidation',
-      createChurchAdminHook({ authorityGuard: this.authorityGuard }),
+      createRoutePermissionHook({ authorityGuard: this.authorityGuard }),
     );
 
     app.get(
       '/setup-progress',
       {
+        config: { permission: 'core:church-settings.view' },
         schema: {
           tags: ['setup'],
           operationId: 'getSetupProgress',
@@ -104,6 +105,7 @@ export class CycleAdminController implements FastifyController {
     app.post(
       '/cycles',
       {
+        config: { permission: 'core:calendar.change' },
         schema: {
           tags: ['planning'],
           operationId: 'createCycle',
@@ -133,6 +135,7 @@ export class CycleAdminController implements FastifyController {
     app.get(
       '/cycles',
       {
+        config: { permission: 'core:calendar.view' },
         schema: {
           tags: ['planning'],
           operationId: 'listCycles',
@@ -164,6 +167,7 @@ export class CycleAdminController implements FastifyController {
     app.get(
       '/cycles/anchors',
       {
+        config: { permission: 'core:calendar.view' },
         schema: {
           tags: ['planning'],
           operationId: 'getCycleAnchors',
@@ -184,6 +188,7 @@ export class CycleAdminController implements FastifyController {
     app.get(
       '/cycles/:cycleId',
       {
+        config: { permission: 'core:calendar.view' },
         schema: {
           params: cycleParamsSchema,
           tags: ['planning'],
@@ -206,6 +211,7 @@ export class CycleAdminController implements FastifyController {
     app.get(
       '/cycles/:cycleId/send-summary',
       {
+        config: { permission: 'core:calendar.view' },
         schema: {
           params: cycleParamsSchema,
           tags: ['planning'],
@@ -233,6 +239,7 @@ export class CycleAdminController implements FastifyController {
     app.post(
       '/cycles/:cycleId/send',
       {
+        config: { permission: 'core:calendar.change' },
         schema: {
           params: cycleParamsSchema,
           tags: ['planning'],
@@ -260,6 +267,7 @@ export class CycleAdminController implements FastifyController {
     app.patch(
       '/cycles/:cycleId',
       {
+        config: { permission: 'core:calendar.change' },
         schema: {
           params: cycleParamsSchema,
           tags: ['planning'],
@@ -292,6 +300,7 @@ export class CycleAdminController implements FastifyController {
     app.delete(
       '/cycles/:cycleId',
       {
+        config: { permission: 'core:calendar.change' },
         schema: {
           params: cycleParamsSchema,
           tags: ['planning'],

@@ -1,7 +1,6 @@
 import type { ChurchId } from '../../branded-ids/church-id';
 import type { MinistryId } from '../../branded-ids/ministry-id';
 import type { UserId } from '../../branded-ids/user-id';
-import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import type {
   Ministry,
   MinistryListCounts,
@@ -11,12 +10,11 @@ import type { MinistryRepository } from '@/modules/core/domain/contracts/infrast
 import type { MinistryInvitationRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-invitation.repository';
 import type { RoleRepository } from '@/modules/core/domain/contracts/infrastructure/role.repository';
 import type { SectorRepository } from '@/modules/core/domain/contracts/infrastructure/sector.repository';
-import type { VolunteerRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer.repository';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
-export interface ListMinistriesByLeaderInput {
-  leaderId: VolunteerId;
+export interface ListMinistriesByIdsInput {
   churchId: ChurchId;
+  ministryIds: MinistryId[];
 }
 
 export interface GetActiveMinistryInput {
@@ -83,8 +81,8 @@ export interface IMinistryManager {
   listPage(input: ListMinistryPageRequest): Promise<MinistryPage>;
   /** Active Ministries of the Church, alphabetical ignoring case. */
   listByChurch(churchId: ChurchId): Promise<Ministry[]>;
-  /** Active Ministries the leader leads, alphabetical ignoring case. */
-  listByLeader(input: ListMinistriesByLeaderInput): Promise<Ministry[]>;
+  /** The active ones of these Ministries, alphabetical ignoring case. */
+  listByIds(input: ListMinistriesByIdsInput): Promise<Ministry[]>;
   /** `NotFoundError` for an archived, missing or other-Church Ministry. */
   getActive(input: GetActiveMinistryInput): Promise<Ministry>;
   /** `MinistryNameInUseError` when an active Ministry has the name, ignoring case. */
@@ -101,7 +99,6 @@ export interface IMinistryManager {
 
 export interface DbMinistryManagerDependencies {
   ministryRepo: MinistryRepository;
-  volunteerRepo: VolunteerRepository;
   invitationRepo: MinistryInvitationRepository;
   unitOfWork: UnitOfWork;
   sectorRepo: SectorRepository;

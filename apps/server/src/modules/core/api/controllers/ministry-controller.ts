@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { RoleId } from '../../domain/branded-ids/role-id';
-import type { VolunteerId } from '../../domain/branded-ids/volunteer-id';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IMinistryInvitationManager } from '../../domain/contracts/application/ministry-invitation-manager';
@@ -8,11 +7,11 @@ import type { IMinistryManager } from '../../domain/contracts/application/minist
 import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import {
-  assertMinistryFunction,
-  assertMinistryManagement,
-  createChurchAdminHook,
-  resolveLeadershipScope,
-} from '../auth/authority-access';
+  assertMinistryPermission,
+  assertPermissionHeld,
+  createRoutePermissionHook,
+  requireReach,
+} from '../auth/permission-access';
 import { archiveBlockedResponseSchema } from '../dtos/archive-blocker.dto';
 import { ministryParamsSchema } from '../dtos/id.dto';
 import {
@@ -79,7 +78,7 @@ export class MinistryController implements FastifyController {
       resolver: this.activeChurchResolver,
       sessionGateway: this.sessionGateway,
     });
-    const churchAdminOnly = createChurchAdminHook({
+    const routePermission = createRoutePermissionHook({
       authorityGuard: this.authorityGuard,
     });
 
@@ -100,16 +99,17 @@ export class MinistryController implements FastifyController {
       },
       async (request, reply) => {
         const { churchId } = request;
-        const scope = await resolveLeadershipScope({
+        const scope = await requireReach({
+          permission: 'core:ministries.view',
           authorityGuard: this.authorityGuard,
           request,
         });
         const ministries =
           scope.kind === 'church'
             ? await this.ministryManager.listByChurch(churchId)
-            : await this.ministryManager.listByLeader({
+            : await this.ministryManager.listByIds({
                 churchId,
-                leaderId: request.volunteerId as VolunteerId,
+                ministryIds: scope.ministryIds,
               });
         const summaries = await this.ministryManager.summarize({
           churchId,
@@ -142,7 +142,8 @@ export class MinistryController implements FastifyController {
         },
       },
       async (request, reply) => {
-        const scope = await resolveLeadershipScope({
+        const scope = await requireReach({
+          permission: 'core:ministries.view',
           authorityGuard: this.authorityGuard,
           request,
         });
@@ -158,6 +159,7 @@ export class MinistryController implements FastifyController {
     app.post(
       '/',
       {
+        config: { permission: 'core:ministries.change' },
         schema: {
           tags: ['ministries'],
           operationId: 'createMinistry',
@@ -171,7 +173,7 @@ export class MinistryController implements FastifyController {
             409: errorResponseSchema,
           },
         },
-        preHandler: churchAdminOnly,
+        preHandler: routePermission,
       },
       async (request, reply) => {
         const { name } = request.body;
@@ -203,7 +205,8 @@ export class MinistryController implements FastifyController {
       async (request, reply) => {
         const { ministryId } = request.params;
         const { authorityGuard } = this;
-        await assertMinistryManagement({
+        await assertMinistryPermission({
+          permission: 'core:ministries.view',
           authorityGuard,
           request,
           ministryId,
@@ -219,6 +222,7 @@ export class MinistryController implements FastifyController {
     app.patch(
       '/:ministryId',
       {
+        config: { permission: 'core:ministries.change' },
         schema: {
           tags: ['ministries'],
           operationId: 'renameMinistry',
@@ -234,7 +238,7 @@ export class MinistryController implements FastifyController {
             409: errorResponseSchema,
           },
         },
-        preHandler: churchAdminOnly,
+        preHandler: routePermission,
       },
       async (request, reply) => {
         const { ministryId } = request.params;
@@ -251,6 +255,7 @@ export class MinistryController implements FastifyController {
     app.post(
       '/:ministryId/archive',
       {
+        config: { permission: 'core:ministries.change' },
         schema: {
           tags: ['ministries'],
           operationId: 'archiveMinistry',
@@ -265,7 +270,7 @@ export class MinistryController implements FastifyController {
             409: archiveBlockedResponseSchema,
           },
         },
-        preHandler: churchAdminOnly,
+        preHandler: routePermission,
       },
       async (request, reply) => {
         const { ministryId } = request.params;
@@ -306,7 +311,11 @@ export class MinistryController implements FastifyController {
       },
       async (request, reply) => {
         const { authorityGuard } = this;
-        await assertMinistryFunction({ authorityGuard, request });
+        await assertPermissionHeld({
+          permission: 'core:invitations.change',
+          authorityGuard,
+          request,
+        });
         const { ministryId } = request.params;
         const body = request.body;
 
@@ -358,7 +367,11 @@ export class MinistryController implements FastifyController {
       },
       async (request, reply) => {
         const { authorityGuard } = this;
-        await assertMinistryFunction({ authorityGuard, request });
+        await assertPermissionHeld({
+          permission: 'core:invitations.change',
+          authorityGuard,
+          request,
+        });
         const { ministryId, invitationId } = request.params;
 
         const {
@@ -403,7 +416,11 @@ export class MinistryController implements FastifyController {
       },
       async (request, reply) => {
         const { authorityGuard } = this;
-        await assertMinistryFunction({ authorityGuard, request });
+        await assertPermissionHeld({
+          permission: 'core:invitations.change',
+          authorityGuard,
+          request,
+        });
         const { ministryId, invitationId } = request.params;
 
         const {

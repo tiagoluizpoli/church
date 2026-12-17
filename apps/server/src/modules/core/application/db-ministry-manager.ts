@@ -8,7 +8,7 @@ import type {
   DbMinistryManagerDependencies,
   GetActiveMinistryInput,
   IMinistryManager,
-  ListMinistriesByLeaderInput,
+  ListMinistriesByIdsInput,
   ListMinistryPageRequest,
   MinistryPage,
   MinistrySummary,
@@ -19,7 +19,6 @@ import type { MinistryRepository } from '../domain/contracts/infrastructure/mini
 import type { MinistryInvitationRepository } from '../domain/contracts/infrastructure/ministry-invitation.repository';
 import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
 import type { SectorRepository } from '../domain/contracts/infrastructure/sector.repository';
-import type { VolunteerRepository } from '../domain/contracts/infrastructure/volunteer.repository';
 import type { Ministry } from '../domain/entities/ministry';
 import { MinistryInUseError } from '../domain/errors/ministry-in-use';
 import { revokeMinistryHalf } from './invitation-revocation';
@@ -27,7 +26,6 @@ import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-o
 
 export class DbMinistryManager implements IMinistryManager {
   private readonly ministryRepo: MinistryRepository;
-  private readonly volunteerRepo: VolunteerRepository;
   private readonly invitationRepo: MinistryInvitationRepository;
   private readonly unitOfWork: UnitOfWork;
   private readonly sectorRepo: SectorRepository;
@@ -35,14 +33,12 @@ export class DbMinistryManager implements IMinistryManager {
 
   constructor({
     ministryRepo,
-    volunteerRepo,
     invitationRepo,
     unitOfWork,
     sectorRepo,
     roleRepo,
   }: DbMinistryManagerDependencies) {
     this.ministryRepo = ministryRepo;
-    this.volunteerRepo = volunteerRepo;
     this.invitationRepo = invitationRepo;
     this.unitOfWork = unitOfWork;
     this.sectorRepo = sectorRepo;
@@ -99,14 +95,11 @@ export class DbMinistryManager implements IMinistryManager {
     return this.ministryRepo.listByChurch({ churchId });
   }
 
-  async listByLeader(input: ListMinistriesByLeaderInput): Promise<Ministry[]> {
-    const { leaderId, churchId } = input;
-    const ledMinistries = await this.volunteerRepo.listLedMinistries({
-      churchId,
-      volunteerId: leaderId,
-    });
-    const ids = ledMinistries.map((led) => led.ministryId);
-    return this.ministryRepo.listByChurch({ churchId, ids });
+  async listByIds({
+    churchId,
+    ministryIds,
+  }: ListMinistriesByIdsInput): Promise<Ministry[]> {
+    return this.ministryRepo.listByChurch({ churchId, ids: ministryIds });
   }
 
   async getActive({

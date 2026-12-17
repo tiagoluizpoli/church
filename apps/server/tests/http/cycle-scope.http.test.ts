@@ -47,8 +47,8 @@ const mockGetSession = vi.mocked(
 
 const activeChurchResolver = { resolve: vi.fn() };
 const authorityGuard = {
-  decideManageMinistry: vi.fn(),
-  decideManageAnyMinistry: vi.fn(),
+  decideMinistryPermission: vi.fn(),
+  decidePermissionAnywhere: vi.fn(),
 };
 
 let app: FastifyTypedInstance;
@@ -130,10 +130,10 @@ async function seedCycleScope() {
     status: 'resolved',
     churchId: seed.churchAId,
     volunteerId: seed.adminVolunteerId,
-    hasVolunteerMembership: true,
     autoSelected: false,
   });
-  authorityGuard.decideManageMinistry.mockResolvedValue({ allowed: true });
+  authorityGuard.decidePermissionAnywhere.mockResolvedValue({ allowed: true });
+  authorityGuard.decideMinistryPermission.mockResolvedValue({ allowed: true });
   const foreignCycle = await createSchedulingPhase3Cycle({
     churchId: seed.churchBId,
     name: 'Foreign cycle',
@@ -173,8 +173,10 @@ describe('Schedule publish authorization and refusals', () => {
         })
       ).statusCode,
     ).toBe(401);
-    authorityGuard.decideManageMinistry.mockResolvedValue({ allowed: false });
-    authorityGuard.decideManageAnyMinistry.mockResolvedValue({
+    authorityGuard.decideMinistryPermission.mockResolvedValue({
+      allowed: false,
+    });
+    authorityGuard.decidePermissionAnywhere.mockResolvedValue({
       allowed: false,
     });
     expect(
@@ -186,7 +188,9 @@ describe('Schedule publish authorization and refusals', () => {
         })
       ).statusCode,
     ).toBe(403);
-    authorityGuard.decideManageAnyMinistry.mockResolvedValue({ allowed: true });
+    authorityGuard.decidePermissionAnywhere.mockResolvedValue({
+      allowed: true,
+    });
     expect(
       (
         await app.inject({

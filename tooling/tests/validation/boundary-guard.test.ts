@@ -73,6 +73,12 @@ function check({ files }: { files: Record<string, string> }) {
 const CORE_ALLOWED =
   'core code may import only server-shared, library, reusable, building-blocks, database';
 
+const PAID_ALLOWED =
+  'paid code may import only core, server-shared, library, reusable, building-blocks, database';
+
+const SEPARATE_CORE_ALLOWED =
+  'separate-core code may import only core, server-shared, library, reusable, building-blocks, database';
+
 const crossing = (
   importer: string,
   target: string,
@@ -105,12 +111,13 @@ describe('boundary guard folders', () => {
     { path: 'packages/db/src/schema/schedulng/planning.ts' },
   ])('fails $path, outside the known folders', ({ path }) => {
     expect(check({ files: { [path]: 'export {};\n' } })).toEqual([
-      `${path}: outside the folders the boundary guard knows; file it under a Module, a shared folder or the wiring. A new Module goes in PAID_MODULES and a new Core web area in CORE_WEB_AREAS, both in tooling/validation/boundary-guard.ts (docs/agents/tooling.md#boundary-guard)`,
+      `${path}: outside the folders the boundary guard knows; file it under a Module, a shared folder or the wiring. A new Module goes in PAID_MODULES, or in SEPARATE_CORE_MODULES if it is part of Core, and a new Core web area in CORE_WEB_AREAS, all in tooling/validation/boundary-guard.ts (docs/agents/tooling.md#boundary-guard)`,
     ]);
   });
 
   it.each([
     { path: 'apps/server/src/modules/scheduling/domain/shift.ts' },
+    { path: 'apps/server/src/modules/billing/domain/bill.ts' },
     { path: 'apps/web/src/features/scheduling/board.ts' },
     { path: 'apps/web/src/features/scheduling/volunteers/home.ts' },
     { path: 'packages/db/src/schema/scheduling/cycle.ts' },
@@ -279,6 +286,63 @@ describe('boundary guard directions', () => {
         CORE_ALLOWED,
       ),
     ]);
+  });
+});
+
+describe('boundary guard for Billing', () => {
+  const billing =
+    'apps/server/src/modules/billing/domain/permissions/billing-permissions.ts';
+
+  // With the repository's own list of paid Modules, not this file's.
+  const checkOwn = (files: Record<string, string>) => {
+    const tree = { ...PROJECT_FILES, ...sampleFiles, ...files };
+    const paths = Object.keys(tree).filter(
+      (path) => path !== SAMPLES.kids && path !== SAMPLES.webKids,
+    );
+    return checkBoundaries({ root: writeTree(tree), paths });
+  };
+  const importing = (specifier: string) =>
+    `import { value } from '${specifier}';\nexport const used = value;\n`;
+
+  it('may import Core', () => {
+    expect(
+      checkOwn({ [billing]: importing('@/modules/core/domain/ministry') }),
+    ).toEqual([]);
+  });
+
+  it('never imports Volunteer Scheduling', () => {
+    expect(
+      checkOwn({ [billing]: importing('@/modules/scheduling/domain/shift') }),
+    ).toEqual([
+      crossing(
+        billing,
+        SAMPLES.scheduling,
+        'billing (separate-core) → scheduling (paid)',
+        SEPARATE_CORE_ALLOWED,
+      ),
+    ]);
+  });
+
+  it.each([
+    {
+      importer: SAMPLES.core,
+      direction: 'core (core) → billing (separate-core)',
+      allowed: CORE_ALLOWED,
+    },
+    {
+      importer: SAMPLES.scheduling,
+      direction: 'scheduling (paid) → billing (separate-core)',
+      allowed: PAID_ALLOWED,
+    },
+  ])('is never imported: $direction', ({ importer, direction, allowed }) => {
+    const specifier =
+      '@/modules/billing/domain/permissions/billing-permissions';
+    expect(
+      checkOwn({
+        [billing]: 'export const value = 1;\n',
+        [importer]: importing(specifier),
+      }),
+    ).toEqual([crossing(importer, billing, direction, allowed)]);
   });
 });
 

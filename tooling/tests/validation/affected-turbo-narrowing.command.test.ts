@@ -23,6 +23,7 @@ const EVERY_WORKSPACE = [
   '@lunalabs/email',
   '@lunalabs/file-storage',
   '@lunalabs/notifications',
+  '@lunalabs/permissions',
   '@lunalabs/time',
   '@lunalabs/timed-work',
 ];

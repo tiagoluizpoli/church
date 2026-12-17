@@ -4,6 +4,7 @@ import type { IAssignmentManager } from '../../domain/contracts/application/assi
 import type { IAssignmentProposalManager } from '../../domain/contracts/application/assignment-proposal-manager';
 import type { IScheduleBuilderReader } from '../../domain/contracts/application/schedule-builder-reader';
 import type { ISchedulePublisher } from '../../domain/contracts/application/schedule-publisher';
+import type { SchedulingPermissionQuestion } from '../../domain/permissions/scheduling-access';
 import {
   applyAssignmentProposalBodySchema,
   assignMapper,
@@ -23,10 +24,9 @@ import {
 } from '../dtos/cycle-builder.dto';
 import type { AssignCycleControllerDependencies } from './assign-cycle-controller.types';
 import { registerActiveChurchPreValidation } from '@/modules/core/api/auth/active-church-pre-validation';
-import { assertAllowedDecision } from '@/modules/core/api/auth/authority-access';
+import { assertMinistryPermission } from '@/modules/core/api/auth/permission-access';
 import { cycleParamsSchema } from '@/modules/core/api/dtos/cycle.dto';
 import { ministryIdSchema } from '@/modules/core/api/dtos/id.dto';
-import { requestCaller } from '@/modules/core/api/utils/request-caller';
 import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '@/modules/core/domain/contracts/application/authority-guard';
 import type { SessionGateway } from '@/modules/core/domain/contracts/infrastructure/session-gateway';
@@ -53,7 +53,7 @@ export class AssignCycleController implements FastifyController {
   private readonly assignmentManager: IAssignmentManager;
   private readonly activeChurchResolver: IActiveChurchResolver;
   private readonly sessionGateway: SessionGateway;
-  private readonly authorityGuard: IAuthorityGuard;
+  private readonly authorityGuard: IAuthorityGuard<SchedulingPermissionQuestion>;
 
   private readonly parked: AppConfig['parked'];
 
@@ -111,14 +111,11 @@ export class AssignCycleController implements FastifyController {
         const { cycleId } = request.params;
         const { ministryId } = request.query;
 
-        const decision = await this.authorityGuard.decideManageMinistry({
-          ...requestCaller({ request }),
-          ministryId,
-        });
-        await assertAllowedDecision({
+        await assertMinistryPermission({
           authorityGuard: this.authorityGuard,
           request,
-          allowed: decision.allowed,
+          permission: 'scheduling:schedules.view',
+          ministryId,
         });
 
         const view = await this.scheduleBuilderReader.getCycleBuilderData({
@@ -154,14 +151,11 @@ export class AssignCycleController implements FastifyController {
           const { cycleId } = request.params;
           const { ministryId } = request.query;
 
-          const decision = await this.authorityGuard.decideManageMinistry({
-            ...requestCaller({ request }),
-            ministryId,
-          });
-          await assertAllowedDecision({
+          await assertMinistryPermission({
             authorityGuard: this.authorityGuard,
             request,
-            allowed: decision.allowed,
+            permission: 'scheduling:schedules.view',
+            ministryId,
           });
 
           const items = await this.assignmentManager.listAuditLogForCycle({
@@ -197,14 +191,11 @@ export class AssignCycleController implements FastifyController {
         const { cycleId } = request.params;
         const { ministryId } = request.query;
 
-        const decision = await this.authorityGuard.decideManageMinistry({
-          ...requestCaller({ request }),
-          ministryId,
-        });
-        await assertAllowedDecision({
+        await assertMinistryPermission({
           authorityGuard: this.authorityGuard,
           request,
-          allowed: decision.allowed,
+          permission: 'scheduling:schedules.view',
+          ministryId,
         });
 
         const proposal =
@@ -243,14 +234,11 @@ export class AssignCycleController implements FastifyController {
         const { ministryId } = request.query;
 
         // Checked again on every attempt, recovery included.
-        const decision = await this.authorityGuard.decideManageMinistry({
-          ...requestCaller({ request }),
-          ministryId,
-        });
-        await assertAllowedDecision({
+        await assertMinistryPermission({
           authorityGuard: this.authorityGuard,
           request,
-          allowed: decision.allowed,
+          permission: 'scheduling:schedules.change',
+          ministryId,
         });
 
         const { applicationKey, reviewToken } = request.body;
@@ -292,14 +280,11 @@ export class AssignCycleController implements FastifyController {
         const { cycleId } = request.params;
         const { ministryId } = request.query;
 
-        const decision = await this.authorityGuard.decideManageMinistry({
-          ...requestCaller({ request }),
-          ministryId,
-        });
-        await assertAllowedDecision({
+        await assertMinistryPermission({
           authorityGuard: this.authorityGuard,
           request,
-          allowed: decision.allowed,
+          permission: 'scheduling:schedules.change',
+          ministryId,
         });
 
         const body = request.body;
@@ -334,14 +319,11 @@ export class AssignCycleController implements FastifyController {
       async (request, reply) => {
         const { cycleId } = request.params;
         const { ministryId } = request.query;
-        const decision = await this.authorityGuard.decideManageMinistry({
-          ...requestCaller({ request }),
-          ministryId,
-        });
-        await assertAllowedDecision({
+        await assertMinistryPermission({
           authorityGuard: this.authorityGuard,
           request,
-          allowed: decision.allowed,
+          permission: 'scheduling:schedules.change',
+          ministryId,
         });
         const result = await this.schedulePublisher.sendScheduleUpdates({
           churchId: request.churchId,

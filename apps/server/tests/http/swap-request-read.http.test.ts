@@ -10,6 +10,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
 import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
 import { DbActiveChurchResolver } from '@/modules/core/application/db-active-church-resolver';
@@ -36,6 +37,7 @@ import {
 } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { createRequestAuthorityGuard } from '@/tests/test-support/request-authority';
 import {
   seedRequirement,
   seedRole,
@@ -79,6 +81,7 @@ beforeAll(async () => {
       activeChurchResolver,
       authorityGuard: new AuthorityGuard({
         manager: new DbAuthorityManager({
+          permissionCatalog,
           actorRepository,
           scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
           ministryRepository: new DrizzleMinistryRepository({
@@ -89,6 +92,7 @@ beforeAll(async () => {
       }),
     }),
     new SwapRequestController({
+      authorityGuard: createRequestAuthorityGuard(),
       sessionGateway: testSessionGateway(),
       swapRequestManager,
       activeChurchResolver,

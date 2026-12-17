@@ -59,6 +59,7 @@ import type { MinistryRepository } from '@/modules/core/domain/contracts/infrast
 import type { RoleRepository } from '@/modules/core/domain/contracts/infrastructure/role.repository';
 import type { VolunteerRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer.repository';
 import { UndoWindowClosedError } from '@/modules/core/domain/errors/undo-window-closed';
+import type { SchedulingPermissionQuestion } from '@/modules/scheduling/domain/permissions/scheduling-access';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export class DbSwapRequestManager implements ISwapRequestManager {
@@ -80,7 +81,10 @@ export class DbSwapRequestManager implements ISwapRequestManager {
   private readonly coverNotices: ISwapRequestCoverNotices;
   private readonly scheduleBaseline: IScheduleBaseline;
   private readonly cycleRepo: CycleRepository;
-  private readonly authorityManager: Pick<IAuthorityManager, 'decideAuthority'>;
+  private readonly authorityManager: Pick<
+    IAuthorityManager<SchedulingPermissionQuestion>,
+    'decidePermission'
+  >;
   private readonly unitOfWork: UnitOfWork;
   private readonly noteMinLength: number;
   private readonly noteMaxLength: number;
@@ -140,11 +144,13 @@ export class DbSwapRequestManager implements ISwapRequestManager {
     ownerVolunteerId,
     tx,
   }: AssertOwnAssignmentInput): Promise<void> {
-    const decision = await this.authorityManager.decideAuthority({
+    const decision = await this.authorityManager.decidePermission({
       churchId,
       userId,
-      action: 'participate',
-      resource: { type: 'church', churchId, ownerVolunteerId },
+      question: {
+        permission: 'scheduling:own-swap-requests.change',
+        record: { churchId, volunteerId: ownerVolunteerId },
+      },
       scope: 'object',
       tx,
     });

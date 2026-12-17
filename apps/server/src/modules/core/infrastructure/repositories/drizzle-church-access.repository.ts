@@ -1,6 +1,5 @@
 import { church, identityAudit, member } from '@church/db';
 import { and, count, eq } from 'drizzle-orm';
-import type { ChurchAccessLevel } from '../../domain/authority/types';
 import { UserId } from '../../domain/branded-ids/user-id';
 import type {
   ChurchAccessRepository,
@@ -10,6 +9,7 @@ import type {
   LockChurchAccessInput,
   SaveChurchAccessChangeInput,
 } from '../../domain/contracts/infrastructure/church-access.repository';
+import { isChurchAdmin } from './access-conditions';
 import type { DrizzleChurchAccessRepositoryInput } from './drizzle-church-access.repository.types';
 import { getClient } from './helpers';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
@@ -39,13 +39,18 @@ export class DrizzleChurchAccessRepository implements ChurchAccessRepository {
   }: FindChurchAccessTargetInput): Promise<ChurchAccessTarget | undefined> {
     // list-order: one member by primary key
     const [row] = await getClient({ db: this.db, tx })
-      .select({ userId: member.userId, role: member.role })
+      .select({
+        userId: member.userId,
+        isAdmin: isChurchAdmin({ userId: member.userId, churchId }),
+      })
       .from(member)
       .where(and(eq(member.id, memberId), eq(member.organizationId, churchId)));
     if (!row) return undefined;
-    const accessLevel: ChurchAccessLevel =
-      row.role === 'admin' ? 'admin' : 'member';
-    return { memberId, userId: UserId.from(row.userId), accessLevel };
+    return {
+      memberId,
+      userId: UserId.from(row.userId),
+      accessLevel: row.isAdmin ? 'admin' : 'member',
+    };
   }
 
   async countAdmins({ churchId, tx }: CountChurchAdminsInput): Promise<number> {
@@ -53,7 +58,10 @@ export class DrizzleChurchAccessRepository implements ChurchAccessRepository {
       .select({ admins: count() })
       .from(member)
       .where(
-        and(eq(member.organizationId, churchId), eq(member.role, 'admin')),
+        and(
+          eq(member.organizationId, churchId),
+          isChurchAdmin({ userId: member.userId, churchId }),
+        ),
       );
     return row?.admins ?? 0;
   }

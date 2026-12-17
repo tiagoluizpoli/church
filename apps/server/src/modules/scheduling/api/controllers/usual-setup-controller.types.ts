@@ -1,4 +1,5 @@
 import type { IUsualSetupManager } from '../../domain/contracts/application/usual-setup-manager';
+import type { SchedulingPermissionQuestion } from '../../domain/permissions/scheduling-access';
 import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '@/modules/core/domain/contracts/application/authority-guard';
 import type { IMinistryManager } from '@/modules/core/domain/contracts/application/ministry-manager';
@@ -9,5 +10,5 @@ export interface UsualSetupControllerDependencies {
   usualSetupManager: IUsualSetupManager;
   activeChurchResolver: IActiveChurchResolver;
   sessionGateway: SessionGateway;
-  authorityGuard: IAuthorityGuard;
+  authorityGuard: IAuthorityGuard<SchedulingPermissionQuestion>;
 }

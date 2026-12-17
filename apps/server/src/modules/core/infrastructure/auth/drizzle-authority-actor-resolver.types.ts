@@ -12,6 +12,7 @@ export interface ChurchScopedLookupInput {
 export interface ResolveMembershipFactsInput {
   db: AnyDrizzleDb;
   churchId: ChurchId;
+  userId: UserId;
   volunteerId: VolunteerId;
 }
 

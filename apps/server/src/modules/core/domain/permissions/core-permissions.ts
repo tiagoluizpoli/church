@@ -1,0 +1,98 @@
+import type { PermissionModule } from '@lunalabs/permissions';
+import type {
+  ChurchScoped,
+  CoreAccess,
+  MinistryScoped,
+  OwnedByMember,
+} from './core-access';
+
+const inChurch = ({ churchId }: ChurchScoped) => [{ churchId }];
+
+const inMinistry = ({ churchId, ministryId }: MinistryScoped) => [
+  { churchId, ministryId },
+];
+
+const ownAsMember = ({ churchId, userId }: OwnedByMember) => [
+  { churchId, userId },
+];
+
+/** Finance isn't here: Billing owns it and says who grants it. */
+const grantCoreRoles = ({ churchId }: ChurchScoped) => [
+  { churchId, accessRole: { in: ['admin', 'ministry-leader'] } },
+];
+
+/**
+ * Core's permissions and Access Roles (ADR-0023). The Owner and an Admin hold
+ * every management permission of every Module by derivation, so a new one needs
+ * no line here. What follows serving or being a Member has the source `fact`,
+ * which the library refuses to both.
+ */
+export const corePermissions: PermissionModule<CoreAccess> = {
+  permissions: {
+    'core:church-settings.view': { kind: 'read', source: 'grant' },
+    'core:church-settings.change': { kind: 'change', source: 'grant' },
+    'core:calendar.view': { kind: 'read', source: 'grant' },
+    'core:calendar.change': { kind: 'change', source: 'grant' },
+    'core:event-templates.view': { kind: 'read', source: 'grant' },
+    'core:event-templates.change': { kind: 'change', source: 'grant' },
+    'core:ministries.view': { kind: 'read', source: 'grant' },
+    'core:ministries.change': { kind: 'change', source: 'grant' },
+    'core:ministry-structure.view': { kind: 'read', source: 'grant' },
+    'core:ministry-structure.change': { kind: 'change', source: 'grant' },
+    'core:ministry-members.view': { kind: 'read', source: 'grant' },
+    'core:ministry-members.change': { kind: 'change', source: 'grant' },
+    'core:people.view': { kind: 'read', source: 'grant' },
+    'core:access-roles.change': { kind: 'change', source: 'grant' },
+    'core:invitations.view': { kind: 'read', source: 'grant' },
+    'core:invitations.change': { kind: 'change', source: 'grant' },
+    'core:own-notifications.view': { kind: 'read', source: 'fact' },
+    'core:own-notifications.change': { kind: 'change', source: 'fact' },
+    'core:own-dashboard.view': { kind: 'read', source: 'fact' },
+  },
+  roles: {
+    owner: { source: 'grant', everyPermission: inChurch },
+    admin: { source: 'grant', everyPermission: inChurch },
+    'ministry-leader': { source: 'grant' },
+    volunteer: { source: 'fact' },
+    member: { source: 'fact' },
+  },
+  holds: {
+    owner: { 'core:access-roles.change': grantCoreRoles },
+    admin: { 'core:access-roles.change': grantCoreRoles },
+    'ministry-leader': {
+      'core:ministries.view': inMinistry,
+      'core:ministry-structure.view': inMinistry,
+      'core:ministry-structure.change': inMinistry,
+      'core:ministry-members.view': inMinistry,
+      // Only volunteer-level people, except that a leader edits their own Roles.
+      'core:ministry-members.change': ({ churchId, ministryId, userId }) => [
+        {
+          churchId,
+          ministryId,
+          ministryAccessLevel: 'volunteer',
+          operation: { in: ['add', 'editRoles', 'endMembership'] },
+        },
+        {
+          churchId,
+          ministryId,
+          subjectUserId: userId,
+          operation: 'editRoles',
+        },
+      ],
+      'core:people.view': inMinistry,
+      'core:invitations.view': inMinistry,
+      'core:invitations.change': ({ churchId, ministryId }) => [
+        { churchId, ministryId, ministryAccessLevel: 'volunteer' },
+      ],
+    },
+    volunteer: {
+      'core:own-dashboard.view': ({ churchId, volunteerId }) => [
+        { churchId, volunteerId },
+      ],
+    },
+    member: {
+      'core:own-notifications.view': ownAsMember,
+      'core:own-notifications.change': ownAsMember,
+    },
+  },
+};

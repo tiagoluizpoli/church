@@ -1,56 +1,40 @@
-import {
-  availabilityCheck,
-  ministry,
-  ministryMembership,
-  user,
-} from '@church/db';
-import { env } from '@church/env/server';
+import { availabilityCheck, ministry, ministryMembership } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
-import { fromDate, today } from '@lunalabs/time';
 import { and, asc, count, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createCompositionRoot } from '@/main/di/composition-root';
-import { emailTemplates } from '@/main/di/email-templates';
 import { permissionCatalog } from '@/main/di/permission-catalog';
 import type { ChurchPermissionQuestion } from '@/main/di/permission-catalog.types';
-import { registerControllers } from '@/main/fastify/register-controllers';
-import { createFastify } from '@/main/fastify/setup';
 import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
 import { DbMinistryManager } from '@/modules/core/application/db-ministry-manager';
-import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
 import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import { UserId } from '@/modules/core/domain/branded-ids/user-id';
-import type { SessionGateway } from '@/modules/core/domain/contracts/infrastructure/session-gateway';
 import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
 import { DrizzleSectorRepository } from '@/modules/core/infrastructure/repositories/drizzle-sector.repository';
-import { CaptureEmailSender } from '@/modules/core/infrastructure/services/capture-email-sender';
-import { DEVELOPMENT_CHURCH_TIMEZONE } from '@/seeds/blueprints/development';
-import { createDevelopmentReseedPhases } from '@/seeds/development/phases';
 import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
-import {
-  testDb as db,
-  truncateAll,
-} from '@/tests/integration/repositories/setup';
+import { testDb as db } from '@/tests/integration/repositories/setup';
 import {
   AWKWARD_LEADER,
   type AwkwardMinistries,
   addAwkwardMinistries,
 } from '@/tests/test-support/awkward-ministries';
-import { testErrorReporter } from '@/tests/test-support/error-report-capture';
-import { testLocale } from '@/tests/test-support/fastify-locale';
-import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
 import { createSchedulingManagers } from '@/tests/test-support/scheduling-schedule.helpers';
+import {
+  SEEDED_ADMIN as ADMIN,
+  SEEDED_LEADER_OF_ONE as LEADER_OF_ONE,
+  SEEDED_OWNER as OWNER,
+  SEEDED_PLAIN_MEMBER as PLAIN_MEMBER,
+  seedDevelopmentChurch,
+  startChurchApp,
+  seededUserId as userIdOf,
+  SEEDED_VOLUNTEER as VOLUNTEER,
+} from '@/tests/test-support/seeded-church-app';
 
 /** Covers the whole seed in one page. */
 const ALL = 50;
-const ADMIN = 'silvia.tavares@igreja-semente.test';
-const OWNER = 'helena.duarte@igreja-semente.test';
-const LEADER_OF_ONE = 'natalia.viana@igreja-semente.test';
-const VOLUNTEER = 'rafael.moura@igreja-semente.test';
-const PLAIN_MEMBER = 'vitoria.ribeiro@igreja-colheita.test';
 
 interface ScheduleRow {
   ministry: { id: string };
@@ -62,68 +46,16 @@ let app: FastifyTypedInstance;
 let churchId: ChurchId;
 let awkward: AwkwardMinistries;
 
-/** The caller is whoever the request names: signing in is not under test. */
-const headerSession: SessionGateway = {
-  lookup: async ({ headers }) => ({
-    userId: UserId.from(headers.get('x-user') ?? ''),
-    activeOrganizationId: churchId,
-  }),
-  setActiveChurch: async () => undefined,
-};
-
 beforeAll(async () => {
-  await truncateAll();
-  // Fresh statistics after the clear, as the reseed's own test does.
-  await db.execute(sql`analyze`);
-  const objectStorage = new InMemoryObjectStorage();
-  const phases = createDevelopmentReseedPhases({
-    pool: db.$client,
-    anchor: today({
-      instant: fromDate({ date: new Date() }),
-      timeZone: DEVELOPMENT_CHURCH_TIMEZONE,
-    }),
-    objectStorage,
-  });
-  const seeded = await phases.load();
-  await phases.upcoming({ seeded });
-  churchId = ChurchId.from(seeded.church.id);
-  awkward = await addAwkwardMinistries({
-    db,
-    churchId,
-    otherChurchId: seeded.secondChurch.id,
-  });
-  const { controllers } = createCompositionRoot({
-    objectStorage,
-    sessionGateway: headerSession,
-    emailSender: new CaptureEmailSender({
-      appName: 'Church',
-      templates: emailTemplates,
-    }),
-    webShell: { publicOrigin: env.CORS_ORIGIN, readIndexHtml: async () => '' },
-  });
-  app = await createFastify({
-    locale: testLocale,
-    errorReporter: testErrorReporter,
-  });
-  await app.register(
-    (instance) => registerControllers({ app: instance, controllers }),
-    { prefix: '/api/v1' },
-  );
-  await app.ready();
+  const seeded = await seedDevelopmentChurch();
+  churchId = seeded.churchId;
+  awkward = await addAwkwardMinistries({ db, ...seeded });
+  app = await startChurchApp({ churchId });
 }, 120_000);
 
 afterAll(async () => {
   await app?.close();
 });
-
-async function userIdOf(email: string): Promise<string> {
-  const [row] = await db
-    .select({ id: user.id })
-    .from(user)
-    .where(eq(user.email, email));
-  if (!row) throw new Error(`no ${email} in the seed`);
-  return row.id;
-}
 
 /** What one caller gets over HTTP. */
 function callerOf(userId: string) {

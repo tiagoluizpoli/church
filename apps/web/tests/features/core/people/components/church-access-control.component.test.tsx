@@ -274,11 +274,18 @@ describe('Church access control', () => {
     expect(toastSuccess).toHaveBeenCalledTimes(1);
   });
 
-  it('explains a last-admin refusal and refreshes the authoritative access', async () => {
-    const user = userEvent.setup();
+  it.each([
     // A stale read: another admin left after this page loaded.
+    ['a last-admin', 'LAST_CHURCH_ADMIN', m.error_last_church_admin],
+    [
+      "an Owner's-role",
+      'CHURCH_OWNER_ROLE_FIXED',
+      m.error_church_owner_role_fixed,
+    ],
+  ])('explains %s refusal and refreshes the authoritative access', async (_, code, message) => {
+    const user = userEvent.setup();
     getPerson.mockResolvedValue(detail({ accessLevel: 'admin' }));
-    changeChurchAccess.mockRejectedValue(refusal(409, 'LAST_CHURCH_ADMIN'));
+    changeChurchAccess.mockRejectedValue(refusal(409, code));
     open();
 
     const section = await accessSection();
@@ -293,9 +300,7 @@ describe('Church access control', () => {
       }),
     );
 
-    await waitFor(() =>
-      expect(toastError).toHaveBeenCalledWith(m.error_last_church_admin()),
-    );
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith(message()));
     await waitFor(() =>
       expect(getPerson.mock.calls.length).toBeGreaterThan(readsBefore),
     );

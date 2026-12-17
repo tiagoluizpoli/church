@@ -21,6 +21,7 @@ const CODES: RefusalCode[] = [
   'RATE_LIMITED',
   'INVITATION_UNAVAILABLE',
   'LAST_CHURCH_ADMIN',
+  'CHURCH_OWNER_ROLE_FIXED',
 ];
 
 let app: FastifyTypedInstance;

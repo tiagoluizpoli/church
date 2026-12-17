@@ -1,0 +1,17 @@
+language js
+
+// Spec #1543: one function decides the rows of every narrowed list, so only its
+// file may turn permission conditions into SQL. Any other string that starts
+// with `@ucast/` is flagged, in the permission library too. The same kind of
+// rule as no-casl-import.grit, for the same reasons. Covered by
+// no-ucast-import.test.ts.
+or {
+  JsModuleSource(),
+  JsStringLiteralExpression(),
+  JsTemplateExpression(),
+  TsStringLiteralType()
+} as $hit where {
+  $hit <: r"[\"'`]@ucast/.*",
+  not $filename <: r".*apps/server/src/modules/core/infrastructure/repositories/permission-filter\.ts$",
+  register_diagnostic(span=$hit, message="Only permission-filter.ts imports @ucast/*. Narrow a list with permissionFilter (spec #1543).")
+}

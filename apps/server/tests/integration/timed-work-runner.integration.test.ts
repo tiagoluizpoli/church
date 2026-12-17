@@ -575,6 +575,45 @@ describe('TimedWorkRunner: several due (integration)', () => {
     ]);
   });
 
+  it('runs an abandoned job after one due for 2 hours: its claim went stale 1 minute ago', async () => {
+    const order: string[] = [];
+    const job = (name: string) =>
+      fakeJob({ name, run: async () => void order.push(name) });
+    const staleOneMinuteAgo = dateAfterStart({
+      minutes: -runLimitMs / MINUTE_MS - 1,
+    });
+    await seedRow({
+      name: 'test.abandoned',
+      lastSuccessAt: dateAfterStart({ minutes: -24 * 60 }),
+      retryAt: dateAfterStart({ minutes: -5 * 60 }),
+      attempts: 1,
+      lastError: 'SmtpRefusedError',
+      claimedAt: staleOneMinuteAgo,
+    });
+    await seedRow({
+      name: 'test.abandoned-never-succeeded',
+      claimedAt: staleOneMinuteAgo,
+    });
+    await seedRow({
+      name: 'test.due-2h-ago',
+      lastSuccessAt: dateAfterStart({ minutes: -3 * 60 }),
+    });
+
+    await runner({
+      jobs: [
+        job('test.abandoned'),
+        job('test.abandoned-never-succeeded'),
+        job('test.due-2h-ago'),
+      ],
+    }).runDue({ logError });
+
+    expect(order).toEqual([
+      'test.due-2h-ago',
+      'test.abandoned',
+      'test.abandoned-never-succeeded',
+    ]);
+  });
+
   it('keeps running the others when one job always hangs and one always fails', async () => {
     const hanging = fakeJob({
       name: 'test.a-hangs',

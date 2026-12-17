@@ -85,8 +85,12 @@ export class TimedWorkRunner implements ITimedWorkRunner {
     }
   }
 
-  /** When a job is or was due; a job that has never run waits longest. */
+  /**
+   * When a job is or was due; a job that has never run waits longest. A
+   * claimed row is due again once its claim goes stale.
+   */
   private dueAtMs({ job, state }: DueAtInput): number {
+    if (state?.claimedAt) return state.claimedAt.getTime() + this.runLimitMs;
     if (state?.retryAt) return state.retryAt.getTime();
     if (state?.lastSuccessAt) {
       return state.lastSuccessAt.getTime() + job.intervalMs;

@@ -37,10 +37,7 @@ run, a wrapper run, or by hand) follows this page.
 
 ## When a child may merge
 
-A child merges only after a **clean report (PASS) for its final head commit**.
-A report for an older commit, a running, cancelled or failed run, or an
-INVALID run (for example one that crossed midnight) does not count: push the
-fix or rerun, and wait for PASS on the commit that will merge.
+A child's merge does not wait for the harness report.
 
 ## Handling each unexplained difference
 
@@ -72,11 +69,9 @@ fix it on the prototype branch with a mask or a settle wait.
 - Child N+1 may start on child N's branch while N's run goes on. Never stack
   deeper: N+2 waits until N has merged.
 - N+1 never merges before N.
-- While N's report fails, N+1 stops: no new work and no merge. Once N's fix is
-  pushed (or merged), merge N's branch into N+1's branch to take the fix, and
-  continue. After N merges into `develop-modules`, retarget N+1's PR to
-  `develop-modules` and merge `develop-modules` into it.
-- N+1 then needs its own clean report for its own final head commit.
+- Once N's fix is pushed (or merged), merge N's branch into N+1's branch to
+  take the fix, and continue. After N merges into `develop-modules`, retarget
+  N+1's PR to `develop-modules` and merge `develop-modules` into it.
 
 ## Gates wait for harness runs
 

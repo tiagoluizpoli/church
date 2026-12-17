@@ -297,8 +297,9 @@ describe('development upcoming Cycle step', () => {
       join ministry m on m.id = mm.ministry_id
       join volunteer v on v.id = mm.volunteer_id
       join "user" u on u.id = v.user_id
-      where mm.church_id = ${seeded.church.id}
-        and mm.ministry_access_level = 'leader' and mm.status = 'active'
+      join access_grant g on g.user_id = u.id and g.ministry_id = m.id
+        and g.role = 'ministry-leader'
+      where mm.church_id = ${seeded.church.id} and mm.status = 'active'
         and m.deleted_at is null and v.left_at is null
       group by u.id, u.email order by u.email`);
 

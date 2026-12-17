@@ -1,4 +1,4 @@
-import { accessGrant, member, ministryMembership } from '@church/db';
+import { accessGrant, grantMinistryLeader, member } from '@church/db';
 import { and, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ChurchRecipients } from '@/modules/core/application/church-recipients';
@@ -78,10 +78,7 @@ describe('a Church whose only admin is its Owner', () => {
 
   it('sends the Owner the digest of a transfer that leaves a Ministry without a leader', async () => {
     const userId = UserId.from(fixture.dualMemberAB);
-    await testDb
-      .update(ministryMembership)
-      .set({ ministryAccessLevel: 'leader' })
-      .where(eq(ministryMembership.id, fixture.dualMemberABMembershipInB));
+    await grantMinistryLeader({ db: testDb, churchId, ministryId, userId });
     const invitation = await buildMinistryInvitation({
       db: testDb,
       churchId: fixture.churchA.id,

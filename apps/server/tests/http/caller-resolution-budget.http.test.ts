@@ -1,5 +1,5 @@
 import { appConfig } from '@church/app-config';
-import { accessGrant, ministryMembership } from '@church/db';
+import { accessGrant, revokeMinistryLeader } from '@church/db';
 import { and, eq } from 'drizzle-orm';
 import {
   afterAll,
@@ -239,10 +239,12 @@ describe('caller resolution statement budget', () => {
       200,
     );
 
-    await db
-      .update(ministryMembership)
-      .set({ ministryAccessLevel: 'volunteer' })
-      .where(eq(ministryMembership.volunteerId, leaderVolunteerId));
+    await revokeMinistryLeader({
+      db,
+      churchId: CHURCH,
+      ministryIds: [worshipId],
+      userId: LEADER,
+    });
 
     const after = await app.inject({ method: 'GET', url: CAPABILITIES });
     expect(after.json()).toMatchObject({

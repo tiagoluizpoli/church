@@ -19,6 +19,7 @@ import {
 } from '@/seeds/e2e/recipes/shared-personas';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
 import { storedChurchRole } from '@/tests/test-support/stored-church-role';
+import { storedMinistryLevel } from '@/tests/test-support/stored-ministry-level';
 
 const ANCHOR: CalendarDay = parseCalendarDay({ value: '2026-03-15' });
 
@@ -103,7 +104,7 @@ describe('E2E shared personas recipe', () => {
       churchId: church.id,
     });
     const memberships = await testDb
-      .select({ accessLevel: ministryMembership.ministryAccessLevel })
+      .select({ accessLevel: storedMinistryLevel })
       .from(ministryMembership)
       .where(eq(ministryMembership.volunteerId, activeVolunteer?.id ?? ''));
     expect(memberships).toEqual([{ accessLevel: 'volunteer' }]);

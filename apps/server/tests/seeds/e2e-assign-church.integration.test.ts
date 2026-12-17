@@ -41,6 +41,7 @@ import {
 } from '@/seeds/e2e/recipes/assign-church';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
 import { storedChurchRole } from '@/tests/test-support/stored-church-role';
+import { storedMinistryLevel } from '@/tests/test-support/stored-ministry-level';
 
 const PLAN = {
   ministries: {
@@ -250,7 +251,7 @@ describe('Assign Church base for E2E journey recipes', () => {
     ).toEqual([]);
 
     const [leaderMembership] = await testDb
-      .select({ accessLevel: ministryMembership.ministryAccessLevel })
+      .select({ accessLevel: storedMinistryLevel })
       .from(ministryMembership)
       .where(
         eq(ministryMembership.volunteerId, graph.personas.leader.volunteerId),

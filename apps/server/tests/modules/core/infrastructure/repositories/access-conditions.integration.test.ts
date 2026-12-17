@@ -422,6 +422,86 @@ describe.each(CONDITIONS)('%s, where somebody else leads it', (_, leads) => {
   });
 });
 
+describe('a Ministry Leader grant that counts for nothing', () => {
+  const callerLeads = async ({
+    leads,
+    ministryId,
+  }: {
+    leads: typeof leadsMinistry;
+    ministryId: string;
+  }) => {
+    const [row] = await db
+      .select({
+        leads: leads({ userId: CALLER, churchId: CHURCH, ministryId }),
+      })
+      .from(ministry)
+      .limit(1);
+    return row?.leads;
+  };
+  const grant = (values: { ministryId: string; role?: string }) =>
+    db.insert(accessGrant).values({
+      churchId: CHURCH,
+      userId: CALLER,
+      role: 'ministry-leader',
+      ...values,
+    });
+
+  it.each(
+    CONDITIONS,
+  )('%s: no membership of that Ministry', async (_, leads) => {
+    await grant({ ministryId: MUSIC });
+    expect(await callerLeads({ leads, ministryId: MUSIC })).toBe(false);
+    // Nor of the one they do volunteer in.
+    expect(await callerLeads({ leads, ministryId: KIDS })).toBe(false);
+  });
+
+  it.each(CONDITIONS)('%s: another role', async (_, leads) => {
+    await grant({ ministryId: KIDS, role: 'admin' });
+    expect(await callerLeads({ leads, ministryId: KIDS })).toBe(false);
+    await grant({ ministryId: KIDS });
+    expect(await callerLeads({ leads, ministryId: KIDS })).toBe(true);
+  });
+
+  // The database allows both rows; only reading refuses them.
+  it.each(
+    CONDITIONS,
+  )('%s: a Ministry of another Church, whoever it is asked for', async (_, leads) => {
+    await grant({ ministryId: OTHER_KIDS });
+    const [profile] = await db
+      .select({ id: volunteer.id })
+      .from(volunteer)
+      .where(eq(volunteer.userId, CALLER));
+    await db.insert(ministryMembership).values({
+      churchId: CHURCH,
+      volunteerId: profile?.id ?? '',
+      ministryId: OTHER_KIDS,
+    });
+    expect(await callerLeads({ leads, ministryId: OTHER_KIDS })).toBe(false);
+    const rows = await db
+      .select({
+        name: ministry.churchId,
+        leads: leads({
+          userId: CALLER,
+          churchId: ministry.churchId,
+          ministryId: ministry.id,
+        }),
+      })
+      .from(ministry)
+      .where(eq(ministry.id, OTHER_KIDS));
+    expect(rows).toEqual([{ name: OTHER_CHURCH, leads: false }]);
+  });
+
+  it.each(CONDITIONS)('%s: given in another Church', async (_, leads) => {
+    await db.insert(accessGrant).values({
+      churchId: OTHER_CHURCH,
+      userId: CALLER,
+      ministryId: KIDS,
+      role: 'ministry-leader',
+    });
+    expect(await callerLeads({ leads, ministryId: KIDS })).toBe(false);
+  });
+});
+
 describe('a leadership that counts for nothing', () => {
   const holderLeads = async (condition: typeof leadsMinistry) => {
     const [row] = await db

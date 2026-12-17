@@ -36,6 +36,7 @@ import {
 } from '@/tests/test-support/identity-fixtures';
 import { buildDrizzleMembershipChanges } from '@/tests/test-support/membership-changes';
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
+import { storedMinistryLevel } from '@/tests/test-support/stored-ministry-level';
 
 const verificationCodeRepository =
   new DrizzleInvitationVerificationCodeRepository({
@@ -408,7 +409,11 @@ describe('checkpoint-three redemption persistence', () => {
       },
     );
     const [membership] = await testDb
-      .select()
+      .select({
+        id: ministryMembership.id,
+        ministryId: ministryMembership.ministryId,
+        ministryAccessLevel: storedMinistryLevel,
+      })
       .from(ministryMembership)
       .where(eq(ministryMembership.volunteerId, volunteerId));
     const grantedRoles = await testDb

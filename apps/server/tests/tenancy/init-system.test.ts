@@ -58,11 +58,17 @@ describe('runInitSystem', () => {
     const grants = await testDb.select().from(schema.accessGrant);
     expect(grants).toMatchObject([
       { userId: members[0]?.userId, role: 'owner', ministryId: null },
+      {
+        userId: members[0]?.userId,
+        churchId: organizations[0]?.id,
+        role: 'ministry-leader',
+        ministryId: result.ministry.id,
+      },
     ]);
 
     const links = await testDb.select().from(schema.ministryMembership);
     expect(links).toHaveLength(1);
-    expect(links[0]?.ministryAccessLevel).toBe('leader');
+    expect(links[0]?.ministryId).toBe(result.ministry.id);
 
     // Provisioned through the Platform Operator operation — a Church
     // Invitation for the admin exists alongside the granted membership.

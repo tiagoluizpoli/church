@@ -3,6 +3,7 @@ import {
   assignmentAudit,
   availabilityCheck,
   church,
+  grantMinistryLeader,
   identityAudit,
   ministry,
   ministryInvitation,
@@ -483,10 +484,12 @@ describe('DrizzleVolunteerTransferRepository.executeTransfer — digest recipien
   }
 
   async function promoteDepartingVolunteerToLeader(): Promise<void> {
-    await testDb
-      .update(ministryMembership)
-      .set({ ministryAccessLevel: 'leader' })
-      .where(eq(ministryMembership.id, fixture.dualMemberABMembershipInB));
+    await grantMinistryLeader({
+      db: testDb,
+      churchId: fixture.churchB.id,
+      ministryId: fixture.ministryInB,
+      userId: fixture.dualMemberAB,
+    });
   }
 
   it('selects an ordinary digest with no recipients — never an escalation — when a non-leader departs a Ministry that already has no leader', async () => {

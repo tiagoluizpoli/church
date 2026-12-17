@@ -16,6 +16,7 @@ import {
 } from '@/seeds/e2e/recipes/people-journey';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
 import { storedChurchRole } from '@/tests/test-support/stored-church-role';
+import { storedMinistryLevel } from '@/tests/test-support/stored-ministry-level';
 
 const ANCHOR: CalendarDay = parseCalendarDay({ value: '2026-03-15' });
 
@@ -39,7 +40,7 @@ async function membershipOf({ journey, userId }: MembershipOfInput) {
   const [row] = await testDb
     .select({
       id: ministryMembership.id,
-      level: ministryMembership.ministryAccessLevel,
+      level: storedMinistryLevel,
       status: ministryMembership.status,
     })
     .from(ministryMembership)

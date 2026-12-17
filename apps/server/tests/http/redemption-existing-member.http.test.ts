@@ -71,6 +71,7 @@ import { createSchedulingManagers } from '@/tests/test-support/scheduling-schedu
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 import { storedChurchRole } from '@/tests/test-support/stored-church-role';
 import { storeMemberInvitation } from '@/tests/test-support/stored-member-invitation';
+import { storedMinistryLevel } from '@/tests/test-support/stored-ministry-level';
 
 const ROLLOUT_REVOCATION = readFileSync(
   fileURLToPath(
@@ -545,7 +546,7 @@ describe('Existing-member Ministry Invitation HTTP boundary', () => {
         .select({
           volunteerId: ministryMembership.volunteerId,
           ministryId: ministryMembership.ministryId,
-          ministryAccessLevel: ministryMembership.ministryAccessLevel,
+          ministryAccessLevel: storedMinistryLevel,
         })
         .from(ministryMembership)
         .where(eq(ministryMembership.volunteerId, profiles[0]?.id ?? ''));
@@ -615,7 +616,7 @@ describe('Existing-member Ministry Invitation HTTP boundary', () => {
       const rows = await testDb
         .select({
           ministryId: ministryMembership.ministryId,
-          ministryAccessLevel: ministryMembership.ministryAccessLevel,
+          ministryAccessLevel: storedMinistryLevel,
         })
         .from(ministryMembership)
         .innerJoin(volunteer, eq(volunteer.id, ministryMembership.volunteerId))

@@ -3,9 +3,9 @@ import {
   church,
   invitation as churchInvitation,
   member as churchMember,
+  grantMinistryLeader,
   ministry,
   ministryInvitation,
-  ministryMembership,
   notification,
   organization,
   outboxMessage,
@@ -1092,10 +1092,12 @@ describe('Volunteer Transfer digests through the Notifier (ticket #623, integrat
   });
 
   it("escalates to ChurchAdmins when the departing Volunteer was the Ministry's last active leader", async () => {
-    await testDb
-      .update(ministryMembership)
-      .set({ ministryAccessLevel: 'leader' })
-      .where(eq(ministryMembership.id, fixture.dualMemberABMembershipInB));
+    await grantMinistryLeader({
+      db: testDb,
+      churchId: fixture.churchB.id,
+      ministryId: fixture.ministryInB,
+      userId: fixture.dualMemberAB,
+    });
 
     await confirmTransfer();
     const emailSender = new CaptureEmailSender({

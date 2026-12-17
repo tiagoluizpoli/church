@@ -46,6 +46,7 @@ import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 import { storedChurchRole } from '@/tests/test-support/stored-church-role';
+import { storedMinistryLevel } from '@/tests/test-support/stored-ministry-level';
 
 vi.mock('@/main/di/server-auth', () => ({
   auth: { api: { getSession: vi.fn() } },
@@ -292,7 +293,7 @@ describe('PATCH /people/:memberId/church-access', () => {
     expect(await roleOf(memberId('ben'))).toBe('member');
     const memberships = await db
       .select({
-        level: ministryMembership.ministryAccessLevel,
+        level: storedMinistryLevel,
         status: ministryMembership.status,
       })
       .from(ministryMembership)

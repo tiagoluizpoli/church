@@ -82,6 +82,7 @@ import { createMinistryInvitationTestHarness } from '@/tests/test-support/minist
 import { RedemptionControllers } from '@/tests/test-support/redemption-controllers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 import { storedChurchRole } from '@/tests/test-support/stored-church-role';
+import { storedMinistryLevel } from '@/tests/test-support/stored-ministry-level';
 
 type IdentityFault =
   | 'after-account'
@@ -569,7 +570,11 @@ describe('Church invitation redemption HTTP boundary', () => {
       volunteerId: createdVolunteer.id,
     });
     const [membership] = await testDb
-      .select()
+      .select({
+        id: ministryMembership.id,
+        ministryId: ministryMembership.ministryId,
+        ministryAccessLevel: storedMinistryLevel,
+      })
       .from(ministryMembership)
       .where(eq(ministryMembership.volunteerId, createdVolunteer.id));
     expect(membership?.ministryId).toBe(fixture.ministryOneA);
@@ -636,7 +641,11 @@ describe('Church invitation redemption HTTP boundary', () => {
       .where(eq(volunteer.userId, redeemedUser.id));
     expect(profiles).toHaveLength(1);
     const memberships = await testDb
-      .select()
+      .select({
+        id: ministryMembership.id,
+        ministryId: ministryMembership.ministryId,
+        ministryAccessLevel: storedMinistryLevel,
+      })
       .from(ministryMembership)
       .where(eq(ministryMembership.volunteerId, profiles[0]?.id ?? ''));
     expect(memberships).toEqual([
@@ -1782,7 +1791,7 @@ describe('admin Church Invitations from the Invite dialog over HTTP (Spec 15)', 
       : await testDb
           .select({
             ministryId: ministryMembership.ministryId,
-            ministryAccessLevel: ministryMembership.ministryAccessLevel,
+            ministryAccessLevel: storedMinistryLevel,
           })
           .from(ministryMembership)
           .where(eq(ministryMembership.volunteerId, profile.id));

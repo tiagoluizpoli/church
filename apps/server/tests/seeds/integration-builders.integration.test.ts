@@ -1,4 +1,5 @@
 import {
+  accessGrant,
   actuallyServes,
   assignment,
   assignmentAudit,
@@ -357,9 +358,23 @@ describe('integration composition of the shared seed builders', () => {
       churchId: CHURCH_ID,
       ministryId: ministry.id,
       volunteerId: built.volunteer.id,
-      ministryAccessLevel: 'leader',
       status: 'active',
     });
+    const grants = await testDb
+      .select({
+        churchId: accessGrant.churchId,
+        ministryId: accessGrant.ministryId,
+        role: accessGrant.role,
+      })
+      .from(accessGrant)
+      .where(eq(accessGrant.userId, built.user.id));
+    expect(grants).toEqual([
+      {
+        churchId: CHURCH_ID,
+        ministryId: ministry.id,
+        role: 'ministry-leader',
+      },
+    ]);
   });
 
   it('composes a scheduling graph from Cycle to audited Assignment', async () => {

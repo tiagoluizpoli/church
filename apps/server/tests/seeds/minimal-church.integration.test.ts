@@ -24,6 +24,7 @@ import {
 } from '@/seeds/recipes/minimal-church';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
 import { storedChurchRole } from '@/tests/test-support/stored-church-role';
+import { storedMinistryLevel } from '@/tests/test-support/stored-ministry-level';
 
 interface ExpectAuthenticatableInput {
   userId: string;
@@ -168,7 +169,13 @@ describe('minimal Church seed recipe', () => {
     });
 
     const memberships = await testDb
-      .select()
+      .select({
+        id: ministryMembership.id,
+        churchId: ministryMembership.churchId,
+        ministryId: ministryMembership.ministryId,
+        ministryAccessLevel: storedMinistryLevel,
+        status: ministryMembership.status,
+      })
       .from(ministryMembership)
       .where(
         eq(

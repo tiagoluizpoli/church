@@ -1,4 +1,4 @@
-import { ministryMembership } from '@church/db';
+import { accessGrant } from '@church/db';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ChurchRecipients } from '@/modules/core/application/church-recipients';
@@ -50,9 +50,8 @@ function resolve({ churchId, ministryId, excludeUserId }: ResolveInput = {}) {
 
 async function demoteLeaders(): Promise<void> {
   await schedulingTestDb
-    .update(ministryMembership)
-    .set({ ministryAccessLevel: 'volunteer' })
-    .where(eq(ministryMembership.ministryId, seed.ministryAId));
+    .delete(accessGrant)
+    .where(eq(accessGrant.ministryId, seed.ministryAId));
 }
 
 async function addAdmin(userId: string): Promise<void> {

@@ -1,5 +1,6 @@
 import { appConfig } from '@church/app-config';
 import {
+  accessGrant,
   account,
   actuallyServes,
   assignment,
@@ -72,6 +73,7 @@ import { testLocale } from '@/tests/test-support/fastify-locale';
 import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
 import { countStatementsOf } from '@/tests/test-support/statement-count';
 import { storedChurchRole } from '@/tests/test-support/stored-church-role';
+import { storedMinistryLevel } from '@/tests/test-support/stored-ministry-level';
 
 const ANCHOR = parseCalendarDay({ value: '2026-03-15' });
 /**
@@ -134,6 +136,12 @@ async function activeMembershipCounts({
     .orderBy(ministry.name);
 }
 
+/** Whether the raw row `mv` of `ministry_membership` belongs to a leader of that Ministry. */
+const leadsInRaw = sql`exists (select 1 from access_grant g
+  join volunteer holder on holder.user_id = g.user_id
+  where holder.id = mv.volunteer_id and g.ministry_id = mv.ministry_id
+    and g.role = 'ministry-leader')`;
+
 interface LeaderCountInput extends ChurchIdInput {
   ministryName: string;
 }
@@ -150,7 +158,7 @@ async function ministryLeaderCount({
       and(
         eq(ministry.churchId, churchId),
         eq(ministry.name, ministryName),
-        eq(ministryMembership.ministryAccessLevel, 'leader'),
+        eq(storedMinistryLevel, 'leader'),
         eq(ministryMembership.status, 'active'),
       ),
     );
@@ -658,7 +666,8 @@ describe('development seed recipe', () => {
       ministry: string;
       level: string;
     }>(sql`
-      select u.email, m.name as ministry, mv.ministry_access_level::text as level
+      select u.email, m.name as ministry, 
+        case when ${leadsInRaw} then 'leader' else 'volunteer' end as level
       from ${ministryMembership} mv
       join ${ministry} m on m.id = mv.ministry_id
       join ${volunteer} v on v.id = mv.volunteer_id
@@ -679,7 +688,7 @@ describe('development seed recipe', () => {
     expect(
       await queryCount({
         query: sql`select count(*) as value from ${ministryMembership} mv
-          where mv.ministry_access_level = 'volunteer'
+          where not ${leadsInRaw}
             and not exists (select 1 from ${ministryMembershipRole} q where q.ministry_membership_id = mv.id)`,
       }),
     ).toBe(0);
@@ -2310,9 +2319,9 @@ describe('development seed recipe', () => {
       label: 'a Kids Ministry leader is demoted',
       problem: 'Kids',
       break: async ({ tx }: SeedTransactionInput) => {
-        await tx.execute(sql`update ${ministryMembership} set ministry_access_level = 'volunteer'
-          where id = (select mv.id from ${ministryMembership} mv join ${ministry} m on m.id = mv.ministry_id
-            where m.name = 'Kids' and mv.ministry_access_level = 'leader' order by mv.id limit 1)`);
+        await tx.execute(sql`delete from ${accessGrant}
+          where id = (select g.id from ${accessGrant} g join ${ministry} m on m.id = g.ministry_id
+            where m.name = 'Kids' and g.role = 'ministry-leader' order by g.id limit 1)`);
       },
     },
     {
@@ -2329,7 +2338,7 @@ describe('development seed recipe', () => {
       break: async ({ tx }: SeedTransactionInput) => {
         await tx.execute(sql`delete from ${ministryMembership}
           where id = (select mv.id from ${ministryMembership} mv join ${ministry} m on m.id = mv.ministry_id
-            where m.name = 'Intercessão' and mv.ministry_access_level = 'volunteer' order by mv.id limit 1)`);
+            where m.name = 'Intercessão' and not ${leadsInRaw} order by mv.id limit 1)`);
       },
     },
     {

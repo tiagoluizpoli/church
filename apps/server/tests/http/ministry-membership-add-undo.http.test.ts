@@ -592,6 +592,31 @@ describe('POST /ministries/:ministryId/members/:membershipId/undo', () => {
     expect(await outbox()).toHaveLength(1);
   });
 
+  it('tells a Ministry leader there is nothing to undo once the leader added has left, and undoes nothing', async () => {
+    const { membershipId, undoWindow } = await added({
+      as: 'ada',
+      member: 'pat',
+      level: 'leader',
+      roleIds: [],
+    });
+    const asLeader = () =>
+      undo({ as: 'lea', membershipId, undoKey: undoWindow.undoKey });
+    const whileActive = await asLeader();
+    await db
+      .update(ministryMembership)
+      .set({ status: 'inactive', leftAt: new Date(NOW) })
+      .where(eq(ministryMembership.id, membershipId));
+
+    const onceEnded = await asLeader();
+
+    expect(whileActive.statusCode).toBe(403);
+    expect(whileActive.json().error).toBe('FORBIDDEN');
+    expect(onceEnded.statusCode).toBe(409);
+    expect(onceEnded.json().error).toBe('UNDO_WINDOW_CLOSED');
+    expect(await membershipById(membershipId)).toEqual({ id: membershipId });
+    expect(await outbox()).toHaveLength(1);
+  });
+
   it('answers 404 for an unknown membership or one of another Ministry', async () => {
     const { membershipId, undoWindow } = await added({
       as: 'ada',

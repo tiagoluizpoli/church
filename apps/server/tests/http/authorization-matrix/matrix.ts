@@ -1,6 +1,11 @@
 import { appendFileSync } from 'node:fs';
 import { env } from '@church/env/server';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  type AskedPermissions,
+  findFalseDeclaration,
+  recordAskedPermissions,
+} from './asked-permissions';
 import { PERSONA_KEYS, type PersonaKey } from './personas';
 import { runRolledBack } from './rolled-back-case';
 import { buildMatrixWorld, type MatrixWorld } from './world';
@@ -177,14 +182,17 @@ function operationName<Targets>({
 
 /**
  * Registers one test per (operation, persona) of a row group, in random
- * order, each inside a transaction rolled back afterwards.
+ * order, each inside a transaction rolled back afterwards. Each also checks
+ * that the request asked the permission its operation declares.
  */
 export function describeRowGroup<Targets>(group: RowGroup<Targets>): void {
   describe(`authorization matrix: ${group.name}`, { shuffle: true }, () => {
     let world: MatrixWorld;
     let targets: Targets;
+    let askedPermissions: AskedPermissions;
 
     beforeAll(async () => {
+      askedPermissions = recordAskedPermissions();
       world = await buildMatrixWorld();
       targets = await group.targets(world);
     }, 300_000);
@@ -196,12 +204,21 @@ export function describeRowGroup<Targets>(group: RowGroup<Targets>): void {
     for (const operation of group.operations) {
       for (const persona of PERSONA_KEYS) {
         it(`${operationName(operation)} as ${persona}`, async () => {
+          askedPermissions.take();
           const observed = await runRolledBack({
             pool: world.appPool,
             run: () => call({ world, targets, operation, persona }),
           });
           recordObserved({ group, operation, persona, observed });
           expect(observed).toEqual(operation.expected[persona]);
+          const { method, route, operationId } = operation;
+          expect(
+            findFalseDeclaration({
+              operation: operationId ?? `${method} ${route}`,
+              persona,
+              asked: askedPermissions.take(),
+            }),
+          ).toBeNull();
         });
       }
     }

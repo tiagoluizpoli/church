@@ -53,7 +53,7 @@ const authorityGuard = {
 };
 
 /** Stands for whatever the gatekeeper hands out; the controller only passes it on. */
-const CALLER_ACCESS = { can: vi.fn() };
+const CALLER_ACCESS = { can: vi.fn(), conditionsFor: vi.fn() };
 
 let app: FastifyTypedInstance;
 
@@ -104,6 +104,7 @@ beforeEach(() => {
     createActiveChurchResolution(),
   );
   authorityGuard.resolveAccess.mockResolvedValue(CALLER_ACCESS);
+  CALLER_ACCESS.conditionsFor.mockReturnValue([{}]);
   authorityGuard.decidePermissionAnywhere.mockResolvedValue({ allowed: true });
 });
 
@@ -141,9 +142,8 @@ describe('Ministry controller authorization wiring', () => {
       volunteerId: null,
     });
 
-    authorityGuard.decidePermissionAnywhere.mockResolvedValueOnce({
-      allowed: false,
-    });
+    // Held nowhere: the list's access answers the 403 itself.
+    CALLER_ACCESS.conditionsFor.mockReturnValueOnce([]);
     const response = await app.inject({
       method: 'GET',
       url: '/api/v1/ministries',

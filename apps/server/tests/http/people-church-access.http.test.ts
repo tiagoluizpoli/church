@@ -302,7 +302,7 @@ describe('PATCH /people/:memberId/church-access', () => {
     expect(rows[0]?.correlationId.length).toBeGreaterThan(0);
   });
 
-  it('demotes an admin while another remains, leaving Ministry participation intact', async () => {
+  it('demotes an admin, leaving Ministry participation intact', async () => {
     const res = await change({
       as: 'ada',
       target: memberId('ben'),
@@ -351,7 +351,7 @@ describe('PATCH /people/:memberId/church-access', () => {
     expect(await audits()).toEqual([]);
   });
 
-  it('lets an admin remove their own access while another admin remains, and refuses their next privileged request', async () => {
+  it('lets an admin remove their own access, and refuses their next privileged request', async () => {
     const res = await change({
       as: 'ada',
       target: memberId('ada'),

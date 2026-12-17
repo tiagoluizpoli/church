@@ -206,7 +206,7 @@ describe('Core Schema Integration', () => {
     });
   });
 
-  describe('Access Level Model', () => {
+  describe('Team leadership', () => {
     it('should identify a team leader via ministry_membership_team.access_level, scoped to that team', async () => {
       const [insertedMinistry] = await testDb
         .insert(ministry)

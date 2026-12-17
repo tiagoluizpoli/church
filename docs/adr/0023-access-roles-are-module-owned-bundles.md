@@ -17,6 +17,6 @@ This supersedes two bullets of ADR-0009. "Church access is `member.role`": `memb
 ## Consequences
 
 - The switch keeps intent. An authorization matrix test is written against today's `AuthorityService` first, and it must pass unchanged after the switch. The only intended differences are Owner, Finance, Admin no longer seeing bills, and no last-admin guard. Each one is its own change with its own test.
-- One migration turns each `admin` into an Admin grant and each `leader` into a Ministry Leader grant, makes each Church's earliest admin its Owner, and drops `ministry_access_level`. Admin and leader counts are checked before and after.
+- Five migrations, run together, turn each `admin` into an Admin grant and each `leader` into a Ministry Leader grant, make each Church's earliest admin its Owner, and drop `ministry_access_level`. Admin and leader counts are checked before and after.
 - A conditional permission is always checked against the actual record (`subject('Type', row)`), never against a bare type: CASL answers "at least one" for a bare type. A guard enforces this on write paths.
 - Owner is expanded to the management permissions of the Modules that are on, never to CASL's `manage all`.

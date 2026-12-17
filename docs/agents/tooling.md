@@ -482,7 +482,13 @@ except the table definitions in `packages/db/src/schema/`. Of the packages only
 `db` and `auth` can import `@church/db` (the boundary guard stops the rest). It
 refuses:
 
-- a read of `member.role` or `ministryMembership.ministryAccessLevel`: the
+- the grant table, `access_grant`, in any file but the conditions and the grant
+  repository (`packages/db/src/access-grants.ts`), which is the one place that
+  writes it for the app, the scripts and the seeds. Under any name, through any
+  import, or in raw SQL.
+- a read of `member.betterAuthRole` or
+  `ministryMembership.ministryAccessLevel`. The first is Better Auth's own
+  column, always `member`, and says nothing about access. Refused are the
   column under another name, the whole row, a relation that returns it
   (`with: { members: … }`), or raw SQL. Writing is not a read: the keys of
   `.values()` and `.set()` pass. The few functions that may read are listed in
@@ -527,7 +533,7 @@ or it fails. `<layer>` is `api`, `application`, `domain` or `infrastructure`.
 | `database` | `packages/db/src/`: its top-level files, `schemas/`, `scripts/` and `schema/index.ts` | anything |
 | `paid` | server `modules/<module>/<layer>/` for every Module in `PAID_MODULES`, and its tables in `packages/db/src/schema/<module>/` | Core, server shared, libraries, reusable, building blocks, database |
 | `separate-core` | the same two places for every Module in `SEPARATE_CORE_MODULES`: Billing, which is part of Core, never paid, and owns the Finance role | Core, server shared, libraries, reusable, building blocks, database |
-| `core` | server `modules/core/<layer>/`, `packages/auth/`, and the tables in `schema/core/`, `schema/notifications/` and `schema/email/` | server shared, libraries, reusable, building blocks, database |
+| `core` | server `modules/core/<layer>/`, `packages/auth/`, and the tables in `schema/core/`, `schema/notifications/`, `schema/email/` and `schema/permissions/` | server shared, libraries, reusable, building blocks, database |
 | `server-shared` | server `shared/<layer>/` | server shared, libraries, reusable, building blocks, database |
 | `library` | `packages/` `app-config`, `domain-rules`, `env` and `i18n` | libraries, reusable, building blocks |
 | `reusable` | `libs/*` (ADR-0028) | reusable, building blocks and npm packages; never `@church/*` |

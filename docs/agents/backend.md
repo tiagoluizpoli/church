@@ -122,7 +122,7 @@ below, added when the file is created.
 
 Tables live in one folder per Module under `packages/db/src/schema/`: `core/`,
 `scheduling/`, and one per Supporting Module that owns tables
-(`notifications/`, `email/`). Each file holds one Module's tables, because the
+(`notifications/`, `email/`, `permissions/`). Each file holds one Module's tables, because the
 boundary guard reads a table's Module from its folder. `schema/index.ts`
 re-exports every file, so `@church/db` imports never name the folder.
 

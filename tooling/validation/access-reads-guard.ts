@@ -3,8 +3,11 @@ import ts from 'typescript';
 import { readApplicationSourceFiles, type SourceFile } from './source-files';
 
 // Who is a Church admin and who leads a Ministry is read in one file, the
-// shared conditions (#1713). Writing the two columns is not a read: the keys of
-// `.values({ … })` and `.set({ … })` are never refused.
+// shared conditions (#1713). Church admins are grants (#1714): only the
+// conditions and the grant repository touch that table. Better Auth's own role
+// column still exists and says nothing about access, so nobody reads it either.
+// Writing the two columns is not a read: the keys of `.values({ … })` and
+// `.set({ … })` are never refused.
 const CHECKED_PATH_PATTERN =
   /^(?:apps\/server\/(?:src|seeds)|packages\/[^/]+\/src)\/(?!schema\/)/;
 // `@church/db` by any of its paths to the tables, or a relative path to them.
@@ -12,7 +15,7 @@ const SCHEMA_MODULE_PATTERN =
   /^@church\/db(?:\/index|\/schema(?:\/.+)?)?$|^\.{1,2}\/(?:.+\/)?schema(?:\/.+)?$/;
 
 const ACCESS_COLUMNS = {
-  member: { column: 'role', sqlTable: 'member', sqlColumn: 'role' },
+  member: { column: 'betterAuthRole', sqlTable: 'member', sqlColumn: 'role' },
   ministryMembership: {
     column: 'ministryAccessLevel',
     sqlTable: 'ministry_membership',
@@ -31,9 +34,15 @@ const CONDITIONS_PATH = `${REPOSITORIES}/access-conditions.ts`;
 const INFORMATION_CONDITION = 'isMinistryLeaderForInformationOnly';
 const CONDITIONS = new Set([
   'isChurchAdmin',
+  'isChurchOwner',
+  'churchRolesHeld',
   'leadsMinistry',
   INFORMATION_CONDITION,
 ]);
+
+const GRANT_REPOSITORY_PATH = 'packages/db/src/access-grants.ts';
+const GRANT_TABLE = 'accessGrant';
+const GRANT_SQL_PATTERN = /\baccess_grant\b/;
 
 interface Place {
   path: string;
@@ -46,7 +55,6 @@ interface Allowance extends Place {
 }
 
 const ALLOWED_READS: Allowance[] = [
-  { path: CONDITIONS_PATH, in: 'isChurchAdmin', reason: 'the condition' },
   { path: CONDITIONS_PATH, in: 'leadership', reason: 'the condition' },
   {
     path: `${REPOSITORIES}/drizzle-ministry-membership.repository.ts`,
@@ -59,11 +67,6 @@ const ALLOWED_READS: Allowance[] = [
     reason: 'names the level of an ended membership too; settled in #1715',
   },
   {
-    path: 'packages/db/src/tenancy.ts',
-    in: 'addChurchMember',
-    reason: 'a writer: compares the stored value with the one it writes',
-  },
-  {
     path: 'apps/server/src/scripts/init-system.ts',
     in: 'runInitSystem',
     reason: 'a writer: adds the leader membership only when there is none',
@@ -73,16 +76,13 @@ const ALLOWED_READS: Allowance[] = [
     in: 'buildMinistryMemberships',
     reason: 'a writer: returns the rows it has just written',
   },
-  ...[
-    'ministryProblems',
-    'churchProblems',
-    'graphWideProblems',
-    'membershipNoticeProblems',
-  ].map((name) => ({
-    path: 'apps/server/seeds/development/verify.ts',
-    in: name,
-    reason: 'checks the rows the seed wrote; decides and shows nothing',
-  })),
+  ...['ministryProblems', 'graphWideProblems', 'membershipNoticeProblems'].map(
+    (name) => ({
+      path: 'apps/server/seeds/development/verify.ts',
+      in: name,
+      reason: 'checks the rows the seed wrote; decides and shows nothing',
+    }),
+  ),
 ];
 
 /**
@@ -383,6 +383,20 @@ function tablesRead({
   return tablesInSql({ node, names });
 }
 
+/** The grant table by its name, however it was reached, or in raw SQL. */
+function usesGrantTable(node: ts.Node): boolean {
+  if (ts.isIdentifier(node)) return node.text === GRANT_TABLE;
+  if (ts.isStringLiteralLike(node)) {
+    return node.text === GRANT_TABLE || GRANT_SQL_PATTERN.test(node.text);
+  }
+  return (
+    (ts.isTemplateHead(node) ||
+      ts.isTemplateMiddle(node) ||
+      ts.isTemplateTail(node)) &&
+    GRANT_SQL_PATTERN.test(node.text)
+  );
+}
+
 /** The names the file gives to the conditions, and to the constants that hold one. */
 class ConditionNames {
   private readonly functions = new Map(
@@ -507,6 +521,7 @@ function checkFile({
   const informationHere = INFORMATION_PLACES.filter(
     (place) => place.path === path,
   );
+  const mayUseGrants = [CONDITIONS_PATH, GRANT_REPOSITORY_PATH].includes(path);
   const allowIn = ({ places, node }: { places: Place[]; node: ts.Node }) => {
     const place = places.find((candidate) => candidate.in === placeOf(node));
     if (place) used.add(place);
@@ -523,6 +538,12 @@ function checkFile({
       report({
         node,
         text: `reads ${table}.${column}; ask a shared condition (access-conditions.ts) instead`,
+      });
+    }
+    if (!mayUseGrants && usesGrantTable(node)) {
+      report({
+        node,
+        text: `uses access_grant; only the shared conditions and the grant repository (${GRANT_REPOSITORY_PATH}) may`,
       });
     }
     if (

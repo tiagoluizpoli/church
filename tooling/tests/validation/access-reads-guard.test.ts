@@ -40,9 +40,9 @@ describe('access reads guard', () => {
     expect(
       check({
         path,
-        source: inFunction("return eq(member.role, 'admin');"),
+        source: inFunction("return eq(member.betterAuthRole, 'member');"),
       }),
-    ).toEqual([`${path}:3: planted reads member.role; ${READ_FIX}`]);
+    ).toEqual([`${path}:3: planted reads member.betterAuthRole; ${READ_FIX}`]);
     expect(
       check({
         path,
@@ -56,11 +56,17 @@ describe('access reads guard', () => {
   });
 
   it.each([
-    ['a renamed import', "return eq(churchMember.role, 'admin');"],
-    ['an alias', "const other = alias(member, 'other'); return other.role;"],
-    ['a second name', 'const other = member; return other.role;'],
-    ['a bracket', "return member['role'];"],
-    ['a destructured column', 'const { role } = member; return role;'],
+    ['a renamed import', "return eq(churchMember.betterAuthRole, 'member');"],
+    [
+      'an alias',
+      "const other = alias(member, 'other'); return other.betterAuthRole;",
+    ],
+    ['a second name', 'const other = member; return other.betterAuthRole;'],
+    ['a bracket', "return member['betterAuthRole'];"],
+    [
+      'a destructured column',
+      'const { betterAuthRole } = member; return betterAuthRole;',
+    ],
     ['a whole row', 'return db.select().from(member);'],
     [
       'a whole row of a join',
@@ -88,7 +94,7 @@ describe('access reads guard', () => {
     ['raw SQL, quoted', `return sql\`select "role" from "member"\`;`],
   ])('refuses a Church access read through %s', (_, body) => {
     expect(check({ source: inFunction(body) })).toEqual([
-      `${REPOSITORY}:3: planted reads member.role; ${READ_FIX}`,
+      `${REPOSITORY}:3: planted reads member.betterAuthRole; ${READ_FIX}`,
     ]);
   });
 
@@ -124,9 +130,9 @@ class Planted {
   ])('refuses a read through the tables of %s', (from) => {
     const source = `import { member } from '${from}';
 import * as tables from '${from}';
-export const planted = () => [member.role, tables.member.role];`;
+export const planted = () => [member.betterAuthRole, tables.member.betterAuthRole];`;
     expect(check({ source })).toEqual([
-      `${REPOSITORY}:3: planted reads member.role; ${READ_FIX}`,
+      `${REPOSITORY}:3: planted reads member.betterAuthRole; ${READ_FIX}`,
     ]);
     expect(
       check({
@@ -155,14 +161,52 @@ export const planted = () => held.ministryAccessLevel;`,
       check({
         source: `import { invitation, member, ministryInvitation, ministryMembership } from '@church/db';
 export async function write(db, level) {
-  await db.insert(member).values({ role: level });
-  await db.update(member).set({ role: level }).where(eq(member.id, '1'));
+  await db.insert(member).values({ betterAuthRole: 'member' });
+  await db.update(member).set({ betterAuthRole: 'member' }).where(eq(member.id, '1'));
   await db.insert(ministryMembership).values({ ministryAccessLevel: level }).returning({ id: ministryMembership.id });
-  await db.select({ role: invitation.role, level: ministryInvitation.ministryAccessLevel }).from(invitation);
+  await db.select({ role: invitation.offeredAccessRole, level: ministryInvitation.ministryAccessLevel }).from(invitation);
   await db.select({ id: member.id }).from(member).for('update', { of: member });
 }`,
       }),
     ).toEqual([]);
+  });
+
+  it.each([
+    ['an import', "import { accessGrant } from '@church/db';"],
+    [
+      'a renamed import',
+      "import { accessGrant as g } from '@church/db/schema';",
+    ],
+    [
+      'a deep import',
+      "import { accessGrant } from '../schema/permissions/access-grants';",
+    ],
+    ['another export', "export { accessGrant } from '@church/db';"],
+    ['a namespace', 'const t = schema.accessGrant;'],
+    ['a bracket', "const t = schema['accessGrant'];"],
+    ['a relational query', 'db.query.accessGrant.findFirst();'],
+    ['raw SQL', "db.execute('select role from access_grant');"],
+    [
+      'raw SQL in a template',
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: the planted source holds a template
+      'sql`delete from "access_grant" where id = ${id}`;',
+    ],
+  ])('refuses the grant table outside its two files, through %s', (_, source) => {
+    for (const path of PLACES) {
+      expect(check({ path, source })).toEqual([
+        expect.stringMatching(
+          /:1: .+ uses access_grant; only the shared conditions and the grant repository/,
+        ),
+      ]);
+    }
+  });
+
+  it.each([
+    'apps/server/src/modules/core/infrastructure/repositories/access-conditions.ts',
+    'packages/db/src/access-grants.ts',
+  ])('lets %s use the grant table', (path) => {
+    const source = "import { accessGrant } from '@church/db';";
+    expect(check({ path, source })).toEqual([]);
   });
 
   it('refuses a condition inside a locking select', () => {
@@ -187,6 +231,19 @@ class Planted {
     ).toEqual(refused);
     expect(check({ source: source('leads: rowLeads') })).toEqual(refused);
     expect(check({ source: source('id: volunteer.id') })).toEqual([]);
+  });
+
+  it.each([
+    'isChurchAdmin',
+    'isChurchOwner',
+    'churchRolesHeld',
+    'leadsMinistry',
+  ])('refuses %s inside a locking select', (condition) => {
+    const source = `import { ${condition} } from './access-conditions';
+export const planted = () => db.select({ held: ${condition}({ userId, churchId }) }).from(volunteer).for('update');`;
+    expect(check({ source })).toEqual([
+      `${REPOSITORY}:2: planted asks a condition inside a locking select; lock first, then ask in a new statement`,
+    ]);
   });
 
   it.each([
@@ -256,7 +313,7 @@ function other() {
   });
 
   it('allows a named function only, and refuses an allowance nobody uses', () => {
-    const source = inFunction('return member.role;');
+    const source = inFunction('return member.betterAuthRole;');
     const allowance = { path: REPOSITORY, reason: 'a reason' };
     expect(
       checkAccessReads({
@@ -270,7 +327,7 @@ function other() {
         allowed: [{ ...allowance, in: 'another' }],
       }),
     ).toEqual([
-      `${REPOSITORY}:3: planted reads member.role; ${READ_FIX}`,
+      `${REPOSITORY}:3: planted reads member.betterAuthRole; ${READ_FIX}`,
       `${REPOSITORY}: another is allowed but reads neither column; remove the allowance`,
     ]);
   });

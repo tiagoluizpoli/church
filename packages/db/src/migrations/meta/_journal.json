@@ -764,6 +764,20 @@
       "when": 1797524990105,
       "tag": "0108_ministry_access_level_drop",
       "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1797537705247,
+      "tag": "0109_cycle_state_open",
+      "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1797537729966,
+      "tag": "0110_cycle_has_been_opened",
+      "breakpoints": true
     }
   ]
 }

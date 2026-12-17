@@ -1,6 +1,6 @@
 import type { DeliverableEmail, EmailTransport } from '@lunalabs/email';
 import type { Instant } from '@lunalabs/time';
-import type { OutboxRetryPolicy } from '@lunalabs/timed-work';
+import type { RetryPolicy } from '@lunalabs/timed-work';
 import type { INotifier } from './notifier.types';
 import type { ErrorReporter, TraceReader, UnitOfWork } from './observability';
 import type {
@@ -28,7 +28,7 @@ export interface IOutboxDrainer {
 }
 
 /** How the drainer retries, reclaims and prunes rows. */
-export interface OutboxDeliveryPolicy extends OutboxRetryPolicy {
+export interface OutboxDeliveryPolicy extends RetryPolicy {
   /** A row left `processing` this long is considered stranded and retried. */
   processingLeaseMs: number;
   /** An email attempt at or past this age since its first attempt fails for good. */

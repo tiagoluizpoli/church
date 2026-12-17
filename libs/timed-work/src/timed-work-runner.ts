@@ -1,5 +1,5 @@
 import { addMilliseconds, now, toDate } from '@lunalabs/time';
-import { nextRetryAt } from './outbox-retry-policy';
+import { nextRetryAt } from './retry-policy';
 import type { TimedJobRepository } from './timed-job.repository';
 import type { TimedJob } from './timed-job.types';
 import { TimedJobTimeoutError } from './timed-job-timeout-error';

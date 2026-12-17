@@ -5,7 +5,7 @@ import {
   setTestClock,
 } from '@lunalabs/time';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { hasExhaustedRetries, nextRetryAt } from '@/outbox-retry-policy';
+import { hasExhaustedRetries, nextRetryAt } from '@/retry-policy';
 
 const FIXED_NOW = parseInstant({ value: '2027-01-04T12:00:00Z' });
 const MINUTE_MS = 60_000;
@@ -21,7 +21,7 @@ function backoffMsAfter({ attempts }: { attempts: number }): number {
   return millisecondsBetween({ start: FIXED_NOW, end });
 }
 
-describe('outbox retry policy', () => {
+describe('retry policy', () => {
   beforeEach(() => {
     setTestClock({ instant: FIXED_NOW });
   });

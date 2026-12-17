@@ -37,12 +37,3 @@ export interface LockExistingMinistryMembershipInput {
   volunteerId: string;
   ministryId: MinistryId | string;
 }
-
-export interface TopUpMinistryMembershipInput {
-  db: AnyDrizzleDb;
-  churchId: ChurchId;
-  ministryId: string;
-  userId: AcceptMinistryInvitationInput['userId'];
-  membershipId: string;
-  grantedAccessLevel: 'leader' | 'volunteer';
-}

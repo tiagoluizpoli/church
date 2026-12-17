@@ -36,7 +36,6 @@ import type {
   InsertVolunteerInput,
   LockExistingMinistryMembershipInput,
   PersistedInvitationGrant,
-  TopUpMinistryMembershipInput,
 } from './drizzle-redemption.repository.types';
 import { getClient, withActiveVolunteer, withChurchIsolation } from './helpers';
 import {
@@ -214,23 +213,21 @@ export class DrizzleRedemptionRepository implements RedemptionRepository {
       volunteerId,
       ministryId: invitationGrant.ministryId,
     });
-    const membershipId = existingMembershipId
-      ? await this.topUpMinistryMembership({
-          db,
-          membershipId: existingMembershipId,
-          churchId,
-          userId,
-          ministryId: invitationGrant.ministryId,
-          grantedAccessLevel: invitationGrant.ministryAccessLevel,
-        })
-      : await insertMinistryMembership({
-          db,
-          churchId,
-          volunteerId,
-          userId,
-          ministryId: invitationGrant.ministryId,
-          ministryAccessLevel: invitationGrant.ministryAccessLevel,
-        });
+    const { ministryId, ministryAccessLevel } = invitationGrant;
+    // Existing access is never reduced: a volunteer offer leaves a leader alone.
+    if (existingMembershipId && ministryAccessLevel === 'leader') {
+      await grantMinistryLeader({ db, churchId, ministryId, userId });
+    }
+    const membershipId =
+      existingMembershipId ??
+      (await insertMinistryMembership({
+        db,
+        churchId,
+        volunteerId,
+        userId,
+        ministryId,
+        ministryAccessLevel,
+      }));
 
     await grantMinistryMembershipRoles({
       db,
@@ -480,19 +477,10 @@ export class DrizzleRedemptionRepository implements RedemptionRepository {
           eq(ministryMembership.status, 'active'),
         ),
       )
+      .orderBy(asc(ministryMembership.id))
       .limit(1)
       .for('no key update');
     return row?.id;
-  }
-
-  /** Existing access is never reduced: a volunteer offer leaves a leader alone. */
-  private async topUpMinistryMembership({
-    membershipId,
-    grantedAccessLevel,
-    ...leader
-  }: TopUpMinistryMembershipInput): Promise<string> {
-    if (grantedAccessLevel === 'leader') await grantMinistryLeader(leader);
-    return membershipId;
   }
 
   private async assertInvitationGrantScope({

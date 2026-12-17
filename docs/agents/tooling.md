@@ -513,7 +513,8 @@ import one; one imports only other reusable packages, building blocks, npm
 packages and `node:` built-ins. Any `@church/*` import fails, even one of a
 package no rule covers (`@church/config`), and so does a `@church/*` name in
 any dependency list of a `libs/*/package.json`. The Supporting Modules (email,
-notifications, file storage, document rendering) are all `libs/` packages.
+notifications, file storage, document rendering, permissions) are all `libs/`
+packages.
 
 A `libs/` package's scripts, configs and `.env.schema` never reach `../../`
 (`validate:workspace-scope` fails them): its scripts are plain Vitest. The
@@ -1650,6 +1651,7 @@ a rule is added; a new mechanical rule lands with its check or an issue.
 | UI is built from shadcn components where one exists | Frontend | Judgement | — | Review: whether a component fits is a design call |
 | The web reads `appConfig` by direct import | Frontend | Judgement | — | Review: states the allowed path; there is no fixed pattern to forbid |
 | Parked UI is gated at the mount point, not with CSS | Frontend | Judgement | — | Review: hiding by CSS has many shapes |
+| Only `@lunalabs/permissions` imports CASL (`@casl/*`), types included | Spec [#1543](https://github.com/tiagoluizpoli/church/issues/1543) | Mechanical | Grit plugin | Enforced: `tooling/biome/no-casl-import.grit`, with its fixture test. Not `noRestrictedImports`: the per-folder overrides in `biome.json` replace those options |
 | The web makes ids with `randomId()`, never `crypto.randomUUID` (undefined outside a secure context) | Frontend | Mechanical | Grit plugin | Enforced: `tooling/biome/no-random-uuid.grit` in `apps/web/src` outside `shared/utils/id.ts`, with its fixture test |
 | Component tests flip parked switches with `withAllParkedOn` | Frontend | Judgement | — | Review: a mock of `@church/app-config` may stub other values for other reasons |
 | Component tests wait on UI state, not on a frame landing in time | Frontend | Judgement | — | Review: slow frames (`apps/web/tests/setup/slow-frames.ts`) make most such races fail, but not every delay-dependent one |

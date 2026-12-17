@@ -828,8 +828,7 @@ export class DbVolunteerManager implements IVolunteerManager {
     );
     const [leaderName] = leaderIds
       .map((id) => namesById.get(id as string))
-      .filter((name): name is string => !!name)
-      .sort();
+      .filter((name): name is string => !!name);
 
     // Only the raiser's own detail read reaches here, so the note is theirs to see.
     const [latestSwapRequest, keptAt, replacing] = await Promise.all([

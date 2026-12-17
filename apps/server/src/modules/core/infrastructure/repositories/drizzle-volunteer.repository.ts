@@ -378,8 +378,12 @@ export class DrizzleVolunteerRepository implements VolunteerRepository {
           ministryAccessLevel: ministryMembership.ministryAccessLevel,
         })
         .from(ministryMembership)
+        .innerJoin(volunteer, eq(volunteer.id, ministryMembership.volunteerId))
+        .innerJoin(user, eq(user.id, volunteer.userId))
         .where(membershipScope)
         .orderBy(
+          // By character code: which leader an Assignment names depends on it.
+          asc(sql`${user.name} collate "C"`),
           asc(ministryMembership.volunteerId),
           asc(ministryMembership.id),
         ),

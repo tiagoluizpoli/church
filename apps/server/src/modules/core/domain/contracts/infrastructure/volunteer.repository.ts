@@ -72,7 +72,8 @@ export interface VolunteerRepository {
 
   /**
    * List active memberships (qualified roles, ministry access level) for
-   * a ministry. Used for candidate eligibility in the builder.
+   * a ministry, by name in character-code order, then Volunteer id. Used for
+   * candidate eligibility in the builder.
    */
   listMinistryMemberships(
     input: ListMinistryMembershipsInput,

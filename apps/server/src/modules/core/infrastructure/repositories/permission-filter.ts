@@ -111,5 +111,6 @@ export function permissionFilter<
   const predicate = interpret(anyOfThem, 'rows');
   // Wrapped on purpose: in a select from one table drizzle drops the table name
   // of a column that sits directly in a select-list fragment, not of one deeper.
+  // @ucast/sql nests its columns already; this doesn't rely on it.
   return sql<boolean>`${predicate}`.mapWith(Boolean);
 }

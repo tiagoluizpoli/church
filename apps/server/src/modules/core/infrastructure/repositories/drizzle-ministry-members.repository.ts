@@ -40,6 +40,7 @@ import {
   decodeMinistryPersonCursor,
   encodeMinistryPersonCursor,
 } from '../../domain/ministry-person-cursor';
+import { leadsMinistry } from './access-conditions';
 import type {
   ActiveMembershipInput,
   AfterPositionInput,
@@ -167,7 +168,7 @@ export class DrizzleMinistryMembersRepository
         name: user.name,
         email: user.email,
         membershipId: ministryMembership.id,
-        ministryAccessLevel: ministryMembership.ministryAccessLevel,
+        leads: rowLeads,
       })
       .from(ministryMembership)
       .innerJoin(volunteer, eq(volunteer.id, ministryMembership.volunteerId))
@@ -183,7 +184,8 @@ export class DrizzleMinistryMembersRepository
         and(
           ...active,
           nameSearch({ search }),
-          level ? eq(ministryMembership.ministryAccessLevel, level) : undefined,
+          level === 'leader' ? rowLeads : undefined,
+          level === 'volunteer' ? not(rowLeads) : undefined,
           roleId
             ? exists(
                 client
@@ -216,7 +218,7 @@ export class DrizzleMinistryMembersRepository
         name: row.name,
         email: row.email,
         isSelf: row.userId === callerId,
-        ministryAccessLevel: row.ministryAccessLevel,
+        ministryAccessLevel: row.leads ? 'leader' : 'volunteer',
         roles: roles.get(row.membershipId) ?? [],
       })),
       nextCursor,
@@ -338,16 +340,14 @@ export class DrizzleMinistryMembersRepository
     churchId,
     ministryId,
   }: ActiveMembershipInput): Promise<MinistryMembersCounts> {
-    const countLevel = (value: 'leader' | 'volunteer') =>
-      sql<number>`count(*) filter (where ${eq(ministryMembership.ministryAccessLevel, value)})`.mapWith(
-        Number,
-      );
+    const countWhere = (condition: SQL) =>
+      sql<number>`count(*) filter (where ${condition})`.mapWith(Number);
     // list-order: aggregate counts: one row
     const [row] = await getClient({ db: this.db })
       .select({
         total: count(),
-        leaders: countLevel('leader'),
-        volunteers: countLevel('volunteer'),
+        leaders: countWhere(rowLeads),
+        volunteers: countWhere(not(rowLeads)),
       })
       .from(ministryMembership)
       .innerJoin(volunteer, eq(volunteer.id, ministryMembership.volunteerId))
@@ -390,6 +390,13 @@ export class DrizzleMinistryMembersRepository
     return byMembership;
   }
 }
+
+/** The Volunteer of the row leads the Ministry of its membership. */
+const rowLeads = leadsMinistry({
+  userId: volunteer.userId,
+  churchId: ministryMembership.churchId,
+  ministryId: ministryMembership.ministryId,
+});
 
 /** An active Ministry Membership of a current Volunteer of the Church in this Ministry. */
 function activeMembership({

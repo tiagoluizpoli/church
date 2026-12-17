@@ -64,9 +64,7 @@ import type {
   ListChecksByVolunteerInput,
   ListEligibleMembershipsInput,
   ListMembershipChecksInput,
-  ListMinistryLeaderVolunteerIdsInput,
   MembershipCheckRow,
-  MinistryLeaderRow,
   MovedCheckRow,
   MoveWithdrawnChecksInput,
   RelevantShiftTotalRow,
@@ -967,41 +965,6 @@ export class DrizzleAvailabilityCheckRepository
       published: row.participationState === 'published',
       openSpot: row.openSpot,
       assigned: row.assigned,
-    }));
-  }
-
-  async listMinistryLeaderVolunteerIds(
-    input: ListMinistryLeaderVolunteerIdsInput,
-  ): Promise<MinistryLeaderRow[]> {
-    if (input.ministryIds.length === 0) return [];
-
-    const db = getClient({ db: this.db, tx: input.tx });
-    const rows = await db
-      .select({
-        ministryId: ministryMembership.ministryId,
-        volunteerId: ministryMembership.volunteerId,
-      })
-      .from(ministryMembership)
-      .where(
-        and(
-          inArray(ministryMembership.ministryId, input.ministryIds),
-          eq(ministryMembership.ministryAccessLevel, 'leader'),
-          eq(ministryMembership.status, 'active'),
-          withChurchIsolation({
-            table: ministryMembership,
-            churchId: input.churchId,
-          }),
-        ),
-      )
-      .orderBy(
-        asc(ministryMembership.ministryId),
-        asc(ministryMembership.volunteerId),
-        asc(ministryMembership.id),
-      );
-
-    return rows.map((row) => ({
-      ministryId: row.ministryId as MinistryId,
-      volunteerId: row.volunteerId as VolunteerId,
     }));
   }
 

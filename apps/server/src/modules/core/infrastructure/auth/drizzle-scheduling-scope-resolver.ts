@@ -1,19 +1,21 @@
-import { member, ministry, ministryMembership, volunteer } from '@church/db';
-import { and, asc, eq, exists, inArray, isNull, sql } from 'drizzle-orm';
-import type { ChurchAccessLevel } from '../../domain/authority/types';
+import { member, ministry } from '@church/db';
+import { and, asc, eq, exists, inArray, sql } from 'drizzle-orm';
 import type { ChurchId } from '../../domain/branded-ids/church-id';
 import type {
   ListSchedulingScopesInput,
   SchedulingScope,
   SchedulingScopeRepository,
 } from '../../domain/contracts/infrastructure/scheduling-scope.repository';
-import { withActiveVolunteer } from '../repositories/helpers';
+import {
+  isChurchAdmin,
+  leadsMinistry,
+} from '../repositories/access-conditions';
 import type { DrizzleSchedulingScopeResolverInput } from './drizzle-scheduling-scope-resolver.types';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 /**
- * Resolves a User's scheduling scope across Churches. The admin/leader
- * decision (`isChurchAdmin`, `isMinistryLeader`) lives in `AuthorityService`.
+ * Resolves a User's scheduling scope across Churches: where they are an admin,
+ * and where they lead any Ministry.
  */
 export class DrizzleSchedulingScopeResolver
   implements SchedulingScopeRepository
@@ -28,34 +30,24 @@ export class DrizzleSchedulingScopeResolver
     input: ListSchedulingScopesInput,
   ): Promise<SchedulingScope[]> {
     const { userId, churchIds } = input;
-    // Leadership as `DrizzleAuthorityActorResolver` reads it: an active profile
-    // and membership; an archived Ministry grants none.
-    const ledMemberships = this.db
-      .select({ id: ministryMembership.id })
-      .from(volunteer)
-      .innerJoin(
-        ministryMembership,
-        and(
-          eq(ministryMembership.volunteerId, volunteer.id),
-          eq(ministryMembership.churchId, volunteer.churchId),
-        ),
-      )
-      .innerJoin(ministry, eq(ministry.id, ministryMembership.ministryId))
+    const person = {
+      userId: member.userId,
+      churchId: member.organizationId,
+    };
+    const ledMinistries = this.db
+      .select({ one: sql`1` })
+      .from(ministry)
       .where(
         and(
-          eq(volunteer.userId, member.userId),
-          eq(volunteer.churchId, member.organizationId),
-          withActiveVolunteer(volunteer),
-          eq(ministryMembership.status, 'active'),
-          eq(ministryMembership.ministryAccessLevel, 'leader'),
-          isNull(ministry.deletedAt),
+          eq(ministry.churchId, member.organizationId),
+          leadsMinistry({ ...person, ministryId: ministry.id }),
         ),
       );
     const rows = await this.db
       .select({
         churchId: member.organizationId,
-        role: member.role,
-        leadsMinistry: sql<boolean>`${exists(ledMemberships)}`,
+        isAdmin: isChurchAdmin(person),
+        leadsMinistry: exists(ledMinistries).mapWith(Boolean),
       })
       .from(member)
       .where(
@@ -67,7 +59,7 @@ export class DrizzleSchedulingScopeResolver
       .orderBy(asc(member.organizationId), asc(member.id));
     return rows.map((row) => ({
       churchId: row.churchId as ChurchId,
-      churchAccessLevel: row.role as ChurchAccessLevel,
+      churchAccessLevel: row.isAdmin ? 'admin' : 'member',
       leadsMinistry: row.leadsMinistry,
     }));
   }

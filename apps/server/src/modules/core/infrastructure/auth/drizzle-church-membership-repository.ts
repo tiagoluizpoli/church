@@ -1,7 +1,6 @@
 import { church, churchAddress, member, organization } from '@church/db';
 import { nowAsDate } from '@lunalabs/time';
 import { and, asc, eq, sql } from 'drizzle-orm';
-import type { ChurchAccessLevel } from '../../domain/authority/types';
 import type { ChurchId } from '../../domain/branded-ids/church-id';
 import type {
   ChurchMembershipComparison,
@@ -10,9 +9,16 @@ import type {
   ListChurchMembershipsByUserIdInput,
   TouchChurchMembershipOpenedInput,
 } from '../../domain/contracts/infrastructure/church-membership.repository';
+import { isChurchAdmin } from '../repositories/access-conditions';
 import { getClient } from '../repositories/helpers';
 import type { DrizzleChurchMembershipRepositoryInput } from './drizzle-church-membership-repository.types';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
+
+/** The User's own Church Membership row: are they an admin of that Church? */
+const ownAdminAccess = isChurchAdmin({
+  userId: member.userId,
+  churchId: member.organizationId,
+});
 
 /**
  * Reads Better Auth's `member` table directly — the same source
@@ -33,7 +39,10 @@ export class DrizzleChurchMembershipRepository
     input: ListChurchMembershipsByUserIdInput,
   ): Promise<ChurchMembershipSummary[]> {
     const rows = await getClient({ db: this.db, tx: input.tx })
-      .select({ organizationId: member.organizationId, role: member.role })
+      .select({
+        organizationId: member.organizationId,
+        isAdmin: ownAdminAccess,
+      })
       .from(member)
       .where(eq(member.userId, input.userId))
       // No caller shows an order (they count the rows): natural key, then id.
@@ -41,7 +50,7 @@ export class DrizzleChurchMembershipRepository
 
     return rows.map((row) => ({
       churchId: row.organizationId as ChurchId,
-      accessLevel: row.role as ChurchAccessLevel,
+      accessLevel: row.isAdmin ? 'admin' : 'member',
     }));
   }
 
@@ -51,7 +60,7 @@ export class DrizzleChurchMembershipRepository
     const rows = await getClient({ db: this.db, tx: input.tx })
       .select({
         organizationId: member.organizationId,
-        role: member.role,
+        isAdmin: ownAdminAccess,
         lastOpenedAt: member.lastOpenedAt,
         churchName: organization.name,
         timezone: church.timezone,
@@ -80,7 +89,7 @@ export class DrizzleChurchMembershipRepository
 
     return rows.map((row) => ({
       churchId: row.organizationId as ChurchId,
-      accessLevel: row.role as ChurchAccessLevel,
+      accessLevel: row.isAdmin ? 'admin' : 'member',
       churchName: row.churchName,
       timezone: row.timezone,
       logoKey: row.logoKey,

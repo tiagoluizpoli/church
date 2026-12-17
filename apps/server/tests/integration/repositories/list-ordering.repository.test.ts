@@ -290,33 +290,27 @@ describe('repository list ordering', () => {
       );
     });
 
-    it('listLedMinistries returns ministries by name (case-insensitive), then id', async () => {
+    it('listByChurch returns the Ministries asked for by name (case-insensitive), then id', async () => {
       const { churchId, seed } = await seedBase();
       for (const [n, name] of [
         [2, 'zeta'],
         [1, 'Alpha'],
       ] as const) {
-        const m = await buildMinistry({
+        await buildMinistry({
           db,
           churchId: seed.churchAId,
           id: uuid(n),
           name,
         });
-        await buildMinistryMembership({
-          db,
-          churchId: seed.churchAId,
-          volunteerId: seed.adminVolunteerId,
-          ministryId: m.id,
-          ministryAccessLevel: 'leader',
-          roleIds: [],
-        });
       }
-      const repo = new DrizzleVolunteerRepository({ db });
-      const rows = await repo.listLedMinistries({
+      const repo = new DrizzleMinistryRepository({ db, reviewAnswers: [] });
+      const rows = await repo.listByChurch({
         churchId,
-        volunteerId: VolunteerId.from(seed.adminVolunteerId),
+        ids: [uuid(2), seed.ministryAId, uuid(1)].map((id) =>
+          MinistryId.from(id),
+        ),
       });
-      expect(rows.map((r) => r.ministryName)).toEqual([
+      expect(rows.map((r) => r.name)).toEqual([
         'Alpha',
         'Scheduling Ministry A',
         'zeta',

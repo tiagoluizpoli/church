@@ -30,6 +30,10 @@ import type {
   VolunteerTransferRepository,
   VolunteerTransferResult,
 } from '../../domain/contracts/infrastructure/volunteer-transfer.repository';
+import {
+  isChurchAdmin,
+  isMinistryLeaderForInformationOnly,
+} from './access-conditions';
 import type {
   DrizzleVolunteerTransferRepositoryInput,
   FindExistingTransferInput,
@@ -159,7 +163,6 @@ export class DrizzleVolunteerTransferRepository
       .select({
         id: ministryMembership.id,
         ministryId: ministryMembership.ministryId,
-        ministryAccessLevel: ministryMembership.ministryAccessLevel,
       })
       .from(ministryMembership)
       .where(
@@ -170,6 +173,23 @@ export class DrizzleVolunteerTransferRepository
         ),
       )
       .for('update');
+    // Asked in a statement of its own after the lock: an acceptance this waited
+    // for may have made them leader, and the locking select would miss that.
+    // list-order: a set of ids; order unused
+    const ledBefore = await db
+      .select({ id: ministryMembership.ministryId })
+      .from(ministryMembership)
+      .where(
+        and(
+          eq(ministryMembership.volunteerId, activeProfile.id),
+          eq(ministryMembership.churchId, sourceChurchId),
+          isMinistryLeaderForInformationOnly({
+            userId,
+            churchId: sourceChurchId,
+            ministryId: ministryMembership.ministryId,
+          }),
+        ),
+      );
 
     // 3. Re-validate the destination invitation is still redeemable.
     // list-order: locks one invitation by primary key
@@ -298,12 +318,7 @@ export class DrizzleVolunteerTransferRepository
     //    Ministry and no other active leader remains — not merely because the
     //    Ministry happens to have none (a pre-existing, unrelated state must
     //    never turn an ordinary member's departure into an escalation).
-    const wasLeaderByMinistryId = new Map<string, boolean>(
-      sourceMemberships.map(({ ministryId, ministryAccessLevel }) => [
-        ministryId,
-        ministryAccessLevel === 'leader',
-      ]),
-    );
+    const wasLeaderOf = new Set(ledBefore.map(({ id }) => id));
     const affectedMinistryIds = new Set<string>([
       ...sourceMemberships.map(({ ministryId }) => ministryId),
       ...withdrawn.map(({ ministryId }) => ministryId),
@@ -316,8 +331,7 @@ export class DrizzleVolunteerTransferRepository
         ministryId: affectedMinistryId,
       });
       const escalate =
-        wasLeaderByMinistryId.get(affectedMinistryId) === true &&
-        leaderUserIds.length === 0;
+        wasLeaderOf.has(affectedMinistryId) && leaderUserIds.length === 0;
       digests.push({
         kind: escalate
           ? 'transfer_leaderless_ministry'
@@ -516,7 +530,11 @@ async function listActiveLeaderUserIds({
         eq(ministryMembership.ministryId, ministryId),
         eq(ministryMembership.churchId, churchId),
         eq(ministryMembership.status, 'active'),
-        eq(ministryMembership.ministryAccessLevel, 'leader'),
+        isMinistryLeaderForInformationOnly({
+          userId: volunteer.userId,
+          churchId,
+          ministryId,
+        }),
       ),
     );
   return rows.map(({ userId }) => UserId.from(userId));
@@ -530,7 +548,12 @@ async function listChurchAdminUserIds({
   const rows = await db
     .select({ userId: member.userId })
     .from(member)
-    .where(and(eq(member.organizationId, churchId), eq(member.role, 'admin')));
+    .where(
+      and(
+        eq(member.organizationId, churchId),
+        isChurchAdmin({ userId: member.userId, churchId }),
+      ),
+    );
   return rows.map(({ userId }) => UserId.from(userId));
 }
 

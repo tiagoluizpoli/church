@@ -28,6 +28,7 @@ import type {
 import type { VolunteerRepository } from '../../domain/contracts/infrastructure/volunteer.repository';
 import { CrossChurchVolunteerConflictError } from '../../domain/errors/cross-church-volunteer-conflict';
 import { PendingMinistryInvitationNotFoundError } from '../../domain/errors/pending-ministry-invitation-not-found';
+import { leadsMinistry } from './access-conditions';
 import type {
   AssertInvitationGrantScopeInput,
   DrizzleRedemptionRepositoryInput,
@@ -211,6 +212,7 @@ export class DrizzleRedemptionRepository implements RedemptionRepository {
     const existingMembership = await this.findExistingMinistryMembership({
       db,
       churchId,
+      userId,
       volunteerId,
       ministryId: invitationGrant.ministryId,
     });
@@ -429,13 +431,14 @@ export class DrizzleRedemptionRepository implements RedemptionRepository {
   private async findExistingMinistryMembership({
     db,
     churchId,
+    userId,
     volunteerId,
     ministryId,
   }: FindExistingMinistryMembershipInput): Promise<ExistingMinistryMembership | null> {
     const [row] = await db
       .select({
         id: ministryMembership.id,
-        ministryAccessLevel: ministryMembership.ministryAccessLevel,
+        leads: leadsMinistry({ userId, churchId, ministryId }),
       })
       .from(ministryMembership)
       .where(
@@ -447,7 +450,9 @@ export class DrizzleRedemptionRepository implements RedemptionRepository {
         ),
       )
       .limit(1);
-    return row ?? null;
+    return row
+      ? { id: row.id, ministryAccessLevel: row.leads ? 'leader' : 'volunteer' }
+      : null;
   }
 
   /** Existing access is never reduced: 'leader' beats 'volunteer' either way. */

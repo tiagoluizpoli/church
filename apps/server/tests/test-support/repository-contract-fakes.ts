@@ -118,8 +118,6 @@ export function createAvailabilityCheckRepositoryFake() {
     listCheckShifts: vi.fn<AvailabilityCheckRepository['listCheckShifts']>(),
     listCheckShiftsByChecks:
       vi.fn<AvailabilityCheckRepository['listCheckShiftsByChecks']>(),
-    listMinistryLeaderVolunteerIds:
-      vi.fn<AvailabilityCheckRepository['listMinistryLeaderVolunteerIds']>(),
     confirm: vi.fn<AvailabilityCheckRepository['confirm']>(),
     listAskedCycleIds:
       vi.fn<AvailabilityCheckRepository['listAskedCycleIds']>(),
@@ -504,9 +502,6 @@ export function createVolunteerRepositoryFake() {
       vi.fn<VolunteerRepository['listQualifiedForRoles']>(),
     updateStatus: vi.fn<VolunteerRepository['updateStatus']>(),
     findByUserIdGlobally: vi.fn<VolunteerRepository['findByUserIdGlobally']>(),
-    hasLeadershipInMinistry:
-      vi.fn<VolunteerRepository['hasLeadershipInMinistry']>(),
-    listLedMinistries: vi.fn<VolunteerRepository['listLedMinistries']>(),
     listByIds: vi.fn<VolunteerRepository['listByIds']>(),
     listMemberMinistryIds:
       vi.fn<VolunteerRepository['listMemberMinistryIds']>(),

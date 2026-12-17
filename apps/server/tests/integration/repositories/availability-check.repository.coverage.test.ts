@@ -37,19 +37,6 @@ describe('DrizzleAvailabilityCheckRepository (extra coverage)', () => {
     ).rejects.toThrow(NotFoundError);
   });
 
-  it('listMinistryLeaderVolunteerIds returns [] without querying when ministryIds is empty', async () => {
-    const seed = await seedSchedulingPhase3Base();
-    const repo = new DrizzleAvailabilityCheckRepository({
-      db: schedulingTestDb,
-    });
-
-    const result = await repo.listMinistryLeaderVolunteerIds({
-      churchId: ChurchId.from(seed.churchAId),
-      ministryIds: [],
-    });
-    expect(result).toEqual([]);
-  });
-
   it('filters and orders check shifts, stores confirmation, and isolates churches', async () => {
     const { ministryMembership } = await import('@church/db');
     const seed = await seedSchedulingPhase3Base();

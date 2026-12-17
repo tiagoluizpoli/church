@@ -7,11 +7,6 @@ import type { MinistryAccessLevel } from '../../entities/ministry-membership';
 import type { Volunteer, VolunteerStatus } from '../../entities/volunteer';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
-export interface VolunteerLeadership {
-  ministryId: MinistryId;
-  ministryName: string;
-}
-
 /**
  * A volunteer's membership within a single ministry.
  *
@@ -51,16 +46,6 @@ export interface VolunteerRepository {
     input: FindVolunteerByUserIdGloballyInput,
   ): Promise<Volunteer | null>;
 
-  /** Check if a volunteer holds a leadership role in the given ministry. */
-  hasLeadershipInMinistry(
-    input: HasLeadershipInMinistryInput,
-  ): Promise<boolean>;
-
-  /** List every ministry in which the volunteer is a leader. */
-  listLedMinistries(
-    input: ListLedMinistriesInput,
-  ): Promise<VolunteerLeadership[]>;
-
   /** Bulk-fetch volunteers by a list of ids (all within the same church). */
   /** By name as people read it, then id. */
   listByIds(input: ListVolunteersByIdsInput): Promise<Volunteer[]>;
@@ -74,15 +59,15 @@ export interface VolunteerRepository {
   ): Promise<MinistryId[]>;
 
   /**
-   * List active memberships (qualified roles, ministry access level) for
-   * a ministry, by name in character-code order, then Volunteer id. Used for
+   * List active memberships (qualified roles, ministry access level, kept for
+   * an archived Ministry) for a ministry, by name in character-code order, then Volunteer id. Used for
    * candidate eligibility in the builder.
    */
   listMinistryMemberships(
     input: ListMinistryMembershipsInput,
   ): Promise<MinistryMembership[]>;
 
-  /** User ids of the Ministry's active leaders, in this Church only. */
+  /** User ids of the Ministry's active leaders, archived or not, in this Church only. */
   listActiveLeaderUserIds(
     input: ListActiveLeaderUserIdsInput,
   ): Promise<UserId[]>;
@@ -160,19 +145,6 @@ export interface UpdateVolunteerStatusInput {
 
 export interface FindVolunteerByUserIdGloballyInput {
   userId: UserId;
-  tx?: TransactionContext;
-}
-
-export interface HasLeadershipInMinistryInput {
-  churchId: ChurchId;
-  volunteerId: VolunteerId;
-  ministryId: MinistryId;
-  tx?: TransactionContext;
-}
-
-export interface ListLedMinistriesInput {
-  churchId: ChurchId;
-  volunteerId: VolunteerId;
   tx?: TransactionContext;
 }
 

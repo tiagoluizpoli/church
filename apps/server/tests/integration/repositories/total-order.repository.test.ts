@@ -12,7 +12,6 @@ import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositor
 import { DrizzleEventTemplateRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-template.repository';
 import { DrizzleVolunteerRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer.repository';
 import { MinistryParticipationId } from '@/modules/scheduling/domain/branded-ids/ministry-participation-id';
-import { DrizzleAvailabilityCheckRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-availability-check.repository';
 import { DrizzleEventGroupRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-event-group.repository';
 import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
 import { DrizzleMinistrySchedulingSettingsRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-scheduling-settings.repository';
@@ -106,40 +105,6 @@ async function seedEvent(input: {
 describe('reads the total-order rule touches', () => {
   beforeEach(async () => {
     await resetSchedulingPhase3Db();
-  });
-
-  it('listMinistryLeaderVolunteerIds returns active leaders by Ministry, then volunteer', async () => {
-    const { seed, churchId } = await seedBase();
-    const churchAId = seed.churchAId;
-    await seedMinistries({ churchId: churchAId, ns: [2, 1] });
-    for (const [volunteer, ministry, level, status] of [
-      [13, 2, 'leader', 'active'],
-      [12, 1, 'leader', 'active'],
-      [11, 2, 'leader', 'active'],
-      [14, 1, 'volunteer', 'active'],
-      [15, 1, 'leader', 'inactive'],
-    ] as const) {
-      await buildVolunteerWithMembership({
-        db,
-        churchId: churchAId,
-        ministryId: uuid(ministry),
-        name: `Volunteer ${volunteer}`,
-        email: `volunteer${volunteer}@test.com`,
-        volunteerId: uuid(volunteer),
-        ministryAccessLevel: level,
-        status,
-      });
-    }
-    const repo = new DrizzleAvailabilityCheckRepository({ db });
-    const rows = await repo.listMinistryLeaderVolunteerIds({
-      churchId,
-      ministryIds: [MinistryId.from(uuid(2)), MinistryId.from(uuid(1))],
-    });
-    expect(rows).toEqual([
-      { ministryId: uuid(1), volunteerId: uuid(12) },
-      { ministryId: uuid(2), volunteerId: uuid(11) },
-      { ministryId: uuid(2), volunteerId: uuid(13) },
-    ]);
   });
 
   it('listAdminUserIds returns the Church admins by user id', async () => {

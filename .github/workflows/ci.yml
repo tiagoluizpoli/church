@@ -149,7 +149,9 @@ jobs:
     if: github.event_name == 'pull_request' && (github.base_ref == 'develop' || github.base_ref == 'develop-modules')
     runs-on: ubuntu-latest
     container: mcr.microsoft.com/playwright:v1.61.1-noble
-    timeout-minutes: 10
+    # A change that touches every area selects all 44 browser test files;
+    # 10 minutes cancelled PR #1709 (Dec 2026).
+    timeout-minutes: 20
 
     # Services and the job container start before steps can read the affected
     # plan. The no-journey path still skips migrations and browser execution;

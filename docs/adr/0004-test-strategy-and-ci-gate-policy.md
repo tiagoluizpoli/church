@@ -2,7 +2,8 @@
 
 ## Status
 
-accepted · amended 2026-10-30 by #606 (local validation tiers)
+accepted · amended 2026-10-30 by #606 (local validation tiers) · amended
+2026-12-17 by #1706 (daily gate job limits)
 
 ## Context
 
@@ -104,9 +105,13 @@ Vitest file can never silently execute as (or be skipped as) an E2E test.
 
 - **Daily gate** — every task-branch → `develop` pull request. Requires the
   fast gate (typecheck, lint, `test:unit`, `test:integration`) plus
-  `validate:affected --daily-gate`. Targets a 10-minute elapsed ceiling
-  (enforced via each job's `timeout-minutes: 10` and measured in the job
-  summary). Never runs the full E2E suite.
+  `validate:affected --daily-gate`. Still aims at 10 minutes
+  elapsed, measured in the job summary, but its two jobs stop at 20
+  (`timeout-minutes: 20`, amended 2026-12-17). The non-browser job has had
+  that limit since November 2026, after 10 minutes cancelled #938, without
+  this ADR saying so. The browser job now has it too: a change that touches
+  every area selects all 44 browser test files, and #1709 was cancelled at
+  10 minutes. Never runs the full E2E suite.
 - **Release gate** — `develop` → `master` pull requests. Runs complete
   validation (`bun run validate`), including the full E2E suite, as the
   `Release Gate (Complete Validation)` and `Release Gate / Integration` CI

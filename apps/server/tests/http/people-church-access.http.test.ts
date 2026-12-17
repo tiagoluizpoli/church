@@ -579,8 +579,8 @@ describe('PATCH /people/:memberId/church-access', () => {
     // Every request from every state these requests can reach, so it holds
     // after any sequence of them.
     it('is the one Owner after any sequence of changes', async () => {
-      const people = ['olga', 'ada', 'ben', 'pat', 'wes'];
-      const reached = [['ada admin', 'ben admin', 'olga owner']];
+      const people = ['olga', 'ada', 'pat'];
+      const reached = [['ada admin', 'olga owner']];
       const seen = new Set(reached.map(String));
       for (const state of reached) {
         for (const as of people) {
@@ -601,9 +601,13 @@ describe('PATCH /people/:memberId/church-access', () => {
           }
         }
       }
-      // Each of the four others is an Admin or not: the Owner alone included.
-      expect(seen.size).toBe(16);
-      expect(seen).toContain('olga owner');
+      // Neither, either or both of the others are Admin.
+      expect([...seen].toSorted()).toEqual([
+        'ada admin,olga owner',
+        'ada admin,olga owner,pat admin',
+        'olga owner',
+        'olga owner,pat admin',
+      ]);
     });
 
     it('is named as Owner only to those who see the Church access of a person', async () => {

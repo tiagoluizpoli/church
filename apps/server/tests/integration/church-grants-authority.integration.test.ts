@@ -1,5 +1,5 @@
 import { accessGrant, member } from '@church/db';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { permissionCatalog } from '@/main/di/permission-catalog';
 import type { ChurchPermissionQuestion } from '@/main/di/permission-catalog.types';
@@ -169,40 +169,77 @@ describe('a stored Church-wide grant, asked through the gatekeeper', () => {
 
 describe('who may grant Finance and Owner, asked through the gatekeeper', () => {
   const NOBODY = { finance: false, owner: false };
-  type PersonOf = (fixture: TwoChurchIdentityFixture) => string;
 
-  it.each<[string, PersonOf, typeof NOBODY]>([
-    ['the Owner', ({ adminA }) => adminA, { finance: true, owner: false }],
-    ['an Admin', ({ memberNoVolunteerA }) => memberNoVolunteerA, NOBODY],
-    ['Finance', ({ existingChurchMemberA }) => existingChurchMemberA, NOBODY],
-    [
-      'a Ministry leader',
-      ({ leaderOfMinistryOneA }) => leaderOfMinistryOneA,
-      NOBODY,
-    ],
-    ['a Volunteer', ({ teamLeaderA }) => teamLeaderA, NOBODY],
-    ['a Church Member', ({ dualMemberAB }) => dualMemberAB, NOBODY],
-    ['the Owner of another Church', ({ adminB }) => adminB, NOBODY],
-  ])('%s', async (_, personOf, expected) => {
+  interface Asker {
+    who: string;
+    person: (fixture: TwoChurchIdentityFixture) => string;
+    granted?: 'admin' | 'finance';
+    may: typeof NOBODY;
+  }
+
+  const ASKERS: Asker[] = [
+    {
+      who: 'the Owner',
+      person: ({ adminA }) => adminA,
+      may: { finance: true, owner: false },
+    },
+    {
+      who: 'an Admin',
+      person: ({ memberNoVolunteerA }) => memberNoVolunteerA,
+      granted: 'admin',
+      may: NOBODY,
+    },
+    {
+      who: 'Finance',
+      person: ({ memberNoVolunteerA }) => memberNoVolunteerA,
+      granted: 'finance',
+      may: NOBODY,
+    },
+    {
+      who: 'a Ministry leader',
+      person: ({ leaderOfMinistryOneA }) => leaderOfMinistryOneA,
+      may: NOBODY,
+    },
+    {
+      who: 'a Volunteer',
+      person: ({ teamLeaderA }) => teamLeaderA,
+      may: NOBODY,
+    },
+    {
+      who: 'a Church Member',
+      person: ({ memberNoVolunteerA }) => memberNoVolunteerA,
+      may: NOBODY,
+    },
+    {
+      who: 'the Owner of another Church, a member of this one',
+      person: ({ dualMemberAB }) => dualMemberAB,
+      may: NOBODY,
+    },
+  ];
+
+  it.each(ASKERS)('$who', async ({ person, granted, may }) => {
     await truncateAll();
     const fixture = await seedTwoChurchIdentityFixture({ db: testDb });
     const inChurchA = ChurchId.from(fixture.churchA.id);
-    await testDb.insert(accessGrant).values([
-      {
-        churchId: inChurchA,
-        userId: fixture.memberNoVolunteerA,
-        role: 'admin',
-      },
-      {
-        churchId: inChurchA,
-        userId: fixture.existingChurchMemberA,
-        role: 'finance',
-      },
-    ]);
+    const asker = UserId.from(person(fixture));
+    await testDb
+      .update(accessGrant)
+      .set({ userId: fixture.dualMemberAB })
+      .where(
+        and(
+          eq(accessGrant.churchId, fixture.churchB.id),
+          eq(accessGrant.role, 'owner'),
+        ),
+      );
+    if (granted) {
+      await testDb
+        .insert(accessGrant)
+        .values({ churchId: inChurchA, userId: asker, role: granted });
+    }
     const mayGrant = async (accessRole: 'finance' | 'owner') => {
       const { allowed } = await authority.decidePermission({
         churchId: inChurchA,
-        userId: UserId.from(personOf(fixture)),
+        userId: asker,
         question: {
           permission: 'core:access-roles.change',
           record: { churchId: inChurchA, ministryId: null, accessRole },
@@ -214,6 +251,6 @@ describe('who may grant Finance and Owner, asked through the gatekeeper', () => 
     expect({
       finance: await mayGrant('finance'),
       owner: await mayGrant('owner'),
-    }).toEqual(expected);
+    }).toEqual(may);
   });
 });

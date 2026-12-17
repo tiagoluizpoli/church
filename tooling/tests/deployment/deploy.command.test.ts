@@ -795,6 +795,10 @@ describe('deploy rollout', () => {
     expect(result.exitCode).toBe(1);
     expect(result.output).toContain('new-deployment ended error');
     expect(result.output).toContain('Dokploy log');
+    expect(result.output).toContain(
+      'If its migration failed, the site is down',
+    );
+    expect(result.output).not.toContain('previous application running');
     expect(result.output).not.toContain(SECRET);
     expect(result.output).not.toContain(S3_SECRET);
     expect(requests.map((r) => r.path)).not.toContain('/api/health');

@@ -90,8 +90,8 @@ empties that inbox; it does empty its own storage bucket.
 
 Seed it with `demo`, the development recipe. Reseed it the same way whenever a
 migration cannot apply to its data: the deploy then fails in `migrate` and the
-old containers keep running. Data there is disposable before production, so
-dropping it is allowed. Reset first, then re-run the failed deploy workflow.
+target [stays down](deployments.md#after-a-failed-migration). Data there is
+disposable before production, so dropping it is allowed. Reset first, then re-run the failed deploy workflow.
 
 ```sh
 compose="docker compose -f compose.yml -f compose.shared-mailpit.yml"

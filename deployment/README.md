@@ -113,7 +113,9 @@ under Bun.
 
 - `migrate` runs the read-only migration preflights, then `drizzle-kit
   migrate` once, and exits. `server` starts only
-  after it succeeds, so a failed migration stops the deployment.
+  after it succeeds. Compose has replaced the previous containers by then, so
+  a failed migration leaves the site down
+  ([what to do](../docs/operations/deployments.md#after-a-failed-migration)).
 - `server` is not routed publicly. Its healthcheck calls `/api/health`.
 - `web` routes a slug-shaped single root segment that is not an app route
   (`/{slug}`, see [Caddyfile](Caddyfile)) to the server, which reads
@@ -140,8 +142,9 @@ Startup never seeds, provisions a Church or creates users. It keeps all data.
 Migrations only change the schema. A migration with its own preflight, such as
 `0028` in `docs/agents/backend.md`, has it run by `migrate` while that
 migration is pending (`packages/db/src/deployment-preflight.ts`). A failed
-preflight stops the deployment before any migration runs. The Access Roles
-migrations need the previous server stopped first
+preflight stops the deployment before any migration runs, with the site down.
+While the Access Roles migrations run, nothing of the previous version may run;
+a deployment takes care of that
 ([deployments](../docs/operations/deployments.md#the-access-roles-migrations-0104-to-0108)).
 
 ## Readiness

@@ -4,12 +4,12 @@ import type { RoleId } from '../branded-ids/role-id';
 import type { UserId } from '../branded-ids/user-id';
 import type { VolunteerId } from '../branded-ids/volunteer-id';
 import type { MinistryAccessLevel } from '../entities/ministry-membership';
+import type { CorePermissionRecords } from '../permissions/core-access';
 import type {
-  CorePermission,
-  CorePermissionCatalog,
-  CorePermissionQuestion,
-  CoreReachPermission,
-} from '../permissions/core-access';
+  AskedCatalog,
+  PermissionQuestion,
+  ReachPermission,
+} from '../permissions/permission-question';
 
 export const CHURCH_ACCESS_LEVEL_OPTIONS = ['member', 'admin'] as const;
 export type ChurchAccessLevel = (typeof CHURCH_ACCESS_LEVEL_OPTIONS)[number];
@@ -112,22 +112,25 @@ export interface HeldRolesInput {
   actor: AuthorityActor;
 }
 
-interface AskPermissionInput extends HeldRolesInput {
-  catalog: CorePermissionCatalog;
+interface AskPermissionInput<TRecords> extends HeldRolesInput {
+  catalog: AskedCatalog<TRecords>;
 }
 
-export interface DecidePermissionInput extends AskPermissionInput {
-  question: CorePermissionQuestion;
+export interface DecidePermissionInput<TRecords = CorePermissionRecords>
+  extends AskPermissionInput<TRecords> {
+  question: PermissionQuestion<TRecords>;
   /** `function` when left out. */
   scope?: PermissionScope;
 }
 
-export interface DecidePermissionAnywhereInput extends AskPermissionInput {
-  permission: CorePermission;
+export interface DecidePermissionAnywhereInput<TRecords = CorePermissionRecords>
+  extends AskPermissionInput<TRecords> {
+  permission: keyof TRecords;
 }
 
-export interface ResolveReachInput extends AskPermissionInput {
-  permission: CoreReachPermission;
+export interface ResolveReachInput<TRecords = CorePermissionRecords>
+  extends AskPermissionInput<TRecords> {
+  permission: ReachPermission<TRecords>;
 }
 
 /** Every Ministry of the Church, or only the ones listed. */

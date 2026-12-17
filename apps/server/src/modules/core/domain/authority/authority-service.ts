@@ -1,10 +1,18 @@
-import { PermissionNotHeldError } from '@lunalabs/permissions';
+import {
+  type PermissionAccess,
+  PermissionNotHeldError,
+} from '@lunalabs/permissions';
 import type { MinistryId } from '../branded-ids/ministry-id';
 import type { VolunteerId } from '../branded-ids/volunteer-id';
 import type {
   CoreHeldRole,
-  MinistryReachRecord,
+  CorePermissionRecords,
 } from '../permissions/core-access';
+import { ministryQuestion } from '../permissions/ministry-question';
+import type {
+  AskedRecord,
+  KnownRecords,
+} from '../permissions/permission-question';
 import type {
   AuthorityAction,
   AuthorityActor,
@@ -46,18 +54,15 @@ interface FindMinistryMembershipInput {
   ministryId: MinistryId;
 }
 
-type ScopedRecord = Pick<MinistryReachRecord, 'churchId'> &
-  Partial<MinistryReachRecord>;
-
 interface FindScopeMismatchInput {
   actor: AuthorityActor;
   /** Left out when no record is asked about. */
-  record?: ScopedRecord;
+  record?: AskedRecord;
 }
 
 interface RefusalReasonInput {
-  access: ReturnType<DecidePermissionInput['catalog']['accessFor']>;
-  record: ScopedRecord;
+  access: PermissionAccess<CorePermissionRecords>;
+  record: AskedRecord;
   scope: PermissionScope;
 }
 
@@ -232,12 +237,12 @@ export const AuthorityService = {
   heldRoles,
 
   /** May this caller do this to this very record? */
-  decide({
+  decide<TRecords extends KnownRecords<TRecords>>({
     catalog,
     actor,
     question,
     scope = 'function',
-  }: DecidePermissionInput): AuthorityDecision {
+  }: DecidePermissionInput<TRecords>): AuthorityDecision {
     const { record } = question;
     const mismatch = findScopeMismatch({ actor, record });
     if (mismatch) return deny({ reason: mismatch });
@@ -250,11 +255,11 @@ export const AuthorityService = {
    * Could this caller do it to any record at all? It answers the 403 that comes
    * before a 404, and is never a "yes" about a record.
    */
-  decideAnywhere({
+  decideAnywhere<TRecords>({
     catalog,
     actor,
     permission,
-  }: DecidePermissionAnywhereInput): AuthorityDecision {
+  }: DecidePermissionAnywhereInput<TRecords>): AuthorityDecision {
     const mismatch = findScopeMismatch({ actor });
     if (mismatch) return deny({ reason: mismatch });
     const access = catalog.accessFor({ heldRoles: heldRoles({ actor }) });
@@ -271,17 +276,20 @@ export const AuthorityService = {
    * Where a caller may read a list: the whole Church, else each Ministry of
    * theirs, in membership order; null for nowhere.
    */
-  resolveReach({
+  resolveReach<TRecords extends KnownRecords<TRecords>>({
     catalog,
     actor,
     permission,
-  }: ResolveReachInput): MinistryReach | null {
+  }: ResolveReachInput<TRecords>): MinistryReach | null {
     const { activeChurchId: churchId } = actor;
     const holds = (ministryId: MinistryId | null) =>
       AuthorityService.decide({
         catalog,
         actor,
-        question: { permission, record: { churchId, ministryId } },
+        question: ministryQuestion<TRecords>({
+          permission,
+          record: { churchId, ministryId },
+        }),
       }).allowed;
     if (holds(null)) return { kind: 'church' };
     const ministryIds = new Set(

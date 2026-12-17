@@ -15,11 +15,31 @@ const ID = '22222222-2222-4222-8222-222222222222';
 
 /** [operationId, method, url, body], each with an input that fails validation. */
 const MALFORMED_OWN = [
-  ['getPublishedVolunteerSchedule', 'GET', '/volunteer/schedule?month=13'],
-  ['getMinistrySchedule', 'GET', `/volunteer/ministries/${BAD}/schedule`],
-  ['getAssignmentDetail', 'GET', `/volunteer/assignments/${BAD}`],
-  ['listAvailabilityChecks', 'GET', '/volunteer/availability-checks?state=x'],
-  ['getAvailabilityCheck', 'GET', `/volunteer/availability-checks/${BAD}`],
+  [
+    'getPublishedVolunteerSchedule',
+    'GET',
+    '/volunteer/schedule?month=13',
+    undefined,
+  ],
+  [
+    'getMinistrySchedule',
+    'GET',
+    `/volunteer/ministries/${BAD}/schedule`,
+    undefined,
+  ],
+  ['getAssignmentDetail', 'GET', `/volunteer/assignments/${BAD}`, undefined],
+  [
+    'listAvailabilityChecks',
+    'GET',
+    '/volunteer/availability-checks?state=x',
+    undefined,
+  ],
+  [
+    'getAvailabilityCheck',
+    'GET',
+    `/volunteer/availability-checks/${BAD}`,
+    undefined,
+  ],
   [
     'answerAvailabilityCheck',
     'PUT',
@@ -36,6 +56,7 @@ const MALFORMED_OWN = [
     'withdrawSwapRequest',
     'DELETE',
     `/volunteer/assignments/${BAD}/swap-requests/current`,
+    undefined,
   ],
 ] as const;
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { permissionCatalog } from '@/main/di/permission-catalog';
+import type { ChurchRecords } from '@/main/di/permission-catalog.types';
 import { AuthorityService } from '@/modules/core/domain/authority/authority-service';
 import type {
   AuthorityActor,
@@ -17,6 +18,7 @@ import type {
   CorePermission,
   CorePermissionQuestion,
 } from '@/modules/core/domain/permissions/core-access';
+import type { PermissionQuestion } from '@/modules/core/domain/permissions/permission-question';
 
 /**
  * The rules Volunteer Scheduling still asks and the catalog, asked the same
@@ -95,7 +97,7 @@ interface CompareInput {
   actor: AuthorityActor;
   action: 'manage' | 'participate';
   resource: AuthorityResource;
-  question: CorePermissionQuestion;
+  question: PermissionQuestion<ChurchRecords>;
   oldScope?: 'function' | 'object';
   scope?: PermissionScope;
 }
@@ -254,6 +256,102 @@ const anywhere = (actor: AuthorityActor): Compared[] => {
   });
 };
 
+const LEADER_PERMISSIONS = [
+  'scheduling:schedules.view',
+  'scheduling:schedules.change',
+  'scheduling:availability.view',
+  'scheduling:availability.change',
+  'scheduling:usual-setup.view',
+  'scheduling:usual-setup.change',
+  'scheduling:swap-requests.view',
+  'scheduling:swap-requests.change',
+] as const;
+const OWN_PERMISSIONS = [
+  'scheduling:own-schedule.view',
+  'scheduling:own-availability.view',
+  'scheduling:own-availability.change',
+  'scheduling:own-swap-requests.change',
+] as const;
+
+/** Every record Scheduling asks about, each refusal told as a 403 and as a 404. */
+const schedulingRecords = (actor: AuthorityActor): Compared[] =>
+  CHURCHES.flatMap((churchId) =>
+    SCOPES.flatMap((oldScope) => [
+      ...MINISTRIES.flatMap((ministryId) => [
+        ...LEADER_PERMISSIONS.map((permission) =>
+          compare({
+            actor,
+            action: 'manage',
+            resource: { type: 'ministry', churchId, ministryId },
+            question: { permission, record: { churchId, ministryId } },
+            oldScope,
+          }),
+        ),
+        compare({
+          actor,
+          action: 'manage',
+          resource: { type: 'church', churchId },
+          question: {
+            permission: 'scheduling:ministry-settings.change',
+            record: { churchId, ministryId },
+          },
+          oldScope,
+        }),
+      ]),
+      compare({
+        actor,
+        action: 'manage',
+        resource: { type: 'church', churchId },
+        question: {
+          permission: 'scheduling:schedules.view',
+          record: { churchId, ministryId: null },
+        },
+        oldScope,
+      }),
+      ...[anaVolunteer, biaVolunteer].flatMap((volunteerId) =>
+        OWN_PERMISSIONS.map((permission) =>
+          compare({
+            actor,
+            action: 'participate',
+            resource: {
+              type: 'church',
+              churchId,
+              ownerVolunteerId: volunteerId,
+            },
+            question: { permission, record: { churchId, volunteerId } },
+            oldScope,
+          }),
+        ),
+      ),
+    ]),
+  );
+
+const schedulingAnywhere = (actor: AuthorityActor): Compared[] => {
+  const church: AuthorityResource = { type: 'church', churchId: home };
+  const ask = (action: 'manage' | 'participate', resource = church) =>
+    AuthorityService.authorize({ actor, action, resource });
+  const managesOne =
+    MINISTRIES.map((ministryId) =>
+      ask('manage', { type: 'ministry', churchId: home, ministryId } as never),
+    ).find(({ allowed }) => allowed) ?? ask('manage');
+  const before = [
+    ...LEADER_PERMISSIONS.map((name) => [name, managesOne] as const),
+    ['scheduling:ministry-settings.change', ask('manage')] as const,
+    // What `requireVolunteer` asked: does the caller serve at all?
+    ...OWN_PERMISSIONS.map((name) => [name, ask('participate')] as const),
+  ];
+  return before.map(([permission, decision]) => ({
+    actor,
+    asked: `${permission} anywhere`,
+    before: decision,
+    after: AuthorityService.decideAnywhere({
+      catalog: permissionCatalog,
+      actor,
+      permission,
+    }),
+  }));
+};
+
 describe('the catalog answers as the old rules do', () => {
   it('about every kind of caller and record, reasons included', () => {
     const compared = ACTORS.flatMap((actor) => [
@@ -269,6 +367,22 @@ describe('the catalog answers as the old rules do', () => {
     expect({ asked: compared.length, allowed }).toEqual({
       asked: 7_450,
       allowed: 940,
+    });
+  });
+
+  it('about everything Scheduling asks, own records and reasons included', () => {
+    const compared = ACTORS.flatMap((actor) => [
+      ...schedulingRecords(actor),
+      ...schedulingAnywhere(actor),
+    ]);
+    const different = compared.filter(
+      ({ before, after }) => JSON.stringify(before) !== JSON.stringify(after),
+    );
+    expect(different).toEqual([]);
+    const allowed = compared.filter(({ before }) => before.allowed).length;
+    expect({ asked: compared.length, allowed }).toEqual({
+      asked: 7_850,
+      allowed: 978,
     });
   });
 
@@ -292,6 +406,7 @@ describe('the catalog answers as the old rules do', () => {
         'core:ministries.view',
         'core:people.view',
         'core:invitations.view',
+        'scheduling:schedules.view',
       ] as const) {
         expect(
           AuthorityService.resolveReach({

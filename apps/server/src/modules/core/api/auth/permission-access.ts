@@ -1,5 +1,5 @@
 /**
- * The permission guards Core's controllers share. Each one is an assertion: it
+ * The permission guards every Module's controllers share. Each one is an assertion: it
  * returns when the caller may go on and throws a `RefusalError` the global error
  * handler answers. The order is fixed here: 403 when the caller holds the
  * permission nowhere, then 404 for an object they may not reach,
@@ -20,11 +20,11 @@ import type {
 import { RefusalError } from '@/shared/api/utils/refusal-error';
 
 /** 403 for a caller who may not do this to this record. */
-export async function assertPermission({
+export async function assertPermission<TRecords>({
   authorityGuard,
   request,
   question,
-}: AssertPermissionInput): Promise<void> {
+}: AssertPermissionInput<TRecords>): Promise<void> {
   const decision = await authorityGuard.decidePermission({
     ...requestCaller({ request }),
     question,
@@ -33,11 +33,11 @@ export async function assertPermission({
 }
 
 /** 403 for a caller who could do this to no record; the record is still to be asked. */
-export async function assertPermissionHeld({
+export async function assertPermissionHeld<TRecords>({
   authorityGuard,
   request,
   permission,
-}: AssertPermissionHeldInput): Promise<void> {
+}: AssertPermissionHeldInput<TRecords>): Promise<void> {
   const decision = await authorityGuard.decidePermissionAnywhere({
     ...requestCaller({ request }),
     permission,
@@ -46,12 +46,24 @@ export async function assertPermissionHeld({
 }
 
 /** The function check (403), then 404 for a Ministry out of reach or missing. */
-export async function assertMinistryPermission({
+export async function assertMinistryPermission<TRecords>({
   ministryId,
   ...held
-}: AssertMinistryPermissionInput): Promise<void> {
+}: AssertMinistryPermissionInput<TRecords>): Promise<void> {
   await assertPermissionHeld(held);
-  const { authorityGuard, request, permission } = held;
+  await assertPermittedMinistry({ ...held, ministryId });
+}
+
+/**
+ * 404 for a Ministry out of reach or missing, also for a caller who holds the
+ * permission nowhere: for a route that never answers 403.
+ */
+export async function assertPermittedMinistry<TRecords>({
+  authorityGuard,
+  request,
+  permission,
+  ministryId,
+}: AssertMinistryPermissionInput<TRecords>): Promise<void> {
   const decision = await authorityGuard.decideMinistryPermission({
     ...requestCaller({ request }),
     permission,
@@ -64,10 +76,10 @@ export async function assertMinistryPermission({
  * `assertMinistryPermission`, then an archived Ministry is 404 too. Returns the
  * Ministry.
  */
-export async function resolvePermittedMinistry({
+export async function resolvePermittedMinistry<TRecords>({
   ministryManager,
   ...access
-}: ResolvePermittedMinistryInput): Promise<MinistryId> {
+}: ResolvePermittedMinistryInput<TRecords>): Promise<MinistryId> {
   const { ministryId, request } = access;
   await assertMinistryPermission(access);
   await ministryManager.getActive({ churchId: request.churchId, ministryId });
@@ -75,11 +87,11 @@ export async function resolvePermittedMinistry({
 }
 
 /** Where the caller may read a list: 403 for nowhere. */
-export async function requireReach({
+export async function requireReach<TRecords>({
   authorityGuard,
   request,
   permission,
-}: RequireReachInput): Promise<MinistryReach> {
+}: RequireReachInput<TRecords>): Promise<MinistryReach> {
   const reach = await authorityGuard.resolveReach({
     ...requestCaller({ request }),
     permission,

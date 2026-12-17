@@ -18,6 +18,12 @@ import type {
   ResolveCallerCapabilitiesInput,
   ResolveReachRequest,
 } from '../../domain/contracts/application/authority-manager';
+import type { CorePermissionRecords } from '../../domain/permissions/core-access';
+import type {
+  MinistryPermission,
+  PermissionQuestion,
+  ReachPermission,
+} from '../../domain/permissions/permission-question';
 
 /**
  * The controller-facing subset of `IAuthorityManager`, passed straight
@@ -26,30 +32,36 @@ import type {
  * (which fix the 403-before-404 order and send the refusal), or directly
  * for an object decision those guards then answer.
  */
-export class AuthorityGuard implements IAuthorityGuard {
-  private readonly manager: IAuthorityManager;
+export class AuthorityGuard<TRecords = CorePermissionRecords>
+  implements IAuthorityGuard<TRecords>
+{
+  private readonly manager: IAuthorityManager<TRecords>;
 
-  constructor({ manager }: AuthorityGuardDependencies) {
+  constructor({ manager }: AuthorityGuardDependencies<TRecords>) {
     this.manager = manager;
   }
 
-  decidePermission(input: DecidePermissionRequest): Promise<AuthorityDecision> {
+  decidePermission(
+    input: DecidePermissionRequest<PermissionQuestion<TRecords>>,
+  ): Promise<AuthorityDecision> {
     return this.manager.decidePermission(input);
   }
 
   decidePermissionAnywhere(
-    input: DecidePermissionAnywhereRequest,
+    input: DecidePermissionAnywhereRequest<keyof TRecords>,
   ): Promise<AuthorityDecision> {
     return this.manager.decidePermissionAnywhere(input);
   }
 
   decideMinistryPermission(
-    input: DecideMinistryPermissionRequest,
+    input: DecideMinistryPermissionRequest<MinistryPermission<TRecords>>,
   ): Promise<AuthorityDecision> {
     return this.manager.decideMinistryPermission(input);
   }
 
-  resolveReach(input: ResolveReachRequest): Promise<MinistryReach | null> {
+  resolveReach(
+    input: ResolveReachRequest<ReachPermission<TRecords>>,
+  ): Promise<MinistryReach | null> {
     return this.manager.resolveReach(input);
   }
 

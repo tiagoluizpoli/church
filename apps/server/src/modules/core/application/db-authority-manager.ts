@@ -35,10 +35,18 @@ import type { AuthorityActorRepository } from '../domain/contracts/infrastructur
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { SchedulingScopeRepository } from '../domain/contracts/infrastructure/scheduling-scope.repository';
 import type {
-  CorePermissionCatalog,
   CorePermissionQuestion,
+  CorePermissionRecords,
 } from '../domain/permissions/core-access';
 import { corePermissionCatalog } from '../domain/permissions/core-permission-catalog';
+import { ministryQuestion } from '../domain/permissions/ministry-question';
+import type {
+  AskedCatalog,
+  KnownRecords,
+  MinistryPermission,
+  PermissionQuestion,
+  ReachPermission,
+} from '../domain/permissions/permission-question';
 
 /** The Access Roles that manage a whole Church. */
 const ADMIN_ROLES: ReadonlySet<string> = new Set(['owner', 'admin']);
@@ -61,18 +69,21 @@ function membershipQuestion({
   };
 }
 
-export class DbAuthorityManager implements IAuthorityManager {
+export class DbAuthorityManager<
+  TRecords extends KnownRecords<TRecords> = CorePermissionRecords,
+> implements IAuthorityManager<TRecords>
+{
   private readonly actorRepository: AuthorityActorRepository;
   private readonly scopeRepository: SchedulingScopeRepository;
   private readonly ministryRepository: MinistryRepository;
-  private readonly catalog: CorePermissionCatalog;
+  private readonly catalog: AskedCatalog<TRecords>;
 
   constructor({
     actorRepository,
     scopeRepository,
     ministryRepository,
     permissionCatalog = corePermissionCatalog,
-  }: DbAuthorityManagerDependencies) {
+  }: DbAuthorityManagerDependencies<TRecords>) {
     this.actorRepository = actorRepository;
     this.scopeRepository = scopeRepository;
     this.ministryRepository = ministryRepository;
@@ -80,7 +91,7 @@ export class DbAuthorityManager implements IAuthorityManager {
   }
 
   async decidePermission(
-    input: DecidePermissionRequest,
+    input: DecidePermissionRequest<PermissionQuestion<TRecords>>,
   ): Promise<AuthorityDecision> {
     const { question, scope } = input;
     const actor = await this.resolveActor(input);
@@ -88,7 +99,7 @@ export class DbAuthorityManager implements IAuthorityManager {
   }
 
   async decidePermissionAnywhere(
-    input: DecidePermissionAnywhereRequest,
+    input: DecidePermissionAnywhereRequest<keyof TRecords>,
   ): Promise<AuthorityDecision> {
     const { permission } = input;
     const { catalog } = this;
@@ -97,7 +108,7 @@ export class DbAuthorityManager implements IAuthorityManager {
   }
 
   async decideMinistryPermission(
-    input: DecideMinistryPermissionRequest,
+    input: DecideMinistryPermissionRequest<MinistryPermission<TRecords>>,
   ): Promise<AuthorityDecision> {
     const { churchId, ministryId, permission } = input;
     if (!(await this.ministryExists(input))) {
@@ -106,13 +117,16 @@ export class DbAuthorityManager implements IAuthorityManager {
     const actor = await this.resolveActor(input);
     return this.decide({
       actor,
-      question: { permission, record: { churchId, ministryId } },
+      question: ministryQuestion<TRecords>({
+        permission,
+        record: { churchId, ministryId },
+      }),
       scope: 'object',
     });
   }
 
   async resolveReach(
-    input: ResolveReachRequest,
+    input: ResolveReachRequest<ReachPermission<TRecords>>,
   ): Promise<MinistryReach | null> {
     const { permission } = input;
     const { catalog } = this;
@@ -181,7 +195,7 @@ export class DbAuthorityManager implements IAuthorityManager {
     const actor = await this.resolveActor(input);
     return invitations.map(
       (invitation) =>
-        this.decide({
+        this.decideCore({
           actor,
           question: {
             permission: 'core:invitations.change',
@@ -195,7 +209,7 @@ export class DbAuthorityManager implements IAuthorityManager {
     input: DecideManageMinistryMembershipInput,
   ): Promise<AuthorityDecision> {
     const actor = await this.resolveActor(input);
-    return this.decide({
+    return this.decideCore({
       actor,
       question: membershipQuestion(input),
       scope: 'withinMinistry',
@@ -208,7 +222,7 @@ export class DbAuthorityManager implements IAuthorityManager {
     const { churchId, targets } = input;
     const actor = await this.resolveActor(input);
     const allows = (target: MinistryMembershipAuthorityTarget) =>
-      this.decide({
+      this.decideCore({
         actor,
         question: membershipQuestion({ churchId, target }),
       }).allowed;
@@ -279,8 +293,18 @@ export class DbAuthorityManager implements IAuthorityManager {
       .map(({ churchId }) => churchId);
   }
 
-  private decide(input: DecideForActorInput): AuthorityDecision {
+  private decide(input: DecideForActorInput<TRecords>): AuthorityDecision {
     return AuthorityService.decide({ catalog: this.catalog, ...input });
+  }
+
+  /** A question of Core's own, which every catalog answers. */
+  private decideCore(
+    input: DecideForActorInput<CorePermissionRecords>,
+  ): AuthorityDecision {
+    return AuthorityService.decide<CorePermissionRecords>({
+      catalog: this.catalog,
+      ...input,
+    });
   }
 
   private async ministryExists({

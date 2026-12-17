@@ -1,9 +1,10 @@
-import type { HeldRole, PermissionCatalog } from '@lunalabs/permissions';
+import type { HeldRole } from '@lunalabs/permissions';
 import type { ChurchId } from '../branded-ids/church-id';
 import type { MinistryId } from '../branded-ids/ministry-id';
 import type { UserId } from '../branded-ids/user-id';
 import type { VolunteerId } from '../branded-ids/volunteer-id';
 import type { MinistryAccessLevel } from '../entities/ministry-membership';
+import type { PermissionQuestion } from './permission-question';
 
 export interface ChurchScoped {
   churchId: ChurchId;
@@ -112,42 +113,5 @@ export type CorePermission = keyof CorePermissionRecords;
 /** A role of Core a person holds, with the facts that say where. */
 export type CoreHeldRole = HeldRole<CoreRoleFacts>;
 
-/** What the gatekeeper asks: Core's own catalog, or that of every Module. */
-export type CorePermissionCatalog = Pick<
-  PermissionCatalog<CorePermissionRecords, CoreHeldRole>,
-  'accessFor'
->;
-
-/** A permission with the record it is asked about. */
-export type CorePermissionQuestion = {
-  [TPermission in CorePermission]: {
-    permission: TPermission;
-    record: CorePermissionRecords[TPermission];
-  };
-}[CorePermission];
-
-/** The permissions asked about a Ministry, or something in it. */
-export type CoreMinistryPermission = {
-  [TPermission in CorePermission]: MinistryScoped extends CorePermissionRecords[TPermission]
-    ? 'ministryId' extends keyof CorePermissionRecords[TPermission]
-      ? TPermission
-      : never
-    : never;
-}[CorePermission];
-
-/**
- * The permissions a list is read by: a null Ministry asks about the whole
- * Church, so a Ministry leader holds them only Ministry by Ministry.
- */
-export type CoreReachPermission = {
-  [TPermission in CoreMinistryPermission]: MinistryReachRecord extends CorePermissionRecords[TPermission]
-    ? TPermission
-    : never;
-}[CoreMinistryPermission];
-
-/** The permissions asked about the Church, or about the caller's own records. */
-export type CoreCallerPermission = {
-  [TPermission in CorePermission]: OwnedByMember extends CorePermissionRecords[TPermission]
-    ? TPermission
-    : never;
-}[CorePermission];
+/** A permission of Core with the record it is asked about. */
+export type CorePermissionQuestion = PermissionQuestion<CorePermissionRecords>;

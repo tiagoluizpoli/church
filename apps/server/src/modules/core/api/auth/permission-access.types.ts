@@ -1,38 +1,56 @@
 import type { FastifyRequest } from 'fastify';
 import type { MinistryId } from '../../domain/branded-ids/ministry-id';
+import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IMinistryManager } from '../../domain/contracts/application/ministry-manager';
+import type { CorePermissionRecords } from '../../domain/permissions/core-access';
 import type {
-  CoreMinistryPermission,
-  CorePermission,
-  CorePermissionQuestion,
-  CoreReachPermission,
-} from '../../domain/permissions/core-access';
-import type { AuthorityAccessInput } from './authority-access.types';
+  MinistryPermission,
+  PermissionQuestion,
+  ReachPermission,
+  VolunteerPermission,
+} from '../../domain/permissions/permission-question';
 
-export interface AssertPermissionInput extends AuthorityAccessInput {
-  question: CorePermissionQuestion;
+/** Who asks, through a gatekeeper that knows the Module's permissions. */
+export interface PermissionAccessInput<TRecords = CorePermissionRecords> {
+  authorityGuard: IAuthorityGuard<TRecords>;
+  request: FastifyRequest;
 }
 
-export interface AssertPermissionHeldInput extends AuthorityAccessInput {
-  permission: CorePermission;
+export interface AssertPermissionInput<TRecords = CorePermissionRecords>
+  extends PermissionAccessInput<TRecords> {
+  question: PermissionQuestion<TRecords>;
 }
 
-export interface AssertMinistryPermissionInput extends AuthorityAccessInput {
-  permission: CoreMinistryPermission;
+export interface AssertPermissionHeldInput<TRecords = CorePermissionRecords>
+  extends PermissionAccessInput<TRecords> {
+  permission: keyof TRecords;
+}
+
+export interface AssertMinistryPermissionInput<TRecords = CorePermissionRecords>
+  extends PermissionAccessInput<TRecords> {
+  permission: MinistryPermission<TRecords>;
   ministryId: MinistryId;
 }
 
-export interface ResolvePermittedMinistryInput
-  extends AssertMinistryPermissionInput {
+export interface ResolvePermittedMinistryInput<TRecords = CorePermissionRecords>
+  extends AssertMinistryPermissionInput<TRecords> {
   ministryManager: IMinistryManager;
 }
 
-export interface RequireReachInput extends AuthorityAccessInput {
-  permission: CoreReachPermission;
+export interface RequireReachInput<TRecords = CorePermissionRecords>
+  extends PermissionAccessInput<TRecords> {
+  permission: ReachPermission<TRecords>;
+}
+
+/** For one permission about the caller's own Volunteer profile. */
+export interface AssertOwnVolunteerPermissionInput<
+  TRecords = CorePermissionRecords,
+> extends PermissionAccessInput<TRecords> {
+  permission: VolunteerPermission<TRecords>;
 }
 
 export type CreateRoutePermissionHookInput = Pick<
-  AuthorityAccessInput,
+  PermissionAccessInput,
   'authorityGuard'
 >;
 

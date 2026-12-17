@@ -1,12 +1,14 @@
 import type {
   CoreAccess,
+  MinistryReachRecord,
   MinistryScoped,
   OwnedByVolunteer,
 } from '@/modules/core/domain/permissions/core-access';
+import type { MinistryPermission } from '@/modules/core/domain/permissions/permission-question';
 
 /** Scheduling's permissions, and the record each one is checked against. */
 export interface SchedulingPermissionRecords {
-  'scheduling:schedules.view': MinistryScoped;
+  'scheduling:schedules.view': MinistryReachRecord;
   'scheduling:schedules.change': MinistryScoped;
   'scheduling:availability.view': MinistryScoped;
   'scheduling:availability.change': MinistryScoped;
@@ -32,3 +34,9 @@ export interface SchedulingKnownAccess {
   records: SchedulingPermissionRecords & CoreAccess['records'];
   roles: CoreAccess['roles'];
 }
+
+export type SchedulingPermission = keyof SchedulingPermissionRecords;
+
+/** A permission of Scheduling asked about one Ministry. */
+export type SchedulingMinistryPermission =
+  MinistryPermission<SchedulingPermissionRecords>;

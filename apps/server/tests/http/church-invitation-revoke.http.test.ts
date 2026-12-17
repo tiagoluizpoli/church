@@ -358,7 +358,7 @@ describe('POST /invitations/church/:invitationId/revoke — authority', () => {
     expect(res.statusCode).toBe(204);
     expect(await churchRow(id)).toMatchObject({
       ...revokedBy('admin'),
-      role: 'admin',
+      offeredAccessRole: 'admin',
       inviterId: userIds.admin,
       expiresAt: PAST,
     });
@@ -435,7 +435,7 @@ describe('POST /invitations/church/:invitationId/revoke — shared offer', () =>
     expect(res.statusCode).toBe(204);
     expect(await churchRow(id)).toMatchObject({
       ...revokedBy('admin'),
-      role: 'admin',
+      offeredAccessRole: 'admin',
     });
     expect(await ministryRow(worshipHalf)).toMatchObject({
       ...revokedBy('admin'),

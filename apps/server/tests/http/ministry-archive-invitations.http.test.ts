@@ -408,7 +408,7 @@ describe('POST /ministries/:ministryId/archive — shared Church offers', () => 
     expect((await archive(fx.worshipId)).statusCode).toBe(204);
     expect(await churchRow('ci-admin')).toMatchObject({
       ...archivedBy('admin'),
-      role: 'admin',
+      offeredAccessRole: 'admin',
     });
   });
 

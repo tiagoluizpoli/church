@@ -292,7 +292,7 @@ describe('POST /invitations/church/:invitationId/resend', () => {
       resendCount: 1,
       lastResendAt: toDate({ instant: now() }),
       inviterId: userIds.admin,
-      role: 'admin',
+      offeredAccessRole: 'admin',
     });
     expect(await outboxRows()).toEqual([
       {

@@ -607,7 +607,7 @@ describe('POST .../revoke — shared Church offer', () => {
     expect((await revoke(fx.worshipId, id)).statusCode).toBe(204);
     expect(await churchRow('ci-admin')).toMatchObject({
       ...revokedBy('admin'),
-      role: 'admin',
+      offeredAccessRole: 'admin',
     });
   });
 
@@ -624,7 +624,7 @@ describe('POST .../revoke — shared Church offer', () => {
     expect(await invitationRow(id)).toMatchObject(revokedBy('worshipLeader'));
     expect(await churchRow('ci-admin-leader')).toMatchObject({
       status: 'pending',
-      role: 'admin',
+      offeredAccessRole: 'admin',
     });
   });
 

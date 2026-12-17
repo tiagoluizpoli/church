@@ -523,7 +523,7 @@ describe('POST .../resend — shared Church offer', () => {
     expect(res.json().expiresAt).toBe(expected.toISOString());
     const parent = await churchRow('ci-shared');
     expect(parent).toMatchObject({
-      role: 'admin',
+      offeredAccessRole: 'admin',
       status: 'pending',
       expiresAt: expected,
     });

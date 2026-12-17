@@ -1,6 +1,7 @@
 import { appConfig } from '@church/app-config';
 import { db } from '@church/db';
 import { env } from '@church/env/server';
+import { type TimedJob, TimedWorkRunner } from '@lunalabs/timed-work';
 import { buildAuth } from './build-auth';
 import { buildControllers } from './build-controllers';
 import { buildManagers } from './build-managers';
@@ -9,6 +10,7 @@ import { buildServices } from './build-services';
 import type { CompositionRoot } from './composition-root.types';
 import type { CompositionRootDependencies } from './dependencies.types';
 import { buildServerConfig } from './server-config';
+import { DrizzleTimedJobRepository } from '@/modules/core/infrastructure/repositories/drizzle-timed-job.repository';
 
 export type { CompositionRootDependencies } from './dependencies.types';
 
@@ -40,10 +42,23 @@ export function createCompositionRoot(
     auth,
   });
 
+  // Every job Timed work runs: adding one is one entry here.
+  const timedJobs: TimedJob[] = [];
+  const { pollIntervalMs, runLimitMs, backoffCapMinutes } = config.timedWork;
+
   return {
     controllers,
     outboxDrainer: managers.outboxDrainer,
     elapsedCycleResolver: managers.elapsedCycleResolver,
+    timedWork: {
+      runner: new TimedWorkRunner({
+        jobs: timedJobs,
+        repository: new DrizzleTimedJobRepository({ db: database }),
+        runLimitMs,
+        backoffCapMinutes,
+      }),
+      pollIntervalMs,
+    },
     errorReportTunnel: config.errorReportTunnel,
     errorReporter: services.errorReporter,
     locale: {

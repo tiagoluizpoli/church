@@ -11,6 +11,7 @@ import { createFastify } from './fastify/setup';
 import { createOutboxPoller } from './outbox-poller';
 import { createShutdown, logUnhandledRejection } from './shutdown';
 import type { LogEntry } from './shutdown.types';
+import { createTimedWorkPoller } from './timed-work-poller';
 import type { IElapsedCyclePoller } from '@/modules/core/domain/contracts/application/elapsed-cycle-poller';
 import { serializeError } from '@/modules/core/infrastructure/privacy/privacy';
 import { initErrorReporting } from '@/modules/core/infrastructure/services/sentry-error-reporter';
@@ -71,11 +72,20 @@ async function start(): Promise<void> {
     logError: (message) => app.log.error(message),
   });
   elapsedCyclePoller.start();
+  const timedWorkPoller = createTimedWorkPoller({
+    app,
+    timedWork: root.timedWork,
+  });
+  timedWorkPoller.start();
 
   const shutdown = createShutdown({
     closeApp: () => app.close(),
     stopPoller: async () => {
-      await Promise.all([outboxPoller.stop(), elapsedCyclePoller.stop()]);
+      await Promise.all([
+        outboxPoller.stop(),
+        elapsedCyclePoller.stop(),
+        timedWorkPoller.stop(),
+      ]);
     },
     closeDatabase: () => db.$client.end(),
     exit: (code) => process.exit(code),

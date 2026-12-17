@@ -75,6 +75,15 @@ export const appConfigSchema = z.object({
      */
     sentRetentionMs: positiveInt,
   }),
+  /** Timed work: the app's repeating jobs, run on their own loop (spec #1548). */
+  timedWork: z.object({
+    /** How often the loop looks for due jobs; a job runs at most this late. */
+    pollIntervalMs: positiveInt,
+    /** A run past this counts as failed, and a claim this old is a lost run. */
+    runLimitMs: positiveInt,
+    /** The longest wait before a failed job is tried again. */
+    backoffCapMinutes: positiveInt,
+  }),
   swapRequest: z.object({
     /** The reason (the request's note) needs at least this many trimmed characters. */
     noteMinLength: positiveInt,
@@ -171,6 +180,11 @@ export const appConfig = appConfigSchema.parse({
     processingLeaseMs: 10 * MINUTE_MS,
     emailIdempotencyRetentionMs: DAY_MS,
     sentRetentionMs: 30 * DAY_MS,
+  },
+  timedWork: {
+    pollIntervalMs: 10 * SECOND_MS,
+    runLimitMs: 10 * MINUTE_MS,
+    backoffCapMinutes: 60,
   },
   swapRequest: { noteMinLength: 10, noteMaxLength: 500 },
   undoWindow: { lengthMs: 10 * SECOND_MS },

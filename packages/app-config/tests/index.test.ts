@@ -119,3 +119,25 @@ describe('undo window policy', () => {
     }
   });
 });
+
+describe('timed work config', () => {
+  it('polls every 10 seconds, limits a run to 10 minutes and waits at most 60 minutes to retry', () => {
+    expect(appConfig.timedWork).toEqual({
+      pollIntervalMs: 10_000,
+      runLimitMs: 10 * 60 * 1000,
+      backoffCapMinutes: 60,
+    });
+  });
+
+  it('refuses a zero or fractional number', () => {
+    for (const timedWork of [
+      { ...appConfig.timedWork, pollIntervalMs: 0 },
+      { ...appConfig.timedWork, runLimitMs: 1.5 },
+      { ...appConfig.timedWork, backoffCapMinutes: -60 },
+    ]) {
+      expect(
+        appConfigSchema.safeParse({ ...appConfig, timedWork }).success,
+      ).toBe(false);
+    }
+  });
+});

@@ -10,5 +10,6 @@ export interface HasExhaustedRetriesInput {
 
 export interface NextRetryAtInput {
   attempts: number;
-  policy: OutboxRetryPolicy;
+  /** Only the cap: a timed job never runs out of attempts. */
+  policy: Pick<OutboxRetryPolicy, 'backoffCapMinutes'>;
 }

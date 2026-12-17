@@ -137,7 +137,7 @@ describe('Church admin planning routes', () => {
     // longer reinterprets them (no datesRepresentChurchCalendarDays flag).
     // The church-timezone day-placement proof itself (a real church, a real
     // DB) lives at the manager layer in
-    // tests/application/planning-phase3.managers.test.ts — this test's job
+    // tests/behavior/planning-phase3.managers.test.ts — this test's job
     // is only to confirm the HTTP layer doesn't reintroduce reinterpretation
     // between the wire and the manager call.
     planningEventManager.createEvent.mockResolvedValue({

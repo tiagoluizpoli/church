@@ -73,7 +73,6 @@ const GUARDS: GuardCase[] = [
   },
 ];
 
-/** The sort baseline file at the merge base; null leaves it out. */
 const sortBaselineIn = (mode: string) => {
   const path = 'apps/web/src/old/rows.ts';
   return JSON.stringify({ mode, files: { [path]: 1 } });
@@ -96,6 +95,7 @@ const commit = (message: string) => {
   git('commit', '-q', '-m', message);
 };
 
+/** `sortBaseline` is the sort baseline file at the merge base; null leaves it out. */
 function commitBase(sortBaseline: string | null) {
   for (const { baselinePath, listing, path, source } of GUARDS) {
     write(path, IMPORT + source + BODY);

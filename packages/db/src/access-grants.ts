@@ -1,10 +1,17 @@
+/**
+ * The grant repository: the one place that writes `access_grant`, for the app,
+ * its scripts and its seeds (guard: `validate:access-reads`). Reading what a
+ * person may do goes through the server's shared conditions.
+ */
+
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { accessGrant } from './schema';
 import type { TenancyWriter } from './tenancy';
 
 /** The Access Roles that make somebody a Church admin. */
-const CHURCH_ADMIN_ROLES = ['owner', 'admin'];
-const MINISTRY_LEADER_ROLE = 'ministry-leader';
+export const CHURCH_ADMIN_ROLES = ['owner', 'admin'];
+/** The Access Role that makes somebody leader of a Ministry. */
+export const MINISTRY_LEADER_ROLE = 'ministry-leader';
 
 export interface ChurchGrantInput {
   db: TenancyWriter;
@@ -12,8 +19,10 @@ export interface ChurchGrantInput {
   userId: string;
 }
 
-export interface GrantMinistryLeaderInput extends GrantChurchAdminInput {
+export interface GrantMinistryLeaderInput extends ChurchGrantInput {
   ministryId: string;
+  /** Supply only when a fixture pins the grant's identifier; otherwise the DB mints it. */
+  id?: string;
 }
 
 export interface RevokeMinistryLeaderInput extends ChurchGrantInput {
@@ -28,10 +37,6 @@ export interface GrantChurchAdminInput extends ChurchGrantInput {
 }
 
 /**
- * The grant repository: the one place that writes `access_grant`, for the app,
- * its scripts and its seeds (guard: `validate:access-reads`). Reading what a
- * person may do goes through the server's shared conditions.
- *
  * Makes a Church Member an Admin, or the Owner when the Church has neither an
  * Owner nor any Admin. Of two granted at once both see an empty Church: the
  * unique index makes the second wait for the first and then lets it be Admin,

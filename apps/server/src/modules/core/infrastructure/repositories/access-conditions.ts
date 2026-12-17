@@ -1,5 +1,7 @@
 import {
   accessGrant,
+  CHURCH_ADMIN_ROLES,
+  MINISTRY_LEADER_ROLE,
   member,
   ministry,
   ministryMembership,
@@ -38,7 +40,7 @@ const ledMinistry = alias(ministry, 'access_led_ministry');
 
 /** This person is an admin of this Church: its Owner or an Admin. */
 export function isChurchAdmin(input: ChurchGrantConditionInput): SQL<boolean> {
-  return holdsChurchRole({ ...input, roles: ['owner', 'admin'] });
+  return holdsChurchRole({ ...input, roles: CHURCH_ADMIN_ROLES });
 }
 
 /** This person is the Owner of this Church. */
@@ -143,7 +145,7 @@ function leadership({
           eq(ledGrant.userId, userId),
           eq(ledGrant.churchId, churchId),
           eq(ledGrant.ministryId, ministryId),
-          eq(ledGrant.role, 'ministry-leader'),
+          eq(ledGrant.role, MINISTRY_LEADER_ROLE),
           eq(ledVolunteer.churchId, churchId),
           isNull(ledVolunteer.leftAt),
           eq(ledMembership.churchId, churchId),

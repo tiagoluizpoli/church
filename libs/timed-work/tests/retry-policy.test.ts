@@ -13,7 +13,7 @@ const FIRST_RETRY_BACKOFF_MINUTES = 2;
 const SECOND_RETRY_BACKOFF_MINUTES = 4;
 const THIRD_RETRY_BACKOFF_MINUTES = 8;
 const ATTEMPTS_PAST_THE_BACKOFF_CAP = 10;
-// The server's configured policy (@church/app-config outbox).
+// A policy as an app would configure it.
 const policy = { maxAttempts: 5, backoffCapMinutes: 60 };
 
 function backoffMsAfter({ attempts }: { attempts: number }): number {

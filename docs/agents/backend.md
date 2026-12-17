@@ -120,8 +120,8 @@ repeating jobs on its own loop, apart from the outbox's. A job is a
 `TimedJob`: a name (`<area>.<verb-object>`), an interval from platform
 configuration, and a `run`. Its `timed_job` row remembers when it last
 succeeded, so a restart runs nothing early. A job is one file, plus one entry
-in the job list of `main/di/composition-root.ts`. Its rules, also in the
-`TimedJob` doc comment:
+in the job list of `main/di/composition-root.ts`. Its rules (the `TimedJob`
+doc comment has them in general words):
 
 - **Safe to run twice.** A run past its limit may still be working when the
   next one starts.
@@ -154,7 +154,7 @@ below, added when the file is created.
 
 Tables live in one folder per Module under `packages/db/src/schema/`: `core/`,
 `scheduling/`, and one per Supporting Module that owns tables
-(`notifications/`, `email/`). Each file holds one Module's tables, because the
+(`notifications/`, `email/`, `timed-work/`). Each file holds one Module's tables, because the
 boundary guard reads a table's Module from its folder. `schema/index.ts`
 re-exports every file, so `@church/db` imports never name the folder.
 

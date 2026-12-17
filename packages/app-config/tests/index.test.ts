@@ -149,4 +149,13 @@ describe('outbox sent pruning', () => {
     expect(appConfig.outbox.sentPruneIntervalMs).toBe(60 * 60 * 1000);
     expect(appConfig.outbox.sentRetentionMs).toBe(30 * 24 * 60 * 60 * 1000);
   });
+
+  it('refuses a zero, negative or fractional prune interval', () => {
+    for (const sentPruneIntervalMs of [0, -1000, 1.5]) {
+      const outbox = { ...appConfig.outbox, sentPruneIntervalMs };
+      expect(appConfigSchema.safeParse({ ...appConfig, outbox }).success).toBe(
+        false,
+      );
+    }
+  });
 });

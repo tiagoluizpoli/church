@@ -1,11 +1,11 @@
-import type { ITimedWorkRunner } from './timed-work-runner.types';
+import type { ITimedWorkRunner, LogError } from './timed-work-runner.types';
 
 export interface TimedWorkPollerOptions {
   runner: ITimedWorkRunner;
   /** How often it looks for due jobs. */
   intervalMs: number;
   /** Writes an error-level line on the app's logger. */
-  logError: (message: string) => void;
+  logError: LogError;
 }
 
 export interface ITimedWorkPoller {

@@ -11,7 +11,6 @@ import { buildServices } from './build-services';
 import type { CompositionRoot } from './composition-root.types';
 import type { CompositionRootDependencies } from './dependencies.types';
 import { buildServerConfig } from './server-config';
-import { DrizzleTimedJobRepository } from '@/modules/core/infrastructure/repositories/drizzle-timed-job.repository';
 
 export type { CompositionRootDependencies } from './dependencies.types';
 
@@ -44,7 +43,7 @@ export function createCompositionRoot(
   });
 
   // Every job Timed work runs: adding one is one entry here.
-  const { outboxRepository } = repositories;
+  const { outboxRepository, timedJobRepository } = repositories;
   const timedJobs: TimedJob[] = [
     new PruneSentOutboxJob({ outboxRepository, policy: config.outbox }),
   ];
@@ -58,7 +57,7 @@ export function createCompositionRoot(
     timedWork: {
       runner: new TimedWorkRunner({
         jobs: timedJobs,
-        repository: new DrizzleTimedJobRepository({ db: database }),
+        repository: timedJobRepository,
         runLimitMs,
         backoffCapMinutes,
         reportAfterFailures,

@@ -6,10 +6,11 @@ import type {
 } from './prune-sent-outbox-job.types';
 
 /**
- * Deletes sent rows past their retention, except those a Notification or an
- * Invitation's delivery history still reads. A retention job, so it never
- * filters by Module state. One statement: normally one interval of messages;
- * it moves to batches if it ever nears the run limit.
+ * Deletes sent rows past their retention, except those an inbox Notification
+ * points at and the rows the app keeps as delivery history. A retention job,
+ * so it never skips a tenant whose feature is switched off. One statement:
+ * normally one interval of messages; it moves to batches if it ever nears the
+ * run limit.
  */
 export class PruneSentOutboxJob implements TimedJob {
   readonly name = 'outbox.prune-sent';
@@ -24,13 +25,11 @@ export class PruneSentOutboxJob implements TimedJob {
   }
 
   async run(): Promise<void> {
-    await this.outboxRepository.deleteSentBefore({
-      sentBefore: toDate({
-        instant: addMilliseconds({
-          instant: now(),
-          milliseconds: -this.sentRetentionMs,
-        }),
-      }),
+    const cutoff = addMilliseconds({
+      instant: now(),
+      milliseconds: -this.sentRetentionMs,
     });
+    const sentBefore = toDate({ instant: cutoff });
+    await this.outboxRepository.deleteSentBefore({ sentBefore });
   }
 }

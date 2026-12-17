@@ -3,6 +3,7 @@ import type { db } from '@church/db';
 import type { TypstRenderer } from '@lunalabs/document-rendering';
 import type { ObjectStorage } from '@lunalabs/file-storage';
 import type { IOutboxDrainer } from '@lunalabs/notifications';
+import type { TimedJobRepository } from '@lunalabs/timed-work';
 import type { ChurchPermissionQuestion } from './permission-catalog.types';
 import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
 import type { IActiveChurchSelectionManager } from '@/modules/core/domain/contracts/application/active-church-selection-manager';
@@ -126,6 +127,7 @@ export interface CompositionRootDependencies {
   volunteerTransferRepository: VolunteerTransferRepository;
   securityLogRepository: SecurityLogRepository;
   outboxRepository: OutboxRepository;
+  timedJobRepository: TimedJobRepository;
   ministryParticipationRepository: MinistryParticipationRepository;
   usualSetupRepository: UsualSetupRepository;
   usuallyServesRepository: UsuallyServesRepository;

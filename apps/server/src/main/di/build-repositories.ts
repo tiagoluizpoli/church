@@ -28,6 +28,7 @@ import { DrizzleSectorRepository } from '@/modules/core/infrastructure/repositor
 import { DrizzleSecurityLogRepository } from '@/modules/core/infrastructure/repositories/drizzle-security-log.repository';
 import { DrizzleSetupProgressRepository } from '@/modules/core/infrastructure/repositories/drizzle-setup-progress.repository';
 import { DrizzleTemplatePrecedenceRepository } from '@/modules/core/infrastructure/repositories/drizzle-template-precedence.repository';
+import { DrizzleTimedJobRepository } from '@/modules/core/infrastructure/repositories/drizzle-timed-job.repository';
 import { DrizzleUsuallyServesRepository } from '@/modules/core/infrastructure/repositories/drizzle-usually-serves.repository';
 import { DrizzleVolunteerRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer.repository';
 import { DrizzleVolunteerTransferRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer-transfer.repository';
@@ -134,6 +135,9 @@ export function buildRepositories({
     new DrizzleMinistryInvitationRepository({ db: database, config });
   const outboxRepository =
     overrides.outboxRepository ?? new DrizzleOutboxRepository({ db: database });
+  const timedJobRepository =
+    overrides.timedJobRepository ??
+    new DrizzleTimedJobRepository({ db: database });
   const roleRepository =
     overrides.roleRepository ?? new DrizzleRoleRepository({ db: database });
   const sectorRepository =
@@ -215,6 +219,7 @@ export function buildRepositories({
     securityLogRepository,
     ministryInvitationRepository,
     outboxRepository,
+    timedJobRepository,
     roleRepository,
     sectorRepository,
     archiveBlockerAnswers,

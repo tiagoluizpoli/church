@@ -101,21 +101,19 @@ export class TimedWorkRunner implements ITimedWorkRunner {
   private async runOne({ job, logError }: RunOneInput): Promise<void> {
     const lostRunError = new TimedJobTimeoutError().name;
     const claimedAt = now();
+    const lastSuccessCutoff = addMilliseconds({
+      instant: claimedAt,
+      milliseconds: -job.intervalMs,
+    });
+    const staleCutoff = addMilliseconds({
+      instant: claimedAt,
+      milliseconds: -this.runLimitMs,
+    });
     const claim = await this.repository.claim({
       name: job.name,
       now: toDate({ instant: claimedAt }),
-      successBefore: toDate({
-        instant: addMilliseconds({
-          instant: claimedAt,
-          milliseconds: -job.intervalMs,
-        }),
-      }),
-      staleBefore: toDate({
-        instant: addMilliseconds({
-          instant: claimedAt,
-          milliseconds: -this.runLimitMs,
-        }),
-      }),
+      successBefore: toDate({ instant: lastSuccessCutoff }),
+      staleBefore: toDate({ instant: staleCutoff }),
       lostRunError,
     });
     if (!claim) return;

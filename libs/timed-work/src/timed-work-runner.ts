@@ -20,9 +20,17 @@ import type {
 const MINUTE_MS = 60_000;
 const TIMED_OUT = Symbol('timed out');
 
-/** Never the raw error: its message may echo personal data. */
+/**
+ * The one name the row, the line and the report carry. Never the raw error:
+ * its message may echo personal data, a query or its values. drizzle leaves
+ * its DrizzleQueryError named plain "Error", so that name gives way to the
+ * class's.
+ */
 function errorNameOf({ error }: ErrorNameOfInput): string {
-  return error instanceof Error ? error.name : 'UnknownError';
+  if (!(error instanceof Error)) return 'UnknownError';
+  const { name } = error;
+  if (typeof name !== 'string' || name === '') return 'UnknownError';
+  return name === 'Error' ? error.constructor.name || name : name;
 }
 
 /**

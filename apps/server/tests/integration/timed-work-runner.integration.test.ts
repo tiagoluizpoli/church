@@ -15,7 +15,7 @@ import {
   TimedWorkPoller,
   TimedWorkRunner,
 } from '@lunalabs/timed-work';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testDb, truncateAll } from './repositories/setup';
 import { DrizzleTimedJobRepository } from '@/modules/core/infrastructure/repositories/drizzle-timed-job.repository';
@@ -829,6 +829,100 @@ describe('TimedWorkRunner: telling the owner (integration)', () => {
     expect(await reports.settle()).toHaveLength(1);
     newer.resolve();
     await newerTick;
+  });
+
+  it('lets a late failure change nothing, and say nothing, before the job is due again', async () => {
+    await seedRow({
+      name: 'test.late-alone',
+      retryAt: dateAfterStart({ minutes: -1 }),
+      attempts: 4,
+      lastError: 'SmtpRefusedError',
+    });
+    const repository = new DrizzleTimedJobRepository({ db: testDb });
+    const recorded = vi.spyOn(repository, 'recordFailure');
+    const late = deferred();
+    const job = fakeJob({ name: 'test.late-alone', run: () => late.promise });
+    await runner({
+      jobs: [job],
+      repository,
+      runLimitMs: SHORT_LIMIT_MS,
+    }).runDue({ logError });
+    const timedOut = await row({ name: job.name });
+
+    late.reject(new SmtpRefusedError('refused'));
+    await vi.waitFor(() => expect(recorded).toHaveBeenCalledTimes(2));
+    await recorded.mock.results[1]?.value;
+
+    expect(await row({ name: job.name })).toEqual(timedOut);
+    expect(timedOut).toMatchObject({
+      attempts: 5,
+      lastError: 'TimedJobTimeoutError',
+    });
+    expect(jobLines()).toEqual([
+      '[TimedWork] job test.late-alone failed 5 times in a row: TimedJobTimeoutError',
+    ]);
+    expect(await reports.settle()).toHaveLength(1);
+  });
+});
+
+describe('TimedWorkRunner: the error name (integration)', () => {
+  it('names a failed query DrizzleQueryError, and none of its query, values or cause leaves', async () => {
+    const thrown: unknown[] = [];
+    const job = fakeJob({
+      name: 'test.query-fails',
+      run: async () => {
+        await testDb.execute(sql`select ${EMAIL}::int`).catch((error) => {
+          thrown.push(error);
+          throw error;
+        });
+      },
+    });
+
+    await failUntil({ job, failures: 5 });
+
+    // The raw error does carry the address, in its values and its cause.
+    expect(thrown[0]).toMatchObject({
+      params: [EMAIL],
+      cause: { message: expect.stringContaining(EMAIL) },
+    });
+
+    const state = await row({ name: job.name });
+    expect(state?.lastError).toBe('DrizzleQueryError');
+    expect(jobLines()).toEqual([
+      '[TimedWork] job test.query-fails failed 5 times in a row: DrizzleQueryError',
+    ]);
+    const events = await reports.settle();
+    expect(events).toHaveLength(1);
+    expect(events[0]?.tags).toMatchObject(
+      reportTags({ error: 'DrizzleQueryError' }),
+    );
+    const leaked = [JSON.stringify(state), ...lines, ...reports.envelopes];
+    for (const text of leaked) {
+      expect(text).not.toContain(EMAIL);
+      expect(text).not.toContain('select');
+    }
+  });
+
+  it('names an error UnknownError when its name is not a non-empty string', async () => {
+    for (const name of [undefined, '', 42]) {
+      await truncateAll();
+      await seedRow({
+        name: 'test.odd-name',
+        retryAt: dateAfterStart({ minutes: -1 }),
+        attempts: 1,
+        lastError: 'PrevError',
+      });
+      const job = fakeJob({
+        name: 'test.odd-name',
+        run: async () => {
+          throw Object.assign(new Error(EMAIL), { name });
+        },
+      });
+
+      await runner({ jobs: [job] }).runDue({ logError });
+
+      expect((await row({ name: job.name }))?.lastError).toBe('UnknownError');
+    }
   });
 });
 

@@ -431,7 +431,10 @@ export interface MinistryParticipationRepository {
   listByMinistry(
     input: ListParticipationsByMinistryInput,
   ): Promise<MinistryParticipation[]>;
-  /** The Ministries' participations in one read, earliest Event first. */
+  /**
+   * The Ministries' participations in one read: by Ministry, then Cycle, each by
+   * name as people read it, then earliest Event first.
+   */
   listByMinistries(
     input: ListParticipationsByMinistriesInput,
   ): Promise<MinistryParticipation[]>;

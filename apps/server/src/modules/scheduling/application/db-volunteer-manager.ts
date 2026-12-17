@@ -319,13 +319,10 @@ export class DbVolunteerManager implements IVolunteerManager {
         compareCalendarDays({ left: cycle.endDate, right: churchToday }) >= 0
       );
     });
-    const scheduleList = currentSchedules
-      .map((s) => ({ ...s, cycleName: cycles.get(s.cycleId)?.name ?? '' }))
-      .sort(
-        (a, b) =>
-          a.ministryName.localeCompare(b.ministryName) ||
-          a.cycleName.localeCompare(b.cycleName),
-      );
+    const scheduleList = currentSchedules.map((s) => ({
+      ...s,
+      cycleName: cycles.get(s.cycleId)?.name ?? '',
+    }));
 
     const assignmentIds = assignments.map((a) => a.id);
     const [openSwapIds, replacingIds] = await Promise.all([

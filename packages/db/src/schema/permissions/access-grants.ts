@@ -1,0 +1,49 @@
+import { sql } from 'drizzle-orm';
+import {
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core';
+import { user } from '../core/auth';
+import { church } from '../core/church';
+import { ministry } from '../core/core';
+
+/**
+ * Who was granted which Access Role, for the whole Church or for one Ministry
+ * (ADR-0023). A row alone gives nothing: the shared conditions also ask for the
+ * membership behind it, so only they and the grant repository
+ * (`src/access-grants.ts`) use this table.
+ */
+export const accessGrant = pgTable(
+  'access_grant',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    churchId: uuid('church_id')
+      .notNull()
+      .references(() => church.id, { onDelete: 'cascade' }),
+    /** Null: held for the whole Church. */
+    ministryId: uuid('ministry_id').references(() => ministry.id, {
+      onDelete: 'cascade',
+    }),
+    /** The role's name in the permission catalog, where its Module declares it. */
+    role: varchar('role', { length: 64 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    unique('access_grant_holder_unique')
+      .on(table.userId, table.churchId, table.role, table.ministryId)
+      .nullsNotDistinct(),
+    uniqueIndex('access_grant_one_owner_idx')
+      .on(table.churchId)
+      .where(sql`${table.role} = 'owner'`),
+  ],
+);

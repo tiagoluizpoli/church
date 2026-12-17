@@ -7,6 +7,7 @@ import type {
 } from 'drizzle-orm/node-postgres';
 import type { PgTransaction } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
+import { grantChurchAdmin, revokeChurchAdmin } from './access-grants';
 import * as schema from './schema';
 
 /**
@@ -39,11 +40,7 @@ export type TenancyWriter =
       ExtractTablesWithRelations<typeof schema>
     >;
 
-/**
- * The Access Level of one Church Membership. Named for the domain term, not
- * the `member.role` column it is stored in — CONTEXT.md reserves "Role" for a
- * function a Volunteer performs within a Ministry.
- */
+/** What a Church Member is made when added: a plain member, or an admin too. */
 export type ChurchAccessLevel = 'member' | 'admin';
 
 // `z.guid()`, not `z.uuid()`: the latter enforces the RFC 4122 version/variant
@@ -221,7 +218,8 @@ export async function ensureChurch(
  * Better Auth's `member` table carries no unique index on
  * `(organization_id, user_id)`, so a re-run of an idempotent seed would
  * otherwise give one person two Church Memberships in the same Church. The
- * repeated runs converge the stored Access Level on the caller's requested one.
+ * repeated runs converge the person's Admin grant on the caller's requested
+ * level; the Church's first admin becomes its Owner, and an Owner stays one.
  *
  * This is check-then-insert, not a constraint: two seeds racing each other can
  * still both insert. Nothing runs them concurrently today, and the index that
@@ -233,7 +231,7 @@ export async function addChurchMember(
   const churchId = ChurchIdSchema.parse(input.churchId);
   const userId = ChurchMembershipUserIdSchema.parse(input.userId);
   const [existing] = await input.db
-    .select({ id: schema.member.id, role: schema.member.role })
+    .select({ id: schema.member.id })
     .from(schema.member)
     .where(
       and(
@@ -241,24 +239,17 @@ export async function addChurchMember(
         eq(schema.member.userId, userId),
       ),
     );
-
-  const accessLevel = input.accessLevel ?? 'member';
-  if (existing) {
-    if (existing.role !== accessLevel) {
-      await input.db
-        .update(schema.member)
-        .set({ role: accessLevel })
-        .where(eq(schema.member.id, existing.id));
-    }
-    return;
+  if (!existing) {
+    await input.db.insert(schema.member).values({
+      id: input.id ?? crypto.randomUUID(),
+      organizationId: churchId,
+      userId,
+    });
   }
 
-  await input.db.insert(schema.member).values({
-    id: input.id ?? crypto.randomUUID(),
-    organizationId: churchId,
-    userId,
-    role: accessLevel,
-  });
+  const person = { db: input.db, churchId, userId };
+  if (input.accessLevel === 'admin') await grantChurchAdmin(person);
+  else await revokeChurchAdmin(person);
 }
 
 export async function findChurchBySlug(

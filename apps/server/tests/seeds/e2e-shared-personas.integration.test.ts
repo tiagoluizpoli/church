@@ -75,7 +75,7 @@ describe('E2E shared personas recipe', () => {
     const { church, personas } = await loadSharedPersonas();
 
     expect(await churchRoleOf({ userId: personas.churchAdmin.userId })).toEqual(
-      ['admin'],
+      ['owner'],
     );
     expect(await churchRoleOf({ userId: personas.volunteer.userId })).toEqual([
       'member',

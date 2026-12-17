@@ -90,6 +90,19 @@ export async function buildProvisionedChurch({
   };
 }
 
+export interface ChurchGrantSeedIdInput {
+  churchId: string;
+  userId: string;
+}
+
+/** The derived id of a person's Church-wide grant, so a reload repeats it. */
+function churchGrantSeedId({
+  churchId,
+  userId,
+}: ChurchGrantSeedIdInput): string {
+  return deriveSeedId({ kind: 'church-grant', parentIds: [churchId, userId] });
+}
+
 export interface RedeemChurchInvitationInput {
   db: SeedWriter;
   invitationId: string;
@@ -143,6 +156,10 @@ export async function redeemChurchInvitation({
     userId,
     accessLevel,
     id: churchMembershipId,
+    grantId: churchGrantSeedId({
+      churchId: pending.organizationId,
+      userId,
+    }),
   });
 }
 
@@ -380,7 +397,14 @@ export async function buildChurchMembership({
   accessLevel,
   id,
 }: BuildChurchMembershipInput): Promise<void> {
-  await addChurchMember({ db, churchId, userId, accessLevel, id });
+  await addChurchMember({
+    db,
+    churchId,
+    userId,
+    accessLevel,
+    id,
+    grantId: churchGrantSeedId({ churchId, userId }),
+  });
 }
 
 /** One new Church Membership of a set. */
@@ -433,7 +457,12 @@ export async function buildNewChurchMemberships({
   );
   if (accessLevel !== 'admin') return;
   for (const userId of userIds) {
-    await grantChurchAdmin({ db, churchId: organizationId, userId });
+    await grantChurchAdmin({
+      db,
+      churchId: organizationId,
+      userId,
+      id: churchGrantSeedId({ churchId, userId }),
+    });
   }
 }
 

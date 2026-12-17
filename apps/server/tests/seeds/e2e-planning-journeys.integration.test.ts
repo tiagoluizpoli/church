@@ -65,9 +65,9 @@ describe('planning journey recipes (#329 planning cluster)', () => {
 
     expect(await cyclesOf({ churchId: journey.church.id })).toEqual([]);
     expect(await accessLevelsOf({ churchId: journey.church.id })).toEqual([
-      'admin',
       'member',
       'member',
+      'owner',
     ]);
     expect(journey.personas.admin.userId).not.toBe(
       journey.personas.leader.userId,
@@ -172,7 +172,7 @@ describe('planning journey recipes (#329 planning cluster)', () => {
 
     expect(await cyclesOf({ churchId: journey.church.id })).toEqual([]);
     expect(await accessLevelsOf({ churchId: journey.church.id })).toEqual([
-      'admin',
+      'owner',
     ]);
     expect(journey.templates.map((template) => template.name)).toEqual([
       'Culto de domingo',
@@ -234,8 +234,8 @@ describe('planning journey recipes (#329 planning cluster)', () => {
     expect(journey.ministries.worship.name).toBe('Louvor');
     expect(journey.ministries.care.name).toBe('Cuidado');
     expect(await accessLevelsOf({ churchId: journey.church.id })).toEqual([
-      'admin',
       'member',
+      'owner',
     ]);
   });
 });

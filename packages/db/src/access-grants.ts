@@ -11,6 +11,11 @@ export interface ChurchGrantInput {
   userId: string;
 }
 
+export interface GrantChurchAdminInput extends ChurchGrantInput {
+  /** Supply only when a fixture pins the grant's identifier; otherwise the DB mints it. */
+  id?: string;
+}
+
 /**
  * The grant repository: the one place that writes `access_grant`, for the app,
  * its scripts and its seeds (guard: `validate:access-reads`). Reading what a
@@ -25,7 +30,8 @@ export async function grantChurchAdmin({
   db,
   churchId,
   userId,
-}: ChurchGrantInput): Promise<void> {
+  id,
+}: GrantChurchAdminInput): Promise<void> {
   const admins = await db
     .select({ userId: accessGrant.userId })
     .from(accessGrant)
@@ -40,14 +46,14 @@ export async function grantChurchAdmin({
   if (admins.length === 0) {
     const becameOwner = await db
       .insert(accessGrant)
-      .values({ userId, churchId, role: 'owner' })
+      .values({ id, userId, churchId, role: 'owner' })
       .onConflictDoNothing()
       .returning({ id: accessGrant.id });
     if (becameOwner.length > 0) return;
   }
   await db
     .insert(accessGrant)
-    .values({ userId, churchId, role: 'admin' })
+    .values({ id, userId, churchId, role: 'admin' })
     .onConflictDoNothing();
 }
 

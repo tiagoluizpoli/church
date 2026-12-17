@@ -1864,7 +1864,7 @@ describe('development seed recipe', () => {
     // At the anchor's noon in America/Sao_Paulo, the reseed's own "now".
     const anchorNoon = '2026-03-15T15:00:00Z';
     const offers = await testDb.execute<InvitationOfferRow>(sql`
-      select ci.email, ci.role as "churchAccess", ci.status as "churchStatus",
+      select ci.email, coalesce(ci.offered_access_role, 'member') as "churchAccess", ci.status as "churchStatus",
         m.name as ministry, mi.ministry_access_level::text as level,
         mi.status::text as "ministryStatus",
         (select array_agg(r.name order by r.name) from ${ministryInvitationRole} mir

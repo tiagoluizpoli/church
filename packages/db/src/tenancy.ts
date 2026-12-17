@@ -80,6 +80,8 @@ export interface AddChurchMemberInput {
   accessLevel?: ChurchAccessLevel;
   /** Supply only when a fixture pins the Church Membership's identifier. */
   id?: string;
+  /** The same for the grant an `admin` gets. */
+  grantId?: string;
 }
 
 export interface FindChurchBySlugInput {
@@ -248,8 +250,11 @@ export async function addChurchMember(
   }
 
   const person = { db: input.db, churchId, userId };
-  if (input.accessLevel === 'admin') await grantChurchAdmin(person);
-  else await revokeChurchAdmin(person);
+  if (input.accessLevel === 'admin') {
+    await grantChurchAdmin({ ...person, id: input.grantId });
+  } else {
+    await revokeChurchAdmin(person);
+  }
 }
 
 export async function findChurchBySlug(

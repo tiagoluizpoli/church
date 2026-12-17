@@ -56,7 +56,7 @@ export function churchRolesHeld(
     .select({ role: churchGrant.role })
     .from(churchGrant)
     .where(countsForChurch(input))
-    .orderBy(asc(churchGrant.role));
+    .orderBy(asc(churchGrant.role), asc(churchGrant.id));
   return sql<string[]>`array${held}`;
 }
 

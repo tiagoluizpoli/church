@@ -33,6 +33,7 @@ const activeChurchResolver = {
 // manager runs, so reaching one would surface as a 500 TypeError.
 const authorityGuard = {
   canManageChurch: vi.fn().mockResolvedValue(true),
+  decidePermission: vi.fn().mockResolvedValue({ allowed: true }),
   decideManageMinistry: vi.fn().mockResolvedValue({ allowed: true }),
 };
 

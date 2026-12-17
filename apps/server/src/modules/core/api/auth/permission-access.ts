@@ -122,10 +122,13 @@ export async function requireListAccess<TQuestion extends AskedQuestion>({
   permission,
   ...asked
 }: RequireListAccessInput<TQuestion>): Promise<ListAccess<TQuestion>> {
-  await assertPermissionHeld({ ...asked, permission });
   const { authorityGuard, request } = asked;
   const caller = requestCaller({ request });
+  // One read of the caller answers both. Facts that don't fit the Active Church
+  // hold nothing, so they get the 403 too.
   const access = await authorityGuard.resolveAccess(caller);
+  const heldIn = access.conditionsFor({ permission });
+  if (heldIn.length === 0) throw new RefusalError({ code: 'FORBIDDEN' });
   return { access, permission };
 }
 

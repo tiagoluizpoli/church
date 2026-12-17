@@ -23,6 +23,7 @@ import type {
   GetPublishedScheduleInput,
   HasStartedInput,
   InCancelledScopeInput,
+  InVolunteerOrderInput,
   IVolunteerManager,
   ListAvailabilityChecksInput,
   MinistrySchedule,
@@ -50,7 +51,10 @@ import type {
   SwapRequestSpot,
 } from '../domain/contracts/infrastructure/swap-request.repository';
 import type { UnavailableShiftRepository } from '../domain/contracts/infrastructure/unavailable-shift.repository';
-import type { AssignmentStatus } from '../domain/entities/assignment';
+import type {
+  Assignment,
+  AssignmentStatus,
+} from '../domain/entities/assignment';
 import { isSwapRequestExpired } from '../domain/entities/swap-request';
 import { AssignmentAccessDeniedError } from '../domain/errors/assignment-access-denied';
 import { CheckAccessDeniedError } from '../domain/errors/check-access-denied';
@@ -114,6 +118,23 @@ function projectRequirementCoverage({
   );
   const openCount = Math.max(0, requirement.peopleNeeded - bound.length);
   return { bound, openCount };
+}
+
+/**
+ * The Assignments in the order their Volunteers were read in. One whose Volunteer
+ * wasn't read has no name, so it comes first, as a blank name does.
+ */
+function inVolunteerOrder({
+  assignments,
+  volunteers,
+}: InVolunteerOrderInput): Assignment[] {
+  const read = new Set(volunteers.map(({ id }) => id));
+  return [
+    ...assignments.filter(({ volunteerId }) => !read.has(volunteerId)),
+    ...volunteers.flatMap(({ id }) =>
+      assignments.filter(({ volunteerId }) => volunteerId === id),
+    ),
+  ];
 }
 
 /** Lowercase without accents, so "jose" finds "José". */
@@ -589,31 +610,21 @@ export class DbVolunteerManager implements IVolunteerManager {
             ) {
               openPlaces += openCount;
             }
-            const assignmentRows = bound
-              .map((assignment) => ({
-                id: assignment.volunteerId as string,
+            const assignmentRows = inVolunteerOrder({
+              assignments: bound,
+              volunteers,
+            }).map((assignment) => {
+              const isYou = assignment.volunteerId === volunteerId;
+              return {
+                ...place,
                 volunteerDisplayName: volunteerNames.get(
                   assignment.volunteerId as string,
                 ),
+                isYou,
                 // Only the caller's own place links to its Assignment.
-                own:
-                  assignment.volunteerId === volunteerId
-                    ? { assignmentId: assignment.id as string }
-                    : null,
-              }))
-              // Alphabetical, as on the Assignment detail roster.
-              .sort(
-                (a, b) =>
-                  (a.volunteerDisplayName ?? '').localeCompare(
-                    b.volunteerDisplayName ?? '',
-                  ) || a.id.localeCompare(b.id),
-              )
-              .map(({ volunteerDisplayName, own }) => ({
-                ...place,
-                volunteerDisplayName,
-                isYou: own !== null,
-                ...own,
-              }));
+                ...(isYou ? { assignmentId: assignment.id as string } : null),
+              };
+            });
             const openRows = Array.from({ length: openCount }, () => ({
               ...place,
               isYou: false,
@@ -792,18 +803,14 @@ export class DbVolunteerManager implements IVolunteerManager {
         return {
           sectorName: requirement.sectorName,
           roleName: roleNameOf(requirement.roleId as string),
-          people: bound
-            .map((item) => ({
-              name: namesById.get(item.volunteerId as string) ?? '',
-              isYou: item.volunteerId === volunteerId,
-              id: item.volunteerId as string,
-            }))
-            // Alphabetical for every viewer; the caller is flagged, not moved first.
-            .sort(
-              (a, b) =>
-                a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
-            )
-            .map(({ name, isYou }) => ({ name, isYou })),
+          // Alphabetical for every viewer; the caller is flagged, not moved first.
+          people: inVolunteerOrder({
+            assignments: bound,
+            volunteers: people,
+          }).map((item) => ({
+            name: namesById.get(item.volunteerId as string) ?? '',
+            isYou: item.volunteerId === volunteerId,
+          })),
           openCount,
         };
       })

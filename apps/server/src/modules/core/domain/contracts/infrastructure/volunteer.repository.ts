@@ -62,6 +62,7 @@ export interface VolunteerRepository {
   ): Promise<VolunteerLeadership[]>;
 
   /** Bulk-fetch volunteers by a list of ids (all within the same church). */
+  /** By name as people read it, then id. */
   listByIds(input: ListVolunteersByIdsInput): Promise<Volunteer[]>;
 
   /** List all ministry IDs where the volunteer is an active member. */

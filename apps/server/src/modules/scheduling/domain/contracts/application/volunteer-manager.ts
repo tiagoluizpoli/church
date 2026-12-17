@@ -21,6 +21,7 @@ import type { MinistryRepository } from '@/modules/core/domain/contracts/infrast
 import type { RoleRepository } from '@/modules/core/domain/contracts/infrastructure/role.repository';
 import type { VolunteerRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer.repository';
 import type { EventWithEventTimeBlocks } from '@/modules/core/domain/entities/event';
+import type { Volunteer } from '@/modules/core/domain/entities/volunteer';
 import type { AssignmentRepository } from '@/modules/scheduling/domain/contracts/infrastructure/assignment.repository';
 import type {
   AvailabilityCheckRepository,
@@ -365,6 +366,11 @@ export interface InCancelledScopeInput {
 export interface ServingMonthsInput {
   churchDay: CalendarDay;
   count: number;
+}
+
+export interface InVolunteerOrderInput {
+  assignments: Assignment[];
+  volunteers: Volunteer[];
 }
 
 export interface RequirementCoverageInput {

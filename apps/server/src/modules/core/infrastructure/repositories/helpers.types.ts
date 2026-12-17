@@ -1,3 +1,4 @@
+import type { SQLWrapper } from 'drizzle-orm';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
@@ -12,6 +13,11 @@ export interface WithChurchIsolationInput<T extends ChurchScopedTable> {
 export interface GetClientInput {
   db: AnyDrizzleDb;
   tx?: TransactionContext;
+}
+
+export interface NameOrderInput {
+  /** The name's column, or an expression of it. */
+  name: SQLWrapper;
 }
 
 export interface ContainsPatternInput {

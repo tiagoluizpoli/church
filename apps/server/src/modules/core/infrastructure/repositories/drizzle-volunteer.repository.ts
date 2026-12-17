@@ -43,6 +43,7 @@ import type {
 import {
   getClient,
   isValidUuid,
+  nameOrder,
   withActiveVolunteer,
   withChurchIsolation,
 } from './helpers';
@@ -331,7 +332,7 @@ export class DrizzleVolunteerRepository implements VolunteerRepository {
           inArray(volunteer.id, ids),
         ),
       )
-      .orderBy(asc(sql`lower(${user.name})`), asc(volunteer.id));
+      .orderBy(asc(nameOrder({ name: user.name })), asc(volunteer.id));
     return rows.map((r) =>
       mapVolunteer({ row: r.volunteer, name: r.userName }),
     );

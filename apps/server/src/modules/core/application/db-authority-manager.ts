@@ -176,7 +176,9 @@ export class DbAuthorityManager<
     const actor = await this.resolveActor(input);
     const heldRoles = AuthorityService.heldRoles({ actor });
     const leaderOf = heldRoles.flatMap((held) =>
-      held.role === 'ministry-leader' ? [held.facts.ministryId] : [],
+      held.role === 'ministry-leader' && 'ministryId' in held.facts
+        ? [held.facts.ministryId]
+        : [],
     );
     const ledMinistryIds = new Set(leaderOf);
     // Keyed by Ministry, in membership order, so one Ministry is listed once.

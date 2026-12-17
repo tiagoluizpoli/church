@@ -42,7 +42,7 @@ describe('createOwnPermissionHook', () => {
         actor: {
           ...serving,
           volunteerId: null,
-          churchMembership: { churchId, accessLevel: 'admin' },
+          churchMembership: { churchId, accessRoles: ['admin'] },
           ministryMemberships: [],
         },
       },

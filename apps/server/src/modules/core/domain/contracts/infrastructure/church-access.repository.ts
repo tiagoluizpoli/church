@@ -20,6 +20,8 @@ export interface ChurchAccessTarget {
   memberId: string;
   userId: UserId;
   accessLevel: ChurchAccessLevel;
+  /** The Church's Owner, who reads as `admin`. */
+  isOwner: boolean;
 }
 
 export interface CountChurchAdminsInput {
@@ -38,8 +40,8 @@ export interface SaveChurchAccessChangeInput {
 }
 
 /**
- * Better Auth's `member.role` is the only Church access store. Every method
- * runs inside the caller's transaction, after `lockChurch`.
+ * Church access is an Admin or Owner grant. Every method runs inside the
+ * caller's transaction, after `lockChurch`.
  */
 export interface ChurchAccessRepository {
   /** Serializes every Church access change of one Church until the transaction ends. */

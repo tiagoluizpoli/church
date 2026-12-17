@@ -413,7 +413,7 @@ beforeEach(async () => {
     id: 'inv-a',
     organizationId: CHURCH_A,
     email: 'inv@add.test',
-    role: 'member',
+    betterAuthRole: 'member',
     status: 'pending',
     expiresAt: new Date('2026-12-31T00:00:00.000Z'),
     inviterId: 'ada',

@@ -64,6 +64,7 @@ import { createMinistryInvitationTestHarness } from '@/tests/test-support/minist
 import { RedemptionControllers } from '@/tests/test-support/redemption-controllers';
 import { createSchedulingManagers } from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
+import { storedChurchRole } from '@/tests/test-support/stored-church-role';
 import { storeMemberInvitation } from '@/tests/test-support/stored-member-invitation';
 
 const ROLLOUT_REVOCATION = readFileSync(
@@ -516,7 +517,7 @@ describe('Existing-member Ministry Invitation HTTP boundary', () => {
       expect(await activeChurchOf(cookie)).toBe(fixture.churchA.id);
       expect(
         await testDb
-          .select({ role: member.role })
+          .select({ role: storedChurchRole })
           .from(member)
           .where(
             and(
@@ -595,7 +596,7 @@ describe('Existing-member Ministry Invitation HTTP boundary', () => {
   describe('reviewed bundle consistency', () => {
     async function churchAAccessOf(userId: string) {
       return testDb
-        .select({ role: member.role })
+        .select({ role: storedChurchRole })
         .from(member)
         .where(
           and(

@@ -1,5 +1,6 @@
 import {
   invitation as churchInvitation,
+  grantChurchAdmin,
   identityAudit,
   invitationVerificationCode,
   member,
@@ -381,7 +382,8 @@ export class DrizzleRedemptionRepository implements RedemptionRepository {
     acceptedAt,
     tx,
   }: RecordChurchInvitationAcceptanceInput): Promise<void> {
-    await getClient({ db: this.db, tx })
+    const db = getClient({ db: this.db, tx });
+    const [accepted] = await db
       .update(churchInvitation)
       .set({ acceptedAt, acceptedById: userId })
       .where(
@@ -390,7 +392,13 @@ export class DrizzleRedemptionRepository implements RedemptionRepository {
           eq(churchInvitation.status, 'accepted'),
           isNull(churchInvitation.acceptedAt),
         ),
-      );
+      )
+      .returning({
+        churchId: churchInvitation.organizationId,
+        offeredAccessRole: churchInvitation.offeredAccessRole,
+      });
+    if (accepted?.offeredAccessRole !== 'admin') return;
+    await grantChurchAdmin({ db, churchId: accepted.churchId, userId });
   }
 
   async recordChurchOnlyPartialAcceptance({

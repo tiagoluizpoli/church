@@ -55,7 +55,10 @@ describe('runInitSystem', () => {
     const members = await testDb.select().from(schema.member);
     expect(members).toHaveLength(1);
     expect(members[0]?.organizationId).toBe(organizations[0]?.id);
-    expect(members[0]?.role).toBe('admin');
+    const grants = await testDb.select().from(schema.accessGrant);
+    expect(grants).toMatchObject([
+      { userId: members[0]?.userId, role: 'owner', ministryId: null },
+    ]);
 
     const links = await testDb.select().from(schema.ministryMembership);
     expect(links).toHaveLength(1);

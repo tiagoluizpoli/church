@@ -35,6 +35,7 @@ import {
 } from '../recipes/development';
 import { availabilityCheckProblems } from './verify-availability';
 import { historyProblems } from './verify-history';
+import { isChurchOwner } from '@/modules/core/infrastructure/repositories/access-conditions';
 
 export interface VerifyDevelopmentGraphInput {
   db: SeedWriter;
@@ -198,7 +199,7 @@ async function ministryProblems({
   return problems;
 }
 
-/** The Church, its ChurchAdmin, and each of its Ministries. */
+/** The Church, its Owner, and each of its Ministries. */
 async function churchProblems({
   db,
   seededChurch,
@@ -225,14 +226,15 @@ async function churchProblems({
     .where(
       and(
         eq(member.organizationId, seededChurch.id),
-        eq(member.role, 'admin'),
+        isChurchOwner({
+          userId: member.userId,
+          churchId: member.organizationId,
+        }),
         eq(user.email, blueprint.churchAdmin.email),
       ),
     );
   if (admin?.value !== 1) {
-    problems.push(
-      `${blueprint.churchAdmin.email} is not ${label}'s ChurchAdmin`,
-    );
+    problems.push(`${blueprint.churchAdmin.email} is not ${label}'s Owner`);
   }
 
   const ministries = await db

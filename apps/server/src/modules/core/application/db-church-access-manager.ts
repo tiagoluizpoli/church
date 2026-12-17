@@ -60,6 +60,8 @@ export class DbChurchAccessManager implements IChurchAccessManager {
       if (target.accessLevel === accessLevel) {
         return { ...applied, changed: false };
       }
+      // Nobody changes the Owner's Church-wide role, the Owner included.
+      if (target.isOwner) return { kind: 'church-owner' };
       if (accessLevel === 'member') {
         const admins = await repository.countAdmins({ churchId, tx });
         if (admins <= MIN_CHURCH_ADMINS) return { kind: 'last-admin' };

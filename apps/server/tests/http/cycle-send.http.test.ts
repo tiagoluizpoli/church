@@ -204,7 +204,7 @@ async function signIn({ persona = 'admin' }: SignInInput = {}) {
     volunteerId: null,
     churchMembership: {
       churchId,
-      accessLevel: persona === 'admin' ? 'admin' : 'member',
+      accessRoles: persona === 'admin' ? ['admin'] : [],
     },
     ministryMemberships: [],
   });
@@ -532,7 +532,7 @@ describe('GET /admin/cycles/:cycleId/send-summary', () => {
       volunteerId: null,
       churchMembership: {
         churchId: ChurchId.from(seed.churchAId),
-        accessLevel: 'admin',
+        accessRoles: ['admin'],
       },
       ministryMemberships: [],
     });

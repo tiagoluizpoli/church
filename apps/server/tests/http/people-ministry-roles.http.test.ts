@@ -96,6 +96,7 @@ import { buildDrizzleMembershipChanges } from '@/tests/test-support/membership-c
 import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
 import { createSchedulingManagers } from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
+import { storedChurchRole } from '@/tests/test-support/stored-church-role';
 
 vi.mock('@/main/di/server-auth', () => ({
   auth: { api: { getSession: vi.fn() } },
@@ -2396,7 +2397,7 @@ describe('DELETE /people/:memberId/ministry-memberships/:membershipId', () => {
       .where(eq(volunteerTable.userId, 'val'));
     expect(profile).toEqual({ leftAt: null });
     const [churchMembership] = await db
-      .select({ role: member.role })
+      .select({ role: storedChurchRole })
       .from(member)
       .where(eq(member.id, memberId('val')));
     expect(churchMembership).toEqual({ role: 'member' });

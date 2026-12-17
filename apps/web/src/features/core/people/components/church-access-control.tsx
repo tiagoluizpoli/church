@@ -30,6 +30,7 @@ import { peopleApi } from '@/utils/api-instances';
 /** Refusals that mean the shown access was stale; each refreshes the detail. */
 const REFUSALS: Record<string, () => string> = {
   LAST_CHURCH_ADMIN: () => m.error_last_church_admin(),
+  CHURCH_OWNER_ROLE_FIXED: () => m.error_church_owner_role_fixed(),
   FORBIDDEN: () => m.error_forbidden(),
   NOT_FOUND: () => m.people_detail_not_found(),
 };

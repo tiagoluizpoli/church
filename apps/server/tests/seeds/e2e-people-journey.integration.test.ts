@@ -15,6 +15,7 @@ import {
   type PeopleJourney,
 } from '@/seeds/e2e/recipes/people-journey';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+import { storedChurchRole } from '@/tests/test-support/stored-church-role';
 
 const ANCHOR: CalendarDay = parseCalendarDay({ value: '2026-03-15' });
 
@@ -81,7 +82,7 @@ describe('people-journey E2E journey recipe', () => {
       roleIds: [worship.roles.vocals.id],
     });
     const [leaderAccess] = await testDb
-      .select({ role: member.role })
+      .select({ role: storedChurchRole })
       .from(member)
       .where(
         and(
@@ -100,7 +101,7 @@ describe('people-journey E2E journey recipe', () => {
       await membershipOf({ journey, userId: newcomer.userId }),
     ).toBeUndefined();
     const [access] = await testDb
-      .select({ role: member.role })
+      .select({ role: storedChurchRole })
       .from(member)
       .where(
         and(

@@ -169,7 +169,7 @@ function signIn({ persona = 'admin' }: SignInInput = {}) {
     volunteerId: null,
     churchMembership: {
       churchId: ChurchId.from(CHURCH_A),
-      accessLevel: persona,
+      accessRoles: persona === 'admin' ? ['admin'] : [],
     },
     ministryMemberships: [],
   });
@@ -358,7 +358,8 @@ describe('GET /api/v1/admin/setup-progress', () => {
       id: crypto.randomUUID(),
       organizationId: CHURCH_A,
       email: 'second-admin@setup.test',
-      role: 'admin',
+      betterAuthRole: 'member',
+      offeredAccessRole: 'admin',
       inviterId: ADMIN,
       expiresAt: FUTURE,
     });

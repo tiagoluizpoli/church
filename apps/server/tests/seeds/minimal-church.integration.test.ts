@@ -23,6 +23,7 @@ import {
   minimalChurchRecipe,
 } from '@/seeds/recipes/minimal-church';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+import { storedChurchRole } from '@/tests/test-support/stored-church-role';
 
 interface ExpectAuthenticatableInput {
   userId: string;
@@ -100,7 +101,7 @@ describe('minimal Church seed recipe', () => {
     expect(invitations).toHaveLength(1);
     expect(invitations[0]).toMatchObject({
       email: seeded.personas.churchAdmin.email,
-      role: 'admin',
+      offeredAccessRole: 'admin',
       status: 'accepted',
     });
   });
@@ -112,14 +113,14 @@ describe('minimal Church seed recipe', () => {
 
   it('grants each persona exactly one Church Membership at its Access Level', async () => {
     const memberships = await testDb
-      .select({ userId: member.userId, role: member.role })
+      .select({ userId: member.userId, role: storedChurchRole })
       .from(member)
       .where(eq(member.organizationId, seeded.church.id));
 
     expect(memberships).toHaveLength(2);
     expect(memberships).toEqual(
       expect.arrayContaining([
-        { userId: seeded.personas.churchAdmin.userId, role: 'admin' },
+        { userId: seeded.personas.churchAdmin.userId, role: 'owner' },
         { userId: seeded.personas.volunteer.userId, role: 'member' },
       ]),
     );

@@ -102,11 +102,11 @@ const PENDING_HALF_CONSTRAINTS = [
   'ministry_invitation_ministry_church_invitation_pending_idx',
 ];
 
-/** The Church Access Level a stored Church Invitation role grants. */
+/** The Church Access Level a Church Invitation grants on acceptance. */
 function churchAccessLevelOf({
-  role,
+  offeredAccessRole,
 }: ChurchAccessLevelOfInput): ChurchInvitationAccessLevel {
-  return role === 'admin' ? 'admin' : 'member';
+  return offeredAccessRole === 'admin' ? 'admin' : 'member';
 }
 
 export class DrizzleMinistryInvitationRepository
@@ -233,7 +233,7 @@ export class DrizzleMinistryInvitationRepository
     const [row] = await getClient({ db: this.db, tx })
       .select({
         status: churchInvitation.status,
-        role: churchInvitation.role,
+        offeredAccessRole: churchInvitation.offeredAccessRole,
         lastResendAt: churchInvitation.lastResendAt,
         resendCount: churchInvitation.resendCount,
         resendWindowStartedAt: churchInvitation.resendWindowStartedAt,
@@ -248,11 +248,11 @@ export class DrizzleMinistryInvitationRepository
       .limit(1)
       .for('update');
     if (!row) return null;
-    const { role: churchRole, ...facts } = row;
+    const { offeredAccessRole, ...facts } = row;
     return {
       ...facts,
       status: row.status as ChurchInvitationStatus,
-      churchAccessLevel: churchRole === 'admin' ? 'admin' : 'member',
+      churchAccessLevel: churchAccessLevelOf({ offeredAccessRole }),
       lastResendAt: row.lastResendAt
         ? fromDate({ date: row.lastResendAt })
         : undefined,
@@ -433,7 +433,7 @@ export class DrizzleMinistryInvitationRepository
       .select({
         churchId: churchInvitation.organizationId,
         email: churchInvitation.email,
-        role: churchInvitation.role,
+        offeredAccessRole: churchInvitation.offeredAccessRole,
         churchName: organization.name,
         expiresAt: churchInvitation.expiresAt,
       })
@@ -455,7 +455,7 @@ export class DrizzleMinistryInvitationRepository
       churchInvitationId,
       email: found.email,
       churchName: found.churchName,
-      churchAccessLevel: churchAccessLevelOf({ role: found.role }),
+      churchAccessLevel: churchAccessLevelOf(found),
       expiresAt: found.expiresAt,
       ministries: await this.findPendingPairedMinistries({
         churchInvitationId,
@@ -614,7 +614,7 @@ export class DrizzleMinistryInvitationRepository
         await db
           .select({
             status: churchInvitation.status,
-            role: churchInvitation.role,
+            offeredAccessRole: churchInvitation.offeredAccessRole,
             expiresAt: churchInvitation.expiresAt,
           })
           .from(churchInvitation)
@@ -627,7 +627,7 @@ export class DrizzleMinistryInvitationRepository
       : [];
     const churchHalf = parent?.status === 'pending' ? parent : null;
     const churchAccessLevel = churchHalf
-      ? churchAccessLevelOf({ role: churchHalf.role })
+      ? churchAccessLevelOf(churchHalf)
       : null;
     // A chained offer is every pending half of its Church Invitation; a
     // standalone Ministry offer stays alone.
@@ -704,7 +704,7 @@ export class DrizzleMinistryInvitationRepository
         churchName: organization.name,
         email: churchInvitation.email,
         status: churchInvitation.status,
-        role: churchInvitation.role,
+        offeredAccessRole: churchInvitation.offeredAccessRole,
         expiresAt: churchInvitation.expiresAt,
       })
       .from(churchInvitation)
@@ -719,7 +719,7 @@ export class DrizzleMinistryInvitationRepository
       churchName: row.churchName,
       email: row.email,
       status: row.status as ChurchInvitationStatus,
-      churchAccessLevel: churchAccessLevelOf({ role: row.role }),
+      churchAccessLevel: churchAccessLevelOf(row),
       expiresAt: row.expiresAt,
     };
   }
@@ -785,7 +785,7 @@ export class DrizzleMinistryInvitationRepository
       .select({
         id: churchInvitation.id,
         expiresAt: churchInvitation.expiresAt,
-        role: churchInvitation.role,
+        offeredAccessRole: churchInvitation.offeredAccessRole,
       })
       .from(churchInvitation)
       .where(
@@ -801,7 +801,7 @@ export class DrizzleMinistryInvitationRepository
     return {
       id: row.id,
       expiresAt: row.expiresAt,
-      churchAccessLevel: churchAccessLevelOf({ role: row.role }),
+      churchAccessLevel: churchAccessLevelOf(row),
     };
   }
 
@@ -821,7 +821,8 @@ export class DrizzleMinistryInvitationRepository
         id,
         organizationId: churchId,
         email,
-        role: churchAccessLevel,
+        betterAuthRole: 'member',
+        offeredAccessRole: churchAccessLevel === 'admin' ? 'admin' : null,
         status: 'pending',
         expiresAt,
         inviterId,
@@ -847,7 +848,7 @@ export class DrizzleMinistryInvitationRepository
   }: UpgradeChurchInvitationToAdminInput): Promise<void> {
     const upgraded = await getClient({ db: this.db, tx })
       .update(churchInvitation)
-      .set({ role: 'admin' })
+      .set({ offeredAccessRole: 'admin' })
       .where(
         and(
           eq(churchInvitation.organizationId, churchId),
@@ -869,7 +870,7 @@ export class DrizzleMinistryInvitationRepository
     const [offer] = await this.db
       .select({
         email: churchInvitation.email,
-        role: churchInvitation.role,
+        offeredAccessRole: churchInvitation.offeredAccessRole,
         expiresAt: churchInvitation.expiresAt,
       })
       .from(churchInvitation)
@@ -895,7 +896,7 @@ export class DrizzleMinistryInvitationRepository
       .orderBy(asc(ministryInvitation.createdAt), asc(ministryInvitation.id));
     return {
       email: offer.email,
-      churchAccessLevel: churchAccessLevelOf({ role: offer.role }),
+      churchAccessLevel: churchAccessLevelOf(offer),
       expiresAt: offer.expiresAt,
       pendingMinistryInvitationIds: halves.map((half) => half.id),
     };

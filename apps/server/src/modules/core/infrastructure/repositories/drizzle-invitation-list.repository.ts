@@ -344,7 +344,7 @@ export class DrizzleInvitationListRepository
             .where(
               and(
                 eq(churchInvitation.organizationId, churchId),
-                eq(churchInvitation.role, 'admin'),
+                eq(churchInvitation.offeredAccessRole, 'admin'),
               ),
             )
         : Promise.resolve([NO_OFFERS]),
@@ -496,9 +496,9 @@ export class DrizzleInvitationListRepository
           sql<string>`COALESCE(${invitee.email}, ${churchInvitation.email}, '')`.as(
             'email',
           ),
-        churchRole: sql<string | null>`${churchInvitation.role}`.as(
-          'church_role',
-        ),
+        offeredAccessRole: sql<
+          string | null
+        >`${churchInvitation.offeredAccessRole}`.as('offered_access_role'),
         churchStatus: sql<string | null>`${churchInvitation.status}`.as(
           'church_status',
         ),
@@ -590,7 +590,9 @@ export class DrizzleInvitationListRepository
           'ministry_access_level',
         ),
         email: sql<string>`${churchInvitation.email}`.as('email'),
-        churchRole: sql<string | null>`'admin'`.as('church_role'),
+        offeredAccessRole: sql<string | null>`'admin'`.as(
+          'offered_access_role',
+        ),
         churchStatus: sql<string | null>`NULL::text`.as('church_status'),
         inviterId: sql<string>`${inviter.id}`.as('inviter_id'),
         inviterName: sql<string>`${inviter.name}`.as('inviter_name'),
@@ -636,7 +638,7 @@ export class DrizzleInvitationListRepository
                 expiresAt: sql`${churchInvitation.expiresAt}`,
                 now,
               }),
-          eq(churchInvitation.role, 'admin'),
+          eq(churchInvitation.offeredAccessRole, 'admin'),
           filters.email
             ? ilike(
                 churchInvitation.email,
@@ -668,7 +670,7 @@ export class DrizzleInvitationListRepository
       ministryName: row.ministryName ?? undefined,
       email: row.email,
       churchAccessLevel:
-        row.churchRole === 'admin' ? ('admin' as const) : undefined,
+        row.offeredAccessRole === 'admin' ? ('admin' as const) : undefined,
       parentPending:
         row.churchStatus === null || row.churchStatus === 'pending',
       ministryAccessLevel: row.ministryAccessLevel ?? undefined,

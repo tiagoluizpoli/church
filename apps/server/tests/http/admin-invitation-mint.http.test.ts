@@ -265,7 +265,7 @@ async function insertChurchOffer(
     id,
     organizationId: CHURCH_A,
     email: 'offer@admin.test',
-    role: 'member',
+    betterAuthRole: 'member',
     status: 'pending',
     expiresAt: new Date('2026-11-05T12:00:00.000Z'),
     inviterId: fx.userIds.admin,
@@ -283,7 +283,7 @@ describe('POST /invitations/admin — creation and refusals', () => {
     expect(row).toMatchObject({
       organizationId: CHURCH_A,
       email: 'new.admin@admin.test',
-      role: 'admin',
+      offeredAccessRole: 'admin',
       status: 'pending',
       inviterId: fx.userIds.admin,
       expiresAt: new Date('2026-11-09T12:00:00.000Z'),
@@ -352,7 +352,10 @@ describe('POST /invitations/admin — creation and refusals', () => {
     ['expired', new Date('2026-10-01T12:00:00.000Z')],
   ])('refuses an %s pending admin offer without mutation or delivery', async (_label, expiresAt) => {
     signIn('admin');
-    await insertChurchOffer('pending-admin', { role: 'admin', expiresAt });
+    await insertChurchOffer('pending-admin', {
+      offeredAccessRole: 'admin',
+      expiresAt,
+    });
     const before = await snapshot();
 
     const res = await inviteAdmin('Offer@admin.test');
@@ -365,17 +368,26 @@ describe('POST /invitations/admin — creation and refusals', () => {
   it('treats closed offers as history and creates a fresh one', async () => {
     signIn('admin');
     await insertChurchOffer('declined', { status: 'rejected' });
-    await insertChurchOffer('revoked', { status: 'canceled', role: 'admin' });
+    await insertChurchOffer('revoked', {
+      status: 'canceled',
+      offeredAccessRole: 'admin',
+    });
 
     const res = await inviteAdmin('offer@admin.test');
 
     expect(res.statusCode).toBe(201);
     expect(res.json().id).not.toMatch(/declined|revoked/);
     const rows = await db.select().from(churchInvitation);
-    expect(rows.map(({ id, status, role }) => ({ id, status, role }))).toEqual(
+    expect(
+      rows.map(({ id, status, offeredAccessRole }) => ({
+        id,
+        status,
+        offeredAccessRole,
+      })),
+    ).toEqual(
       expect.arrayContaining([
-        { id: 'declined', status: 'rejected', role: 'member' },
-        { id: 'revoked', status: 'canceled', role: 'admin' },
+        { id: 'declined', status: 'rejected', offeredAccessRole: null },
+        { id: 'revoked', status: 'canceled', offeredAccessRole: 'admin' },
       ]),
     );
   });
@@ -422,7 +434,7 @@ describe('POST /invitations/admin — upgrading a paired member offer', () => {
     });
     const churchRows = await db.select().from(churchInvitation);
     expect(churchRows).toEqual([
-      { ...member, role: 'admin', expiresAt: expected },
+      { ...member, offeredAccessRole: 'admin', expiresAt: expected },
     ]);
     const halvesAfter = await db
       .select()
@@ -467,7 +479,10 @@ describe('POST /invitations/admin — upgrading a paired member offer', () => {
 
     expect([admin.statusCode, ministry.statusCode]).toEqual([201, 201]);
     const [church] = await db.select().from(churchInvitation);
-    expect(church).toMatchObject({ id: admin.json().id, role: 'admin' });
+    expect(church).toMatchObject({
+      id: admin.json().id,
+      offeredAccessRole: 'admin',
+    });
     const [half] = await db.select().from(ministryInvitation);
     expect(half?.churchInvitationId).toBe(church?.id);
   });
@@ -518,7 +533,7 @@ describe('POST /invitations/admin — races', () => {
     expect([200, 201]).toContain(results[1]?.statusCode);
     const churchRows = await db.select().from(churchInvitation);
     expect(churchRows).toHaveLength(1);
-    expect(churchRows[0]?.role).toBe('admin');
+    expect(churchRows[0]?.offeredAccessRole).toBe('admin');
     const halves = await db.select().from(ministryInvitation);
     expect(halves.map((half) => half.churchInvitationId)).toEqual([
       churchRows[0]?.id,

@@ -240,7 +240,10 @@ describe('environment reset', () => {
       .select()
       .from(invitation)
       .where(eq(invitation.id, provisioned?.invitationId ?? ''));
-    expect(pending).toMatchObject({ role: 'admin', status: 'pending' });
+    expect(pending).toMatchObject({
+      offeredAccessRole: 'admin',
+      status: 'pending',
+    });
     expect(await testDb.select().from(organization)).toHaveLength(1);
   });
 

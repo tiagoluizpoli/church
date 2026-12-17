@@ -231,7 +231,7 @@ async function bell({ sunday, userId }: BellInput) {
     volunteerId: null,
     churchMembership: {
       churchId: ChurchId.from(sunday.churchId),
-      accessLevel: 'member',
+      accessRoles: [],
     },
     ministryMemberships: [],
   });

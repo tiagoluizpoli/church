@@ -43,6 +43,7 @@ import { buildDrizzleMembershipChanges } from '@/tests/test-support/membership-c
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
 import { RedemptionControllers } from '@/tests/test-support/redemption-controllers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
+import { storedChurchRole } from '@/tests/test-support/stored-church-role';
 
 const verificationCodeRepository =
   new DrizzleInvitationVerificationCodeRepository({
@@ -228,7 +229,7 @@ interface MembershipsOfInput {
 
 function membershipsOf({ userId, churchId }: MembershipsOfInput) {
   return testDb
-    .select({ role: member.role })
+    .select({ role: storedChurchRole })
     .from(member)
     .where(and(eq(member.userId, userId), eq(member.organizationId, churchId)));
 }

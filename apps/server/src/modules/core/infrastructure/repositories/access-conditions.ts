@@ -1,8 +1,24 @@
-import { member, ministry, ministryMembership, volunteer } from '@church/db';
-import { and, eq, exists, isNull, type SQL, sql } from 'drizzle-orm';
+import {
+  accessGrant,
+  member,
+  ministry,
+  ministryMembership,
+  volunteer,
+} from '@church/db';
+import {
+  and,
+  asc,
+  eq,
+  exists,
+  inArray,
+  isNull,
+  type SQL,
+  sql,
+} from 'drizzle-orm';
 import { alias, QueryBuilder } from 'drizzle-orm/pg-core';
 import type {
-  ChurchAdminConditionInput,
+  ChurchGrantConditionInput,
+  ChurchRoleConditionInput,
   LeadershipConditionInput,
   MinistryLeaderConditionInput,
 } from './access-conditions.types';
@@ -13,28 +29,70 @@ import type {
 // `user_id = user_id` would make everyone an admin. The tables inside carry
 // their own names, so a caller selecting from the same table stays correlated.
 const queryBuilder = new QueryBuilder();
-const adminMember = alias(member, 'access_admin_member');
+const churchGrant = alias(accessGrant, 'access_church_grant');
+const grantedMember = alias(member, 'access_granted_member');
 const ledMembership = alias(ministryMembership, 'access_led_membership');
 const ledVolunteer = alias(volunteer, 'access_led_volunteer');
 const ledMinistry = alias(ministry, 'access_led_ministry');
 
-/** This person is an admin of this Church. */
-export function isChurchAdmin({
-  userId,
-  churchId,
-}: ChurchAdminConditionInput): SQL<boolean> {
+/** This person is an admin of this Church: its Owner or an Admin. */
+export function isChurchAdmin(input: ChurchGrantConditionInput): SQL<boolean> {
+  return holdsChurchRole({ ...input, roles: ['owner', 'admin'] });
+}
+
+/** This person is the Owner of this Church. */
+export function isChurchOwner(input: ChurchGrantConditionInput): SQL<boolean> {
+  return holdsChurchRole({ ...input, roles: ['owner'] });
+}
+
+/**
+ * The Access Roles this person holds for this whole Church, of any Module, for
+ * the gatekeeper. A complete `array(select …)`.
+ */
+export function churchRolesHeld(
+  input: ChurchGrantConditionInput,
+): SQL<string[]> {
+  const held = queryBuilder
+    .select({ role: churchGrant.role })
+    .from(churchGrant)
+    .where(countsForChurch(input))
+    .orderBy(asc(churchGrant.role));
+  return sql<string[]>`array${held}`;
+}
+
+function holdsChurchRole({
+  roles,
+  ...person
+}: ChurchRoleConditionInput): SQL<boolean> {
   return exists(
     queryBuilder
       .select({ one: sql`1` })
-      .from(adminMember)
-      .where(
-        and(
-          eq(adminMember.userId, userId),
-          eq(adminMember.organizationId, churchId),
-          eq(adminMember.role, 'admin'),
-        ),
-      ),
+      .from(churchGrant)
+      .where(and(countsForChurch(person), inArray(churchGrant.role, roles))),
   ).mapWith(Boolean);
+}
+
+/** A Church-wide grant counts only with the Church Membership. */
+function countsForChurch({
+  userId,
+  churchId,
+}: ChurchGrantConditionInput): SQL | undefined {
+  return and(
+    eq(churchGrant.userId, userId),
+    eq(churchGrant.churchId, churchId),
+    isNull(churchGrant.ministryId),
+    exists(
+      queryBuilder
+        .select({ one: sql`1` })
+        .from(grantedMember)
+        .where(
+          and(
+            eq(grantedMember.userId, churchGrant.userId),
+            eq(grantedMember.organizationId, churchGrant.churchId),
+          ),
+        ),
+    ),
+  );
 }
 
 /**

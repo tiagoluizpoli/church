@@ -11,6 +11,7 @@ import {
   churchSlugHistory,
   churchSocialLink,
   createChurch,
+  grantChurchAdmin,
   invitation,
   member,
   user,
@@ -19,7 +20,6 @@ import { detectSocialNetwork } from '@church/domain-rules/social-networks';
 import type { ObjectStorage } from '@lunalabs/file-storage';
 import { and, eq, inArray } from 'drizzle-orm';
 import sharp from 'sharp';
-import { z } from 'zod';
 import { ensurePlatformOperator } from '../../src/scripts/ensure-platform-operator';
 import { provisionChurch } from '../../src/scripts/provision-church';
 import { SEED_PLATFORM_OPERATOR_ID } from '../blueprints/credentials';
@@ -30,11 +30,8 @@ import type {
 import type { SeedWriter } from '../recipe';
 import { deriveSeedId } from './derived-id';
 import { storeChurchLogo } from '@/modules/core/application/church-logo-pipeline';
-import { CHURCH_ACCESS_LEVEL_OPTIONS } from '@/modules/core/domain/authority/types';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import type { ChurchContact } from '@/modules/core/domain/church-contact';
-
-const ChurchAccessLevelSchema = z.enum(CHURCH_ACCESS_LEVEL_OPTIONS);
 
 export interface BuildProvisionedChurchInput {
   db: SeedWriter;
@@ -133,7 +130,7 @@ export async function redeemChurchInvitation({
     );
   }
 
-  const accessLevel = ChurchAccessLevelSchema.parse(pending.role);
+  const accessLevel = pending.offeredAccessRole ?? 'member';
 
   await db
     .update(invitation)
@@ -400,8 +397,8 @@ export interface BuildNewChurchMembershipsInput {
 }
 
 /**
- * Church Memberships for Users who hold none in `churchId` yet, in two
- * statements; refuses, unlike `buildChurchMembership`, when one already does.
+ * Church Memberships for Users who hold none in `churchId` yet, inserted at
+ * once; refuses, unlike `buildChurchMembership`, when one already does.
  */
 export async function buildNewChurchMemberships({
   db,
@@ -432,9 +429,12 @@ export async function buildNewChurchMemberships({
       id,
       organizationId,
       userId,
-      role: ChurchAccessLevelSchema.parse(accessLevel),
     })),
   );
+  if (accessLevel !== 'admin') return;
+  for (const userId of userIds) {
+    await grantChurchAdmin({ db, churchId: organizationId, userId });
+  }
 }
 
 export interface BuildChurchSocialLinksInput {

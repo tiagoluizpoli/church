@@ -1,5 +1,5 @@
 import { appConfig } from '@church/app-config';
-import { member, ministryMembership } from '@church/db';
+import { accessGrant, ministryMembership } from '@church/db';
 import { and, eq } from 'drizzle-orm';
 import {
   afterAll,
@@ -263,9 +263,10 @@ describe('caller resolution statement budget', () => {
     expect(before.json()).toMatchObject({ isChurchAdmin: true });
 
     await db
-      .update(member)
-      .set({ role: 'member' })
-      .where(and(eq(member.organizationId, CHURCH), eq(member.userId, ADMIN)));
+      .delete(accessGrant)
+      .where(
+        and(eq(accessGrant.churchId, CHURCH), eq(accessGrant.userId, ADMIN)),
+      );
 
     const after = await app.inject({ method: 'GET', url: CAPABILITIES });
     expect(after.json()).toMatchObject({

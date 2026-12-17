@@ -55,7 +55,7 @@ describe('provisionChurch', () => {
     expect(invitationRow).toMatchObject({
       organizationId: result.church.id,
       email: 'admin@first-church.test',
-      role: 'admin',
+      offeredAccessRole: 'admin',
       status: 'pending',
       inviterId: OPERATOR_USER_ID,
     });

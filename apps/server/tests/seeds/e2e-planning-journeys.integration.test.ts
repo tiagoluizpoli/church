@@ -19,6 +19,7 @@ import { createEventTemplatesRecipe } from '@/seeds/e2e/recipes/event-templates'
 import { createMinistryWorkspaceIndexRecipe } from '@/seeds/e2e/recipes/ministry-workspace-index';
 import { createPlanningAdminRecipe } from '@/seeds/e2e/recipes/planning-admin';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+import { storedChurchRole } from '@/tests/test-support/stored-church-role';
 
 const ANCHOR: CalendarDay = parseCalendarDay({ value: '2026-12-28' });
 
@@ -38,7 +39,7 @@ async function cyclesOf({ churchId }: ChurchIdInput) {
 
 async function accessLevelsOf({ churchId }: ChurchIdInput) {
   const rows = await testDb
-    .select({ accessLevel: member.role })
+    .select({ accessLevel: storedChurchRole })
     .from(member)
     .where(eq(member.organizationId, churchId));
   return rows.map((row) => row.accessLevel).sort();

@@ -158,7 +158,7 @@ async function signIn({ persona = 'admin' }: SignInInput = {}) {
       : null,
     churchMembership: {
       churchId,
-      accessLevel: persona === 'admin' ? 'admin' : 'member',
+      accessRoles: persona === 'admin' ? ['admin'] : [],
     },
     ministryMemberships: ministryAccessLevel
       ? [

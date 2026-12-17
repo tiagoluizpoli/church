@@ -31,7 +31,7 @@ const volunteerId = 'vol_1' as VolunteerId;
 const otherVolunteerId = 'vol_2' as VolunteerId;
 
 interface BuildChurchMembershipInput {
-  accessLevel: ChurchMembershipFact['accessLevel'];
+  accessLevel: 'admin' | 'member';
   membershipChurchId?: ChurchId;
 }
 
@@ -39,7 +39,10 @@ function churchMembership({
   accessLevel,
   membershipChurchId = churchId,
 }: BuildChurchMembershipInput): ChurchMembershipFact {
-  return { churchId: membershipChurchId, accessLevel };
+  return {
+    churchId: membershipChurchId,
+    accessRoles: accessLevel === 'admin' ? ['admin'] : [],
+  };
 }
 
 function ministryMembership(

@@ -78,6 +78,7 @@ import { buildDrizzleMembershipChanges } from '@/tests/test-support/membership-c
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
 import { RedemptionControllers } from '@/tests/test-support/redemption-controllers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
+import { storedChurchRole } from '@/tests/test-support/stored-church-role';
 
 type IdentityFault = 'after-account' | 'after-church-admission';
 
@@ -1462,7 +1463,7 @@ describe('plain first-admin Church Invitation over HTTP', () => {
     const admin = await findPlainAdmin();
     if (!admin) throw new Error('Expected the first admin.');
     const memberships = await testDb
-      .select({ organizationId: member.organizationId, role: member.role })
+      .select({ organizationId: member.organizationId, role: storedChurchRole })
       .from(member)
       .where(eq(member.userId, admin.id));
     expect(memberships).toEqual([
@@ -1602,7 +1603,7 @@ describe('admin Church Invitations from the Invite dialog over HTTP (Spec 15)', 
       .where(eq(user.email, email));
     if (!redeemed) throw new Error('Expected the redeemed User.');
     const memberships = await testDb
-      .select({ organizationId: member.organizationId, role: member.role })
+      .select({ organizationId: member.organizationId, role: storedChurchRole })
       .from(member)
       .where(eq(member.userId, redeemed.id));
     const profiles = await testDb

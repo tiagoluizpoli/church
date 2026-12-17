@@ -52,6 +52,7 @@ import {
 } from '@/tests/test-support/identity-fixtures';
 import { buildDrizzleMembershipChanges } from '@/tests/test-support/membership-changes';
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
+import { storedChurchRole } from '@/tests/test-support/stored-church-role';
 
 /**
  * Real redemption (Better Auth included) racing real management revokes.
@@ -476,7 +477,7 @@ describe('acceptance versus Church revoke', () => {
     };
     expect(await churchRow(offer.churchInvitationId)).toMatchObject({
       status: 'accepted',
-      role: 'admin',
+      offeredAccessRole: 'admin',
       ...untouched,
     });
     expect(await ministryRow(offer.worshipId)).toMatchObject({
@@ -534,7 +535,7 @@ describe('Church-only acceptance races', () => {
 
   async function rolesOf(userId: UserId) {
     const rows = await testDb
-      .select({ role: member.role })
+      .select({ role: storedChurchRole })
       .from(member)
       .where(
         and(eq(member.userId, userId), eq(member.organizationId, churchId)),
@@ -593,7 +594,7 @@ describe('Church-only acceptance races', () => {
       InviteeAlreadyChurchMemberError,
     );
     expect(await rolesOf(invitee.userId)).toEqual(['member']);
-    expect((await churchRow(churchInvitationId))?.role).toBe('member');
+    expect((await churchRow(churchInvitationId))?.offeredAccessRole).toBeNull();
   });
 
   it('answers offer-changed to an acceptance that waited on a winning raise, granting nothing', async () => {
@@ -630,7 +631,7 @@ describe('Church-only acceptance races', () => {
     expect(await rolesOf(invitee.userId)).toEqual([]);
     expect(await churchRow(churchInvitationId)).toMatchObject({
       status: 'pending',
-      role: 'admin',
+      offeredAccessRole: 'admin',
     });
   });
 

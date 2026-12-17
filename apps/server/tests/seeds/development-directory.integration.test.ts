@@ -71,6 +71,7 @@ import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
 import { countStatementsOf } from '@/tests/test-support/statement-count';
+import { storedChurchRole } from '@/tests/test-support/stored-church-role';
 
 const ANCHOR = parseCalendarDay({ value: '2026-03-15' });
 /**
@@ -750,7 +751,7 @@ describe('development seed recipe', () => {
       .where(
         and(
           eq(member.organizationId, seeded.secondChurch.id),
-          eq(member.role, 'admin'),
+          eq(storedChurchRole, 'owner'),
         ),
       );
     expect(secondAdmin?.value).toBe(1);
@@ -803,19 +804,19 @@ describe('development seed recipe', () => {
 
   it('gives Igreja Semente a second ChurchAdmin who did not redeem its provisioning invitation', async () => {
     const admins = await testDb
-      .select({ email: user.email })
+      .select({ email: user.email, role: storedChurchRole })
       .from(member)
       .innerJoin(user, eq(user.id, member.userId))
       .where(
         and(
           eq(member.organizationId, seeded.church.id),
-          eq(member.role, 'admin'),
+          ne(storedChurchRole, 'member'),
         ),
       )
       .orderBy(asc(user.email));
     expect(admins).toEqual([
-      { email: 'helena.duarte@igreja-semente.test' },
-      { email: 'silvia.tavares@igreja-semente.test' },
+      { email: 'helena.duarte@igreja-semente.test', role: 'owner' },
+      { email: 'silvia.tavares@igreja-semente.test', role: 'admin' },
     ]);
 
     const silviaInvitations = await testDb

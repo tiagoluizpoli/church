@@ -18,6 +18,7 @@ import {
   type SharedPersonas,
 } from '@/seeds/e2e/recipes/shared-personas';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+import { storedChurchRole } from '@/tests/test-support/stored-church-role';
 
 const ANCHOR: CalendarDay = parseCalendarDay({ value: '2026-03-15' });
 
@@ -34,7 +35,7 @@ interface UserIdInput {
 
 async function churchRoleOf({ userId }: UserIdInput): Promise<string[]> {
   const rows = await testDb
-    .select({ role: member.role })
+    .select({ role: storedChurchRole })
     .from(member)
     .where(eq(member.userId, userId));
   return rows.map((row) => row.role);

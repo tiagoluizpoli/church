@@ -1,4 +1,9 @@
-import { identityAudit, member, ministryMembership } from '@church/db';
+import {
+  accessGrant,
+  identityAudit,
+  member,
+  ministryMembership,
+} from '@church/db';
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { m } from '@church/i18n/messages';
 import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
@@ -40,6 +45,7 @@ import {
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
+import { storedChurchRole } from '@/tests/test-support/stored-church-role';
 
 vi.mock('@/main/di/server-auth', () => ({
   auth: { api: { getSession: vi.fn() } },
@@ -112,7 +118,7 @@ afterAll(async () => {
 interface PersonInput {
   key: string;
   church?: string;
-  access?: 'admin' | 'member';
+  access?: 'owner' | 'admin' | 'member';
   leads?: string;
 }
 
@@ -136,8 +142,15 @@ async function person({
     id: memberId(key, church),
     churchId: church,
     userId: key,
-    accessLevel: access,
+    accessLevel: 'member',
   });
+  // Granted directly: built as an admin, a Church's first one is its Owner,
+  // whose access nobody changes, and the last-admin rule would never be asked.
+  if (access !== 'member') {
+    await db
+      .insert(accessGrant)
+      .values({ churchId: church, userId: key, role: access });
+  }
   if (!leads) return;
   const volunteer = await buildVolunteer({ db, churchId: church, userId: key });
   await buildMinistryMembership({
@@ -220,7 +233,7 @@ function change({ as, target, accessLevel, locale }: ChangeInput) {
 
 async function roleOf(id: string) {
   const [row] = await db
-    .select({ role: member.role })
+    .select({ role: storedChurchRole })
     .from(member)
     .where(eq(member.id, id));
   return row?.role;
@@ -512,8 +525,8 @@ describe('PATCH /people/:memberId/church-access', () => {
     }
 
     const adminCount = async () =>
-      (await db.select().from(member)).filter(
-        (row) => row.organizationId === CHURCH_A && row.role === 'admin',
+      (await db.select().from(accessGrant)).filter(
+        (row) => row.churchId === CHURCH_A && row.role === 'admin',
       ).length;
 
     it('keeps one admin when two admins demote themselves at once', async () => {

@@ -1,7 +1,7 @@
 import { member } from '@church/db';
 import { env } from '@church/env/server';
 import { hashPassword } from 'better-auth/crypto';
-import { eq } from 'drizzle-orm';
+import { desc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createFastify } from '@/main/fastify/setup';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
@@ -10,6 +10,7 @@ import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { storedChurchRole } from '@/tests/test-support/stored-church-role';
 
 const PASSWORD = 'organization-routes-password';
 
@@ -111,10 +112,10 @@ beforeAll(async () => {
 
 async function churchMemberships(): Promise<MembershipRow[]> {
   return await testDb
-    .select({ userId: member.userId, role: member.role })
+    .select({ userId: member.userId, role: storedChurchRole })
     .from(member)
     .where(eq(member.organizationId, fixture.churchId))
-    .orderBy(member.role);
+    .orderBy(desc(storedChurchRole));
 }
 
 afterAll(async () => {
@@ -170,7 +171,7 @@ describe('Better Auth organization routes', () => {
     expect(response.statusCode).toBe(404);
     expect(response.body).toBe('Not Found');
     expect(await churchMemberships()).toEqual([
-      { userId: fixture.admin.userId, role: 'admin' },
+      { userId: fixture.admin.userId, role: 'owner' },
       { userId: fixture.member.userId, role: 'member' },
     ]);
   });
@@ -189,7 +190,7 @@ describe('Better Auth organization routes', () => {
     expect(response.statusCode).toBe(404);
     expect(response.body).toBe('Not Found');
     expect(await churchMemberships()).toEqual([
-      { userId: fixture.admin.userId, role: 'admin' },
+      { userId: fixture.admin.userId, role: 'owner' },
       { userId: fixture.member.userId, role: 'member' },
     ]);
   });

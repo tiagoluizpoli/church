@@ -69,6 +69,10 @@ export const CORE_ERROR_TABLE: Record<CoreErrorCode, ErrorEntry> = {
     message: m.error_last_remaining_event_time_block,
   },
   LAST_CHURCH_ADMIN: { status: 409, message: m.error_last_church_admin },
+  CHURCH_OWNER_ROLE_FIXED: {
+    status: 409,
+    message: m.error_church_owner_role_fixed,
+  },
   INVITEE_ALREADY_CHURCH_MEMBER: {
     status: 409,
     message: m.error_invitee_already_church_member,

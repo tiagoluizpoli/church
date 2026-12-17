@@ -44,25 +44,30 @@ Moving 1,197 types at once is a refactor across the whole web app.
 - The check counts types; whether one type is "large" enough to deserve its own
   file stays with review.
 
-## Exception
+## Exception, and how it ended
 
-During the Modules reorganisation the boundary baseline
-(`tooling/validation/boundary-baseline.json`) and the client-side sort
-baseline (`tooling/validation/list-order-sort-baseline.json`) are shrink-only
-on purpose, not clean-on-touch: steps 1-4 edit
-tangled files without being forced to untangle them early, and moving a sort
-to the server changes the API, which those steps must not do. Decided in
-[#1536](https://github.com/tiagoluizpoli/church/issues/1536). Step 5
-([#1542](https://github.com/tiagoluizpoli/church/issues/1542)) empties the
-boundary baseline, switches that guard to plain path rules, and flips the sort
-baseline to clean-on-touch.
+The Modules reorganisation ([#1534](https://github.com/tiagoluizpoli/church/issues/1534)) needed two exceptions. Both are over.
 
-During steps 1-4, an edit that only renames module specifiers, the change a
-package move makes in each importer (`@church/time` to `@lunalabs/time`, and
-later `@lunalabs/*` moves), is not a touch for the test-mirror and web-types
-ratchets; a file moved with only such edits keeps its baseline entry under its
-new path. Any other edit to the file still forces the clean-up, and the
-baselines still only shrink (`tooling/validation/specifier-renames.ts`).
-Decided by the Modules effort coordinator under
-[#1537](https://github.com/tiagoluizpoli/church/issues/1537); the owner may
-revisit.
+**Shrink-only baselines.** The boundary baseline and the client-side sort
+baseline (`tooling/validation/list-order-sort-baseline.json`) were shrink-only,
+not clean-on-touch: the steps edited tangled files without being forced to
+untangle them early, and moving a sort to the server changes the API, which
+those steps must not do. Decided in [#1536](https://github.com/tiagoluizpoli/church/issues/1536).
+Step 5 ([#1542](https://github.com/tiagoluizpoli/church/issues/1542))
+replaced the boundary baseline with folder rules and flipped the sort baseline
+to clean-on-touch.
+
+**Only moved is not a touch.** A file that only moved, or whose only change was
+its import paths, was not a touch, and it kept its baseline entry under its new
+path. Any other edit still forced the clean-up. This began with the package
+moves ([#1537](https://github.com/tiagoluizpoli/church/issues/1537)), for the
+test-mirror and web-types baselines, and step 5 extended it to its own move and
+to the client-side sort and English-names baselines.
+
+It ended by itself. One shared condition
+(`tooling/validation/specifier-renames.ts`) turns it on only while the sort
+baseline **at the merge base** is in shrink-only mode, and a merge base without
+that baseline, or with one that can't be read, counts as off. The merge base of
+step 5's own change was still shrink-only. Every later branch starts from
+clean-on-touch, so moving a listed file, or changing only its imports, means
+cleaning it.

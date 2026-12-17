@@ -1,5 +1,10 @@
 <!--
 ## Sync Impact Report
+- Version change: 1.12.0 → 1.13.0
+- Modified principle: Core Rules — Monorepo Boundaries
+- Updated: server and web code is filed by Module, and a file's folder alone decides what it may import (2026-12-17, #1542, #1706, ADR-0024)
+- Templates: none reference the rule; docs/agents/backend.md, frontend.md and tooling.md updated
+
 - Version change: 1.11.1 → 1.12.0
 - Modified principle: Core Rules — Monorepo Boundaries, Workspace Scope
 - Added: reusable packages live in `libs/` (`@lunalabs/*`): copyable unchanged, never import `@church/*` (devDependencies included), database code stays in the app behind the package's interfaces, configuration arrives through constructors; enforced by the boundary guard's `reusable` kind (2026-12-13, #1537, #1657, ADR-0028)
@@ -97,7 +102,7 @@ of the change. Enforced by `bun run validate:named-parameters`, part of `bun run
 ## Core Rules
 
 - **Domain Driven**: Business logic must be separated from framework-specific code.
-- **Monorepo Boundaries**: Shared packages (`packages/*`) must only contain generic, non-application-specific code (e.g., `@church/db` for database connection and schema, `@church/env` for env schemas and parsing, `@church/ui` for generic UI primitives). All application-specific server implementation, domain logic, and routes must live inside the server application (`apps/server`, named `@church/server`). Client applications must import server API definitions via orval-generated typed functions from `apps/web/src/infrastructure/api/`.
+- **Monorepo Boundaries**: Shared packages (`packages/*`) must only contain generic, non-application-specific code (e.g., `@church/db` for database connection and schema, `@church/env` for env schemas and parsing, `@church/ui` for generic UI primitives). All application-specific server implementation, domain logic, and routes must live inside the server application (`apps/server`, named `@church/server`). Server code is filed by Module (`apps/server/src/modules/<module>/`, with its layers inside), plumbing every Module uses in `src/shared/`, and wiring in `src/main/` and `src/scripts/`; web code in `apps/web/src/features/core/<area>/` and `features/<module>/`. A file's folder alone decides what it may import: paid Module → Core → shared code and libraries, and no web feature imports another (ADR-0022, ADR-0024), enforced by `bun run validate:boundaries`. Client applications must import server API definitions via orval-generated typed functions from `apps/web/src/infrastructure/api/`.
 - **Reusable packages** (2026-12-13, #1537, ADR-0028): `libs/*` holds code another project could copy unchanged, scoped `@lunalabs/*`. A `libs/` package never imports `@church/*`, not even as a devDependency; it imports only other `libs/` packages, npm packages and Node built-ins. Code that reads or writes Church's database stays in the app, implementing the package's interfaces. Configuration arrives through constructors, wired in `main/di`; the package never reads Church's environment. Enforced by `bun run validate:boundaries`.
 - **Building blocks package** (2026-12-13, #1642): `@lunalabs/building-blocks` holds building blocks only — `Entity`, `BrandedId` and the shared errors (`DomainError`, `NotFoundError`). No logic and no church ideas; anything that names a church concept belongs to its module.
 - **Shared config package**: `@church/app-config` is the one allowed application-specific package — plain shared config data (policy values and parked switches) read by server and web, defined by a Zod schema parsed once at module load, no logic beyond `withAllParkedOn`.
@@ -116,4 +121,4 @@ of the change. Enforced by `bun run validate:named-parameters`, part of `bun run
 - Amendments require a version bump and updates to all dependent templates.
 - Compliance is verified during code reviews and via automated CI/CD checks.
 
-**Version**: 1.12.0 | **Ratified**: 2026-05-03 | **Last Amended**: 2026-12-13
+**Version**: 1.13.0 | **Ratified**: 2026-05-03 | **Last Amended**: 2026-12-17

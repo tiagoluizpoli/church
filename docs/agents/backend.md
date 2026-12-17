@@ -5,6 +5,15 @@ Load for backend, API, database, security, tenancy, or infrastructure work.
 - Keep application-specific domain logic, routers, and services in
   `apps/server` (`@church/server`). Shared packages contain generic concerns
   only.
+- File code by Module, then by layer
+  ([ADR-0024](../adr/0024-code-is-filed-by-module-first.md)):
+  `src/modules/<module>/{api,application,domain,infrastructure}/`, plumbing every
+  Module uses in `src/shared/` with the same layers, wiring in `src/main/` and
+  `src/scripts/`. Layer paths below, such as `domain/contracts/`, are inside a
+  Module's folder or `shared/`. A paid Module may import Core, never the other
+  way round; `bun run validate:boundaries` enforces it by path
+  ([folder rules](tooling.md#boundary-guard)). Add no index file that
+  re-exports several Modules.
 - Preserve the Clean Architecture boundary between domain, persistence, and
   infrastructure. Use Fastify/OpenAPI/orval at API boundaries, Zod for runtime
   validation, and Drizzle for database access.
@@ -72,15 +81,12 @@ Owner rule. `bun run lint` and `validate:affected` fail on an `interface` or
   Reads that several modules share become a small injected reader with its own
   contract.
 - A contract imports another contract by its full alias, such as
-  `@/domain/contracts/infrastructure/transaction-context`. Biome's
+  `@/shared/domain/contracts/infrastructure/transaction-context`. Biome's
   domain-layer rule allows only import paths that contain `domain`.
-- Pure domain rules (`domain/services/`) are grouped by domain concept
-  (`scheduling/`, `planning/`, `invitations/`, `notifications/`,
-  `church-identity/`), and each rule's types sit in a sibling
-  `<rule>.types.ts`, never in an application contract. `validate:server-types`
-  fails a file outside those concept folders; a new concept is added to its
-  list on purpose. A rule gets its own folder inside a concept only at three
-  or more files.
+- Pure domain rules sit in their Module's `domain/services/`, grouped by
+  domain concept (`planning/`, `invitations/`), and each rule's types sit in a
+  sibling `<rule>.types.ts`, never in an application contract. A rule gets its
+  own folder inside a concept only at three or more files.
 - A rule takes the entities themselves. Behaviour that belongs to one entity is
   a method on it, such as `Shift.overlaps`; a type that only copies an
   entity's fields is the smell that points there.
@@ -117,7 +123,7 @@ below, added when the file is created.
 Tables live in one folder per Module under `packages/db/src/schema/`: `core/`,
 `scheduling/`, and one per Supporting Module that owns tables
 (`notifications/`, `email/`). Each file holds one Module's tables, because the
-boundary guard maps a table to its Module by file path. `schema/index.ts`
+boundary guard reads a table's Module from its folder. `schema/index.ts`
 re-exports every file, so `@church/db` imports never name the folder.
 
 A hand edit is a last resort, for SQL drizzle cannot produce or run. Before

@@ -23,7 +23,7 @@ Messages are plain strings; the catalog has no plural selectors (`declarations`,
 
 The web picks one with `pluralMessage` (`apps/web/src/shared/utils/plural.ts`): `_one` when
 `count` is 1, `_other` for every other count, 0 included. The server picks the same way with
-`count === 1` (`apps/server/src/infrastructure/services/email-templates.ts`). When 0 needs its own
+`count === 1` (`apps/server/src/modules/scheduling/infrastructure/services/scheduling-email-templates.ts`). When 0 needs its own
 wording ("Nenhuma pessoa"), add a separate key and choose it before calling `pluralMessage`.
 
 ## Locale and the `?lang=` override

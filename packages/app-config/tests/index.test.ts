@@ -121,11 +121,12 @@ describe('undo window policy', () => {
 });
 
 describe('timed work config', () => {
-  it('polls every 10 seconds, limits a run to 10 minutes and waits at most 60 minutes to retry', () => {
+  it('polls every 10 seconds, limits a run to 10 minutes, waits at most 60 minutes to retry and reports at 5 failures', () => {
     expect(appConfig.timedWork).toEqual({
       pollIntervalMs: 10_000,
       runLimitMs: 10 * 60 * 1000,
       backoffCapMinutes: 60,
+      reportAfterFailures: 5,
     });
   });
 
@@ -134,6 +135,7 @@ describe('timed work config', () => {
       { ...appConfig.timedWork, pollIntervalMs: 0 },
       { ...appConfig.timedWork, runLimitMs: 1.5 },
       { ...appConfig.timedWork, backoffCapMinutes: -60 },
+      { ...appConfig.timedWork, reportAfterFailures: 0 },
     ]) {
       expect(
         appConfigSchema.safeParse({ ...appConfig, timedWork }).success,

@@ -28,6 +28,8 @@ export interface TimedJobClaim {
   claimedAt: Date;
   /** Failures in a row, a lost run included. */
   attempts: number;
+  /** This claim took a lost run and counted it as the `attempts`th failure. */
+  lostRun: boolean;
 }
 
 export interface RecordTimedJobSuccessInput {
@@ -57,6 +59,9 @@ export interface TimedJobRepository {
   claim(input: ClaimTimedJobInput): Promise<TimedJobClaim | null>;
   /** Clears the claim, the count, the retry time and the error, if the row still has this claim. */
   recordSuccess(input: RecordTimedJobSuccessInput): Promise<void>;
-  /** Clears the claim and keeps the failure, if the row still has this claim. */
-  recordFailure(input: RecordTimedJobFailureInput): Promise<void>;
+  /**
+   * Clears the claim and keeps the failure, if the row still has this claim.
+   * False when a newer run holds the row and nothing was written.
+   */
+  recordFailure(input: RecordTimedJobFailureInput): Promise<boolean>;
 }

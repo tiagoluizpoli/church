@@ -2,6 +2,7 @@ import { addMilliseconds, now, toDate } from '@lunalabs/time';
 import { nextRetryAt } from './retry-policy';
 import type { TimedJobRepository } from './timed-job.repository';
 import type { TimedJob } from './timed-job.types';
+import { TimedJobFailedError } from './timed-job-failed-error';
 import { TimedJobTimeoutError } from './timed-job-timeout-error';
 import type {
   DueAtInput,
@@ -11,6 +12,8 @@ import type {
   RecordFailureInput,
   RunDueInput,
   RunOneInput,
+  TellFailureInput,
+  TimedWorkErrorReporter,
   TimedWorkRunnerOptions,
 } from './timed-work-runner.types';
 
@@ -32,20 +35,26 @@ export class TimedWorkRunner implements ITimedWorkRunner {
   private readonly repository: TimedJobRepository;
   private readonly runLimitMs: number;
   private readonly backoffCapMinutes: number;
+  private readonly reportAfterFailures: number;
+  private readonly errorReporter: TimedWorkErrorReporter;
 
   constructor({
     jobs,
     repository,
     runLimitMs,
     backoffCapMinutes,
+    reportAfterFailures,
+    errorReporter,
   }: TimedWorkRunnerOptions) {
     this.jobs = jobs;
     this.repository = repository;
     this.runLimitMs = runLimitMs;
     this.backoffCapMinutes = backoffCapMinutes;
+    this.reportAfterFailures = reportAfterFailures;
+    this.errorReporter = errorReporter;
   }
 
-  async runDue({ signal }: RunDueInput): Promise<void> {
+  async runDue({ signal, logError }: RunDueInput): Promise<void> {
     const states = await this.repository.findByNames({
       names: this.jobs.map(({ name }) => name),
     });
@@ -64,7 +73,7 @@ export class TimedWorkRunner implements ITimedWorkRunner {
       );
     for (const { job } of due) {
       if (signal?.aborted) return;
-      await this.runOne({ job });
+      await this.runOne({ job, logError });
     }
   }
 
@@ -77,7 +86,8 @@ export class TimedWorkRunner implements ITimedWorkRunner {
     return Number.NEGATIVE_INFINITY;
   }
 
-  private async runOne({ job }: RunOneInput): Promise<void> {
+  private async runOne({ job, logError }: RunOneInput): Promise<void> {
+    const lostRunError = new TimedJobTimeoutError().name;
     const claimedAt = now();
     const claim = await this.repository.claim({
       name: job.name,
@@ -94,9 +104,17 @@ export class TimedWorkRunner implements ITimedWorkRunner {
           milliseconds: -this.runLimitMs,
         }),
       }),
-      lostRunError: new TimedJobTimeoutError().name,
+      lostRunError,
     });
     if (!claim) return;
+    if (claim.lostRun) {
+      this.tellFailure({
+        job,
+        attempts: claim.attempts,
+        errorName: lostRunError,
+        logError,
+      });
+    }
 
     // A late finish writes too, but only while the row still has this claim.
     const finished = Promise.resolve()
@@ -109,7 +127,12 @@ export class TimedWorkRunner implements ITimedWorkRunner {
             at: toDate({ instant: now() }),
           }),
         (error: unknown) =>
-          this.recordFailure({ job, claim, errorName: errorNameOf({ error }) }),
+          this.recordFailure({
+            job,
+            claim,
+            errorName: errorNameOf({ error }),
+            logError,
+          }),
       );
     let timer: ReturnType<typeof setTimeout> | undefined;
     const limit = new Promise<typeof TIMED_OUT>((resolve) => {
@@ -124,14 +147,16 @@ export class TimedWorkRunner implements ITimedWorkRunner {
     await this.recordFailure({
       job,
       claim,
-      errorName: new TimedJobTimeoutError().name,
+      errorName: lostRunError,
+      logError,
     });
   }
 
-  private recordFailure({
+  private async recordFailure({
     job,
     claim,
     errorName,
+    logError,
   }: RecordFailureInput): Promise<void> {
     const attempts = claim.attempts + 1;
     const retryAt = nextRetryAt({
@@ -143,12 +168,37 @@ export class TimedWorkRunner implements ITimedWorkRunner {
         ),
       },
     });
-    return this.repository.recordFailure({
+    const written = await this.repository.recordFailure({
       name: job.name,
       claimedAt: claim.claimedAt,
       attempts,
       retryAt: toDate({ instant: retryAt }),
       lastError: errorName,
+    });
+    // A refused write is a late finish: a newer run owns the count.
+    if (written) this.tellFailure({ job, attempts, errorName, logError });
+  }
+
+  /** From the report's failure on, a line per failure; the report itself once. */
+  private tellFailure({
+    job,
+    attempts,
+    errorName,
+    logError,
+  }: TellFailureInput): void {
+    if (attempts < this.reportAfterFailures) return;
+    logError(
+      `[TimedWork] job ${job.name} failed ${attempts} times in a row: ${errorName}`,
+    );
+    if (attempts !== this.reportAfterFailures) return;
+    this.errorReporter.report({
+      error: new TimedJobFailedError(),
+      tags: {
+        // biome-ignore lint/style/useNamingConvention: tracker tags are snake_case
+        timed_job: job.name,
+        // biome-ignore lint/style/useNamingConvention: tracker tags are snake_case
+        timed_job_error: errorName,
+      },
     });
   }
 }

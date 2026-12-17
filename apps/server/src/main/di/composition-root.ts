@@ -48,7 +48,8 @@ export function createCompositionRoot(
   const timedJobs: TimedJob[] = [
     new PruneSentOutboxJob({ outboxRepository, policy: config.outbox }),
   ];
-  const { pollIntervalMs, runLimitMs, backoffCapMinutes } = config.timedWork;
+  const { pollIntervalMs, runLimitMs, backoffCapMinutes, reportAfterFailures } =
+    config.timedWork;
 
   return {
     controllers,
@@ -60,6 +61,8 @@ export function createCompositionRoot(
         repository: new DrizzleTimedJobRepository({ db: database }),
         runLimitMs,
         backoffCapMinutes,
+        reportAfterFailures,
+        errorReporter: services.errorReporter,
       }),
       pollIntervalMs,
     },

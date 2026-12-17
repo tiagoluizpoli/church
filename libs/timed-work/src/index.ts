@@ -4,6 +4,7 @@ export { hasExhaustedRetries, nextRetryAt } from './retry-policy';
 export type * from './retry-policy.types';
 export type * from './timed-job.repository';
 export type * from './timed-job.types';
+export { TimedJobFailedError } from './timed-job-failed-error';
 export { TimedJobTimeoutError } from './timed-job-timeout-error';
 export { TimedWorkPoller } from './timed-work-poller';
 export type * from './timed-work-poller.types';

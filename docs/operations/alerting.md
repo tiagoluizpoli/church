@@ -143,12 +143,24 @@ point `church-alerts`, which has two integrations:
 | --- | --- |
 | Production error-log spike | more than 10 server lines at level `error` or above (pino `level >= 50`) in 5 minutes |
 | Production outbox drain failing | any server line at level `error` (pino `level >= 50`) saying `[OutboxPoller] drain tick failed` in 10 minutes |
+| Production timed work failing | any server line at level `error` (pino `level >= 50`) containing `[TimedWork]` in 10 minutes |
 
 The poller writes that line through the server's pino logger, so it also
 counts toward the error-log spike.
 
+The Timed work rule matches two lines. A job writes
+`[TimedWork] job <name> failed <n> times in a row: <error name>` at its 5th
+failure in a row and at each later one, until a success. The loop writes
+`[TimedWork] tick failed: <error name>` when a tick fails. Both carry the
+error's name, never its message. Merging the rule doesn't make it live: the
+owner pastes `homelab.compose.yml` into the Dokploy compose **observability**
+(homelab, products project) and deploys it, at the landing.
+
 Undeliverable outbox messages reach GlitchTip as `OutboxDeliveryFailedError`
-and alert there.
+and alert there. A Timed work job's 5th failure in a row reaches it once as
+`TimedJobFailedError`, tagged `timed_job` (the job's name) and
+`timed_job_error` (the error's name). GlitchTip alerts once per issue, ever,
+so the Grafana rule above is what tells the owner again months later.
 
 Alerts are grouped by rule name and repeat at most every 4 hours while they
 fire, so an outage sends one alert and one *resolved* message per rule.

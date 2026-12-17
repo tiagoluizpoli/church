@@ -43,6 +43,8 @@ export class DrizzleTimedJobRepository implements TimedJobRepository {
           claimedAt: now,
           attempts: sql`case when ${lostRun} then ${timedJob.attempts} + 1 else ${timedJob.attempts} end`,
           lastError: sql`case when ${lostRun} then ${lostRunError} else ${timedJob.lastError} end`,
+          // Nothing waits for a retry while the job runs.
+          retryAt: sql`case when ${lostRun} then null else ${timedJob.retryAt} end`,
         },
         // Checked against the row as committed, so two claims never both win.
         setWhere: or(
@@ -65,9 +67,16 @@ export class DrizzleTimedJobRepository implements TimedJobRepository {
       .returning({
         claimedAt: timedJob.claimedAt,
         attempts: timedJob.attempts,
+        retryAt: timedJob.retryAt,
       });
     if (!claimed?.claimedAt) return null;
-    return { claimedAt: claimed.claimedAt, attempts: claimed.attempts };
+    return {
+      claimedAt: claimed.claimedAt,
+      attempts: claimed.attempts,
+      // Every ordinary failure writes a retry time and a success zeroes the
+      // count, so only a claim that took a lost run returns failures and none.
+      lostRun: claimed.attempts > 0 && claimed.retryAt === null,
+    };
   }
 
   async recordSuccess({
@@ -93,10 +102,12 @@ export class DrizzleTimedJobRepository implements TimedJobRepository {
     attempts,
     retryAt,
     lastError,
-  }: RecordTimedJobFailureInput): Promise<void> {
-    await this.db
+  }: RecordTimedJobFailureInput): Promise<boolean> {
+    const written = await this.db
       .update(timedJob)
       .set({ retryAt, claimedAt: null, attempts, lastError })
-      .where(and(eq(timedJob.name, name), eq(timedJob.claimedAt, claimedAt)));
+      .where(and(eq(timedJob.name, name), eq(timedJob.claimedAt, claimedAt)))
+      .returning({ name: timedJob.name });
+    return written.length > 0;
   }
 }

@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { testDb, truncateAll } from './repositories/setup';
 import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzleTimedJobRepository } from '@/modules/core/infrastructure/repositories/drizzle-timed-job.repository';
+import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import {
   seedTwoChurchIdentityFixture,
   type TwoChurchIdentityFixture,
@@ -37,8 +38,13 @@ function buildRunner(): TimedWorkRunner {
     repository: new DrizzleTimedJobRepository({ db: testDb }),
     runLimitMs: appConfig.timedWork.runLimitMs,
     backoffCapMinutes: appConfig.timedWork.backoffCapMinutes,
+    reportAfterFailures: appConfig.timedWork.reportAfterFailures,
+    errorReporter: testErrorReporter,
   });
 }
+
+/** The clean-up never fails here, so no job line is expected. */
+const logError = () => undefined;
 
 describe('PruneSentOutboxJob — sent row retention (#1487 P21, integration)', () => {
   const at = '2026-11-02T12:00:00.000Z' as Instant;
@@ -114,7 +120,7 @@ describe('PruneSentOutboxJob — sent row retention (#1487 P21, integration)', (
       payload: { ministryInvitationId: crypto.randomUUID() },
     });
 
-    await buildRunner().runDue({});
+    await buildRunner().runDue({ logError });
 
     expect(await remainingIds()).toEqual(
       [inInbox, recent, failed, invitationEmail].sort(),
@@ -124,24 +130,24 @@ describe('PruneSentOutboxJob — sent row retention (#1487 P21, integration)', (
 
   it('prunes at most once an hour, not on every poll', async () => {
     const runner = buildRunner();
-    await runner.runDue({});
+    await runner.runDue({ logError });
     const expired = await seedRow({
       status: 'sent',
       sentAt: ago(sentRetentionMs + 1),
     });
 
-    await runner.runDue({});
+    await runner.runDue({ logError });
     expect(await remainingIds()).toEqual([expired]);
 
     setTestClock({
       instant: addMilliseconds({ instant: at, milliseconds: 60 * 60 * 1000 }),
     });
-    await runner.runDue({});
+    await runner.runDue({ logError });
     expect(await remainingIds()).toEqual([]);
   });
 
   it('waits a full hour after its last success, even across a restart', async () => {
-    await buildRunner().runDue({});
+    await buildRunner().runDue({ logError });
     const expired = await seedRow({
       status: 'sent',
       sentAt: ago(sentRetentionMs + 1),
@@ -150,13 +156,13 @@ describe('PruneSentOutboxJob — sent row retention (#1487 P21, integration)', (
     setTestClock({
       instant: addMilliseconds({ instant: at, milliseconds: 59 * 60 * 1000 }),
     });
-    await buildRunner().runDue({});
+    await buildRunner().runDue({ logError });
     expect(await remainingIds()).toEqual([expired]);
 
     setTestClock({
       instant: addMilliseconds({ instant: at, milliseconds: 60 * 60 * 1000 }),
     });
-    await buildRunner().runDue({});
+    await buildRunner().runDue({ logError });
     expect(await remainingIds()).toEqual([]);
   });
 });

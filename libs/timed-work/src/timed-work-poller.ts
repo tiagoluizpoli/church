@@ -15,6 +15,7 @@ export class TimedWorkPoller
 {
   private readonly runner: ITimedWorkRunner;
   private readonly stopping = new AbortController();
+  private readonly logJobError: (message: string) => void;
 
   constructor({ runner, intervalMs, logError }: TimedWorkPollerOptions) {
     super({
@@ -24,10 +25,14 @@ export class TimedWorkPoller
       logError,
     });
     this.runner = runner;
+    this.logJobError = logError;
   }
 
   protected runOnce(): Promise<unknown> {
-    return this.runner.runDue({ signal: this.stopping.signal });
+    return this.runner.runDue({
+      signal: this.stopping.signal,
+      logError: this.logJobError,
+    });
   }
 
   override async stop(): Promise<void> {

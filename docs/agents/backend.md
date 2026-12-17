@@ -135,6 +135,15 @@ in the job list of `main/di/composition-root.ts`. Its rules, also in the
   job that only informs still runs, and one that starts new work doesn't.
   Legal, retention and billing jobs never filter.
 
+A job that keeps failing tells the owner. At its 5th failure in a row
+(`timedWork.reportAfterFailures`) the runner sends one `TimedJobFailedError`
+report tagged `timed_job` and `timed_job_error`, and from then on writes
+`[TimedWork] job <name> failed <n> times in a row: <error name>` at error level
+for each failure. A lost run counts too. The row, the line and the report get
+the same name from one function, never the message; the report never carries
+the job's error. The Grafana rule is in
+[alerting](../operations/alerting.md).
+
 ## Migrations come from drizzle
 
 Change the schema in `packages/db/src/schema`, then run `bun run db:generate`

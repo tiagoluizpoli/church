@@ -22,11 +22,82 @@ function readCompose(file: string): ObservabilityCompose {
   return Bun.YAML.parse(readFileSync(path, 'utf8')) as ObservabilityCompose;
 }
 
+interface AlertModel {
+  refId: string;
+  expr?: string;
+}
+
+interface AlertRule {
+  uid: string;
+  title: string;
+  annotations: { summary: string };
+  data: { refId: string; model: AlertModel }[];
+}
+
+interface AlertingConfig {
+  groups: { rules: AlertRule[] }[];
+}
+
+function alertRule(title: string): AlertRule {
+  const homelab = readCompose('homelab.compose.yml');
+  const content = homelab.configs['grafana-alerting']?.content ?? '';
+  const alerting = Bun.YAML.parse(content) as AlertingConfig;
+  const rule = alerting.groups
+    .flatMap(({ rules }) => rules)
+    .find((candidate) => candidate.title === title);
+  if (!rule) throw new Error(`no alert rule titled ${title}`);
+  return rule;
+}
+
+function lokiExpr(rule: AlertRule): string {
+  return rule.data.find(({ refId }) => refId === 'A')?.model.expr ?? '';
+}
+
+/** The text a `|= "..."` line filter keeps. */
+function matchedText(rule: AlertRule): string {
+  return /\|= "([^"]*)"/.exec(lokiExpr(rule))?.[1] ?? '';
+}
+
 describe('observability composes', () => {
   it('give the VPS and the homelab Alloy the same config', () => {
     const vps = readCompose('compose.yml');
     const homelab = readCompose('homelab.compose.yml');
     expect(vps.configs.alloy?.content).toBeString();
     expect(vps.configs.alloy?.content).toBe(homelab.configs.alloy?.content);
+  });
+});
+
+/** A rule without what may differ: name, identifier, texts, matched text. */
+function comparable(rule: AlertRule): string {
+  const { uid: _uid, title: _title, annotations: _annotations, ...rest } = rule;
+  return JSON.stringify(rest).replace(matchedText(rule), '<matched>');
+}
+
+describe('the timed work alert rule (#1722)', () => {
+  const outbox = () => alertRule('Production outbox drain failing');
+  const timedWork = () => alertRule('Production timed work failing');
+
+  it('keeps the outbox rule as it was', () => {
+    expect(outbox().uid).toBe('church-outbox-drain-failing');
+    expect(lokiExpr(outbox())).toBe(
+      'sum(count_over_time({environment="production", service="server"} |= "[OutboxPoller] drain tick failed" | json | level >= 50 [10m]))',
+    );
+  });
+
+  it("matches both of Timed work's error lines", () => {
+    const filter = matchedText(timedWork());
+    expect(filter).toBe('[TimedWork]');
+    for (const line of [
+      '[TimedWork] job outbox.prune-sent failed 5 times in a row: DrizzleQueryError',
+      '[TimedWork] tick failed: Error',
+    ]) {
+      expect(line.includes(filter)).toBe(true);
+    }
+  });
+
+  it('differs from the outbox rule only in its name, identifier, texts and matched text', () => {
+    const rule = timedWork();
+    expect(rule.uid).toBe('church-timed-work-failing');
+    expect(comparable(rule)).toBe(comparable(outbox()));
   });
 });

@@ -16,14 +16,21 @@ import {
   TimedWorkRunner,
 } from '@lunalabs/timed-work';
 import { eq } from 'drizzle-orm';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testDb, truncateAll } from './repositories/setup';
 import { DrizzleTimedJobRepository } from '@/modules/core/infrastructure/repositories/drizzle-timed-job.repository';
+import {
+  type CapturedReports,
+  captureErrorReports,
+  testErrorReporter,
+} from '@/tests/test-support/error-report-capture';
 
 const START = parseInstant({ value: '2027-03-01T12:00:00Z' });
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
-const { runLimitMs, backoffCapMinutes } = appConfig.timedWork;
+const { runLimitMs, backoffCapMinutes, reportAfterFailures } =
+  appConfig.timedWork;
+const EMAIL = 'ana.souza@example.com';
 /** A real-time limit for the tests that let a run hang past it. */
 const SHORT_LIMIT_MS = 50;
 
@@ -92,8 +99,21 @@ function runner({
     repository,
     runLimitMs: limit,
     backoffCapMinutes,
+    reportAfterFailures,
+    errorReporter: testErrorReporter,
   });
 }
+
+/** The error lines the runner wrote, as the poller hands them to the logger. */
+let lines: string[] = [];
+function logError(message: string): void {
+  lines.push(message);
+}
+let reports: CapturedReports;
+
+beforeAll(() => {
+  reports = captureErrorReports();
+});
 
 interface RowInput {
   name: string;
@@ -135,13 +155,15 @@ function dateAfterStart({ minutes }: MinutesInput): Date {
 beforeEach(async () => {
   await truncateAll();
   at({ instant: START });
+  lines = [];
+  reports.clear();
 });
 
 describe('TimedWorkRunner: when a job runs (integration)', () => {
   it('runs a job that has never run at once, and records its success', async () => {
     const job = fakeJob({ name: 'test.never-run' });
 
-    await runner({ jobs: [job] }).runDue({});
+    await runner({ jobs: [job] }).runDue({ logError });
 
     expect(job.runs).toBe(1);
     expect(await row({ name: job.name })).toEqual({
@@ -156,24 +178,24 @@ describe('TimedWorkRunner: when a job runs (integration)', () => {
 
   it('runs nothing again inside the interval, even after a restart', async () => {
     const job = fakeJob({ name: 'test.hourly' });
-    await runner({ jobs: [job] }).runDue({});
+    await runner({ jobs: [job] }).runDue({ logError });
 
     at({
       instant: addMilliseconds({ instant: START, milliseconds: HOUR_MS - 1 }),
     });
-    await runner({ jobs: [job] }).runDue({});
+    await runner({ jobs: [job] }).runDue({ logError });
 
     expect(job.runs).toBe(1);
   });
 
   it('runs an overdue job once, not once per missed interval', async () => {
     const job = fakeJob({ name: 'test.overdue' });
-    await runner({ jobs: [job] }).runDue({});
+    await runner({ jobs: [job] }).runDue({ logError });
 
     at({ instant: afterStart({ minutes: 5 * 60 + 30 }) });
     const restarted = runner({ jobs: [job] });
-    await restarted.runDue({});
-    await restarted.runDue({});
+    await restarted.runDue({ logError });
+    await restarted.runDue({ logError });
 
     expect(job.runs).toBe(2);
     expect((await row({ name: job.name }))?.lastSuccessAt).toEqual(
@@ -192,13 +214,13 @@ describe('TimedWorkRunner: when a job runs (integration)', () => {
     });
     const longer = fakeJob({ name: 'test.longer', intervalMs: 2 * HOUR_MS });
 
-    await runner({ jobs: [shorter] }).runDue({});
+    await runner({ jobs: [shorter] }).runDue({ logError });
     at({ instant: afterStart({ minutes: 89 }) });
-    await runner({ jobs: [longer] }).runDue({});
+    await runner({ jobs: [longer] }).runDue({ logError });
     expect([shorter.runs, longer.runs]).toEqual([1, 0]);
 
     at({ instant: afterStart({ minutes: 90 }) });
-    await runner({ jobs: [longer] }).runDue({});
+    await runner({ jobs: [longer] }).runDue({ logError });
     expect(longer.runs).toBe(1);
   });
 
@@ -213,7 +235,9 @@ describe('TimedWorkRunner: when a job runs (integration)', () => {
     };
     await seedRow(removed);
 
-    await runner({ jobs: [fakeJob({ name: 'test.kept' })] }).runDue({});
+    await runner({ jobs: [fakeJob({ name: 'test.kept' })] }).runDue({
+      logError,
+    });
 
     expect(await row({ name: removed.name })).toEqual(removed);
   });
@@ -243,8 +267,8 @@ describe('TimedWorkRunner: two runners at once (integration)', () => {
     const repository = claimingTogether({ count: 2 });
 
     await Promise.all([
-      runner({ jobs: [job], repository }).runDue({}),
-      runner({ jobs: [job], repository }).runDue({}),
+      runner({ jobs: [job], repository }).runDue({ logError }),
+      runner({ jobs: [job], repository }).runDue({ logError }),
     ]);
 
     expect(job.runs).toBe(1);
@@ -259,8 +283,8 @@ describe('TimedWorkRunner: two runners at once (integration)', () => {
     const repository = claimingTogether({ count: 2 });
 
     await Promise.all([
-      runner({ jobs: [job], repository }).runDue({}),
-      runner({ jobs: [job], repository }).runDue({}),
+      runner({ jobs: [job], repository }).runDue({ logError }),
+      runner({ jobs: [job], repository }).runDue({ logError }),
     ]);
 
     expect(job.runs).toBe(1);
@@ -282,7 +306,7 @@ describe('TimedWorkRunner: a failing job (integration)', () => {
     let clock = START;
     for (let failure = 1; failure <= 8; failure += 1) {
       at({ instant: clock });
-      await runner({ jobs: [job] }).runDue({});
+      await runner({ jobs: [job] }).runDue({ logError });
       const retryAt = (await row({ name: job.name }))?.retryAt;
       if (!retryAt) throw new Error('no retry time');
       const wait =
@@ -295,7 +319,7 @@ describe('TimedWorkRunner: a failing job (integration)', () => {
           milliseconds: wait * MINUTE_MS - 1,
         }),
       });
-      await runner({ jobs: [job] }).runDue({});
+      await runner({ jobs: [job] }).runDue({ logError });
       expect(job.runs).toBe(failure);
       clock = addMinutes({ instant: clock, minutes: wait });
     }
@@ -316,7 +340,7 @@ describe('TimedWorkRunner: a failing job (integration)', () => {
     let clock = START;
     for (let failure = 1; failure <= 5; failure += 1) {
       at({ instant: clock });
-      await runner({ jobs: [job] }).runDue({});
+      await runner({ jobs: [job] }).runDue({ logError });
       const retryAt = (await row({ name: job.name }))?.retryAt;
       if (!retryAt) throw new Error('no retry time');
       const wait =
@@ -331,7 +355,7 @@ describe('TimedWorkRunner: a failing job (integration)', () => {
   it("keeps the error's name and never its message", async () => {
     const job = failing();
 
-    await runner({ jobs: [job] }).runDue({});
+    await runner({ jobs: [job] }).runDue({ logError });
 
     expect(await row({ name: job.name })).toEqual({
       name: job.name,
@@ -351,14 +375,14 @@ describe('TimedWorkRunner: a failing job (integration)', () => {
         if (fail) throw new SmtpRefusedError('refused');
       },
     });
-    await runner({ jobs: [job] }).runDue({});
+    await runner({ jobs: [job] }).runDue({ logError });
     at({ instant: afterStart({ minutes: 2 }) });
-    await runner({ jobs: [job] }).runDue({});
+    await runner({ jobs: [job] }).runDue({ logError });
     expect((await row({ name: job.name }))?.attempts).toBe(2);
 
     fail = false;
     at({ instant: afterStart({ minutes: 6 }) });
-    await runner({ jobs: [job] }).runDue({});
+    await runner({ jobs: [job] }).runDue({ logError });
 
     expect(await row({ name: job.name })).toEqual({
       name: job.name,
@@ -377,9 +401,9 @@ describe('TimedWorkRunner: the run limit (integration)', () => {
     const hanging = fakeJob({ name: 'test.a-hangs', run: () => hang.promise });
     const next = fakeJob({ name: 'test.b-next' });
 
-    await runner({ jobs: [hanging, next], runLimitMs: SHORT_LIMIT_MS }).runDue(
-      {},
-    );
+    await runner({ jobs: [hanging, next], runLimitMs: SHORT_LIMIT_MS }).runDue({
+      logError,
+    });
 
     expect(next.runs).toBe(1);
     expect(await row({ name: hanging.name })).toEqual({
@@ -420,11 +444,11 @@ describe('TimedWorkRunner: the run limit (integration)', () => {
       jobs: [job],
       repository,
       runLimitMs: SHORT_LIMIT_MS,
-    }).runDue({});
+    }).runDue({ logError });
     const callsBefore = spy.mock.calls.length;
 
     at({ instant: afterStart({ minutes: 2 }) });
-    const newerTick = runner({ jobs: [job], repository }).runDue({});
+    const newerTick = runner({ jobs: [job], repository }).runDue({ logError });
     await vi.waitFor(() => expect(job.runs).toBe(2));
     const claimedByNewer = await row({ name: job.name });
     expect(claimedByNewer?.claimedAt).toEqual(dateAfterStart({ minutes: 2 }));
@@ -461,7 +485,7 @@ describe('TimedWorkRunner: the run limit (integration)', () => {
       jobs: [job],
       repository,
       runLimitMs: SHORT_LIMIT_MS,
-    }).runDue({});
+    }).runDue({ logError });
     const timedOut = await row({ name: job.name });
 
     late.resolve();
@@ -487,11 +511,11 @@ describe('TimedWorkRunner: the run limit (integration)', () => {
       },
     });
 
-    await runner({ jobs: [job] }).runDue({});
+    await runner({ jobs: [job] }).runDue({ logError });
     expect(job.runs).toBe(0);
 
     at({ instant: afterStart({ minutes: 1 }) });
-    await runner({ jobs: [job] }).runDue({});
+    await runner({ jobs: [job] }).runDue({ logError });
 
     expect(job.runs).toBe(1);
     expect(seen[0]).toMatchObject({
@@ -541,7 +565,7 @@ describe('TimedWorkRunner: several due (integration)', () => {
         job('test.never-run'),
         job('test.due-2h-ago'),
       ],
-    }).runDue({});
+    }).runDue({ logError });
 
     expect(order).toEqual([
       'test.never-run',
@@ -567,7 +591,7 @@ describe('TimedWorkRunner: several due (integration)', () => {
 
     for (const minutes of [0, 2 * 60, 4 * 60]) {
       at({ instant: afterStart({ minutes }) });
-      await runner({ jobs, runLimitMs: SHORT_LIMIT_MS }).runDue({});
+      await runner({ jobs, runLimitMs: SHORT_LIMIT_MS }).runDue({ logError });
     }
 
     expect([hanging.runs, failing.runs, healthy.runs]).toEqual([3, 3, 3]);
@@ -604,5 +628,255 @@ describe('TimedWorkPoller: shutdown (integration)', () => {
     expect((await row({ name: first.name }))?.lastSuccessAt).toEqual(
       toDate({ instant: START }),
     );
+  });
+});
+
+interface FailUntilInput {
+  job: TimedJob;
+  failures: number;
+  limit?: number;
+}
+
+/** Runs the job at each retry time until its row counts `failures` in a row. */
+async function failUntil({ job, failures, limit }: FailUntilInput) {
+  for (;;) {
+    const state = await row({ name: job.name });
+    if ((state?.attempts ?? 0) >= failures) return;
+    if (state?.retryAt)
+      at({ instant: parseInstant({ value: state.retryAt.toISOString() }) });
+    await runner({ jobs: [job], runLimitMs: limit }).runDue({ logError });
+  }
+}
+
+interface ReportTagsInput {
+  job?: string;
+  error: string;
+}
+
+/** The report's tags as the tracker receives them. */
+function reportTags({ job, error }: ReportTagsInput): Record<string, string> {
+  return {
+    // biome-ignore lint/style/useNamingConvention: tracker tags are snake_case
+    ...(job && { timed_job: job }),
+    // biome-ignore lint/style/useNamingConvention: tracker tags are snake_case
+    timed_job_error: error,
+  };
+}
+
+function jobLines(): string[] {
+  return lines.filter((line) => line.startsWith('[TimedWork] job '));
+}
+
+describe('TimedWorkRunner: telling the owner (integration)', () => {
+  const failing = () =>
+    fakeJob({
+      name: 'test.failing',
+      run: async () => {
+        throw new SmtpRefusedError(`550 refused for ${EMAIL}`);
+      },
+    });
+
+  it('sends nothing for failures 1 to 4, one report and one line at the 5th, a line only from the 6th', async () => {
+    const job = failing();
+
+    await failUntil({ job, failures: 4 });
+    expect(jobLines()).toEqual([]);
+    expect(await reports.settle()).toEqual([]);
+
+    await failUntil({ job, failures: 5 });
+    expect(jobLines()).toEqual([
+      '[TimedWork] job test.failing failed 5 times in a row: SmtpRefusedError',
+    ]);
+    const events = await reports.settle();
+    expect(events).toHaveLength(1);
+    expect(events[0]?.tags).toMatchObject(
+      reportTags({ job: 'test.failing', error: 'SmtpRefusedError' }),
+    );
+    expect(events[0]?.exception).toMatchObject({
+      values: [{ type: 'TimedJobFailedError' }],
+    });
+
+    await failUntil({ job, failures: 7 });
+    expect(jobLines()).toEqual([
+      '[TimedWork] job test.failing failed 5 times in a row: SmtpRefusedError',
+      '[TimedWork] job test.failing failed 6 times in a row: SmtpRefusedError',
+      '[TimedWork] job test.failing failed 7 times in a row: SmtpRefusedError',
+    ]);
+    expect(await reports.settle()).toHaveLength(1);
+    expect(reports.envelopes.join('\n')).not.toContain(EMAIL);
+    expect(lines.join('\n')).not.toContain(EMAIL);
+  });
+
+  it('reports again after a success and five new failures in a row', async () => {
+    let fail = true;
+    const job = fakeJob({
+      name: 'test.recovers',
+      run: async () => {
+        if (fail) throw new SmtpRefusedError('refused');
+      },
+    });
+    await failUntil({ job, failures: 5 });
+    fail = false;
+    const retryAt = (await row({ name: job.name }))?.retryAt;
+    if (!retryAt) throw new Error('no retry time');
+    at({ instant: parseInstant({ value: retryAt.toISOString() }) });
+    await runner({ jobs: [job] }).runDue({ logError });
+    expect((await row({ name: job.name }))?.attempts).toBe(0);
+
+    fail = true;
+    at({ instant: afterStart({ minutes: 24 * 60 }) });
+    await failUntil({ job, failures: 5 });
+
+    expect(await reports.settle()).toHaveLength(2);
+    expect(jobLines()).toEqual([
+      '[TimedWork] job test.recovers failed 5 times in a row: SmtpRefusedError',
+      '[TimedWork] job test.recovers failed 5 times in a row: SmtpRefusedError',
+    ]);
+  });
+
+  it('counts runs past their limit towards the five', async () => {
+    const job = fakeJob({
+      name: 'test.hangs',
+      run: () => new Promise(() => undefined),
+    });
+
+    await failUntil({ job, failures: 5, limit: SHORT_LIMIT_MS });
+
+    expect(jobLines()).toEqual([
+      '[TimedWork] job test.hangs failed 5 times in a row: TimedJobTimeoutError',
+    ]);
+    const events = await reports.settle();
+    expect(events).toHaveLength(1);
+    expect(events[0]?.tags).toMatchObject(
+      reportTags({ job: 'test.hangs', error: 'TimedJobTimeoutError' }),
+    );
+  });
+
+  it("counts a dead server's lost run as the 5th, then its own failure as the 6th", async () => {
+    await seedRow({
+      name: 'test.failing',
+      retryAt: dateAfterStart({ minutes: -20 }),
+      claimedAt: dateAfterStart({ minutes: -11 }),
+      attempts: 4,
+      lastError: 'SmtpRefusedError',
+    });
+
+    await runner({ jobs: [failing()] }).runDue({ logError });
+
+    expect(jobLines()).toEqual([
+      '[TimedWork] job test.failing failed 5 times in a row: TimedJobTimeoutError',
+      '[TimedWork] job test.failing failed 6 times in a row: SmtpRefusedError',
+    ]);
+    const events = await reports.settle();
+    expect(events).toHaveLength(1);
+    expect(events[0]?.tags).toMatchObject(
+      reportTags({ error: 'TimedJobTimeoutError' }),
+    );
+  });
+
+  it("counts a dead server's lost run as the 4th, then reports its own failure as the 5th", async () => {
+    await seedRow({
+      name: 'test.failing',
+      claimedAt: dateAfterStart({ minutes: -11 }),
+      attempts: 3,
+      lastError: 'TimedJobTimeoutError',
+    });
+
+    await runner({ jobs: [failing()] }).runDue({ logError });
+
+    expect(jobLines()).toEqual([
+      '[TimedWork] job test.failing failed 5 times in a row: SmtpRefusedError',
+    ]);
+    const events = await reports.settle();
+    expect(events).toHaveLength(1);
+    expect(events[0]?.tags).toMatchObject(
+      reportTags({ error: 'SmtpRefusedError' }),
+    );
+  });
+
+  it('says nothing for a late failure once a newer run has claimed the row', async () => {
+    await seedRow({
+      name: 'test.late',
+      retryAt: dateAfterStart({ minutes: -1 }),
+      attempts: 4,
+      lastError: 'SmtpRefusedError',
+    });
+    const repository = new DrizzleTimedJobRepository({ db: testDb });
+    const recorded = vi.spyOn(repository, 'recordFailure');
+    const late = deferred();
+    const newer = deferred();
+    const job = fakeJob({
+      name: 'test.late',
+      run: () => (job.runs === 1 ? late : newer).promise,
+    });
+    await runner({
+      jobs: [job],
+      repository,
+      runLimitMs: SHORT_LIMIT_MS,
+    }).runDue({ logError });
+    expect(jobLines()).toHaveLength(1);
+
+    at({ instant: afterStart({ minutes: 60 }) });
+    const newerTick = runner({ jobs: [job], repository }).runDue({ logError });
+    await vi.waitFor(() => expect(job.runs).toBe(2));
+    late.reject(new SmtpRefusedError('refused'));
+    await vi.waitFor(() => expect(recorded).toHaveBeenCalledTimes(2));
+    await recorded.mock.results[1]?.value;
+
+    expect(jobLines()).toEqual([
+      '[TimedWork] job test.late failed 5 times in a row: TimedJobTimeoutError',
+    ]);
+    expect(await reports.settle()).toHaveLength(1);
+    newer.resolve();
+    await newerTick;
+  });
+});
+
+describe('DrizzleTimedJobRepository: telling a lost run from a retry (integration)', () => {
+  const repository = () => new DrizzleTimedJobRepository({ db: testDb });
+  const claimAt = (minutes: number) =>
+    repository().claim({
+      name: 'test.claimed',
+      now: dateAfterStart({ minutes }),
+      successBefore: dateAfterStart({ minutes: minutes - 60 }),
+      staleBefore: dateAfterStart({ minutes: minutes - 10 }),
+      lostRunError: 'TimedJobTimeoutError',
+    });
+
+  it('reads a lost run after ordinary failures as lost', async () => {
+    await seedRow({
+      name: 'test.claimed',
+      retryAt: dateAfterStart({ minutes: -15 }),
+      claimedAt: dateAfterStart({ minutes: -10 }),
+      attempts: 2,
+      lastError: 'SmtpRefusedError',
+    });
+
+    expect(await claimAt(0)).toMatchObject({ attempts: 3, lostRun: true });
+  });
+
+  it('reads two lost runs in a row each as lost', async () => {
+    await seedRow({
+      name: 'test.claimed',
+      claimedAt: dateAfterStart({ minutes: -10 }),
+    });
+
+    expect(await claimAt(0)).toMatchObject({ attempts: 1, lostRun: true });
+    expect(await claimAt(10)).toMatchObject({ attempts: 2, lostRun: true });
+  });
+
+  it('does not read an ordinary retry or a first run as lost', async () => {
+    expect(await claimAt(0)).toMatchObject({ attempts: 0, lostRun: false });
+    await testDb
+      .update(timedJob)
+      .set({
+        claimedAt: null,
+        attempts: 3,
+        retryAt: dateAfterStart({ minutes: 5 }),
+        lastError: 'SmtpRefusedError',
+      })
+      .where(eq(timedJob.name, 'test.claimed'));
+
+    expect(await claimAt(5)).toMatchObject({ attempts: 3, lostRun: false });
   });
 });

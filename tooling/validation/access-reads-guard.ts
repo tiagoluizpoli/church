@@ -3,10 +3,10 @@ import ts from 'typescript';
 import { readApplicationSourceFiles, type SourceFile } from './source-files';
 
 // Who is a Church admin and who leads a Ministry is read in one file, the
-// shared conditions (#1713). Church admins are grants (#1714): only the
+// shared conditions (#1713). Both are grants (#1714, #1715): only the
 // conditions and the grant repository touch that table. Better Auth's own role
 // column still exists and says nothing about access, so nobody reads it either.
-// Writing the two columns is not a read: the keys of `.values({ … })` and
+// Writing that column is not a read: the keys of `.values({ … })` and
 // `.set({ … })` are never refused.
 const CHECKED_PATH_PATTERN =
   /^(?:apps\/server\/(?:src|seeds)|packages\/[^/]+\/src)\/(?!schema\/)/;
@@ -16,11 +16,6 @@ const SCHEMA_MODULE_PATTERN =
 
 const ACCESS_COLUMNS = {
   member: { column: 'betterAuthRole', sqlTable: 'member', sqlColumn: 'role' },
-  ministryMembership: {
-    column: 'ministryAccessLevel',
-    sqlTable: 'ministry_membership',
-    sqlColumn: 'ministry_access_level',
-  },
 } as const;
 type AccessTable = keyof typeof ACCESS_COLUMNS;
 
@@ -50,44 +45,10 @@ interface Place {
   in: string;
 }
 
-interface Allowance extends Place {
-  reason: string;
-}
-
-const ALLOWED_READS: Allowance[] = [
-  { path: CONDITIONS_PATH, in: 'leadership', reason: 'the condition' },
-  {
-    path: `${REPOSITORIES}/drizzle-ministry-membership.repository.ts`,
-    in: 'DrizzleMinistryMembershipRepository.lockUndoAddTarget',
-    reason: 'reads the level of an ended membership too; settled in #1715',
-  },
-  {
-    path: `${REPOSITORIES}/drizzle-ministry-membership.repository.ts`,
-    in: 'DrizzleMinistryMembershipRepository.findStanding',
-    reason: 'names the level of an ended membership too; settled in #1715',
-  },
-  {
-    path: 'apps/server/src/scripts/init-system.ts',
-    in: 'runInitSystem',
-    reason: 'a writer: adds the leader membership only when there is none',
-  },
-  {
-    path: 'apps/server/seeds/builders/volunteer.ts',
-    in: 'buildMinistryMemberships',
-    reason: 'a writer: returns the rows it has just written',
-  },
-  ...['ministryProblems', 'graphWideProblems', 'membershipNoticeProblems'].map(
-    (name) => ({
-      path: 'apps/server/seeds/development/verify.ts',
-      in: name,
-      reason: 'checks the rows the seed wrote; decides and shows nothing',
-    }),
-  ),
-];
-
 /**
- * Three purposes, four functions: the "leaders, or else admins" alert, Volunteer
- * Transfer's digest (two functions), and who a Schedule names as leader.
+ * Four purposes, five functions: the "leaders, or else admins" alert, Volunteer
+ * Transfer's digest (two functions), who a Schedule names as leader, and the
+ * level in the "you were added" notice.
  */
 const INFORMATION_PLACES: Place[] = [
   {
@@ -106,6 +67,10 @@ const INFORMATION_PLACES: Place[] = [
     path: `${REPOSITORIES}/drizzle-volunteer-transfer.repository.ts`,
     in: 'listActiveLeaderUserIds',
   },
+  {
+    path: `${REPOSITORIES}/drizzle-ministry-membership.repository.ts`,
+    in: 'DrizzleMinistryMembershipRepository.findStanding',
+  },
 ];
 
 const FROM_METHODS = new Set([
@@ -122,7 +87,7 @@ const CONDITION_WRAPPERS = new Set(['and', 'or', 'not']);
 
 const isTable = (name: string): name is AccessTable => name in ACCESS_COLUMNS;
 
-/** The names the file gives to the two tables, aliases and second names included. */
+/** The names the file gives to the table, aliases and second names included. */
 class TableNames {
   private readonly tables = new Map<string, AccessTable>();
   private readonly namespaces = new Set<string>();
@@ -288,18 +253,7 @@ function tablesInSql({
 }): AccessTable[] {
   const text = sqlTextOf({ node, names });
   if (!text) return [];
-  const isTagged = ts.isTaggedTemplateExpression(node.parent);
   const found: AccessTable[] = [];
-  const isOfInvitation =
-    /\bministry_invitation\b/.test(text) &&
-    !/\bministry_membership\b/.test(text);
-  if (
-    (isTagged || /\s/.test(text)) &&
-    /\bministry_access_level\b/.test(text) &&
-    !isOfInvitation
-  ) {
-    found.push('ministryMembership');
-  }
   if (
     /\b(?:from|join|update)\s+(?:"?public"?\.)?"?member\b/i.test(text) &&
     /\brole\b/.test(text)
@@ -500,13 +454,7 @@ function lockingSelectParts(node: ts.Node): ts.Expression[] {
   return isSelect ? parts : [];
 }
 
-function checkFile({
-  file: { path, source },
-  allowed,
-}: {
-  file: SourceFile;
-  allowed: Place[];
-}): string[] {
+function checkFile({ path, source }: SourceFile): string[] {
   const sourceFile = ts.createSourceFile(
     path,
     source,
@@ -517,13 +465,14 @@ function checkFile({
   const conditions = new ConditionNames(sourceFile);
   const problems = new Set<string>();
   const used = new Set<Place>();
-  const placesHere = allowed.filter((place) => place.path === path);
   const informationHere = INFORMATION_PLACES.filter(
     (place) => place.path === path,
   );
   const mayUseGrants = [CONDITIONS_PATH, GRANT_REPOSITORY_PATH].includes(path);
-  const allowIn = ({ places, node }: { places: Place[]; node: ts.Node }) => {
-    const place = places.find((candidate) => candidate.in === placeOf(node));
+  const mayAskForInformation = (node: ts.Node) => {
+    const place = informationHere.find(
+      ({ in: name }) => name === placeOf(node),
+    );
     if (place) used.add(place);
     return place !== undefined;
   };
@@ -533,7 +482,6 @@ function checkFile({
   };
   const visit = (node: ts.Node) => {
     for (const table of tablesRead({ node, names })) {
-      if (allowIn({ places: placesHere, node })) continue;
       const { column } = ACCESS_COLUMNS[table];
       report({
         node,
@@ -548,11 +496,11 @@ function checkFile({
     }
     if (
       conditions.called(node) === INFORMATION_CONDITION &&
-      !allowIn({ places: informationHere, node })
+      !mayAskForInformation(node)
     ) {
       report({
         node,
-        text: `asks ${INFORMATION_CONDITION}; only the four functions the guard names may, to tell people something`,
+        text: `asks ${INFORMATION_CONDITION}; only the five functions the guard names may, to tell people something`,
       });
     }
     if (lockingSelectParts(node).some((part) => conditions.asksIn(part))) {
@@ -564,31 +512,20 @@ function checkFile({
     ts.forEachChild(node, visit);
   };
   visit(sourceFile);
-  const unused = (places: Place[]) =>
-    places.filter((place) => !used.has(place));
+  const unused = informationHere.filter((place) => !used.has(place));
   return [
     ...problems,
-    ...unused(placesHere).map(
-      (place) =>
-        `${path}: ${place.in} is allowed but reads neither column; remove the allowance`,
-    ),
-    ...unused(informationHere).map(
+    ...unused.map(
       (place) =>
         `${path}: ${place.in} no longer asks ${INFORMATION_CONDITION}; remove it from the named places`,
     ),
   ];
 }
 
-export function checkAccessReads({
-  files,
-  allowed = ALLOWED_READS,
-}: {
-  files: SourceFile[];
-  allowed?: Allowance[];
-}): string[] {
+export function checkAccessReads({ files }: { files: SourceFile[] }): string[] {
   return files
     .filter(({ path }) => CHECKED_PATH_PATTERN.test(path))
-    .flatMap((file) => checkFile({ file, allowed }));
+    .flatMap(checkFile);
 }
 
 if (import.meta.main) {

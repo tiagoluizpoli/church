@@ -486,15 +486,12 @@ refuses:
   repository (`packages/db/src/access-grants.ts`), which is the one place that
   writes it for the app, the scripts and the seeds. Under any name, through any
   import, or in raw SQL.
-- a read of `member.betterAuthRole` or
-  `ministryMembership.ministryAccessLevel`. The first is Better Auth's own
-  column, always `member`, and says nothing about access. Refused are the
-  column under another name, the whole row, a relation that returns it
-  (`with: { members: … }`), or raw SQL. Writing is not a read: the keys of
-  `.values()` and `.set()` pass. The few functions that may read are listed in
-  the guard with their reason, and one that no longer reads fails.
-- `isMinistryLeaderForInformationOnly` outside the four functions the guard
-  names. It ignores archiving, so it may only tell people something, never
+- a read of `member.betterAuthRole`. It is Better Auth's own column, always
+  `member`, and says nothing about access. Refused are the column under another
+  name, the whole row, a relation that returns it (`with: { members: … }`), or
+  raw SQL. Writing is not a read: the keys of `.values()` and `.set()` pass.
+- `isMinistryLeaderForInformationOnly` outside the five functions the guard
+  names, one of which that no longer asks it fails. It ignores archiving, so it may only tell people something, never
   decide.
 - a condition inside a select with `.for(…)`. A subquery there can answer from
   before the wait for the lock: lock first, then ask in a new statement. A
@@ -519,14 +516,19 @@ see:
 **Giving access is a function call, and the guard doesn't check who makes it.**
 `grantChurchAdmin` and `revokeChurchAdmin` (`packages/db/src/access-grants.ts`),
 and `addChurchMember` (`packages/db/src/tenancy.ts`), make and unmake a Church
-admin from any file, and they ask nobody's permission. So review looks at every
-new caller. Today's are:
+admin from any file, and `grantMinistryLeader` and `revokeMinistryLeader` (the
+first file too) a Ministry leader. They ask nobody's permission, and the guard
+can't see whether a caller locked the person's Ministry Membership first, which
+every write of a leader grant needs. So review looks at every new caller.
+Today's are:
 
 | Function | Callers |
 | --- | --- |
 | `grantChurchAdmin` | the redemption repository (an accepted admin offer), the Church access repository (after the gatekeeper's check under the Church lock), `addChurchMember`, the seed builders |
 | `revokeChurchAdmin` | the Church access repository, `addChurchMember` |
 | `addChurchMember` | `init-system`, the seed builders and recipes |
+| `grantMinistryLeader` | `ministry-grant.ts` (a new membership, or a level change, under the lock), the redemption repository (an accepted leader offer, under the lock), `init-system`, the seed builders |
+| `revokeMinistryLeader` | `ministry-grant.ts`, the Ministry Membership repository (an ended membership, an undone add), the Volunteer Transfer repository; all under the lock |
 
 A condition takes ids or typed columns and returns a complete `exists`
 subquery. Never write one as a raw fragment: in a select from one table, drizzle

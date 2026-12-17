@@ -38,6 +38,6 @@ A file's folder alone decides what it may import. `bun run validate:boundaries` 
 ## Consequences
 
 - `validate:server-types` no longer keeps a list of the folders allowed under `domain/services/`. The folders stay, grouping a Module's rules by concept, and a new one needs no tooling change.
-- A new Module takes a folder under `modules/` and `features/`, and one under `packages/db/src/schema/` if it owns tables. Any folder there other than Core's counts as a paid Module, with no rule to add.
+- A new Module takes a folder under `modules/` and `features/`, and one under `packages/db/src/schema/` if it owns tables. The boundary guard keeps one list of the paid Modules, read for all three places, and one of Core's web areas. A new Module or area is one line there, added on purpose: a folder in neither list fails, so a misspelled one is caught.
 - drizzle-kit reads only the top level of a schema folder, so its config is `./src/schema/**/*.ts`. Moving a table definition changes no SQL, and `validate:no-migration` proves it.
 - A piece that knows the domain but serves two web features (a Ministry picker, for example) lives in `components/`, or in a folder of `shared/` named by subject (`shared/people/`, `shared/ministry-membership/`).

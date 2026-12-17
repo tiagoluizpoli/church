@@ -62,7 +62,12 @@ function writeTree(files: Record<string, string>): string {
 
 function check({ files }: { files: Record<string, string> }) {
   const tree = { ...PROJECT_FILES, ...files };
-  return checkBoundaries({ root: writeTree(tree), paths: Object.keys(tree) });
+  return checkBoundaries({
+    root: writeTree(tree),
+    paths: Object.keys(tree),
+    // A second paid Module, so paid → paid is held before Kids exists.
+    paidModules: ['scheduling', 'kids'],
+  });
 }
 
 const CORE_ALLOWED =
@@ -90,10 +95,41 @@ describe('boundary guard folders', () => {
     { path: 'packages/db/src/schema/loose.ts' },
     { path: 'packages/db/src/stray/loose.ts' },
     { path: 'packages/stray/src/loose.ts' },
+    // A misspelled or unlisted Module or area is not a new one (#1707).
+    { path: 'apps/server/src/modules/schedulng/domain/shift.ts' },
+    { path: 'apps/server/src/modules/scheduling-old/domain/shift.ts' },
+    { path: 'apps/web/src/features/schedulng/board.ts' },
+    { path: 'apps/web/src/features/people/person.ts' },
+    { path: 'apps/web/src/features/core/peple/person.ts' },
+    { path: 'apps/web/src/features/core/scheduling/board.ts' },
+    { path: 'packages/db/src/schema/schedulng/planning.ts' },
   ])('fails $path, outside the known folders', ({ path }) => {
     expect(check({ files: { [path]: 'export {};\n' } })).toEqual([
-      `${path}: outside the folders the boundary guard knows; file it under a Module, a shared folder or the wiring (docs/agents/tooling.md#boundary-guard)`,
+      `${path}: outside the folders the boundary guard knows; file it under a Module, a shared folder or the wiring. A new Module goes in PAID_MODULES and a new Core web area in CORE_WEB_AREAS, both in tooling/validation/boundary-guard.ts (docs/agents/tooling.md#boundary-guard)`,
     ]);
+  });
+
+  it.each([
+    { path: 'apps/server/src/modules/scheduling/domain/shift.ts' },
+    { path: 'apps/web/src/features/scheduling/board.ts' },
+    { path: 'apps/web/src/features/scheduling/volunteers/home.ts' },
+    { path: 'packages/db/src/schema/scheduling/cycle.ts' },
+    ...[
+      'calendar',
+      'church-settings',
+      'home',
+      'invitations',
+      'ministries',
+      'notifications',
+      'people',
+      'public-church',
+      'volunteer-transfer',
+    ].map((area) => ({ path: `apps/web/src/features/core/${area}/area.ts` })),
+  ])('knows $path without being told', ({ path }) => {
+    const files = { ...PROJECT_FILES, [path]: 'export {};\n' };
+    expect(
+      checkBoundaries({ root: writeTree(files), paths: Object.keys(files) }),
+    ).toEqual([]);
   });
 });
 
@@ -117,6 +153,7 @@ const SAMPLES = {
   people: 'apps/web/src/features/core/people/person.ts',
   home: 'apps/web/src/features/core/home/home.ts',
   webScheduling: 'apps/web/src/features/scheduling/board.ts',
+  webKids: 'apps/web/src/features/kids/room.ts',
   webShared: 'apps/web/src/shared/utils/label.ts',
 } as const;
 
@@ -124,7 +161,7 @@ type Sample = keyof typeof SAMPLES;
 
 const WIRING: Sample[] = ['wiring', 'script'];
 const WEB_WIRING: Sample[] = ['route', 'webMain', 'appShell'];
-const FEATURES: Sample[] = ['people', 'home', 'webScheduling'];
+const FEATURES: Sample[] = ['people', 'home', 'webScheduling', 'webKids'];
 const WEB: Sample[] = [...WEB_WIRING, ...FEATURES, 'webShared'];
 const SERVER: Sample[] = [
   ...WIRING,
@@ -153,9 +190,10 @@ const FORBIDDEN: Record<Sample, Sample[]> = {
   reusable: [...SERVER, ...WEB, 'library'],
   otherReusable: [...SERVER, ...WEB, 'library'],
   buildingBlocks: [...SERVER, ...WEB, 'library', 'reusable', 'otherReusable'],
-  people: [...SERVER, ...WEB_WIRING, 'home', 'webScheduling'],
-  home: [...SERVER, ...WEB_WIRING, 'people', 'webScheduling'],
-  webScheduling: [...SERVER, ...WEB_WIRING, 'people', 'home'],
+  people: [...SERVER, ...WEB_WIRING, 'home', 'webScheduling', 'webKids'],
+  home: [...SERVER, ...WEB_WIRING, 'people', 'webScheduling', 'webKids'],
+  webScheduling: [...SERVER, ...WEB_WIRING, 'people', 'home', 'webKids'],
+  webKids: [...SERVER, ...WEB_WIRING, 'people', 'home', 'webScheduling'],
   webShared: [...SERVER, ...WEB_WIRING, ...FEATURES],
 };
 
@@ -187,6 +225,40 @@ describe('boundary guard directions', () => {
     );
     expect(caught.toSorted()).toEqual(FORBIDDEN[importer].toSorted());
     expect(failures).toHaveLength(FORBIDDEN[importer].length);
+  });
+
+  it('keeps a Core area and a paid Module of the same name apart', () => {
+    const area = 'apps/web/src/features/core/people/person.ts';
+    const module = 'apps/web/src/features/people/badge.ts';
+    const files = {
+      ...PROJECT_FILES,
+      [area]:
+        "import { badge } from '@/features/people/badge';\nexport const person = badge;\n",
+      [module]:
+        "import { person } from '@/features/core/people/person';\nexport const badge = person;\n",
+    };
+    const allowed =
+      'web-feature code may import only web-shared, library, reusable, building-blocks';
+    expect(
+      checkBoundaries({
+        root: writeTree(files),
+        paths: Object.keys(files),
+        paidModules: ['scheduling', 'people'],
+      }),
+    ).toEqual([
+      crossing(
+        area,
+        module,
+        'web-core-people (web-feature) → web-people (web-feature)',
+        allowed,
+      ),
+      crossing(
+        module,
+        area,
+        'web-people (web-feature) → web-core-people (web-feature)',
+        allowed,
+      ),
+    ]);
   });
 
   it('names both sides and what is allowed', () => {

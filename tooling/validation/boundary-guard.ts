@@ -5,7 +5,7 @@ import { ImportResolver, type ResolvedImport } from './boundary-imports';
 
 const REPO_ROOT = resolve(import.meta.dir, '../..');
 
-/** The files the guard checks; each must sit in a folder of FOLDER_RULES. */
+/** The files the guard checks; each must sit in a folder of folderRules. */
 const SOURCE_PATTERN =
   /^(?:apps\/(?:server|web)|(?:packages|libs)\/[^/]+)\/src\/.*\.[cm]?[jt]sx?$/;
 
@@ -48,8 +48,28 @@ interface FolderRule {
 
 const LAYERS = '(?:api|application|domain|infrastructure)';
 
+/** Every paid Module, by its folder name; a new one is added here on purpose. */
+const PAID_MODULES = ['scheduling'];
+
+/** Every folder under the web's `features/core/` (ADR-0024). */
+const CORE_WEB_AREAS = [
+  'calendar',
+  'church-settings',
+  'home',
+  'invitations',
+  'ministries',
+  'notifications',
+  'people',
+  'public-church',
+  'volunteer-transfer',
+];
+
+interface FolderRulesInput {
+  paidModules: string[];
+}
+
 /** First match wins. `$1` in an owner is the folder's own name. */
-const FOLDER_RULES: FolderRule[] = [
+const folderRules = ({ paidModules }: FolderRulesInput): FolderRule[] => [
   {
     folder: /^apps\/server\/src\/(?:main|scripts)\//,
     kind: 'composition-root',
@@ -61,7 +81,9 @@ const FOLDER_RULES: FolderRule[] = [
     owner: 'core',
   },
   {
-    folder: new RegExp(`^apps/server/src/modules/(?!core/)([^/]+)/${LAYERS}/`),
+    folder: new RegExp(
+      `^apps/server/src/modules/(${paidModules.join('|')})/${LAYERS}/`,
+    ),
     kind: 'paid',
     owner: '$1',
   },
@@ -81,7 +103,7 @@ const FOLDER_RULES: FolderRule[] = [
     owner: 'core',
   },
   {
-    folder: /^packages\/db\/src\/schema\/([^/]+)\//,
+    folder: new RegExp(`^packages/db/src/schema/(${paidModules.join('|')})/`),
     kind: 'paid',
     owner: '$1',
   },
@@ -109,12 +131,14 @@ const FOLDER_RULES: FolderRule[] = [
     owner: 'web-root',
   },
   {
-    folder: /^apps\/web\/src\/features\/core\/([^/]+)\//,
+    folder: new RegExp(
+      `^apps/web/src/features/core/(${CORE_WEB_AREAS.join('|')})/`,
+    ),
     kind: 'web-feature',
-    owner: 'web-$1',
+    owner: 'web-core-$1',
   },
   {
-    folder: /^apps\/web\/src\/features\/(?!core\/)([^/]+)\//,
+    folder: new RegExp(`^apps/web/src/features/(${paidModules.join('|')})/`),
     kind: 'web-feature',
     owner: 'web-$1',
   },
@@ -140,8 +164,13 @@ interface Owner {
   owner: string;
 }
 
-export function ownerOf({ path }: { path: string }): Owner | null {
-  for (const { folder, kind, owner } of FOLDER_RULES) {
+interface OwnerOfInput {
+  path: string;
+  rules: FolderRule[];
+}
+
+function ownerOf({ path, rules }: OwnerOfInput): Owner | null {
+  for (const { folder, kind, owner } of rules) {
     const match = folder.exec(path);
     if (match) return { kind, owner: owner.replace('$1', match[1] ?? '') };
   }
@@ -153,6 +182,8 @@ export interface CheckBoundariesInput {
   root: string;
   /** Candidate paths; the guard picks the source files and manifests. */
   paths: string[];
+  /** The paid Modules' folder names; the repository's own by default. */
+  paidModules?: string[];
 }
 
 const DEPENDENCY_LISTS = [
@@ -199,6 +230,7 @@ interface FindCrossingInput {
   path: string;
   importer: Owner;
   imported: ResolvedImport;
+  rules: FolderRule[];
 }
 
 /** Why `path` may not import `imported`; null when it may. */
@@ -206,11 +238,12 @@ function findCrossing({
   path,
   importer,
   imported,
+  rules,
 }: FindCrossingInput): string | null {
   const { kind: kindName, owner } = importer;
   const kind: Kind = KINDS[kindName];
   const { specifier } = imported;
-  const target = ownerOf(imported);
+  const target = ownerOf({ path: imported.path, rules });
   const isForeignKey =
     path.startsWith(FOREIGN_KEY_FOLDER) &&
     imported.path.startsWith(FOREIGN_KEY_FOLDER);
@@ -241,22 +274,24 @@ function findCrossing({
 export function checkBoundaries({
   root,
   paths,
+  paidModules = PAID_MODULES,
 }: CheckBoundariesInput): string[] {
+  const rules = folderRules({ paidModules });
   const misfiled: string[] = [];
   const crossings = new Set<string>();
   const resolver = new ImportResolver({ root });
   for (const path of paths.filter((path) => SOURCE_PATTERN.test(path))) {
-    const importer = ownerOf({ path });
+    const importer = ownerOf({ path, rules });
     if (!importer) {
       misfiled.push(
-        `${path}: outside the folders the boundary guard knows; file it under a Module, a shared folder or the wiring (docs/agents/tooling.md#boundary-guard)`,
+        `${path}: outside the folders the boundary guard knows; file it under a Module, a shared folder or the wiring. A new Module goes in PAID_MODULES and a new Core web area in CORE_WEB_AREAS, both in tooling/validation/boundary-guard.ts (docs/agents/tooling.md#boundary-guard)`,
       );
       continue;
     }
     const { mayImport }: Kind = KINDS[importer.kind];
     if (mayImport.includes('*')) continue;
     for (const imported of resolver.importsOf(path)) {
-      const crossing = findCrossing({ path, importer, imported });
+      const crossing = findCrossing({ path, importer, imported, rules });
       if (crossing) crossings.add(crossing);
     }
   }

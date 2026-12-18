@@ -12,8 +12,15 @@ export async function setChurchWrapUp({
   churchId,
   minutes,
 }: SetChurchWrapUpInput) {
-  await schedulingTestDb
+  const updated = await schedulingTestDb
     .update(ministrySchedulingSettings)
     .set({ wrapUpMinutes: minutes })
-    .where(eq(ministrySchedulingSettings.churchId, churchId));
+    .where(eq(ministrySchedulingSettings.churchId, churchId))
+    .returning({ ministryId: ministrySchedulingSettings.ministryId });
+  // With no rows a test would pass at any Wrap-up time while testing nothing.
+  if (updated.length === 0) {
+    throw new Error(
+      `setChurchWrapUp: Church ${churchId} has no Scheduling settings rows to set`,
+    );
+  }
 }

@@ -24,6 +24,20 @@ export interface ListMinistryDirectionsInput {
   tx?: TransactionContext;
 }
 
+export interface CreateMinistrySchedulingPartInput {
+  churchId: ChurchId;
+  ministryId: MinistryId;
+  /** False writes the part with its stop asked for at once. */
+  serving: boolean;
+  tx: TransactionContext;
+}
+
+export interface ListServingMinistryIdsInput {
+  churchId: ChurchId;
+  ministryIds: MinistryId[];
+  tx?: TransactionContext;
+}
+
 export interface SetMinistryDefaultDirectionInput {
   churchId: ChurchId;
   ministryId: MinistryId;
@@ -32,11 +46,17 @@ export interface SetMinistryDefaultDirectionInput {
 }
 
 /**
- * Scheduling's per-Ministry settings. A Ministry has a row only while a
- * value differs from its default; the Event group catch-all name is read and
- * saved with the Event groups.
+ * Scheduling's part of a Ministry: one row for every Ministry, archived
+ * included. The Event group catch-all name is read and saved with the Event
+ * groups.
  */
 export interface MinistrySchedulingSettingsRepository {
+  /** Writes a new Ministry's part, every setting at its default. */
+  createPart(input: CreateMinistrySchedulingPartInput): Promise<void>;
+
+  /** The given Ministries whose stop was never asked for, in id order. One statement. */
+  listServing(input: ListServingMinistryIdsInput): Promise<MinistryId[]>;
+
   /** The Church's `all_in` Ministries, archived included; any other is `all_out`. */
   listDirections(
     input: ListMinistryDirectionsInput,

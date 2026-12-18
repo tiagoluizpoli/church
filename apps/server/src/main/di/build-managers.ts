@@ -63,6 +63,7 @@ import { SchedulePublishedNotices } from '@/modules/scheduling/application/sched
 import { SchedulingCalendarChange } from '@/modules/scheduling/application/scheduling-calendar-change';
 import { SchedulingMinistryMembershipChange } from '@/modules/scheduling/application/scheduling-ministry-membership-change';
 import { SchedulingNotificationFacts } from '@/modules/scheduling/application/scheduling-notification-facts';
+import { SchedulingServedModule } from '@/modules/scheduling/application/scheduling-served-module';
 import { SchedulingVolunteerHomeAnswer } from '@/modules/scheduling/application/scheduling-volunteer-home-answer';
 import { SwapRequestCoverNotices } from '@/modules/scheduling/application/swap-request-cover-notices';
 import { UsualSetupStaffingSeeder } from '@/modules/scheduling/application/usual-setup-staffing-seeder';
@@ -216,6 +217,12 @@ export function buildManagers({
       precedenceRepository: templatePrecedenceRepository,
       unitOfWork,
     });
+  // Every Module that Ministries serve; Scheduling only, today.
+  const servedModules = [
+    new SchedulingServedModule({
+      repository: ministrySchedulingSettingsRepository,
+    }),
+  ];
   const ministryManager =
     overrides.ministryManager ??
     new DbMinistryManager({
@@ -224,6 +231,7 @@ export function buildManagers({
       unitOfWork,
       sectorRepo: sectorRepository,
       roleRepo: roleRepository,
+      servedModules,
     });
   const ministryRoleManager =
     overrides.ministryRoleManager ??

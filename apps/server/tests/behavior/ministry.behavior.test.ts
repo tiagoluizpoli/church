@@ -24,6 +24,7 @@ import {
 } from '@/seeds/builders/volunteer';
 import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import { leaderAccess } from '@/tests/test-support/list-access';
+import { buildDrizzleServedModules } from '@/tests/test-support/served-modules';
 
 const CHURCH = ChurchId.from('11111111-1111-1111-1111-111111111111');
 const LEADER_VOL = VolunteerId.from('aaaa0001-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
@@ -128,6 +129,7 @@ describe('DbMinistryManager.listVisible (T032)', () => {
     unitOfWork: new DrizzleUnitOfWork({ db }),
     sectorRepo: {} as never,
     roleRepo: {} as never,
+    servedModules: buildDrizzleServedModules({ db }),
   });
 
   const ledBy = (ministryIds: MinistryId[]) => ({

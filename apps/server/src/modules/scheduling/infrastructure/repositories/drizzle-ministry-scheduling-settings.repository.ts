@@ -1,9 +1,11 @@
 import { ministry, ministrySchedulingSettings } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { nowAsDate } from '@lunalabs/time';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import type {
+  CreateMinistrySchedulingPartInput,
   ListMinistryDirectionsInput,
+  ListServingMinistryIdsInput,
   MinistrySchedulingSettingsRepository,
   SaveMinistrySchedulingSettingsInput,
   SetMinistryDefaultDirectionInput,
@@ -55,17 +57,43 @@ export class DrizzleMinistrySchedulingSettingsRepository
         target: ministrySchedulingSettings.ministryId,
         set: changes,
       });
-    // A row holds only values that differ from their defaults.
-    await client
-      .delete(ministrySchedulingSettings)
+    return mapMinistry(owner);
+  }
+
+  async createPart({
+    churchId,
+    ministryId,
+    serving,
+    tx,
+  }: CreateMinistrySchedulingPartInput): Promise<void> {
+    await getClient({ db: this.db, tx })
+      .insert(ministrySchedulingSettings)
+      .values({
+        ministryId,
+        churchId,
+        stopRequestedAt: serving ? null : nowAsDate(),
+      });
+  }
+
+  async listServing({
+    churchId,
+    ministryIds,
+    tx,
+  }: ListServingMinistryIdsInput): Promise<MinistryId[]> {
+    if (ministryIds.length === 0) return [];
+    // list-order: no id column; ministry_id is the table's primary key
+    const rows = await getClient({ db: this.db, tx })
+      .select({ ministryId: ministrySchedulingSettings.ministryId })
+      .from(ministrySchedulingSettings)
       .where(
         and(
-          eq(ministrySchedulingSettings.ministryId, ministryId),
-          eq(ministrySchedulingSettings.defaultDirection, 'all_out'),
-          isNull(ministrySchedulingSettings.eventGroupCatchAllName),
+          withChurchIsolation({ table: ministrySchedulingSettings, churchId }),
+          inArray(ministrySchedulingSettings.ministryId, ministryIds),
+          isNull(ministrySchedulingSettings.stopRequestedAt),
         ),
-      );
-    return mapMinistry(owner);
+      )
+      .orderBy(asc(ministrySchedulingSettings.ministryId));
+    return rows.map((row) => row.ministryId as MinistryId);
   }
 
   async listDirections({

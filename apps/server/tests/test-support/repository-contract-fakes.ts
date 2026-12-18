@@ -234,6 +234,10 @@ export function createMinistryRepositoryFake() {
 /** Every Ministry reads as `all_out` until a suite says otherwise. */
 export function createMinistrySchedulingSettingsRepositoryFake() {
   return {
+    createPart: vi.fn<MinistrySchedulingSettingsRepository['createPart']>(),
+    listServing: vi
+      .fn<MinistrySchedulingSettingsRepository['listServing']>()
+      .mockResolvedValue([]),
     listDirections: vi
       .fn<MinistrySchedulingSettingsRepository['listDirections']>()
       .mockResolvedValue(new Map()),

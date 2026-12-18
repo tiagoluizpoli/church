@@ -7,6 +7,7 @@ import type {
   MinistryListStatus,
 } from '../../entities/ministry';
 import type { ListAccess } from '../../permissions/permission-question';
+import type { IServedModule } from './served-module';
 import type {
   ListVisibleMinistriesInput,
   MinistryRepository,
@@ -99,4 +100,6 @@ export interface DbMinistryManagerDependencies {
   unitOfWork: UnitOfWork;
   sectorRepo: SectorRepository;
   roleRepo: RoleRepository;
+  /** Every Module that Ministries serve; each writes its part of a new Ministry. */
+  servedModules: IServedModule[];
 }

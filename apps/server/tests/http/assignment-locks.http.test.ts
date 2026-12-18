@@ -100,6 +100,7 @@ import {
   seedRole,
   seedShift,
 } from '@/tests/test-support/scheduling-schedule.helpers';
+import { buildDrizzleServedModules } from '@/tests/test-support/served-modules';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 let app: FastifyTypedInstance;
@@ -164,6 +165,7 @@ beforeAll(async () => {
     unitOfWork,
     sectorRepo: {} as never,
     roleRepo: {} as never,
+    servedModules: buildDrizzleServedModules({ db }),
   });
   const activeChurchResolver = new DbActiveChurchResolver({
     actorRepository,

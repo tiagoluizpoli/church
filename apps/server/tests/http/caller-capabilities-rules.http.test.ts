@@ -22,15 +22,13 @@ import { testDb } from '@/tests/integration/repositories/setup';
 
 /**
  * The browser's questions (the spec's screens table, #1727's included) asked of
- * the rules the real server sends, beside the answer the three old fields give
- * today, for every persona. Nobody may see a different screen.
+ * the rules the real server sends, for every persona, against the answers they
+ * gave while the three old fields still stood beside them. Nobody may see a
+ * different screen.
  */
 
-interface PersonaAnswers {
-  /** What each question answers, by its name. */
-  old: Record<string, boolean>;
-  new: Record<string, boolean>;
-}
+/** What each question answers, by its name. */
+type PersonaAnswers = Record<string, boolean>;
 
 let world: MatrixWorld;
 let ministries: Labelled[];
@@ -59,14 +57,13 @@ function askAll(key: PersonaKey, answer: CallerAnswer | null): PersonaAnswers {
     rules: answer?.rules,
     scopeId: answer?.churchId ?? '',
   });
-  const found: PersonaAnswers = { old: {}, new: {} };
+  const found: PersonaAnswers = {};
   for (const question of screenQuestions({
     churchId: answer?.churchId ?? '',
     ministries,
     subjects,
   })) {
-    found.old[question.name] = answer ? question.old(answer) : false;
-    found.new[question.name] = Boolean(question.asks(access));
+    found[question.name] = Boolean(question.asks(access));
   }
   return found;
 }
@@ -95,15 +92,8 @@ afterAll(async () => {
 describe('the rules in the capabilities answer', () => {
   it.each(
     PERSONA_KEYS,
-  )('%s: every question asked of the rules answers as the old fields do', (key) => {
-    const found = answers.get(key);
-    expect(found?.new).toEqual(found?.old);
-  });
-
-  it.each(
-    PERSONA_KEYS,
   )('%s: every question asked of the rules answers as written out', (key) => {
-    const found = answers.get(key)?.new ?? {};
+    const found = answers.get(key) ?? {};
     const { asked, yes } = EXPECTED_ANSWERS[key];
     expect(Object.keys(found)).toHaveLength(asked);
     expect(
@@ -114,10 +104,10 @@ describe('the rules in the capabilities answer', () => {
   });
 
   it('asks something each persona is refused and something somebody holds', () => {
-    const all = [...answers.values()].flatMap(({ old }) => Object.values(old));
+    const all = [...answers.values()].flatMap(Object.values);
     expect(all).toContain(true);
     expect(all).toContain(false);
-    const questions = Object.keys(answers.get('churchOwner')?.old ?? {});
+    const questions = Object.keys(answers.get('churchOwner') ?? {});
     // One per place of the screens table, and each record question per Ministry.
     expect(questions.length).toBeGreaterThan(ministries.length * 4);
     // Each question has a name of its own, the same on every run.

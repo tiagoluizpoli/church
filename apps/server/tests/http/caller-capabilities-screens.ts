@@ -40,24 +40,15 @@ export type ChurchHeldRecords = Omit<
 
 export type CallerAccess = RulesAccess<ChurchHeldRecords, OwnPermission>;
 
-export interface LedMinistry {
-  ministryId: string;
-  name: string;
-}
-
-/** `getCallerCapabilities`' answer: the three old fields beside the rules. */
+/** `getCallerCapabilities`' answer. */
 export interface CallerAnswer {
   churchId: string;
-  isChurchAdmin: boolean;
-  ledMinistries: LedMinistry[];
-  hasVolunteerMembership: boolean;
   rules: PermissionRules;
 }
 
-/** One place of a screen: what it reads today, and what it asks the rules. */
+/** One place of a screen, and what it asks the rules. */
 export interface ScreenQuestion {
   name: string;
-  old: (answer: CallerAnswer) => boolean;
   asks: (access: CallerAccess) => HeldAnywhere | boolean;
 }
 
@@ -75,21 +66,13 @@ export interface ScreenQuestionsInput {
   subjects: readonly Labelled[];
 }
 
-const isChurchAdmin = ({ isChurchAdmin: admin }: CallerAnswer) => admin;
-const isAdminOrLeader = (answer: CallerAnswer) =>
-  answer.isChurchAdmin || answer.ledMinistries.length > 0;
-const serves = ({ hasVolunteerMembership }: CallerAnswer) =>
-  hasVolunteerMembership;
-
 /** Held anywhere: for a menu, a page or a Home section, never for one record. */
 function anywhere(
   name: string,
   permission: keyof ChurchHeldRecords | OwnPermission,
-  old: (answer: CallerAnswer) => boolean,
 ): ScreenQuestion {
   return {
     name,
-    old,
     asks: (access) => access.heldAnywhere({ permission }),
   };
 }
@@ -112,7 +95,6 @@ export function screenQuestions(input: ScreenQuestionsInput): ScreenQuestion[] {
   const offers = everyMinistry.map(
     ({ ministryId, label }): ScreenQuestion => ({
       name: `invite as leader in ${label}`,
-      old: isChurchAdmin,
       asks: (access) =>
         access.can({
           permission: 'core:invitations.change',
@@ -124,7 +106,6 @@ export function screenQuestions(input: ScreenQuestionsInput): ScreenQuestion[] {
     subjects.map(
       ({ subjectUserId, label: subject }): ScreenQuestion => ({
         name: `add ${subject} as leader in ${ministry}`,
-        old: isChurchAdmin,
         asks: (access) =>
           access.can({
             permission: 'core:ministry-members.change',
@@ -143,7 +124,6 @@ export function screenQuestions(input: ScreenQuestionsInput): ScreenQuestion[] {
   const unpickedLeaderAdds = everyMinistry.map(
     ({ ministryId, label }): ScreenQuestion => ({
       name: `add somebody as leader in ${label}`,
-      old: isChurchAdmin,
       asks: (access) =>
         access.can({
           permission: 'core:ministry-members.change',
@@ -165,46 +145,27 @@ export function screenQuestions(input: ScreenQuestionsInput): ScreenQuestion[] {
       | 'core:event-templates.view',
   ): ScreenQuestion => ({
     name,
-    old: isChurchAdmin,
     asks: (access) => access.can({ permission, record: { churchId } }),
   });
   return [
-    anywhere(
-      'Church identity: menu, page',
-      'core:church-settings.view',
-      isChurchAdmin,
-    ),
-    anywhere(
-      'Ministries: menu, pages',
-      'core:ministries.view',
-      isAdminOrLeader,
-    ),
-    anywhere('People: menu, pages', 'core:people.view', isAdminOrLeader),
-    anywhere('Invitations: pages', 'core:invitations.view', isAdminOrLeader),
-    anywhere(
-      'Event templates: menu',
-      'core:event-templates.view',
-      isChurchAdmin,
-    ),
-    anywhere('Cycles: menu', 'core:calendar.view', isChurchAdmin),
+    anywhere('Church identity: menu, page', 'core:church-settings.view'),
+    anywhere('Ministries: menu, pages', 'core:ministries.view'),
+    anywhere('People: menu, pages', 'core:people.view'),
+    anywhere('Invitations: pages', 'core:invitations.view'),
+    anywhere('Event templates: menu', 'core:event-templates.view'),
+    anywhere('Cycles: menu', 'core:calendar.view'),
     anywhere(
       'Schedules: menu, search palette, Home leadership',
       'scheduling:schedules.view',
-      isAdminOrLeader,
     ),
-    anywhere(
-      'My schedule: menu, pages',
-      'scheduling:own-schedule.view',
-      serves,
-    ),
+    anywhere('My schedule: menu, pages', 'scheduling:own-schedule.view'),
     anywhere(
       'My availability: menu, pages',
       'scheduling:own-availability.view',
-      serves,
     ),
-    anywhere('Home serving', 'core:own-dashboard.view', serves),
-    anywhere('Home Church section', 'core:church-settings.view', isChurchAdmin),
-    anywhere('Home Cycles band', 'core:calendar.view', isChurchAdmin),
+    anywhere('Home serving', 'core:own-dashboard.view'),
+    anywhere('Home Church section', 'core:church-settings.view'),
+    anywhere('Home Cycles band', 'core:calendar.view'),
     forTheChurch(
       'Ministry Settings, create Ministry',
       'core:ministries.change',
@@ -214,7 +175,6 @@ export function screenQuestions(input: ScreenQuestionsInput): ScreenQuestion[] {
     forTheChurch('Usual setup link to templates', 'core:event-templates.view'),
     {
       name: 'invite as admin',
-      old: isChurchAdmin,
       asks: (access) =>
         access.can({
           permission: 'core:invitations.change',
@@ -226,7 +186,6 @@ export function screenQuestions(input: ScreenQuestionsInput): ScreenQuestion[] {
     ...unpickedLeaderAdds,
     {
       name: 'People: "Sem ministério" and the Ministry filter',
-      old: isChurchAdmin,
       asks: (access) =>
         access.can({
           permission: 'core:people.view',
@@ -235,7 +194,6 @@ export function screenQuestions(input: ScreenQuestionsInput): ScreenQuestion[] {
     },
     {
       name: 'Schedules Ministry filter, Home "whole Church" hint',
-      old: isChurchAdmin,
       asks: (access) =>
         access.can({
           permission: 'scheduling:schedules.view',

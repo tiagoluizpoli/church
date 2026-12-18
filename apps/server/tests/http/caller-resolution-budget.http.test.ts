@@ -218,10 +218,13 @@ describe('caller resolution statement budget', () => {
     }
     const [smallCapabilities] = small;
     const [largeCapabilities] = large;
-    expect(smallCapabilities?.response.json().ledMinistries).toEqual([
-      { ministryId: worshipId, name: 'Worship' },
-    ]);
-    expect(largeCapabilities?.response.json().ledMinistries).toHaveLength(5);
+    expect(smallCapabilities?.response.json().rules.held[0]).toMatchObject({
+      permission: 'core:ministries.view',
+      conditions: [{ ministryId: worshipId }],
+    });
+    expect(
+      largeCapabilities?.response.json().rules.held[0].conditions,
+    ).toHaveLength(5);
     expect(small[2]?.response.json().items).toHaveLength(1);
     expect({
       small: small.map(({ statements }) => statements),
@@ -232,9 +235,10 @@ describe('caller resolution statement budget', () => {
   it('reflects a leader demoted between requests on the very next one', async () => {
     signIn(LEADER);
     const before = await app.inject({ method: 'GET', url: CAPABILITIES });
-    expect(before.json().ledMinistries).toEqual([
-      { ministryId: worshipId, name: 'Worship' },
-    ]);
+    expect(before.json().rules.held[0]).toMatchObject({
+      permission: 'core:ministries.view',
+      conditions: [{ ministryId: worshipId }],
+    });
     expect((await app.inject({ method: 'GET', url: PEOPLE })).statusCode).toBe(
       200,
     );
@@ -247,10 +251,7 @@ describe('caller resolution statement budget', () => {
     });
 
     const after = await app.inject({ method: 'GET', url: CAPABILITIES });
-    expect(after.json()).toMatchObject({
-      isChurchAdmin: false,
-      ledMinistries: [],
-    });
+    expect(after.json().rules.held).toEqual([]);
     expect((await app.inject({ method: 'GET', url: PEOPLE })).statusCode).toBe(
       403,
     );
@@ -262,7 +263,9 @@ describe('caller resolution statement budget', () => {
   it('reflects a removed ChurchAdmin access on the very next request', async () => {
     signIn(ADMIN);
     const before = await app.inject({ method: 'GET', url: CAPABILITIES });
-    expect(before.json()).toMatchObject({ isChurchAdmin: true });
+    expect(before.json().rules.held).toContainEqual(
+      expect.objectContaining({ permission: 'core:church-settings.view' }),
+    );
 
     await db
       .delete(accessGrant)
@@ -271,10 +274,7 @@ describe('caller resolution statement budget', () => {
       );
 
     const after = await app.inject({ method: 'GET', url: CAPABILITIES });
-    expect(after.json()).toMatchObject({
-      isChurchAdmin: false,
-      ledMinistries: [],
-    });
+    expect(after.json().rules.held).toEqual([]);
     expect((await app.inject({ method: 'GET', url: PEOPLE })).statusCode).toBe(
       403,
     );

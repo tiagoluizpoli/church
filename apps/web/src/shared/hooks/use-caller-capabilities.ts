@@ -7,30 +7,15 @@ import type {
   CallerRecords,
   OwnPermission,
 } from '@/shared/hooks/caller-access.types';
-import type {
-  CallerCapabilities,
-  CallerCapabilitiesState,
-} from '@/shared/hooks/use-caller-capabilities.types';
+import type { CallerCapabilitiesState } from '@/shared/hooks/use-caller-capabilities.types';
 import { callerCapabilitiesApi } from '@/utils/api-instances';
 
-// Importers keep their path; the types live beside this file.
-export type {
-  CallerCapabilities,
-  CallerCapabilitiesState,
-} from '@/shared/hooks/use-caller-capabilities.types';
-
-export const isAdminOrLeader = (capabilities: CallerCapabilities) =>
-  capabilities.isChurchAdmin || capabilities.leadsMinistries;
+// Importers keep their path; the type lives beside this file.
+export type { CallerCapabilitiesState } from '@/shared/hooks/use-caller-capabilities.types';
 
 /** Root of every caller-capabilities read; reset it when the caller's own authority changes. */
 export const CALLER_CAPABILITIES_QUERY_KEY = ['caller-capabilities'] as const;
 
-const NO_CAPABILITIES: CallerCapabilities = {
-  isChurchAdmin: false,
-  leadsMinistries: false,
-  hasVolunteerMembership: false,
-};
-const NO_LED_MINISTRIES: string[] = [];
 /** No rules, so every question answers no. */
 const NO_ACCESS: CallerAccess = new RulesAccess<CallerRecords, OwnPermission>({
   rules: undefined,
@@ -82,8 +67,6 @@ export function useCallerCapabilities(): CallerCapabilitiesState {
 
   if (!scope || callerCapabilitiesQuery.isLoading) {
     return {
-      ...NO_CAPABILITIES,
-      ledMinistryIds: NO_LED_MINISTRIES,
       isResolving: true,
       isError: false,
       retry,
@@ -96,8 +79,6 @@ export function useCallerCapabilities(): CallerCapabilitiesState {
   const capabilities = callerCapabilitiesQuery.data;
   if (capabilities?.churchId !== scope.churchId) {
     return {
-      ...NO_CAPABILITIES,
-      ledMinistryIds: NO_LED_MINISTRIES,
       isResolving: false,
       isError: true,
       retry,
@@ -107,12 +88,6 @@ export function useCallerCapabilities(): CallerCapabilitiesState {
   }
 
   return {
-    isChurchAdmin: capabilities.isChurchAdmin,
-    leadsMinistries: capabilities.ledMinistries.length > 0,
-    hasVolunteerMembership: capabilities.hasVolunteerMembership,
-    ledMinistryIds: capabilities.ledMinistries.map(
-      ({ ministryId }) => ministryId,
-    ),
     isResolving: false,
     isError: false,
     retry,

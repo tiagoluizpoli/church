@@ -5,7 +5,6 @@ import type {
   AuthorityDecision,
 } from '../domain/authority/types';
 import type { ChurchId } from '../domain/branded-ids/church-id';
-import type { MinistryId } from '../domain/branded-ids/ministry-id';
 import type {
   AuthorityCaller,
   CallerCapabilitiesProjection,
@@ -18,7 +17,6 @@ import type {
   DecidePermissionAnywhereRequest,
   DecidePermissionRequest,
   IAuthorityManager,
-  LedMinistryCapability,
   ListSchedulingChurchIdsInput,
   MinistryExistsInput,
   MinistryMembershipAuthorityTarget,
@@ -42,7 +40,6 @@ import type {
 import { recordQuestion } from '../domain/permissions/record-question';
 
 /** The Access Roles that manage a whole Church. */
-const ADMIN_ROLES: ReadonlySet<string> = new Set(['owner', 'admin']);
 
 /** Making or unmaking a leader gives or takes an Access Role; the rest changes the membership. */
 function membershipQuestion({
@@ -175,30 +172,9 @@ export class DbAuthorityManager<
     const { churchId } = input;
     const actor = await this.resolveActor(input);
     const heldRoles = AuthorityService.heldRoles({ actor });
-    const leaderOf = heldRoles.flatMap((held) =>
-      held.role === 'ministry-leader' && 'ministryId' in held.facts
-        ? [held.facts.ministryId]
-        : [],
-    );
-    const ledMinistryIds = new Set(leaderOf);
-    // Keyed by Ministry, in membership order, so one Ministry is listed once.
-    const ledEntries = actor.ministryMemberships
-      .filter(({ ministryId }) => ledMinistryIds.has(ministryId))
-      .map<[MinistryId, LedMinistryCapability]>(
-        ({ ministryId, ministryName }) => [
-          ministryId,
-          { ministryId, name: ministryName },
-        ],
-      );
-    const ledMinistries = new Map(ledEntries);
     const access = this.sentCatalog.accessFor({ heldRoles });
     return {
       churchId,
-      isChurchAdmin: heldRoles.some(({ role }) => ADMIN_ROLES.has(role)),
-      ledMinistries: [...ledMinistries.values()],
-      hasVolunteerMembership: heldRoles.some(
-        ({ role }) => role === 'volunteer',
-      ),
       rules: access.toRules({ scopeId: churchId }),
     };
   }

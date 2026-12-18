@@ -147,21 +147,18 @@ export function callerCapabilitiesFixture({
   churchId = DEFAULT_CHURCH_ID,
   rules,
 }: CallerCapabilitiesFixtureInput = {}): GetCallerCapabilities200 {
-  const led = Array.from({ length: ledMinistries }, (_, index) => ({
-    ministryId: `ministry-${index + 1}`,
-    name: `Ministry ${index + 1}`,
-  }));
+  const ministryIds = Array.from(
+    { length: ledMinistries },
+    (_, index) => `ministry-${index + 1}`,
+  );
   return {
     churchId,
-    isChurchAdmin,
-    ledMinistries: led,
-    hasVolunteerMembership,
     rules:
       rules ??
       fixtureRules({
         churchId,
         isChurchAdmin,
-        ministryIds: led.map(({ ministryId }) => ministryId),
+        ministryIds,
         hasVolunteerMembership,
       }),
   };
@@ -198,10 +195,6 @@ export function callerCapabilitiesState({
     hasVolunteerMembership,
   });
   return {
-    isChurchAdmin,
-    leadsMinistries,
-    hasVolunteerMembership,
-    ledMinistryIds: [],
     isResolving,
     isError: false,
     retry: vi.fn(),

@@ -47,6 +47,14 @@ function renderCallerCapabilities() {
 }
 
 const CHURCH_ID = '11111111-1111-4111-8111-111111111111';
+
+/** What the Church identity menu entry asks; only an Owner or Admin holds it. */
+const holdsChurchSettings = (result: {
+  current: ReturnType<typeof useCallerCapabilities>;
+}) =>
+  result.current.access.heldAnywhere({
+    permission: 'core:church-settings.view',
+  });
 const OTHER_CHURCH_ID = '22222222-2222-4222-8222-222222222222';
 
 describe('useCallerCapabilities', () => {
@@ -56,10 +64,6 @@ describe('useCallerCapabilities', () => {
     const { result } = renderCallerCapabilities();
 
     expect(result.current).toEqual({
-      isChurchAdmin: false,
-      leadsMinistries: false,
-      hasVolunteerMembership: false,
-      ledMinistryIds: [],
       isResolving: true,
       isError: false,
       retry: expect.any(Function),
@@ -71,9 +75,6 @@ describe('useCallerCapabilities', () => {
   it('exposes the server projection once resolved', async () => {
     mockedGetCallerCapabilities.mockResolvedValue({
       churchId: CHURCH_ID,
-      isChurchAdmin: true,
-      ledMinistries: [{ ministryId: 'm1', name: 'Louvor' }],
-      hasVolunteerMembership: true,
       rules: { version: 1, scopeId: CHURCH_ID, held: [], own: [] },
     });
 
@@ -81,31 +82,12 @@ describe('useCallerCapabilities', () => {
 
     await waitFor(() => expect(result.current.isResolving).toBe(false));
     expect(result.current).toEqual({
-      isChurchAdmin: true,
-      leadsMinistries: true,
-      hasVolunteerMembership: true,
-      ledMinistryIds: ['m1'],
       isResolving: false,
       isError: false,
       retry: expect.any(Function),
       access: expect.any(RulesAccess),
       rulesKey: expect.any(String),
     });
-  });
-
-  it('reports no ledMinistries as leadsMinistries false', async () => {
-    mockedGetCallerCapabilities.mockResolvedValue({
-      churchId: CHURCH_ID,
-      isChurchAdmin: false,
-      ledMinistries: [],
-      hasVolunteerMembership: false,
-      rules: { version: 1, scopeId: CHURCH_ID, held: [], own: [] },
-    });
-
-    const { result } = renderCallerCapabilities();
-
-    await waitFor(() => expect(result.current.isResolving).toBe(false));
-    expect(result.current.leadsMinistries).toBe(false);
   });
 
   it('fails closed and reports the error when the capability query fails', async () => {
@@ -115,10 +97,6 @@ describe('useCallerCapabilities', () => {
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current).toEqual({
-      isChurchAdmin: false,
-      leadsMinistries: false,
-      hasVolunteerMembership: false,
-      ledMinistryIds: [],
       isResolving: false,
       isError: true,
       retry: expect.any(Function),
@@ -129,58 +107,54 @@ describe('useCallerCapabilities', () => {
 
   it('retry re-reads the projection and recovers', async () => {
     mockedGetCallerCapabilities.mockRejectedValueOnce(new Error('Unavailable'));
-    mockedGetCallerCapabilities.mockResolvedValueOnce({
-      churchId: CHURCH_ID,
-      isChurchAdmin: true,
-      ledMinistries: [],
-      hasVolunteerMembership: false,
-      rules: { version: 1, scopeId: CHURCH_ID, held: [], own: [] },
-    });
+    mockedGetCallerCapabilities.mockResolvedValueOnce(
+      callerCapabilitiesFixture({ churchId: CHURCH_ID, isChurchAdmin: true }),
+    );
 
     const { result } = renderCallerCapabilities();
     await waitFor(() => expect(result.current.isError).toBe(true));
     result.current.retry();
 
-    await waitFor(() => expect(result.current.isChurchAdmin).toBe(true));
+    await waitFor(() => expect(holdsChurchSettings(result)).toBe('somewhere'));
     expect(result.current.isError).toBe(false);
   });
 
   it('keeps the known capabilities when a background re-read fails', async () => {
-    mockedGetCallerCapabilities.mockResolvedValueOnce({
-      churchId: CHURCH_ID,
-      isChurchAdmin: true,
-      ledMinistries: [],
-      hasVolunteerMembership: false,
-      rules: { version: 1, scopeId: CHURCH_ID, held: [], own: [] },
-    });
+    mockedGetCallerCapabilities.mockResolvedValueOnce(
+      callerCapabilitiesFixture({ churchId: CHURCH_ID, isChurchAdmin: true }),
+    );
     mockedGetCallerCapabilities.mockRejectedValueOnce(new Error('Unavailable'));
 
     const { result } = renderCallerCapabilities();
-    await waitFor(() => expect(result.current.isChurchAdmin).toBe(true));
+    await waitFor(() => expect(holdsChurchSettings(result)).toBe('somewhere'));
     result.current.retry();
 
     await waitFor(() =>
       expect(mockedGetCallerCapabilities).toHaveBeenCalledTimes(2),
     );
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(result.current.isChurchAdmin).toBe(true);
+    expect(holdsChurchSettings(result)).toBe('somewhere');
     expect(result.current.isError).toBe(false);
   });
 
   it('fails closed when the projection belongs to another Church', async () => {
-    mockedGetCallerCapabilities.mockResolvedValue({
-      churchId: 'other-church',
-      isChurchAdmin: true,
-      ledMinistries: [],
-      hasVolunteerMembership: true,
-      rules: { version: 1, scopeId: 'other-church', held: [], own: [] },
-    });
+    mockedGetCallerCapabilities.mockResolvedValue(
+      callerCapabilitiesFixture({
+        churchId: 'other-church',
+        isChurchAdmin: true,
+        hasVolunteerMembership: true,
+      }),
+    );
 
     const { result } = renderCallerCapabilities();
 
     await waitFor(() => expect(result.current.isResolving).toBe(false));
-    expect(result.current.isChurchAdmin).toBe(false);
-    expect(result.current.hasVolunteerMembership).toBe(false);
+    expect(holdsChurchSettings(result)).toBeNull();
+    expect(
+      result.current.access.heldAnywhere({
+        permission: 'scheduling:own-schedule.view',
+      }),
+    ).toBeNull();
     expect(result.current.isError).toBe(true);
   });
 });

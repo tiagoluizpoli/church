@@ -39,11 +39,6 @@ export function callerCapabilitiesSchema({
 }: CallerCapabilitiesSchemaInput) {
   return z.object({
     churchId: idSchema,
-    isChurchAdmin: z.boolean(),
-    ledMinistries: z.array(
-      z.object({ ministryId: idSchema, name: z.string() }),
-    ),
-    hasVolunteerMembership: z.boolean(),
     rules: z.object({
       version: z.literal(1),
       scopeId: idSchema,

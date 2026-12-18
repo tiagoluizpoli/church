@@ -115,17 +115,9 @@ export interface ListSchedulingChurchIdsInput {
 
 export interface ResolveCallerCapabilitiesInput extends AuthorityCaller {}
 
-export interface LedMinistryCapability {
-  ministryId: MinistryId;
-  name: string;
-}
-
 /** Navigation data only; protected resources still ask AuthorityService. */
 export interface CallerCapabilitiesProjection {
   churchId: ChurchId;
-  isChurchAdmin: boolean;
-  ledMinistries: LedMinistryCapability[];
-  hasVolunteerMembership: boolean;
   /** What the caller may do in this Church, finished, for the browser to ask. */
   rules: PermissionRules;
 }

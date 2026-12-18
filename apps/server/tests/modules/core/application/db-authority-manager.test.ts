@@ -463,12 +463,7 @@ describe('DbAuthorityManager', () => {
       churchId,
       userId,
     });
-    expect(capabilities).toEqual({
-      churchId,
-      isChurchAdmin: true,
-      ledMinistries: [{ ministryId, name: 'Worship' }],
-      hasVolunteerMembership: true,
-    });
+    expect(capabilities).toEqual({ churchId });
     expect(namesIn(rules)).toEqual({
       held: [ADMIN_STATED, ...CORE_GRANTS],
       own: [...MEMBER_OWN, 'core:own-dashboard.view'],
@@ -536,20 +531,13 @@ describe('DbAuthorityManager', () => {
       qualifiedRoleIds: [],
       ...overrides,
     });
-    const led = [{ ministryId, name: 'Worship' }];
-
-    const cases: Array<[string, Partial<AuthorityActor>, object, RuleNames]> = [
+    const cases: Array<[string, Partial<AuthorityActor>, RuleNames]> = [
       [
         'admin who serves (no leadership) keeps serving',
         {
           churchMembership: { churchId, accessRoles: ['admin'] },
           volunteerId,
           ministryMemberships: [membership({ ministryId: servedId })],
-        },
-        {
-          isChurchAdmin: true,
-          ledMinistries: [],
-          hasVolunteerMembership: true,
         },
         {
           held: [ADMIN_STATED, ...CORE_GRANTS],
@@ -568,11 +556,6 @@ describe('DbAuthorityManager', () => {
           ],
         },
         {
-          isChurchAdmin: false,
-          ledMinistries: led,
-          hasVolunteerMembership: true,
-        },
-        {
           held: LEADER_GRANTS,
           own: [...MEMBER_OWN, 'core:own-dashboard.view'],
         },
@@ -580,21 +563,11 @@ describe('DbAuthorityManager', () => {
       [
         'Volunteer only',
         { volunteerId, ministryMemberships: [membership()] },
-        {
-          isChurchAdmin: false,
-          ledMinistries: [],
-          hasVolunteerMembership: true,
-        },
         { held: [], own: [...MEMBER_OWN, 'core:own-dashboard.view'] },
       ],
       [
         'orphan Volunteer profile (no active Ministry Membership)',
         { volunteerId, ministryMemberships: [] },
-        {
-          isChurchAdmin: false,
-          ledMinistries: [],
-          hasVolunteerMembership: false,
-        },
         { held: [], own: MEMBER_OWN },
       ],
       [
@@ -605,11 +578,6 @@ describe('DbAuthorityManager', () => {
             membership({ churchId: otherChurchId, accessLevel: 'leader' }),
           ],
         },
-        {
-          isChurchAdmin: false,
-          ledMinistries: [],
-          hasVolunteerMembership: false,
-        },
         { held: [], own: MEMBER_OWN },
       ],
       [
@@ -618,11 +586,6 @@ describe('DbAuthorityManager', () => {
           churchMembership: null,
           volunteerId,
           ministryMemberships: [membership({ accessLevel: 'leader' })],
-        },
-        {
-          isChurchAdmin: false,
-          ledMinistries: [],
-          hasVolunteerMembership: false,
         },
         NOTHING,
       ],
@@ -633,16 +596,11 @@ describe('DbAuthorityManager', () => {
           volunteerId,
           ministryMemberships: [membership({ accessLevel: 'leader' })],
         },
-        {
-          isChurchAdmin: false,
-          ledMinistries: [],
-          hasVolunteerMembership: false,
-        },
         NOTHING,
       ],
     ];
 
-    it.each(cases)('%s', async (_name, actor, expected, ruleNames) => {
+    it.each(cases)('%s', async (_name, actor, ruleNames) => {
       actorRepository.resolveActor.mockResolvedValue({
         ...memberActor(),
         ...actor,
@@ -650,7 +608,7 @@ describe('DbAuthorityManager', () => {
       ministryRepository.getById.mockResolvedValue({ name: 'Worship' });
       const { rules, ...capabilities } =
         await createManager().resolveCallerCapabilities({ churchId, userId });
-      expect(capabilities).toEqual({ churchId, ...expected });
+      expect(capabilities).toEqual({ churchId });
       expect(namesIn(rules)).toEqual(ruleNames);
       expect(rules.scopeId).toBe(churchId);
     });

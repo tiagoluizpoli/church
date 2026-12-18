@@ -1643,6 +1643,7 @@
   "builder_logic_this_shift": "este turno",
   "builder_logic_assigned": "{volunteerName} foi escalado(a) para {eventTimeBlockLabel}",
   "builder_logic_assign_failed": "Não foi possível escalar {volunteerName} para {eventTimeBlockLabel}: {message}",
+  "builder_logic_wrap_up_warning": "{volunteerName} ainda está no tempo de encerramento de {ministryName} até {time}.",
   "builder_logic_removed": "{volunteerName} foi removido(a) desta função",
   "builder_logic_remove_failed": "Não foi possível remover {volunteerName}: {message}",
   "builder_logic_cycle_published": "Escala publicada",

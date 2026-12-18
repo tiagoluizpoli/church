@@ -1643,6 +1643,7 @@
   "builder_logic_this_shift": "this shift",
   "builder_logic_assigned": "Assigned {volunteerName} to {eventTimeBlockLabel}",
   "builder_logic_assign_failed": "Could not assign {volunteerName} to {eventTimeBlockLabel}: {message}",
+  "builder_logic_wrap_up_warning": "{volunteerName} is still in {ministryName}'s wrap-up time until {time}.",
   "builder_logic_removed": "Removed {volunteerName} from this role",
   "builder_logic_remove_failed": "Could not remove {volunteerName}: {message}",
   "builder_logic_cycle_published": "Schedule published",

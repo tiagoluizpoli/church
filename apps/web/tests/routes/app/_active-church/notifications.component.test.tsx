@@ -576,6 +576,27 @@ describe('Notifications page', () => {
       expect(getNotifications).toHaveBeenCalledWith();
     });
 
+    it('filters by Igreja, from the list and from the address', async () => {
+      getNotifications.mockResolvedValue(page([updated]));
+      const { router } = renderPage();
+
+      await desktopRow('Escala de Louvor atualizada');
+      await userEvent.click(
+        screen.getByRole('combobox', {
+          name: m.notification_filter_category(),
+        }),
+      );
+      await userEvent.click(
+        await screen.findByRole('option', { name: 'Igreja' }),
+      );
+      await waitFor(() =>
+        expect(getNotifications).toHaveBeenLastCalledWith({
+          category: 'church',
+        }),
+      );
+      expect(router.state.location.search).toEqual({ category: 'church' });
+    });
+
     it('puts a chosen filter in the address and in the request', async () => {
       getNotifications.mockResolvedValue(page([updated]));
       const { router } = renderPage();

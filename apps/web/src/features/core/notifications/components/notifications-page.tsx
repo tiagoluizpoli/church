@@ -379,9 +379,10 @@ export function NotificationsPage() {
     // After the grid's own focus repair, which would land on a neighbouring row.
     // A row that opens nothing has no eye: the first button left in it takes focus.
     const timer = setTimeout(() =>
-      pending.row
-        .querySelector<HTMLElement>('[data-notification-open], button')
-        ?.focus(),
+      (
+        pending.row.querySelector<HTMLElement>('[data-notification-open]') ??
+        pending.row.querySelector<HTMLElement>('button')
+      )?.focus(),
     );
     return () => clearTimeout(timer);
   }, [inbox.items]);
@@ -410,7 +411,9 @@ export function NotificationsPage() {
       />
       <NotificationFilterBar filters={filters} onChange={onFiltersChange} />
       <Card className="surface-panel">
-        <CardContent className="grid gap-2">
+        {/* One track no wider than the card: a long row scrolls the table instead of
+            pushing the card's header and the row's buttons out of sight. */}
+        <CardContent className="grid grid-cols-[minmax(0,1fr)] gap-2">
           {inbox.items.length === 0 ? (
             <LoadState
               isLoading={inbox.isLoading}

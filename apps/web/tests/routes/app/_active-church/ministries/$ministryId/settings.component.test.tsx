@@ -67,10 +67,23 @@ vi.mock('@/components/ui/sonner', () => ({
 
 type State = 'serving' | 'stopping' | 'stopped';
 
-/** The server's part of one Ministry, changed by the PATCH as the server does. */
-let part: { state: State; stopWouldWait: boolean };
+interface Part {
+  state: State;
+  stopWouldWait: boolean;
+  prepMinutes?: number;
+  wrapUpMinutes?: number;
+}
 
-const answer = () => ({ ...part, prepMinutes: 0, wrapUpMinutes: 0 });
+interface PatchBody {
+  serving?: boolean;
+  prepMinutes?: number;
+  wrapUpMinutes?: number;
+}
+
+/** The server's part of one Ministry, changed by the PATCH as the server does. */
+let part: Part;
+
+const answer = () => ({ prepMinutes: 0, wrapUpMinutes: 0, ...part });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -80,9 +93,11 @@ beforeEach(() => {
   );
   getMinistryScheduling.mockImplementation(async () => answer());
   updateMinistryScheduling.mockImplementation(
-    async (_ministryId: string, { serving }: { serving: boolean }) => {
+    async (_ministryId: string, { serving, ...minutes }: PatchBody) => {
       const stopped = part.stopWouldWait ? 'stopping' : 'stopped';
-      part = { ...part, state: serving ? 'serving' : stopped };
+      const state =
+        serving === undefined ? part.state : serving ? 'serving' : stopped;
+      part = { ...part, ...minutes, state };
       return answer();
     },
   );
@@ -286,5 +301,294 @@ describe('the Módulos card in Configurações', () => {
     getMinistryScheduling.mockImplementation(async () => answer());
     await user.click(card.getByRole('button', { name: m.common_retry() }));
     expect(await findSwitch(card)).toBeChecked();
+  });
+});
+
+describe('Prep and Wrap-up time in the Scheduling row', () => {
+  /** Opens Configurações and gives the Módulos card with the route's cache. */
+  async function openCardWithCache() {
+    const { queryClient } = renderRoute({
+      initialPath: `/app/ministries/${MINISTRY_ID}/settings`,
+      churchTimezone: 'UTC',
+    });
+    const card = (
+      await screen.findByRole('heading', { name: m.ministry_modules_title() })
+    ).closest('section') as HTMLElement;
+    return { card: within(card), queryClient };
+  }
+
+  const prepName = () => ({ name: m.ministry_module_prep_minutes_label() });
+  const wrapUpName = () => ({
+    name: m.ministry_module_wrap_up_minutes_label(),
+  });
+  const saveName = () => ({ name: m.ministry_settings_save() });
+  const invalid = () => m.ministry_module_minutes_invalid({ max: 240 });
+
+  const findPrep = (card: Card) => card.findByRole('textbox', prepName());
+  const findWrapUp = (card: Card) => card.findByRole('textbox', wrapUpName());
+
+  async function typeInto(field: HTMLElement, value: string) {
+    const user = userEvent.setup();
+    await user.clear(field);
+    if (value) await user.type(field, value);
+    return user;
+  }
+
+  it('shows both minutes as saved, each with its one-line hint', async () => {
+    part = { state: 'serving', stopWouldWait: false, prepMinutes: 30 };
+    const card = await openCard();
+
+    const prep = await findPrep(card);
+    const wrapUp = await findWrapUp(card);
+    expect(prep).toHaveValue('30');
+    expect(wrapUp).toHaveValue('0');
+    expect(prep).toHaveAccessibleDescription(
+      m.ministry_module_prep_minutes_hint(),
+    );
+    expect(wrapUp).toHaveAccessibleDescription(
+      m.ministry_module_wrap_up_minutes_hint(),
+    );
+    expect(card.getByRole('button', saveName())).toBeVisible();
+  });
+
+  it('keeps the fields while Encerrando, apart from the badge', async () => {
+    part = { state: 'stopping', stopWouldWait: true, wrapUpMinutes: 15 };
+    const card = await openCard();
+
+    const badge = await card.findByText(m.ministry_module_stopping());
+    expect(await findWrapUp(card)).toHaveValue('15');
+    const badgeLine = badge.closest('div') as HTMLElement;
+    expect(badgeLine).not.toHaveTextContent(
+      m.ministry_module_wrap_up_minutes_label(),
+    );
+    expect(badgeLine).not.toHaveTextContent(
+      m.ministry_module_wrap_up_minutes_hint(),
+    );
+  });
+
+  it('hides the fields and Save once stopped', async () => {
+    part = { state: 'stopped', stopWouldWait: false };
+    const card = await openCard();
+
+    expect(await findSwitch(card)).not.toBeChecked();
+    expect(card.queryByRole('textbox', prepName())).toBeNull();
+    expect(card.queryByRole('textbox', wrapUpName())).toBeNull();
+    expect(card.queryByRole('button', saveName())).toBeNull();
+  });
+
+  it('saves both minutes with Save, sending only the minutes', async () => {
+    const card = await openCard();
+
+    const user = await typeInto(await findPrep(card), '30');
+    await typeInto(await findWrapUp(card), '15');
+    await user.click(card.getByRole('button', saveName()));
+
+    await waitFor(() =>
+      expect(updateMinistryScheduling).toHaveBeenCalledExactlyOnceWith(
+        MINISTRY_ID,
+        { prepMinutes: 30, wrapUpMinutes: 15 },
+      ),
+    );
+    await waitFor(() =>
+      expect(card.getByRole('button', saveName())).toBeDisabled(),
+    );
+    expect(await findPrep(card)).toHaveValue('30');
+    expect(await findWrapUp(card)).toHaveValue('15');
+  });
+
+  it.each(['0', '240'])('accepts %s', async (value) => {
+    part = { state: 'serving', stopWouldWait: false, prepMinutes: 10 };
+    const card = await openCard();
+
+    const user = await typeInto(await findPrep(card), value);
+    await user.click(card.getByRole('button', saveName()));
+
+    await waitFor(() =>
+      expect(updateMinistryScheduling).toHaveBeenCalledExactlyOnceWith(
+        MINISTRY_ID,
+        { prepMinutes: Number(value), wrapUpMinutes: 0 },
+      ),
+    );
+  });
+
+  it.each([
+    ['empty', ''],
+    ['not a whole number', '1.5'],
+    ['not a number', 'abc'],
+    ['below 0', '-1'],
+    ['above 240', '241'],
+  ])('refuses a value that is %s at the field, before sending', async (_why, value) => {
+    const card = await openCard();
+
+    const wrapUp = await findWrapUp(card);
+    const user = await typeInto(wrapUp, value);
+    await user.click(card.getByRole('button', saveName()));
+
+    expect(wrapUp).toHaveAccessibleDescription(invalid());
+    expect(wrapUp).toHaveAttribute('aria-invalid', 'true');
+    expect(await findPrep(card)).not.toHaveAttribute('aria-invalid');
+    expect(updateMinistryScheduling).not.toHaveBeenCalled();
+
+    await typeInto(wrapUp, '20');
+    expect(wrapUp).toHaveAccessibleDescription(
+      m.ministry_module_wrap_up_minutes_hint(),
+    );
+  });
+
+  it('never saves a draft when switching off, and drops it once stopped', async () => {
+    const card = await openCard();
+
+    const user = await typeInto(await findPrep(card), '30');
+    await user.click(await findSwitch(card));
+
+    await waitFor(() =>
+      expect(card.queryByRole('textbox', prepName())).toBeNull(),
+    );
+    expect(updateMinistryScheduling).toHaveBeenCalledExactlyOnceWith(
+      MINISTRY_ID,
+      { serving: false },
+    );
+
+    await user.click(await findSwitch(card));
+
+    expect(await findPrep(card)).toHaveValue('0');
+    expect(updateMinistryScheduling).toHaveBeenLastCalledWith(MINISTRY_ID, {
+      serving: true,
+    });
+    expect(updateMinistryScheduling).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the draft unsaved through a confirmed stop, while Encerrando', async () => {
+    part.stopWouldWait = true;
+    const card = await openCard();
+
+    const user = await typeInto(await findPrep(card), '30');
+    await user.click(await findSwitch(card));
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: m.ministry_module_volunteer_scheduling_stop_confirm(),
+      }),
+    );
+
+    expect(await card.findByText(m.ministry_module_stopping())).toBeVisible();
+    expect(updateMinistryScheduling).toHaveBeenCalledExactlyOnceWith(
+      MINISTRY_ID,
+      { serving: false },
+    );
+    expect(await findPrep(card)).toHaveValue('30');
+    expect(card.getByRole('button', saveName())).toBeEnabled();
+  });
+
+  it('keeps what is typed through Cancelar encerramento, without saving it', async () => {
+    part = { state: 'stopping', stopWouldWait: true };
+    const card = await openCard();
+
+    const user = await typeInto(await findPrep(card), '45');
+    await user.click(card.getByRole('button', cancelStop()));
+
+    await waitFor(() =>
+      expect(card.queryByText(m.ministry_module_stopping())).toBeNull(),
+    );
+    expect(updateMinistryScheduling).toHaveBeenCalledExactlyOnceWith(
+      MINISTRY_ID,
+      { serving: true },
+    );
+    expect(await findPrep(card)).toHaveValue('45');
+  });
+
+  it('keeps what is typed through a background refetch', async () => {
+    const { card, queryClient } = await openCardWithCache();
+
+    await typeInto(await findPrep(card), '30');
+    const readsBefore = getMinistryScheduling.mock.calls.length;
+    part = { ...part, wrapUpMinutes: 10 };
+    await queryClient.refetchQueries({ queryKey: ['ministries'] });
+
+    expect(getMinistryScheduling.mock.calls.length).toBeGreaterThan(
+      readsBefore,
+    );
+    expect(await findPrep(card)).toHaveValue('30');
+  });
+
+  it('keeps the draft and says so when the save fails', async () => {
+    updateMinistryScheduling.mockRejectedValueOnce(new Error('offline'));
+    const card = await openCard();
+
+    const user = await typeInto(await findPrep(card), '30');
+    await user.click(card.getByRole('button', saveName()));
+
+    expect(await card.findByRole('alert')).toHaveTextContent(
+      m.ministry_module_volunteer_scheduling_save_failed(),
+    );
+    expect(await findPrep(card)).toHaveValue('30');
+    expect(card.getByRole('button', saveName())).toBeEnabled();
+  });
+
+  it('shows Save pending while the minutes are saved', async () => {
+    let finish = () => {};
+    updateMinistryScheduling.mockImplementationOnce(
+      (_ministryId: string, minutes: PatchBody) =>
+        new Promise((resolve) => {
+          finish = () => {
+            part = { ...part, ...minutes };
+            resolve(answer());
+          };
+        }),
+    );
+    const card = await openCard();
+
+    const user = await typeInto(await findPrep(card), '30');
+    await user.click(card.getByRole('button', saveName()));
+
+    const saving = await card.findByRole('button', {
+      name: m.ministry_settings_saving(),
+    });
+    expect(saving).toBeDisabled();
+    finish();
+    await waitFor(() =>
+      expect(card.getByRole('button', saveName())).toBeDisabled(),
+    );
+    expect(await findPrep(card)).toHaveValue('30');
+  });
+
+  it("can't be edited without the permission, and has no Save", async () => {
+    const admin = callerCapabilitiesFixture({ isChurchAdmin: true });
+    getCallerCapabilities.mockResolvedValue({
+      ...admin,
+      rules: {
+        ...admin.rules,
+        held: admin.rules?.held.filter(
+          ({ permission }) =>
+            permission !== 'scheduling:ministry-settings.change',
+        ),
+      },
+    });
+    const card = await openCard();
+
+    expect(await findPrep(card)).toBeDisabled();
+    expect(await findWrapUp(card)).toBeDisabled();
+    expect(card.queryByRole('button', saveName())).toBeNull();
+  });
+
+  it('makes every cached arrival read again after a save', async () => {
+    const { card, queryClient } = await openCardWithCache();
+    const arrivalKeys = [
+      ['my-schedule', 'u1', 'church-1', {}],
+      ['assignment-detail', 'assignment-1'],
+      ['home', 'serving', 'church-1', 'u1', 'dashboard'],
+    ];
+    for (const queryKey of arrivalKeys)
+      queryClient.setQueryData(queryKey, { cached: true });
+
+    const user = await typeInto(await findPrep(card), '30');
+    await user.click(card.getByRole('button', saveName()));
+
+    await waitFor(() =>
+      expect(
+        arrivalKeys.map(
+          (queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated,
+        ),
+      ).toEqual([true, true, true]),
+    );
   });
 });

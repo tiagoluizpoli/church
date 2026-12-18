@@ -17,6 +17,7 @@ import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
+import { MinistrySchedulingMinutes } from '@/features/scheduling/components/ministry-scheduling-minutes';
 import {
   useMinistryScheduling,
   useSaveMinistryServing,
@@ -25,7 +26,7 @@ import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilit
 import type { MinistryModuleRowProps } from '@/shared/components/ministry-sections.types';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 
-/** Scheduling's row of the Módulos card: whether the Ministry serves it. Only a stop that has to wait asks first. */
+/** Scheduling's row of the Módulos card: whether the Ministry serves it, saved at once (only a stop that has to wait asks first), and its minutes, saved with Save. */
 export function MinistrySchedulingRow({ ministryId }: MinistryModuleRowProps) {
   const { access } = useCallerCapabilities();
   const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
@@ -65,7 +66,7 @@ export function MinistrySchedulingRow({ ministryId }: MinistryModuleRowProps) {
     );
   }
 
-  const { state, stopWouldWait } = scheduling.data;
+  const { state, stopWouldWait, prepMinutes, wrapUpMinutes } = scheduling.data;
   const isStopping = state === 'stopping';
   // The switch answers at once; a failed save puts it back.
   const isOn = save.isPending ? save.variables.serving : state === 'serving';
@@ -131,6 +132,14 @@ export function MinistrySchedulingRow({ ministryId }: MinistryModuleRowProps) {
           {m.ministry_module_volunteer_scheduling_save_failed()}
         </p>
       ) : null}
+      {state === 'stopped' ? null : (
+        <MinistrySchedulingMinutes
+          ministryId={ministryId}
+          prepMinutes={prepMinutes}
+          wrapUpMinutes={wrapUpMinutes}
+          canChange={canChange}
+        />
+      )}
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
           <AlertDialogHeader>

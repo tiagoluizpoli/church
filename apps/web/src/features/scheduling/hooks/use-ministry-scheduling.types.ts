@@ -5,3 +5,8 @@ export interface UseMinistrySchedulingInput {
 export interface SaveServingInput {
   serving: boolean;
 }
+
+export interface SaveMinutesInput {
+  prepMinutes: number;
+  wrapUpMinutes: number;
+}

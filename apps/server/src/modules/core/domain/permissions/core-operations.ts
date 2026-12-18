@@ -88,8 +88,19 @@ export const coreOperations: OperationDeclarations<CorePermission> = {
   listPeople: { permission: 'core:people.view' },
   getPerson: { permission: 'core:people.view' },
 
-  changeChurchAccess: { permission: 'core:access-roles.change' },
-  changeMinistryAccess: { permission: 'core:access-roles.change' },
+  grantAccessRole: { permission: 'core:access-roles.change' },
+  revokeAccessRole: {
+    permission: 'core:access-roles.change',
+    onYourself: 'core:own-access-roles.change',
+  },
+  changeChurchAccess: {
+    permission: 'core:access-roles.change',
+    onYourself: 'core:own-access-roles.change',
+  },
+  changeMinistryAccess: {
+    permission: 'core:access-roles.change',
+    onYourself: 'core:own-access-roles.change',
+  },
 
   listInvitations: { permission: 'core:invitations.view' },
   getInvitation: { permission: 'core:invitations.view' },

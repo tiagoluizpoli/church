@@ -145,6 +145,7 @@ beforeAll(async () => {
       authorityManager,
       churchAccessRepository,
       unitOfWork,
+      grantableRoles: ['admin', 'finance'],
     }),
     ministryMembershipManager: new DbMinistryMembershipManager({
       authorityManager,
@@ -1566,12 +1567,12 @@ const levelOf = async (membershipId: string) =>
 describe('PATCH /people/:memberId/ministry-memberships/:membershipId/access', () => {
   const ws = (key: string) => memberships.get(`${key}:${f.worship}`) ?? '';
 
-  it('refuses a leader any level change with one 403, wherever the target is', async () => {
+  // A leader stepping down is the one level change they may make (#1544).
+  it('refuses a leader any level change of somebody else with one 403, wherever the target is', async () => {
     const targets = [
-      // In the Ministry they lead: a volunteer, a peer leader and themselves.
+      // In the Ministry they lead: a volunteer and a peer leader.
       { member: 'val', membership: ws('val') },
       { member: 'pia', membership: ws('pia') },
-      { member: 'lea', membership: ws('lea') },
       // In a Ministry they don't lead, then one that doesn't exist.
       { member: 'kim', membership: memberships.get(`kim:${f.kids}`) ?? '' },
       { member: 'val', membership: crypto.randomUUID() },
@@ -1596,6 +1597,107 @@ describe('PATCH /people/:memberId/ministry-memberships/:membershipId/access', ()
     });
     expect(invalid.statusCode).toBe(422);
     expect(await audits()).toEqual([]);
+  });
+
+  describe('a leader stepping down', () => {
+    it('is refused with no active Role and saved with one, telling nobody', async () => {
+      const refused = await changeAccess({
+        as: 'lea',
+        member: 'lea',
+        membership: ws('lea'),
+        accessLevel: 'volunteer',
+      });
+      expect(refused.statusCode).toBe(409);
+      expect(refused.json().error).toBe('MINISTRY_ROLE_REQUIRED');
+      expect(await levelOf(ws('lea'))).toBe('leader');
+      expect(await audits()).toEqual([]);
+
+      const res = await changeAccess({
+        as: 'lea',
+        member: 'lea',
+        membership: ws('lea'),
+        accessLevel: 'volunteer',
+        roleIds: [f.guitar],
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toMatchObject({
+        ministryAccessLevel: 'volunteer',
+        changed: true,
+      });
+      expect(await levelOf(ws('lea'))).toBe('volunteer');
+      expect(await heldRoles(ws('lea'))).toEqual([f.guitar]);
+      expect(await audits()).toMatchObject([
+        {
+          actorId: 'lea',
+          subjectId: 'lea',
+          action: 'ministry_access_changed',
+          details: {
+            beforeAccessLevel: 'leader',
+            afterAccessLevel: 'volunteer',
+          },
+        },
+      ]);
+      expect(notifications.enqueue).not.toHaveBeenCalled();
+    });
+
+    it('keeps a leader who steps down from one Ministry leading another', async () => {
+      const res = await changeAccess({
+        as: 'kim',
+        member: 'kim',
+        membership: memberships.get(`kim:${f.kids}`) ?? '',
+        accessLevel: 'volunteer',
+      });
+      expect(res.statusCode).toBe(200);
+      expect(await levelOf(memberships.get(`kim:${f.kids}`) ?? '')).toBe(
+        'volunteer',
+      );
+      expect(await levelOf(ws('kim'))).toBe('volunteer');
+    });
+
+    it('never lets a leader make themselves leader, nor change their level otherwise', async () => {
+      for (const [membership, accessLevel] of [
+        // Where they only volunteer.
+        [ws('kim'), 'leader'],
+        // Where they already lead, with other Roles.
+        [memberships.get(`kim:${f.kids}`) ?? '', 'leader'],
+      ] as const) {
+        const before = await levelOf(membership);
+        const res = await changeAccess({
+          as: 'kim',
+          member: 'kim',
+          membership,
+          accessLevel,
+          roleIds: [],
+        });
+        expect(res.statusCode, membership).toBe(403);
+        expect(await levelOf(membership)).toBe(before);
+      }
+      expect(await audits()).toEqual([]);
+    });
+  });
+
+  it.each([
+    ['the Owner', 'ada'],
+    ['an Admin', 'adm'],
+  ])('lets %s make themselves leader by a level change', async (_, as) => {
+    await person({ key: 'adm', access: 'admin' });
+    await serves({
+      key: as,
+      ministryId: f.kids,
+      level: 'volunteer',
+      roleIds: [f.teacher],
+    });
+    const own = memberships.get(`${as}:${f.kids}`) ?? '';
+
+    const res = await changeAccess({
+      as,
+      member: as,
+      membership: own,
+      accessLevel: 'leader',
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(await levelOf(own)).toBe('leader');
   });
 
   it('lets an admin without a Volunteer profile promote a volunteer, keeping Roles and recording one audit', async () => {

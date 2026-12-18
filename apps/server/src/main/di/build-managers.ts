@@ -7,6 +7,7 @@ import { buildChurchNotifier } from './build-church-notifier';
 import type { BuildManagersInput, Managers } from './build-managers.types';
 import { buildNotificationKinds } from './build-notification-kinds';
 import { inboxKinds } from './notification-kinds';
+import { billingGrantedChurchRoles } from '@/modules/billing/domain/permissions/billing-permissions';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import { ChurchRecipients } from '@/modules/core/application/church-recipients';
 import { DbActiveChurchSelectionManager } from '@/modules/core/application/db-active-church-selection-manager';
@@ -35,6 +36,7 @@ import { DbVolunteerTransferManager } from '@/modules/core/application/db-volunt
 import { InvitationVerificationCodeManager } from '@/modules/core/application/invitation-verification-code-manager';
 import { UndoWindows } from '@/modules/core/application/undo-windows';
 import { coreNotificationRequestDataSchemas } from '@/modules/core/domain/notification-kinds';
+import { coreGrantedChurchRoles } from '@/modules/core/domain/permissions/core-permissions';
 import { CycleEventGenerator } from '@/modules/core/domain/services/planning/cycle-event-generator';
 import { ConsoleRedemptionFailureLog } from '@/modules/core/infrastructure/services/console-redemption-failure-log';
 import {
@@ -689,6 +691,7 @@ export function buildManagers({
       authorityManager,
       churchAccessRepository,
       unitOfWork,
+      grantableRoles: [...coreGrantedChurchRoles, ...billingGrantedChurchRoles],
     });
 
   const ministryMembershipManager =

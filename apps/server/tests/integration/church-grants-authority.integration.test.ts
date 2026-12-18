@@ -41,15 +41,20 @@ const QUESTIONS = {
   'change bills': { permission: 'billing:bills.change', record: { churchId } },
   'grant Admin': {
     permission: 'core:access-roles.change',
-    record: { churchId, ministryId: null, accessRole: 'admin' },
+    record: { churchId, ministryId: null, accessRole: 'admin', isSelf: false },
   },
   'grant Finance': {
     permission: 'core:access-roles.change',
-    record: { churchId, ministryId: null, accessRole: 'finance' },
+    record: {
+      churchId,
+      ministryId: null,
+      accessRole: 'finance',
+      isSelf: false,
+    },
   },
   'grant Owner': {
     permission: 'core:access-roles.change',
-    record: { churchId, ministryId: null, accessRole: 'owner' },
+    record: { churchId, ministryId: null, accessRole: 'owner', isSelf: false },
   },
   'read own notifications': {
     permission: 'core:own-notifications.view',
@@ -242,7 +247,12 @@ describe('who may grant Finance and Owner, asked through the gatekeeper', () => 
         userId: asker,
         question: {
           permission: 'core:access-roles.change',
-          record: { churchId: inChurchA, ministryId: null, accessRole },
+          record: {
+            churchId: inChurchA,
+            ministryId: null,
+            accessRole,
+            isSelf: false,
+          },
         },
       });
       return allowed;

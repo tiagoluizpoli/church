@@ -10714,6 +10714,7 @@ export type GetCallerCapabilities200RulesOwnItem = typeof GetCallerCapabilities2
 
 
 export const GetCallerCapabilities200RulesOwnItem = {
+  'core:own-access-roleschange': 'core:own-access-roles.change',
   'core:own-notificationsview': 'core:own-notifications.view',
   'core:own-notificationschange': 'core:own-notifications.change',
   'core:own-dashboardview': 'core:own-dashboard.view',
@@ -12111,6 +12112,136 @@ export const RevokeChurchInvitation503Error = {
 
 export type RevokeChurchInvitation503 = {
   error: RevokeChurchInvitation503Error;
+  message: string;
+};
+
+export type GrantAccessRoleBody = {
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  role: string;
+  /**
+     * @nullable
+     * @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+     */
+  ministryId: string | null;
+};
+
+export type GrantAccessRole200 = {
+  memberId: string;
+  role: string;
+  /** @nullable */
+  ministryId: string | null;
+  changed: boolean;
+};
+
+export type GrantAccessRole401 = {
+  error: string;
+  message: string;
+};
+
+export type GrantAccessRole403 = {
+  error: string;
+  message: string;
+};
+
+export type GrantAccessRole404 = {
+  error: string;
+  message: string;
+};
+
+export type GrantAccessRole409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+};
+
+export type GrantAccessRole422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+};
+
+export type GrantAccessRole503Error = typeof GrantAccessRole503Error[keyof typeof GrantAccessRole503Error];
+
+
+export const GrantAccessRole503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type GrantAccessRole503 = {
+  error: GrantAccessRole503Error;
+  message: string;
+};
+
+export type RevokeAccessRoleBody = {
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  role: string;
+  /**
+     * @nullable
+     * @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+     */
+  ministryId: string | null;
+};
+
+export type RevokeAccessRole200 = {
+  memberId: string;
+  role: string;
+  /** @nullable */
+  ministryId: string | null;
+  changed: boolean;
+};
+
+export type RevokeAccessRole401 = {
+  error: string;
+  message: string;
+};
+
+export type RevokeAccessRole403 = {
+  error: string;
+  message: string;
+};
+
+export type RevokeAccessRole404 = {
+  error: string;
+  message: string;
+};
+
+export type RevokeAccessRole409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+};
+
+export type RevokeAccessRole422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+};
+
+export type RevokeAccessRole503Error = typeof RevokeAccessRole503Error[keyof typeof RevokeAccessRole503Error];
+
+
+export const RevokeAccessRole503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type RevokeAccessRole503 = {
+  error: RevokeAccessRole503Error;
   message: string;
 };
 

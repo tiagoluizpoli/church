@@ -19,6 +19,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
 import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
 import { PeopleController } from '@/modules/core/api/controllers/people-controller';
@@ -72,6 +73,7 @@ beforeAll(async () => {
     errorReporter: testErrorReporter,
   });
   const authorityManager = new DbAuthorityManager({
+    permissionCatalog,
     actorRepository: new DrizzleAuthorityActorResolver({ db }),
     scopeRepository: {} as never,
     ministryRepository: new DrizzleMinistryRepository({
@@ -93,6 +95,7 @@ beforeAll(async () => {
       authorityManager,
       churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
       unitOfWork: new DrizzleUnitOfWork({ db }),
+      grantableRoles: ['admin', 'finance'],
     }),
     ministryMembershipManager: {} as never,
     activeChurchResolver: activeChurchResolver as never,
@@ -222,15 +225,109 @@ interface ChangeInput {
   locale?: string;
 }
 
-function change({ as, target, accessLevel, locale }: ChangeInput) {
+interface CallInput {
+  as?: string;
+  target: string;
+  locale?: string;
+}
+
+interface RoleCallInput extends CallInput {
+  method: 'POST' | 'DELETE';
+  payload: object;
+}
+
+const headersOf = ({ as, locale }: CallInput) => ({
+  headers: as ? { [USER_HEADER]: as } : {},
+  cookies: locale ? { [testLocale.localeCookieName]: locale } : {},
+});
+
+function changeChurchAccess({ accessLevel, ...call }: ChangeInput) {
   return app.inject({
     method: 'PATCH',
-    url: `/api/v1/people/${target}/church-access`,
-    headers: as ? { [USER_HEADER]: as } : {},
-    cookies: locale ? { [testLocale.localeCookieName]: locale } : {},
+    url: `/api/v1/people/${call.target}/church-access`,
+    ...headersOf(call),
     payload: { accessLevel },
   });
 }
+
+/** `grantAccessRole` (POST) or `revokeAccessRole` (DELETE). */
+function roleCall({ method, payload, ...call }: RoleCallInput) {
+  return app.inject({
+    method,
+    url: `/api/v1/people/${call.target}/access-roles`,
+    ...headersOf(call),
+    payload,
+  });
+}
+
+interface GrantInput extends CallInput {
+  role: string;
+  ministryId?: string | null;
+}
+
+const grant = ({ role, ministryId = null, ...call }: GrantInput) =>
+  roleCall({ ...call, method: 'POST', payload: { role, ministryId } });
+
+const revoke = ({ role, ministryId = null, ...call }: GrantInput) =>
+  roleCall({ ...call, method: 'DELETE', payload: { role, ministryId } });
+
+/** Administrador through the two new operations, as the level it leaves. */
+function changeAdminRole({ accessLevel, ...call }: ChangeInput) {
+  return accessLevel === 'admin'
+    ? grant({ ...call, role: 'admin' })
+    : revoke({ ...call, role: 'admin' });
+}
+
+interface AnswerInput {
+  memberId: string;
+  accessLevel: 'admin' | 'member';
+  changed: boolean;
+}
+
+interface AuditInput {
+  memberId: string;
+  before: 'admin' | 'member';
+  after: 'admin' | 'member';
+}
+
+/** One way to change somebody's Administrador, what it answers and audits. */
+interface AccessOperation {
+  name: string;
+  change: (input: ChangeInput) => ReturnType<typeof changeChurchAccess>;
+  answer: (input: AnswerInput) => object;
+  /** The audit row's action and details. */
+  audit: (input: AuditInput) => object;
+  /** Every action it audits with. */
+  actions: string[];
+}
+
+const OPERATIONS: AccessOperation[] = [
+  {
+    name: 'PATCH /people/:memberId/church-access',
+    change: changeChurchAccess,
+    answer: (input) => input,
+    audit: ({ memberId: churchMembershipId, before, after }) => ({
+      action: 'church_access_changed',
+      details: { churchMembershipId, before, after },
+    }),
+    actions: ['church_access_changed'],
+  },
+  {
+    name: 'POST and DELETE /people/:memberId/access-roles',
+    change: changeAdminRole,
+    answer: ({ memberId, changed }) => ({
+      memberId,
+      role: 'admin',
+      ministryId: null,
+      changed,
+    }),
+    audit: ({ memberId: churchMembershipId, after }) => ({
+      action: after === 'admin' ? 'access_role_granted' : 'access_role_revoked',
+      details: { churchMembershipId, role: 'admin', ministryId: null },
+    }),
+    actions: ['access_role_granted', 'access_role_revoked'],
+  },
+];
 
 async function roleOf(id: string) {
   const [row] = await db
@@ -267,7 +364,8 @@ async function restoreAdmins(held: string[]) {
   );
 }
 
-describe('PATCH /people/:memberId/church-access', () => {
+describe.each(OPERATIONS)('$name', (operation) => {
+  const { change, answer, audit } = operation;
   it('promotes a member and records one complete audit at the server clock', async () => {
     const res = await change({
       as: 'ada',
@@ -276,11 +374,13 @@ describe('PATCH /people/:memberId/church-access', () => {
     });
 
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({
-      memberId: memberId('pat'),
-      accessLevel: 'admin',
-      changed: true,
-    });
+    expect(res.json()).toEqual(
+      answer({
+        memberId: memberId('pat'),
+        accessLevel: 'admin',
+        changed: true,
+      }),
+    );
     expect(await roleOf(memberId('pat'))).toBe('admin');
     const rows = await audits();
     expect(rows).toHaveLength(1);
@@ -288,14 +388,9 @@ describe('PATCH /people/:memberId/church-access', () => {
       churchId: CHURCH_A,
       actorId: 'ada',
       subjectId: 'pat',
-      action: 'church_access_changed',
       ministryInvitationId: null,
       reason: null,
-      details: {
-        churchMembershipId: memberId('pat'),
-        before: 'member',
-        after: 'admin',
-      },
+      ...audit({ memberId: memberId('pat'), before: 'member', after: 'admin' }),
       timestamp: new Date(NOW),
     });
     expect(rows[0]?.correlationId).toEqual(expect.any(String));
@@ -310,11 +405,13 @@ describe('PATCH /people/:memberId/church-access', () => {
     });
 
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({
-      memberId: memberId('ben'),
-      accessLevel: 'member',
-      changed: true,
-    });
+    expect(res.json()).toEqual(
+      answer({
+        memberId: memberId('ben'),
+        accessLevel: 'member',
+        changed: true,
+      }),
+    );
     expect(await roleOf(memberId('ben'))).toBe('member');
     const memberships = await db
       .select({
@@ -330,7 +427,11 @@ describe('PATCH /people/:memberId/church-access', () => {
       {
         actorId: 'ada',
         subjectId: 'ben',
-        details: { before: 'admin', after: 'member' },
+        ...audit({
+          memberId: memberId('ben'),
+          before: 'admin',
+          after: 'member',
+        }),
       },
     ]);
   });
@@ -343,11 +444,31 @@ describe('PATCH /people/:memberId/church-access', () => {
     });
 
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({
-      memberId: memberId('ben'),
-      accessLevel: 'admin',
-      changed: false,
+    expect(res.json()).toEqual(
+      answer({
+        memberId: memberId('ben'),
+        accessLevel: 'admin',
+        changed: false,
+      }),
+    );
+    expect(await audits()).toEqual([]);
+  });
+
+  it('treats removing an access not held as a no-op without an audit', async () => {
+    const res = await change({
+      as: 'ada',
+      target: memberId('pat'),
+      accessLevel: 'member',
     });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual(
+      answer({
+        memberId: memberId('pat'),
+        accessLevel: 'member',
+        changed: false,
+      }),
+    );
     expect(await audits()).toEqual([]);
   });
 
@@ -403,6 +524,22 @@ describe('PATCH /people/:memberId/church-access', () => {
     expect(await roleOf(memberId('pat'))).toBe('member');
   });
 
+  // Every Member holds the drop permission: it lets nobody past the first 403
+  // on somebody else's page, missing or not.
+  it('refuses somebody who may only drop their own with 403 before looking up the target', async () => {
+    for (const target of [
+      memberId('ben'),
+      'no-such-member',
+      memberId('pat', CHURCH_B),
+    ]) {
+      const res = await change({ as: 'wes', target, accessLevel: 'member' });
+      expect(res.statusCode, target).toBe(403);
+      expect(res.json().error).toBe('FORBIDDEN');
+    }
+    expect(await roleOf(memberId('ben'))).toBe('admin');
+    expect(await audits()).toEqual([]);
+  });
+
   it('refuses an unauthenticated request with 401', async () => {
     const res = await change({ target: memberId('pat'), accessLevel: 'admin' });
     expect(res.statusCode).toBe(401);
@@ -420,18 +557,21 @@ describe('PATCH /people/:memberId/church-access', () => {
     expect(await audits()).toHaveLength(2);
   });
 
-  it('rejects an access level other than member or admin', async () => {
-    for (const accessLevel of ['owner', '', undefined]) {
-      const res = await change({
-        as: 'ada',
-        target: memberId('pat'),
-        accessLevel,
-      });
-      expect(res.statusCode, String(accessLevel)).toBe(422);
-      expect(res.json().error).toBe('VALIDATION_ERROR');
-    }
-    expect(await audits()).toEqual([]);
-  });
+  it.runIf(operation.change === changeChurchAccess)(
+    'rejects an access level other than member or admin',
+    async () => {
+      for (const accessLevel of ['owner', '', undefined]) {
+        const res = await change({
+          as: 'ada',
+          target: memberId('pat'),
+          accessLevel,
+        });
+        expect(res.statusCode, String(accessLevel)).toBe(422);
+        expect(res.json().error).toBe('VALIDATION_ERROR');
+      }
+      expect(await audits()).toEqual([]);
+    },
+  );
 
   it('rolls the access change back when the audit cannot be written', async () => {
     await db.execute(sql`
@@ -440,7 +580,9 @@ describe('PATCH /people/:memberId/church-access', () => {
     `);
     await db.execute(sql`
       CREATE TRIGGER test_fail_church_access_audit BEFORE INSERT ON identity_audit
-      FOR EACH ROW WHEN (NEW.action = 'church_access_changed')
+      FOR EACH ROW WHEN (NEW.action::text IN (${sql.raw(
+        operation.actions.map((action) => `'${action}'`).join(', '),
+      )}))
       EXECUTE FUNCTION test_fail_church_access_audit()
     `);
     try {
@@ -519,20 +661,42 @@ describe('PATCH /people/:memberId/church-access', () => {
       });
     });
 
-    it('reads as an admin, so making them one changes nothing', async () => {
-      const res = await change({
-        as: 'ada',
-        target: memberId('olga'),
-        accessLevel: 'admin',
-      });
-      expect(res.statusCode).toBe(200);
-      expect(res.json()).toEqual({
-        memberId: memberId('olga'),
-        accessLevel: 'admin',
-        changed: false,
-      });
-      expect(await roleOf(memberId('olga'))).toBe('owner');
-    });
+    it.runIf(operation.change === changeChurchAccess)(
+      'reads as an admin, so making them one changes nothing',
+      async () => {
+        const res = await change({
+          as: 'ada',
+          target: memberId('olga'),
+          accessLevel: 'admin',
+        });
+        expect(res.statusCode).toBe(200);
+        expect(res.json()).toEqual({
+          memberId: memberId('olga'),
+          accessLevel: 'admin',
+          changed: false,
+        });
+        expect(await roleOf(memberId('olga'))).toBe('owner');
+      },
+    );
+
+    it.runIf(operation.change === changeAdminRole)(
+      'is never given Administrador by an Admin: 409, nothing written',
+      async () => {
+        const res = await change({
+          as: 'ada',
+          target: memberId('olga'),
+          accessLevel: 'admin',
+        });
+        expect(res.statusCode).toBe(409);
+        expect(res.json().error).toBe('CHURCH_OWNER_ROLE_FIXED');
+        expect(await adminsOf(CHURCH_A)).toEqual([
+          'ada admin',
+          'ben admin',
+          'olga owner',
+        ]);
+        expect(await audits()).toEqual([]);
+      },
+    );
 
     it('makes and unmakes an Admin, who never becomes Owner', async () => {
       for (const [accessLevel, stored] of [
@@ -567,11 +731,13 @@ describe('PATCH /people/:memberId/church-access', () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(res.json()).toEqual({
-        memberId: memberId('ada'),
-        accessLevel: 'member',
-        changed: true,
-      });
+      expect(res.json()).toEqual(
+        answer({
+          memberId: memberId('ada'),
+          accessLevel: 'member',
+          changed: true,
+        }),
+      );
       expect(await adminsOf(CHURCH_A)).toEqual(['olga owner']);
       expect(await audits()).toHaveLength(2);
     });
@@ -757,5 +923,251 @@ describe('PATCH /people/:memberId/church-access', () => {
         expect(await roleOf(memberId('pat'))).toBe('member');
       }
     });
+  });
+});
+
+/** Who holds a Church-wide grant of this Church, as stored, of one role. */
+async function holdersOf(role: string) {
+  return (await adminsOf(CHURCH_A))
+    .filter((held) => held.endsWith(` ${role}`))
+    .map((held) => held.split(' ')[0]);
+}
+
+describe('giving, taking away and dropping an Access Role', () => {
+  beforeEach(async () => {
+    await person({ key: 'olga', access: 'owner' });
+    // Holds Financeiro and nothing else.
+    await person({ key: 'fin' });
+    await db
+      .insert(accessGrant)
+      .values({ churchId: CHURCH_A, userId: 'fin', role: 'finance' });
+  });
+
+  describe('Financeiro', () => {
+    it('is given and taken away by the Owner, audited each time', async () => {
+      const given = await grant({
+        as: 'olga',
+        target: memberId('pat'),
+        role: 'finance',
+      });
+      expect(given.statusCode).toBe(200);
+      expect(given.json()).toEqual({
+        memberId: memberId('pat'),
+        role: 'finance',
+        ministryId: null,
+        changed: true,
+      });
+      expect(await holdersOf('finance')).toEqual(['fin', 'pat']);
+
+      const taken = await revoke({
+        as: 'olga',
+        target: memberId('pat'),
+        role: 'finance',
+      });
+      expect(taken.statusCode).toBe(200);
+      expect(taken.json().changed).toBe(true);
+      expect(await holdersOf('finance')).toEqual(['fin']);
+      expect(await audits()).toMatchObject([
+        {
+          actorId: 'olga',
+          subjectId: 'pat',
+          action: 'access_role_granted',
+          details: {
+            churchMembershipId: memberId('pat'),
+            role: 'finance',
+            ministryId: null,
+          },
+        },
+        {
+          actorId: 'olga',
+          subjectId: 'pat',
+          action: 'access_role_revoked',
+          details: {
+            churchMembershipId: memberId('pat'),
+            role: 'finance',
+            ministryId: null,
+          },
+        },
+      ]);
+    });
+
+    it('is neither given nor taken away by an Admin', async () => {
+      for (const call of [grant, revoke]) {
+        const res = await call({
+          as: 'ada',
+          target: memberId('fin'),
+          role: 'finance',
+        });
+        expect(res.statusCode).toBe(403);
+        expect(res.json().error).toBe('FORBIDDEN');
+      }
+      expect(await holdersOf('finance')).toEqual(['fin']);
+      expect(await audits()).toEqual([]);
+    });
+
+    it('repeated changes nothing and writes no audit', async () => {
+      const given = await grant({
+        as: 'olga',
+        target: memberId('fin'),
+        role: 'finance',
+      });
+      const taken = await revoke({
+        as: 'olga',
+        target: memberId('pat'),
+        role: 'finance',
+      });
+      for (const res of [given, taken]) {
+        expect(res.statusCode).toBe(200);
+        expect(res.json().changed).toBe(false);
+      }
+      expect(await audits()).toEqual([]);
+    });
+  });
+
+  describe('to yourself', () => {
+    it.each([
+      ['the Owner', 'admin', 'olga'],
+      ['the Owner', 'finance', 'olga'],
+      ['an Admin', 'admin', 'ada'],
+      ['an Admin', 'finance', 'ada'],
+      ['a Leader', 'admin', 'wes'],
+      ['a Leader', 'finance', 'wes'],
+      ['a Finance holder', 'admin', 'fin'],
+      ['a Finance holder', 'finance', 'fin'],
+      ['a Member', 'admin', 'pat'],
+    ])('refuses %s giving themselves %s', async (_, role, as) => {
+      const before = await adminsOf(CHURCH_A);
+
+      const res = await grant({ as, target: memberId(as), role });
+
+      expect(res.statusCode).toBe(403);
+      expect(res.json().error).toBe('FORBIDDEN');
+      expect(await adminsOf(CHURCH_A)).toEqual(before);
+      expect(await audits()).toEqual([]);
+    });
+  });
+
+  describe('dropping your own', () => {
+    it.each([
+      ['an Admin', 'admin', 'ada'],
+      ['a Finance-only holder', 'finance', 'fin'],
+    ])('lets %s drop %s', async (_, role, as) => {
+      const res = await revoke({ as, target: memberId(as), role });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json().changed).toBe(true);
+      expect(await holdersOf(role)).not.toContain(as);
+      expect(await audits()).toMatchObject([
+        { actorId: as, subjectId: as, action: 'access_role_revoked' },
+      ]);
+    });
+
+    it('never lets the Owner drop Owner', async () => {
+      const res = await revoke({
+        as: 'olga',
+        target: memberId('olga'),
+        role: 'owner',
+      });
+      expect(res.statusCode).toBe(409);
+      expect(res.json().error).toBe('CHURCH_OWNER_ROLE_FIXED');
+      expect(await holdersOf('owner')).toEqual(['olga']);
+    });
+
+    it("never takes somebody else's role", async () => {
+      const res = await revoke({
+        as: 'fin',
+        target: memberId('ada'),
+        role: 'admin',
+      });
+      expect(res.statusCode).toBe(403);
+      expect(await holdersOf('admin')).toContain('ada');
+    });
+  });
+
+  describe('the Owner role', () => {
+    it.each([
+      ['given by the Owner', grant, 'olga'],
+      ['given by an Admin', grant, 'ada'],
+      ['taken away by an Admin', revoke, 'ada'],
+    ])('answers 409 when %s', async (_, call, as) => {
+      const target = call === grant ? memberId('pat') : memberId('olga');
+      const res = await call({ as, target, role: 'owner' });
+      expect(res.statusCode).toBe(409);
+      expect(res.json().error).toBe('CHURCH_OWNER_ROLE_FIXED');
+      expect(await holdersOf('owner')).toEqual(['olga']);
+      expect(await audits()).toEqual([]);
+    });
+
+    it('is refused as a role to whoever may not give Administrador', async () => {
+      const res = await grant({
+        as: 'wes',
+        target: memberId('pat'),
+        role: 'owner',
+      });
+      expect(res.statusCode).toBe(403);
+    });
+  });
+
+  describe('a role these operations do not give', () => {
+    it.each([
+      ['Ministry Leader', 'ministry-leader', null],
+      ['Ministry Leader of a Ministry', 'ministry-leader', 'worship'],
+      ['Volunteer', 'volunteer', null],
+      ['Member', 'member', null],
+      ['an unknown role', 'pastor', null],
+      ['Administrador with a Ministry', 'admin', 'worship'],
+      ['Financeiro with a Ministry', 'finance', 'worship'],
+    ])('answers 422 for %s, and writes nothing', async (_, role, ministry) => {
+      const ministryId = ministry ? worshipId : null;
+      for (const call of [grant, revoke]) {
+        const res = await call({
+          as: 'olga',
+          target: memberId('ben'),
+          role,
+          ministryId,
+        });
+        expect(res.statusCode, `${call.name} ${role}`).toBe(422);
+        expect(res.json().error).toBe('ACCESS_ROLE_NOT_GRANTABLE');
+      }
+      expect(await adminsOf(CHURCH_A)).toEqual([
+        'ada admin',
+        'ben admin',
+        'fin finance',
+        'olga owner',
+      ]);
+      expect(await audits()).toEqual([]);
+    });
+  });
+
+  describe('somebody who may only drop their own', () => {
+    it("is refused at the first 403 on somebody else's page, missing or not", async () => {
+      for (const target of [
+        memberId('ada'),
+        'no-such-member',
+        memberId('pat', CHURCH_B),
+      ]) {
+        for (const call of [grant, revoke]) {
+          const res = await call({ as: 'fin', target, role: 'admin' });
+          expect(res.statusCode, `${call.name} ${target}`).toBe(403);
+          expect(res.json().error).toBe('FORBIDDEN');
+        }
+      }
+    });
+  });
+
+  // The person detail asks the same permission whether to send Church access
+  // at all: on their own page an Owner or Admin still gets it.
+  it.each([
+    ['the Owner', 'olga'],
+    ['an Admin', 'ada'],
+  ])('still shows %s their own Church access', async (_, as) => {
+    const res = await app.inject({
+      method: 'GET',
+      url: `/api/v1/people/${memberId(as)}`,
+      headers: { [USER_HEADER]: as },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().canChangeChurchAccess).toBe(true);
+    expect(res.json().churchAccess).toMatchObject({ isSelf: true });
   });
 });

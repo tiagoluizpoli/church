@@ -1,9 +1,11 @@
 import {
   church,
   grantChurchAdmin,
+  grantChurchRole,
   identityAudit,
   member,
   revokeChurchAdmin,
+  revokeChurchRole,
 } from '@church/db';
 import { and, eq } from 'drizzle-orm';
 import { UserId } from '../../domain/branded-ids/user-id';
@@ -12,9 +14,14 @@ import type {
   ChurchAccessTarget,
   FindChurchAccessTargetInput,
   LockChurchAccessInput,
+  SaveAccessRoleChangeInput,
   SaveChurchAccessChangeInput,
 } from '../../domain/contracts/infrastructure/church-access.repository';
-import { isChurchAdmin, isChurchOwner } from './access-conditions';
+import {
+  churchRolesHeld,
+  isChurchAdmin,
+  isChurchOwner,
+} from './access-conditions';
 import type { DrizzleChurchAccessRepositoryInput } from './drizzle-church-access.repository.types';
 import { getClient } from './helpers';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
@@ -48,6 +55,7 @@ export class DrizzleChurchAccessRepository implements ChurchAccessRepository {
         userId: member.userId,
         isAdmin: isChurchAdmin({ userId: member.userId, churchId }),
         isOwner: isChurchOwner({ userId: member.userId, churchId }),
+        churchRoles: churchRolesHeld({ userId: member.userId, churchId }),
       })
       .from(member)
       .where(and(eq(member.id, memberId), eq(member.organizationId, churchId)));
@@ -57,6 +65,7 @@ export class DrizzleChurchAccessRepository implements ChurchAccessRepository {
       userId: UserId.from(row.userId),
       accessLevel: row.isAdmin ? 'admin' : 'member',
       isOwner: row.isOwner,
+      churchRoles: row.churchRoles,
     };
   }
 
@@ -82,6 +91,40 @@ export class DrizzleChurchAccessRepository implements ChurchAccessRepository {
         churchMembershipId: target.memberId,
         before: target.accessLevel,
         after: accessLevel,
+      },
+      correlationId,
+      timestamp: changedAt,
+    });
+  }
+
+  async saveRoleChange({
+    churchId,
+    actorId,
+    target,
+    role,
+    granted,
+    correlationId,
+    changedAt,
+    tx,
+  }: SaveAccessRoleChangeInput): Promise<void> {
+    const db = getClient({ db: this.db, tx });
+    const person = { db, churchId, userId: target.userId };
+    // Administrador goes through the writer that knows a Church's first Owner.
+    if (role === 'admin') {
+      await (granted ? grantChurchAdmin(person) : revokeChurchAdmin(person));
+    } else {
+      const write = granted ? grantChurchRole : revokeChurchRole;
+      await write({ ...person, role });
+    }
+    await db.insert(identityAudit).values({
+      churchId,
+      actorId,
+      subjectId: target.userId,
+      action: granted ? 'access_role_granted' : 'access_role_revoked',
+      details: {
+        churchMembershipId: target.memberId,
+        role,
+        ministryId: null,
       },
       correlationId,
       timestamp: changedAt,

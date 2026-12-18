@@ -198,6 +198,16 @@ export interface ChurchAccessChangedDetails {
   after: 'member' | 'admin';
 }
 
+/**
+ * `access_role_granted` and `access_role_revoked` details: which Church
+ * Membership, which Access Role, and its Ministry; null for a Church-wide one.
+ */
+export interface AccessRoleChangedDetails {
+  churchMembershipId: string;
+  role: string;
+  ministryId: string | null;
+}
+
 /** `ministry_roles_changed` details: one Ministry Membership's complete Role set before and after, ids sorted. */
 export interface MinistryRolesChangedDetails {
   churchMembershipId: string;
@@ -264,6 +274,7 @@ export interface MinistryMembershipAddUndoneDetails {
 /** Structured per-action facts; null on rows whose action records none. */
 export type IdentityAuditDetails =
   | ChurchAccessChangedDetails
+  | AccessRoleChangedDetails
   | MinistryRolesChangedDetails
   | MinistryMembershipEndedDetails
   | MinistryAccessChangedDetails

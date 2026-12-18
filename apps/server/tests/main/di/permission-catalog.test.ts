@@ -105,7 +105,12 @@ const TABLE: {
   'core:access-roles.change': {
     kind: 'change',
     who: ADMIN,
-    record: { churchId, accessRole: 'admin', ministryId: null },
+    record: { churchId, accessRole: 'admin', ministryId: null, isSelf: false },
+  },
+  'core:own-access-roles.change': {
+    kind: 'change',
+    who: MEMBER,
+    record: { churchId, accessRole: 'admin', ministryId: null, isSelf: true },
   },
   'core:invitations.view': { kind: 'read', who: LEADER, record: inMinistry },
   'core:invitations.change': {
@@ -201,7 +206,7 @@ const PERMISSIONS = Object.keys(TABLE) as Permission[];
 
 describe('who holds what', () => {
   it('declares the 34 permissions of the spec and no other', () => {
-    expect(PERMISSIONS).toHaveLength(34);
+    expect(PERMISSIONS).toHaveLength(35);
     expect([...permissionCatalog.permissions.keys()].toSorted()).toEqual(
       PERMISSIONS.toSorted(),
     );
@@ -248,6 +253,7 @@ describe('who holds what', () => {
     );
 
     expect(own).toEqual([
+      'core:own-access-roles.change',
       'core:own-notifications.view',
       'core:own-notifications.change',
       'core:own-dashboard.view',
@@ -396,10 +402,49 @@ describe('who may grant which role', () => {
       ROLES.filter((role) =>
         accessOf(role).can({
           permission: 'core:access-roles.change',
-          record: { churchId, accessRole, ministryId: null },
+          record: { churchId, accessRole, ministryId: null, isSelf: false },
         }),
       ),
     ).toEqual(who);
+  });
+
+  it.each([
+    { accessRole: 'admin', who: [] },
+    { accessRole: 'ministry-leader', who: ADMIN },
+    { accessRole: 'finance', who: [] },
+    { accessRole: 'owner', who: [] },
+    { accessRole: 'volunteer', who: [] },
+    { accessRole: 'member', who: [] },
+  ])('$accessRole to themselves', ({ accessRole, who }) => {
+    expect(
+      ROLES.filter((role) =>
+        accessOf(role).can({
+          permission: 'core:access-roles.change',
+          record: { churchId, accessRole, ministryId: null, isSelf: true },
+        }),
+      ),
+    ).toEqual(who);
+  });
+});
+
+describe('who may drop their own role', () => {
+  it.each([
+    { accessRole: 'admin', droppable: true },
+    { accessRole: 'ministry-leader', droppable: true },
+    { accessRole: 'finance', droppable: true },
+    { accessRole: 'owner', droppable: false },
+    { accessRole: 'volunteer', droppable: false },
+    { accessRole: 'member', droppable: false },
+  ])('$accessRole', ({ accessRole, droppable }) => {
+    const dropping = (isSelf: boolean) =>
+      ROLES.filter((role) =>
+        accessOf(role).can({
+          permission: 'core:own-access-roles.change',
+          record: { churchId, accessRole, ministryId: null, isSelf },
+        }),
+      );
+    expect(dropping(true)).toEqual(droppable ? MEMBER : []);
+    expect(dropping(false)).toEqual([]);
   });
 });
 
@@ -418,7 +463,7 @@ describe('an own permission', () => {
       heldRoles: ROLES.map((role) => ({ role, facts: ana })),
     });
 
-    expect(permissions).toHaveLength(7);
+    expect(permissions).toHaveLength(8);
     expect(
       permissions.filter((permission) =>
         everything.can({ permission, record }),

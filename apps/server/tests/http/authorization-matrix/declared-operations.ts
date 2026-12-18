@@ -32,7 +32,11 @@ export function findDeclarationGaps({
   const used = new Set(
     declarations
       .flatMap((declaration) => Object.values(declaration))
-      .flatMap((line) => ('permission' in line ? [line.permission] : [])),
+      .flatMap((line) =>
+        'permission' in line
+          ? [line.permission, ...(line.onYourself ? [line.onYourself] : [])]
+          : [],
+      ),
   );
   return [
     ...[...operations]

@@ -552,6 +552,31 @@ describe('POST /ministries/:ministryId/members', () => {
     ]);
   });
 
+  it('lets an Admin who is not the Owner add themselves as Ministry leader', async () => {
+    // Ada, the Church's first admin, is its Owner.
+    await person({ key: 'adm', name: 'Adm Admin', access: 'admin' });
+
+    const res = await add({ as: 'adm', member: 'adm', level: 'leader' });
+
+    expect(res.statusCode).toBe(201);
+    expect(await activeMemberships('adm', f.worship)).toEqual([
+      { id: res.json().membershipId, status: 'active', level: 'leader' },
+    ]);
+  });
+
+  // Every Member may drop their own role; that never lets them give one.
+  it('refuses a Member or a Ministry leader adding themselves as leader', async () => {
+    // Kim leads Kids, so Worship is hidden from them, as before.
+    for (const [as, status] of [
+      ['pat', 403],
+      ['kim', 404],
+    ] as const) {
+      const res = await add({ as, member: as, level: 'leader' });
+      expect(res.statusCode, as).toBe(status);
+      expect(await activeMemberships(as, f.worship)).toEqual([]);
+    }
+  });
+
   it('reuses an existing Volunteer profile in this Church', async () => {
     const res = await add({
       as: 'ada',

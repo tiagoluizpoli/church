@@ -122,6 +122,23 @@ export const churchAccessChangeResponseSchema = z.object({
   changed: z.boolean(),
 });
 
+/** Any name: one these operations don't give is refused, not invalid. */
+const ACCESS_ROLE_NAME_MAX_LENGTH = 64;
+
+export const accessRoleChangeBodySchema = z.object({
+  role: z.string().min(1).max(ACCESS_ROLE_NAME_MAX_LENGTH),
+  /** Null for a Church-wide role, the only kind taken today. */
+  ministryId: ministryIdSchema.nullable(),
+});
+
+export const accessRoleChangeResponseSchema = z.object({
+  memberId: z.string(),
+  role: z.string(),
+  ministryId: z.string().nullable(),
+  /** False when the person already held it, or didn't: nothing was written. */
+  changed: z.boolean(),
+});
+
 export const ministryMembershipParamsSchema = z.object({
   memberId: z.string().min(1),
   membershipId: idSchema,

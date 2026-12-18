@@ -76,6 +76,7 @@ const NOTHING: RuleNames = { held: [], own: [] };
 const MEMBER_OWN = [
   'core:own-notifications.view',
   'core:own-notifications.change',
+  'core:own-access-roles.change',
 ];
 /** What an Admin's role states first; the rest it holds by derivation. */
 const ADMIN_STATED = 'core:access-roles.change';

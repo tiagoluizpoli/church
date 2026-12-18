@@ -23,7 +23,8 @@ export type RefusalCode =
   | 'ACTIVE_CHURCH_SELECTION_REQUIRED'
   | 'RATE_LIMITED'
   | 'INVITATION_UNAVAILABLE'
-  | 'CHURCH_OWNER_ROLE_FIXED';
+  | 'CHURCH_OWNER_ROLE_FIXED'
+  | 'ACCESS_ROLE_NOT_GRANTABLE';
 
 /** Core's domain codes that become an HTTP response. */
 export type CoreDomainCode =

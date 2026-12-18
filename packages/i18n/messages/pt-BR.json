@@ -78,6 +78,7 @@
   "error_admin_cancellation_window_closed": "Só é possível cancelar antes do início.",
   "error_last_remaining_event_time_block": "Um evento precisa de pelo menos um horário. Adicione outro horário antes de remover este.",
   "error_church_owner_role_fixed": "O acesso do Responsável por esta Igreja não pode ser alterado.",
+  "error_access_role_not_grantable": "Este perfil de acesso não pode ser dado nem retirado aqui.",
   "error_shift_out_of_bounds": "O turno deve estar dentro do seu bloco de horário.",
   "error_hard_constraint_violation": "Isso deixaria um voluntário em dois turnos ao mesmo tempo ou quebraria uma regra obrigatória.",
   "error_below_full_publish": "Publicar sem todas as vagas preenchidas precisa da sua confirmação.",

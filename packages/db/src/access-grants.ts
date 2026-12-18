@@ -103,6 +103,46 @@ export async function revokeChurchAdmin({
     );
 }
 
+export interface ChurchRoleGrantInput extends ChurchGrantInput {
+  /** A Church-wide Access Role other than Owner and Admin, such as Finance. */
+  role: string;
+}
+
+/**
+ * Gives a person a Church-wide Access Role; nothing for somebody who holds it.
+ * Owner and Admin go through `grantChurchAdmin`, which knows the first Owner.
+ */
+export async function grantChurchRole({
+  db,
+  churchId,
+  userId,
+  role,
+}: ChurchRoleGrantInput): Promise<void> {
+  await db
+    .insert(accessGrant)
+    .values({ userId, churchId, role })
+    .onConflictDoNothing();
+}
+
+/** Takes a person's Church-wide Access Role away. */
+export async function revokeChurchRole({
+  db,
+  churchId,
+  userId,
+  role,
+}: ChurchRoleGrantInput): Promise<void> {
+  await db
+    .delete(accessGrant)
+    .where(
+      and(
+        eq(accessGrant.userId, userId),
+        eq(accessGrant.churchId, churchId),
+        isNull(accessGrant.ministryId),
+        eq(accessGrant.role, role),
+      ),
+    );
+}
+
 /**
  * Makes a person leader of a Ministry; nothing for somebody who already is.
  * Call it, like `revokeMinistryLeader`, only with their Ministry Membership

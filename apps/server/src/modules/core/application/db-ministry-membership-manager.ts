@@ -17,6 +17,7 @@ import type {
   ApplyRolesChangeInput,
   ChangeMinistryAccessRequest,
   DbMinistryMembershipManagerDependencies,
+  DropsOwnLeadershipInput,
   EndMinistryMembershipOutcome,
   EndMinistryMembershipRequest,
   IMinistryMembershipManager,
@@ -420,6 +421,7 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
         memberId,
         membershipId,
         operation: 'changeLevel',
+        accessLevel,
         tx,
       });
       if (locked.kind !== 'authorized') return locked;
@@ -675,6 +677,30 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
     }
   }
 
+  /** Whether the actor may drop their own leadership of the target's Ministry. */
+  private async dropsOwnLeadership({
+    churchId,
+    actorId,
+    target: { ministryId },
+    tx,
+  }: DropsOwnLeadershipInput): Promise<boolean> {
+    const { allowed } = await this.authorityManager.decidePermission({
+      churchId,
+      userId: actorId,
+      question: {
+        permission: 'core:own-access-roles.change',
+        record: {
+          churchId,
+          ministryId,
+          accessRole: 'ministry-leader',
+          isSelf: true,
+        },
+      },
+      tx,
+    });
+    return allowed;
+  }
+
   /**
    * Church lock, locked target chain, then the actor's authority read fresh
    * in the same transaction. An ended target is refused as inactive to an
@@ -686,6 +712,7 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
     memberId,
     membershipId,
     operation,
+    accessLevel,
     tx,
   }: LockAndAuthorizeInput): Promise<LockAndAuthorizeResult> {
     await this.churchAccessRepository.lockChurch({ churchId, tx });
@@ -734,8 +761,22 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
       },
     );
     if (decision.allowed) return { kind: 'authorized', target };
-    // A refused target inside the actor's visible scope is 403; anything else hides it.
-    return decision.reason === 'INSUFFICIENT_ACCESS_LEVEL'
+    // A leader lowering themselves to Volunteer drops their own leadership.
+    const lowersOwnLevel =
+      operation === 'changeLevel' &&
+      accessLevel === 'volunteer' &&
+      target.subjectUserId === actorId;
+    if (
+      lowersOwnLevel &&
+      target.ministryAccessLevel === 'leader' &&
+      (await this.dropsOwnLeadership({ churchId, actorId, target, tx }))
+    ) {
+      return { kind: 'authorized', target };
+    }
+    // A refused target inside the actor's visible scope is 403, as is a level
+    // change of their own membership, which only a drop gets this far with;
+    // anything else hides it.
+    return decision.reason === 'INSUFFICIENT_ACCESS_LEVEL' || lowersOwnLevel
       ? { kind: 'forbidden' }
       : { kind: 'not-found' };
   }

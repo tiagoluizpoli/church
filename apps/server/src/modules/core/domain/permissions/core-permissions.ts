@@ -16,10 +16,26 @@ const ownAsMember = ({ churchId, userId }: OwnedByMember) => [
   { churchId, userId },
 ];
 
-/** Finance isn't here: Billing owns it and says who grants it. */
+/**
+ * Finance isn't here: Billing owns it and says who grants it. Nobody gives
+ * themselves Administrador; the Owner and an Admin may make themselves Ministry
+ * Leader, which gives them nothing they don't hold (#1544).
+ */
 const grantCoreRoles = ({ churchId }: ChurchScoped) => [
-  { churchId, accessRole: { in: ['admin', 'ministry-leader'] } },
+  { churchId, accessRole: 'admin', isSelf: false },
+  { churchId, accessRole: 'ministry-leader' },
 ];
+
+/** Core's roles a holder may drop; each Module lists its own. */
+const dropOwnCoreRoles = ({ churchId }: OwnedByMember) => [
+  { churchId, isSelf: true, accessRole: { in: ['admin', 'ministry-leader'] } },
+];
+
+/**
+ * Core's Church-wide Access Roles given and taken away by `grantAccessRole` and
+ * `revokeAccessRole`. The Owner's changes only by transfer.
+ */
+export const coreGrantedChurchRoles: readonly string[] = ['admin'];
 
 /**
  * Core's permissions and Access Roles (ADR-0023). The Owner and an Admin hold
@@ -43,6 +59,7 @@ export const corePermissions: PermissionModule<CoreAccess> = {
     'core:ministry-members.change': { kind: 'change', source: 'grant' },
     'core:people.view': { kind: 'read', source: 'grant' },
     'core:access-roles.change': { kind: 'change', source: 'grant' },
+    'core:own-access-roles.change': { kind: 'change', source: 'fact' },
     'core:invitations.view': { kind: 'read', source: 'grant' },
     'core:invitations.change': { kind: 'change', source: 'grant' },
     'core:own-notifications.view': { kind: 'read', source: 'fact' },
@@ -93,6 +110,7 @@ export const corePermissions: PermissionModule<CoreAccess> = {
     member: {
       'core:own-notifications.view': ownAsMember,
       'core:own-notifications.change': ownAsMember,
+      'core:own-access-roles.change': dropOwnCoreRoles,
     },
   },
 };

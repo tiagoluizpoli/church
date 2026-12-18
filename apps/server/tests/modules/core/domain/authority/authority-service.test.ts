@@ -363,7 +363,12 @@ describe('AuthorityService — changing a Ministry Membership', () => {
     operation === 'changeLevel'
       ? {
           permission: 'core:access-roles.change',
-          record: { churchId, ministryId, accessRole: 'ministry-leader' },
+          record: {
+            churchId,
+            ministryId,
+            accessRole: 'ministry-leader',
+            isSelf: subject === userId,
+          },
         }
       : {
           permission: 'core:ministry-members.change',
@@ -566,7 +571,12 @@ describe('AuthorityService — what a refusal reveals', () => {
       }),
       question: {
         permission: 'core:access-roles.change',
-        record: { churchId, accessRole: 'admin', ministryId: null },
+        record: {
+          churchId,
+          accessRole: 'admin',
+          ministryId: null,
+          isSelf: false,
+        },
       },
       scope: 'withinMinistry',
     });

@@ -72,6 +72,10 @@ export const CORE_ERROR_TABLE: Record<CoreErrorCode, ErrorEntry> = {
     status: 409,
     message: m.error_church_owner_role_fixed,
   },
+  ACCESS_ROLE_NOT_GRANTABLE: {
+    status: 422,
+    message: m.error_access_role_not_grantable,
+  },
   INVITEE_ALREADY_CHURCH_MEMBER: {
     status: 409,
     message: m.error_invitee_already_church_member,

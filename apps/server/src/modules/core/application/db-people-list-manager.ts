@@ -29,10 +29,18 @@ export class DbPeopleListManager implements IPeopleListManager {
     request: GetPersonRequest,
   ): Promise<PersonDetailResult | undefined> {
     const { churchId, visibleTo } = request;
-    // One question, two uses: who may change it is who is told of it.
+    // One question, two uses: who may change it is who is told of it. Asked
+    // about somebody else whoever the person is: nobody gives themselves
+    // Administrador, yet the Owner and an Admin still read their own Church
+    // access, and an Admin lowers themselves with the drop permission.
     const canChangeChurchAccess = visibleTo.access.can({
       permission: 'core:access-roles.change',
-      record: { churchId, ministryId: null, accessRole: 'admin' },
+      record: {
+        churchId,
+        ministryId: null,
+        accessRole: 'admin',
+        isSelf: false,
+      },
     });
     const record = await this.peopleListRepository.get({
       ...request,

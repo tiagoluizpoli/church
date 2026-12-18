@@ -193,6 +193,15 @@ export interface LockAndAuthorizeInput {
   memberId: string;
   membershipId: string;
   operation: MinistryMembershipOperation;
+  /** For a `changeLevel`, the level asked for: a leader may lower themselves. */
+  accessLevel?: MinistryAccessLevel;
+  tx: TransactionContext;
+}
+
+export interface DropsOwnLeadershipInput {
+  churchId: ChurchId;
+  actorId: UserId;
+  target: MembershipTarget;
   tx: TransactionContext;
 }
 

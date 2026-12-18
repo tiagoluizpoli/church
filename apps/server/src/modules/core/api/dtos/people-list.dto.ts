@@ -17,7 +17,10 @@ export const peopleListResponseSchema = z.object({
       id: z.string(),
       name: z.string(),
       email: z.string(),
+      /** Holds Administrador; the Owner is `isOwner` only. */
       isAdmin: z.boolean(),
+      isOwner: z.boolean(),
+      isFinance: z.boolean(),
       ministries: z.array(
         z.object({
           id: z.string(),
@@ -37,7 +40,7 @@ export const peopleListResponseSchema = z.object({
       withoutMinistry: z.number().int(),
     })
     .describe(
-      "Members in the caller's scope, ignoring the filters and the cursor. Admins, leaders and volunteers are counted independently and overlap (a person can be in several), so never sum or stack them into one 100% bar.",
+      "Members in the caller's scope, ignoring the filters and the cursor. Admins (an Admin grant, never the Owner), leaders and volunteers are counted independently and overlap (a person can be in several), so never sum or stack them into one 100% bar.",
     ),
   /** Pickers limited to the Ministries the caller may see. */
   options: z.object({

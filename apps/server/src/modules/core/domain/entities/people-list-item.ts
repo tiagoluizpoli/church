@@ -2,8 +2,17 @@ import type { MinistryId } from '../branded-ids/ministry-id';
 import type { UserId } from '../branded-ids/user-id';
 import type { MinistryAccessLevel } from './ministry-membership';
 
-/** The one optional capacity filter; capacities overlap, Admin is Church-wide. */
-export const PEOPLE_ACCESS_OPTIONS = ['admin', 'leader', 'volunteer'] as const;
+/**
+ * The one optional capacity filter; capacities overlap. Owner, Admin and
+ * Finance are Church-wide Access Roles, the others a Ministry Access Level.
+ */
+export const PEOPLE_ACCESS_OPTIONS = [
+  'owner',
+  'admin',
+  'finance',
+  'leader',
+  'volunteer',
+] as const;
 export type PeopleAccess = (typeof PEOPLE_ACCESS_OPTIONS)[number];
 
 /** The reserved Ministry filter value: members in no visible Ministry. Never a Ministry id. */
@@ -33,7 +42,10 @@ export interface PeopleListItem {
   id: string;
   name: string;
   email: string;
+  /** An Admin grant; never the Owner. */
   isAdmin: boolean;
+  isOwner: boolean;
+  isFinance: boolean;
   /** Only Ministries the caller may see. */
   ministries: PeopleListMinistry[];
 }

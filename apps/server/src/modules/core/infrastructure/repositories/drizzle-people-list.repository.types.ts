@@ -29,3 +29,9 @@ export interface MemberFilterInput extends VisibleScopeInput {
 export interface MinistriesOfInput extends VisibleScopeInput {
   userIds: string[];
 }
+
+export interface RowHoldsInput {
+  churchId: ChurchId;
+  /** A Church-wide Access Role. */
+  role: string;
+}

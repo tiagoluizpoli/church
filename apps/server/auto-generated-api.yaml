@@ -29629,7 +29629,9 @@ paths:
         - schema:
             type: string
             enum:
+              - owner
               - admin
+              - finance
               - leader
               - volunteer
           in: query
@@ -29668,6 +29670,10 @@ paths:
                           type: string
                         isAdmin:
                           type: boolean
+                        isOwner:
+                          type: boolean
+                        isFinance:
+                          type: boolean
                         ministries:
                           type: array
                           items:
@@ -29692,6 +29698,8 @@ paths:
                         - name
                         - email
                         - isAdmin
+                        - isOwner
+                        - isFinance
                         - ministries
                       additionalProperties: false
                   nextCursor:
@@ -29727,9 +29735,10 @@ paths:
                       - withoutMinistry
                     additionalProperties: false
                     description: Members in the caller's scope, ignoring the filters and the cursor.
-                      Admins, leaders and volunteers are counted independently
-                      and overlap (a person can be in several), so never sum or
-                      stack them into one 100% bar.
+                      Admins (an Admin grant, never the Owner), leaders and
+                      volunteers are counted independently and overlap (a person
+                      can be in several), so never sum or stack them into one
+                      100% bar.
                   options:
                     type: object
                     properties:

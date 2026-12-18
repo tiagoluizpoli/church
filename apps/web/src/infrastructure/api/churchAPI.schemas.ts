@@ -12661,7 +12661,9 @@ export type ListPeopleAccess = typeof ListPeopleAccess[keyof typeof ListPeopleAc
 
 
 export const ListPeopleAccess = {
+  owner: 'owner',
   admin: 'admin',
+  finance: 'finance',
   leader: 'leader',
   volunteer: 'volunteer',
 } as const;
@@ -12685,11 +12687,13 @@ export type ListPeople200ItemsItem = {
   name: string;
   email: string;
   isAdmin: boolean;
+  isOwner: boolean;
+  isFinance: boolean;
   ministries: ListPeople200ItemsItemMinistriesItem[];
 };
 
 /**
- * Members in the caller's scope, ignoring the filters and the cursor. Admins, leaders and volunteers are counted independently and overlap (a person can be in several), so never sum or stack them into one 100% bar.
+ * Members in the caller's scope, ignoring the filters and the cursor. Admins (an Admin grant, never the Owner), leaders and volunteers are counted independently and overlap (a person can be in several), so never sum or stack them into one 100% bar.
  */
 export type ListPeople200Counts = {
   /**
@@ -12731,7 +12735,7 @@ export type ListPeople200Options = {
 export type ListPeople200 = {
   items: ListPeople200ItemsItem[];
   nextCursor?: string;
-  /** Members in the caller's scope, ignoring the filters and the cursor. Admins, leaders and volunteers are counted independently and overlap (a person can be in several), so never sum or stack them into one 100% bar. */
+  /** Members in the caller's scope, ignoring the filters and the cursor. Admins (an Admin grant, never the Owner), leaders and volunteers are counted independently and overlap (a person can be in several), so never sum or stack them into one 100% bar. */
   counts: ListPeople200Counts;
   options: ListPeople200Options;
 };

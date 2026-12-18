@@ -144,21 +144,24 @@ describe('a Church whose only admin is its Owner', () => {
     });
   });
 
-  it('shows the Owner with the admin badge in People, and nobody else', async () => {
+  it('badges the Owner as Responsável in People, never as Administrador', async () => {
     const { items } = await listPeople();
-    const admins = items.filter(({ isAdmin }) => isAdmin);
     expect(items).toHaveLength(2);
-    expect(admins.map(({ name }) => name)).toEqual([await ownerName()]);
+    expect(
+      items.filter(({ isOwner }) => isOwner).map(({ name }) => name),
+    ).toEqual([await ownerName()]);
+    expect(items.filter(({ isAdmin }) => isAdmin)).toEqual([]);
   });
 
-  it('counts the Owner among the admins in People', async () => {
+  it('counts no admins in People: the Owner is not one', async () => {
     const { counts } = await listPeople();
-    expect(counts).toMatchObject({ total: 2, admins: 1 });
+    expect(counts).toMatchObject({ total: 2, admins: 0 });
   });
 
-  it('keeps the Owner under the admin filter in People', async () => {
-    const { items } = await listPeople({ access: 'admin' });
-    expect(items.map(({ name }) => name)).toEqual([await ownerName()]);
+  it('lists the Owner under the owner filter in People, and not under admin', async () => {
+    const owners = await listPeople({ access: 'owner' });
+    expect(owners.items.map(({ name }) => name)).toEqual([await ownerName()]);
+    expect((await listPeople({ access: 'admin' })).items).toEqual([]);
   });
 
   it("gives the Owner's access as admin on their own page", async () => {

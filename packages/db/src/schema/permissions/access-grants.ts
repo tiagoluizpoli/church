@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  index,
   pgTable,
   text,
   timestamp,
@@ -45,6 +46,8 @@ export const accessGrant = pgTable(
     unique('access_grant_holder_unique')
       .on(table.userId, table.churchId, table.role, table.ministryId)
       .nullsNotDistinct(),
+    // Who holds a role here: the unique key above starts with the person.
+    index('access_grant_church_role_idx').on(table.churchId, table.role),
     uniqueIndex('access_grant_one_owner_idx')
       .on(table.churchId)
       .where(sql`${table.role} = 'owner'`),

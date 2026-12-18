@@ -63,7 +63,8 @@ export function churchRolesHeld(
   return sql<string[]>`array${held}`;
 }
 
-function holdsChurchRole({
+/** This person holds one of these Church-wide Access Roles here, with the membership behind it. */
+export function holdsChurchRole({
   roles,
   ...person
 }: ChurchRoleConditionInput): SQL<boolean> {

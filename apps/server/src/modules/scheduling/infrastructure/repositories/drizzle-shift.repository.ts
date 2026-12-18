@@ -169,7 +169,8 @@ export class DrizzleShiftRepository implements ShiftRepository {
         shift,
         ministryId: ministry.id,
         ministryName: ministry.name,
-        wrapUpMinutes: ministrySchedulingSettings.wrapUpMinutes,
+        // A Ministry without its settings row has Wrap-up 0.
+        wrapUpMinutes: sql<number>`coalesce(${ministrySchedulingSettings.wrapUpMinutes}, 0)`,
         lastInBlock: sql<boolean>`${shift.endTime} = (${blockEnd})`,
       })
       .from(shift)
@@ -178,7 +179,8 @@ export class DrizzleShiftRepository implements ShiftRepository {
         eq(ministryParticipation.id, shift.participationId),
       )
       .innerJoin(ministry, eq(ministry.id, ministryParticipation.ministryId))
-      .innerJoin(
+      // Nothing keeps one settings row per Ministry, so a missing one hides no Shift.
+      .leftJoin(
         ministrySchedulingSettings,
         eq(ministrySchedulingSettings.ministryId, ministry.id),
       )
@@ -429,7 +431,8 @@ export class DrizzleShiftRepository implements ShiftRepository {
     const rows = await db
       .select({
         shift,
-        prepMinutes: ministrySchedulingSettings.prepMinutes,
+        // A Ministry without its settings row has Prep 0.
+        prepMinutes: sql<number>`coalesce(${ministrySchedulingSettings.prepMinutes}, 0)`,
         firstInBlock: sql<boolean>`${shift.startTime} = (${blockStart})`,
       })
       .from(shift)
@@ -437,7 +440,8 @@ export class DrizzleShiftRepository implements ShiftRepository {
         ministryParticipation,
         eq(ministryParticipation.id, shift.participationId),
       )
-      .innerJoin(
+      // Nothing keeps one settings row per Ministry, so a missing one hides no Shift.
+      .leftJoin(
         ministrySchedulingSettings,
         eq(
           ministrySchedulingSettings.ministryId,

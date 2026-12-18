@@ -272,6 +272,12 @@ async function setWrapUp({ ministryId, minutes }: SetWrapUpInput) {
     .where(eq(ministrySchedulingSettings.ministryId, ministryId));
 }
 
+async function deleteSettingsRow(ministryId: string) {
+  await schedulingTestDb
+    .delete(ministrySchedulingSettings)
+    .where(eq(ministrySchedulingSettings.ministryId, ministryId));
+}
+
 interface WrapUpWarningInput {
   ministryName: string;
   until: string;
@@ -529,6 +535,43 @@ describe('WRAP_UP warning on manual assign', () => {
     const [target] = await seed.place({
       ministryId: seed.ministryAId,
       shifts: [['14:00', '15:00']],
+    });
+
+    const response = await seed.assign(target as Place);
+
+    expect(response.statusCode).toBe(201);
+    expect(response.json().warnings).toEqual([]);
+  });
+
+  it('assigns, with no WRAP_UP, into a Ministry whose Scheduling settings row is missing', async () => {
+    const seed = await seedWrapUp();
+    const [target] = await seed.place({
+      ministryId: seed.ministryAId,
+      shifts: [['14:00', '15:00']],
+    });
+    // Nothing in the database keeps the row; the previous application can delete it.
+    await deleteSettingsRow(seed.ministryAId);
+
+    const response = await seed.assign(target as Place);
+
+    expect(response.statusCode).toBe(201);
+    expect(response.json().warnings).toEqual([]);
+  });
+
+  it('reads a missing settings row of the other Assignment as Wrap-up 0', async () => {
+    const seed = await seedWrapUp();
+    const [, last] = await seed.place({
+      ministryId: seed.louvorId,
+      shifts: [
+        ['12:00', '13:00'],
+        ['13:00', '14:00'],
+      ],
+    });
+    await seed.book({ volunteerId: seed.personId, place: last as Place });
+    await deleteSettingsRow(seed.louvorId);
+    const [target] = await seed.place({
+      ministryId: seed.ministryAId,
+      shifts: [['14:00', '16:00']],
     });
 
     const response = await seed.assign(target as Place);

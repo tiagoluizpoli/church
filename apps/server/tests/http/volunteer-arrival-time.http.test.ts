@@ -523,6 +523,27 @@ describe('arrivalTime on the Volunteer reads', () => {
     expectEverywhere(read, { [mine.id]: '2026-09-13T12:30:00.000Z' });
   });
 
+  it("still lists an Assignment whose Ministry's settings row is missing, with no arrival", async () => {
+    const { serve, assignMe, ministryAId } = await seedWorld();
+    const {
+      shifts: [first],
+    } = await serve({
+      block: ['13:00', '20:00'],
+      shifts: [['13:00', '15:00']],
+    });
+    const mine = await assignMe(present(first));
+    // Nothing in the database keeps the row; the previous application can delete it.
+    await db
+      .delete(ministrySchedulingSettings)
+      .where(eq(ministrySchedulingSettings.ministryId, ministryAId));
+
+    const read = await readArrivals([mine.id]);
+
+    expectEverywhere(read, { [mine.id]: null });
+    expect(read.next).toEqual({ [mine.id]: null });
+    expect(read.homeNext).toEqual({ [mine.id]: null });
+  });
+
   it('costs no statement per Assignment on the list and Home reads', async () => {
     const { serve, assignMe, setPrep } = await seedWorld();
     await setPrep({ minutes: 30 });

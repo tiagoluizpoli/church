@@ -19,7 +19,10 @@ import type { VolunteerRepository } from '@/modules/core/domain/contracts/infras
 import type { AssignmentRepository } from '@/modules/scheduling/domain/contracts/infrastructure/assignment.repository';
 import type { AssignmentAuditRepository } from '@/modules/scheduling/domain/contracts/infrastructure/assignment-audit.repository';
 import type { MinistryParticipationRepository } from '@/modules/scheduling/domain/contracts/infrastructure/ministry-participation.repository';
-import type { ShiftRepository } from '@/modules/scheduling/domain/contracts/infrastructure/shift.repository';
+import type {
+  ShiftRepository,
+  WrapUpShifts,
+} from '@/modules/scheduling/domain/contracts/infrastructure/shift.repository';
 import type { SwapRequestRepository } from '@/modules/scheduling/domain/contracts/infrastructure/swap-request.repository';
 import type { UnavailableShiftRepository } from '@/modules/scheduling/domain/contracts/infrastructure/unavailable-shift.repository';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
@@ -54,6 +57,8 @@ export interface AssignFacts {
   eligibility: AssignmentEligibility;
   /** The not-found error a missing requirement answers with. */
   requirementError: Error | null;
+  /** The target and the Volunteer's nearby Assignments, for the Wrap-up warning. */
+  wrapUp: WrapUpShifts;
 }
 
 export interface LoadMoveFactsInput {

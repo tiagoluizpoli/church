@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import type { IAuthorityManager } from '@/modules/core/domain/contracts/application/authority-manager';
 import type { ActuallyServesRepository } from '@/modules/core/domain/contracts/infrastructure/actually-serves.repository';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
@@ -416,6 +417,19 @@ export function createShiftRepositoryFake() {
       .mockResolvedValue([]),
     getRequirementForShift: vi.fn<ShiftRepository['getRequirementForShift']>(),
     listCycleCancellations: vi.fn<ShiftRepository['listCycleCancellations']>(),
+    // A Ministry with no Wrap-up time and no Assignments near the target.
+    listWrapUpShifts: vi
+      .fn<ShiftRepository['listWrapUpShifts']>()
+      .mockImplementation(async ({ target }) => ({
+        target: {
+          shift: target,
+          ministryId: MinistryId.from('0b7f3c9e-5d1a-4c2b-9e8f-1a2b3c4d5e6f'),
+          ministryName: 'Ministry',
+          wrapUpMinutes: 0,
+          lastInBlock: true,
+        },
+        bookings: [],
+      })),
   } satisfies ShiftRepository;
 }
 

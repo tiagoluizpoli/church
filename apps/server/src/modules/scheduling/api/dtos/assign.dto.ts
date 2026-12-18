@@ -1,6 +1,7 @@
 import { instantSchema } from '@lunalabs/time';
 import { z } from 'zod';
 import { ShiftRequirementId } from '../../domain/branded-ids/shift-requirement-id';
+import type { ConflictIssue } from '../../domain/conflict/types';
 import type {
   AssignmentProposalOutcomeView,
   AssignmentProposalView,
@@ -16,22 +17,26 @@ import { idSchema } from '@/modules/core/api/dtos/id.dto';
 import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
 import { MINISTRY_ACCESS_LEVEL_OPTIONS } from '@/modules/core/domain/entities/ministry-membership';
 
-interface AssignmentWarningResponseInput {
-  type: 'UNAVAILABLE' | 'DOUBLE_BOOKED';
-  details: string;
-  conflictingId?: string;
-}
-
 interface AssignmentResultResponseInput {
   assignment: Parameters<typeof assignmentMapper.toResponse>[0];
-  warnings: AssignmentWarningResponseInput[];
+  warnings: ConflictIssue[];
 }
 
-const assignmentWarningSchema = z.object({
-  type: z.enum(['UNAVAILABLE', 'DOUBLE_BOOKED']),
-  details: z.string(),
-  conflictingId: z.string().optional(),
-});
+const assignmentWarningSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.enum(['UNAVAILABLE', 'DOUBLE_BOOKED']),
+    details: z.string(),
+    conflictingId: z.string().optional(),
+  }),
+  z.object({
+    type: z.literal('WRAP_UP'),
+    details: z.string(),
+    /** The Ministry whose Wrap-up time the Volunteer is still in. */
+    ministryName: z.string(),
+    /** When that Wrap-up time ends. */
+    until: instantSchema,
+  }),
+]);
 
 export const eligibleVolunteerResponseSchema = z.object({
   volunteerId: z.string(),

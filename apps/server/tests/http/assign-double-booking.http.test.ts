@@ -7,12 +7,13 @@ import {
   church,
   ministryMembership,
   ministryParticipation,
+  ministrySchedulingSettings,
   outboxMessage,
   shiftRequirement,
 } from '@church/db';
 import { m } from '@church/i18n/messages';
 import { parseInstant, setTestClock } from '@lunalabs/time';
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import {
   afterAll,
   beforeAll,
@@ -285,6 +286,7 @@ async function seedCrossMinistryOverlap({
     foreignChurchId: seed.churchBId,
     foreignMinistryId: seed.ministryBId,
     ministryId: seed.ministryAId,
+    otherMinistryId: otherMinistry.id,
     targetBlockId: target.eventTimeBlock.id,
     otherRequirementId: otherRequirement.id,
     targetShiftId: targetShift.id,
@@ -295,6 +297,33 @@ async function seedCrossMinistryOverlap({
     freeVolunteerId: free.volunteer.id,
   };
 }
+
+interface SetWrapUpOnBothInput {
+  ministryId: string;
+  otherMinistryId: string;
+}
+
+/** Both Ministries get the Wrap-up time; hard rules must keep the real Shift end. */
+async function setWrapUpOnBoth({
+  ministryId,
+  otherMinistryId,
+}: SetWrapUpOnBothInput) {
+  await schedulingTestDb
+    .update(ministrySchedulingSettings)
+    .set({ wrapUpMinutes: 60 })
+    .where(
+      inArray(ministrySchedulingSettings.ministryId, [
+        ministryId,
+        otherMinistryId,
+      ]),
+    );
+}
+
+/** The other Shift touches the 09:00–10:00 target, before it and after it. */
+const TOUCHING_OTHER_SHIFTS = [
+  ['2026-09-07T08:00:00.000Z', '2026-09-07T09:00:00.000Z'],
+  ['2026-09-07T10:00:00.000Z', '2026-09-07T11:00:00.000Z'],
+] as const;
 
 interface SeedTargetAssignmentInput {
   churchId: string;
@@ -422,6 +451,32 @@ describe('builder eligibility contract', () => {
         endTime: '2026-09-07T10:30:00.000Z',
       },
     });
+  });
+
+  it.each(
+    TOUCHING_OTHER_SHIFTS,
+  )('flags no conflict for a touching Shift (%s–%s) with Wrap-up above 0', async (otherShiftStart, otherShiftEnd) => {
+    const seed = await seedCrossMinistryOverlap({
+      otherShiftStart,
+      otherShiftEnd,
+    });
+    await setWrapUpOnBoth(seed);
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/assign/cycles/${seed.cycleId}/builder?ministryId=${seed.ministryId}`,
+    });
+
+    expect(response.statusCode).toBe(200);
+    const eligible = eligibleOnShift({
+      body: response.json(),
+      shiftId: seed.targetShiftId,
+    });
+    expect(
+      eligible.find(
+        (person) => person.volunteerId === seed.doubleBookedVolunteerId,
+      ),
+    ).toMatchObject({ conflict: null });
   });
 
   it('lists each Volunteer once, and per Shift only what depends on that Shift', async () => {
@@ -623,6 +678,46 @@ describe('Assignment proposal preview', () => {
       .from(ministryParticipation)
       .where(eq(ministryParticipation.id, seed.targetParticipationId));
     expect(participation?.state).toBe('assigning');
+  });
+
+  it.each(
+    TOUCHING_OTHER_SHIFTS,
+  )('proposes a Volunteer whose other Shift touches the target (%s–%s) with Wrap-up above 0', async (otherShiftStart, otherShiftEnd) => {
+    const seed = await seedCrossMinistryOverlap({
+      otherShiftStart,
+      otherShiftEnd,
+    });
+    await setWrapUpOnBoth(seed);
+    await setScheduleState({
+      participationId: seed.targetParticipationId,
+      state: 'assigning',
+    });
+    const [membership] = await schedulingTestDb
+      .select()
+      .from(ministryMembership)
+      .where(
+        and(
+          eq(ministryMembership.ministryId, seed.ministryId),
+          eq(ministryMembership.volunteerId, seed.doubleBookedVolunteerId),
+        ),
+      );
+    await ask({
+      churchId: seed.churchId,
+      cycleId: seed.cycleId,
+      ministryId: seed.ministryId,
+      membershipId: membership?.id ?? '',
+      state: 'confirmed',
+    });
+
+    const response = await propose(seed);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json().additions).toEqual([
+      expect.objectContaining({
+        volunteerId: seed.doubleBookedVolunteerId,
+        shiftId: seed.targetShiftId,
+      }),
+    ]);
   });
 
   it('costs the same statements for one and several Events', async () => {
@@ -1386,6 +1481,44 @@ describe('DOUBLE_BOOKED refusal across Ministries', () => {
       otherShiftStart: '2026-09-07T10:00:00.000Z',
       otherShiftEnd: '2026-09-07T11:00:00.000Z',
     });
+
+    const response = await app.inject({
+      method: 'POST',
+      url: `/api/v1/assign/shifts/${seed.targetShiftId}/assignments`,
+      payload: {
+        volunteerId: seed.doubleBookedVolunteerId,
+        shiftRequirementId: seed.targetRequirementId,
+      },
+    });
+
+    expect(response.statusCode).toBe(201);
+  });
+
+  it('with Wrap-up above 0, still refuses a real overlap', async () => {
+    const seed = await seedCrossMinistryOverlap();
+    await setWrapUpOnBoth(seed);
+
+    const response = await app.inject({
+      method: 'POST',
+      url: `/api/v1/assign/shifts/${seed.targetShiftId}/assignments`,
+      payload: {
+        volunteerId: seed.doubleBookedVolunteerId,
+        shiftRequirementId: seed.targetRequirementId,
+      },
+    });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toEqual(DOUBLE_BOOKED_REFUSAL);
+  });
+
+  it.each(
+    TOUCHING_OTHER_SHIFTS,
+  )('with Wrap-up above 0, accepts a touching Shift (%s–%s) in another Ministry', async (otherShiftStart, otherShiftEnd) => {
+    const seed = await seedCrossMinistryOverlap({
+      otherShiftStart,
+      otherShiftEnd,
+    });
+    await setWrapUpOnBoth(seed);
 
     const response = await app.inject({
       method: 'POST',

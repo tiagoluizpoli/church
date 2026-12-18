@@ -5,6 +5,7 @@ import {
   event,
   eventTimeBlock,
   eventTimeBlockMove,
+  ministrySchedulingSettings,
   outboxMessage,
   scheduleLastTold,
   shift,
@@ -906,6 +907,19 @@ interface StoredBounds {
 const boundsOf = (row: StoredBounds | undefined) =>
   row && [row.startTime.toISOString(), row.endTime.toISOString()];
 
+interface SetChurchWrapUpInput {
+  churchId: string;
+  minutes: number;
+}
+
+/** Every Ministry of the Church gets the Wrap-up time; withdrawals keep the real Shift end. */
+async function setChurchWrapUp({ churchId, minutes }: SetChurchWrapUpInput) {
+  await db
+    .update(ministrySchedulingSettings)
+    .set({ wrapUpMinutes: minutes })
+    .where(eq(ministrySchedulingSettings.churchId, churchId));
+}
+
 describe('POST /admin/cycles/:cycleId/events/:eventId/edit', () => {
   it('retimes the Event, its kept blocks and their Shifts, adds a block and keeps Assignments with their UnavailableShifts and open SwapRequests', async () => {
     const seed = await signIn();
@@ -1197,9 +1211,12 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit', () => {
     expect(await writeSnapshot()).toEqual(before);
   });
 
-  it('recalculates over a stale preview and withdraws only the actual clashes, auditing them and closing their open SwapRequests as covered', async () => {
+  it.each([
+    0, 60,
+  ])('recalculates over a stale preview and withdraws only the actual clashes, auditing them and closing their open SwapRequests as covered (Wrap-up %i)', async (wrapUpMinutes) => {
     const seed = await signIn();
     const churchId = seed.churchAId;
+    await setChurchWrapUp({ churchId, minutes: wrapUpMinutes });
     const { cycle, sunday, media, ana } = await seedStaffedSunday({
       churchId,
       ministryId: seed.ministryAId,

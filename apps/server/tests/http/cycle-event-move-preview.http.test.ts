@@ -4,6 +4,7 @@ import {
   event,
   eventTimeBlock,
   eventTimeBlockMove,
+  ministrySchedulingSettings,
   outboxMessage,
   scheduleLastTold,
   shift,
@@ -833,6 +834,19 @@ async function seedClashBoard({ bookedBeforePreview }: ClashBoardInput) {
   };
 }
 
+interface SetChurchWrapUpInput {
+  churchId: string;
+  minutes: number;
+}
+
+/** Every Ministry of the Church gets the Wrap-up time; withdrawals keep the real Shift end. */
+async function setChurchWrapUp({ churchId, minutes }: SetChurchWrapUpInput) {
+  await db
+    .update(ministrySchedulingSettings)
+    .set({ wrapUpMinutes: minutes })
+    .where(eq(ministrySchedulingSettings.churchId, churchId));
+}
+
 describe('POST /admin/cycles/:cycleId/events/:eventId/move', () => {
   it('moves the Event, its blocks and Shifts by one delta, keeping Assignments with their UnavailableShifts and open SwapRequests', async () => {
     const seed = await signIn();
@@ -958,8 +972,14 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/move', () => {
     ]);
   });
 
-  it('recalculates over a stale preview and withdraws only the actual active clashes, closing their open SwapRequests as covered', async () => {
+  it.each([
+    0, 60,
+  ])('recalculates over a stale preview and withdraws only the actual active clashes, closing their open SwapRequests as covered (Wrap-up %i)', async (wrapUpMinutes) => {
     const board = await seedClashBoard({ bookedBeforePreview: ['draft'] });
+    await setChurchWrapUp({
+      churchId: board.seed.churchAId,
+      minutes: wrapUpMinutes,
+    });
     const target = local({ day: '2026-10-20', time: '14:00' });
     const stale = await preview({
       cycleId: board.cycle.id,

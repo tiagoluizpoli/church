@@ -9713,18 +9713,16 @@ export type CreateParticipationAssignment201Assignment = {
   assignedBy?: string;
 };
 
-export type CreateParticipationAssignment201WarningsItemType = typeof CreateParticipationAssignment201WarningsItemType[keyof typeof CreateParticipationAssignment201WarningsItemType];
-
-
-export const CreateParticipationAssignment201WarningsItemType = {
-  UNAVAILABLE: 'UNAVAILABLE',
-  DOUBLE_BOOKED: 'DOUBLE_BOOKED',
-} as const;
-
 export type CreateParticipationAssignment201WarningsItem = {
-  type: CreateParticipationAssignment201WarningsItemType;
+  type: 'UNAVAILABLE' | 'DOUBLE_BOOKED';
   details: string;
   conflictingId?: string;
+} | {
+  type: 'WRAP_UP';
+  details: string;
+  ministryName: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  until: string;
 };
 
 export type CreateParticipationAssignment201 = {

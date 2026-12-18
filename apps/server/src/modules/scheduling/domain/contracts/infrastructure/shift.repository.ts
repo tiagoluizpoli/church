@@ -3,12 +3,14 @@ import type { ShiftId } from '../../branded-ids/shift-id';
 import type { ShiftRequirementId } from '../../branded-ids/shift-requirement-id';
 import type { Shift } from '../../entities/shift';
 import type { ShiftRequirement } from '../../entities/shift-requirement';
+import type { WrapUpShift } from '../../services/scheduling/wrap-up-windows.types';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
 import type { EventId } from '@/modules/core/domain/branded-ids/event-id';
 import type { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
 import type { RoleId } from '@/modules/core/domain/branded-ids/role-id';
 import type { SectorId } from '@/modules/core/domain/branded-ids/sector-id';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
 import type { EventTimeBlock } from '@/modules/core/domain/entities/event-time-block';
 import type { InstantBounds } from '@/modules/core/domain/services/planning/event-move.types';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
@@ -35,6 +37,20 @@ export interface ListShiftConflictFactsInput {
   churchId: ChurchId;
   shiftIds: ShiftId[];
   tx?: TransactionContext;
+}
+
+export interface ListWrapUpShiftsInput {
+  churchId: ChurchId;
+  /** The Shift being filled. */
+  target: Shift;
+  volunteerId: VolunteerId;
+  tx?: TransactionContext;
+}
+
+/** The target and the Volunteer's other active Assignments near it, for the Wrap-up warning. */
+export interface WrapUpShifts {
+  target: WrapUpShift;
+  bookings: WrapUpShift[];
 }
 
 export interface ShiftConflictFacts {
@@ -206,6 +222,12 @@ export interface ShiftRepository {
   listConflictFacts(
     input: ListShiftConflictFactsInput,
   ): Promise<ShiftConflictFacts[]>;
+  /**
+   * In one read, the target and the Shifts of the Volunteer's other active
+   * Assignments within the longest Wrap-up time of it, with their Ministry's
+   * Wrap-up time and whether each is its Ministry's last in its block.
+   */
+  listWrapUpShifts(input: ListWrapUpShiftsInput): Promise<WrapUpShifts>;
   createMany(input: CreateShiftsInput): Promise<Shift[]>;
   /**
    * One whole-block Shift for every participation of the block's Event whose

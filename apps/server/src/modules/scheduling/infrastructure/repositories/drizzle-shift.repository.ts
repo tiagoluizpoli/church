@@ -1,5 +1,6 @@
 import {
   actuallyServes,
+  assignment,
   event,
   eventTimeBlock,
   ministry,
@@ -11,7 +12,7 @@ import {
   shiftRequirement,
 } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
-import { fromDate, nowAsDate, toDate } from '@lunalabs/time';
+import { addMinutes, fromDate, nowAsDate, toDate } from '@lunalabs/time';
 import {
   and,
   asc,
@@ -20,9 +21,13 @@ import {
   gt,
   inArray,
   isNull,
+  lt,
+  max,
+  ne,
   or,
   sql,
 } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { ShiftId } from '../../domain/branded-ids/shift-id';
 import type {
   CreateEventTimeBlockShiftsInput,
@@ -45,15 +50,19 @@ import type {
   ListShiftsByIdsInput,
   ListShiftsByParticipationInput,
   ListShiftsByParticipationsInput,
+  ListWrapUpShiftsInput,
   MoveEventShiftsInput,
   RetimeShiftsInput,
   SaveShiftRequirementInput,
   ShiftConflictFacts,
   ShiftRepository,
   UpdateShiftInput,
+  WrapUpShifts,
 } from '../../domain/contracts/infrastructure/shift.repository';
+import { ACTIVE_ASSIGNMENT_STATUSES } from '../../domain/entities/assignment';
 import type { Shift } from '../../domain/entities/shift';
 import type { ShiftRequirement } from '../../domain/entities/shift-requirement';
+import { MAX_WRAP_UP_MINUTES } from '../../domain/services/scheduling/wrap-up-windows';
 import { mapShift } from '../mappers/shift.mapper';
 import { mapShiftRequirement } from '../mappers/shift-requirement.mapper';
 import type { DrizzleShiftRepositoryInput } from './drizzle-shift.repository.types';
@@ -62,6 +71,7 @@ import {
   eventTimeBlockServedByParticipation,
 } from './participation-actually-serves';
 import { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import {
   getClient,
   isValidUuid,
@@ -113,6 +123,93 @@ export class DrizzleShiftRepository implements ShiftRepository {
       ministryName,
       eventTitle,
     }));
+  }
+
+  async listWrapUpShifts({
+    churchId,
+    target,
+    volunteerId,
+    tx,
+  }: ListWrapUpShiftsInput): Promise<WrapUpShifts> {
+    const sibling = alias(shift, 'wrap_up_sibling_shift');
+    const blockEnd = getClient({ db: this.db, tx })
+      .select({ end: max(sibling.endTime) })
+      .from(sibling)
+      .where(
+        and(
+          eq(sibling.participationId, shift.participationId),
+          eq(sibling.eventTimeBlockId, shift.eventTimeBlockId),
+          withChurchIsolation({ table: sibling, churchId }),
+        ),
+      );
+    const booked = getClient({ db: this.db, tx })
+      .select({ id: assignment.id })
+      .from(assignment)
+      .where(
+        and(
+          eq(assignment.shiftId, shift.id),
+          eq(assignment.volunteerId, volunteerId),
+          inArray(assignment.status, [...ACTIVE_ASSIGNMENT_STATUSES]),
+          withChurchIsolation({ table: assignment, churchId }),
+        ),
+      );
+    // Only Assignments this near can start in, or own, a window touching the target.
+    const reachFrom = addMinutes({
+      instant: target.startTime,
+      minutes: -MAX_WRAP_UP_MINUTES,
+    });
+    const reachTo = addMinutes({
+      instant: target.endTime,
+      minutes: MAX_WRAP_UP_MINUTES,
+    });
+    const rows = await getClient({ db: this.db, tx })
+      .select({
+        shift,
+        ministryId: ministry.id,
+        ministryName: ministry.name,
+        wrapUpMinutes: ministrySchedulingSettings.wrapUpMinutes,
+        lastInBlock: sql<boolean>`${shift.endTime} = (${blockEnd})`,
+      })
+      .from(shift)
+      .innerJoin(
+        ministryParticipation,
+        eq(ministryParticipation.id, shift.participationId),
+      )
+      .innerJoin(ministry, eq(ministry.id, ministryParticipation.ministryId))
+      .innerJoin(
+        ministrySchedulingSettings,
+        eq(ministrySchedulingSettings.ministryId, ministry.id),
+      )
+      .where(
+        and(
+          withChurchIsolation({ table: shift, churchId }),
+          withChurchIsolation({ table: ministryParticipation, churchId }),
+          withChurchIsolation({ table: ministry, churchId }),
+          or(
+            eq(shift.id, target.id),
+            and(
+              ne(shift.id, target.id),
+              exists(booked),
+              gt(shift.endTime, toDate({ instant: reachFrom })),
+              lt(shift.startTime, toDate({ instant: reachTo })),
+            ),
+          ),
+        ),
+      )
+      .orderBy(asc(shift.startTime), asc(shift.id));
+    const shifts = rows.map((row) => ({
+      shift: mapShift(row.shift),
+      ministryId: MinistryId.from(row.ministryId),
+      ministryName: row.ministryName,
+      wrapUpMinutes: row.wrapUpMinutes,
+      lastInBlock: row.lastInBlock,
+    }));
+    const found = shifts.find(({ shift: { id } }) => id === target.id);
+    if (!found) throw new NotFoundError('Shift not found');
+    return {
+      target: found,
+      bookings: shifts.filter(({ shift: { id } }) => id !== target.id),
+    };
   }
 
   async createMany(input: CreateShiftsInput): Promise<Shift[]> {

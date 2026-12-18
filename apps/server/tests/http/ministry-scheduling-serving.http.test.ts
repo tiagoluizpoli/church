@@ -415,12 +415,25 @@ describe('GET and PATCH /ministries/:ministryId/scheduling', () => {
     });
     expect(saved.statusCode).toBe(200);
     expect(saved.json()).toMatchObject({ prepMinutes: 240, wrapUpMinutes: 0 });
-    for (const prepMinutes of [-1, 241, 1.5, '30']) {
-      const refused = await updateScheduling(fixture.kidsId, { prepMinutes });
-      expect(refused.statusCode, String(prepMinutes)).toBe(422);
+    const flipped = await updateScheduling(fixture.kidsId, {
+      prepMinutes: 0,
+      wrapUpMinutes: 240,
+    });
+    expect(flipped.json()).toMatchObject({
+      prepMinutes: 0,
+      wrapUpMinutes: 240,
+    });
+    for (const field of ['prepMinutes', 'wrapUpMinutes']) {
+      for (const minutes of [-1, 241, 1.5, '30']) {
+        const refused = await updateScheduling(fixture.kidsId, {
+          [field]: minutes,
+        });
+        expect(refused.statusCode, `${field} ${minutes}`).toBe(422);
+      }
     }
     expect((await getScheduling(fixture.kidsId)).json()).toMatchObject({
-      prepMinutes: 240,
+      prepMinutes: 0,
+      wrapUpMinutes: 240,
     });
   });
 

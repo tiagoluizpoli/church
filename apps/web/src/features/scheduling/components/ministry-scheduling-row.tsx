@@ -115,6 +115,7 @@ export function MinistrySchedulingRow({ ministryId }: MinistryModuleRowProps) {
         <Button
           type="button"
           variant="outline"
+          className="max-md:min-h-11"
           disabled={save.isPending}
           onClick={() => {
             // This button leaves with the stop; the switch it turns on stays.

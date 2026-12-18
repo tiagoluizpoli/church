@@ -18,8 +18,25 @@ export type OwnPermission =
   | 'scheduling:own-availability.change'
   | 'scheduling:own-swap-requests.change';
 
-/** The permissions held under conditions, and the record each is asked about. */
-export type ChurchHeldRecords = Omit<ChurchRecords, OwnPermission>;
+type MemberChange = ChurchRecords['core:ministry-members.change'];
+
+/**
+ * The permissions held under conditions, and the record the browser asks each
+ * about: as the server's, except that an add may name no Ministry yet and leave
+ * out the person, whose user id the browser never has.
+ */
+export type ChurchHeldRecords = Omit<
+  ChurchRecords,
+  OwnPermission | 'core:ministry-members.change'
+> & {
+  'core:ministry-members.change': Omit<
+    MemberChange,
+    'ministryId' | 'subjectUserId'
+  > &
+    Partial<Pick<MemberChange, 'subjectUserId'>> & {
+      ministryId: MemberChange['ministryId'] | null;
+    };
+};
 
 export type CallerAccess = RulesAccess<ChurchHeldRecords, OwnPermission>;
 
@@ -107,6 +124,23 @@ export function screenQuestions(input: ScreenQuestionsInput): ScreenQuestion[] {
       }),
     ),
   );
+  // As the two add dialogs ask: nobody picked, the Ministry chosen or not yet.
+  const unpickedLeaderAdds = everyMinistry.map(
+    (ministryId): ScreenQuestion => ({
+      name: `add somebody as leader in ${ministryId ?? 'no Ministry yet'}`,
+      old: isChurchAdmin,
+      asks: (access) =>
+        access.can({
+          permission: 'core:ministry-members.change',
+          record: {
+            churchId,
+            ministryId,
+            ministryAccessLevel: 'leader',
+            operation: 'add',
+          },
+        }),
+    }),
+  );
   const forTheChurch = (
     name: string,
     permission:
@@ -174,6 +208,7 @@ export function screenQuestions(input: ScreenQuestionsInput): ScreenQuestion[] {
     },
     ...offers,
     ...leaderAdds,
+    ...unpickedLeaderAdds,
     {
       name: 'People: "Sem ministério" and the Ministry filter',
       old: isChurchAdmin,

@@ -10513,12 +10513,85 @@ export type GetCallerCapabilities200LedMinistriesItem = {
   name: string;
 };
 
+export type GetCallerCapabilities200RulesVersion = typeof GetCallerCapabilities200RulesVersion[keyof typeof GetCallerCapabilities200RulesVersion];
+
+
+export const GetCallerCapabilities200RulesVersion = {
+  NUMBER_1: 1,
+} as const;
+
+export type GetCallerCapabilities200RulesHeldItemPermission = typeof GetCallerCapabilities200RulesHeldItemPermission[keyof typeof GetCallerCapabilities200RulesHeldItemPermission];
+
+
+export const GetCallerCapabilities200RulesHeldItemPermission = {
+  'core:church-settingsview': 'core:church-settings.view',
+  'core:church-settingschange': 'core:church-settings.change',
+  'core:calendarview': 'core:calendar.view',
+  'core:calendarchange': 'core:calendar.change',
+  'core:event-templatesview': 'core:event-templates.view',
+  'core:event-templateschange': 'core:event-templates.change',
+  'core:ministriesview': 'core:ministries.view',
+  'core:ministrieschange': 'core:ministries.change',
+  'core:ministry-structureview': 'core:ministry-structure.view',
+  'core:ministry-structurechange': 'core:ministry-structure.change',
+  'core:ministry-membersview': 'core:ministry-members.view',
+  'core:ministry-memberschange': 'core:ministry-members.change',
+  'core:peopleview': 'core:people.view',
+  'core:access-roleschange': 'core:access-roles.change',
+  'core:invitationsview': 'core:invitations.view',
+  'core:invitationschange': 'core:invitations.change',
+  'scheduling:schedulesview': 'scheduling:schedules.view',
+  'scheduling:scheduleschange': 'scheduling:schedules.change',
+  'scheduling:availabilityview': 'scheduling:availability.view',
+  'scheduling:availabilitychange': 'scheduling:availability.change',
+  'scheduling:usual-setupview': 'scheduling:usual-setup.view',
+  'scheduling:usual-setupchange': 'scheduling:usual-setup.change',
+  'scheduling:swap-requestsview': 'scheduling:swap-requests.view',
+  'scheduling:swap-requestschange': 'scheduling:swap-requests.change',
+  'scheduling:ministry-settingschange': 'scheduling:ministry-settings.change',
+  'billing:billsview': 'billing:bills.view',
+  'billing:billschange': 'billing:bills.change',
+} as const;
+
+export type GetCallerCapabilities200RulesHeldItemConditionsItem = {[key: string]: string | number | boolean | {
+  readonly in: readonly (string | number | boolean)[];
+} | {
+  isEmpty: true;
+}};
+
+export type GetCallerCapabilities200RulesHeldItem = {
+  permission: GetCallerCapabilities200RulesHeldItemPermission;
+  readonly conditions: readonly GetCallerCapabilities200RulesHeldItemConditionsItem[];
+};
+
+export type GetCallerCapabilities200RulesOwnItem = typeof GetCallerCapabilities200RulesOwnItem[keyof typeof GetCallerCapabilities200RulesOwnItem];
+
+
+export const GetCallerCapabilities200RulesOwnItem = {
+  'core:own-notificationsview': 'core:own-notifications.view',
+  'core:own-notificationschange': 'core:own-notifications.change',
+  'core:own-dashboardview': 'core:own-dashboard.view',
+  'scheduling:own-scheduleview': 'scheduling:own-schedule.view',
+  'scheduling:own-availabilityview': 'scheduling:own-availability.view',
+  'scheduling:own-availabilitychange': 'scheduling:own-availability.change',
+  'scheduling:own-swap-requestschange': 'scheduling:own-swap-requests.change',
+} as const;
+
+export type GetCallerCapabilities200Rules = {
+  version: GetCallerCapabilities200RulesVersion;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  scopeId: string;
+  readonly held: readonly GetCallerCapabilities200RulesHeldItem[];
+  readonly own: readonly GetCallerCapabilities200RulesOwnItem[];
+};
+
 export type GetCallerCapabilities200 = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   churchId: string;
   isChurchAdmin: boolean;
   ledMinistries: GetCallerCapabilities200LedMinistriesItem[];
   hasVolunteerMembership: boolean;
+  rules: GetCallerCapabilities200Rules;
 };
 
 export type GetCallerCapabilities401 = {

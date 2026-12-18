@@ -37,6 +37,7 @@ import type {
   AskedCatalog,
   AskedQuestion,
   MinistryPermission,
+  SentCatalog,
 } from '../domain/permissions/permission-question';
 import { recordQuestion } from '../domain/permissions/record-question';
 
@@ -69,6 +70,8 @@ export class DbAuthorityManager<
   private readonly scopeRepository: SchedulingScopeRepository;
   private readonly ministryRepository: MinistryRepository;
   private readonly catalog: AskedCatalog<TQuestion | CorePermissionQuestion>;
+  /** The same catalog, typed for the rules the browser is sent. */
+  private readonly sentCatalog: SentCatalog<TQuestion | CorePermissionQuestion>;
 
   constructor({
     actorRepository,
@@ -80,6 +83,7 @@ export class DbAuthorityManager<
     this.scopeRepository = scopeRepository;
     this.ministryRepository = ministryRepository;
     this.catalog = permissionCatalog;
+    this.sentCatalog = permissionCatalog;
   }
 
   async decidePermission(
@@ -187,6 +191,7 @@ export class DbAuthorityManager<
         ],
       );
     const ledMinistries = new Map(ledEntries);
+    const access = this.sentCatalog.accessFor({ heldRoles });
     return {
       churchId,
       isChurchAdmin: heldRoles.some(({ role }) => ADMIN_ROLES.has(role)),
@@ -194,6 +199,7 @@ export class DbAuthorityManager<
       hasVolunteerMembership: heldRoles.some(
         ({ role }) => role === 'volunteer',
       ),
+      rules: access.toRules({ scopeId: churchId }),
     };
   }
 

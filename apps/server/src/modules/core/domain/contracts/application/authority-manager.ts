@@ -1,3 +1,4 @@
+import type { PermissionRules } from '@lunalabs/permissions';
 import type {
   AuthorityActor,
   AuthorityDecision,
@@ -15,9 +16,9 @@ import type {
 } from '../../permissions/core-access';
 import type {
   AskedAccess,
-  AskedCatalog,
   AskedQuestion,
   MinistryPermission,
+  SentCatalog,
 } from '../../permissions/permission-question';
 import type { AuthorityActorRepository } from '@/modules/core/domain/contracts/infrastructure/authority-actor.repository';
 import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
@@ -125,6 +126,8 @@ export interface CallerCapabilitiesProjection {
   isChurchAdmin: boolean;
   ledMinistries: LedMinistryCapability[];
   hasVolunteerMembership: boolean;
+  /** What the caller may do in this Church, finished, for the browser to ask. */
+  rules: PermissionRules;
 }
 
 /**
@@ -197,7 +200,7 @@ export interface DbAuthorityManagerDependencies<
   TQuestion extends AskedQuestion = CorePermissionQuestion,
 > {
   /** Every Module's permissions; Core's alone when left out. */
-  permissionCatalog?: AskedCatalog<TQuestion | CorePermissionQuestion>;
+  permissionCatalog?: SentCatalog<TQuestion | CorePermissionQuestion>;
   actorRepository: AuthorityActorRepository;
   scopeRepository: SchedulingScopeRepository;
   ministryRepository: MinistryRepository;

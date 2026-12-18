@@ -24344,11 +24344,115 @@ paths:
                       additionalProperties: false
                   hasVolunteerMembership:
                     type: boolean
+                  rules:
+                    type: object
+                    properties:
+                      version:
+                        type: number
+                        enum:
+                          - 1
+                      scopeId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      held:
+                        readOnly: true
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            permission:
+                              type: string
+                              enum:
+                                - core:church-settings.view
+                                - core:church-settings.change
+                                - core:calendar.view
+                                - core:calendar.change
+                                - core:event-templates.view
+                                - core:event-templates.change
+                                - core:ministries.view
+                                - core:ministries.change
+                                - core:ministry-structure.view
+                                - core:ministry-structure.change
+                                - core:ministry-members.view
+                                - core:ministry-members.change
+                                - core:people.view
+                                - core:access-roles.change
+                                - core:invitations.view
+                                - core:invitations.change
+                                - scheduling:schedules.view
+                                - scheduling:schedules.change
+                                - scheduling:availability.view
+                                - scheduling:availability.change
+                                - scheduling:usual-setup.view
+                                - scheduling:usual-setup.change
+                                - scheduling:swap-requests.view
+                                - scheduling:swap-requests.change
+                                - scheduling:ministry-settings.change
+                                - billing:bills.view
+                                - billing:bills.change
+                            conditions:
+                              readOnly: true
+                              type: array
+                              items:
+                                type: object
+                                additionalProperties:
+                                  anyOf:
+                                    - anyOf:
+                                        - type: string
+                                        - type: number
+                                        - type: boolean
+                                    - type: object
+                                      properties:
+                                        in:
+                                          readOnly: true
+                                          type: array
+                                          items:
+                                            anyOf:
+                                              - type: string
+                                              - type: number
+                                              - type: boolean
+                                      required:
+                                        - in
+                                      additionalProperties: false
+                                    - type: object
+                                      properties:
+                                        isEmpty:
+                                          type: boolean
+                                          enum:
+                                            - true
+                                      required:
+                                        - isEmpty
+                                      additionalProperties: false
+                          required:
+                            - permission
+                            - conditions
+                          additionalProperties: false
+                      own:
+                        readOnly: true
+                        type: array
+                        items:
+                          type: string
+                          enum:
+                            - core:own-notifications.view
+                            - core:own-notifications.change
+                            - core:own-dashboard.view
+                            - scheduling:own-schedule.view
+                            - scheduling:own-availability.view
+                            - scheduling:own-availability.change
+                            - scheduling:own-swap-requests.change
+                    required:
+                      - version
+                      - scopeId
+                      - held
+                      - own
+                    additionalProperties: false
                 required:
                   - churchId
                   - isChurchAdmin
                   - ledMinistries
                   - hasVolunteerMembership
+                  - rules
                 additionalProperties: false
         "401":
           description: Default Response

@@ -1,4 +1,8 @@
-import type { HeldCondition } from '@lunalabs/permissions';
+import type {
+  HeldCondition,
+  PermissionRules,
+  ToRulesInput,
+} from '@lunalabs/permissions';
 import type { MinistryId } from '../branded-ids/ministry-id';
 import type {
   CallerHeldRole,
@@ -117,4 +121,15 @@ export interface ListAccess<
 /** What the gatekeeper asks: Core's own catalog, or that of every Module. */
 export interface AskedCatalog<TQuestion extends AskedQuestion> {
   accessFor(input: AccessForCallerInput): AskedAccess<TQuestion>;
+}
+
+/** The same access, which can also be sent to the browser as finished rules. */
+export interface SentAccess<TQuestion extends AskedQuestion>
+  extends AskedAccess<TQuestion> {
+  toRules(input: ToRulesInput): PermissionRules;
+}
+
+/** The catalog of every Module, as the authority manager holds it. */
+export interface SentCatalog<TQuestion extends AskedQuestion> {
+  accessFor(input: AccessForCallerInput): SentAccess<TQuestion>;
 }

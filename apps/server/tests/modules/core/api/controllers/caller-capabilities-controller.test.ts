@@ -77,6 +77,17 @@ describe('Caller capabilities controller', () => {
       isChurchAdmin: true,
       ledMinistries: [],
       hasVolunteerMembership: false,
+      rules: {
+        version: 1,
+        scopeId: '11111111-1111-4111-8111-111111111111',
+        held: [
+          {
+            permission: 'core:church-settings.view',
+            conditions: [{ churchId: '11111111-1111-4111-8111-111111111111' }],
+          },
+        ],
+        own: ['core:own-notifications.view'],
+      },
     });
 
     const response = await app.inject({
@@ -90,6 +101,17 @@ describe('Caller capabilities controller', () => {
       isChurchAdmin: true,
       ledMinistries: [],
       hasVolunteerMembership: false,
+      rules: {
+        version: 1,
+        scopeId: '11111111-1111-4111-8111-111111111111',
+        held: [
+          {
+            permission: 'core:church-settings.view',
+            conditions: [{ churchId: '11111111-1111-4111-8111-111111111111' }],
+          },
+        ],
+        own: ['core:own-notifications.view'],
+      },
     });
     expect(authorityGuard.resolveCallerCapabilities).toHaveBeenCalledWith({
       churchId: '11111111-1111-4111-8111-111111111111',
@@ -103,6 +125,12 @@ describe('Caller capabilities controller', () => {
       isChurchAdmin: false,
       ledMinistries: [],
       hasVolunteerMembership: false,
+      rules: {
+        version: 1,
+        scopeId: '11111111-1111-4111-8111-111111111111',
+        held: [],
+        own: ['core:own-notifications.view'],
+      },
     });
 
     const response = await app.inject({
@@ -116,6 +144,12 @@ describe('Caller capabilities controller', () => {
       isChurchAdmin: false,
       ledMinistries: [],
       hasVolunteerMembership: false,
+      rules: {
+        version: 1,
+        scopeId: '11111111-1111-4111-8111-111111111111',
+        held: [],
+        own: ['core:own-notifications.view'],
+      },
     });
   });
 
@@ -127,6 +161,22 @@ describe('Caller capabilities controller', () => {
         { ministryId: '22222222-2222-4222-8222-222222222222', name: 'Worship' },
       ],
       hasVolunteerMembership: true,
+      rules: {
+        version: 1,
+        scopeId: '11111111-1111-4111-8111-111111111111',
+        held: [
+          {
+            permission: 'core:people.view',
+            conditions: [
+              {
+                churchId: '11111111-1111-4111-8111-111111111111',
+                ministryId: '22222222-2222-4222-8222-222222222222',
+              },
+            ],
+          },
+        ],
+        own: ['core:own-notifications.view', 'core:own-dashboard.view'],
+      },
     });
 
     const response = await app.inject({
@@ -142,6 +192,22 @@ describe('Caller capabilities controller', () => {
         { ministryId: '22222222-2222-4222-8222-222222222222', name: 'Worship' },
       ],
       hasVolunteerMembership: true,
+      rules: {
+        version: 1,
+        scopeId: '11111111-1111-4111-8111-111111111111',
+        held: [
+          {
+            permission: 'core:people.view',
+            conditions: [
+              {
+                churchId: '11111111-1111-4111-8111-111111111111',
+                ministryId: '22222222-2222-4222-8222-222222222222',
+              },
+            ],
+          },
+        ],
+        own: ['core:own-notifications.view', 'core:own-dashboard.view'],
+      },
     });
   });
 });

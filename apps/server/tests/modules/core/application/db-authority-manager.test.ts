@@ -1,4 +1,5 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
+import type { PermissionRules } from '@lunalabs/permissions';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
 import type {
@@ -61,6 +62,51 @@ const seesOffers = {
   permission: 'core:invitations.view',
   record: { churchId, ministryId },
 } as const;
+
+interface RuleNames {
+  held: readonly string[];
+  own: readonly string[];
+}
+
+/** Which permissions the rules hold, in their order; conditions are asked elsewhere. */
+function namesIn({ held, own }: PermissionRules): RuleNames {
+  return { held: held.map(({ permission }) => permission), own };
+}
+
+const NOTHING: RuleNames = { held: [], own: [] };
+const MEMBER_OWN = [
+  'core:own-notifications.view',
+  'core:own-notifications.change',
+];
+/** What an Admin's role states first; the rest it holds by derivation. */
+const ADMIN_GRANTS = ['core:access-roles.change'];
+const CORE_GRANTS = [
+  'core:church-settings.view',
+  'core:church-settings.change',
+  'core:calendar.view',
+  'core:calendar.change',
+  'core:event-templates.view',
+  'core:event-templates.change',
+  'core:ministries.view',
+  'core:ministries.change',
+  'core:ministry-structure.view',
+  'core:ministry-structure.change',
+  'core:ministry-members.view',
+  'core:ministry-members.change',
+  'core:people.view',
+  'core:invitations.view',
+  'core:invitations.change',
+];
+const LEADER_GRANTS = [
+  'core:ministries.view',
+  'core:ministry-structure.view',
+  'core:ministry-structure.change',
+  'core:ministry-members.view',
+  'core:ministry-members.change',
+  'core:people.view',
+  'core:invitations.view',
+  'core:invitations.change',
+];
 
 const actorRepository = { resolveActor: vi.fn() };
 const scopeRepository = { listSchedulingScopes: vi.fn() };
@@ -413,13 +459,67 @@ describe('DbAuthorityManager', () => {
       ],
     });
     ministryRepository.getById.mockResolvedValue({ name: 'Worship' });
-    await expect(
-      manager.resolveCallerCapabilities({ churchId, userId }),
-    ).resolves.toEqual({
+    const { rules, ...capabilities } = await manager.resolveCallerCapabilities({
+      churchId,
+      userId,
+    });
+    expect(capabilities).toEqual({
       churchId,
       isChurchAdmin: true,
       ledMinistries: [{ ministryId, name: 'Worship' }],
       hasVolunteerMembership: true,
+    });
+    expect(namesIn(rules)).toEqual({
+      held: [ADMIN_GRANTS[0], ...CORE_GRANTS],
+      own: [...MEMBER_OWN, 'core:own-dashboard.view'],
+    });
+  });
+
+  it("sends a leader's rules as the catalog holds them, the own ones by name", async () => {
+    actorRepository.resolveActor.mockResolvedValue(ministryLeaderActor());
+    const { rules } = await createManager().resolveCallerCapabilities({
+      churchId,
+      userId,
+    });
+    const inMinistry = [{ churchId, ministryId }];
+    expect(rules).toEqual({
+      version: 1,
+      scopeId: churchId,
+      held: [
+        { permission: 'core:ministries.view', conditions: inMinistry },
+        { permission: 'core:ministry-structure.view', conditions: inMinistry },
+        {
+          permission: 'core:ministry-structure.change',
+          conditions: inMinistry,
+        },
+        { permission: 'core:ministry-members.view', conditions: inMinistry },
+        {
+          permission: 'core:ministry-members.change',
+          conditions: [
+            {
+              churchId,
+              ministryId,
+              ministryAccessLevel: 'volunteer',
+              operation: { in: ['add', 'editRoles', 'endMembership'] },
+            },
+            {
+              churchId,
+              ministryId,
+              subjectUserId: userId,
+              operation: 'editRoles',
+            },
+          ],
+        },
+        { permission: 'core:people.view', conditions: inMinistry },
+        { permission: 'core:invitations.view', conditions: inMinistry },
+        {
+          permission: 'core:invitations.change',
+          conditions: [
+            { churchId, ministryId, ministryAccessLevel: 'volunteer' },
+          ],
+        },
+      ],
+      own: [...MEMBER_OWN, 'core:own-dashboard.view'],
     });
   });
 
@@ -438,7 +538,7 @@ describe('DbAuthorityManager', () => {
     });
     const led = [{ ministryId, name: 'Worship' }];
 
-    const cases: Array<[string, Partial<AuthorityActor>, object]> = [
+    const cases: Array<[string, Partial<AuthorityActor>, object, RuleNames]> = [
       [
         'admin who serves (no leadership) keeps serving',
         {
@@ -450,6 +550,10 @@ describe('DbAuthorityManager', () => {
           isChurchAdmin: true,
           ledMinistries: [],
           hasVolunteerMembership: true,
+        },
+        {
+          held: [ADMIN_GRANTS[0], ...CORE_GRANTS],
+          own: [...MEMBER_OWN, 'core:own-dashboard.view'],
         },
       ],
       [
@@ -468,6 +572,10 @@ describe('DbAuthorityManager', () => {
           ledMinistries: led,
           hasVolunteerMembership: true,
         },
+        {
+          held: LEADER_GRANTS,
+          own: [...MEMBER_OWN, 'core:own-dashboard.view'],
+        },
       ],
       [
         'Volunteer only',
@@ -477,6 +585,7 @@ describe('DbAuthorityManager', () => {
           ledMinistries: [],
           hasVolunteerMembership: true,
         },
+        { held: [], own: [...MEMBER_OWN, 'core:own-dashboard.view'] },
       ],
       [
         'orphan Volunteer profile (no active Ministry Membership)',
@@ -486,6 +595,7 @@ describe('DbAuthorityManager', () => {
           ledMinistries: [],
           hasVolunteerMembership: false,
         },
+        { held: [], own: MEMBER_OWN },
       ],
       [
         'Ministry Membership from another Church is excluded',
@@ -500,6 +610,7 @@ describe('DbAuthorityManager', () => {
           ledMinistries: [],
           hasVolunteerMembership: false,
         },
+        { held: [], own: MEMBER_OWN },
       ],
       [
         'missing Church Membership grants nothing',
@@ -513,6 +624,7 @@ describe('DbAuthorityManager', () => {
           ledMinistries: [],
           hasVolunteerMembership: false,
         },
+        NOTHING,
       ],
       [
         'stale Church Membership grants nothing',
@@ -526,18 +638,21 @@ describe('DbAuthorityManager', () => {
           ledMinistries: [],
           hasVolunteerMembership: false,
         },
+        NOTHING,
       ],
     ];
 
-    it.each(cases)('%s', async (_name, actor, expected) => {
+    it.each(cases)('%s', async (_name, actor, expected, ruleNames) => {
       actorRepository.resolveActor.mockResolvedValue({
         ...memberActor(),
         ...actor,
       });
       ministryRepository.getById.mockResolvedValue({ name: 'Worship' });
-      await expect(
-        createManager().resolveCallerCapabilities({ churchId, userId }),
-      ).resolves.toEqual({ churchId, ...expected });
+      const { rules, ...capabilities } =
+        await createManager().resolveCallerCapabilities({ churchId, userId });
+      expect(capabilities).toEqual({ churchId, ...expected });
+      expect(namesIn(rules)).toEqual(ruleNames);
+      expect(rules.scopeId).toBe(churchId);
     });
   });
 

@@ -558,17 +558,21 @@ describe('Assignment and publication managers', () => {
       event: f.event,
       eventTimeBlocks: [],
     });
-    f.shiftRepository.listByIds.mockResolvedValue([
-      new Shift({
-        id: shiftId,
-        props: {
-          churchId,
-          participationId: MinistryParticipationId.from('published'),
-          eventTimeBlockId: EventTimeBlockId.from('block'),
-          startTime: start,
-          endTime: end,
-        },
-      }),
+    f.shiftRepository.listArrivalShifts.mockResolvedValue([
+      {
+        prepMinutes: 0,
+        firstInBlock: true,
+        shift: new Shift({
+          id: shiftId,
+          props: {
+            churchId,
+            participationId: MinistryParticipationId.from('published'),
+            eventTimeBlockId: EventTimeBlockId.from('block'),
+            startTime: start,
+            endTime: end,
+          },
+        }),
+      },
     ]);
     f.shiftRepository.listRequirementsByIds.mockResolvedValue([]);
     f.roleRepository.listByIds.mockResolvedValue([

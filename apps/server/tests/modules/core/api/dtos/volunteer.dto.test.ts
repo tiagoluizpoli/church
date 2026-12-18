@@ -65,6 +65,7 @@ describe('volunteerMapper', () => {
             sectorName: 'Music',
             startTime: '2026-05-15T09:00:00.000Z',
             endTime: '2026-05-15T10:00:00.000Z',
+            arrivalTime: null,
             status: 'pending' as const,
             timingState: 'upcoming' as const,
             swapRequested: false,

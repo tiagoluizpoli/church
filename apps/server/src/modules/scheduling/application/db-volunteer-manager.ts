@@ -59,6 +59,7 @@ import { isSwapRequestExpired } from '../domain/entities/swap-request';
 import { AssignmentAccessDeniedError } from '../domain/errors/assignment-access-denied';
 import { CheckAccessDeniedError } from '../domain/errors/check-access-denied';
 import { ShiftPublishedError } from '../domain/errors/shift-published';
+import { arrivalTime } from '../domain/services/scheduling/arrival-time';
 import {
   groupCheckDays,
   isShiftAnswerable,
@@ -335,7 +336,7 @@ export class DbVolunteerManager implements IVolunteerManager {
         .then((ids) => new Set<string>(ids)),
     ]);
     const [shifts, roles, requirements] = await Promise.all([
-      this.shiftRepo.listByIds({
+      this.shiftRepo.listArrivalShifts({
         churchId,
         shiftIds: assignments.map((a) => a.shiftId as ShiftId),
       }),
@@ -349,7 +350,7 @@ export class DbVolunteerManager implements IVolunteerManager {
       }),
     ]);
     const shiftsById = new Map(
-      shifts.map((shift) => [shift.id as string, shift]),
+      shifts.map((arrival) => [arrival.shift.id as string, arrival]),
     );
     const rolesById = new Map(roles.map((role) => [role.id as string, role]));
     const requirementsById = new Map(
@@ -360,12 +361,13 @@ export class DbVolunteerManager implements IVolunteerManager {
         assignment.participationId as string,
       );
       const { shiftId, roleId } = assignment;
-      const shift = shiftsById.get(shiftId as string);
+      const arrival = shiftsById.get(shiftId as string);
       const role = rolesById.get(roleId as string);
       const event = participation
         ? eventsById.get(participation.eventId as string)
         : undefined;
-      if (!shift || !role) return undefined;
+      if (!arrival || !role) return undefined;
+      const { shift } = arrival;
       const shiftOver =
         compareInstants({ left: shift.endTime, right: now }) <= 0;
       // In progress counts: only Shifts already over drop out. Cancelled
@@ -382,6 +384,7 @@ export class DbVolunteerManager implements IVolunteerManager {
         shiftId: shift.id as string,
         startTime: shift.startTime,
         endTime: shift.endTime,
+        arrivalTime: arrivalTime(arrival),
         ministryId: participation.ministryId as string,
         ministryName:
           ministryNames.get(participation.ministryId as string) ?? '',
@@ -739,9 +742,9 @@ export class DbVolunteerManager implements IVolunteerManager {
     }
     const { ministryId, eventId } = participation;
 
-    const [shift, group, ministry, roles, requirements, shiftAssignments] =
+    const [[arrival], group, ministry, roles, requirements, shiftAssignments] =
       await Promise.all([
-        this.shiftRepo.getById({ churchId, shiftId }),
+        this.shiftRepo.listArrivalShifts({ churchId, shiftIds: [shiftId] }),
         this.eventRepo.getWithEventTimeBlocks({ churchId, eventId }),
         this.ministryRepo.getById({ churchId, id: ministryId }),
         this.roleRepo.listByMinistry({ churchId, ministryId }),
@@ -752,6 +755,8 @@ export class DbVolunteerManager implements IVolunteerManager {
         }),
         this.assignmentRepo.listByShift({ churchId, shiftId }),
       ]);
+    if (!arrival) throw notFound();
+    const { shift } = arrival;
     // A stale link to cancelled work reads as gone, like any other.
     const { eventTimeBlockId } = shift;
     if (inCancelledScope({ group, eventTimeBlockId })) throw notFound();
@@ -871,6 +876,7 @@ export class DbVolunteerManager implements IVolunteerManager {
       eventTitle: event.title,
       startTime: shift.startTime,
       endTime: shift.endTime,
+      arrivalTime: arrivalTime(arrival),
       cycleId: event.cycleId as string,
       ministryId: ministry.id as string,
       ministryName: ministry.name,

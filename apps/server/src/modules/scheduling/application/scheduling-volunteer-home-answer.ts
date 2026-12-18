@@ -19,6 +19,7 @@ import type {
   Assignment,
   AssignmentStatus,
 } from '../domain/entities/assignment';
+import { arrivalTime } from '../domain/services/scheduling/arrival-time';
 import type {
   IVolunteerHomeAnswer,
   VolunteerHomeAnswerInput,
@@ -167,12 +168,12 @@ export class SchedulingVolunteerHomeAnswer implements IVolunteerHomeAnswer {
           ),
       ),
     ];
-    const assignmentShifts = await this.shiftRepo.listByIds({
+    const assignmentShifts = await this.shiftRepo.listArrivalShifts({
       churchId,
       shiftIds: assignmentShiftIds,
     });
     const assignmentShiftsById = new Map(
-      assignmentShifts.map((shift) => [shift.id as string, shift]),
+      assignmentShifts.map((arrival) => [arrival.shift.id as string, arrival]),
     );
 
     const requirements = await this.shiftRepo.listRequirementsByIds({
@@ -193,14 +194,15 @@ export class SchedulingVolunteerHomeAnswer implements IVolunteerHomeAnswer {
       // Narrows the type; the read returns published Assignments only.
       if (!isPublishedStatus(status)) continue;
 
-      const shift = assignmentShiftsById.get(assignment.shiftId as string);
+      const arrival = assignmentShiftsById.get(assignment.shiftId as string);
+      if (!arrival) continue;
+      const { shift } = arrival;
       const participation = participationsById.get(
         assignment.participationId as string,
       );
       const servedEvent =
         participation && eventsById.get(participation.eventId as string);
       if (
-        shift &&
         servedEvent &&
         compareInstants({ left: shift.startTime, right: now }) <= 0
       ) {
@@ -226,7 +228,6 @@ export class SchedulingVolunteerHomeAnswer implements IVolunteerHomeAnswer {
       }
       if (
         !participation ||
-        !shift ||
         compareInstants({ left: shift.endTime, right: now }) <= 0
       )
         continue;
@@ -254,6 +255,7 @@ export class SchedulingVolunteerHomeAnswer implements IVolunteerHomeAnswer {
         sectorName: requirement.sectorName,
         startTime: shift.startTime,
         endTime: shift.endTime,
+        arrivalTime: arrivalTime(arrival),
         status,
         timingState,
         swapRequested: openSwapIds.has(assignment.id as string),

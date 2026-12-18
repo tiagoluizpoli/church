@@ -3,6 +3,7 @@ import type { ShiftId } from '../../branded-ids/shift-id';
 import type { ShiftRequirementId } from '../../branded-ids/shift-requirement-id';
 import type { Shift } from '../../entities/shift';
 import type { ShiftRequirement } from '../../entities/shift-requirement';
+import type { ArrivalShift } from '../../services/scheduling/arrival-time.types';
 import type { WrapUpShift } from '../../services/scheduling/wrap-up-windows.types';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
@@ -219,6 +220,12 @@ export interface CycleCancellations {
 export interface ShiftRepository {
   /** The Church's Shifts among the ids, in one read, earliest start first. */
   listByIds(input: ListShiftsByIdsInput): Promise<Shift[]>;
+  /**
+   * The Church's Shifts among the ids, as `listByIds` reads them, each with
+   * its Ministry's Prep time and whether it is its Ministry's first in its
+   * block. One statement, whatever the Ministry's state.
+   */
+  listArrivalShifts(input: ListShiftsByIdsInput): Promise<ArrivalShift[]>;
   listConflictFacts(
     input: ListShiftConflictFactsInput,
   ): Promise<ShiftConflictFacts[]>;

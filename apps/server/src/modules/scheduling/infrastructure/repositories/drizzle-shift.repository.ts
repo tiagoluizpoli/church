@@ -23,6 +23,7 @@ import {
   isNull,
   lt,
   max,
+  min,
   ne,
   or,
   sql,
@@ -62,6 +63,7 @@ import type {
 import { ACTIVE_ASSIGNMENT_STATUSES } from '../../domain/entities/assignment';
 import type { Shift } from '../../domain/entities/shift';
 import type { ShiftRequirement } from '../../domain/entities/shift-requirement';
+import type { ArrivalShift } from '../../domain/services/scheduling/arrival-time.types';
 import { MAX_WRAP_UP_MINUTES } from '../../domain/services/scheduling/wrap-up-windows';
 import { mapShift } from '../mappers/shift.mapper';
 import { mapShiftRequirement } from '../mappers/shift-requirement.mapper';
@@ -404,6 +406,57 @@ export class DrizzleShiftRepository implements ShiftRepository {
       )
       .orderBy(asc(shift.startTime), asc(shift.id));
     return rows.map(mapShift);
+  }
+
+  async listArrivalShifts({
+    churchId,
+    shiftIds,
+    tx,
+  }: ListShiftsByIdsInput): Promise<ArrivalShift[]> {
+    if (shiftIds.length === 0) return [];
+    const db = getClient({ db: this.db, tx });
+    const sibling = alias(shift, 'arrival_sibling_shift');
+    const blockStart = db
+      .select({ start: min(sibling.startTime) })
+      .from(sibling)
+      .where(
+        and(
+          eq(sibling.participationId, shift.participationId),
+          eq(sibling.eventTimeBlockId, shift.eventTimeBlockId),
+          withChurchIsolation({ table: sibling, churchId }),
+        ),
+      );
+    const rows = await db
+      .select({
+        shift,
+        prepMinutes: ministrySchedulingSettings.prepMinutes,
+        firstInBlock: sql<boolean>`${shift.startTime} = (${blockStart})`,
+      })
+      .from(shift)
+      .innerJoin(
+        ministryParticipation,
+        eq(ministryParticipation.id, shift.participationId),
+      )
+      .innerJoin(
+        ministrySchedulingSettings,
+        eq(
+          ministrySchedulingSettings.ministryId,
+          ministryParticipation.ministryId,
+        ),
+      )
+      .where(
+        and(
+          inArray(shift.id, shiftIds),
+          withChurchIsolation({ table: shift, churchId }),
+          withChurchIsolation({ table: ministryParticipation, churchId }),
+        ),
+      )
+      .orderBy(asc(shift.startTime), asc(shift.id));
+    return rows.map((row) => ({
+      shift: mapShift(row.shift),
+      prepMinutes: row.prepMinutes,
+      firstInBlock: row.firstInBlock,
+    }));
   }
 
   listByParticipation({

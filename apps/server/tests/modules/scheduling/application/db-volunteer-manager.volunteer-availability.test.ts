@@ -439,7 +439,9 @@ describe('volunteer dashboard', () => {
       ]);
       f.participationRepo.listByIds.mockResolvedValue([participation]);
       f.eventRepo.listByIds.mockResolvedValue([event]);
-      f.shiftRepo.listByIds.mockResolvedValue([shift]);
+      f.shiftRepo.listArrivalShifts.mockResolvedValue([
+        { shift, prepMinutes: 0, firstInBlock: true },
+      ]);
       // Every Assignment's requirement exists (non-null FK), with its Sector.
       f.shiftRepo.listRequirementsByIds.mockResolvedValue([
         new ShiftRequirement({
@@ -559,20 +561,21 @@ describe('volunteer dashboard', () => {
           },
         }),
       ]);
-      f.shiftRepo.listByIds.mockImplementation(async ({ shiftIds }) =>
-        shiftIds.map(
-          (shiftId) =>
-            new Shift({
-              id: shiftId,
-              props: {
-                churchId,
-                participationId: participation.id,
-                eventTimeBlockId: EventTimeBlockId.from('block'),
-                startTime: instant(bounds[shiftId as string]?.[0] as string),
-                endTime: instant(bounds[shiftId as string]?.[1] as string),
-              },
-            }),
-        ),
+      f.shiftRepo.listArrivalShifts.mockImplementation(async ({ shiftIds }) =>
+        shiftIds.map((shiftId) => ({
+          prepMinutes: 0,
+          firstInBlock: true,
+          shift: new Shift({
+            id: shiftId,
+            props: {
+              churchId,
+              participationId: participation.id,
+              eventTimeBlockId: EventTimeBlockId.from('block'),
+              startTime: instant(bounds[shiftId as string]?.[0] as string),
+              endTime: instant(bounds[shiftId as string]?.[1] as string),
+            },
+          }),
+        })),
       );
       f.shiftRepo.listRequirementsByIds.mockResolvedValue([
         new ShiftRequirement({

@@ -42,6 +42,8 @@ export interface VolunteerScheduleAssignment {
   shiftId: string;
   startTime: Instant;
   endTime: Instant;
+  /** When to arrive: on the Ministry's first Shift in its block, Prep time before its start; null otherwise. */
+  arrivalTime: Instant | null;
   ministryId: string;
   ministryName: string;
   sectorName: string;
@@ -172,6 +174,8 @@ export interface AssignmentDetail {
   eventTitle: string;
   startTime: Instant;
   endTime: Instant;
+  /** When to arrive: on the Ministry's first Shift in its block, Prep time before its start; null otherwise. */
+  arrivalTime: Instant | null;
   cycleId: string;
   ministryId: string;
   ministryName: string;

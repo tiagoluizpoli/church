@@ -119,6 +119,29 @@ describe('CommandPalette (#219, right-sized from search.spec.ts)', () => {
     ).toBeVisible();
   });
 
+  it.each([
+    ['a Ministry leader', { leadsMinistries: true }, true],
+    ['a Volunteer who leads nothing', { hasVolunteerMembership: true }, false],
+    ['a plain Church Member', {}, false],
+    [
+      'an admin still loading',
+      { isChurchAdmin: true, isResolving: true },
+      false,
+    ],
+  ])('lists Scheduling only where it is held: %s', (_who, persona, listed) => {
+    mockedUseCallerCapabilities.mockReturnValue(
+      callerCapabilitiesState(persona),
+    );
+    render(<CommandPalette open onOpenChange={vi.fn()} />);
+
+    const scheduling = screen.queryByRole('link', {
+      name: new RegExp(
+        m.shell_search_go_to({ label: m.shell_search_scheduling() }),
+      ),
+    });
+    expect(Boolean(scheduling)).toBe(listed);
+  });
+
   it('renders nothing when closed', () => {
     mockedUseCallerCapabilities.mockReturnValue(callerCapabilitiesState());
     const { container } = render(

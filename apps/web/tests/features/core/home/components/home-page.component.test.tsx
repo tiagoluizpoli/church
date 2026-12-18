@@ -686,31 +686,38 @@ describe('HomePage', () => {
     expect(after).not.toEqual(before);
   });
 
-  it("never shows another Church's cached leadership after the Active Church switches", async () => {
+  it("never shows another Church's leadership after the Active Church switches", async () => {
     const otherChurchId = 'church-2';
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
-    const otherRules = callerCapabilitiesFixture({
-      churchId: otherChurchId,
-      ledMinistries: 1,
-    }).rules;
-    const stale = homeSectionQueryKey({
-      section: 'leadership',
-      churchId: otherChurchId,
-      userId: HOME_USER_ID,
-      parts: ['insights', JSON.stringify(otherRules)],
-    });
-    queryClient.setQueryData(stale, { cycles: [], focus: null });
+    const insightsOf = (name: string) =>
+      ({
+        cycles: [
+          { cycleId: 'c', name, needed: 10, filled: 5, asked: 4, answered: 2 },
+        ],
+        focus: null,
+      }) as Awaited<ReturnType<typeof adminApi.getScheduleInsights>>;
+    // The same User leads a Ministry with the same id in both Churches.
     givenCapabilities({ ledMinistries: 1 });
-    renderHomePage({ queryClient });
+    vi.mocked(adminApi.getScheduleInsights).mockResolvedValueOnce(
+      insightsOf('Ciclo da primeira'),
+    );
+    const first = renderHomePage({ queryClient });
+    expect(await screen.findAllByText('Ciclo da primeira')).not.toHaveLength(0);
+    first.unmount();
 
-    await waitFor(() =>
-      expect(vi.mocked(adminApi.getScheduleInsights)).toHaveBeenCalledTimes(1),
+    callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+      callerCapabilitiesFixture({ churchId: otherChurchId, ledMinistries: 1 }),
     );
-    await waitFor(() =>
-      expect(queryClient.getQueryData(stale)).toBeUndefined(),
+    vi.mocked(adminApi.getScheduleInsights).mockResolvedValueOnce(
+      insightsOf('Ciclo da segunda'),
     );
+    renderHomePage({ queryClient, churchId: otherChurchId });
+
+    expect(await screen.findAllByText('Ciclo da segunda')).not.toHaveLength(0);
+    expect(screen.queryAllByText('Ciclo da primeira')).toHaveLength(0);
+    expect(vi.mocked(adminApi.getScheduleInsights)).toHaveBeenCalledTimes(2);
   });
 
   it('shows access-denied, membership-removed and Church-only banners at the top', async () => {

@@ -64,7 +64,7 @@ import { ACTIVE_ASSIGNMENT_STATUSES } from '../../domain/entities/assignment';
 import type { Shift } from '../../domain/entities/shift';
 import type { ShiftRequirement } from '../../domain/entities/shift-requirement';
 import type { ArrivalShift } from '../../domain/services/scheduling/arrival-time.types';
-import { MAX_WRAP_UP_MINUTES } from '../../domain/services/scheduling/wrap-up-windows';
+import { MAX_MINISTRY_MINUTES } from '../../domain/services/scheduling/ministry-minutes';
 import { mapShift } from '../mappers/shift.mapper';
 import { mapShiftRequirement } from '../mappers/shift-requirement.mapper';
 import type { DrizzleShiftRepositoryInput } from './drizzle-shift.repository.types';
@@ -158,11 +158,11 @@ export class DrizzleShiftRepository implements ShiftRepository {
     // Only Assignments this near can start in, or own, a window touching the target.
     const reachFrom = addMinutes({
       instant: target.startTime,
-      minutes: -MAX_WRAP_UP_MINUTES,
+      minutes: -MAX_MINISTRY_MINUTES,
     });
     const reachTo = addMinutes({
       instant: target.endTime,
-      minutes: MAX_WRAP_UP_MINUTES,
+      minutes: MAX_MINISTRY_MINUTES,
     });
     const rows = await getClient({ db: this.db, tx })
       .select({

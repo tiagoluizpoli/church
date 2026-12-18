@@ -7,12 +7,6 @@ import type {
 } from './wrap-up-windows.types';
 
 /**
- * The most a Ministry's Wrap-up time can be, as its setting allows: how far
- * from a Shift a reader looks for Assignments whose windows may touch it.
- */
-export const MAX_WRAP_UP_MINUTES = 240;
-
-/**
  * Wrap-up warning (#1546): someone on a Ministry's last Shift in a block is
  * still busy until its end E plus the Ministry's Wrap-up time W. A manual
  * assign is warned, never refused, when either side starts inside the other's

@@ -819,6 +819,8 @@
   "ministry_module_wrap_up_minutes_label": "Wrap-up time (min)",
   "ministry_module_wrap_up_minutes_hint": "How long after the end time the team keeps working to finish.",
   "ministry_module_minutes_invalid": "Enter a whole number from 0 to {max}.",
+  "ministry_module_minutes_saved_toast": "Times saved",
+  "ministry_module_minutes_leave_description": "Your changes to Prep time and Wrap-up time will be lost.",
   "ministry_renamed_toast": "Ministry renamed",
   "ministry_created_toast": "Ministry created",
   "ministry_roles_list_label": "Roles",

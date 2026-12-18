@@ -1,21 +1,23 @@
-/** The two fields as typed; a draft exists only once the person changes one. */
+/** Both fields as shown: the saved minutes, or what the person typed. */
 export interface MinutesDraft {
   prepMinutes: string;
   wrapUpMinutes: string;
 }
 
+export type MinutesField = keyof MinutesDraft;
+
 /** Which typed fields are refused before sending. */
-export type MinutesRefusal = Partial<Record<keyof MinutesDraft, string>>;
+export type MinutesRefusal = Partial<Record<MinutesField, string>>;
 
 export interface MinistrySchedulingMinutesProps {
   ministryId: string;
-  /** The saved minutes, shown while there is no draft. */
+  /** The saved minutes, shown in every field the person hasn't typed in. */
   prepMinutes: number;
   wrapUpMinutes: number;
   canChange: boolean;
 }
 
 export interface EditMinutesInput {
-  field: keyof MinutesDraft;
+  field: MinutesField;
   text: string;
 }

@@ -37,9 +37,11 @@ export function useSaveMinistryServing({
       adminApi.updateMinistryScheduling(ministryId, { serving }),
     onSuccess: (answer) => {
       queryClient.setQueryData(queryKey, answer);
-      // The Ministries list's "needs review" follows it.
-      void queryClient.invalidateQueries({ queryKey: MINISTRIES_QUERY_KEY });
     },
+    // Read again either way: an answer can land after a newer save, or be lost.
+    // The Ministries list's "needs review" follows it too.
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: MINISTRIES_QUERY_KEY }),
   });
 }
 
@@ -50,22 +52,23 @@ const ARRIVAL_READ_KEYS = [
   homeSectionQueryPrefix({ section: 'serving' }),
 ] as const;
 
-/** Saves Prep and Wrap-up time; the answer is the new state, and arrivals are read again. */
+/**
+ * Saves the minutes given, and only those. Its answer is never written over
+ * the read, which could put back a state a newer switch changed: the read is
+ * fetched again, and the save settles once it has landed.
+ */
 export function useSaveMinistryMinutes({
   ministryId,
 }: UseMinistrySchedulingInput) {
   const queryClient = useQueryClient();
   const queryKey = useMinistrySchedulingKey({ ministryId });
   return useMutation({
-    mutationFn: ({ prepMinutes, wrapUpMinutes }: SaveMinutesInput) =>
-      adminApi.updateMinistryScheduling(ministryId, {
-        prepMinutes,
-        wrapUpMinutes,
-      }),
-    onSuccess: (answer) => {
-      queryClient.setQueryData(queryKey, answer);
+    mutationFn: (minutes: SaveMinutesInput) =>
+      adminApi.updateMinistryScheduling(ministryId, minutes),
+    onSuccess: () => {
       for (const arrivalKey of ARRIVAL_READ_KEYS)
         void queryClient.invalidateQueries({ queryKey: arrivalKey });
     },
+    onSettled: () => queryClient.invalidateQueries({ queryKey }),
   });
 }

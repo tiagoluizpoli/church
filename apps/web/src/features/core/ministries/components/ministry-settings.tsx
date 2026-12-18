@@ -74,7 +74,8 @@ export function MinistrySettings({
               <ul className="divide-y divide-border">
                 {modulesOn.map(({ moduleId, Row }) => (
                   <li key={moduleId} className="py-4 first:pt-0 last:pb-0">
-                    <Row ministryId={ministry.id} />
+                    {/* Keyed by Ministry: another Ministry's settings start clean. */}
+                    <Row key={ministry.id} ministryId={ministry.id} />
                   </li>
                 ))}
               </ul>

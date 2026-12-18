@@ -212,8 +212,18 @@ describe('development upcoming Cycle step', () => {
       where u.email = ${INBOX_PERSONA} and n.church_id = ${seeded.church.id}
       order by n.created_at, n.id`);
 
+    // Every kind but the Church's three: no recipe seeds an Ownership
+    // Transfer, so seeds don't change (spec #1544). One of them turning up
+    // here fails too.
+    const churchKinds: NotificationKind[] = [
+      'ownership_transfer_started',
+      'ownership_transfer_completed',
+      'ownership_transfer_cancelled',
+    ];
     expect([...new Set(rows.map(({ kind }) => kind))].sort()).toEqual(
-      [...NOTIFICATION_KIND_OPTIONS].sort(),
+      NOTIFICATION_KIND_OPTIONS.filter(
+        (kind) => !churchKinds.includes(kind),
+      ).sort(),
     );
     expect(new Set(rows.map(({ unread }) => unread))).toEqual(
       new Set([true, false]),

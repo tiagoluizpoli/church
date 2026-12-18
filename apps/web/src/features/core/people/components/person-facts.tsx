@@ -47,7 +47,8 @@ export function PersonFacts({ person }: MemberDetailProps) {
           }
         />
       </li>
-      {access ? (
+      {/* For who gives roles: a leader who reads their own gets the tab, not the chip. */}
+      {access?.canGiveRoles ? (
         <li>
           <HeaderStatChip
             testId="person-access-chip"

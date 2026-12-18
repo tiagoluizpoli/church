@@ -15,8 +15,6 @@ import {
   accessRoleChangeBodySchema,
   accessRoleChangeResponseSchema,
   changeMinistryAccessBodySchema,
-  churchAccessChangeBodySchema,
-  churchAccessChangeResponseSchema,
   endMinistryMembershipBodySchema,
   endMinistryMembershipResponseSchema,
   membershipOutcomeMapper,
@@ -24,7 +22,6 @@ import {
   ministryMembershipParamsSchema,
   peopleListQuerystringSchema,
   peopleListResponseSchema,
-  personDetailMapper,
   personDetailResponseSchema,
   personParamsSchema,
   setMinistryRolesBodySchema,
@@ -105,50 +102,6 @@ export class PeopleController implements FastifyController {
       dropsOwn: true,
       change: (request) => this.churchAccessManager.revokeAccessRole(request),
     });
-
-    app.patch(
-      '/:memberId/church-access',
-      {
-        schema: {
-          tags: ['people'],
-          operationId: 'changeChurchAccess',
-          summary: "Change a member's Church access",
-          description:
-            'Make a Church Member an admin of the Active Church, or remove their admin access. Nobody may change the access of the Church Owner. Only a ChurchAdmin may call it, never to make themselves admin; an admin may lower themselves. Requesting the current level changes nothing. Church Membership, Ministry Memberships and Roles stay as they are.',
-          params: personParamsSchema,
-          body: churchAccessChangeBodySchema,
-          response: {
-            200: churchAccessChangeResponseSchema,
-            ...authErrorResponses,
-            404: errorResponseSchema,
-            409: errorResponseSchema,
-          },
-        },
-        // A non-admin is refused before any target lookup; the manager rechecks under the Church lock.
-        preHandler: (request) =>
-          this.assertMayChangeOrDropRoles({
-            request,
-            memberId: request.params.memberId,
-            drops: request.body.accessLevel === 'member',
-          }),
-      },
-      async (request, reply) => {
-        const caller = requestCaller({ request });
-        const { churchId, userId: actorId } = caller;
-        const { memberId } = request.params;
-        const { accessLevel } = request.body;
-        const outcome = await this.churchAccessManager.changeChurchAccess({
-          churchId,
-          actorId,
-          memberId,
-          accessLevel,
-        });
-        if (outcome.kind === 'church-owner') {
-          throw new RefusalError({ code: 'CHURCH_OWNER_ROLE_FIXED' });
-        }
-        return reply.send(membershipOutcomeMapper.toResponse(outcome));
-      },
-    );
 
     app.put(
       '/:memberId/ministry-memberships/:membershipId/roles',
@@ -296,7 +249,7 @@ export class PeopleController implements FastifyController {
           operationId: 'getPerson',
           summary: 'Get a person',
           description:
-            'One Church Member of the Active Church with their active Ministry cards. A ChurchAdmin sees every card and the Church access facts; a Ministry leader sees only cards of Ministries they lead and no Church access. A missing, other-Church or out-of-scope member id is one 404.',
+            'One Church Member of the Active Church with their active Ministry cards. A ChurchAdmin sees every card and, in `churchAccess`, the Church-wide Access Roles held and which of them the caller may give or take away; a Ministry leader sees only cards of Ministries they lead, and `churchAccess` on their own page alone. A missing, other-Church or out-of-scope member id is one 404.',
           params: personParamsSchema,
           response: {
             200: personDetailResponseSchema,
@@ -321,7 +274,7 @@ export class PeopleController implements FastifyController {
           memberId: request.params.memberId,
         });
         if (!result) throw new RefusalError({ code: 'NOT_FOUND' });
-        return reply.send(personDetailMapper.toResponse(result));
+        return reply.send(result);
       },
     );
 

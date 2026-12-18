@@ -140,6 +140,7 @@ beforeAll(async () => {
       peopleListRepository: new DrizzlePeopleListRepository({ db }),
       authorityManager,
       config: appConfig,
+      grantableRoles: ['admin', 'finance'],
     }),
     churchAccessManager: new DbChurchAccessManager({
       authorityManager,
@@ -1381,10 +1382,10 @@ describe('PUT /people/:memberId/ministry-memberships/:membershipId/roles', () =>
         steps: [
           () =>
             app.inject({
-              method: 'PATCH',
-              url: `/api/v1/people/${memberId('ben')}/church-access`,
+              method: 'DELETE',
+              url: `/api/v1/people/${memberId('ben')}/access-roles`,
               headers: { [USER_HEADER]: 'ada' },
-              payload: { accessLevel: 'member' },
+              payload: { role: 'admin', ministryId: null },
             }),
           () =>
             changeAccess({
@@ -1408,10 +1409,10 @@ describe('PUT /people/:memberId/ministry-memberships/:membershipId/roles', () =>
         steps: [
           () =>
             app.inject({
-              method: 'PATCH',
-              url: `/api/v1/people/${memberId('ben')}/church-access`,
+              method: 'DELETE',
+              url: `/api/v1/people/${memberId('ben')}/access-roles`,
               headers: { [USER_HEADER]: 'ada' },
-              payload: { accessLevel: 'member' },
+              payload: { role: 'admin', ministryId: null },
             }),
           () =>
             editRoles({

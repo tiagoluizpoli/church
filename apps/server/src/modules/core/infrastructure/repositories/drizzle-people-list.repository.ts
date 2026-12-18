@@ -46,6 +46,7 @@ import {
 } from '../../domain/people-list-cursor';
 import type { PeopleListAccess } from '../../domain/permissions/core-access';
 import {
+  churchRolesHeld,
   isChurchAdmin,
   isChurchOwner,
   leadsMinistry,
@@ -195,7 +196,6 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
   async get({
     churchId,
     visibleTo,
-    tellsChurchAccess,
     memberId,
     callerId,
   }: GetPersonInput): Promise<PersonDetailRecord | undefined> {
@@ -208,6 +208,7 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
         email: user.email,
         isAdmin: rowIsAdmin,
         isOwner: isChurchOwner({ userId: churchMember.userId, churchId }),
+        churchRoles: churchRolesHeld({ userId: churchMember.userId, churchId }),
       })
       .from(churchMember)
       .innerJoin(user, eq(user.id, churchMember.userId))
@@ -335,7 +336,7 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
       )
       .limit(1);
 
-    const detail = {
+    return {
       id: row.id,
       userId: UserId.from(row.userId),
       name: row.name,
@@ -343,14 +344,11 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
       ministries,
       addableMinistries,
       volunteersInAnotherChurch: Boolean(elsewhere),
-    };
-    if (!tellsChurchAccess) return detail;
-    return {
-      ...detail,
       churchAccess: {
         accessLevel: row.isAdmin ? 'admin' : 'member',
         isOwner: row.isOwner,
         isSelf: row.userId === callerId,
+        churchRoles: row.churchRoles,
       },
     };
   }

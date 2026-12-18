@@ -12245,77 +12245,6 @@ export type RevokeAccessRole503 = {
   message: string;
 };
 
-export type ChangeChurchAccessBodyAccessLevel = typeof ChangeChurchAccessBodyAccessLevel[keyof typeof ChangeChurchAccessBodyAccessLevel];
-
-
-export const ChangeChurchAccessBodyAccessLevel = {
-  member: 'member',
-  admin: 'admin',
-} as const;
-
-export type ChangeChurchAccessBody = {
-  accessLevel: ChangeChurchAccessBodyAccessLevel;
-};
-
-export type ChangeChurchAccess200AccessLevel = typeof ChangeChurchAccess200AccessLevel[keyof typeof ChangeChurchAccess200AccessLevel];
-
-
-export const ChangeChurchAccess200AccessLevel = {
-  member: 'member',
-  admin: 'admin',
-} as const;
-
-export type ChangeChurchAccess200 = {
-  memberId: string;
-  accessLevel: ChangeChurchAccess200AccessLevel;
-  changed: boolean;
-};
-
-export type ChangeChurchAccess401 = {
-  error: string;
-  message: string;
-};
-
-export type ChangeChurchAccess403 = {
-  error: string;
-  message: string;
-};
-
-export type ChangeChurchAccess404 = {
-  error: string;
-  message: string;
-};
-
-export type ChangeChurchAccess409 = {
-  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
-  message: string;
-} | {
-  error: string;
-  message: string;
-};
-
-export type ChangeChurchAccess422 = {
-  error: 'VALIDATION_ERROR';
-  message: string;
-  issues: unknown[];
-} | {
-  error: string;
-  message: string;
-  [key: string]: unknown;
-};
-
-export type ChangeChurchAccess503Error = typeof ChangeChurchAccess503Error[keyof typeof ChangeChurchAccess503Error];
-
-
-export const ChangeChurchAccess503Error = {
-  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
-} as const;
-
-export type ChangeChurchAccess503 = {
-  error: ChangeChurchAccess503Error;
-  message: string;
-};
-
 export type SetMinistryRolesBody = {
   /**
      * @maxItems 200
@@ -12626,6 +12555,7 @@ export type GetPerson200MinistriesItem = {
   canEditRoles: boolean;
   canEndMembership: boolean;
   canChangeMinistryAccess: boolean;
+  canDropLeadership: boolean;
 };
 
 export type GetPerson200AddableMinistriesItem = {
@@ -12641,10 +12571,18 @@ export const GetPerson200ChurchAccessAccessLevel = {
   admin: 'admin',
 } as const;
 
+export type GetPerson200ChurchAccessRolesItem = {
+  role: string;
+  canTakeAway: boolean;
+};
+
 export type GetPerson200ChurchAccess = {
   accessLevel: GetPerson200ChurchAccessAccessLevel;
   isOwner: boolean;
   isSelf: boolean;
+  canGiveRoles: boolean;
+  roles: GetPerson200ChurchAccessRolesItem[];
+  givableRoles: string[];
 };
 
 export type GetPerson200 = {
@@ -12654,7 +12592,6 @@ export type GetPerson200 = {
   ministries: GetPerson200MinistriesItem[];
   addableMinistries: GetPerson200AddableMinistriesItem[];
   volunteersInAnotherChurch: boolean;
-  canChangeChurchAccess: boolean;
   churchAccess?: GetPerson200ChurchAccess;
 };
 

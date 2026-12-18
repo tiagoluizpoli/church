@@ -12,7 +12,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
-import type { SelfAwareMembershipDialogProps } from '@/features/core/people/components/membership-dialog.types';
+import type { ChangeMinistryAccessDialogProps } from '@/features/core/people/components/membership-dialog.types';
 import { UpcomingAssignmentsAlert } from '@/features/core/people/components/upcoming-assignments-alert';
 import { MinistryPlaceFields } from '@/shared/ministry-membership/ministry-place-fields';
 import {
@@ -28,9 +28,10 @@ export function ChangeMinistryAccessDialog({
   personName,
   card,
   isSelf,
+  drop,
   open,
   onOpenChange,
-}: SelfAwareMembershipDialogProps) {
+}: ChangeMinistryAccessDialogProps) {
   const { refresh, afterSelfReduction, closeIfStale } = useMembershipChange({
     memberId,
   });
@@ -49,7 +50,12 @@ export function ChangeMinistryAccessDialog({
     !promoting &&
     (serverNeedsRole || card.roles.every((role) => role.archived));
   const selfDemotion = !promoting && isSelf;
-  const label = promoting ? m.people_make_leader() : m.people_make_volunteer();
+  const dropping = promoting ? undefined : drop;
+  const label = promoting
+    ? m.people_make_leader()
+    : dropping
+      ? m.person_access_drop()
+      : m.people_make_volunteer();
   const levels = {
     volunteer: m.ministry_access_level_volunteer(),
     leader: m.ministry_access_level_leader(),
@@ -126,16 +132,27 @@ export function ChangeMinistryAccessDialog({
             <DialogTitle>
               {promoting
                 ? m.people_make_leader_title(names)
-                : selfDemotion
-                  ? m.people_make_volunteer_own_title(names)
-                  : m.people_make_volunteer_title(names)}
+                : dropping
+                  ? m.person_access_drop_title({
+                      role: m.person_access_role_in({
+                        role: levels.leader,
+                        ministry: card.ministryName,
+                      }),
+                    })
+                  : selfDemotion
+                    ? m.people_make_volunteer_own_title(names)
+                    : m.people_make_volunteer_title(names)}
             </DialogTitle>
             <DialogDescription>
               {promoting
                 ? m.people_make_leader_description(names)
-                : selfDemotion
-                  ? m.people_make_volunteer_own_description(names)
-                  : m.people_make_volunteer_description(names)}
+                : dropping
+                  ? dropping.canTakeBack
+                    ? m.person_access_drop_leader_reversible_description(names)
+                    : m.person_access_drop_leader_description(names)
+                  : selfDemotion
+                    ? m.people_make_volunteer_own_description(names)
+                    : m.people_make_volunteer_description(names)}
             </DialogDescription>
           </DialogHeader>
           <p className="font-medium text-sm">
@@ -191,7 +208,11 @@ export function ChangeMinistryAccessDialog({
             >
               {m.people_access_cancel()}
             </Button>
-            <Button type="submit" disabled={pending}>
+            <Button
+              type="submit"
+              variant={dropping ? 'destructive' : 'default'}
+              disabled={pending}
+            >
               {pending ? <Spinner /> : null}
               {pending ? m.people_access_saving() : label}
             </Button>

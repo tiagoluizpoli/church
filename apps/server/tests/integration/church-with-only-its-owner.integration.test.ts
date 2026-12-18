@@ -46,6 +46,7 @@ const people = new DbPeopleListManager({
   config: {
     people: { pageSize: 20, maxPageSize: 50, answersMaxPageSize: 200 },
   },
+  grantableRoles: ['admin', 'finance'],
 });
 
 let fixture: TwoChurchIdentityFixture;
@@ -173,11 +174,13 @@ describe('a Church whose only admin is its Owner', () => {
       memberId: row?.id ?? '',
       callerId: ownerId,
     });
-    expect(person?.canChangeChurchAccess).toBe(true);
-    expect(person?.person.churchAccess).toEqual({
+    expect(person?.churchAccess).toEqual({
       accessLevel: 'admin',
       isOwner: true,
       isSelf: true,
+      canGiveRoles: true,
+      roles: [{ role: 'owner', canTakeAway: false }],
+      givableRoles: [],
     });
   });
 

@@ -75,6 +75,7 @@ beforeAll(async () => {
       config: {
         people: { pageSize: 20, maxPageSize: 50, answersMaxPageSize: 200 },
       },
+      grantableRoles: ['admin', 'finance'],
     }),
     churchAccessManager: {} as never,
     ministryMembershipManager: {} as never,
@@ -649,10 +650,13 @@ describe('GET /people/{memberId}', () => {
       id: member('shared'),
       name: 'Sam Shared',
       email: 'shared@people.test',
-      canChangeChurchAccess: true,
       addableMinistries: [{ id: ushersId, name: 'Ushers' }],
       volunteersInAnotherChurch: false,
-      churchAccess: { accessLevel: 'member', isOwner: false },
+      churchAccess: {
+        accessLevel: 'member',
+        isOwner: false,
+        canGiveRoles: true,
+      },
     });
     expect(
       body.ministries.map((m: { ministryName: string }) => m.ministryName),
@@ -672,6 +676,9 @@ describe('GET /people/{memberId}', () => {
       accessLevel: 'admin',
       isOwner: true,
       isSelf: true,
+      canGiveRoles: true,
+      roles: [{ role: 'owner', canTakeAway: false }],
+      givableRoles: [],
     });
   });
 
@@ -712,7 +719,6 @@ describe('GET /people/{memberId}', () => {
     expect(body.ministries).toHaveLength(1);
     expect(body.ministries[0].ministryName).toBe('Worship');
     expect(body).not.toHaveProperty('churchAccess');
-    expect(body.canChangeChurchAccess).toBe(false);
     expect(JSON.stringify(body)).not.toContain('Kids');
   });
 

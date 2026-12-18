@@ -1,0 +1,32 @@
+/* Dar perfil (DESIGN.md, Sheets & Overlays), loaded with the person's route and out of the entry
+   stylesheet's budget: the role on the left, where it applies on the right. */
+
+.give-role-columns {
+  display: grid;
+  gap: 1.5rem;
+}
+@media (min-width: 48rem) {
+  .give-role-columns {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 2rem;
+  }
+  .give-role-place {
+    border-left: 1px solid var(--border);
+    padding-left: 2rem;
+  }
+  /* Somebody in many Ministries scrolls the list, not the dialog. */
+  .give-role-places {
+    max-height: 18rem;
+    overflow-y: auto;
+    /* Room for the cards' focus rings inside the scroll box. */
+    width: calc(100% + 0.5rem);
+    margin: -0.25rem;
+    padding: 0.25rem;
+  }
+}
+/* A role that can't be given stays readable: only its radio fades. */
+.give-role-option[data-unavailable],
+.give-role-option[data-unavailable]:hover {
+  background-color: color-mix(in oklab, var(--muted) 45%, transparent);
+  cursor: not-allowed;
+}

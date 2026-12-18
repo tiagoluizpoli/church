@@ -95,6 +95,7 @@ beforeAll(async () => {
         peopleListRepository: new DrizzlePeopleListRepository({ db }),
         authorityManager,
         config: appConfig,
+        grantableRoles: ['admin', 'finance'],
       }),
       churchAccessManager: {} as never,
       ministryMembershipManager: {} as never,

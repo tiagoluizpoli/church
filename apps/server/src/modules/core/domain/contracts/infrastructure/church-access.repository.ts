@@ -39,16 +39,6 @@ export interface SaveAccessRoleChangeInput {
   tx: TransactionContext;
 }
 
-export interface SaveChurchAccessChangeInput {
-  churchId: ChurchId;
-  actorId: UserId;
-  target: ChurchAccessTarget;
-  accessLevel: ChurchAccessLevel;
-  correlationId: string;
-  changedAt: Date;
-  tx: TransactionContext;
-}
-
 /**
  * Church access is an Admin or Owner grant. Every method runs inside the
  * caller's transaction, after `lockChurch`.
@@ -60,8 +50,6 @@ export interface ChurchAccessRepository {
   findTarget(
     input: FindChurchAccessTargetInput,
   ): Promise<ChurchAccessTarget | undefined>;
-  /** Writes the new access and its one `church_access_changed` audit row. */
-  saveChange(input: SaveChurchAccessChangeInput): Promise<void>;
   /**
    * Gives or takes one Church-wide Access Role and writes its one
    * `access_role_granted` or `access_role_revoked` audit row.

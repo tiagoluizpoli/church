@@ -83,6 +83,7 @@ function card(
     canEditRoles: true,
     canEndMembership: false,
     canChangeMinistryAccess: false,
+    canDropLeadership: false,
     ...overrides,
   };
 }
@@ -92,7 +93,6 @@ function detail(ministries = [card()]): GetPerson200 {
     id: 'mem-1',
     name: 'Ana Souza',
     email: 'ana@example.com',
-    canChangeChurchAccess: false,
     addableMinistries: [],
     volunteersInAnotherChurch: false,
     ministries,

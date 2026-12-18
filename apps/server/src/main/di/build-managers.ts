@@ -649,12 +649,18 @@ export function buildManagers({
       defaultPageSize: config.invitations.pageSize,
     });
 
+  // The Church-wide Access Roles one person gives another, each Module's own.
+  const grantableRoles = [
+    ...coreGrantedChurchRoles,
+    ...billingGrantedChurchRoles,
+  ];
   const peopleListManager =
     overrides.peopleListManager ??
     new DbPeopleListManager({
       peopleListRepository,
       authorityManager,
       config,
+      grantableRoles,
     });
   const ministryMembersListManager =
     overrides.ministryMembersListManager ??
@@ -691,7 +697,7 @@ export function buildManagers({
       authorityManager,
       churchAccessRepository,
       unitOfWork,
-      grantableRoles: [...coreGrantedChurchRoles, ...billingGrantedChurchRoles],
+      grantableRoles,
     });
 
   const ministryMembershipManager =

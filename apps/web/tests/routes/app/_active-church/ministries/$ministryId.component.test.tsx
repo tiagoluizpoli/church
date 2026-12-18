@@ -1230,7 +1230,6 @@ describe('/app/ministries/$ministryId/members: row actions', () => {
       id: 'm-ana',
       name: 'Ana Souza',
       email: 'm-ana@church.test',
-      canChangeChurchAccess: false,
       addableMinistries: [],
       volunteersInAnotherChurch: false,
       ministries: [
@@ -1243,6 +1242,7 @@ describe('/app/ministries/$ministryId/members: row actions', () => {
           roles: [{ id: BASS, name: 'Baixo', archived: false }],
           canEditRoles: true,
           canChangeMinistryAccess: true,
+          canDropLeadership: false,
           canEndMembership: true,
           ...hints,
         },

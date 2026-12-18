@@ -5,8 +5,6 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
-  ChangeChurchAccess200,
-  ChangeChurchAccessBody,
   ChangeMinistryAccess200,
   ChangeMinistryAccessBody,
   EndMinistryMembership200,
@@ -59,21 +57,6 @@ const revokeAccessRole = (
       );
     }
   /**
- * Make a Church Member an admin of the Active Church, or remove their admin access. Nobody may change the access of the Church Owner. Only a ChurchAdmin may call it, never to make themselves admin; an admin may lower themselves. Requesting the current level changes nothing. Church Membership, Ministry Memberships and Roles stay as they are.
- * @summary Change a member's Church access
- */
-const changeChurchAccess = (
-    memberId: string,
-    changeChurchAccessBody: ChangeChurchAccessBody,
- ) => {
-      return apiClient<ChangeChurchAccess200>(
-      {url: `/api/v1/people/${memberId}/church-access`, method: 'PATCH',
-      headers: {'Content-Type': 'application/json', },
-      data: changeChurchAccessBody
-    },
-      );
-    }
-  /**
  * Replace the complete Role set of one active Ministry Membership; omitted Roles are removed. A ChurchAdmin edits any membership; a Ministry leader edits volunteer-level members of a Ministry they lead and their own. Only active Roles of that Ministry may be added; held archived Roles may be kept or removed. A volunteer-level membership keeps at least one Role. Removing a Role an upcoming Assignment depends on is refused with every such Assignment. The same set changes nothing.
  * @summary Set a Ministry member's Roles
  */
@@ -122,7 +105,7 @@ const endMinistryMembership = (
       );
     }
   /**
- * One Church Member of the Active Church with their active Ministry cards. A ChurchAdmin sees every card and the Church access facts; a Ministry leader sees only cards of Ministries they lead and no Church access. A missing, other-Church or out-of-scope member id is one 404.
+ * One Church Member of the Active Church with their active Ministry cards. A ChurchAdmin sees every card and, in `churchAccess`, the Church-wide Access Roles held and which of them the caller may give or take away; a Ministry leader sees only cards of Ministries they lead, and `churchAccess` on their own page alone. A missing, other-Church or out-of-scope member id is one 404.
  * @summary Get a person
  */
 const getPerson = (
@@ -146,10 +129,9 @@ const listPeople = (
     },
       );
     }
-  return {grantAccessRole,revokeAccessRole,changeChurchAccess,setMinistryRoles,changeMinistryAccess,endMinistryMembership,getPerson,listPeople}};
+  return {grantAccessRole,revokeAccessRole,setMinistryRoles,changeMinistryAccess,endMinistryMembership,getPerson,listPeople}};
 export type GrantAccessRoleResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPeople>['grantAccessRole']>>>
 export type RevokeAccessRoleResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPeople>['revokeAccessRole']>>>
-export type ChangeChurchAccessResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPeople>['changeChurchAccess']>>>
 export type SetMinistryRolesResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPeople>['setMinistryRoles']>>>
 export type ChangeMinistryAccessResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPeople>['changeMinistryAccess']>>>
 export type EndMinistryMembershipResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPeople>['endMinistryMembership']>>>

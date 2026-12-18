@@ -15,7 +15,6 @@ import type {
   FindChurchAccessTargetInput,
   LockChurchAccessInput,
   SaveAccessRoleChangeInput,
-  SaveChurchAccessChangeInput,
 } from '../../domain/contracts/infrastructure/church-access.repository';
 import {
   churchRolesHeld,
@@ -67,34 +66,6 @@ export class DrizzleChurchAccessRepository implements ChurchAccessRepository {
       isOwner: row.isOwner,
       churchRoles: row.churchRoles,
     };
-  }
-
-  async saveChange({
-    churchId,
-    actorId,
-    target,
-    accessLevel,
-    correlationId,
-    changedAt,
-    tx,
-  }: SaveChurchAccessChangeInput): Promise<void> {
-    const db = getClient({ db: this.db, tx });
-    const person = { db, churchId, userId: target.userId };
-    if (accessLevel === 'admin') await grantChurchAdmin(person);
-    else await revokeChurchAdmin(person);
-    await db.insert(identityAudit).values({
-      churchId,
-      actorId,
-      subjectId: target.userId,
-      action: 'church_access_changed',
-      details: {
-        churchMembershipId: target.memberId,
-        before: target.accessLevel,
-        after: accessLevel,
-      },
-      correlationId,
-      timestamp: changedAt,
-    });
   }
 
   async saveRoleChange({

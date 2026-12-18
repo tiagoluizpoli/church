@@ -1,7 +1,5 @@
 import { instantSchema } from '@lunalabs/time';
 import { z } from 'zod';
-import { CHURCH_ACCESS_LEVEL_OPTIONS } from '../../domain/authority/types';
-import type { PersonDetailResult } from '../../domain/contracts/application/people-list-manager';
 import { MINISTRY_ACCESS_LEVEL_OPTIONS } from '../../domain/entities/ministry-membership';
 import {
   NO_MINISTRY_FILTER,
@@ -91,35 +89,30 @@ export const personDetailResponseSchema = z.object({
       canEndMembership: z.boolean(),
       /** Same, for Make leader / Make volunteer. */
       canChangeMinistryAccess: z.boolean(),
+      /** The person is the caller, leads here and may step down. */
+      canDropLeadership: z.boolean(),
     }),
   ),
   /** Active Ministries the caller may add this person to (scope-limited), by name then id. */
   addableMinistries: z.array(z.object({ id: z.string(), name: z.string() })),
   /** Active Volunteer profile in another Church, which is never named; only they can transfer. */
   volunteersInAnotherChurch: z.boolean(),
-  /** Presentation hints; false grants nothing and true is never trusted back. */
-  canChangeChurchAccess: z.boolean(),
-  /** ChurchAdmin only; absent for Ministry leaders. */
+  /** For a caller who gives roles, and for a person who holds one they may drop; absent for anyone else. */
   churchAccess: z
     .object({
       accessLevel: z.enum(['member', 'admin']),
-      /** The Church's Owner, who reads as `admin` and whose Church access nobody changes. */
+      /** The Church's Owner, who reads as `admin` and whose Owner role nobody gives or takes away. */
       isOwner: z.boolean(),
-      /** The member is the caller; demoting them ends the caller's own administration. */
+      /** The person is the caller: taking a role away is dropping it. */
       isSelf: z.boolean(),
+      /** The caller gives Access Roles in this Church, even if none to this person. */
+      canGiveRoles: z.boolean(),
+      /** The Church-wide Access Roles held. The hints below grant nothing; each operation authorizes on its own. */
+      roles: z.array(z.object({ role: z.string(), canTakeAway: z.boolean() })),
+      /** The Church-wide Access Roles the caller may give this person now. */
+      givableRoles: z.array(z.string()),
     })
     .optional(),
-});
-
-export const churchAccessChangeBodySchema = z.object({
-  accessLevel: z.enum(CHURCH_ACCESS_LEVEL_OPTIONS),
-});
-
-export const churchAccessChangeResponseSchema = z.object({
-  memberId: z.string(),
-  accessLevel: z.enum(CHURCH_ACCESS_LEVEL_OPTIONS),
-  /** False when the member already had the requested access; nothing was written. */
-  changed: z.boolean(),
 });
 
 /** Any name: one these operations don't give is refused, not invalid. */
@@ -221,12 +214,5 @@ export const membershipOutcomeMapper = {
     }
     const { kind: _applied, ...result } = outcome;
     return result;
-  },
-};
-
-export const personDetailMapper = {
-  /** The person with the caller's capabilities over them, flattened. */
-  toResponse({ person, ...capabilities }: PersonDetailResult) {
-    return { ...person, ...capabilities };
   },
 };

@@ -93,10 +93,6 @@ export const coreOperations: OperationDeclarations<CorePermission> = {
     permission: 'core:access-roles.change',
     onYourself: 'core:own-access-roles.change',
   },
-  changeChurchAccess: {
-    permission: 'core:access-roles.change',
-    onYourself: 'core:own-access-roles.change',
-  },
   changeMinistryAccess: {
     permission: 'core:access-roles.change',
     onYourself: 'core:own-access-roles.change',

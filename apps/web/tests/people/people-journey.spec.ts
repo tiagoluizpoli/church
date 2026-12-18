@@ -108,14 +108,23 @@ test.describe('J2 — maintain People after joining', () => {
         .getByRole('link', { name: m.person_tab_access({}, PT) })
         .click();
       await page
-        .getByRole('button', { name: m.people_make_admin({}, PT) })
+        .getByRole('button', { name: m.person_access_give({}, PT) })
         .click();
-      await page
-        .getByRole('alertdialog')
-        .getByRole('button', { name: m.people_make_admin({}, PT) })
+      const give = page.getByRole('dialog');
+      await give
+        .getByRole('radio', { name: m.access_role_admin({}, PT) })
+        .click();
+      await expectLandscapeDialog({ dialog: give });
+      await give
+        .getByRole('button', { name: m.person_access_give({}, PT) })
         .click();
       await expect(
-        page.getByText(m.people_made_admin_toast({ name: leader.name }, PT)),
+        page.getByText(
+          m.person_access_given_toast(
+            { name: leader.name, role: m.access_role_admin({}, PT) },
+            PT,
+          ),
+        ),
       ).toBeVisible();
 
       const after = await fetchJson<CallerCapabilities>({

@@ -4,8 +4,6 @@ import type {
   AccessRoleChangeOutcome,
   AccessRoleChangeRequest,
   ChangeAccessRoleInput,
-  ChangeChurchAccessOutcome,
-  ChangeChurchAccessRequest,
   DbChurchAccessManagerDependencies,
   IChurchAccessManager,
   IsOwnMembershipRequest,
@@ -40,48 +38,6 @@ export class DbChurchAccessManager implements IChurchAccessManager {
     this.churchAccessRepository = churchAccessRepository;
     this.unitOfWork = unitOfWork;
     this.grantableRoles = grantableRoles;
-  }
-
-  changeChurchAccess({
-    churchId,
-    actorId,
-    memberId,
-    accessLevel,
-  }: ChangeChurchAccessRequest): Promise<ChangeChurchAccessOutcome> {
-    const repository = this.churchAccessRepository;
-    return this.unitOfWork.run(async (tx) => {
-      await repository.lockChurch({ churchId, tx });
-      const target = await repository.findTarget({ churchId, memberId, tx });
-      if (!target) return { kind: 'not-found' };
-      // Administrador given or taken, under the rules of the two operations.
-      const allowed = await this.mayChange({
-        churchId,
-        actorId,
-        accessRole: ADMIN_ROLE,
-        isSelf: target.userId === actorId,
-        grants: accessLevel === 'admin',
-        tx,
-      });
-      if (!allowed) return { kind: 'forbidden' };
-
-      const applied = { kind: 'applied', memberId, accessLevel } as const;
-      if (target.accessLevel === accessLevel) {
-        return { ...applied, changed: false };
-      }
-      // Nobody changes the Owner's Church-wide role, the Owner included.
-      if (target.isOwner) return { kind: 'church-owner' };
-
-      await repository.saveChange({
-        churchId,
-        actorId,
-        target,
-        accessLevel,
-        correlationId: crypto.randomUUID(),
-        changedAt: nowAsDate(),
-        tx,
-      });
-      return { ...applied, changed: true };
-    });
   }
 
   grantAccessRole(

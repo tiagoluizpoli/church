@@ -72,6 +72,7 @@ const LEADER_HELD: HeldPermission[] = [
 const MEMBER_OWN: OwnPermission[] = [
   'core:own-notifications.view',
   'core:own-notifications.change',
+  'core:own-access-roles.change',
 ];
 
 const VOLUNTEER_OWN: OwnPermission[] = [
@@ -105,7 +106,12 @@ function fixtureRules({
   if (isChurchAdmin) {
     hold('core:access-roles.change', {
       churchId,
-      accessRole: { in: ['admin', 'ministry-leader'] },
+      accessRole: 'admin',
+      isSelf: false,
+    });
+    hold('core:access-roles.change', {
+      churchId,
+      accessRole: 'ministry-leader',
     });
     for (const permission of ADMIN_HELD) hold(permission, { churchId });
   }

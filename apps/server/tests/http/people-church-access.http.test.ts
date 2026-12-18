@@ -90,6 +90,7 @@ beforeAll(async () => {
       config: {
         people: { pageSize: 20, maxPageSize: 50, answersMaxPageSize: 200 },
       },
+      grantableRoles: ['admin', 'finance'],
     }),
     churchAccessManager: new DbChurchAccessManager({
       authorityManager,
@@ -241,15 +242,6 @@ const headersOf = ({ as, locale }: CallInput) => ({
   cookies: locale ? { [testLocale.localeCookieName]: locale } : {},
 });
 
-function changeChurchAccess({ accessLevel, ...call }: ChangeInput) {
-  return app.inject({
-    method: 'PATCH',
-    url: `/api/v1/people/${call.target}/church-access`,
-    ...headersOf(call),
-    payload: { accessLevel },
-  });
-}
-
 /** `grantAccessRole` (POST) or `revokeAccessRole` (DELETE). */
 function roleCall({ method, payload, ...call }: RoleCallInput) {
   return app.inject({
@@ -271,8 +263,8 @@ const grant = ({ role, ministryId = null, ...call }: GrantInput) =>
 const revoke = ({ role, ministryId = null, ...call }: GrantInput) =>
   roleCall({ ...call, method: 'DELETE', payload: { role, ministryId } });
 
-/** Administrador through the two new operations, as the level it leaves. */
-function changeAdminRole({ accessLevel, ...call }: ChangeInput) {
+/** Administrador through the two operations, as the level it leaves. */
+function change({ accessLevel, ...call }: ChangeInput) {
   return accessLevel === 'admin'
     ? grant({ ...call, role: 'admin' })
     : revoke({ ...call, role: 'admin' });
@@ -290,44 +282,18 @@ interface AuditInput {
   after: 'admin' | 'member';
 }
 
-/** One way to change somebody's Administrador, what it answers and audits. */
-interface AccessOperation {
-  name: string;
-  change: (input: ChangeInput) => ReturnType<typeof changeChurchAccess>;
-  answer: (input: AnswerInput) => object;
-  /** The audit row's action and details. */
-  audit: (input: AuditInput) => object;
-  /** Every action it audits with. */
-  actions: string[];
-}
+const answer = ({ memberId, changed }: AnswerInput) => ({
+  memberId,
+  role: 'admin',
+  ministryId: null,
+  changed,
+});
 
-const OPERATIONS: AccessOperation[] = [
-  {
-    name: 'PATCH /people/:memberId/church-access',
-    change: changeChurchAccess,
-    answer: (input) => input,
-    audit: ({ memberId: churchMembershipId, before, after }) => ({
-      action: 'church_access_changed',
-      details: { churchMembershipId, before, after },
-    }),
-    actions: ['church_access_changed'],
-  },
-  {
-    name: 'POST and DELETE /people/:memberId/access-roles',
-    change: changeAdminRole,
-    answer: ({ memberId, changed }) => ({
-      memberId,
-      role: 'admin',
-      ministryId: null,
-      changed,
-    }),
-    audit: ({ memberId: churchMembershipId, after }) => ({
-      action: after === 'admin' ? 'access_role_granted' : 'access_role_revoked',
-      details: { churchMembershipId, role: 'admin', ministryId: null },
-    }),
-    actions: ['access_role_granted', 'access_role_revoked'],
-  },
-];
+/** The audit row's action and details. */
+const audit = ({ memberId: churchMembershipId, after }: AuditInput) => ({
+  action: after === 'admin' ? 'access_role_granted' : 'access_role_revoked',
+  details: { churchMembershipId, role: 'admin', ministryId: null },
+});
 
 async function roleOf(id: string) {
   const [row] = await db
@@ -364,8 +330,7 @@ async function restoreAdmins(held: string[]) {
   );
 }
 
-describe.each(OPERATIONS)('$name', (operation) => {
-  const { change, answer, audit } = operation;
+describe('POST and DELETE /people/:memberId/access-roles, Administrador', () => {
   it('promotes a member and records one complete audit at the server clock', async () => {
     const res = await change({
       as: 'ada',
@@ -509,7 +474,6 @@ describe.each(OPERATIONS)('$name', (operation) => {
     });
     expect(detail.statusCode).toBe(200);
     expect(detail.json().churchAccess).toBeUndefined();
-    expect(detail.json().canChangeChurchAccess).toBe(false);
   });
 
   it('refuses a non-admin with 403 before looking up the target', async () => {
@@ -557,21 +521,19 @@ describe.each(OPERATIONS)('$name', (operation) => {
     expect(await audits()).toHaveLength(2);
   });
 
-  it.runIf(operation.change === changeChurchAccess)(
-    'rejects an access level other than member or admin',
-    async () => {
-      for (const accessLevel of ['owner', '', undefined]) {
-        const res = await change({
-          as: 'ada',
-          target: memberId('pat'),
-          accessLevel,
-        });
-        expect(res.statusCode, String(accessLevel)).toBe(422);
-        expect(res.json().error).toBe('VALIDATION_ERROR');
-      }
-      expect(await audits()).toEqual([]);
-    },
-  );
+  it('rejects a role that is no name', async () => {
+    for (const role of ['', undefined]) {
+      const res = await roleCall({
+        as: 'ada',
+        target: memberId('pat'),
+        method: 'POST',
+        payload: { role, ministryId: null },
+      });
+      expect(res.statusCode, String(role)).toBe(422);
+      expect(res.json().error).toBe('VALIDATION_ERROR');
+    }
+    expect(await audits()).toEqual([]);
+  });
 
   it('rolls the access change back when the audit cannot be written', async () => {
     await db.execute(sql`
@@ -580,9 +542,7 @@ describe.each(OPERATIONS)('$name', (operation) => {
     `);
     await db.execute(sql`
       CREATE TRIGGER test_fail_church_access_audit BEFORE INSERT ON identity_audit
-      FOR EACH ROW WHEN (NEW.action::text IN (${sql.raw(
-        operation.actions.map((action) => `'${action}'`).join(', '),
-      )}))
+      FOR EACH ROW WHEN (NEW.action::text IN ('access_role_granted', 'access_role_revoked'))
       EXECUTE FUNCTION test_fail_church_access_audit()
     `);
     try {
@@ -615,6 +575,10 @@ describe.each(OPERATIONS)('$name', (operation) => {
       accessLevel: 'admin',
       isOwner: false,
       isSelf: true,
+      canGiveRoles: true,
+      // Dropped, never given to yourself.
+      roles: [{ role: 'admin', canTakeAway: true }],
+      givableRoles: [],
     });
     expect((await detail(memberId('ben'))).json().churchAccess.isSelf).toBe(
       false,
@@ -661,42 +625,21 @@ describe.each(OPERATIONS)('$name', (operation) => {
       });
     });
 
-    it.runIf(operation.change === changeChurchAccess)(
-      'reads as an admin, so making them one changes nothing',
-      async () => {
-        const res = await change({
-          as: 'ada',
-          target: memberId('olga'),
-          accessLevel: 'admin',
-        });
-        expect(res.statusCode).toBe(200);
-        expect(res.json()).toEqual({
-          memberId: memberId('olga'),
-          accessLevel: 'admin',
-          changed: false,
-        });
-        expect(await roleOf(memberId('olga'))).toBe('owner');
-      },
-    );
-
-    it.runIf(operation.change === changeAdminRole)(
-      'is never given Administrador by an Admin: 409, nothing written',
-      async () => {
-        const res = await change({
-          as: 'ada',
-          target: memberId('olga'),
-          accessLevel: 'admin',
-        });
-        expect(res.statusCode).toBe(409);
-        expect(res.json().error).toBe('CHURCH_OWNER_ROLE_FIXED');
-        expect(await adminsOf(CHURCH_A)).toEqual([
-          'ada admin',
-          'ben admin',
-          'olga owner',
-        ]);
-        expect(await audits()).toEqual([]);
-      },
-    );
+    it('is never given Administrador by an Admin: 409, nothing written', async () => {
+      const res = await change({
+        as: 'ada',
+        target: memberId('olga'),
+        accessLevel: 'admin',
+      });
+      expect(res.statusCode).toBe(409);
+      expect(res.json().error).toBe('CHURCH_OWNER_ROLE_FIXED');
+      expect(await adminsOf(CHURCH_A)).toEqual([
+        'ada admin',
+        'ben admin',
+        'olga owner',
+      ]);
+      expect(await audits()).toEqual([]);
+    });
 
     it('makes and unmakes an Admin, who never becomes Owner', async () => {
       for (const [accessLevel, stored] of [
@@ -803,6 +746,10 @@ describe.each(OPERATIONS)('$name', (operation) => {
           accessLevel: 'admin',
           isOwner: true,
           isSelf: as === 'olga',
+          canGiveRoles: true,
+          roles: [{ role: 'owner', canTakeAway: false }],
+          // An Admin gives no Financeiro, and the Owner nothing to themselves.
+          givableRoles: [],
         });
         const admin = await detail(as, memberId('ben'));
         expect(admin.churchAccess.isOwner).toBe(false);
@@ -1167,7 +1114,128 @@ describe('giving, taking away and dropping an Access Role', () => {
       headers: { [USER_HEADER]: as },
     });
     expect(res.statusCode).toBe(200);
-    expect(res.json().canChangeChurchAccess).toBe(true);
-    expect(res.json().churchAccess).toMatchObject({ isSelf: true });
+    expect(res.json().churchAccess).toMatchObject({
+      isSelf: true,
+      canGiveRoles: true,
+    });
+  });
+
+  describe('what getPerson tells each reader', () => {
+    const detail = async ({ as, target }: { as: string; target: string }) => {
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/v1/people/${memberId(target)}`,
+        headers: { [USER_HEADER]: as },
+      });
+      expect(res.statusCode).toBe(200);
+      return res.json();
+    };
+    const accessSeen = async (call: { as: string; target: string }) => {
+      const { churchAccess } = await detail(call);
+      const { canGiveRoles, roles, givableRoles } = churchAccess;
+      return { canGiveRoles, roles, givableRoles };
+    };
+
+    it.each([
+      [
+        'the Owner on a Member',
+        'olga',
+        'pat',
+        { roles: [], givableRoles: ['admin', 'finance'] },
+      ],
+      [
+        'the Owner on an Admin',
+        'olga',
+        'ada',
+        {
+          roles: [{ role: 'admin', canTakeAway: true }],
+          givableRoles: ['finance'],
+        },
+      ],
+      [
+        'the Owner on a Finance holder',
+        'olga',
+        'fin',
+        {
+          roles: [{ role: 'finance', canTakeAway: true }],
+          givableRoles: ['admin'],
+        },
+      ],
+      [
+        'an Admin on a Member',
+        'ada',
+        'pat',
+        { roles: [], givableRoles: ['admin'] },
+      ],
+      [
+        'an Admin on another Admin',
+        'ada',
+        'ben',
+        { roles: [{ role: 'admin', canTakeAway: true }], givableRoles: [] },
+      ],
+      [
+        'an Admin on a Finance holder',
+        'ada',
+        'fin',
+        {
+          roles: [{ role: 'finance', canTakeAway: false }],
+          givableRoles: ['admin'],
+        },
+      ],
+    ])('%s', async (_, as, target, expected) => {
+      expect(await accessSeen({ as, target })).toEqual({
+        canGiveRoles: true,
+        ...expected,
+      });
+    });
+
+    it('fixes the Owner role and Administrador of an Owner who was also given it', async () => {
+      await db.insert(accessGrant).values([
+        { churchId: CHURCH_A, userId: 'olga', role: 'admin' },
+        { churchId: CHURCH_A, userId: 'olga', role: 'finance' },
+      ]);
+      expect(await accessSeen({ as: 'olga', target: 'olga' })).toEqual({
+        canGiveRoles: true,
+        roles: [
+          { role: 'owner', canTakeAway: false },
+          { role: 'admin', canTakeAway: false },
+          { role: 'finance', canTakeAway: true },
+        ],
+        givableRoles: [],
+      });
+    });
+
+    it('tells a leader of their own roles on their own page only, and gives them nothing to give', async () => {
+      const own = await detail({ as: 'wes', target: 'wes' });
+      expect(own.churchAccess).toEqual({
+        accessLevel: 'member',
+        isOwner: false,
+        isSelf: true,
+        canGiveRoles: false,
+        roles: [],
+        givableRoles: [],
+      });
+      // Stepping down is its own hint: nobody's level is theirs to change.
+      expect(own.ministries).toMatchObject([
+        { canDropLeadership: true, canChangeMinistryAccess: false },
+      ]);
+
+      const other = await detail({ as: 'wes', target: 'ben' });
+      expect(other).not.toHaveProperty('churchAccess');
+      expect(other.ministries).toMatchObject([
+        { canDropLeadership: false, canChangeMinistryAccess: false },
+      ]);
+    });
+
+    it('offers a leader their own Financeiro to drop', async () => {
+      await db
+        .insert(accessGrant)
+        .values({ churchId: CHURCH_A, userId: 'wes', role: 'finance' });
+      expect(await accessSeen({ as: 'wes', target: 'wes' })).toEqual({
+        canGiveRoles: false,
+        roles: [{ role: 'finance', canTakeAway: true }],
+        givableRoles: [],
+      });
+    });
   });
 });

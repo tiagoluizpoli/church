@@ -35,10 +35,14 @@ export interface MinistryMemberRecord extends MinistryReach {
   operation: 'add' | 'editRoles' | 'endMembership';
 }
 
-/** The Access Role given or taken, in one Ministry or, with null, Church-wide. */
+/**
+ * The Access Role given or taken, in one Ministry or, with null, Church-wide.
+ * `isSelf`: the person it is given to or taken from is the caller.
+ */
 export interface AccessRoleRecord extends ChurchScoped {
   accessRole: string;
   ministryId: string | null;
+  isSelf: boolean;
 }
 
 /** The offer of an invitation: an admin one has no Ministry and no level. */

@@ -8,14 +8,17 @@ import {
 } from '@church/db';
 import { fromDate, toDate } from '@lunalabs/time';
 import { and, asc, eq, exists, isNull, lte, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { ChurchId } from '../../domain/branded-ids/church-id';
 import { UserId } from '../../domain/branded-ids/user-id';
 import type {
   DueOwnershipTransfer,
   FindDueOwnershipTransfersInput,
   FindOwnershipTransferInput,
+  FindOwnershipTransferNoticeInput,
   FindOwnershipTransferPartiesInput,
   FindPendingOwnershipTransferInput,
+  OwnershipTransferNotice,
   OwnershipTransferParties,
   OwnershipTransferReceiver,
   OwnershipTransferRepository,
@@ -107,6 +110,49 @@ export class DrizzleOwnershipTransferRepository
       .orderBy(asc(member.id))
       .limit(1);
     return row;
+  }
+
+  async findNotice({
+    churchId,
+    transferId,
+  }: FindOwnershipTransferNoticeInput): Promise<
+    OwnershipTransferNotice | undefined
+  > {
+    const requester = alias(user, 'ownership_transfer_requester');
+    const receiver = alias(user, 'ownership_transfer_receiver');
+    // list-order: one transfer by primary key, and at most one membership per person
+    const [row] = await this.db
+      .select({
+        requestedById: ownershipTransfer.requestedById,
+        requesterName: requester.name,
+        receiverName: receiver.name,
+        receiverMemberId: member.id,
+        effectiveAt: ownershipTransfer.effectiveAt,
+        cancelReason: ownershipTransfer.cancelReason,
+      })
+      .from(ownershipTransfer)
+      .innerJoin(requester, eq(requester.id, ownershipTransfer.requestedById))
+      .innerJoin(receiver, eq(receiver.id, ownershipTransfer.receiverId))
+      .leftJoin(
+        member,
+        and(
+          eq(member.organizationId, ownershipTransfer.churchId),
+          eq(member.userId, ownershipTransfer.receiverId),
+        ),
+      )
+      .where(
+        and(
+          eq(ownershipTransfer.id, transferId),
+          eq(ownershipTransfer.churchId, churchId),
+        ),
+      );
+    return (
+      row && {
+        ...row,
+        requestedById: UserId.from(row.requestedById),
+        effectiveAt: fromDate({ date: row.effectiveAt }),
+      }
+    );
   }
 
   async findDue({

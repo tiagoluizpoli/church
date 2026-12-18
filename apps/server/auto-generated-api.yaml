@@ -24918,6 +24918,7 @@ paths:
               - swaps
               - ministries
               - events
+              - church
           in: query
           name: category
           required: false
@@ -24979,6 +24980,7 @@ paths:
                                 - swaps
                                 - ministries
                                 - events
+                                - church
                             data:
                               type: object
                               properties:
@@ -25065,6 +25067,7 @@ paths:
                                 - swaps
                                 - ministries
                                 - events
+                                - church
                             data:
                               type: object
                               properties:
@@ -25144,6 +25147,7 @@ paths:
                                 - swaps
                                 - ministries
                                 - events
+                                - church
                             data:
                               type: object
                               properties:
@@ -25223,6 +25227,7 @@ paths:
                                 - swaps
                                 - ministries
                                 - events
+                                - church
                             data:
                               type: object
                               properties:
@@ -25308,6 +25313,7 @@ paths:
                                 - swaps
                                 - ministries
                                 - events
+                                - church
                             data:
                               type: object
                               properties:
@@ -25498,6 +25504,7 @@ paths:
                                 - swaps
                                 - ministries
                                 - events
+                                - church
                             data:
                               type: object
                               properties:
@@ -25576,6 +25583,7 @@ paths:
                                 - swaps
                                 - ministries
                                 - events
+                                - church
                             data:
                               type: object
                               properties:
@@ -25781,6 +25789,7 @@ paths:
                                 - swaps
                                 - ministries
                                 - events
+                                - church
                             data:
                               type: object
                               properties:
@@ -25882,6 +25891,7 @@ paths:
                                 - swaps
                                 - ministries
                                 - events
+                                - church
                             data:
                               type: object
                               properties:
@@ -25971,6 +25981,7 @@ paths:
                                 - swaps
                                 - ministries
                                 - events
+                                - church
                             data:
                               type: object
                               properties:
@@ -26055,6 +26066,7 @@ paths:
                                 - swaps
                                 - ministries
                                 - events
+                                - church
                             data:
                               type: object
                               properties:
@@ -26139,6 +26151,7 @@ paths:
                                 - swaps
                                 - ministries
                                 - events
+                                - church
                             data:
                               type: object
                               properties:
@@ -26220,6 +26233,7 @@ paths:
                                 - swaps
                                 - ministries
                                 - events
+                                - church
                             data:
                               type: object
                               properties:
@@ -26320,6 +26334,7 @@ paths:
                                 - swaps
                                 - ministries
                                 - events
+                                - church
                             data:
                               type: object
                               properties:
@@ -26376,6 +26391,7 @@ paths:
                                 - swaps
                                 - ministries
                                 - events
+                                - church
                             data:
                               type: object
                               properties:
@@ -26399,6 +26415,222 @@ paths:
                                 - ministryId
                                 - ministryName
                                 - ministryAccessLevel
+                              additionalProperties: false
+                            createdAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            readAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          required:
+                            - id
+                            - kind
+                            - category
+                            - data
+                            - createdAt
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            kind:
+                              type: string
+                              enum:
+                                - ownership_transfer_started
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
+                                - church
+                            data:
+                              type: object
+                              properties:
+                                ownershipTransferId:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                audience:
+                                  type: string
+                                  enum:
+                                    - requester
+                                    - receiver
+                                requesterName:
+                                  type: string
+                                receiverName:
+                                  type: string
+                                receiverMemberId:
+                                  nullable: true
+                                  type: string
+                                  minLength: 1
+                                effectiveAt:
+                                  type: string
+                                  format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                churchTimezone:
+                                  type: string
+                              required:
+                                - ownershipTransferId
+                                - audience
+                                - requesterName
+                                - receiverName
+                                - receiverMemberId
+                                - effectiveAt
+                                - churchTimezone
+                              additionalProperties: false
+                            createdAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            readAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          required:
+                            - id
+                            - kind
+                            - category
+                            - data
+                            - createdAt
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            kind:
+                              type: string
+                              enum:
+                                - ownership_transfer_completed
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
+                                - church
+                            data:
+                              type: object
+                              properties:
+                                ownershipTransferId:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                audience:
+                                  type: string
+                                  enum:
+                                    - requester
+                                    - receiver
+                                requesterName:
+                                  type: string
+                                receiverName:
+                                  type: string
+                                receiverMemberId:
+                                  nullable: true
+                                  type: string
+                                  minLength: 1
+                                effectiveAt:
+                                  type: string
+                                  format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                churchTimezone:
+                                  type: string
+                              required:
+                                - ownershipTransferId
+                                - audience
+                                - requesterName
+                                - receiverName
+                                - receiverMemberId
+                                - effectiveAt
+                                - churchTimezone
+                              additionalProperties: false
+                            createdAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            readAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          required:
+                            - id
+                            - kind
+                            - category
+                            - data
+                            - createdAt
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            kind:
+                              type: string
+                              enum:
+                                - ownership_transfer_cancelled
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
+                                - church
+                            data:
+                              type: object
+                              properties:
+                                ownershipTransferId:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                audience:
+                                  type: string
+                                  enum:
+                                    - requester
+                                    - receiver
+                                requesterName:
+                                  type: string
+                                receiverName:
+                                  type: string
+                                receiverMemberId:
+                                  nullable: true
+                                  type: string
+                                  minLength: 1
+                                effectiveAt:
+                                  type: string
+                                  format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                churchTimezone:
+                                  type: string
+                                cancelReason:
+                                  type: string
+                                  enum:
+                                    - by_owner
+                                    - receiver_left
+                                    - owner_changed
+                                cancelledByName:
+                                  type: string
+                              required:
+                                - ownershipTransferId
+                                - audience
+                                - requesterName
+                                - receiverName
+                                - receiverMemberId
+                                - effectiveAt
+                                - churchTimezone
+                                - cancelReason
                               additionalProperties: false
                             createdAt:
                               type: string
@@ -33220,6 +33452,7 @@ paths:
                                 - swaps
                                 - ministries
                                 - events
+                                - church
                             data:
                               type: object
                               properties:
@@ -33306,6 +33539,7 @@ paths:
                                 - swaps
                                 - ministries
                                 - events
+                                - church
                             data:
                               type: object
                               properties:
@@ -33385,6 +33619,7 @@ paths:
                                 - swaps
                                 - ministries
                                 - events
+                                - church
                             data:
                               type: object
                               properties:
@@ -33464,6 +33699,7 @@ paths:
                                 - swaps
                                 - ministries
                                 - events
+                                - church
                             data:
                               type: object
                               properties:
@@ -33549,6 +33785,7 @@ paths:
                                 - swaps
                                 - ministries
                                 - events
+                                - church
                             data:
                               type: object
                               properties:
@@ -33739,6 +33976,7 @@ paths:
                                 - swaps
                                 - ministries
                                 - events
+                                - church
                             data:
                               type: object
                               properties:
@@ -33817,6 +34055,7 @@ paths:
                                 - swaps
                                 - ministries
                                 - events
+                                - church
                             data:
                               type: object
                               properties:
@@ -34022,6 +34261,7 @@ paths:
                                 - swaps
                                 - ministries
                                 - events
+                                - church
                             data:
                               type: object
                               properties:
@@ -34123,6 +34363,7 @@ paths:
                                 - swaps
                                 - ministries
                                 - events
+                                - church
                             data:
                               type: object
                               properties:
@@ -34212,6 +34453,7 @@ paths:
                                 - swaps
                                 - ministries
                                 - events
+                                - church
                             data:
                               type: object
                               properties:
@@ -34296,6 +34538,7 @@ paths:
                                 - swaps
                                 - ministries
                                 - events
+                                - church
                             data:
                               type: object
                               properties:
@@ -34380,6 +34623,7 @@ paths:
                                 - swaps
                                 - ministries
                                 - events
+                                - church
                             data:
                               type: object
                               properties:
@@ -34461,6 +34705,7 @@ paths:
                                 - swaps
                                 - ministries
                                 - events
+                                - church
                             data:
                               type: object
                               properties:
@@ -34561,6 +34806,7 @@ paths:
                                 - swaps
                                 - ministries
                                 - events
+                                - church
                             data:
                               type: object
                               properties:
@@ -34617,6 +34863,7 @@ paths:
                                 - swaps
                                 - ministries
                                 - events
+                                - church
                             data:
                               type: object
                               properties:
@@ -34640,6 +34887,222 @@ paths:
                                 - ministryId
                                 - ministryName
                                 - ministryAccessLevel
+                              additionalProperties: false
+                            createdAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            readAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          required:
+                            - id
+                            - kind
+                            - category
+                            - data
+                            - createdAt
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            kind:
+                              type: string
+                              enum:
+                                - ownership_transfer_started
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
+                                - church
+                            data:
+                              type: object
+                              properties:
+                                ownershipTransferId:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                audience:
+                                  type: string
+                                  enum:
+                                    - requester
+                                    - receiver
+                                requesterName:
+                                  type: string
+                                receiverName:
+                                  type: string
+                                receiverMemberId:
+                                  nullable: true
+                                  type: string
+                                  minLength: 1
+                                effectiveAt:
+                                  type: string
+                                  format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                churchTimezone:
+                                  type: string
+                              required:
+                                - ownershipTransferId
+                                - audience
+                                - requesterName
+                                - receiverName
+                                - receiverMemberId
+                                - effectiveAt
+                                - churchTimezone
+                              additionalProperties: false
+                            createdAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            readAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          required:
+                            - id
+                            - kind
+                            - category
+                            - data
+                            - createdAt
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            kind:
+                              type: string
+                              enum:
+                                - ownership_transfer_completed
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
+                                - church
+                            data:
+                              type: object
+                              properties:
+                                ownershipTransferId:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                audience:
+                                  type: string
+                                  enum:
+                                    - requester
+                                    - receiver
+                                requesterName:
+                                  type: string
+                                receiverName:
+                                  type: string
+                                receiverMemberId:
+                                  nullable: true
+                                  type: string
+                                  minLength: 1
+                                effectiveAt:
+                                  type: string
+                                  format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                churchTimezone:
+                                  type: string
+                              required:
+                                - ownershipTransferId
+                                - audience
+                                - requesterName
+                                - receiverName
+                                - receiverMemberId
+                                - effectiveAt
+                                - churchTimezone
+                              additionalProperties: false
+                            createdAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            readAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          required:
+                            - id
+                            - kind
+                            - category
+                            - data
+                            - createdAt
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            kind:
+                              type: string
+                              enum:
+                                - ownership_transfer_cancelled
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
+                                - church
+                            data:
+                              type: object
+                              properties:
+                                ownershipTransferId:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                audience:
+                                  type: string
+                                  enum:
+                                    - requester
+                                    - receiver
+                                requesterName:
+                                  type: string
+                                receiverName:
+                                  type: string
+                                receiverMemberId:
+                                  nullable: true
+                                  type: string
+                                  minLength: 1
+                                effectiveAt:
+                                  type: string
+                                  format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                churchTimezone:
+                                  type: string
+                                cancelReason:
+                                  type: string
+                                  enum:
+                                    - by_owner
+                                    - receiver_left
+                                    - owner_changed
+                                cancelledByName:
+                                  type: string
+                              required:
+                                - ownershipTransferId
+                                - audience
+                                - requesterName
+                                - receiverName
+                                - receiverMemberId
+                                - effectiveAt
+                                - churchTimezone
+                                - cancelReason
                               additionalProperties: false
                             createdAt:
                               type: string

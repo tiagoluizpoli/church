@@ -8,9 +8,12 @@ import type {
   CoreKindFactsInput,
   CoreNotificationKindsDependencies,
   ICoreNotificationKinds,
+  LoadOwnershipTransferFactsInput,
   LoadPendingInvitationFactsInput,
   LoadTransferDigestFactsInput,
   LocaleForInput,
+  OwnershipTransferFacts,
+  OwnershipTransferNoticeFactsInput,
   PreparedInput,
   TransferDigestEmailInput,
 } from '../domain/contracts/application/core-notification-kinds';
@@ -35,6 +38,7 @@ import type {
   ChurchBootstrapOutboxMessage,
   OutboxMessage,
 } from '../domain/contracts/infrastructure/outbox.repository';
+import type { OwnershipTransferRepository } from '../domain/contracts/infrastructure/ownership-transfer.repository';
 import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
 import type { VolunteerTransferRepository } from '../domain/contracts/infrastructure/volunteer-transfer.repository';
 import {
@@ -49,6 +53,12 @@ import {
   ministryInvitationNotificationDataSchema,
   ministryLeaderLevelChangedNotificationDataSchema,
   ministryRemovedNotificationDataSchema,
+  type OwnershipTransferCancelledEmailFacts,
+  type OwnershipTransferCancelledNoticeFacts,
+  type OwnershipTransferEmailFacts,
+  type OwnershipTransferNoticeFacts,
+  ownershipTransferCancelledNotificationDataSchema,
+  ownershipTransferNotificationDataSchema,
   type ResolvedDeliveryFacts,
   type TransferDigestDeliveryFacts,
 } from '../domain/notification-kinds';
@@ -72,6 +82,7 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
   private readonly roleRepository: RoleRepository;
   private readonly membershipRepository: MinistryMembershipRepository;
   private readonly volunteerTransferRepository: VolunteerTransferRepository;
+  private readonly ownershipTransferRepository: OwnershipTransferRepository;
   private readonly emailPreparer: EmailPreparer;
   private readonly webBaseUrl: string;
   private readonly defaultLocale: AppConfig['defaultLocale'];
@@ -84,6 +95,7 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
     roleRepository,
     membershipRepository,
     volunteerTransferRepository,
+    ownershipTransferRepository,
     emailPreparer,
     webBaseUrl,
   }: CoreNotificationKindsDependencies) {
@@ -93,6 +105,7 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
     this.roleRepository = roleRepository;
     this.membershipRepository = membershipRepository;
     this.volunteerTransferRepository = volunteerTransferRepository;
+    this.ownershipTransferRepository = ownershipTransferRepository;
     this.emailPreparer = emailPreparer;
     this.webBaseUrl = webBaseUrl;
     this.defaultLocale = config.defaultLocale;
@@ -296,6 +309,154 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
         }),
     };
 
+    // Ownership Transfer (#1544): a notice to each of its two people, inbox
+    // only, and an email-only request to the Owner who asked.
+    const ownershipTransferStarted: NotificationKindHandler<
+      ChurchRecipient,
+      CoreNotificationRequestDataOf<'ownership_transfer_started'>,
+      OwnershipTransferNoticeFacts
+    > = {
+      kind: 'ownership_transfer_started',
+      dataSchema: coreNotificationRequestDataSchemas.ownership_transfer_started,
+      factsSchema:
+        coreNotificationDeliveryFactsSchemas.ownership_transfer_started,
+      loadFacts: async ({ to, data }) =>
+        loadedWithQueuedIdentity({
+          resolved: noticeFacts({
+            facts: await this.loadOwnershipTransferFacts({
+              churchId: to.churchId,
+              ownershipTransferId: data.ownershipTransferId,
+            }),
+            audience: data.audience,
+          }),
+          data,
+        }),
+      inbox: ({ data }) => ({
+        kind: 'ownership_transfer_started',
+        data: ownershipTransferNotificationDataSchema.parse(data),
+      }),
+    };
+
+    const ownershipTransferCompleted: NotificationKindHandler<
+      ChurchRecipient,
+      CoreNotificationRequestDataOf<'ownership_transfer_completed'>,
+      OwnershipTransferNoticeFacts
+    > = {
+      ...ownershipTransferStarted,
+      kind: 'ownership_transfer_completed',
+      dataSchema:
+        coreNotificationRequestDataSchemas.ownership_transfer_completed,
+      factsSchema:
+        coreNotificationDeliveryFactsSchemas.ownership_transfer_completed,
+      inbox: ({ data }) => ({
+        kind: 'ownership_transfer_completed',
+        data: ownershipTransferNotificationDataSchema.parse(data),
+      }),
+    };
+
+    const ownershipTransferCancelled: NotificationKindHandler<
+      ChurchRecipient,
+      CoreNotificationRequestDataOf<'ownership_transfer_cancelled'>,
+      OwnershipTransferCancelledNoticeFacts
+    > = {
+      kind: 'ownership_transfer_cancelled',
+      dataSchema:
+        coreNotificationRequestDataSchemas.ownership_transfer_cancelled,
+      factsSchema:
+        coreNotificationDeliveryFactsSchemas.ownership_transfer_cancelled,
+      loadFacts: async ({ to, data }) => {
+        const facts = await this.loadOwnershipTransferFacts({
+          churchId: to.churchId,
+          ownershipTransferId: data.ownershipTransferId,
+          actorId: data.actorId,
+        });
+        return loadedWithQueuedIdentity({
+          resolved: cancelledNoticeFacts({ facts, audience: data.audience }),
+          data,
+        });
+      },
+      inbox: ({ data }) => ({
+        kind: 'ownership_transfer_cancelled',
+        data: ownershipTransferCancelledNotificationDataSchema.parse(data),
+      }),
+    };
+
+    const ownershipTransferStartedEmail: NotificationKindHandler<
+      ChurchRecipient,
+      CoreNotificationRequestDataOf<'ownership_transfer_started_email'>,
+      OwnershipTransferEmailFacts
+    > = {
+      kind: 'ownership_transfer_started_email',
+      dataSchema:
+        coreNotificationRequestDataSchemas.ownership_transfer_started_email,
+      factsSchema:
+        coreNotificationDeliveryFactsSchemas.ownership_transfer_started_email,
+      loadFacts: async ({ to, data }) =>
+        loadedWithQueuedIdentity({
+          resolved: emailFacts(
+            await this.loadOwnershipTransferFacts({
+              churchId: to.churchId,
+              ownershipTransferId: data.ownershipTransferId,
+            }),
+          ),
+          data,
+        }),
+      email: ({ data, address }) => ({
+        kind: 'ownership-transfer.started',
+        to: [address.email],
+        recipientFirstName: address.firstName,
+        ...data,
+      }),
+    };
+
+    const ownershipTransferCompletedEmail: NotificationKindHandler<
+      ChurchRecipient,
+      CoreNotificationRequestDataOf<'ownership_transfer_completed_email'>,
+      OwnershipTransferEmailFacts
+    > = {
+      ...ownershipTransferStartedEmail,
+      kind: 'ownership_transfer_completed_email',
+      dataSchema:
+        coreNotificationRequestDataSchemas.ownership_transfer_completed_email,
+      factsSchema:
+        coreNotificationDeliveryFactsSchemas.ownership_transfer_completed_email,
+      email: ({ data, address }) => ({
+        kind: 'ownership-transfer.completed',
+        to: [address.email],
+        recipientFirstName: address.firstName,
+        ...data,
+      }),
+    };
+
+    const ownershipTransferCancelledEmail: NotificationKindHandler<
+      ChurchRecipient,
+      CoreNotificationRequestDataOf<'ownership_transfer_cancelled_email'>,
+      OwnershipTransferCancelledEmailFacts
+    > = {
+      kind: 'ownership_transfer_cancelled_email',
+      dataSchema:
+        coreNotificationRequestDataSchemas.ownership_transfer_cancelled_email,
+      factsSchema:
+        coreNotificationDeliveryFactsSchemas.ownership_transfer_cancelled_email,
+      loadFacts: async ({ to, data }) => {
+        const facts = await this.loadOwnershipTransferFacts({
+          churchId: to.churchId,
+          ownershipTransferId: data.ownershipTransferId,
+          actorId: data.actorId,
+        });
+        return loadedWithQueuedIdentity({
+          resolved: cancelledEmailFacts(facts),
+          data,
+        });
+      },
+      email: ({ data, address }) => ({
+        kind: 'ownership-transfer.cancelled',
+        to: [address.email],
+        recipientFirstName: address.firstName,
+        ...data,
+      }),
+    };
+
     return [
       ministryInvitation,
       ministryAdded,
@@ -303,6 +464,12 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
       ministryLeaderLevelChanged,
       transferMinistryDigest,
       transferLeaderlessMinistry,
+      ownershipTransferStarted,
+      ownershipTransferCompleted,
+      ownershipTransferCancelled,
+      ownershipTransferStartedEmail,
+      ownershipTransferCompletedEmail,
+      ownershipTransferCancelledEmail,
     ] as NotificationKindHandler<ChurchRecipient>[];
   }
 
@@ -620,6 +787,47 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
     }
   }
 
+  /**
+   * The transfer as it is told now: both names, the receiver's Church
+   * Membership and the Church's time; `null` for one that is gone.
+   */
+  private async loadOwnershipTransferFacts({
+    churchId,
+    ownershipTransferId,
+    actorId,
+  }: LoadOwnershipTransferFactsInput): Promise<OwnershipTransferFacts | null> {
+    const [notice, church] = await Promise.all([
+      this.ownershipTransferRepository.findNotice({
+        churchId,
+        transferId: ownershipTransferId,
+      }),
+      this.churchRepository.getById({ id: churchId }),
+    ]);
+    if (!notice) return null;
+    const { receiverMemberId } = notice;
+    const byAnother = actorId !== undefined && actorId !== notice.requestedById;
+    const cancelledByName = byAnother
+      ? await this.churchRepository.findUserName({
+          userId: UserId.from(actorId),
+        })
+      : null;
+    const path = receiverMemberId
+      ? `/app/people/${receiverMemberId}/access`
+      : '/app/people';
+    return {
+      ownershipTransferId,
+      requesterName: notice.requesterName,
+      receiverName: notice.receiverName,
+      receiverMemberId,
+      effectiveAt: notice.effectiveAt,
+      churchName: church.name,
+      churchTimezone: church.timezone,
+      cancelReason: notice.cancelReason,
+      ...(cancelledByName !== null && { cancelledByName }),
+      actionUrl: webLink({ baseUrl: this.webBaseUrl, path }),
+    };
+  }
+
   /** Transfer facts are historical: the retired profile never changes, so
    * they always resolve; the withdrawn Assignments came with the notice. */
   private async loadTransferDigestFacts({
@@ -645,6 +853,61 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
       actionUrl: webLink({ baseUrl: this.webBaseUrl, path: '/app/schedules' }),
     };
   }
+}
+
+/** What one of the two people's notice shows; `null` when the transfer is gone. */
+function noticeFacts({
+  facts,
+  audience,
+}: OwnershipTransferNoticeFactsInput): ResolvedDeliveryFacts<OwnershipTransferNoticeFacts> | null {
+  if (!facts) return null;
+  return {
+    ownershipTransferId: facts.ownershipTransferId,
+    audience,
+    requesterName: facts.requesterName,
+    receiverName: facts.receiverName,
+    receiverMemberId: facts.receiverMemberId,
+    effectiveAt: facts.effectiveAt,
+    churchTimezone: facts.churchTimezone,
+  };
+}
+
+/** As `noticeFacts`, with why it was cancelled; `null` for one never cancelled. */
+function cancelledNoticeFacts({
+  facts,
+  audience,
+}: OwnershipTransferNoticeFactsInput): ResolvedDeliveryFacts<OwnershipTransferCancelledNoticeFacts> | null {
+  const notice = noticeFacts({ facts, audience });
+  if (!notice || !facts?.cancelReason) return null;
+  const { cancelReason, cancelledByName } = facts;
+  return {
+    ...notice,
+    cancelReason,
+    ...(cancelledByName !== undefined && { cancelledByName }),
+  };
+}
+
+/** What the Owner's email shows; `null` when the transfer is gone. */
+function emailFacts(
+  facts: OwnershipTransferFacts | null,
+): ResolvedDeliveryFacts<OwnershipTransferEmailFacts> | null {
+  if (!facts) return null;
+  const { cancelReason: _reason, cancelledByName: _by, ...shown } = facts;
+  return shown;
+}
+
+/** As `emailFacts`, with why it was cancelled; `null` for one never cancelled. */
+function cancelledEmailFacts(
+  facts: OwnershipTransferFacts | null,
+): ResolvedDeliveryFacts<OwnershipTransferCancelledEmailFacts> | null {
+  const shown = emailFacts(facts);
+  if (!shown || !facts?.cancelReason) return null;
+  const { cancelReason, cancelledByName } = facts;
+  return {
+    ...shown,
+    cancelReason,
+    ...(cancelledByName !== undefined && { cancelledByName }),
+  };
 }
 
 /** One private email per recipient: never a shared recipient list. */

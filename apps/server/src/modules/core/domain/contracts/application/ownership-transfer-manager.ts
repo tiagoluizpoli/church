@@ -7,7 +7,12 @@ import type {
   OwnershipTransferCancelReason,
   PersonOwnershipTransfer,
 } from '../../entities/ownership-transfer';
+import type { CoreNotificationRequestSchemas } from '../../notification-kinds';
 import type { IAuthorityManager } from './authority-manager';
+import type {
+  ChurchRecipient,
+  IChurchNotifications,
+} from './church-notifications';
 import type { ChurchAccessRepository } from '@/modules/core/domain/contracts/infrastructure/church-access.repository';
 import type {
   DueOwnershipTransfer,
@@ -123,5 +128,29 @@ export interface DbOwnershipTransferManagerDependencies {
   ownershipTransferRepository: OwnershipTransferRepository;
   platformSettingsRepository: PlatformSettingsRepository;
   unitOfWork: UnitOfWork;
+  /** Queues the notices and the Owner's email in the change's own transaction. */
+  notifications: IChurchNotifications<CoreNotificationRequestSchemas>;
   config: Pick<AppConfig, 'ownershipTransfer'>;
+}
+
+/** The moments both people are told of besides a cancellation. */
+export type OwnershipTransferMoment = 'started' | 'completed';
+
+export interface TellOwnershipTransferInput {
+  transfer: OwnershipTransfer;
+  moment: OwnershipTransferMoment;
+  tx: TransactionContext;
+}
+
+export interface TellOwnershipTransferCancelledInput {
+  transfer: OwnershipTransfer;
+  /** The Owner who cancelled it, or who asked for it when the job did. */
+  actorId: UserId;
+  tx: TransactionContext;
+}
+
+/** The two people of a transfer, each as a recipient in its Church. */
+export interface OwnershipTransferRecipients {
+  requester: ChurchRecipient[];
+  receiver: ChurchRecipient[];
 }

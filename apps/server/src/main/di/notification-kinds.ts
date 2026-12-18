@@ -26,7 +26,8 @@ const scheduling = schedulingNotificationKindDataSchemas;
 
 /**
  * Every Module's inbox kinds, in the order the API publishes them: the
- * Ministry invitation, Scheduling's 11, then Core's other three. A kind a
+ * Ministry invitation, Scheduling's 11, Core's other three, then Core's three
+ * Ownership Transfer notices. A kind a
  * Module registers but this order leaves out fails type-checking.
  */
 export const notificationKindDataSchemas = {
@@ -60,6 +61,12 @@ export const notificationKindDataSchemas = {
   ministry_removed: core.ministry_removed,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   ministry_leader_level_changed: core.ministry_leader_level_changed,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_started: core.ownership_transfer_started,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_completed: core.ownership_transfer_completed,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_cancelled: core.ownership_transfer_cancelled,
 } as const satisfies Record<
   keyof typeof core | keyof typeof scheduling,
   z.ZodType
@@ -70,8 +77,9 @@ export const NOTIFICATION_KIND_OPTIONS = Object.keys(
 ) as [NotificationKind, ...NotificationKind[]];
 
 /**
- * The five groups the inbox files its kinds under, in the order the API
- * publishes them: Scheduling's first three, Core's, then Scheduling's last.
+ * The six groups the inbox files its kinds under, in the order the API
+ * publishes them: Scheduling's first three, Core's Ministries, Scheduling's
+ * Events, then Core's Church (Igreja).
  */
 export const NOTIFICATION_CATEGORY_OPTIONS = [
   'schedules',
@@ -79,6 +87,7 @@ export const NOTIFICATION_CATEGORY_OPTIONS = [
   'swaps',
   'ministries',
   'events',
+  'church',
 ] as const satisfies readonly NotificationCategory[];
 
 /** Each inbox kind's category (spec #1425); derived when read, never stored. */

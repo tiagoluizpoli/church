@@ -11,7 +11,8 @@ import type { NotificationLink } from '@/shared/components/notification-catalog.
 /**
  * Resolves a Notification to its destination from its kind and identifiers.
  * It never authorizes anything: the destination checks access itself. A kind
- * with no destination falls back to the Notifications page.
+ * this build does not know falls back to the Notifications page; one whose
+ * destination is `null` opens nothing.
  */
 export function resolveNotificationDestination({
   item,
@@ -40,12 +41,15 @@ export function openNotification({
   catalog,
   markRead,
   navigate,
+  onInbox = false,
 }: OpenNotificationInput): void {
   if (item.readAt == null) markRead(item.id);
   const { target, isFallback } = resolveNotificationDestination({
     item,
     catalog,
   });
-  navigate(target);
+  // One that opens nothing is read in full on the Notifications page.
+  if (target) navigate(target);
+  else if (!onInbox) navigate({ to: '/app/notifications' });
   if (isFallback) toast.info(m.notification_open_unavailable());
 }

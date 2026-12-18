@@ -1,7 +1,10 @@
 import type { AppConfig } from '@church/app-config';
+import type { Instant } from '@lunalabs/time';
 import type { ChurchId } from '../../branded-ids/church-id';
+import type { OwnershipTransferCancelReason } from '../../entities/ownership-transfer';
 import type {
   CoreNotificationRequestDataOf,
+  OwnershipTransferAudience,
   TransferDigestDeliveryFacts,
 } from '../../notification-kinds';
 import type { ChurchRecipient } from './church-notifications';
@@ -19,6 +22,7 @@ import type { MinistryRepository } from '@/modules/core/domain/contracts/infrast
 import type { MinistryInvitationRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-invitation.repository';
 import type { MinistryMembershipRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-membership.repository';
 import type { OutboxMessage } from '@/modules/core/domain/contracts/infrastructure/outbox.repository';
+import type { OwnershipTransferRepository } from '@/modules/core/domain/contracts/infrastructure/ownership-transfer.repository';
 import type { RoleRepository } from '@/modules/core/domain/contracts/infrastructure/role.repository';
 import type { VolunteerTransferRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer-transfer.repository';
 
@@ -37,6 +41,8 @@ export interface CoreNotificationKindsDependencies {
   /** Reads an added membership's level and Roles at delivery. */
   membershipRepository: MinistryMembershipRepository;
   volunteerTransferRepository: VolunteerTransferRepository;
+  /** Reads an Ownership Transfer's names and time at delivery. */
+  ownershipTransferRepository: OwnershipTransferRepository;
   /** Renders the invitation emails this Module sends directly. */
   emailPreparer: EmailPreparer;
   /** Base URL of the web app, for deep links in emails. */
@@ -59,6 +65,34 @@ export interface LoadTransferDigestFactsInput {
   data: CoreNotificationRequestDataOf<
     'transfer_ministry_digest' | 'transfer_leaderless_ministry'
   >;
+}
+
+export interface LoadOwnershipTransferFactsInput {
+  churchId: ChurchId;
+  ownershipTransferId: string;
+  /** Who cancelled it; absent for a start or a completion. */
+  actorId?: string;
+}
+
+/** Every fact an Ownership Transfer notice or email may render, read at delivery. */
+export interface OwnershipTransferFacts {
+  ownershipTransferId: string;
+  requesterName: string;
+  receiverName: string;
+  receiverMemberId: string | null;
+  effectiveAt: Instant;
+  churchName: string;
+  churchTimezone: string;
+  cancelReason: OwnershipTransferCancelReason | null;
+  /** Set only when somebody other than the Owner who asked cancelled it. */
+  cancelledByName?: string;
+  /** The receiver's Acesso tab, or the People list once they left. */
+  actionUrl: string;
+}
+
+export interface OwnershipTransferNoticeFactsInput {
+  facts: OwnershipTransferFacts | null;
+  audience: OwnershipTransferAudience;
 }
 
 export type CoreNotificationKind =

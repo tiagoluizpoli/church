@@ -68,6 +68,7 @@ function createDrainer(): OutboxDrainer {
       roleRepository: roleRepository as never,
       membershipRepository: {} as never,
       volunteerTransferRepository: volunteerTransferRepository as never,
+      ownershipTransferRepository: {} as never,
       schedulingFacts: {} as never,
       emailPreparer: emailSender as never,
       webBaseUrl: 'https://app.test',

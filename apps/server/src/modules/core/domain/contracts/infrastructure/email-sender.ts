@@ -7,7 +7,11 @@ import type {
 } from '@lunalabs/email';
 import type { Instant } from '@lunalabs/time';
 import type { MinistryAccessLevel } from '../../entities/ministry-membership';
-import type { TransferDigestDeliveryFacts } from '../../notification-kinds';
+import type {
+  OwnershipTransferCancelledEmailFacts,
+  OwnershipTransferEmailFacts,
+  TransferDigestDeliveryFacts,
+} from '../../notification-kinds';
 import type {
   ModuleEmailTemplates,
   PlatformBranding,
@@ -213,6 +217,34 @@ export interface MinistryLeaderLevelChangedEmail {
 }
 
 /**
+ * The Owner who asked for an Ownership Transfer, told it started: who, when,
+ * how to cancel, and to change the password if it was not them. Only ever to
+ * that Owner, never to whoever owns the Church now.
+ */
+export interface OwnershipTransferStartedEmail
+  extends OwnershipTransferEmailFacts {
+  kind: 'ownership-transfer.started';
+  to: string[];
+  recipientFirstName: string;
+}
+
+/** The same Owner, told it took effect: they are an Administrador now. */
+export interface OwnershipTransferCompletedEmail
+  extends OwnershipTransferEmailFacts {
+  kind: 'ownership-transfer.completed';
+  to: string[];
+  recipientFirstName: string;
+}
+
+/** The same Owner, told it was cancelled and why, whoever cancelled it. */
+export interface OwnershipTransferCancelledEmail
+  extends OwnershipTransferCancelledEmailFacts {
+  kind: 'ownership-transfer.cancelled';
+  to: string[];
+  recipientFirstName: string;
+}
+
+/**
  * What every Module's email payload carries; each Module narrows `kind` to its
  * own kinds. The Church identity is absent only on app-branded, church-less kinds.
  */
@@ -239,7 +271,10 @@ export type CoreEmailPayload =
   | PasswordResetEmail
   | ChurchBootstrapInvitationEmail
   | TransferMinistryDigestEmail
-  | TransferLeaderlessMinistryEmail;
+  | TransferLeaderlessMinistryEmail
+  | OwnershipTransferStartedEmail
+  | OwnershipTransferCompletedEmail
+  | OwnershipTransferCancelledEmail;
 
 export type EmailLocale = 'en' | 'pt-BR';
 

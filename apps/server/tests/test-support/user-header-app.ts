@@ -35,6 +35,8 @@ export interface UserHeaderLogLine {
 export interface UserHeaderApp {
   app: FastifyTypedInstance;
   root: CompositionRoot;
+  /** What the app's outbox would have emailed. */
+  emailSender: CaptureEmailSender;
   /** Every line the server's logger wrote, as JSON; a test may empty it. */
   logLines: UserHeaderLogLine[];
   call(
@@ -47,6 +49,10 @@ export interface UserHeaderApp {
  * own signed-in User and Active Church: signing in is not under test.
  */
 export async function startUserHeaderApp(): Promise<UserHeaderApp> {
+  const emailSender = new CaptureEmailSender({
+    appName: 'Church',
+    templates: emailTemplates,
+  });
   const root = createCompositionRoot({
     objectStorage: new InMemoryObjectStorage(),
     sessionGateway: {
@@ -56,10 +62,7 @@ export async function startUserHeaderApp(): Promise<UserHeaderApp> {
       }),
       setActiveChurch: async () => undefined,
     },
-    emailSender: new CaptureEmailSender({
-      appName: 'Church',
-      templates: emailTemplates,
-    }),
+    emailSender,
     webShell: { publicOrigin: env.CORS_ORIGIN, readIndexHtml: async () => '' },
   });
   const logLines: UserHeaderLogLine[] = [];
@@ -77,6 +80,7 @@ export async function startUserHeaderApp(): Promise<UserHeaderApp> {
   return {
     app,
     root,
+    emailSender,
     logLines,
     call: async ({ as, church, method, path, payload }) =>
       app.inject({

@@ -22,6 +22,7 @@ import { DrizzleMinistryInvitationRepository } from '@/modules/core/infrastructu
 import { DrizzleMinistryMembershipRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-membership.repository';
 import { DrizzleNotificationRepository } from '@/modules/core/infrastructure/repositories/drizzle-notification.repository';
 import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
+import { DrizzleOwnershipTransferRepository } from '@/modules/core/infrastructure/repositories/drizzle-ownership-transfer.repository';
 import { DrizzlePlanningEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-planning-event.repository';
 import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
 import { DrizzleVolunteerRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer.repository';
@@ -132,6 +133,9 @@ export function createMinistryInvitationTestHarness({
       roleRepository,
       membershipRepository,
       volunteerTransferRepository,
+      ownershipTransferRepository: new DrizzleOwnershipTransferRepository({
+        db,
+      }),
       schedulingFacts,
       emailPreparer: emailSender,
       webBaseUrl: 'https://app.test',

@@ -333,6 +333,7 @@ export function buildManagers({
     roleRepository,
     membershipRepository: ministryMembershipRepository,
     volunteerTransferRepository,
+    ownershipTransferRepository,
     schedulingFacts: new SchedulingNotificationFacts({
       churchRepository,
       ministryRepository,
@@ -665,6 +666,7 @@ export function buildManagers({
       ownershipTransferRepository,
       platformSettingsRepository,
       unitOfWork,
+      notifications: coreNotifications,
       config,
     });
   const peopleListManager =

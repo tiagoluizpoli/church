@@ -1,6 +1,7 @@
 import { addMilliseconds, compareInstants, now } from '@lunalabs/time';
 import { z } from 'zod';
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
+import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
 import type {
   CancelForDepartedReceiverInput,
   CancelOwnershipTransferOutcome,
@@ -10,10 +11,13 @@ import type {
   DescribeOwnershipTransferInput,
   IOwnershipTransferManager,
   MayChangeOwnershipInput,
+  OwnershipTransferRecipients,
   OwnershipTransferWait,
   ReadOwnershipTransferWaitInput,
   StartOwnershipTransferOutcome,
   StartOwnershipTransferRequest,
+  TellOwnershipTransferCancelledInput,
+  TellOwnershipTransferInput,
 } from '../domain/contracts/application/ownership-transfer-manager';
 import type { ChurchAccessRepository } from '../domain/contracts/infrastructure/church-access.repository';
 import type {
@@ -21,7 +25,11 @@ import type {
   OwnershipTransferRepository,
 } from '../domain/contracts/infrastructure/ownership-transfer.repository';
 import type { PlatformSettingsRepository } from '../domain/contracts/infrastructure/platform-settings.repository';
-import type { PersonOwnershipTransfer } from '../domain/entities/ownership-transfer';
+import type {
+  OwnershipTransfer,
+  PersonOwnershipTransfer,
+} from '../domain/entities/ownership-transfer';
+import type { CoreNotificationRequestSchemas } from '../domain/notification-kinds';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -39,6 +47,7 @@ export class DbOwnershipTransferManager implements IOwnershipTransferManager {
   private readonly ownershipTransferRepository: OwnershipTransferRepository;
   private readonly platformSettingsRepository: PlatformSettingsRepository;
   private readonly unitOfWork: UnitOfWork;
+  private readonly notifications: IChurchNotifications<CoreNotificationRequestSchemas>;
   private readonly defaultWaitHours: number;
   private readonly completionLockWaitMs: number;
 
@@ -48,6 +57,7 @@ export class DbOwnershipTransferManager implements IOwnershipTransferManager {
     ownershipTransferRepository,
     platformSettingsRepository,
     unitOfWork,
+    notifications,
     config,
   }: DbOwnershipTransferManagerDependencies) {
     this.authorityManager = authorityManager;
@@ -55,6 +65,7 @@ export class DbOwnershipTransferManager implements IOwnershipTransferManager {
     this.ownershipTransferRepository = ownershipTransferRepository;
     this.platformSettingsRepository = platformSettingsRepository;
     this.unitOfWork = unitOfWork;
+    this.notifications = notifications;
     const { defaultWaitHours, completionLockWaitMs } = config.ownershipTransfer;
     this.defaultWaitHours = defaultWaitHours;
     this.completionLockWaitMs = completionLockWaitMs;
@@ -92,18 +103,19 @@ export class DbOwnershipTransferManager implements IOwnershipTransferManager {
         );
       }
       const requestedAt = now();
-      const { id, effectiveAt } =
-        await this.ownershipTransferRepository.saveStart({
-          churchId,
-          requestedById: actorId,
-          receiverId: target.userId,
-          requestedAt,
-          effectiveAt: addMilliseconds({
-            instant: requestedAt,
-            milliseconds: waitHours * HOUR_MS,
-          }),
-          tx,
-        });
+      const transfer = await this.ownershipTransferRepository.saveStart({
+        churchId,
+        requestedById: actorId,
+        receiverId: target.userId,
+        requestedAt,
+        effectiveAt: addMilliseconds({
+          instant: requestedAt,
+          milliseconds: waitHours * HOUR_MS,
+        }),
+        tx,
+      });
+      await this.tell({ transfer, moment: 'started', tx });
+      const { id, effectiveAt } = transfer;
       return { kind: 'applied', id, memberId, effectiveAt };
     });
   }
@@ -176,6 +188,7 @@ export class DbOwnershipTransferManager implements IOwnershipTransferManager {
         completedAt,
         tx,
       });
+      await this.tell({ transfer, moment: 'completed', tx });
     });
   }
 
@@ -226,19 +239,83 @@ export class DbOwnershipTransferManager implements IOwnershipTransferManager {
     };
   }
 
-  /** The one way a transfer is cancelled, under the Church lock. */
-  private cancelPending({
+  /** The one way a transfer is cancelled, under the Church lock, and both people told. */
+  private async cancelPending({
     transfer,
     actorId = transfer.requestedById,
     reason,
     tx,
   }: CancelPendingOwnershipTransferInput): Promise<void> {
-    return this.ownershipTransferRepository.saveCancellation({
+    await this.ownershipTransferRepository.saveCancellation({
       transfer,
       actorId,
       reason,
       cancelledAt: now(),
       tx,
+    });
+    await this.tellCancelled({ transfer, actorId, tx });
+  }
+
+  /**
+   * Queues each person's notice and the email, in the change's transaction:
+   * a change that rolls back queues nothing. The email goes to the Owner who
+   * asked, whoever owns the Church now; the receiver is never emailed.
+   */
+  private async tell({
+    transfer,
+    moment,
+    tx,
+  }: TellOwnershipTransferInput): Promise<void> {
+    const { id: ownershipTransferId } = transfer;
+    const { requester, receiver } = partiesOf(transfer);
+    const kind = `ownership_transfer_${moment}` as const;
+    const data = { ownershipTransferId };
+    await this.notifications.enqueue({
+      tx,
+      kind,
+      to: requester,
+      data: { ...data, audience: 'requester' },
+    });
+    await this.notifications.enqueue({
+      tx,
+      kind,
+      to: receiver,
+      data: { ...data, audience: 'receiver' },
+    });
+    await this.notifications.enqueue({
+      tx,
+      kind: `${kind}_email`,
+      to: requester,
+      data,
+    });
+  }
+
+  /** As `tell`, naming who cancelled it. */
+  private async tellCancelled({
+    transfer,
+    actorId,
+    tx,
+  }: TellOwnershipTransferCancelledInput): Promise<void> {
+    const { id: ownershipTransferId } = transfer;
+    const { requester, receiver } = partiesOf(transfer);
+    const data = { ownershipTransferId, actorId };
+    await this.notifications.enqueue({
+      tx,
+      kind: 'ownership_transfer_cancelled',
+      to: requester,
+      data: { ...data, audience: 'requester' },
+    });
+    await this.notifications.enqueue({
+      tx,
+      kind: 'ownership_transfer_cancelled',
+      to: receiver,
+      data: { ...data, audience: 'receiver' },
+    });
+    await this.notifications.enqueue({
+      tx,
+      kind: 'ownership_transfer_cancelled_email',
+      to: requester,
+      data,
     });
   }
 
@@ -269,4 +346,16 @@ export class DbOwnershipTransferManager implements IOwnershipTransferManager {
       isInvalid: stored !== undefined,
     };
   }
+}
+
+/** The Owner who asked and the receiver, each as a recipient in the transfer's Church. */
+function partiesOf({
+  churchId,
+  requestedById,
+  receiverId,
+}: OwnershipTransfer): OwnershipTransferRecipients {
+  return {
+    requester: [{ userId: requestedById, churchId }],
+    receiver: [{ userId: receiverId, churchId }],
+  };
 }

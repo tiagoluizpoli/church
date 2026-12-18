@@ -1,4 +1,5 @@
 import {
+  coreChurchNotificationCategory,
   coreNotificationCategory,
   coreNotificationKinds,
 } from '@/features/core/notifications/lib/core-notification-kinds';
@@ -21,5 +22,6 @@ export const notificationCatalog: NotificationCatalog = {
     swaps,
     ministries: coreNotificationCategory,
     events,
+    church: coreChurchNotificationCategory,
   },
 };

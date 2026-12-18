@@ -28,6 +28,16 @@ const shift = {
   endsAt: parseInstant({ value: '2026-12-13T15:00:00.000Z' }),
 };
 
+const ownershipTransfer = {
+  ownershipTransferId: '5f000000-0000-4000-8000-000000000001',
+  audience: 'requester',
+  requesterName: 'Olga',
+  receiverName: 'Pat',
+  receiverMemberId: 'member-pat',
+  effectiveAt: parseInstant({ value: '2026-12-14T12:00:00.000Z' }),
+  churchTimezone: TIMEZONE,
+};
+
 const availability = {
   checkId: '5d000000-0000-4000-8000-000000000001',
   cycleId: CYCLE_ID,
@@ -299,5 +309,27 @@ export const notificationKindCases: Record<
     },
     category: 'events',
     ministryIds: [WORSHIP_ID, MEDIA_ID],
+  },
+  // A Church notice names no Ministry, so no Ministry filter shows it (#1544).
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_started: {
+    payload: { kind: 'ownership_transfer_started', data: ownershipTransfer },
+    category: 'church',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_completed: {
+    payload: { kind: 'ownership_transfer_completed', data: ownershipTransfer },
+    category: 'church',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_cancelled: {
+    payload: {
+      kind: 'ownership_transfer_cancelled',
+      data: { ...ownershipTransfer, cancelReason: 'receiver_left' },
+    },
+    category: 'church',
+    ministryIds: [],
   },
 };

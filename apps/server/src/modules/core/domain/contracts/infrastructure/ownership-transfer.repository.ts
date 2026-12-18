@@ -48,6 +48,23 @@ export interface OwnershipTransferReceiver {
   name: string;
 }
 
+export interface FindOwnershipTransferNoticeInput {
+  churchId: ChurchId;
+  transferId: string;
+}
+
+/** A transfer as its Notifications and emails tell it, read at delivery. */
+export interface OwnershipTransferNotice {
+  requestedById: UserId;
+  requesterName: string;
+  receiverName: string;
+  /** Null once the receiver is no longer a Church Member. */
+  receiverMemberId: string | null;
+  effectiveAt: Instant;
+  /** Null unless it was cancelled. */
+  cancelReason: OwnershipTransferCancelReason | null;
+}
+
 export interface SaveOwnershipTransferStartInput {
   churchId: ChurchId;
   requestedById: UserId;
@@ -91,6 +108,10 @@ export interface OwnershipTransferRepository {
   findReceiver(
     input: Pick<OwnershipTransfer, 'churchId' | 'receiverId'>,
   ): Promise<OwnershipTransferReceiver | undefined>;
+  /** Undefined for an unknown one, or one of another Church. */
+  findNotice(
+    input: FindOwnershipTransferNoticeInput,
+  ): Promise<OwnershipTransferNotice | undefined>;
   /** Pending ones of every Church, longest due first. */
   findDue(
     input: FindDueOwnershipTransfersInput,

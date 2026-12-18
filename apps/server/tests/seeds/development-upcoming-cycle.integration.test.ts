@@ -82,6 +82,13 @@ function targetQuery(row: InboxRow, userId: string, churchId: string) {
         where ch.id::text = ${text('checkId')}
           and ch.cycle_id::text = ${text('cycleId')}
           and ch.ministry_membership_id in (${ownMembership})) as ok`;
+    // No recipe seeds one (spec #1544); were one seeded, it names its transfer.
+    case 'ownership_transfer_started':
+    case 'ownership_transfer_completed':
+    case 'ownership_transfer_cancelled':
+      return sql`select exists (select 1 from ownership_transfer t
+        where t.id::text = ${text('ownershipTransferId')}
+          and t.church_id = ${churchId}) as ok`;
     case 'schedule_published':
     case 'schedule_updated':
       return sql`select exists (select 1 from cycle c

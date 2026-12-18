@@ -48,8 +48,8 @@ export interface NotificationKindHandler<
   TFacts = unknown,
 > extends NotificationKindDelivery<TRecipient, TData, TFacts> {
   kind: NotificationRequestKind;
-  /** The email the email sink prepares from the frozen facts. */
-  email(
+  /** The email the email sink prepares from the frozen facts; absent for an inbox-only kind, so the email sink skips it. */
+  email?(
     input: NotificationTemplateInput<TFacts, EmailRecipientAddress>,
   ): EmailPayload;
   /** The inbox notice; absent for an email-only kind, so the inbox skips it. */

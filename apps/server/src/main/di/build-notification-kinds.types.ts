@@ -4,6 +4,7 @@ import type { EmailPreparer } from '@/modules/core/domain/contracts/infrastructu
 import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
 import type { MinistryInvitationRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-invitation.repository';
 import type { MinistryMembershipRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-membership.repository';
+import type { OwnershipTransferRepository } from '@/modules/core/domain/contracts/infrastructure/ownership-transfer.repository';
 import type { RoleRepository } from '@/modules/core/domain/contracts/infrastructure/role.repository';
 import type { VolunteerTransferRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer-transfer.repository';
 import type { ISchedulingNotificationFacts } from '@/modules/scheduling/domain/contracts/application/scheduling-notification-facts';
@@ -16,6 +17,7 @@ export interface BuildNotificationKindsInput {
   roleRepository: RoleRepository;
   membershipRepository: MinistryMembershipRepository;
   volunteerTransferRepository: VolunteerTransferRepository;
+  ownershipTransferRepository: OwnershipTransferRepository;
   schedulingFacts: ISchedulingNotificationFacts;
   emailPreparer: EmailPreparer;
   /** Base URL of the web app, for deep links in emails. */

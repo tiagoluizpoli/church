@@ -5,6 +5,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -127,7 +128,7 @@ export function ChangeMinistryAccessDialog({
     <Dialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
       {/* As wide as Editar funções: the Roles a demotion asks for wrap landscape. */}
       <DialogContent showCloseButton={false} className="sm:max-w-2xl">
-        <form onSubmit={save} className="space-y-4">
+        <form onSubmit={save} className="flex min-h-0 flex-col gap-4">
           <DialogHeader>
             <DialogTitle>
               {promoting
@@ -155,50 +156,52 @@ export function ChangeMinistryAccessDialog({
                     : m.people_make_volunteer_description(names)}
             </DialogDescription>
           </DialogHeader>
-          <p className="font-medium text-sm">
-            {m.people_access_level_change(
-              promoting
-                ? { from: levels.volunteer, to: levels.leader }
-                : { from: levels.leader, to: levels.volunteer },
-            )}
-          </p>
-          {!promoting && card.isLastLeader ? (
-            <Alert role="status">
-              <AlertDescription>
-                {m.people_last_leader_warning(names)}
-              </AlertDescription>
-            </Alert>
-          ) : null}
-          {needsRoles ? (
-            <>
-              <p className="text-sm">
-                {m.people_make_volunteer_roles_prompt(names)}
-              </p>
-              <MinistryPlaceFields
-                ministryId={card.ministryId}
-                level={{ mode: 'held', value: 'volunteer' }}
-                roles={{
-                  value: selected,
-                  heldArchived,
-                  error: required
-                    ? m.error_ministry_role_required()
-                    : undefined,
-                  onChange: (next) => {
-                    setRequired(false);
-                    setSelected(next);
-                  },
-                }}
-              />
-            </>
-          ) : null}
-          {failure?.kind === 'message' ? (
-            <Alert variant="destructive" role="alert">
-              <AlertDescription>{failure.message}</AlertDescription>
-            </Alert>
-          ) : null}
-          {failure?.kind === 'blocked' ? (
-            <UpcomingAssignmentsAlert assignments={failure.assignments} />
-          ) : null}
+          <DialogBody className="space-y-4">
+            <p className="font-medium text-sm">
+              {m.people_access_level_change(
+                promoting
+                  ? { from: levels.volunteer, to: levels.leader }
+                  : { from: levels.leader, to: levels.volunteer },
+              )}
+            </p>
+            {!promoting && card.isLastLeader ? (
+              <Alert role="status">
+                <AlertDescription>
+                  {m.people_last_leader_warning(names)}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+            {needsRoles ? (
+              <>
+                <p className="text-sm">
+                  {m.people_make_volunteer_roles_prompt(names)}
+                </p>
+                <MinistryPlaceFields
+                  ministryId={card.ministryId}
+                  level={{ mode: 'held', value: 'volunteer' }}
+                  roles={{
+                    value: selected,
+                    heldArchived,
+                    error: required
+                      ? m.error_ministry_role_required()
+                      : undefined,
+                    onChange: (next) => {
+                      setRequired(false);
+                      setSelected(next);
+                    },
+                  }}
+                />
+              </>
+            ) : null}
+            {failure?.kind === 'message' ? (
+              <Alert variant="destructive" role="alert">
+                <AlertDescription>{failure.message}</AlertDescription>
+              </Alert>
+            ) : null}
+            {failure?.kind === 'blocked' ? (
+              <UpcomingAssignmentsAlert assignments={failure.assignments} />
+            ) : null}
+          </DialogBody>
           <DialogFooter>
             <Button
               type="button"

@@ -36,7 +36,6 @@
   "apps/web/src/features/core/calendar/components/planning-admin/event-editor-form.tsx": 6,
   "apps/web/src/features/core/calendar/components/planning-admin/planning-admin-context.tsx": 8,
   "apps/web/src/features/core/calendar/components/planning-admin/template-editor-form.tsx": 5,
-  "apps/web/src/features/core/calendar/components/planning-admin/template-time-block-row.tsx": 8,
   "apps/web/src/features/core/calendar/components/planning-admin/time-block-place-picker.tsx": 2,
   "apps/web/src/features/core/calendar/components/planning-admin/use-event-form.ts": 4,
   "apps/web/src/features/core/calendar/components/planning-admin/use-template-collisions.ts": 2,

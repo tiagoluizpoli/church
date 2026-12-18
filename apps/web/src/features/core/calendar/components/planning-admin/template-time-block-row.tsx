@@ -1,7 +1,6 @@
 import { m } from '@church/i18n/messages';
-import type { TimeOfDay } from '@lunalabs/time';
-import type { TemplateTimeBlockDraft } from './planning-admin.types';
 import { describeTemplateTimeBlockSpan } from './planning-admin.utils';
+import type { TemplateTimeBlockRowProps } from './template-time-block-row.types';
 import { TimeBlockPlacePicker } from './time-block-place-picker';
 import { TimeOfDayField } from '@/components/time-of-day-field';
 import { Button } from '@/components/ui/button';
@@ -12,58 +11,8 @@ import { Switch } from '@/components/ui/switch';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 
-interface LabelChangeInput {
-  blockKey: string;
-  field: 'label';
-  value: string;
-}
-
-interface TimeChangeInput {
-  blockKey: string;
-  field: 'startTime' | 'endTime';
-  value: TimeOfDay;
-}
-
-interface PlaceChangeInput {
-  blockKey: string;
-  field: 'place';
-  value: string;
-}
-
-interface PlaceAddressChangeInput {
-  blockKey: string;
-  field: 'placeAddressId';
-  value: string | null;
-}
-
-interface PublicChangeInput {
-  blockKey: string;
-  field: 'isPublic';
-  value: boolean;
-}
-
-type BlockChangeInput =
-  | LabelChangeInput
-  | TimeChangeInput
-  | PlaceChangeInput
-  | PlaceAddressChangeInput
-  | PublicChangeInput;
-
-interface RemoveBlockInput {
-  blockKey: string;
-}
-
-export interface TemplateTimeBlockRowProps {
-  block: TemplateTimeBlockDraft;
-  index: number;
-  totalBlocks: number;
-  /** Inline refusal for this row's label (duplicate, from the server or client). */
-  labelError?: string;
-  /** Inline refusal for this row's times. */
-  timeError?: string;
-  onBlockChange: (input: BlockChangeInput) => void;
-  onRemoveBlock: (input: RemoveBlockInput) => void;
-}
+// Importers keep their path; the types live beside this file.
+export type { TemplateTimeBlockRowProps } from './template-time-block-row.types';
 
 export function TemplateTimeBlockRow({
   block,

@@ -678,6 +678,12 @@ describe('Ministry setup guide and tab bar', () => {
 });
 
 describe('Ministry Settings', () => {
+  // The Módulos card has its own Salvar; this one is the name form's.
+  const nameSaveButton = (input: HTMLElement) =>
+    within(input.closest('form') as HTMLElement).getByRole('button', {
+      name: m.ministry_settings_save(),
+    });
+
   it('renames the Ministry and refreshes its name and the Ministry lists', async () => {
     asAdmin();
     renameMinistry.mockResolvedValue(ministry('Praise'));
@@ -690,9 +696,7 @@ describe('Ministry Settings', () => {
     getMinistry.mockResolvedValue(ministry('Praise'));
     await user.clear(input);
     await user.type(input, ' Praise ');
-    await user.click(
-      screen.getByRole('button', { name: m.ministry_settings_save() }),
-    );
+    await user.click(nameSaveButton(input));
 
     expect(renameMinistry).toHaveBeenCalledWith(MINISTRY_ID, {
       name: 'Praise',
@@ -719,9 +723,7 @@ describe('Ministry Settings', () => {
     const input = await screen.findByLabelText(m.ministries_name_label());
     await user.clear(input);
     await user.type(input, 'Kids');
-    await user.click(
-      screen.getByRole('button', { name: m.ministry_settings_save() }),
-    );
+    await user.click(nameSaveButton(input));
 
     expect(
       await screen.findByText(m.error_ministry_name_in_use()),

@@ -9,8 +9,6 @@ import {
 } from 'vitest';
 import { createFastify } from '@/main/fastify/setup';
 import { CallerCapabilitiesController } from '@/modules/core/api/controllers/caller-capabilities-controller';
-import { callerCapabilitiesSchema } from '@/modules/core/api/dtos/caller-capabilities.dto';
-import { corePermissionCatalog } from '@/modules/core/domain/permissions/core-permission-catalog';
 import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
@@ -42,9 +40,6 @@ beforeAll(async () => {
     sessionGateway: testSessionGateway(),
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: authorityGuard as never,
-    responseSchema: callerCapabilitiesSchema({
-      permissions: corePermissionCatalog.permissions,
-    }),
   });
   await app.register(
     async (instance) => {

@@ -243,6 +243,12 @@ describe('Member detail', () => {
       chip: () => m.access_role_owner(),
     },
     {
+      who: 'the Owner with Finance',
+      isOwner: true,
+      roles: ['owner', 'finance'],
+      chip: () => `${m.access_role_owner()}, ${m.access_role_finance()}`,
+    },
+    {
       who: 'an Admin with Finance',
       isOwner: false,
       roles: ['admin', 'finance'],

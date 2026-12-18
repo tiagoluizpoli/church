@@ -28,13 +28,11 @@ export const CHURCH_WIDE_ROLE_ORDER = ['owner', 'admin', 'finance'] as const;
 
 /** Held Church-wide roles in that order, any role this version doesn't know last, as sent. */
 export function inRoleOrder(roles: readonly string[]): string[] {
-  const rank = (role: string) => {
-    const at = CHURCH_WIDE_ROLE_ORDER.indexOf(
-      role as (typeof CHURCH_WIDE_ROLE_ORDER)[number],
-    );
-    return at === -1 ? CHURCH_WIDE_ROLE_ORDER.length : at;
-  };
-  return roles.toSorted((a, b) => rank(a) - rank(b));
+  const known: readonly string[] = CHURCH_WIDE_ROLE_ORDER;
+  return [
+    ...known.filter((role) => roles.includes(role)),
+    ...roles.filter((role) => !known.includes(role)),
+  ];
 }
 
 /** A held role by its name on screen; one this version doesn't know shows as sent, never hidden. */

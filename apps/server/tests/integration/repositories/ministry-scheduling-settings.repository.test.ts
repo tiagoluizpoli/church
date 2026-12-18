@@ -1,5 +1,6 @@
 import { ministrySchedulingSettings } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
+import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
@@ -30,9 +31,12 @@ async function seed() {
   };
 }
 
-function storedRows() {
-  // list-order: counted only
-  return schedulingTestDb.select().from(ministrySchedulingSettings);
+function storedRows(ministryId: MinistryId) {
+  // list-order: looked up by its primary key
+  return schedulingTestDb
+    .select()
+    .from(ministrySchedulingSettings)
+    .where(eq(ministrySchedulingSettings.ministryId, ministryId));
 }
 
 describe('DrizzleMinistrySchedulingSettingsRepository', () => {
@@ -40,7 +44,7 @@ describe('DrizzleMinistrySchedulingSettingsRepository', () => {
     await resetSchedulingPhase3Db();
   });
 
-  it('reads a Ministry without a row as all_out with the default catch-all name', async () => {
+  it('reads a new Ministry as all_out with the default catch-all name', async () => {
     const { churchId, ministryId } = await seed();
 
     expect(await settings.listDirections({ churchId })).toEqual(new Map());
@@ -73,7 +77,7 @@ describe('DrizzleMinistrySchedulingSettingsRepository', () => {
     );
   });
 
-  it('keeps the catch-all name and the direction side by side, and no row once both are back to their defaults', async () => {
+  it('keeps the catch-all name and the direction side by side, and the one row once both are back to their defaults', async () => {
     const { churchId, ministryId } = await seed();
     const saveCatchAll = (catchAllName: string | null) =>
       unitOfWork.run((tx) =>
@@ -109,6 +113,16 @@ describe('DrizzleMinistrySchedulingSettingsRepository', () => {
     ).toBe('Especiais');
     await saveCatchAll(null);
 
-    expect(await storedRows()).toEqual([]);
+    expect(await storedRows(ministryId)).toEqual([
+      {
+        ministryId,
+        churchId,
+        defaultDirection: 'all_out',
+        eventGroupCatchAllName: null,
+        stopRequestedAt: null,
+        prepMinutes: 0,
+        wrapUpMinutes: 0,
+      },
+    ]);
   });
 });

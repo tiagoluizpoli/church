@@ -70,6 +70,17 @@ describe('runInitSystem', () => {
     expect(links).toHaveLength(1);
     expect(links[0]?.ministryId).toBe(result.ministry.id);
 
+    // Like every Ministry, it has Scheduling's part, serving.
+    const parts = await testDb
+      .select({
+        ministryId: schema.ministrySchedulingSettings.ministryId,
+        stopRequestedAt: schema.ministrySchedulingSettings.stopRequestedAt,
+      })
+      .from(schema.ministrySchedulingSettings);
+    expect(parts).toEqual([
+      { ministryId: result.ministry.id, stopRequestedAt: null },
+    ]);
+
     // Provisioned through the Platform Operator operation — a Church
     // Invitation for the admin exists alongside the granted membership.
     const invitations = await testDb

@@ -79,7 +79,7 @@ const MEMBER_OWN = [
   'core:own-notifications.change',
 ];
 /** What an Admin's role states first; the rest it holds by derivation. */
-const ADMIN_GRANTS = ['core:access-roles.change'];
+const ADMIN_STATED = 'core:access-roles.change';
 const CORE_GRANTS = [
   'core:church-settings.view',
   'core:church-settings.change',
@@ -470,7 +470,7 @@ describe('DbAuthorityManager', () => {
       hasVolunteerMembership: true,
     });
     expect(namesIn(rules)).toEqual({
-      held: [ADMIN_GRANTS[0], ...CORE_GRANTS],
+      held: [ADMIN_STATED, ...CORE_GRANTS],
       own: [...MEMBER_OWN, 'core:own-dashboard.view'],
     });
   });
@@ -552,7 +552,7 @@ describe('DbAuthorityManager', () => {
           hasVolunteerMembership: true,
         },
         {
-          held: [ADMIN_GRANTS[0], ...CORE_GRANTS],
+          held: [ADMIN_STATED, ...CORE_GRANTS],
           own: [...MEMBER_OWN, 'core:own-dashboard.view'],
         },
       ],

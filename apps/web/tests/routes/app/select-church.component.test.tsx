@@ -7,6 +7,7 @@ import {
   activeChurchApiMock,
   resolvedActiveChurchStatus,
 } from '@/tests/setup/active-church';
+import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import type { ChildrenProps } from '@/tests/setup/children-props';
 import { renderRoute } from '@/tests/setup/render-route';
 
@@ -163,7 +164,10 @@ describe('select-church route (church lobby)', () => {
     listActiveChurchOptions.mockResolvedValue({ churches: [] });
     const { queryClient } = renderSelectChurch();
     const queryKey = ['caller-capabilities', 'u1', 'church-a'];
-    queryClient.setQueryData(queryKey, { isChurchAdmin: true });
+    queryClient.setQueryData(
+      queryKey,
+      callerCapabilitiesFixture({ churchId: 'church-a', isChurchAdmin: true }),
+    );
     const user = userEvent.setup();
     await user.click(
       await screen.findByRole('button', { name: m.user_menu_sign_out() }),

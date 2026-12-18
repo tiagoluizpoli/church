@@ -11,6 +11,7 @@ import {
   shift,
   shiftRequirement,
 } from '@church/db';
+import { MAX_MINISTRY_MINUTES } from '@church/domain-rules/ministry-minutes';
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { addMinutes, fromDate, nowAsDate, toDate } from '@lunalabs/time';
 import {
@@ -65,7 +66,6 @@ import { ACTIVE_ASSIGNMENT_STATUSES } from '../../domain/entities/assignment';
 import type { Shift } from '../../domain/entities/shift';
 import type { ShiftRequirement } from '../../domain/entities/shift-requirement';
 import type { ArrivalShift } from '../../domain/services/scheduling/arrival-time.types';
-import { MAX_MINISTRY_MINUTES } from '../../domain/services/scheduling/ministry-minutes';
 import { mapShift } from '../mappers/shift.mapper';
 import { mapShiftRequirement } from '../mappers/shift-requirement.mapper';
 import type { DrizzleShiftRepositoryInput } from './drizzle-shift.repository.types';

@@ -34,6 +34,10 @@
     "./answer-status": {
       "types": "./src/answer-status.ts",
       "default": "./src/answer-status.ts"
+    },
+    "./ministry-minutes": {
+      "types": "./src/ministry-minutes.ts",
+      "default": "./src/ministry-minutes.ts"
     }
   },
   "scripts": {

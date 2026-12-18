@@ -45,6 +45,7 @@ import {
 } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { testOwnershipTransferManager } from '@/tests/test-support/ownership-transfer-manager';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 import { storedChurchRole } from '@/tests/test-support/stored-church-role';
 import { storedMinistryLevel } from '@/tests/test-support/stored-ministry-level';
@@ -87,6 +88,10 @@ beforeAll(async () => {
     peopleListManager: new DbPeopleListManager({
       peopleListRepository: new DrizzlePeopleListRepository({ db }),
       authorityManager,
+      ownershipTransferManager: testOwnershipTransferManager({
+        db,
+        authorityManager,
+      }),
       config: {
         people: { pageSize: 20, maxPageSize: 50, answersMaxPageSize: 200 },
       },
@@ -98,6 +103,7 @@ beforeAll(async () => {
       unitOfWork: new DrizzleUnitOfWork({ db }),
       grantableRoles: ['admin', 'finance'],
     }),
+    ownershipTransferManager: {} as never,
     ministryMembershipManager: {} as never,
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: new AuthorityGuard({ manager: authorityManager }),
@@ -579,6 +585,7 @@ describe('POST and DELETE /people/:memberId/access-roles, Administrador', () => 
       // Dropped, never given to yourself.
       roles: [{ role: 'admin', canTakeAway: true }],
       givableRoles: [],
+      ownershipTransfer: { pending: null, start: null },
     });
     expect((await detail(memberId('ben'))).json().churchAccess.isSelf).toBe(
       false,
@@ -750,6 +757,7 @@ describe('POST and DELETE /people/:memberId/access-roles, Administrador', () => 
           roles: [{ role: 'owner', canTakeAway: false }],
           // An Admin gives no Financeiro, and the Owner nothing to themselves.
           givableRoles: [],
+          ownershipTransfer: { pending: null, start: null },
         });
         const admin = await detail(as, memberId('ben'));
         expect(admin.churchAccess.isOwner).toBe(false);
@@ -1214,6 +1222,7 @@ describe('giving, taking away and dropping an Access Role', () => {
         canGiveRoles: false,
         roles: [],
         givableRoles: [],
+        ownershipTransfer: { pending: null, start: null },
       });
       // Stepping down is its own hint: nobody's level is theirs to change.
       expect(own.ministries).toMatchObject([

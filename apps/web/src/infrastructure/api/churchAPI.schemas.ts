@@ -10684,6 +10684,7 @@ export const GetCallerCapabilities200RulesHeldItemPermission = {
   'core:ministry-memberschange': 'core:ministry-members.change',
   'core:peopleview': 'core:people.view',
   'core:access-roleschange': 'core:access-roles.change',
+  'core:ownershipchange': 'core:ownership.change',
   'core:invitationsview': 'core:invitations.view',
   'core:invitationschange': 'core:invitations.change',
   'scheduling:schedulesview': 'scheduling:schedules.view',
@@ -12245,6 +12246,102 @@ export type RevokeAccessRole503 = {
   message: string;
 };
 
+export type StartOwnershipTransfer201 = {
+  id: string;
+  memberId: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  effectiveAt: string;
+};
+
+export type StartOwnershipTransfer401 = {
+  error: string;
+  message: string;
+};
+
+export type StartOwnershipTransfer403 = {
+  error: string;
+  message: string;
+};
+
+export type StartOwnershipTransfer404 = {
+  error: string;
+  message: string;
+};
+
+export type StartOwnershipTransfer409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+};
+
+export type StartOwnershipTransfer422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+};
+
+export type StartOwnershipTransfer503Error = typeof StartOwnershipTransfer503Error[keyof typeof StartOwnershipTransfer503Error];
+
+
+export const StartOwnershipTransfer503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type StartOwnershipTransfer503 = {
+  error: StartOwnershipTransfer503Error;
+  message: string;
+};
+
+export type CancelOwnershipTransfer401 = {
+  error: string;
+  message: string;
+};
+
+export type CancelOwnershipTransfer403 = {
+  error: string;
+  message: string;
+};
+
+export type CancelOwnershipTransfer404 = {
+  error: string;
+  message: string;
+};
+
+export type CancelOwnershipTransfer409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+};
+
+export type CancelOwnershipTransfer422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type CancelOwnershipTransfer503Error = typeof CancelOwnershipTransfer503Error[keyof typeof CancelOwnershipTransfer503Error];
+
+
+export const CancelOwnershipTransfer503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type CancelOwnershipTransfer503 = {
+  error: CancelOwnershipTransfer503Error;
+  message: string;
+};
+
 export type SetMinistryRolesBody = {
   /**
      * @maxItems 200
@@ -12576,6 +12673,41 @@ export type GetPerson200ChurchAccessRolesItem = {
   canTakeAway: boolean;
 };
 
+export type GetPerson200ChurchAccessOwnershipTransferPendingReceiver = {
+  memberId: string;
+  name: string;
+};
+
+/**
+ * @nullable
+ */
+export type GetPerson200ChurchAccessOwnershipTransferPending = {
+  id: string;
+  receiver: GetPerson200ChurchAccessOwnershipTransferPendingReceiver;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  effectiveAt: string;
+  canCancel: boolean;
+} | null;
+
+/**
+ * @nullable
+ */
+export type GetPerson200ChurchAccessOwnershipTransferStart = {
+  canStart: boolean;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  waitHours: number;
+} | null;
+
+export type GetPerson200ChurchAccessOwnershipTransfer = {
+  /** @nullable */
+  pending: GetPerson200ChurchAccessOwnershipTransferPending;
+  /** @nullable */
+  start: GetPerson200ChurchAccessOwnershipTransferStart;
+};
+
 export type GetPerson200ChurchAccess = {
   accessLevel: GetPerson200ChurchAccessAccessLevel;
   isOwner: boolean;
@@ -12583,6 +12715,7 @@ export type GetPerson200ChurchAccess = {
   canGiveRoles: boolean;
   roles: GetPerson200ChurchAccessRolesItem[];
   givableRoles: string[];
+  ownershipTransfer: GetPerson200ChurchAccessOwnershipTransfer;
 };
 
 export type GetPerson200 = {

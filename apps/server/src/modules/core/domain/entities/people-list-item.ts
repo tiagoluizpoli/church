@@ -1,6 +1,7 @@
 import type { MinistryId } from '../branded-ids/ministry-id';
 import type { UserId } from '../branded-ids/user-id';
 import type { MinistryAccessLevel } from './ministry-membership';
+import type { PersonOwnershipTransfer } from './ownership-transfer';
 
 /**
  * The one optional capacity filter; capacities overlap. Owner, Admin and
@@ -111,6 +112,7 @@ export interface PersonChurchAccess
   roles: PersonChurchRole[];
   /** The Church-wide Access Roles the caller may give this person now. */
   givableRoles: string[];
+  ownershipTransfer: PersonOwnershipTransfer;
 }
 
 export interface PersonDetail {

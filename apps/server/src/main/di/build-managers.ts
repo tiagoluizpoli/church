@@ -24,6 +24,7 @@ import { DbMinistryMembersListManager } from '@/modules/core/application/db-mini
 import { DbMinistryMembershipManager } from '@/modules/core/application/db-ministry-membership-manager';
 import { DbMinistryRoleManager } from '@/modules/core/application/db-ministry-role-manager';
 import { DbNotificationManager } from '@/modules/core/application/db-notification-manager';
+import { DbOwnershipTransferManager } from '@/modules/core/application/db-ownership-transfer-manager';
 import { DbPeopleListManager } from '@/modules/core/application/db-people-list-manager';
 import { DbPlanningEventManager } from '@/modules/core/application/db-planning-event-manager';
 import { DbPublicChurchProfileManager } from '@/modules/core/application/db-public-church-profile-manager';
@@ -119,6 +120,8 @@ export function buildManagers({
     ministryMembersRepository,
     setupProgressRepository,
     churchAccessRepository,
+    ownershipTransferRepository,
+    platformSettingsRepository,
     ministryMembershipRepository,
     membershipSchedulingRepository,
     schedulingMinistryRepository,
@@ -654,11 +657,22 @@ export function buildManagers({
     ...coreGrantedChurchRoles,
     ...billingGrantedChurchRoles,
   ];
+  const ownershipTransferManager =
+    overrides.ownershipTransferManager ??
+    new DbOwnershipTransferManager({
+      authorityManager,
+      churchAccessRepository,
+      ownershipTransferRepository,
+      platformSettingsRepository,
+      unitOfWork,
+      config,
+    });
   const peopleListManager =
     overrides.peopleListManager ??
     new DbPeopleListManager({
       peopleListRepository,
       authorityManager,
+      ownershipTransferManager,
       config,
       grantableRoles,
     });
@@ -753,6 +767,7 @@ export function buildManagers({
     publicChurchProfileManager,
     publicEventManager,
     churchAccessManager,
+    ownershipTransferManager,
     ministryMembershipManager,
   };
 }

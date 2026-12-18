@@ -6,11 +6,13 @@ import type { UserId } from '../../branded-ids/user-id';
 import type {
   PeopleListFilters,
   PeopleListPage,
+  PersonChurchAccess,
   PersonChurchAccessRecord,
   PersonDetailView,
 } from '../../entities/people-list-item';
 import type { PeopleListAccess } from '../../permissions/core-access';
 import type { IAuthorityManager } from './authority-manager';
+import type { IOwnershipTransferManager } from './ownership-transfer-manager';
 import type { PeopleListRepository } from '@/modules/core/domain/contracts/infrastructure/people-list.repository';
 
 export interface ListPeopleRequest {
@@ -29,6 +31,9 @@ export interface GetPersonRequest {
   /** The caller as this request already read it; reused for the hints instead of a fresh read. */
   callerActor?: AuthorityActor;
 }
+
+/** Church access without the Ownership Transfer, which is read only for who is told of it. */
+export type ChurchAccessHints = Omit<PersonChurchAccess, 'ownershipTransfer'>;
 
 export interface ChurchAccessForInput {
   churchId: ChurchId;
@@ -55,6 +60,7 @@ export interface IPeopleListManager {
 export interface DbPeopleListManagerDependencies {
   peopleListRepository: PeopleListRepository;
   authorityManager: IAuthorityManager;
+  ownershipTransferManager: IOwnershipTransferManager;
   config: Pick<AppConfig, 'people'>;
   /** The Church-wide Access Roles `grantAccessRole` gives, each Module's own. */
   grantableRoles: readonly string[];

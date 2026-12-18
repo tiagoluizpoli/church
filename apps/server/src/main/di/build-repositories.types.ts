@@ -43,6 +43,8 @@ export type Repositories = Pick<
   | 'ministryMembersRepository'
   | 'setupProgressRepository'
   | 'churchAccessRepository'
+  | 'ownershipTransferRepository'
+  | 'platformSettingsRepository'
   | 'ministryMembershipRepository'
   | 'membershipSchedulingRepository'
   | 'schedulingMinistryRepository'

@@ -112,6 +112,11 @@ const TABLE: {
     who: MEMBER,
     record: { churchId, accessRole: 'admin', ministryId: null, isSelf: true },
   },
+  'core:ownership.change': {
+    kind: 'change',
+    who: OWNER_ONLY,
+    record: inChurch,
+  },
   'core:invitations.view': { kind: 'read', who: LEADER, record: inMinistry },
   'core:invitations.change': {
     kind: 'change',
@@ -205,8 +210,8 @@ const TABLE: {
 const PERMISSIONS = Object.keys(TABLE) as Permission[];
 
 describe('who holds what', () => {
-  it('declares the 34 permissions of the spec and no other', () => {
-    expect(PERMISSIONS).toHaveLength(35);
+  it('declares the 36 permissions of the specs and no other', () => {
+    expect(PERMISSIONS).toHaveLength(36);
     expect([...permissionCatalog.permissions.keys()].toSorted()).toEqual(
       PERMISSIONS.toSorted(),
     );

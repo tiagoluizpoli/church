@@ -17,7 +17,8 @@ import type {
   RevokeAccessRole200,
   RevokeAccessRoleBody,
   SetMinistryRoles200,
-  SetMinistryRolesBody
+  SetMinistryRolesBody,
+  StartOwnershipTransfer201
 } from './churchAPI.schemas';
 
 import { apiClient } from '../../utils/api-client';
@@ -53,6 +54,31 @@ const revokeAccessRole = (
       {url: `/api/v1/people/${memberId}/access-roles`, method: 'DELETE',
       headers: {'Content-Type': 'application/json', },
       data: revokeAccessRoleBody
+    },
+      );
+    }
+  /**
+ * Start an Ownership Transfer to a Church Member. Only the Owner may call it, for anyone but themselves. It takes effect by itself at `effectiveAt`, after the platform's wait, when the person becomes Owner and the caller an Admin; until then nothing changes and the Owner may cancel it. Refused while another one is pending in the Church.
+ * @summary Hand the Church to a person
+ */
+const startOwnershipTransfer = (
+    memberId: string,
+ ) => {
+      return apiClient<StartOwnershipTransfer201>(
+      {url: `/api/v1/people/${memberId}/ownership-transfer`, method: 'POST'
+    },
+      );
+    }
+  /**
+ * Cancel the pending Ownership Transfer to this person. Only the Owner may call it, at any moment before it takes effect, even past `effectiveAt`. One already completed or cancelled is refused as not pending.
+ * @summary Cancel an Ownership Transfer
+ */
+const cancelOwnershipTransfer = (
+    memberId: string,
+    transferId: string,
+ ) => {
+      return apiClient<null>(
+      {url: `/api/v1/people/${memberId}/ownership-transfer/${transferId}`, method: 'DELETE'
     },
       );
     }
@@ -105,7 +131,7 @@ const endMinistryMembership = (
       );
     }
   /**
- * One Church Member of the Active Church with their active Ministry cards. A ChurchAdmin sees every card and, in `churchAccess`, the Church-wide Access Roles held and which of them the caller may give or take away; a Ministry leader sees only cards of Ministries they lead, and `churchAccess` on their own page alone. A missing, other-Church or out-of-scope member id is one 404.
+ * One Church Member of the Active Church with their active Ministry cards. A ChurchAdmin sees every card and, in `churchAccess`, the Church-wide Access Roles held and which of them the caller may give or take away, with the pending Ownership Transfer on the page of the Owner and of the receiver; a Ministry leader sees only cards of Ministries they lead, and `churchAccess` on their own page alone. A missing, other-Church or out-of-scope member id is one 404.
  * @summary Get a person
  */
 const getPerson = (
@@ -129,9 +155,11 @@ const listPeople = (
     },
       );
     }
-  return {grantAccessRole,revokeAccessRole,setMinistryRoles,changeMinistryAccess,endMinistryMembership,getPerson,listPeople}};
+  return {grantAccessRole,revokeAccessRole,startOwnershipTransfer,cancelOwnershipTransfer,setMinistryRoles,changeMinistryAccess,endMinistryMembership,getPerson,listPeople}};
 export type GrantAccessRoleResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPeople>['grantAccessRole']>>>
 export type RevokeAccessRoleResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPeople>['revokeAccessRole']>>>
+export type StartOwnershipTransferResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPeople>['startOwnershipTransfer']>>>
+export type CancelOwnershipTransferResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPeople>['cancelOwnershipTransfer']>>>
 export type SetMinistryRolesResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPeople>['setMinistryRoles']>>>
 export type ChangeMinistryAccessResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPeople>['changeMinistryAccess']>>>
 export type EndMinistryMembershipResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPeople>['endMinistryMembership']>>>

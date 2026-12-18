@@ -59,6 +59,9 @@ persona, and the type refuses a missing persona:
   is the body's `error` (the API), else its `code` (Better Auth), else null.
 - `request` returns `params` for the route's `{name}`s (`*` for Better Auth's),
   and `query`, a JSON `body` or a one-file multipart `file`.
+- `arrange`, optional, writes rows through `@church/db`'s `db` inside the case's
+  own transaction, for a call that needs something the seed doesn't have (a
+  pending Ownership Transfer to cancel).
 - The group's `targets(world)` finds the fixed targets once, after seeding,
   by natural key. Pick targets an allowed persona can act on without a
   business-rule refusal (for example a Volunteer on no schedule), so an

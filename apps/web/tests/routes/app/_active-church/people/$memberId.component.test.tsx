@@ -100,6 +100,7 @@ function detail(overrides: Partial<GetPerson200> = {}): GetPerson200 {
       canGiveRoles: true,
       roles: [],
       givableRoles: ['admin'],
+      ownershipTransfer: { pending: null, start: null },
     },
     ministries: [
       {
@@ -278,6 +279,7 @@ describe('Member detail', () => {
           // As the server sends them: by name.
           roles: roles.toSorted().map((role) => ({ role, canTakeAway: false })),
           givableRoles: [],
+          ownershipTransfer: { pending: null, start: null },
         },
       }),
     );
@@ -489,6 +491,7 @@ describe('Member detail', () => {
           canGiveRoles: true,
           roles: [{ role: 'admin', canTakeAway: true }],
           givableRoles: [],
+          ownershipTransfer: { pending: null, start: null },
         },
       }),
     );
@@ -547,6 +550,7 @@ describe('Member detail', () => {
           canGiveRoles: false,
           roles: [],
           givableRoles: [],
+          ownershipTransfer: { pending: null, start: null },
         },
       }),
     );
@@ -742,6 +746,7 @@ describe('Member detail', () => {
           canGiveRoles: true,
           roles: [{ role: 'admin', canTakeAway: true }],
           givableRoles: [],
+          ownershipTransfer: { pending: null, start: null },
         },
       }),
     );

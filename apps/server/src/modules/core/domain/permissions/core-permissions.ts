@@ -40,8 +40,9 @@ export const coreGrantedChurchRoles: readonly string[] = ['admin'];
 /**
  * Core's permissions and Access Roles (ADR-0023). The Owner and an Admin hold
  * every management permission of every Module by derivation, so a new one needs
- * no line here. What follows serving or being a Member has the source `fact`,
- * which the library refuses to both.
+ * no line here; handing the Church on is withheld from an Admin. What follows
+ * serving or being a Member has the source `fact`, which the library refuses to
+ * both.
  */
 export const corePermissions: PermissionModule<CoreAccess> = {
   permissions: {
@@ -60,6 +61,11 @@ export const corePermissions: PermissionModule<CoreAccess> = {
     'core:people.view': { kind: 'read', source: 'grant' },
     'core:access-roles.change': { kind: 'change', source: 'grant' },
     'core:own-access-roles.change': { kind: 'change', source: 'fact' },
+    'core:ownership.change': {
+      kind: 'change',
+      source: 'grant',
+      withheldFrom: ['admin'],
+    },
     'core:invitations.view': { kind: 'read', source: 'grant' },
     'core:invitations.change': { kind: 'change', source: 'grant' },
     'core:own-notifications.view': { kind: 'read', source: 'fact' },

@@ -93,6 +93,7 @@ import { createChurchNotificationsSpy } from '@/tests/test-support/church-notifi
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { buildDrizzleMembershipChanges } from '@/tests/test-support/membership-changes';
+import { testOwnershipTransferManager } from '@/tests/test-support/ownership-transfer-manager';
 import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
 import { createSchedulingManagers } from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
@@ -139,6 +140,10 @@ beforeAll(async () => {
     peopleListManager: new DbPeopleListManager({
       peopleListRepository: new DrizzlePeopleListRepository({ db }),
       authorityManager,
+      ownershipTransferManager: testOwnershipTransferManager({
+        db,
+        authorityManager,
+      }),
       config: appConfig,
       grantableRoles: ['admin', 'finance'],
     }),
@@ -148,6 +153,7 @@ beforeAll(async () => {
       unitOfWork,
       grantableRoles: ['admin', 'finance'],
     }),
+    ownershipTransferManager: {} as never,
     ministryMembershipManager: new DbMinistryMembershipManager({
       authorityManager,
       churchAccessRepository,

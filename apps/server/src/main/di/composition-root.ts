@@ -11,6 +11,7 @@ import { buildServices } from './build-services';
 import type { CompositionRoot } from './composition-root.types';
 import type { CompositionRootDependencies } from './dependencies.types';
 import { buildServerConfig } from './server-config';
+import { CompleteOwnershipTransfersJob } from '@/modules/core/application/complete-ownership-transfers-job';
 
 export type { CompositionRootDependencies } from './dependencies.types';
 
@@ -43,9 +44,15 @@ export function createCompositionRoot(
   });
 
   // Every job Timed work runs: adding one is one entry here.
-  const { outboxRepository, timedJobRepository } = repositories;
+  const { outboxRepository, timedJobRepository, ownershipTransferRepository } =
+    repositories;
   const timedJobs: TimedJob[] = [
     new PruneSentOutboxJob({ outboxRepository, policy: config.outbox }),
+    new CompleteOwnershipTransfersJob({
+      ownershipTransferRepository,
+      ownershipTransferManager: managers.ownershipTransferManager,
+      policy: config.ownershipTransfer,
+    }),
   ];
   const { pollIntervalMs, runLimitMs, backoffCapMinutes, reportAfterFailures } =
     config.timedWork;

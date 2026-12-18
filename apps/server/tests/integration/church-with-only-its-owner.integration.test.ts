@@ -24,6 +24,7 @@ import {
   type TwoChurchIdentityFixture,
 } from '@/tests/test-support/identity-fixtures';
 import { endTransferredThrough } from '@/tests/test-support/membership-changes';
+import { testOwnershipTransferManager } from '@/tests/test-support/ownership-transfer-manager';
 
 // One case per place that tells, shows or counts the admins of a Church, in a
 // Church whose only admin is its Owner: a place that forgot the Owner would
@@ -43,6 +44,10 @@ const authorityManager = new DbAuthorityManager({
 const people = new DbPeopleListManager({
   peopleListRepository: new DrizzlePeopleListRepository({ db: testDb }),
   authorityManager,
+  ownershipTransferManager: testOwnershipTransferManager({
+    db: testDb,
+    authorityManager,
+  }),
   config: {
     people: { pageSize: 20, maxPageSize: 50, answersMaxPageSize: 200 },
   },
@@ -184,6 +189,7 @@ describe('a Church whose only admin is its Owner', () => {
       canGiveRoles: true,
       roles: [{ role: 'owner', canTakeAway: false }],
       givableRoles: [],
+      ownershipTransfer: { pending: null, start: null },
     });
   });
 

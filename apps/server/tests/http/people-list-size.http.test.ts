@@ -28,6 +28,7 @@ import {
 } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { testOwnershipTransferManager } from '@/tests/test-support/ownership-transfer-manager';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 import { compareStatementCounts } from '@/tests/test-support/statement-count';
 
@@ -71,10 +72,15 @@ beforeAll(async () => {
     peopleListManager: new DbPeopleListManager({
       peopleListRepository: new DrizzlePeopleListRepository({ db }),
       authorityManager,
+      ownershipTransferManager: testOwnershipTransferManager({
+        db,
+        authorityManager,
+      }),
       config: { people },
       grantableRoles: ['admin', 'finance'],
     }),
     churchAccessManager: {} as never,
+    ownershipTransferManager: {} as never,
     ministryMembershipManager: {} as never,
     activeChurchResolver: {
       resolve: async () => ({

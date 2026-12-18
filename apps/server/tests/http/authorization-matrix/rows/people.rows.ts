@@ -1,3 +1,5 @@
+import { db, member, ownershipTransfer } from '@church/db';
+import { eq } from 'drizzle-orm';
 import {
   allowed,
   defineRowGroup,
@@ -44,7 +46,21 @@ const REFUSED_ACCESS_ROLE = {
   financeOnly: denied(403, 'FORBIDDEN'),
 } as const;
 
+/** The pending Ownership Transfer the cancel rows arrange. */
+const TRANSFER_ID = 'a1744000-0000-4000-8000-000000000001';
+const FAR_AHEAD = new Date('2100-01-01T00:00:00.000Z');
+
+async function userIdOf(memberId: string): Promise<string> {
+  const [row] = await db
+    .select({ userId: member.userId })
+    .from(member)
+    .where(eq(member.id, memberId));
+  if (!row) throw new Error(`No Church Membership ${memberId}.`);
+  return row.userId;
+}
+
 interface PeopleTargets {
+  churchId: string;
   memberId: string;
   ownerMemberId: string;
   adminMemberId: string;
@@ -62,6 +78,7 @@ export const peopleRows = defineRowGroup<PeopleTargets>({
     const churchId = seeded.church.id;
     const kidsId = await ministryIdOf({ churchId, name: 'Kids' });
     return {
+      churchId,
       memberId: await churchMemberIdOf({ email: PERSON_EMAIL, churchId }),
       ownerMemberId: await churchMemberIdOf({ email: OWNER_EMAIL, churchId }),
       adminMemberId: await churchMemberIdOf({ email: ADMIN_EMAIL, churchId }),
@@ -218,6 +235,44 @@ export const peopleRows = defineRowGroup<PeopleTargets>({
         churchOwner: denied(409, 'CHURCH_OWNER_ROLE_FIXED'),
         churchAdmin: denied(409, 'CHURCH_OWNER_ROLE_FIXED'),
       },
+    },
+    {
+      method: 'POST',
+      route: '/api/v1/people/{memberId}/ownership-transfer',
+      operationId: 'startOwnershipTransfer',
+      target: 'Igreja Semente, handed to Alice Viana',
+      request: ({ memberId }) => ({ params: { memberId } }),
+      // The Owner's alone: an Admin may not.
+      expected: { ...REFUSED_ACCESS_ROLE, churchOwner: allowed(201) },
+    },
+    {
+      method: 'POST',
+      route: '/api/v1/people/{memberId}/ownership-transfer',
+      operationId: 'startOwnershipTransfer',
+      target: 'Igreja Semente, handed to Sílvia Tavares, an Admin',
+      request: ({ adminMemberId }) => ({ params: { memberId: adminMemberId } }),
+      expected: { ...REFUSED_ACCESS_ROLE, churchOwner: allowed(201) },
+    },
+    {
+      method: 'DELETE',
+      route: '/api/v1/people/{memberId}/ownership-transfer/{transferId}',
+      operationId: 'cancelOwnershipTransfer',
+      target: 'the pending transfer of Igreja Semente to Sílvia Tavares',
+      arrange: async ({ churchId, ownerMemberId, adminMemberId }) => {
+        await db.insert(ownershipTransfer).values({
+          id: TRANSFER_ID,
+          churchId,
+          requestedById: await userIdOf(ownerMemberId),
+          receiverId: await userIdOf(adminMemberId),
+          requestedAt: new Date(),
+          effectiveAt: FAR_AHEAD,
+        });
+      },
+      request: ({ adminMemberId }) => ({
+        params: { memberId: adminMemberId, transferId: TRANSFER_ID },
+      }),
+      // Not even Sílvia, the Admin who receives it, may.
+      expected: { ...REFUSED_ACCESS_ROLE, churchOwner: allowed(204) },
     },
     {
       method: 'PUT',

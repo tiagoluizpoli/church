@@ -330,6 +330,7 @@ beforeAll(async () => {
       config: appConfig,
       peopleListManager: none,
       churchAccessManager: none,
+      ownershipTransferManager: none,
       ministryMembershipManager: none,
     }),
     new EventGroupController({

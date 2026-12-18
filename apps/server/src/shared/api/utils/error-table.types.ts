@@ -24,7 +24,10 @@ export type RefusalCode =
   | 'RATE_LIMITED'
   | 'INVITATION_UNAVAILABLE'
   | 'CHURCH_OWNER_ROLE_FIXED'
-  | 'ACCESS_ROLE_NOT_GRANTABLE';
+  | 'ACCESS_ROLE_NOT_GRANTABLE'
+  | 'OWNERSHIP_RECEIVER_INVALID'
+  | 'OWNERSHIP_TRANSFER_PENDING'
+  | 'OWNERSHIP_TRANSFER_NOT_PENDING';
 
 /** Core's domain codes that become an HTTP response. */
 export type CoreDomainCode =

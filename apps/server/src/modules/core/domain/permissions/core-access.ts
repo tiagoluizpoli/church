@@ -85,6 +85,7 @@ export interface CorePermissionRecords {
   'core:people.view': PersonRecord;
   'core:access-roles.change': AccessRoleRecord;
   'core:own-access-roles.change': AccessRoleRecord;
+  'core:ownership.change': ChurchScoped;
   'core:invitations.view': InvitationRecord;
   'core:invitations.change': InvitationChangeRecord;
   'core:own-notifications.view': OwnedByMember;

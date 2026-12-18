@@ -99,6 +99,7 @@ function detail(ministries = [card()], isSelf = false): GetPerson200 {
       canGiveRoles: true,
       roles: [],
       givableRoles: [],
+      ownershipTransfer: { pending: null, start: null },
     },
     ministries,
   };

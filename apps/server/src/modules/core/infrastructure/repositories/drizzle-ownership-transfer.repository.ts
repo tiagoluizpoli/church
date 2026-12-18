@@ -1,0 +1,270 @@
+import {
+  church,
+  identityAudit,
+  member,
+  ownershipTransfer,
+  transferChurchOwner,
+  user,
+} from '@church/db';
+import { fromDate, toDate } from '@lunalabs/time';
+import { and, asc, eq, exists, isNull, lte, sql } from 'drizzle-orm';
+import { ChurchId } from '../../domain/branded-ids/church-id';
+import { UserId } from '../../domain/branded-ids/user-id';
+import type {
+  DueOwnershipTransfer,
+  FindDueOwnershipTransfersInput,
+  FindOwnershipTransferInput,
+  FindOwnershipTransferPartiesInput,
+  FindPendingOwnershipTransferInput,
+  OwnershipTransferParties,
+  OwnershipTransferReceiver,
+  OwnershipTransferRepository,
+  SaveOwnershipTransferCancellationInput,
+  SaveOwnershipTransferCompletionInput,
+  SaveOwnershipTransferStartInput,
+} from '../../domain/contracts/infrastructure/ownership-transfer.repository';
+import type { OwnershipTransfer } from '../../domain/entities/ownership-transfer';
+import { holdsChurchRole, isChurchOwner } from './access-conditions';
+import type {
+  DrizzleOwnershipTransferRepositoryInput,
+  OwnershipTransferRow,
+  WriteOwnershipTransferAuditInput,
+} from './drizzle-ownership-transfer.repository.types';
+import { getClient } from './helpers';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
+
+const isPending = and(
+  isNull(ownershipTransfer.completedAt),
+  isNull(ownershipTransfer.cancelledAt),
+);
+
+function toEntity(row: OwnershipTransferRow): OwnershipTransfer {
+  return {
+    id: row.id,
+    churchId: ChurchId.from(row.churchId),
+    requestedById: UserId.from(row.requestedById),
+    receiverId: UserId.from(row.receiverId),
+    effectiveAt: fromDate({ date: row.effectiveAt }),
+    isPending: row.completedAt === null && row.cancelledAt === null,
+  };
+}
+
+/** Ownership Transfers, each step audited in `identity_audit`. */
+export class DrizzleOwnershipTransferRepository
+  implements OwnershipTransferRepository
+{
+  private readonly db: AnyDrizzleDb;
+
+  constructor({ db }: DrizzleOwnershipTransferRepositoryInput) {
+    this.db = db;
+  }
+
+  async findById({
+    churchId,
+    transferId,
+    tx,
+  }: FindOwnershipTransferInput): Promise<OwnershipTransfer | undefined> {
+    // list-order: one transfer by primary key
+    const [row] = await getClient({ db: this.db, tx })
+      .select()
+      .from(ownershipTransfer)
+      .where(
+        and(
+          eq(ownershipTransfer.id, transferId),
+          eq(ownershipTransfer.churchId, churchId),
+        ),
+      );
+    return row && toEntity(row);
+  }
+
+  async findPending({
+    churchId,
+    tx,
+  }: FindPendingOwnershipTransferInput): Promise<
+    OwnershipTransfer | undefined
+  > {
+    // list-order: at most one pending per Church (partial unique index)
+    const [row] = await getClient({ db: this.db, tx })
+      .select()
+      .from(ownershipTransfer)
+      .where(and(eq(ownershipTransfer.churchId, churchId), isPending));
+    return row && toEntity(row);
+  }
+
+  async findReceiver({
+    churchId,
+    receiverId,
+  }: Pick<OwnershipTransfer, 'churchId' | 'receiverId'>): Promise<
+    OwnershipTransferReceiver | undefined
+  > {
+    const [row] = await this.db
+      .select({ memberId: member.id, name: user.name })
+      .from(member)
+      .innerJoin(user, eq(user.id, member.userId))
+      .where(
+        and(eq(member.organizationId, churchId), eq(member.userId, receiverId)),
+      )
+      .orderBy(asc(member.id))
+      .limit(1);
+    return row;
+  }
+
+  async findDue({
+    dueAt,
+    limit,
+    afterId,
+  }: FindDueOwnershipTransfersInput): Promise<DueOwnershipTransfer[]> {
+    // The database compares the rows, so no precision is lost on the way here.
+    const past = afterId
+      ? sql`(${ownershipTransfer.effectiveAt}, ${ownershipTransfer.id}) > (select last_one.effective_at, last_one.id from ${ownershipTransfer} as last_one where last_one.id = ${afterId})`
+      : undefined;
+    const rows = await this.db
+      .select({
+        id: ownershipTransfer.id,
+        churchId: ownershipTransfer.churchId,
+      })
+      .from(ownershipTransfer)
+      .where(
+        and(
+          isPending,
+          lte(ownershipTransfer.effectiveAt, toDate({ instant: dueAt })),
+          past,
+        ),
+      )
+      .orderBy(asc(ownershipTransfer.effectiveAt), asc(ownershipTransfer.id))
+      .limit(limit);
+    return rows.map(({ id, churchId }) => ({
+      id,
+      churchId: ChurchId.from(churchId),
+    }));
+  }
+
+  async findParties({
+    transfer,
+    tx,
+  }: FindOwnershipTransferPartiesInput): Promise<OwnershipTransferParties> {
+    const { churchId, requestedById, receiverId } = transfer;
+    const db = getClient({ db: this.db, tx });
+    // list-order: one church by primary key
+    const [parties] = await db
+      .select({
+        requesterIsOwner: isChurchOwner({ userId: requestedById, churchId }),
+        receiverIsAdmin: holdsChurchRole({
+          userId: receiverId,
+          churchId,
+          roles: ['admin'],
+        }),
+        receiverIsMember: exists(
+          db
+            .select({ one: sql`1` })
+            .from(member)
+            .where(
+              and(
+                eq(member.organizationId, churchId),
+                eq(member.userId, receiverId),
+              ),
+            ),
+        ).mapWith(Boolean),
+      })
+      .from(church)
+      .where(eq(church.id, churchId));
+    if (!parties) throw new Error('The transfer names a missing Church.');
+    return parties;
+  }
+
+  async saveStart({
+    churchId,
+    requestedById,
+    receiverId,
+    requestedAt,
+    effectiveAt,
+    tx,
+  }: SaveOwnershipTransferStartInput): Promise<OwnershipTransfer> {
+    const db = getClient({ db: this.db, tx });
+    const at = toDate({ instant: requestedAt });
+    const [row] = await db
+      .insert(ownershipTransfer)
+      .values({
+        churchId,
+        requestedById,
+        receiverId,
+        requestedAt: at,
+        effectiveAt: toDate({ instant: effectiveAt }),
+      })
+      .returning();
+    if (!row) throw new Error('The transfer was not stored.');
+    const transfer = toEntity(row);
+    const action = 'ownership_transfer_started';
+    await this.writeAudit({ db, transfer, action, at });
+    return transfer;
+  }
+
+  async saveCompletion({
+    transfer,
+    receiverIsAdmin,
+    completedAt,
+    tx,
+  }: SaveOwnershipTransferCompletionInput): Promise<void> {
+    const { id, churchId, requestedById, receiverId } = transfer;
+    const db = getClient({ db: this.db, tx });
+    const at = toDate({ instant: completedAt });
+    await transferChurchOwner({
+      db,
+      churchId,
+      fromUserId: requestedById,
+      toUserId: receiverId,
+    });
+    await db
+      .update(ownershipTransfer)
+      .set({ completedAt: at })
+      .where(eq(ownershipTransfer.id, id));
+    await this.writeAudit({
+      db,
+      transfer,
+      action: 'ownership_transfer_completed',
+      at,
+      facts: { receiverLostAdmin: receiverIsAdmin },
+    });
+  }
+
+  async saveCancellation({
+    transfer,
+    reason,
+    cancelledAt,
+    tx,
+  }: SaveOwnershipTransferCancellationInput): Promise<void> {
+    const db = getClient({ db: this.db, tx });
+    const at = toDate({ instant: cancelledAt });
+    await db
+      .update(ownershipTransfer)
+      .set({ cancelledAt: at, cancelReason: reason })
+      .where(eq(ownershipTransfer.id, transfer.id));
+    await this.writeAudit({
+      db,
+      transfer,
+      action: 'ownership_transfer_cancelled',
+      at,
+      facts: { cancelReason: reason },
+    });
+  }
+
+  /** The transfer's id ties its rows together, whichever request or run wrote them. */
+  private async writeAudit({
+    db,
+    transfer,
+    action,
+    at,
+    facts,
+  }: WriteOwnershipTransferAuditInput): Promise<void> {
+    const { id, churchId, requestedById, receiverId, effectiveAt } = transfer;
+    await db.insert(identityAudit).values({
+      churchId,
+      actorId: requestedById,
+      subjectId: receiverId,
+      action,
+      details: { ownershipTransferId: id, effectiveAt, ...facts },
+      correlationId: id,
+      timestamp: at,
+    });
+  }
+}

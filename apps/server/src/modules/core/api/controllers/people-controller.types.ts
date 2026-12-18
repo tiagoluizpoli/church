@@ -8,6 +8,7 @@ import type {
   IChurchAccessManager,
 } from '../../domain/contracts/application/church-access-manager';
 import type { IMinistryMembershipManager } from '../../domain/contracts/application/ministry-membership-manager';
+import type { IOwnershipTransferManager } from '../../domain/contracts/application/ownership-transfer-manager';
 import type { IPeopleListManager } from '../../domain/contracts/application/people-list-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
@@ -15,6 +16,7 @@ import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-
 export interface PeopleControllerDependencies {
   peopleListManager: IPeopleListManager;
   churchAccessManager: IChurchAccessManager;
+  ownershipTransferManager: IOwnershipTransferManager;
   ministryMembershipManager: IMinistryMembershipManager;
   activeChurchResolver: IActiveChurchResolver;
   sessionGateway: SessionGateway;
@@ -42,4 +44,8 @@ export interface AccessRoleChangeRoute {
   change: (
     request: AccessRoleChangeRequest,
   ) => Promise<AccessRoleChangeOutcome>;
+}
+
+export interface OwnershipTransferRoutesInput {
+  app: FastifyTypedInstance;
 }

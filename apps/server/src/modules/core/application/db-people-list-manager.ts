@@ -1,7 +1,9 @@
 import { MinistryId } from '../domain/branded-ids/ministry-id';
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
+import type { IOwnershipTransferManager } from '../domain/contracts/application/ownership-transfer-manager';
 import type {
   ChurchAccessForInput,
+  ChurchAccessHints,
   DbPeopleListManagerDependencies,
   GetPersonRequest,
   IPeopleListManager,
@@ -11,7 +13,6 @@ import type {
 import type { PeopleListRepository } from '../domain/contracts/infrastructure/people-list.repository';
 import type {
   PeopleListPage,
-  PersonChurchAccess,
   PersonDetailView,
 } from '../domain/entities/people-list-item';
 
@@ -20,6 +21,7 @@ const ADMIN_ROLE = 'admin';
 const LEADER_ROLE = 'ministry-leader';
 const CHANGE = 'core:access-roles.change';
 const DROP_OWN = 'core:own-access-roles.change';
+const TRANSFER = 'core:ownership.change';
 
 /** Whether the caller may give, take away or drop this role, as the operations ask it. */
 function allows({
@@ -39,17 +41,20 @@ function allows({
 export class DbPeopleListManager implements IPeopleListManager {
   private readonly peopleListRepository: PeopleListRepository;
   private readonly authorityManager: IAuthorityManager;
+  private readonly ownershipTransferManager: IOwnershipTransferManager;
   private readonly defaultPageSize: number;
   private readonly grantableRoles: readonly string[];
 
   constructor({
     peopleListRepository,
     authorityManager,
+    ownershipTransferManager,
     config,
     grantableRoles,
   }: DbPeopleListManagerDependencies) {
     this.peopleListRepository = peopleListRepository;
     this.authorityManager = authorityManager;
+    this.ownershipTransferManager = ownershipTransferManager;
     this.defaultPageSize = config.people.pageSize;
     this.grantableRoles = grantableRoles;
   }
@@ -95,7 +100,21 @@ export class DbPeopleListManager implements IPeopleListManager {
       churchAccess.roles.some((held) => held.canTakeAway) ||
       ministries.some((card) => card.canDropLeadership);
     const isTold = churchAccess.canGiveRoles || (isSelf && dropsOne);
-    return { ...person, ministries, ...(isTold ? { churchAccess } : {}) };
+    if (!isTold) return { ...person, ministries };
+    const ownershipTransfer = await this.ownershipTransferManager.describe({
+      churchId,
+      userId,
+      isOwner: stored.isOwner,
+      callerMayTransfer: visibleTo.access.can({
+        permission: TRANSFER,
+        record: { churchId },
+      }),
+    });
+    return {
+      ...person,
+      ministries,
+      churchAccess: { ...churchAccess, ownershipTransfer },
+    };
   }
 
   list({ limit, ...request }: ListPeopleRequest): Promise<PeopleListPage> {
@@ -110,7 +129,7 @@ export class DbPeopleListManager implements IPeopleListManager {
     churchId,
     visibleTo,
     stored,
-  }: ChurchAccessForInput): PersonChurchAccess {
+  }: ChurchAccessForInput): ChurchAccessHints {
     const { churchRoles, ...access } = stored;
     const { isOwner, isSelf } = access;
     const about = { churchId, visibleTo, isSelf };

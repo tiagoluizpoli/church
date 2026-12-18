@@ -121,6 +121,7 @@ function detail(
       canGiveRoles: true,
       roles: [],
       givableRoles: ['admin', 'finance'],
+      ownershipTransfer: { pending: null, start: null },
       ...churchAccess,
     },
     ministries,

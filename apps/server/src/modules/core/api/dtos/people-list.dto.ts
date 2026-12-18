@@ -72,6 +72,28 @@ const personDetailRoleSchema = z.object({
   archived: z.boolean(),
 });
 
+const personOwnershipTransferSchema = z.object({
+  /** On the Owner's and the receiver's page alone; null anywhere else, or with none pending. */
+  pending: z
+    .object({
+      id: z.string(),
+      receiver: z.object({ memberId: z.string(), name: z.string() }),
+      effectiveAt: instantSchema,
+      /** The caller may cancel it; the operation authorizes on its own. */
+      canCancel: z.boolean(),
+    })
+    .nullable(),
+  /** For the Owner, on anybody else's page: hand the Church to this person. */
+  start: z
+    .object({
+      /** False while one is pending, whoever receives it. */
+      canStart: z.boolean(),
+      /** The wait, in whole hours, of a transfer started now. */
+      waitHours: z.number().int(),
+    })
+    .nullable(),
+});
+
 export const personDetailResponseSchema = z.object({
   /** Church Membership id: opaque, not a Volunteer or User id. */
   id: z.string(),
@@ -114,6 +136,7 @@ export const personDetailResponseSchema = z.object({
       roles: z.array(z.object({ role: z.string(), canTakeAway: z.boolean() })),
       /** The Church-wide Access Roles the caller may give this person now. */
       givableRoles: z.array(z.string()),
+      ownershipTransfer: personOwnershipTransferSchema,
     })
     .optional(),
 });
@@ -133,6 +156,19 @@ export const accessRoleChangeResponseSchema = z.object({
   ministryId: z.string().nullable(),
   /** False when the person already held it, or didn't: nothing was written. */
   changed: z.boolean(),
+});
+
+export const ownershipTransferParamsSchema = z.object({
+  memberId: z.string().min(1),
+  transferId: idSchema,
+});
+
+export const ownershipTransferResponseSchema = z.object({
+  id: z.string(),
+  /** The receiver's Church Membership id. */
+  memberId: z.string(),
+  /** When it takes effect, within about a minute. */
+  effectiveAt: instantSchema,
 });
 
 export const ministryMembershipParamsSchema = z.object({

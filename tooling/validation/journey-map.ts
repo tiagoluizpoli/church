@@ -345,9 +345,11 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     'apps/server/src/modules/core/api/dtos/people-list.dto.ts',
     'apps/server/src/modules/core/application/db-people-list-manager.ts',
     'apps/server/src/modules/core/application/db-church-access-manager.ts',
+    'apps/server/src/modules/core/application/db-ownership-transfer-manager.ts',
     'apps/server/src/modules/core/application/db-ministry-membership-manager.ts',
     'apps/server/src/modules/core/infrastructure/repositories/drizzle-people-list.repository.ts',
     'apps/server/src/modules/core/infrastructure/repositories/drizzle-church-access.repository.ts',
+    'apps/server/src/modules/core/infrastructure/repositories/drizzle-ownership-transfer.repository.ts',
     'apps/server/src/modules/core/infrastructure/repositories/drizzle-ministry-membership.repository.ts',
     'apps/server/src/modules/core/domain/authority/',
   ].map((sourcePathPrefix) => ({

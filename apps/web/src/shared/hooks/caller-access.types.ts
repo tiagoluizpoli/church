@@ -69,6 +69,7 @@ export interface CallerRecords {
   'core:ministry-members.change': MinistryMemberRecord;
   'core:people.view': MinistryReach;
   'core:access-roles.change': AccessRoleRecord;
+  'core:ownership.change': ChurchScoped;
   'core:invitations.view': MinistryReach;
   'core:invitations.change': InvitationOfferRecord;
   'scheduling:schedules.view': MinistryReach;

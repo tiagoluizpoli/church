@@ -58,6 +58,8 @@ export interface MatrixOperation<Targets> {
   variant?: string;
   /** The fixed seeded target, in words. */
   target: string;
+  /** Rows the call needs, written inside its rolled-back transaction. */
+  arrange?: (targets: Targets) => Promise<void>;
   request: (targets: Targets) => MatrixRequest;
   /** One row per persona: the type refuses a missing persona. */
   expected: Record<PersonaKey, Expectation>;
@@ -207,7 +209,10 @@ export function describeRowGroup<Targets>(group: RowGroup<Targets>): void {
           askedPermissions.take();
           const observed = await runRolledBack({
             pool: world.appPool,
-            run: () => call({ world, targets, operation, persona }),
+            run: async () => {
+              await operation.arrange?.(targets);
+              return call({ world, targets, operation, persona });
+            },
           });
           recordObserved({ group, operation, persona, observed });
           expect(observed).toEqual(operation.expected[persona]);

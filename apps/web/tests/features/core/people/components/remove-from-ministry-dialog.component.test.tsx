@@ -397,6 +397,7 @@ describe('Remove from Ministry', () => {
           canGiveRoles: true,
           roles: [],
           givableRoles: [],
+          ownershipTransfer: { pending: null, start: null },
         },
       }),
     );
@@ -418,6 +419,7 @@ describe('Remove from Ministry', () => {
           canGiveRoles: true,
           roles: [],
           givableRoles: [],
+          ownershipTransfer: { pending: null, start: null },
         },
       }),
     );

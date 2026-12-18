@@ -34,6 +34,7 @@ import {
   IN_NO_MINISTRY,
   OUTSIDERS,
 } from '@/tests/test-support/awkward-people';
+import { testOwnershipTransferManager } from '@/tests/test-support/ownership-transfer-manager';
 import {
   SEEDED_ADMIN,
   SEEDED_LEADER_OF_ONE,
@@ -424,6 +425,7 @@ describe('the People list', () => {
       canGiveRoles: true,
       roles: [{ role: 'admin', canTakeAway: true }],
       givableRoles: [],
+      ownershipTransfer: { pending: null, start: null },
     });
     const nowhere = await boss.read(
       `/people/${awkwardMemberId('awkward-nowhere')}`,
@@ -665,6 +667,10 @@ describe('somebody who leads nothing', () => {
   const peopleListManager = new DbPeopleListManager({
     peopleListRepository: new DrizzlePeopleListRepository({ db }),
     authorityManager,
+    ownershipTransferManager: testOwnershipTransferManager({
+      db,
+      authorityManager,
+    }),
     config: {
       people: { pageSize: 50, maxPageSize: 50, answersMaxPageSize: 50 },
     },

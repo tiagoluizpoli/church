@@ -70,7 +70,7 @@ function migrationsCopy(edit: (journal: Journal, folder: string) => void) {
   return folder;
 }
 
-/** The migrations up to, not including, the renamed value: #1543's five on top. */
+/** The migrations up to 0108, the last before the renamed value. */
 function beforeTheRename() {
   return migrationsCopy((journal) => {
     const index = journal.entries.findIndex(({ tag }) =>

@@ -23,9 +23,14 @@ export interface MinistryReach extends ChurchScoped {
   ministryId: string | null;
 }
 
-/** A Ministry Membership and what is done to it; for an add, the level it is made at. */
-export interface MinistryMemberRecord extends MinistryScoped {
-  subjectUserId: string;
+/**
+ * A Ministry Membership and what is done to it; for an add, the level it is made
+ * at. Unlike the server's record, the Ministry may be empty (none chosen yet) and
+ * the person left out: the browser never has their user id. A condition that names
+ * a field the record leaves out answers no, so leaving it out can only hide.
+ */
+export interface MinistryMemberRecord extends MinistryReach {
+  subjectUserId?: string;
   ministryAccessLevel: 'leader' | 'volunteer';
   operation: 'add' | 'editRoles' | 'endMembership';
 }

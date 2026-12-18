@@ -39,6 +39,7 @@ import {
   PEOPLE_SEARCH_MAX_LENGTH,
   usePeopleList,
 } from '@/features/core/people/people-queries';
+import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { MinistrySelect } from '@/shared/components/ministry-select';
 import type { MinistrySelectOption } from '@/shared/components/ministry-select.types';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
@@ -54,12 +55,12 @@ const FIELD = 'flex flex-col gap-1';
 const TRIGGER = 'min-h-11 w-full md:min-h-0 md:w-48';
 const ACCESS_VALUES = ['admin', 'leader', 'volunteer'] as const;
 
-/** "Todos os ministérios", and for a ChurchAdmin "Sem ministério": a leader's scope never holds someone in no Ministry. */
+/** "Todos os ministérios", and "Sem ministério" for who sees people in no Ministry: a leader never does. */
 function broadMinistryOptions({
-  isChurchAdmin,
+  seesNoMinistry,
 }: BroadMinistryOptionsInput): MinistrySelectOption[] {
   const all = { value: ANY, label: m.people_filter_all_ministries() };
-  return isChurchAdmin
+  return seesNoMinistry
     ? [all, { value: NO_MINISTRY, label: m.people_stat_without_ministry() }]
     : [all];
 }
@@ -159,10 +160,15 @@ function FilterBar({ filters, options, onChange }: FilterBarProps) {
     );
     return () => clearTimeout(timer.current);
   }, [trimmed, committed]);
-  // Only a ChurchAdmin can see someone in no Ministry: a leader's scope never holds one.
-  const { isChurchAdmin } = useCallerCapabilities();
-  const showMinistry = isChurchAdmin || (options?.ministries.length ?? 0) > 0;
-  const broadOptions = broadMinistryOptions({ isChurchAdmin });
+  // Somebody in no Ministry is asked about with an empty Ministry: a leader never sees one.
+  const { access } = useCallerCapabilities();
+  const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
+  const seesNoMinistry = access.can({
+    permission: 'core:people.view',
+    record: { churchId, ministryId: null },
+  });
+  const showMinistry = seesNoMinistry || (options?.ministries.length ?? 0) > 0;
+  const broadOptions = broadMinistryOptions({ seesNoMinistry });
   return (
     <form
       aria-label={m.people_filters_label()}

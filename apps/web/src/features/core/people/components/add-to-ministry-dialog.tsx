@@ -27,7 +27,7 @@ export function AddToMinistryDialog({
   ministries,
 }: AddToMinistryDialogProps) {
   const hintId = useId();
-  const { isChurchAdmin } = useCallerCapabilities();
+  const { access } = useCallerCapabilities();
   const churchId = useCallerCapabilitiesScope()?.churchId;
   const queryClient = useQueryClient();
   const { refresh } = useMembershipChange({ memberId });
@@ -36,7 +36,17 @@ export function AddToMinistryDialog({
   const [level, setLevel] = useState<MinistryPlaceLevel>('volunteer');
   const [roleIds, setRoleIds] = useState<string[]>([]);
   const [failure, setFailure] = useState<string>();
-  const effectiveLevel = isChurchAdmin ? level : 'volunteer';
+  // Until a Ministry is chosen, it asks with none, so the level shows at once.
+  const addsLeaders = access.can({
+    permission: 'core:ministry-members.change',
+    record: {
+      churchId: churchId ?? '',
+      ministryId: ministryId || null,
+      ministryAccessLevel: 'leader',
+      operation: 'add',
+    },
+  });
+  const effectiveLevel = addsLeaders ? level : 'volunteer';
 
   const close = () => {
     setOpen(false);
@@ -137,7 +147,7 @@ export function AddToMinistryDialog({
               },
             }}
             level={
-              isChurchAdmin
+              addsLeaders
                 ? {
                     mode: 'choose',
                     value: level,

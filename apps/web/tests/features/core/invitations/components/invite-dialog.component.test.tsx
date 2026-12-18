@@ -419,6 +419,21 @@ describe('Invite dialog', () => {
     act(() => focusManager.setFocused(undefined));
   });
 
+  it('explains no active Ministry to a leader without the Create Ministry shortcut', async () => {
+    signInAs(callerCapabilitiesFixture({ ledMinistries: 1 }));
+    offerMinistries([]);
+    const { dialog } = await openInvite();
+
+    expect(
+      await within(dialog).findByText(m.invitations_invite_no_ministry()),
+    ).toBeVisible();
+    expect(
+      within(dialog).queryByRole('link', {
+        name: new RegExp(m.invitations_invite_create_ministry()),
+      }),
+    ).not.toBeInTheDocument();
+  });
+
   it('disables sending while the Ministry list failed, with its retry on screen', async () => {
     listMinistries.mockRejectedValue(new Error('offline'));
     const { dialog } = await openInvite();

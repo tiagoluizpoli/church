@@ -9,6 +9,7 @@ import { useFormControlSize } from '@/components/ui/form-control-size';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 
 interface LabelChangeInput {
@@ -74,7 +75,12 @@ export function TemplateTimeBlockRow({
   onRemoveBlock,
 }: TemplateTimeBlockRowProps) {
   // Público and place are a ChurchAdmin decision (ADR 0009); leaders edit the rest.
-  const { isChurchAdmin } = useCallerCapabilities();
+  const { access } = useCallerCapabilities();
+  const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
+  const changesTemplates = access.can({
+    permission: 'core:event-templates.change',
+    record: { churchId },
+  });
   const touch = useFormControlSize() === 'touch';
   return (
     <div
@@ -99,7 +105,7 @@ export function TemplateTimeBlockRow({
       {/* One row per block on a wide surface (Nome · Início · Término · Local · Público), stacked when narrow. */}
       <div
         className={
-          isChurchAdmin
+          changesTemplates
             ? 'grid @3xl:grid-cols-[minmax(12rem,1fr)_8rem_8rem_minmax(10rem,14rem)_auto] gap-3 sm:grid-cols-2'
             : 'grid @3xl:grid-cols-[minmax(12rem,1fr)_8rem_8rem] gap-3 sm:grid-cols-2'
         }
@@ -169,7 +175,7 @@ export function TemplateTimeBlockRow({
             }
           />
         </div>
-        {isChurchAdmin ? (
+        {changesTemplates ? (
           <>
             <TimeBlockPlacePicker
               id={`${block.key}-place`}

@@ -41,6 +41,7 @@ import type {
   StatusFilter,
 } from '@/features/core/ministries/components/ministry-list-page.types';
 import { cn } from '@/lib/utils';
+import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
 import { useMinistryDirectory } from '@/shared/queries/ministry-queries';
@@ -178,7 +179,12 @@ export function MinistryListPage({
   filters,
   onFiltersChange,
 }: MinistryListPageProps) {
-  const { isChurchAdmin } = useCallerCapabilities();
+  const { access } = useCallerCapabilities();
+  const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
+  const changesMinistries = access.can({
+    permission: 'core:ministries.change',
+    record: { churchId },
+  });
   const query = useMinistryDirectory({ filters });
   const data =
     query.isError && !query.isFetchNextPageError ? undefined : query.data;
@@ -224,7 +230,9 @@ export function MinistryListPage({
           ) : undefined
         }
       />
-      <FilterToolbar action={isChurchAdmin ? <CreateMinistryDialog /> : null}>
+      <FilterToolbar
+        action={changesMinistries ? <CreateMinistryDialog /> : null}
+      >
         <FilterBar filters={filters} onChange={change} />
       </FilterToolbar>
       {query.isError && !query.isFetchNextPageError ? (

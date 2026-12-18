@@ -5,6 +5,7 @@ import {
 } from './time-block-place-picker';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
+import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 
 export interface EventBlockPublicFieldsProps {
@@ -28,8 +29,13 @@ export function EventBlockPublicFields({
   onIsPublicChange,
   onPlaceChange,
 }: EventBlockPublicFieldsProps) {
-  const { isChurchAdmin } = useCallerCapabilities();
-  if (!isChurchAdmin) return null;
+  const { access } = useCallerCapabilities();
+  const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
+  const changesEvents = access.can({
+    permission: 'core:calendar.change',
+    record: { churchId },
+  });
+  if (!changesEvents) return null;
   return (
     <div
       className="grid gap-3 sm:grid-cols-2"

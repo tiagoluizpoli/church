@@ -106,12 +106,12 @@ function getChangedSections({
 /** How many rows of the Log table carry each key; a key twice in one row counts once. */
 function countApiKeyRows(log: string): Map<string, number> {
   const table = log.split(/^## Log$/m)[1] ?? '';
-  const rows = new Map<string, number>();
+  const rowsByKey = new Map<string, number>();
   for (const row of table.split('\n')) {
     const keys = new Set([...row.matchAll(API_KEY)].map(([, id]) => id ?? ''));
-    for (const key of keys) rows.set(key, (rows.get(key) ?? 0) + 1);
+    for (const key of keys) rowsByKey.set(key, (rowsByKey.get(key) ?? 0) + 1);
   }
-  return rows;
+  return rowsByKey;
 }
 
 /** The failures, one per line; empty when the documents match or every difference is logged. */

@@ -10684,6 +10684,7 @@ export const GetCallerCapabilities200RulesHeldItemPermission = {
   'core:ministry-memberschange': 'core:ministry-members.change',
   'core:peopleview': 'core:people.view',
   'core:access-roleschange': 'core:access-roles.change',
+  'core:ownershipchange': 'core:ownership.change',
   'core:invitationsview': 'core:invitations.view',
   'core:invitationschange': 'core:invitations.change',
   'scheduling:schedulesview': 'scheduling:schedules.view',
@@ -10714,6 +10715,7 @@ export type GetCallerCapabilities200RulesOwnItem = typeof GetCallerCapabilities2
 
 
 export const GetCallerCapabilities200RulesOwnItem = {
+  'core:own-access-roleschange': 'core:own-access-roles.change',
   'core:own-notificationsview': 'core:own-notifications.view',
   'core:own-notificationschange': 'core:own-notifications.change',
   'core:own-dashboardview': 'core:own-dashboard.view',
@@ -10794,13 +10796,14 @@ export const GetNotificationsCategory = {
   swaps: 'swaps',
   ministries: 'ministries',
   events: 'events',
+  church: 'church',
 } as const;
 
 export type GetNotifications200ItemsItem = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'ministry_invitation';
-  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
   data: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   ministryInvitationId: string;
@@ -10828,7 +10831,7 @@ export type GetNotifications200ItemsItem = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'availability_opened';
-  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
   data: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   checkId: string;
@@ -10859,7 +10862,7 @@ export type GetNotifications200ItemsItem = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'availability_reminder';
-  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
   data: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   checkId: string;
@@ -10890,7 +10893,7 @@ export type GetNotifications200ItemsItem = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'schedule_published';
-  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
   data: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   cycleId: string;
@@ -10918,7 +10921,7 @@ export type GetNotifications200ItemsItem = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'schedule_updated';
-  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
   data: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   cycleId: string;
@@ -10980,7 +10983,7 @@ export type GetNotifications200ItemsItem = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'cycle_ready_to_prepare';
-  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
   data: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   cycleId: string;
@@ -11009,7 +11012,7 @@ export type GetNotifications200ItemsItem = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'event_changed';
-  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
   data: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   cycleId: string;
@@ -11088,7 +11091,7 @@ export type GetNotifications200ItemsItem = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'event_cancelled';
-  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
   data: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   cycleId: string;
@@ -11123,7 +11126,7 @@ export type GetNotifications200ItemsItem = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'swap_request';
-  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
   data: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   swapRequestId: string;
@@ -11153,7 +11156,7 @@ export type GetNotifications200ItemsItem = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'swap_request_answered';
-  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
   data: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   assignmentId: string;
@@ -11181,7 +11184,7 @@ export type GetNotifications200ItemsItem = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'swap_request_covered';
-  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
   data: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   swapRequestId: string;
@@ -11209,7 +11212,7 @@ export type GetNotifications200ItemsItem = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'swap_request_placed';
-  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
   data: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   assignmentId: string;
@@ -11236,7 +11239,7 @@ export type GetNotifications200ItemsItem = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'ministry_added';
-  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
   data: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   membershipId: string;
@@ -11267,7 +11270,7 @@ export type GetNotifications200ItemsItem = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'ministry_removed';
-  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
   data: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   membershipId: string;
@@ -11285,7 +11288,7 @@ export type GetNotifications200ItemsItem = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'ministry_leader_level_changed';
-  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
   data: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   membershipId: string;
@@ -11293,6 +11296,80 @@ export type GetNotifications200ItemsItem = {
   ministryId: string;
   ministryName: string;
   ministryAccessLevel: 'leader' | 'volunteer';
+};
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  createdAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  readAt?: string;
+} | {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  kind: 'ownership_transfer_started';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
+  data: {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  ownershipTransferId: string;
+  audience: 'requester' | 'receiver';
+  requesterName: string;
+  receiverName: string;
+  /**
+     * @minLength 1
+     * @nullable
+     */
+  receiverMemberId: string | null;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  effectiveAt: string;
+  churchTimezone: string;
+};
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  createdAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  readAt?: string;
+} | {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  kind: 'ownership_transfer_completed';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
+  data: {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  ownershipTransferId: string;
+  audience: 'requester' | 'receiver';
+  requesterName: string;
+  receiverName: string;
+  /**
+     * @minLength 1
+     * @nullable
+     */
+  receiverMemberId: string | null;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  effectiveAt: string;
+  churchTimezone: string;
+};
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  createdAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  readAt?: string;
+} | {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  kind: 'ownership_transfer_cancelled';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
+  data: {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  ownershipTransferId: string;
+  audience: 'requester' | 'receiver';
+  requesterName: string;
+  receiverName: string;
+  /**
+     * @minLength 1
+     * @nullable
+     */
+  receiverMemberId: string | null;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  effectiveAt: string;
+  churchTimezone: string;
+  cancelReason: 'by_owner' | 'receiver_left' | 'owner_changed';
+  cancelledByName?: string;
 };
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   createdAt: string;
@@ -12114,48 +12191,43 @@ export type RevokeChurchInvitation503 = {
   message: string;
 };
 
-export type ChangeChurchAccessBodyAccessLevel = typeof ChangeChurchAccessBodyAccessLevel[keyof typeof ChangeChurchAccessBodyAccessLevel];
-
-
-export const ChangeChurchAccessBodyAccessLevel = {
-  member: 'member',
-  admin: 'admin',
-} as const;
-
-export type ChangeChurchAccessBody = {
-  accessLevel: ChangeChurchAccessBodyAccessLevel;
+export type GrantAccessRoleBody = {
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  role: string;
+  /**
+     * @nullable
+     * @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+     */
+  ministryId: string | null;
 };
 
-export type ChangeChurchAccess200AccessLevel = typeof ChangeChurchAccess200AccessLevel[keyof typeof ChangeChurchAccess200AccessLevel];
-
-
-export const ChangeChurchAccess200AccessLevel = {
-  member: 'member',
-  admin: 'admin',
-} as const;
-
-export type ChangeChurchAccess200 = {
+export type GrantAccessRole200 = {
   memberId: string;
-  accessLevel: ChangeChurchAccess200AccessLevel;
+  role: string;
+  /** @nullable */
+  ministryId: string | null;
   changed: boolean;
 };
 
-export type ChangeChurchAccess401 = {
+export type GrantAccessRole401 = {
   error: string;
   message: string;
 };
 
-export type ChangeChurchAccess403 = {
+export type GrantAccessRole403 = {
   error: string;
   message: string;
 };
 
-export type ChangeChurchAccess404 = {
+export type GrantAccessRole404 = {
   error: string;
   message: string;
 };
 
-export type ChangeChurchAccess409 = {
+export type GrantAccessRole409 = {
   error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
   message: string;
 } | {
@@ -12163,7 +12235,167 @@ export type ChangeChurchAccess409 = {
   message: string;
 };
 
-export type ChangeChurchAccess422 = {
+export type GrantAccessRole422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+};
+
+export type GrantAccessRole503Error = typeof GrantAccessRole503Error[keyof typeof GrantAccessRole503Error];
+
+
+export const GrantAccessRole503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type GrantAccessRole503 = {
+  error: GrantAccessRole503Error;
+  message: string;
+};
+
+export type RevokeAccessRoleBody = {
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  role: string;
+  /**
+     * @nullable
+     * @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+     */
+  ministryId: string | null;
+};
+
+export type RevokeAccessRole200 = {
+  memberId: string;
+  role: string;
+  /** @nullable */
+  ministryId: string | null;
+  changed: boolean;
+};
+
+export type RevokeAccessRole401 = {
+  error: string;
+  message: string;
+};
+
+export type RevokeAccessRole403 = {
+  error: string;
+  message: string;
+};
+
+export type RevokeAccessRole404 = {
+  error: string;
+  message: string;
+};
+
+export type RevokeAccessRole409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+};
+
+export type RevokeAccessRole422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+};
+
+export type RevokeAccessRole503Error = typeof RevokeAccessRole503Error[keyof typeof RevokeAccessRole503Error];
+
+
+export const RevokeAccessRole503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type RevokeAccessRole503 = {
+  error: RevokeAccessRole503Error;
+  message: string;
+};
+
+export type StartOwnershipTransfer201 = {
+  id: string;
+  memberId: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  effectiveAt: string;
+};
+
+export type StartOwnershipTransfer401 = {
+  error: string;
+  message: string;
+};
+
+export type StartOwnershipTransfer403 = {
+  error: string;
+  message: string;
+};
+
+export type StartOwnershipTransfer404 = {
+  error: string;
+  message: string;
+};
+
+export type StartOwnershipTransfer409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+};
+
+export type StartOwnershipTransfer422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+};
+
+export type StartOwnershipTransfer503Error = typeof StartOwnershipTransfer503Error[keyof typeof StartOwnershipTransfer503Error];
+
+
+export const StartOwnershipTransfer503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type StartOwnershipTransfer503 = {
+  error: StartOwnershipTransfer503Error;
+  message: string;
+};
+
+export type CancelOwnershipTransfer401 = {
+  error: string;
+  message: string;
+};
+
+export type CancelOwnershipTransfer403 = {
+  error: string;
+  message: string;
+};
+
+export type CancelOwnershipTransfer404 = {
+  error: string;
+  message: string;
+};
+
+export type CancelOwnershipTransfer409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+};
+
+export type CancelOwnershipTransfer422 = {
   error: 'VALIDATION_ERROR';
   message: string;
   issues: unknown[];
@@ -12173,15 +12405,15 @@ export type ChangeChurchAccess422 = {
   [key: string]: unknown;
 };
 
-export type ChangeChurchAccess503Error = typeof ChangeChurchAccess503Error[keyof typeof ChangeChurchAccess503Error];
+export type CancelOwnershipTransfer503Error = typeof CancelOwnershipTransfer503Error[keyof typeof CancelOwnershipTransfer503Error];
 
 
-export const ChangeChurchAccess503Error = {
+export const CancelOwnershipTransfer503Error = {
   SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
 } as const;
 
-export type ChangeChurchAccess503 = {
-  error: ChangeChurchAccess503Error;
+export type CancelOwnershipTransfer503 = {
+  error: CancelOwnershipTransfer503Error;
   message: string;
 };
 
@@ -12495,6 +12727,7 @@ export type GetPerson200MinistriesItem = {
   canEditRoles: boolean;
   canEndMembership: boolean;
   canChangeMinistryAccess: boolean;
+  canDropLeadership: boolean;
 };
 
 export type GetPerson200AddableMinistriesItem = {
@@ -12510,10 +12743,54 @@ export const GetPerson200ChurchAccessAccessLevel = {
   admin: 'admin',
 } as const;
 
+export type GetPerson200ChurchAccessRolesItem = {
+  role: string;
+  canTakeAway: boolean;
+};
+
+export type GetPerson200ChurchAccessOwnershipTransferPendingReceiver = {
+  memberId: string;
+  name: string;
+};
+
+/**
+ * @nullable
+ */
+export type GetPerson200ChurchAccessOwnershipTransferPending = {
+  id: string;
+  receiver: GetPerson200ChurchAccessOwnershipTransferPendingReceiver;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  effectiveAt: string;
+  canCancel: boolean;
+} | null;
+
+/**
+ * @nullable
+ */
+export type GetPerson200ChurchAccessOwnershipTransferStart = {
+  canStart: boolean;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  waitHours: number;
+} | null;
+
+export type GetPerson200ChurchAccessOwnershipTransfer = {
+  /** @nullable */
+  pending: GetPerson200ChurchAccessOwnershipTransferPending;
+  /** @nullable */
+  start: GetPerson200ChurchAccessOwnershipTransferStart;
+};
+
 export type GetPerson200ChurchAccess = {
   accessLevel: GetPerson200ChurchAccessAccessLevel;
   isOwner: boolean;
   isSelf: boolean;
+  canGiveRoles: boolean;
+  roles: GetPerson200ChurchAccessRolesItem[];
+  givableRoles: string[];
+  ownershipTransfer: GetPerson200ChurchAccessOwnershipTransfer;
 };
 
 export type GetPerson200 = {
@@ -12523,7 +12800,6 @@ export type GetPerson200 = {
   ministries: GetPerson200MinistriesItem[];
   addableMinistries: GetPerson200AddableMinistriesItem[];
   volunteersInAnotherChurch: boolean;
-  canChangeChurchAccess: boolean;
   churchAccess?: GetPerson200ChurchAccess;
 };
 
@@ -12593,7 +12869,9 @@ export type ListPeopleAccess = typeof ListPeopleAccess[keyof typeof ListPeopleAc
 
 
 export const ListPeopleAccess = {
+  owner: 'owner',
   admin: 'admin',
+  finance: 'finance',
   leader: 'leader',
   volunteer: 'volunteer',
 } as const;
@@ -12617,11 +12895,13 @@ export type ListPeople200ItemsItem = {
   name: string;
   email: string;
   isAdmin: boolean;
+  isOwner: boolean;
+  isFinance: boolean;
   ministries: ListPeople200ItemsItemMinistriesItem[];
 };
 
 /**
- * Members in the caller's scope, ignoring the filters and the cursor. Admins, leaders and volunteers are counted independently and overlap (a person can be in several), so never sum or stack them into one 100% bar.
+ * Members in the caller's scope, ignoring the filters and the cursor. Admins (an Admin grant, never the Owner), leaders and volunteers are counted independently and overlap (a person can be in several), so never sum or stack them into one 100% bar.
  */
 export type ListPeople200Counts = {
   /**
@@ -12663,7 +12943,7 @@ export type ListPeople200Options = {
 export type ListPeople200 = {
   items: ListPeople200ItemsItem[];
   nextCursor?: string;
-  /** Members in the caller's scope, ignoring the filters and the cursor. Admins, leaders and volunteers are counted independently and overlap (a person can be in several), so never sum or stack them into one 100% bar. */
+  /** Members in the caller's scope, ignoring the filters and the cursor. Admins (an Admin grant, never the Owner), leaders and volunteers are counted independently and overlap (a person can be in several), so never sum or stack them into one 100% bar. */
   counts: ListPeople200Counts;
   options: ListPeople200Options;
 };
@@ -13808,7 +14088,7 @@ export type GetVolunteerDashboard200NotificationPreviewItem = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'ministry_invitation';
-  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
   data: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   ministryInvitationId: string;
@@ -13836,7 +14116,7 @@ export type GetVolunteerDashboard200NotificationPreviewItem = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'availability_opened';
-  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
   data: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   checkId: string;
@@ -13867,7 +14147,7 @@ export type GetVolunteerDashboard200NotificationPreviewItem = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'availability_reminder';
-  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
   data: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   checkId: string;
@@ -13898,7 +14178,7 @@ export type GetVolunteerDashboard200NotificationPreviewItem = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'schedule_published';
-  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
   data: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   cycleId: string;
@@ -13926,7 +14206,7 @@ export type GetVolunteerDashboard200NotificationPreviewItem = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'schedule_updated';
-  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
   data: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   cycleId: string;
@@ -13988,7 +14268,7 @@ export type GetVolunteerDashboard200NotificationPreviewItem = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'cycle_ready_to_prepare';
-  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
   data: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   cycleId: string;
@@ -14017,7 +14297,7 @@ export type GetVolunteerDashboard200NotificationPreviewItem = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'event_changed';
-  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
   data: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   cycleId: string;
@@ -14096,7 +14376,7 @@ export type GetVolunteerDashboard200NotificationPreviewItem = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'event_cancelled';
-  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
   data: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   cycleId: string;
@@ -14131,7 +14411,7 @@ export type GetVolunteerDashboard200NotificationPreviewItem = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'swap_request';
-  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
   data: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   swapRequestId: string;
@@ -14161,7 +14441,7 @@ export type GetVolunteerDashboard200NotificationPreviewItem = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'swap_request_answered';
-  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
   data: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   assignmentId: string;
@@ -14189,7 +14469,7 @@ export type GetVolunteerDashboard200NotificationPreviewItem = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'swap_request_covered';
-  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
   data: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   swapRequestId: string;
@@ -14217,7 +14497,7 @@ export type GetVolunteerDashboard200NotificationPreviewItem = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'swap_request_placed';
-  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
   data: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   assignmentId: string;
@@ -14244,7 +14524,7 @@ export type GetVolunteerDashboard200NotificationPreviewItem = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'ministry_added';
-  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
   data: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   membershipId: string;
@@ -14275,7 +14555,7 @@ export type GetVolunteerDashboard200NotificationPreviewItem = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'ministry_removed';
-  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
   data: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   membershipId: string;
@@ -14293,7 +14573,7 @@ export type GetVolunteerDashboard200NotificationPreviewItem = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'ministry_leader_level_changed';
-  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
   data: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   membershipId: string;
@@ -14301,6 +14581,80 @@ export type GetVolunteerDashboard200NotificationPreviewItem = {
   ministryId: string;
   ministryName: string;
   ministryAccessLevel: 'leader' | 'volunteer';
+};
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  createdAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  readAt?: string;
+} | {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  kind: 'ownership_transfer_started';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
+  data: {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  ownershipTransferId: string;
+  audience: 'requester' | 'receiver';
+  requesterName: string;
+  receiverName: string;
+  /**
+     * @minLength 1
+     * @nullable
+     */
+  receiverMemberId: string | null;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  effectiveAt: string;
+  churchTimezone: string;
+};
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  createdAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  readAt?: string;
+} | {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  kind: 'ownership_transfer_completed';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
+  data: {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  ownershipTransferId: string;
+  audience: 'requester' | 'receiver';
+  requesterName: string;
+  receiverName: string;
+  /**
+     * @minLength 1
+     * @nullable
+     */
+  receiverMemberId: string | null;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  effectiveAt: string;
+  churchTimezone: string;
+};
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  createdAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  readAt?: string;
+} | {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  kind: 'ownership_transfer_cancelled';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church';
+  data: {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  ownershipTransferId: string;
+  audience: 'requester' | 'receiver';
+  requesterName: string;
+  receiverName: string;
+  /**
+     * @minLength 1
+     * @nullable
+     */
+  receiverMemberId: string | null;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  effectiveAt: string;
+  churchTimezone: string;
+  cancelReason: 'by_owner' | 'receiver_left' | 'owner_changed';
+  cancelledByName?: string;
 };
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   createdAt: string;

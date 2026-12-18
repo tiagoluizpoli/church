@@ -1,4 +1,10 @@
-import { ministry, ministryMembership, role, volunteer } from '@church/db';
+import {
+  grantChurchRole,
+  ministry,
+  ministryMembership,
+  role,
+  volunteer,
+} from '@church/db';
 import { parseInstant } from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
 import {
@@ -33,6 +39,7 @@ import {
 } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { testOwnershipTransferManager } from '@/tests/test-support/ownership-transfer-manager';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -72,11 +79,17 @@ beforeAll(async () => {
     peopleListManager: new DbPeopleListManager({
       peopleListRepository: new DrizzlePeopleListRepository({ db }),
       authorityManager,
+      ownershipTransferManager: testOwnershipTransferManager({
+        db,
+        authorityManager,
+      }),
       config: {
         people: { pageSize: 20, maxPageSize: 50, answersMaxPageSize: 200 },
       },
+      grantableRoles: ['admin', 'finance'],
     }),
     churchAccessManager: {} as never,
+    ownershipTransferManager: {} as never,
     ministryMembershipManager: {} as never,
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: new AuthorityGuard({ manager: authorityManager }),
@@ -267,6 +280,8 @@ interface Row {
   id: string;
   name: string;
   isAdmin: boolean;
+  isOwner: boolean;
+  isFinance: boolean;
   ministries: { id: string; name: string; ministryAccessLevel: string }[];
 }
 
@@ -299,8 +314,10 @@ describe('GET /people', () => {
       'Walt Mixed',
       'Wes Leader',
     ]);
+    // The first admin of an empty Church is its Owner, never badged Administrador.
     expect(items.find((i) => i.name === 'Ada Admin')).toMatchObject({
-      isAdmin: true,
+      isOwner: true,
+      isAdmin: false,
       ministries: [],
     });
     expect(items.find((i) => i.name === 'Eve Ended')?.ministries).toEqual([]);
@@ -403,14 +420,15 @@ describe('GET /people', () => {
     expect(
       names((await list(`?ministryId=${kidsId}&access=volunteer`)).items),
     ).toEqual(['Kai Kids', 'Sam Shared', 'Walt Mixed']);
-    expect(names((await list('?access=admin')).items)).toEqual(['Ada Admin']);
+    expect(names((await list('?access=owner')).items)).toEqual(['Ada Admin']);
+    expect((await list('?access=admin')).items).toEqual([]);
     expect(names((await list('?access=leader')).items)).toEqual([
       'Mia Both',
       'Walt Mixed',
       'Wes Leader',
     ]);
-    // Admin is Church-wide but still honors the Ministry filter.
-    expect((await list(`?access=admin&ministryId=${kidsId}`)).items).toEqual(
+    // Owner is Church-wide but still honors the Ministry filter.
+    expect((await list(`?access=owner&ministryId=${kidsId}`)).items).toEqual(
       [],
     );
   });
@@ -452,7 +470,8 @@ describe('GET /people', () => {
   it('rejects invalid filters, cursors and limits with 422', async () => {
     signIn('admin');
     for (const q of [
-      '?access=owner',
+      '?access=Owner',
+      '?access=ministry-leader',
       '?cursor=nope',
       '?limit=0',
       '?limit=51',
@@ -486,7 +505,8 @@ describe('GET /people', () => {
     signIn('admin');
     const expected = {
       total: 11,
-      admins: 1,
+      // Ada is the Owner, not an Admin.
+      admins: 0,
       leaders: 3,
       volunteers: 3,
       withoutMinistry: 6,
@@ -536,7 +556,7 @@ describe('GET /people', () => {
         'Pat Plain',
       ]);
       expect(
-        (await list('?ministryId=none&access=admin')).items.map((i) => i.name),
+        (await list('?ministryId=none&access=owner')).items.map((i) => i.name),
       ).toEqual(['Ada Admin']);
       const seen: string[] = [];
       let cursor: string | undefined;
@@ -583,6 +603,138 @@ describe('GET /people', () => {
         expect(res.statusCode, q).toBe(422);
         expect(body.error, q).toBe('VALIDATION_ERROR');
       }
+    });
+  });
+
+  describe('the Access Role filters', () => {
+    beforeEach(async () => {
+      // Ada is the Owner: the first admin of an empty Church.
+      await person({
+        key: 'adm2',
+        name: 'Abe Second',
+        access: 'admin',
+        serves: { [worshipId]: 'volunteer' },
+      });
+      await person({
+        key: 'fin',
+        name: 'Fay Finance',
+        serves: { [worshipId]: 'volunteer' },
+      });
+      await person({ key: 'adm3', name: 'Al Third', access: 'admin' });
+      for (const userId of ['adm2', 'fin']) {
+        await grantChurchRole({
+          db,
+          churchId: CHURCH_A,
+          userId,
+          role: 'finance',
+        });
+      }
+      // Left over: Church B's Finance for somebody with no Church B membership.
+      await grantChurchRole({
+        db,
+        churchId: CHURCH_B,
+        userId: 'plain',
+        role: 'finance',
+      });
+    });
+
+    const pagedNames = async (query: string) => {
+      const seen: string[] = [];
+      let cursor: string | undefined;
+      do {
+        const { res, body } = await list(
+          `?limit=1&${query}${cursor ? `&cursor=${cursor}` : ''}`,
+        );
+        expect(res.statusCode, query).toBe(200);
+        seen.push(...names(body.items));
+        cursor = body.nextCursor;
+      } while (cursor);
+      return seen;
+    };
+
+    it('answers each of the five filters across pages', async () => {
+      signIn('admin');
+      expect(await pagedNames('access=owner')).toEqual(['Ada Admin']);
+      expect(await pagedNames('access=admin')).toEqual([
+        'Abe Second',
+        'Al Third',
+      ]);
+      expect(await pagedNames('access=finance')).toEqual([
+        'Abe Second',
+        'Fay Finance',
+      ]);
+      expect(await pagedNames('access=leader')).toEqual([
+        'Mia Both',
+        'Walt Mixed',
+        'Wes Leader',
+      ]);
+      expect(await pagedNames('access=volunteer')).toEqual([
+        'Abe Second',
+        'Fay Finance',
+        'Kai Kids',
+        'Sam Shared',
+        'Walt Mixed',
+      ]);
+    });
+
+    it('combines the Church-wide filters with the search and the Ministry', async () => {
+      signIn('admin');
+      expect(await pagedNames('access=finance&search=fay')).toEqual([
+        'Fay Finance',
+      ]);
+      expect(await pagedNames(`access=admin&ministryId=${worshipId}`)).toEqual([
+        'Abe Second',
+      ]);
+      expect(await pagedNames(`access=finance&ministryId=${kidsId}`)).toEqual(
+        [],
+      );
+      expect(await pagedNames('access=owner&ministryId=none')).toEqual([
+        'Ada Admin',
+      ]);
+      expect(await pagedNames('access=admin&ministryId=none')).toEqual([
+        'Al Third',
+      ]);
+    });
+
+    it('never lists, counts or badges the Owner as Administrador', async () => {
+      signIn('admin');
+      const { items, body } = await list();
+      const badges = (name: string) => {
+        const row = items.find((i) => i.name === name);
+        return row && [row.isOwner, row.isAdmin, row.isFinance];
+      };
+      expect(badges('Ada Admin')).toEqual([true, false, false]);
+      expect(badges('Abe Second')).toEqual([false, true, true]);
+      expect(badges('Al Third')).toEqual([false, true, false]);
+      expect(badges('Fay Finance')).toEqual([false, false, true]);
+      expect(badges('Wes Leader')).toEqual([false, false, false]);
+      expect(body.counts.admins).toBe(2);
+    });
+
+    it('ignores a Finance grant with no membership behind it', async () => {
+      signIn('admin');
+      const { items } = await list('?search=pat');
+      expect(items.map((i) => [i.name, i.isFinance])).toEqual([
+        ['Pat Plain', false],
+      ]);
+      expect(await pagedNames('access=finance&search=pat')).toEqual([]);
+    });
+
+    it('shows a leader the same badges', async () => {
+      signIn('wl');
+      const { items } = await list();
+      expect(
+        items
+          .filter((i) => i.isAdmin || i.isFinance || i.isOwner)
+          .map((i) => [i.name, i.isOwner, i.isAdmin, i.isFinance]),
+      ).toEqual([
+        ['Abe Second', false, true, true],
+        ['Fay Finance', false, false, true],
+      ]);
+      expect(await pagedNames('access=finance')).toEqual([
+        'Abe Second',
+        'Fay Finance',
+      ]);
     });
   });
 
@@ -649,10 +801,13 @@ describe('GET /people/{memberId}', () => {
       id: member('shared'),
       name: 'Sam Shared',
       email: 'shared@people.test',
-      canChangeChurchAccess: true,
       addableMinistries: [{ id: ushersId, name: 'Ushers' }],
       volunteersInAnotherChurch: false,
-      churchAccess: { accessLevel: 'member', isOwner: false },
+      churchAccess: {
+        accessLevel: 'member',
+        isOwner: false,
+        canGiveRoles: true,
+      },
     });
     expect(
       body.ministries.map((m: { ministryName: string }) => m.ministryName),
@@ -672,6 +827,10 @@ describe('GET /people/{memberId}', () => {
       accessLevel: 'admin',
       isOwner: true,
       isSelf: true,
+      canGiveRoles: true,
+      roles: [{ role: 'owner', canTakeAway: false }],
+      givableRoles: [],
+      ownershipTransfer: { pending: null, start: null },
     });
   });
 
@@ -712,7 +871,6 @@ describe('GET /people/{memberId}', () => {
     expect(body.ministries).toHaveLength(1);
     expect(body.ministries[0].ministryName).toBe('Worship');
     expect(body).not.toHaveProperty('churchAccess');
-    expect(body.canChangeChurchAccess).toBe(false);
     expect(JSON.stringify(body)).not.toContain('Kids');
   });
 

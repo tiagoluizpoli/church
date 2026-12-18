@@ -36,11 +36,13 @@ export interface MinistryMemberRecord extends MinistryScoped {
 
 /**
  * The Access Role being given or taken, which another Module may own, and the
- * Ministry it is held in; null for a Church-wide role.
+ * Ministry it is held in; null for a Church-wide role. `isSelf`: the person it
+ * is given to or taken from is the caller.
  */
 export interface AccessRoleRecord extends ChurchScoped {
   accessRole: string;
   ministryId: MinistryId | null;
+  isSelf: boolean;
 }
 
 /** One Ministry, or null for every Ministry of the Church at once. */
@@ -82,6 +84,8 @@ export interface CorePermissionRecords {
   'core:ministry-members.change': MinistryMemberRecord;
   'core:people.view': PersonRecord;
   'core:access-roles.change': AccessRoleRecord;
+  'core:own-access-roles.change': AccessRoleRecord;
+  'core:ownership.change': ChurchScoped;
   'core:invitations.view': InvitationRecord;
   'core:invitations.change': InvitationChangeRecord;
   'core:own-notifications.view': OwnedByMember;

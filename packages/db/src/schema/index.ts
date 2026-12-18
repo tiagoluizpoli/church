@@ -14,6 +14,7 @@ export * from './notifications/enums';
 export * from './notifications/notifications';
 export * from './notifications/outbox';
 export * from './permissions/access-grants';
+export * from './permissions/ownership-transfers';
 export * from './scheduling/assignments';
 export * from './scheduling/availability-checks';
 export * from './scheduling/enums';

@@ -46,6 +46,8 @@ import {
 } from '../../domain/people-list-cursor';
 import type { PeopleListAccess } from '../../domain/permissions/core-access';
 import {
+  churchRolesHeld,
+  holdsChurchRole,
   isChurchAdmin,
   isChurchOwner,
   leadsMinistry,
@@ -55,6 +57,7 @@ import type {
   DrizzlePeopleListRepositoryInput,
   MemberFilterInput,
   MinistriesOfInput,
+  RowHoldsInput,
   VisibleMembershipInput,
   VisibleScopeInput,
 } from './drizzle-people-list.repository.types';
@@ -116,7 +119,9 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
         userId: churchMember.userId,
         name: user.name,
         email: user.email,
-        isAdmin: rowIsAdmin,
+        isAdmin: rowHolds({ churchId, role: 'admin' }),
+        isOwner: rowHolds({ churchId, role: 'owner' }),
+        isFinance: rowHolds({ churchId, role: 'finance' }),
       })
       .from(churchMember)
       .innerJoin(user, eq(user.id, churchMember.userId))
@@ -147,6 +152,8 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
         name: row.name,
         email: row.email,
         isAdmin: row.isAdmin,
+        isOwner: row.isOwner,
+        isFinance: row.isFinance,
         ministries: badges.get(row.userId) ?? [],
       })),
       nextCursor:
@@ -169,7 +176,7 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
     const [row] = await getClient({ db: this.db })
       .select({
         total: count(),
-        admins: countWhere(rowIsAdmin),
+        admins: countWhere(rowHolds({ churchId, role: 'admin' })),
         leaders: countWhere(
           this.hasVisibleMembership({ churchId, visibleTo, level: 'leader' }),
         ),
@@ -195,7 +202,6 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
   async get({
     churchId,
     visibleTo,
-    tellsChurchAccess,
     memberId,
     callerId,
   }: GetPersonInput): Promise<PersonDetailRecord | undefined> {
@@ -208,6 +214,7 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
         email: user.email,
         isAdmin: rowIsAdmin,
         isOwner: isChurchOwner({ userId: churchMember.userId, churchId }),
+        churchRoles: churchRolesHeld({ userId: churchMember.userId, churchId }),
       })
       .from(churchMember)
       .innerJoin(user, eq(user.id, churchMember.userId))
@@ -335,7 +342,7 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
       )
       .limit(1);
 
-    const detail = {
+    return {
       id: row.id,
       userId: UserId.from(row.userId),
       name: row.name,
@@ -343,14 +350,11 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
       ministries,
       addableMinistries,
       volunteersInAnotherChurch: Boolean(elsewhere),
-    };
-    if (!tellsChurchAccess) return detail;
-    return {
-      ...detail,
       churchAccess: {
         accessLevel: row.isAdmin ? 'admin' : 'member',
         isOwner: row.isOwner,
         isSelf: row.userId === callerId,
+        churchRoles: row.churchRoles,
       },
     };
   }
@@ -368,8 +372,10 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
     const { search, access } = filters;
     const withoutMinistry = filters.ministryId === NO_MINISTRY_FILTER;
     const ministryId = withoutMinistry ? undefined : filters.ministryId;
-    // Leader/volunteer match one visible membership together with the Ministry; Admin is Church-wide.
-    const level = access === 'admin' ? undefined : access;
+    // Leader/volunteer match one visible membership together with the Ministry; the rest are Church-wide.
+    const level =
+      access === 'leader' || access === 'volunteer' ? access : undefined;
+    const churchWide = access && !level ? access : undefined;
     const inNoMinistry = this.inNoMinistry({ churchId, visibleTo });
     const visible =
       level || ministryId
@@ -382,7 +388,7 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
             ilike(user.email, containsPattern({ value: search })),
           )
         : undefined,
-      access === 'admin' ? rowIsAdmin : undefined,
+      churchWide ? rowHolds({ churchId, role: churchWide }) : undefined,
       visible,
       // The same predicate as `counts.withoutMinistry`; with a leader/volunteer filter it matches nobody.
       withoutMinistry ? inNoMinistry : undefined,
@@ -475,7 +481,14 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
   }
 }
 
-/** The Church Member of the row is an admin of their Church. */
+/**
+ * The Church Member of the row holds this Church-wide Access Role. The Church
+ * is the id, not the row's column, so the grant's Church and role index serves.
+ */
+const rowHolds = ({ churchId, role }: RowHoldsInput) =>
+  holdsChurchRole({ userId: churchMember.userId, churchId, roles: [role] });
+
+/** The Church Member of the row is an admin of their Church: its Owner or an Admin. */
 const rowIsAdmin = isChurchAdmin({
   userId: churchMember.userId,
   churchId: churchMember.organizationId,

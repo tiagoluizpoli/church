@@ -72,6 +72,22 @@ export const CORE_ERROR_TABLE: Record<CoreErrorCode, ErrorEntry> = {
     status: 409,
     message: m.error_church_owner_role_fixed,
   },
+  ACCESS_ROLE_NOT_GRANTABLE: {
+    status: 422,
+    message: m.error_access_role_not_grantable,
+  },
+  OWNERSHIP_RECEIVER_INVALID: {
+    status: 422,
+    message: m.error_ownership_receiver_invalid,
+  },
+  OWNERSHIP_TRANSFER_PENDING: {
+    status: 409,
+    message: m.error_ownership_transfer_pending,
+  },
+  OWNERSHIP_TRANSFER_NOT_PENDING: {
+    status: 409,
+    message: m.error_ownership_transfer_not_pending,
+  },
   INVITEE_ALREADY_CHURCH_MEMBER: {
     status: 409,
     message: m.error_invitee_already_church_member,

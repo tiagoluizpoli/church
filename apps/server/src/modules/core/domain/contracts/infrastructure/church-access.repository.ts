@@ -5,6 +5,11 @@ import type { TransactionContext } from '@/shared/domain/contracts/infrastructur
 
 export interface LockChurchAccessInput {
   churchId: ChurchId;
+  /**
+   * The longest this transaction waits for any lock, this one and those after
+   * it; past it the statement fails. Left out, it waits as long as it takes.
+   */
+  maxWaitMs?: number;
   tx: TransactionContext;
 }
 
@@ -12,7 +17,8 @@ export interface FindChurchAccessTargetInput {
   churchId: ChurchId;
   /** Church Membership id: opaque, not a User or Volunteer id. */
   memberId: string;
-  tx: TransactionContext;
+  /** Omitted for a read outside any change. */
+  tx?: TransactionContext;
 }
 
 /** A Church Membership's current Church access and the User holding it. */
@@ -22,13 +28,17 @@ export interface ChurchAccessTarget {
   accessLevel: ChurchAccessLevel;
   /** The Church's Owner, who reads as `admin`. */
   isOwner: boolean;
+  /** Every Church-wide Access Role they hold, of any Module. */
+  churchRoles: readonly string[];
 }
 
-export interface SaveChurchAccessChangeInput {
+export interface SaveAccessRoleChangeInput {
   churchId: ChurchId;
   actorId: UserId;
   target: ChurchAccessTarget;
-  accessLevel: ChurchAccessLevel;
+  role: string;
+  /** Given, or taken away. */
+  granted: boolean;
   correlationId: string;
   changedAt: Date;
   tx: TransactionContext;
@@ -45,6 +55,9 @@ export interface ChurchAccessRepository {
   findTarget(
     input: FindChurchAccessTargetInput,
   ): Promise<ChurchAccessTarget | undefined>;
-  /** Writes the new access and its one `church_access_changed` audit row. */
-  saveChange(input: SaveChurchAccessChangeInput): Promise<void>;
+  /**
+   * Gives or takes one Church-wide Access Role and writes its one
+   * `access_role_granted` or `access_role_revoked` audit row.
+   */
+  saveRoleChange(input: SaveAccessRoleChangeInput): Promise<void>;
 }

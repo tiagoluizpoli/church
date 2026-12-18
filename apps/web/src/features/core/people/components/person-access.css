@@ -1,0 +1,56 @@
+/* The Acesso tab's role chips, loaded with the person's route and out of the entry stylesheet's
+   budget. Unlayered, so it wins over the shared Badge's utilities. */
+
+.access-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.access-chip {
+  height: 1.75rem;
+  padding-inline: 0.625rem;
+}
+/* One outline around two parts, like the builder's swap tag: the role, and the button that takes it away. */
+.access-chip-split {
+  gap: 0;
+  padding: 0;
+}
+.access-chip-split > span {
+  padding-inline: 0.625rem 0.5rem;
+}
+.access-chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  min-width: 1.75rem;
+  padding-inline: 0.5rem;
+  border-left: 1px solid color-mix(in oklab, var(--foreground) 14%, transparent);
+  color: var(--foreground);
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+.access-chip-remove:hover {
+  background-color: color-mix(in oklab, var(--foreground) 9%, transparent);
+}
+/* Inset: the chip clips what overflows it. */
+.access-chip-remove:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.access-chip-remove svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+/* 44px to the thumb on a phone; a chip with nothing to press keeps its size. */
+@media (max-width: 47.99rem) {
+  .access-chip-split {
+    height: 2.75rem;
+    font-size: 0.875rem;
+  }
+  .access-chip-remove {
+    min-width: 2.75rem;
+    padding-inline: 0.75rem;
+  }
+}

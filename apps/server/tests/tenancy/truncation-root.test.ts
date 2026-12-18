@@ -34,6 +34,7 @@ import {
   ministrySchedulingSettings,
   notification,
   outboxMessage,
+  ownershipTransfer,
   role,
   runtimeConfiguration,
   scheduleLastTold,
@@ -76,6 +77,7 @@ import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
 const IDS = {
   church: 'aaaaaaa1-0000-4000-8000-000000000001',
   user: 'truncation-root-user',
+  otherUser: 'truncation-root-other-user',
   ministry: 'aaaaaaa1-0000-4000-8000-000000000002',
   team: 'aaaaaaa1-0000-4000-8000-000000000003',
   role: 'aaaaaaa1-0000-4000-8000-000000000004',
@@ -148,6 +150,12 @@ async function seedEveryTenantedTable(): Promise<void> {
     id: IDS.user,
     name: 'Truncation Root User',
     email: 'truncation-root@test.com',
+    emailVerified: true,
+  });
+  await testDb.insert(user).values({
+    id: IDS.otherUser,
+    name: 'Truncation Root User',
+    email: 'truncation-root-other@test.com',
     emailVerified: true,
   });
 
@@ -311,6 +319,14 @@ async function seedEveryTenantedTable(): Promise<void> {
     payload: { ministryInvitationId: IDS.ministryInvitation },
     scheduledFor: new Date('2030-01-01T00:00:00Z'),
     correlationId: 'truncation-root-correlation',
+  });
+
+  await testDb.insert(ownershipTransfer).values({
+    churchId: IDS.church,
+    requestedById: IDS.user,
+    receiverId: IDS.otherUser,
+    requestedAt: new Date('2030-01-01T00:00:00Z'),
+    effectiveAt: new Date('2030-01-02T00:00:00Z'),
   });
 
   await testDb.insert(runtimeConfiguration).values({

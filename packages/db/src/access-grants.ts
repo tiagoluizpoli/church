@@ -103,6 +103,105 @@ export async function revokeChurchAdmin({
     );
 }
 
+export interface TransferChurchOwnerInput
+  extends Pick<ChurchGrantInput, 'db' | 'churchId'> {
+  /** The Owner until now. */
+  fromUserId: string;
+  toUserId: string;
+}
+
+/**
+ * Moves the Owner role to another Church Member, who loses an Admin grant, and
+ * makes the previous Owner an Admin. Every other grant of both stays. Only an
+ * Ownership Transfer calls it, in its transaction and under the Church lock, so
+ * nobody ever reads a Church without an Owner.
+ */
+export async function transferChurchOwner({
+  db,
+  churchId,
+  fromUserId,
+  toUserId,
+}: TransferChurchOwnerInput): Promise<void> {
+  const taken = await db
+    .delete(accessGrant)
+    .where(
+      and(
+        eq(accessGrant.userId, fromUserId),
+        eq(accessGrant.churchId, churchId),
+        isNull(accessGrant.ministryId),
+        eq(accessGrant.role, 'owner'),
+      ),
+    )
+    .returning({ id: accessGrant.id });
+  if (taken.length === 0) {
+    throw new Error(
+      'The Church is handed on by somebody who is not its Owner.',
+    );
+  }
+  await revokeChurchAdmin({ db, churchId, userId: toUserId });
+  // Never `on conflict do nothing`: a second Owner must fail the transaction.
+  await db
+    .insert(accessGrant)
+    .values({ userId: toUserId, churchId, role: 'owner' });
+  await db
+    .insert(accessGrant)
+    .values({ userId: fromUserId, churchId, role: 'admin' })
+    .onConflictDoNothing();
+}
+
+export interface ChurchRoleGrantInput extends ChurchGrantInput {
+  /** A Church-wide Access Role other than Owner and Admin, such as Finance. */
+  role: string;
+}
+
+interface AssertNotFixedRoleInput {
+  role: string;
+}
+
+/** The Owner changes hands by transfer alone, and Admin has its own writers. */
+function assertNotFixedRole({ role }: AssertNotFixedRoleInput): void {
+  if (CHURCH_ADMIN_ROLES.includes(role)) {
+    throw new Error(`The role ${role} is not given or taken away here.`);
+  }
+}
+
+/**
+ * Gives a person a Church-wide Access Role; nothing for somebody who holds it.
+ * Owner and Admin go through `grantChurchAdmin`, which knows the first Owner.
+ */
+export async function grantChurchRole({
+  db,
+  churchId,
+  userId,
+  role,
+}: ChurchRoleGrantInput): Promise<void> {
+  assertNotFixedRole({ role });
+  await db
+    .insert(accessGrant)
+    .values({ userId, churchId, role })
+    .onConflictDoNothing();
+}
+
+/** Takes a person's Church-wide Access Role away. */
+export async function revokeChurchRole({
+  db,
+  churchId,
+  userId,
+  role,
+}: ChurchRoleGrantInput): Promise<void> {
+  assertNotFixedRole({ role });
+  await db
+    .delete(accessGrant)
+    .where(
+      and(
+        eq(accessGrant.userId, userId),
+        eq(accessGrant.churchId, churchId),
+        isNull(accessGrant.ministryId),
+        eq(accessGrant.role, role),
+      ),
+    );
+}
+
 /**
  * Makes a person leader of a Ministry; nothing for somebody who already is.
  * Call it, like `revokeMinistryLeader`, only with their Ministry Membership

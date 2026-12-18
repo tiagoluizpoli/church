@@ -8,6 +8,8 @@ import type {
   CoreEmailPayload,
   EmailDuration,
   MinistryInvitationEmail,
+  OwnershipTransferCancelledEmail,
+  OwnershipTransferStartedEmail,
   TransferDigestEmail,
   TransferMinistryDigestEmail,
 } from '@/modules/core/domain/contracts/infrastructure/email-sender';
@@ -435,6 +437,130 @@ describe('prepareEmail — Volunteer Transfer digests (N11–12)', () => {
     expect(request.text).not.toContain(
       m.email_transfer_leaderless_body({ ministryName }, ptBR),
     );
+  });
+});
+
+describe('prepareEmail — Ownership Transfer, to the Owner who asked (#1544)', () => {
+  const actionUrl = 'https://app.church.test/app/people/member-pedro/access';
+  const started: OwnershipTransferStartedEmail = {
+    kind: 'ownership-transfer.started',
+    to: ['olga@example.com'],
+    churchName: 'Igreja da Paz',
+    churchLogoUrl: null,
+    churchAccent: null,
+    recipientFirstName: 'Olga',
+    ownershipTransferId: '5f000000-0000-4000-8000-000000000001',
+    requesterName: 'Olga Ramos',
+    receiverName: 'Pedro Lima',
+    receiverMemberId: 'member-pedro',
+    // 12:00 UTC is 09:00 in São Paulo.
+    effectiveAt: '2026-12-21T12:00:00.000Z' as Instant,
+    churchTimezone: 'America/Sao_Paulo',
+    actionUrl,
+  };
+  const prepareIn = (
+    payload: CoreEmailPayload,
+    locale: 'pt-BR' | 'en' = 'pt-BR',
+  ) =>
+    prepareEmail({ payload, from: 'Church <hi@church.test>', locale, appName })
+      .request;
+
+  it('says who, when in the Church time, how to cancel and what to do if it was not them', () => {
+    const request = prepareIn(started);
+
+    expect(request.to).toEqual(['olga@example.com']);
+    expect(request.subject).toBe(
+      'Você pediu para passar Igreja da Paz para Pedro Lima',
+    );
+    expect(request.text).toBe(
+      [
+        'Igreja da Paz',
+        'Olá, Olga!',
+        'Você pediu para passar Igreja da Paz para Pedro Lima',
+        'Pedro Lima passa a ser Responsável em 21/12/2026 09:00, no horário da igreja. Você continua como Administrador.',
+        'Para cancelar antes disso, abra a aba Acesso e configurações de Pedro Lima e toque em Cancelar.',
+        'Não foi você? Troque sua senha agora, em "Esqueceu a senha?" na tela de entrada, e depois cancele a passagem.',
+        `Abrir Acesso e configurações: ${actionUrl}`,
+        '--\nVocê recebeu este e-mail porque é membro de Igreja da Paz.',
+        m.email_layout_credit({ appName }, ptBR),
+      ].join('\n\n'),
+    );
+  });
+
+  it('reads in English', () => {
+    const request = prepareIn(started, 'en');
+
+    expect(request.subject).toBe(
+      'You asked to hand Igreja da Paz to Pedro Lima',
+    );
+    expect(request.text).toContain(
+      'Pedro Lima becomes Owner on 21/12/2026 09:00, church time. You stay on as an Admin.',
+    );
+    expect(request.text).toContain(
+      "To cancel before then, open Pedro Lima's Access and settings tab and tap Cancel.",
+    );
+  });
+
+  it('took effect: the Owner who asked is an Administrador now', () => {
+    const request = prepareIn({
+      ...started,
+      kind: 'ownership-transfer.completed',
+    });
+
+    expect(request.subject).toBe(
+      'Pedro Lima agora é Responsável por Igreja da Paz',
+    );
+    expect(request.text).toContain(
+      'Você continua na igreja como Administrador.',
+    );
+  });
+
+  it.each([
+    [{ cancelReason: 'by_owner' }, 'Você cancelou a passagem.'],
+    [
+      { cancelReason: 'by_owner', cancelledByName: 'Ana Souza' },
+      'Ana Souza cancelou a passagem.',
+    ],
+    [
+      { cancelReason: 'owner_changed' },
+      'Foi cancelada porque você não é mais Responsável.',
+    ],
+    [
+      { cancelReason: 'receiver_left' },
+      'Foi cancelada porque Pedro Lima saiu da igreja.',
+    ],
+  ] as const)('cancelled says why (%o)', (why, line) => {
+    const cancelled: OwnershipTransferCancelledEmail = {
+      ...started,
+      kind: 'ownership-transfer.cancelled',
+      ...why,
+    };
+    const request = prepareIn(cancelled);
+
+    expect(request.subject).toBe(
+      'Passagem de Igreja da Paz para Pedro Lima cancelada',
+    );
+    expect(request.text).toContain(line);
+  });
+
+  it.each([
+    ['pt-BR', 'Abrir Pessoas'],
+    ['en', 'Open People'],
+  ] as const)('with the receiver gone, the button says it opens the People list (%s)', (locale, label) => {
+    const peopleUrl = 'https://app.church.test/app/people';
+    const request = prepareIn(
+      {
+        ...started,
+        kind: 'ownership-transfer.cancelled',
+        cancelReason: 'receiver_left',
+        receiverMemberId: null,
+        actionUrl: peopleUrl,
+      },
+      locale,
+    );
+
+    expect(request.text).toContain(`\n${label}: ${peopleUrl}\n`);
+    expect(request.html).toContain(`>${label}</a>`);
   });
 });
 

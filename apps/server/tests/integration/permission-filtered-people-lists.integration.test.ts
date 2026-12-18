@@ -34,6 +34,7 @@ import {
   IN_NO_MINISTRY,
   OUTSIDERS,
 } from '@/tests/test-support/awkward-people';
+import { testOwnershipTransferManager } from '@/tests/test-support/ownership-transfer-manager';
 import {
   SEEDED_ADMIN,
   SEEDED_LEADER_OF_ONE,
@@ -68,6 +69,7 @@ interface PersonCard {
   canEditRoles: boolean;
   canEndMembership: boolean;
   canChangeMinistryAccess: boolean;
+  canDropLeadership: boolean;
 }
 
 interface InvitationRow {
@@ -376,6 +378,7 @@ describe('the People list', () => {
           canEditRoles: _edit,
           canEndMembership: _end,
           canChangeMinistryAccess: _change,
+          canDropLeadership: _drop,
           ...card
         }: PersonCard) => card;
         const isLed = (row: { ministryId: string }) =>
@@ -403,12 +406,10 @@ describe('the People list', () => {
         const response = await leader.get(`/people/${id}`);
         expect(response.json(), id).not.toHaveProperty('churchAccess');
         expect(response.body, id).not.toMatch(/churchAccess|isOwner|isSelf/);
-        expect(response.json().canChangeChurchAccess, id).toBe(false);
       }
       const [first] = own.items;
       const whole = await boss.read(`/people/${first?.id}`);
-      expect(whole.canChangeChurchAccess).toBe(true);
-      expect(whole.churchAccess).toBeDefined();
+      expect(whole.churchAccess.canGiveRoles).toBe(true);
     });
   });
 
@@ -417,11 +418,14 @@ describe('the People list', () => {
     const inside = await boss.read(
       `/people/${awkwardMemberId('awkward-admin-inside')}`,
     );
-    expect(inside.canChangeChurchAccess).toBe(true);
     expect(inside.churchAccess).toEqual({
       accessLevel: 'admin',
       isOwner: false,
       isSelf: false,
+      canGiveRoles: true,
+      roles: [{ role: 'admin', canTakeAway: true }],
+      givableRoles: [],
+      ownershipTransfer: { pending: null, start: null },
     });
     const nowhere = await boss.read(
       `/people/${awkwardMemberId('awkward-nowhere')}`,
@@ -663,9 +667,14 @@ describe('somebody who leads nothing', () => {
   const peopleListManager = new DbPeopleListManager({
     peopleListRepository: new DrizzlePeopleListRepository({ db }),
     authorityManager,
+    ownershipTransferManager: testOwnershipTransferManager({
+      db,
+      authorityManager,
+    }),
     config: {
       people: { pageSize: 50, maxPageSize: 50, answersMaxPageSize: 50 },
     },
+    grantableRoles: ['admin', 'finance'],
   });
   const invitationListManager = new DbInvitationListManager({
     invitationListRepository: new DrizzleInvitationListRepository({ db }),
@@ -707,7 +716,7 @@ describe('somebody who leads nothing', () => {
     const id = awkwardMemberId('awkward-nowhere');
 
     expect((await lists.listPeople()).items).toHaveLength(FULL_PAGE);
-    expect((await lists.getPerson(id))?.person.id).toBe(id);
+    expect((await lists.getPerson(id))?.id).toBe(id);
     expect((await lists.listInvitations()).items.length).toBeGreaterThan(0);
     expect(await lists.getInvitation('church', 'secret-open')).toBeDefined();
     expect(await lists.getInvitation('ministry', offerId)).toBeDefined();

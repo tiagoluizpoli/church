@@ -199,4 +199,9 @@ export const EXPECTED_ANSWERS: Record<PersonaKey, ExpectedAnswers> = {
     asked: 45,
     yes: [],
   },
+  // Added with the persona (#1544), from the real server's answers.
+  financeOnly: {
+    asked: 45,
+    yes: [],
+  },
 };

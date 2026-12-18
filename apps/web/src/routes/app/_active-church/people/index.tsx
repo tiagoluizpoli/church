@@ -24,7 +24,10 @@ const peopleSearchSchema = z.object({
     .union([z.literal(NO_MINISTRY), z.string().uuid()])
     .optional()
     .catch(undefined),
-  access: z.enum(['admin', 'leader', 'volunteer']).optional().catch(undefined),
+  access: z
+    .enum(['owner', 'admin', 'finance', 'leader', 'volunteer'])
+    .optional()
+    .catch(undefined),
 });
 
 export const Route = createFileRoute('/app/_active-church/people/')({

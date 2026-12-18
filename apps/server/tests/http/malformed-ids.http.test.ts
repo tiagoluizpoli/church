@@ -185,6 +185,12 @@ const ROUTES = [
     `/people/user-1/ministry-memberships/${BAD}`,
     'membershipId',
   ],
+  [
+    'people',
+    'DELETE',
+    `/people/user-1/ownership-transfer/${BAD}`,
+    'transferId',
+  ],
   ['event-group', 'GET', `/ministries/${BAD}/event-groups`, 'ministryId'],
   ['event-group', 'PUT', `/ministries/${BAD}/event-groups`, 'ministryId'],
 ] as const;
@@ -330,6 +336,7 @@ beforeAll(async () => {
       config: appConfig,
       peopleListManager: none,
       churchAccessManager: none,
+      ownershipTransferManager: none,
       ministryMembershipManager: none,
     }),
     new EventGroupController({

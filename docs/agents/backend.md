@@ -177,7 +177,7 @@ importer of `@ucast/*`. Nothing held gives `false`, an empty list.
 
 **An answer about one record comes with the record; everything else asks the
 rules.** What may be done to one row (`canResend`, `canEditRoles`,
-`canChangeChurchAccess`, …) is worked out on the server and sent beside it. The
+`canChangeMinistryAccess`, …) is worked out on the server and sent beside it. The
 browser asks the rules in the capabilities answer for the rest
 ([frontend](frontend.md)).
 
@@ -227,7 +227,12 @@ doc comment has them in general words):
   next one starts.
 - **Small batches.** Ten minutes is the limit for every job. A job that can
   grow with the number of Churches works in small batches and leaves the rest
-  for its next run.
+  for its next run. One exception: completing due Ownership Transfers reads
+  batch after batch in one run. A transfer whose time has come may not wait for
+  a later run, and each has its own transaction, because "a failing one never
+  blocks another Church's" (spec
+  [#1544](https://github.com/tiagoluizpoli/church/issues/1544)). Without a
+  reason like that, leave the rest for the next run.
 - **Check again.** It reads the current state when it runs, and does nothing
   if it isn't needed.
 - **Module state.** Timed work never checks it; the job does. A paid Module's

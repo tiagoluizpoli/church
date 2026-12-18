@@ -13,6 +13,9 @@ import type {
   MinistryInvitationEmail,
   MinistryLeaderLevelChangedEmail,
   MinistryRemovedEmail,
+  OwnershipTransferCancelledEmail,
+  OwnershipTransferCompletedEmail,
+  OwnershipTransferStartedEmail,
   PasswordResetEmail,
   TransferDigestEmail,
   VerificationCodeEmail,
@@ -127,6 +130,34 @@ export interface MinistryOfferContentInput {
 
 export interface MinistryOfferLinesInput {
   offer: ChurchOfferMinistryFacts & { churchName: string };
+  locale: EmailLocale;
+}
+
+export interface GreetingInput {
+  recipientFirstName: string;
+  locale: EmailLocale;
+}
+
+export interface OwnershipTransferStartedContentInput {
+  payload: OwnershipTransferStartedEmail;
+  locale: EmailLocale;
+}
+
+export interface OwnershipTransferCompletedContentInput {
+  payload: OwnershipTransferCompletedEmail;
+  locale: EmailLocale;
+}
+
+export interface OwnershipTransferCancelledContentInput {
+  payload: OwnershipTransferCancelledEmail;
+  locale: EmailLocale;
+}
+
+export interface OwnershipActionInput {
+  payload: Pick<
+    OwnershipTransferStartedEmail,
+    'receiverMemberId' | 'actionUrl'
+  >;
   locale: EmailLocale;
 }
 

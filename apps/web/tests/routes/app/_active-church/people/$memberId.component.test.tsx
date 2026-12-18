@@ -88,13 +88,20 @@ function detail(overrides: Partial<GetPerson200> = {}): GetPerson200 {
     id: 'mem-1',
     name: 'Ana Souza',
     email: 'ana@example.com',
-    canChangeChurchAccess: true,
     addableMinistries: [
       { id: 'm-kids', name: 'Kids' },
       { id: 'm-youth', name: 'Youth' },
     ],
     volunteersInAnotherChurch: false,
-    churchAccess: { accessLevel: 'member', isOwner: false, isSelf: false },
+    churchAccess: {
+      accessLevel: 'member',
+      isOwner: false,
+      isSelf: false,
+      canGiveRoles: true,
+      roles: [],
+      givableRoles: ['admin'],
+      ownershipTransfer: { pending: null, start: null },
+    },
     ministries: [
       {
         membershipId: 'mm-1',
@@ -109,6 +116,7 @@ function detail(overrides: Partial<GetPerson200> = {}): GetPerson200 {
         canEditRoles: false,
         canEndMembership: false,
         canChangeMinistryAccess: false,
+        canDropLeadership: false,
       },
     ],
     ...overrides,
@@ -167,6 +175,7 @@ const kidsVolunteer = (
   canEditRoles: true,
   canEndMembership: true,
   canChangeMinistryAccess: true,
+  canDropLeadership: false,
   ...hints,
 });
 
@@ -225,6 +234,67 @@ describe('Member detail', () => {
       `${m.person_fact_access()}${m.people_church_access_member()}`,
     ]);
     expect(getPerson).toHaveBeenCalledWith('mem-1');
+  });
+
+  it.each([
+    {
+      who: 'the Owner',
+      isOwner: true,
+      roles: ['owner'],
+      chip: () => m.access_role_owner(),
+    },
+    {
+      who: 'the Owner with Finance',
+      isOwner: true,
+      roles: ['owner', 'finance'],
+      chip: () => `${m.access_role_owner()}, ${m.access_role_finance()}`,
+    },
+    {
+      who: 'an Admin with Finance',
+      isOwner: false,
+      roles: ['admin', 'finance'],
+      chip: () => `${m.access_role_admin()}, ${m.access_role_finance()}`,
+    },
+    {
+      who: 'a Member with Finance',
+      isOwner: false,
+      roles: ['finance'],
+      chip: () => m.access_role_finance(),
+    },
+  ])('names in the Acesso chip the Church-wide roles $who holds, as the Acesso tab does', async ({
+    isOwner,
+    roles,
+    chip,
+  }) => {
+    getPerson.mockResolvedValue(
+      detail({
+        churchAccess: {
+          accessLevel:
+            roles.includes('finance') && !isOwner && roles.length === 1
+              ? 'member'
+              : 'admin',
+          isOwner,
+          isSelf: false,
+          canGiveRoles: true,
+          // As the server sends them: Owner, Admin, then the Modules' roles.
+          roles: roles.map((role) => ({ role, canTakeAway: false })),
+          givableRoles: [],
+          ownershipTransfer: { pending: null, start: null },
+        },
+      }),
+    );
+
+    open('mem-1', '/access');
+
+    expect(await screen.findByTestId('person-access-chip')).toHaveTextContent(
+      `${m.person_fact_access()}${chip()}`,
+    );
+    const access = await screen.findByRole('grid', {
+      name: m.person_access_list_label({ name: 'Ana Souza' }),
+    });
+    for (const name of chip().split(', ')) {
+      expect(within(access).getByText(name)).toBeVisible();
+    }
   });
 
   it('lists up to two led Ministries in Lidera, then +N, and says Nenhum for none', async () => {
@@ -299,10 +369,14 @@ describe('Member detail', () => {
     await user.click(access);
 
     expect(
-      await screen.findByRole('heading', { name: m.people_church_access() }),
+      await screen.findByRole('heading', { name: m.person_access_title() }),
     ).toBeVisible();
     expect(access).toHaveAttribute('data-status', 'active');
-    expect(screen.queryByRole('grid')).toBeNull();
+    expect(
+      screen.queryByRole('grid', {
+        name: m.person_ministries_list_label({ name: 'Ana Souza' }),
+      }),
+    ).toBeNull();
   });
 
   it('lists one row per Ministry: name, level, Role badges with archived ones, then the eye and the menu', async () => {
@@ -386,26 +460,27 @@ describe('Member detail', () => {
     expect(within(worship).queryByRole('button')).toBeNull();
   });
 
-  it('shows Church access on its tab with what it means and the change action', async () => {
+  it('shows the Access Roles on their tab, what comes by itself, and the action that gives one', async () => {
     getPerson.mockResolvedValue(detail());
 
     open('mem-1', '/access');
 
-    const access = await screen.findByRole('region', {
-      name: m.people_church_access(),
+    const access = await screen.findByRole('grid', {
+      name: m.person_access_list_label({ name: 'Ana Souza' }),
     });
     expect(
-      within(access).getByText(m.people_church_access_member()),
-    ).toBeVisible();
+      within(access).getByRole('row', { name: m.person_access_church() }),
+    ).toHaveTextContent(m.person_access_none());
     expect(
-      within(access).getByText(m.person_access_help_member()),
-    ).toBeVisible();
+      within(access).getByRole('row', { name: 'Worship' }),
+    ).toHaveTextContent(m.ministry_access_level_leader());
+    expect(screen.getByText(m.person_access_note())).toBeVisible();
     expect(
-      within(access).getByRole('button', { name: m.people_make_admin() }),
+      screen.getByRole('button', { name: m.person_access_give() }),
     ).toBeVisible();
   });
 
-  it('explains admin access and shows no Ministries state for a Ministry-less admin', async () => {
+  it('lists Administrador, with the way to take it away, and shows no Ministries state for a Ministry-less admin', async () => {
     getPerson.mockResolvedValue(
       detail({
         ministries: [],
@@ -413,6 +488,10 @@ describe('Member detail', () => {
           accessLevel: 'admin',
           isOwner: false,
           isSelf: false,
+          canGiveRoles: true,
+          roles: [{ role: 'admin', canTakeAway: true }],
+          givableRoles: [],
+          ownershipTransfer: { pending: null, start: null },
         },
       }),
     );
@@ -424,9 +503,17 @@ describe('Member detail', () => {
     unmount();
 
     open('mem-1', '/access');
-    expect(await screen.findByText(m.person_access_help_admin())).toBeVisible();
+    const access = await screen.findByRole('grid', {
+      name: m.person_access_list_label({ name: 'Ana Souza' }),
+    });
+    expect(within(access).getByText(m.access_role_admin())).toBeVisible();
     expect(
-      screen.getByRole('button', { name: m.people_remove_admin() }),
+      within(access).getByRole('button', {
+        name: m.person_access_take({
+          role: m.access_role_admin(),
+          name: 'Ana Souza',
+        }),
+      }),
     ).toBeEnabled();
   });
 
@@ -434,14 +521,12 @@ describe('Member detail', () => {
     getCallerCapabilities.mockResolvedValue(
       callerCapabilitiesFixture({ ledMinistries: 1 }),
     );
-    getPerson.mockResolvedValue(
-      detail({ churchAccess: undefined, canChangeChurchAccess: false }),
-    );
+    getPerson.mockResolvedValue(detail({ churchAccess: undefined }));
 
     open();
 
     await ministryRow('Worship');
-    expect(screen.queryByText(m.people_church_access())).toBeNull();
+    expect(screen.queryByText(m.person_access_title())).toBeNull();
     expect(screen.queryByText(m.person_fact_access())).toBeNull();
     expect(
       screen.queryByRole('link', { name: m.person_tab_access() }),
@@ -452,13 +537,40 @@ describe('Member detail', () => {
     ).toBeVisible();
   });
 
-  it('sends a leader who opens the Acesso URL to Ministérios, since the server sends them no Church access', async () => {
+  it('gives a leader the Acesso tab on their own page, and no Acesso chip above it', async () => {
     getCallerCapabilities.mockResolvedValue(
       callerCapabilitiesFixture({ ledMinistries: 1 }),
     );
     getPerson.mockResolvedValue(
-      detail({ churchAccess: undefined, canChangeChurchAccess: false }),
+      detail({
+        churchAccess: {
+          accessLevel: 'member',
+          isOwner: false,
+          isSelf: true,
+          canGiveRoles: false,
+          roles: [],
+          givableRoles: [],
+          ownershipTransfer: { pending: null, start: null },
+        },
+      }),
     );
+
+    open();
+
+    await ministryRow('Worship');
+    expect(
+      screen.getByRole('link', { name: m.person_tab_access() }),
+    ).toBeVisible();
+    // The chip at the top is for who gives roles: a leader's own page keeps its two.
+    expect(screen.queryByTestId('person-access-chip')).toBeNull();
+    expect(screen.getByTestId('person-leads-chip')).toBeVisible();
+  });
+
+  it('sends a leader who opens the Acesso URL to Ministérios, since the server sends them no Church access', async () => {
+    getCallerCapabilities.mockResolvedValue(
+      callerCapabilitiesFixture({ ledMinistries: 1 }),
+    );
+    getPerson.mockResolvedValue(detail({ churchAccess: undefined }));
 
     const { router } = open('mem-1', '/access');
 
@@ -538,6 +650,7 @@ describe('Member detail', () => {
             canEditRoles: true,
             canEndMembership: true,
             canChangeMinistryAccess: true,
+            canDropLeadership: false,
           },
         ],
       }),
@@ -630,6 +743,10 @@ describe('Member detail', () => {
           accessLevel: 'admin',
           isOwner: false,
           isSelf: true,
+          canGiveRoles: true,
+          roles: [{ role: 'admin', canTakeAway: true }],
+          givableRoles: [],
+          ownershipTransfer: { pending: null, start: null },
         },
       }),
     );
@@ -701,9 +818,7 @@ describe('Member detail', () => {
     getCallerCapabilities.mockResolvedValue(
       callerCapabilitiesFixture({ ledMinistries: 1 }),
     );
-    getPerson.mockResolvedValue(
-      detail({ churchAccess: undefined, canChangeChurchAccess: false }),
-    );
+    getPerson.mockResolvedValue(detail({ churchAccess: undefined }));
     const user = userEvent.setup();
     open();
 

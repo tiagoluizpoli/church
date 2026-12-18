@@ -1,7 +1,5 @@
 import { instantSchema } from '@lunalabs/time';
 import { z } from 'zod';
-import { CHURCH_ACCESS_LEVEL_OPTIONS } from '../../domain/authority/types';
-import type { PersonDetailResult } from '../../domain/contracts/application/people-list-manager';
 import { MINISTRY_ACCESS_LEVEL_OPTIONS } from '../../domain/entities/ministry-membership';
 import {
   NO_MINISTRY_FILTER,
@@ -19,7 +17,10 @@ export const peopleListResponseSchema = z.object({
       id: z.string(),
       name: z.string(),
       email: z.string(),
+      /** Holds Administrador; the Owner is `isOwner` only. */
       isAdmin: z.boolean(),
+      isOwner: z.boolean(),
+      isFinance: z.boolean(),
       ministries: z.array(
         z.object({
           id: z.string(),
@@ -39,7 +40,7 @@ export const peopleListResponseSchema = z.object({
       withoutMinistry: z.number().int(),
     })
     .describe(
-      "Members in the caller's scope, ignoring the filters and the cursor. Admins, leaders and volunteers are counted independently and overlap (a person can be in several), so never sum or stack them into one 100% bar.",
+      "Members in the caller's scope, ignoring the filters and the cursor. Admins (an Admin grant, never the Owner), leaders and volunteers are counted independently and overlap (a person can be in several), so never sum or stack them into one 100% bar.",
     ),
   /** Pickers limited to the Ministries the caller may see. */
   options: z.object({
@@ -71,6 +72,28 @@ const personDetailRoleSchema = z.object({
   archived: z.boolean(),
 });
 
+const personOwnershipTransferSchema = z.object({
+  /** On the Owner's and the receiver's page alone; null anywhere else, or with none pending. */
+  pending: z
+    .object({
+      id: z.string(),
+      receiver: z.object({ memberId: z.string(), name: z.string() }),
+      effectiveAt: instantSchema,
+      /** The caller may cancel it; the operation authorizes on its own. */
+      canCancel: z.boolean(),
+    })
+    .nullable(),
+  /** For the Owner, on anybody else's page: hand the Church to this person. */
+  start: z
+    .object({
+      /** False while one is pending, whoever receives it. */
+      canStart: z.boolean(),
+      /** The wait, in whole hours, of a transfer started now. */
+      waitHours: z.number().int(),
+    })
+    .nullable(),
+});
+
 export const personDetailResponseSchema = z.object({
   /** Church Membership id: opaque, not a Volunteer or User id. */
   id: z.string(),
@@ -91,35 +114,61 @@ export const personDetailResponseSchema = z.object({
       canEndMembership: z.boolean(),
       /** Same, for Make leader / Make volunteer. */
       canChangeMinistryAccess: z.boolean(),
+      /** The person is the caller, leads here and may step down. */
+      canDropLeadership: z.boolean(),
     }),
   ),
   /** Active Ministries the caller may add this person to (scope-limited), by name then id. */
   addableMinistries: z.array(z.object({ id: z.string(), name: z.string() })),
   /** Active Volunteer profile in another Church, which is never named; only they can transfer. */
   volunteersInAnotherChurch: z.boolean(),
-  /** Presentation hints; false grants nothing and true is never trusted back. */
-  canChangeChurchAccess: z.boolean(),
-  /** ChurchAdmin only; absent for Ministry leaders. */
+  /** For a caller who gives roles, and for a person who holds one they may drop; absent for anyone else. */
   churchAccess: z
     .object({
       accessLevel: z.enum(['member', 'admin']),
-      /** The Church's Owner, who reads as `admin` and whose Church access nobody changes. */
+      /** The Church's Owner, who reads as `admin` and whose Owner role nobody gives or takes away. */
       isOwner: z.boolean(),
-      /** The member is the caller; demoting them ends the caller's own administration. */
+      /** The person is the caller: taking a role away is dropping it. */
       isSelf: z.boolean(),
+      /** The caller gives Access Roles in this Church, even if none to this person. */
+      canGiveRoles: z.boolean(),
+      /** The Church-wide Access Roles held. The hints below grant nothing; each operation authorizes on its own. */
+      roles: z.array(z.object({ role: z.string(), canTakeAway: z.boolean() })),
+      /** The Church-wide Access Roles the caller may give this person now. */
+      givableRoles: z.array(z.string()),
+      ownershipTransfer: personOwnershipTransferSchema,
     })
     .optional(),
 });
 
-export const churchAccessChangeBodySchema = z.object({
-  accessLevel: z.enum(CHURCH_ACCESS_LEVEL_OPTIONS),
+/** Any name: one these operations don't give is refused, not invalid. */
+const ACCESS_ROLE_NAME_MAX_LENGTH = 64;
+
+export const accessRoleChangeBodySchema = z.object({
+  role: z.string().min(1).max(ACCESS_ROLE_NAME_MAX_LENGTH),
+  /** Null for a Church-wide role, the only kind taken today. */
+  ministryId: ministryIdSchema.nullable(),
 });
 
-export const churchAccessChangeResponseSchema = z.object({
+export const accessRoleChangeResponseSchema = z.object({
   memberId: z.string(),
-  accessLevel: z.enum(CHURCH_ACCESS_LEVEL_OPTIONS),
-  /** False when the member already had the requested access; nothing was written. */
+  role: z.string(),
+  ministryId: z.string().nullable(),
+  /** False when the person already held it, or didn't: nothing was written. */
   changed: z.boolean(),
+});
+
+export const ownershipTransferParamsSchema = z.object({
+  memberId: z.string().min(1),
+  transferId: idSchema,
+});
+
+export const ownershipTransferResponseSchema = z.object({
+  id: z.string(),
+  /** The receiver's Church Membership id. */
+  memberId: z.string(),
+  /** When it takes effect, within about a minute. */
+  effectiveAt: instantSchema,
 });
 
 export const ministryMembershipParamsSchema = z.object({
@@ -204,12 +253,5 @@ export const membershipOutcomeMapper = {
     }
     const { kind: _applied, ...result } = outcome;
     return result;
-  },
-};
-
-export const personDetailMapper = {
-  /** The person with the caller's capabilities over them, flattened. */
-  toResponse({ person, ...capabilities }: PersonDetailResult) {
-    return { ...person, ...capabilities };
   },
 };

@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  index,
   pgTable,
   text,
   timestamp,
@@ -19,7 +20,10 @@ import { ministry } from '../core/core';
  * (`src/access-grants.ts`) use this table.
  *
  * Nothing removes a Church Membership today. Whoever first does must remove its
- * grants too: a leftover one counts again if the membership comes back.
+ * grants too: a leftover one counts again if the membership comes back. In the
+ * same transaction, under the Church lock, they also cancel a pending Ownership
+ * Transfer to that person (`cancelForDepartedReceiver`), and never remove the
+ * Owner's.
  */
 export const accessGrant = pgTable(
   'access_grant',
@@ -45,8 +49,15 @@ export const accessGrant = pgTable(
     unique('access_grant_holder_unique')
       .on(table.userId, table.churchId, table.role, table.ministryId)
       .nullsNotDistinct(),
+    // Who holds a role here: the unique key above starts with the person.
+    index('access_grant_church_role_idx').on(table.churchId, table.role),
     uniqueIndex('access_grant_one_owner_idx')
       .on(table.churchId)
       .where(sql`${table.role} = 'owner'`),
+    // An Owner never holds Admin too, whoever writes it: an accepted admin
+    // invitation gives Admin without the Church lock.
+    uniqueIndex('access_grant_owner_or_admin_idx')
+      .on(table.churchId, table.userId)
+      .where(sql`${table.role} in ('owner', 'admin')`),
   ],
 );

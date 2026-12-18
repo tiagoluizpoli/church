@@ -1,9 +1,13 @@
 import { m } from '@church/i18n/messages';
 import { formatInstant } from '@lunalabs/time';
-import type { EmailContent } from '../../domain/contracts/infrastructure/email-layout';
+import type {
+  EmailAction,
+  EmailContent,
+} from '../../domain/contracts/infrastructure/email-layout';
 import type { CoreEmailPayload } from '../../domain/contracts/infrastructure/email-sender';
 import type {
   EmailTemplates,
+  GreetingInput,
   InvitationContentInput,
   MinistryAddedContentInput,
   MinistryInvitationContentInput,
@@ -11,6 +15,10 @@ import type {
   MinistryOfferContentInput,
   MinistryOfferLinesInput,
   MinistryRemovedContentInput,
+  OwnershipActionInput,
+  OwnershipTransferCancelledContentInput,
+  OwnershipTransferCompletedContentInput,
+  OwnershipTransferStartedContentInput,
   PasswordResetContentInput,
   TransferDigestContentInput,
   VerificationCodeContentInput,
@@ -33,6 +41,13 @@ export const coreEmailTemplates: EmailTemplates<CoreEmailPayload> = {
   },
   'transfer.ministry-digest': { content: transferDigestContent },
   'transfer.leaderless-ministry': { content: transferDigestContent },
+  'ownership-transfer.started': { content: ownershipTransferStartedContent },
+  'ownership-transfer.completed': {
+    content: ownershipTransferCompletedContent,
+  },
+  'ownership-transfer.cancelled': {
+    content: ownershipTransferCancelledContent,
+  },
 };
 
 /** T2: the code leads; no action, since there is nothing to open. */
@@ -65,11 +80,9 @@ function ministryInvitationContent({
 }: MinistryInvitationContentInput): EmailContent {
   const options = { locale };
   const { churchName } = payload;
-  const firstName = payload.recipientFirstName.trim();
+  const { recipientFirstName } = payload;
   const base = {
-    greeting: firstName
-      ? m.email_greeting_notification({ firstName }, options)
-      : m.email_greeting_transactional({}, options),
+    greeting: greetingOf({ recipientFirstName, locale }),
     footer: m.email_footer_membership({ churchName }, options),
   };
   return withChurchPlace({
@@ -92,7 +105,7 @@ function ministryAddedContent({
   locale,
 }: MinistryAddedContentInput): EmailContent {
   const options = { locale };
-  const firstName = payload.recipientFirstName.trim();
+  const { recipientFirstName } = payload;
   const title = m.notification_ministry_added_title(
     { ministryName: payload.ministryName },
     options,
@@ -114,9 +127,7 @@ function ministryAddedContent({
         : m.notification_ministry_added_body_volunteer({ actorName }, options);
   return {
     subject: title,
-    greeting: firstName
-      ? m.email_greeting_notification({ firstName }, options)
-      : m.email_greeting_transactional({}, options),
+    greeting: greetingOf({ recipientFirstName, locale }),
     heading: title,
     facts: [addedLine],
     ...ministryAddedOpenList({ payload, locale }),
@@ -154,7 +165,7 @@ function ministryRemovedContent({
   locale,
 }: MinistryRemovedContentInput): EmailContent {
   const options = { locale };
-  const firstName = payload.recipientFirstName.trim();
+  const { recipientFirstName } = payload;
   const title = m.notification_ministry_removed_title(
     { ministryName: payload.ministryName },
     options,
@@ -165,9 +176,7 @@ function ministryRemovedContent({
   );
   return {
     subject: title,
-    greeting: firstName
-      ? m.email_greeting_notification({ firstName }, options)
-      : m.email_greeting_transactional({}, options),
+    greeting: greetingOf({ recipientFirstName, locale }),
     heading: title,
     facts: payload.message
       ? [
@@ -195,7 +204,7 @@ function ministryLeaderLevelChangedContent({
   locale,
 }: MinistryLeaderLevelChangedContentInput): EmailContent {
   const options = { locale };
-  const firstName = payload.recipientFirstName.trim();
+  const { recipientFirstName } = payload;
   const names = { ministryName: payload.ministryName };
   const leader = payload.ministryAccessLevel === 'leader';
   const title = leader
@@ -203,9 +212,7 @@ function ministryLeaderLevelChangedContent({
     : m.notification_ministry_leader_level_volunteer_title(names, options);
   return {
     subject: title,
-    greeting: firstName
-      ? m.email_greeting_notification({ firstName }, options)
-      : m.email_greeting_transactional({}, options),
+    greeting: greetingOf({ recipientFirstName, locale }),
     heading: title,
     facts: [
       leader
@@ -410,6 +417,118 @@ function transferDigestContent({
       label: m.email_transfer_digest_action({}, options),
       url: payload.actionUrl,
     },
+    footer: m.email_footer_membership({ churchName }, options),
+  };
+}
+
+/** The greeting by first name, or the plain one when there is none. */
+function greetingOf({ recipientFirstName, locale }: GreetingInput): string {
+  const firstName = recipientFirstName.trim();
+  const options = { locale };
+  return firstName
+    ? m.email_greeting_notification({ firstName }, options)
+    : m.email_greeting_transactional({}, options);
+}
+
+/** The receiver's Acesso tab, or the People list once they have left the Church. */
+function ownershipActionOf({
+  payload,
+  locale,
+}: OwnershipActionInput): EmailAction {
+  const { receiverMemberId, actionUrl } = payload;
+  const label = receiverMemberId
+    ? m.email_ownership_action({}, { locale })
+    : m.email_ownership_people_action({}, { locale });
+  return { label, url: actionUrl };
+}
+
+/** To the Owner who asked: who, when, how to cancel, and what to do if it was not them. */
+function ownershipTransferStartedContent({
+  payload,
+  locale,
+}: OwnershipTransferStartedContentInput): EmailContent {
+  const options = { locale };
+  const { churchName, receiverName, recipientFirstName } = payload;
+  const effectiveAt = formatInstant({
+    instant: payload.effectiveAt,
+    timeZone: payload.churchTimezone,
+  });
+  const subject = m.email_ownership_started_subject(
+    { churchName, receiverName },
+    options,
+  );
+  return {
+    subject,
+    greeting: greetingOf({ recipientFirstName, locale }),
+    heading: subject,
+    facts: [
+      m.email_ownership_started_when({ receiverName, effectiveAt }, options),
+      m.email_ownership_started_cancel({ receiverName }, options),
+      m.email_ownership_started_not_you({}, options),
+    ],
+    action: ownershipActionOf({ payload, locale }),
+    footer: m.email_footer_membership({ churchName }, options),
+  };
+}
+
+/** To the Owner who asked, now an Administrador: the receiver is the Owner. */
+function ownershipTransferCompletedContent({
+  payload,
+  locale,
+}: OwnershipTransferCompletedContentInput): EmailContent {
+  const options = { locale };
+  const { churchName, receiverName, recipientFirstName } = payload;
+  const subject = m.email_ownership_completed_subject(
+    { churchName, receiverName },
+    options,
+  );
+  return {
+    subject,
+    greeting: greetingOf({ recipientFirstName, locale }),
+    heading: subject,
+    facts: [m.notification_ownership_completed_requester_body({}, options)],
+    action: ownershipActionOf({ payload, locale }),
+    footer: m.email_footer_membership({ churchName }, options),
+  };
+}
+
+/** To the Owner who asked, on the bell's words: why it was cancelled, and by whom. */
+function ownershipTransferCancelledContent({
+  payload,
+  locale,
+}: OwnershipTransferCancelledContentInput): EmailContent {
+  const options = { locale };
+  const { churchName, receiverName, cancelledByName, recipientFirstName } =
+    payload;
+  const subject = m.email_ownership_cancelled_subject(
+    { churchName, receiverName },
+    options,
+  );
+  const why = {
+    // biome-ignore lint/style/useNamingConvention: the stored cancel reason is snake_case
+    by_owner: () =>
+      cancelledByName
+        ? m.notification_ownership_cancelled_by_name(
+            { name: cancelledByName },
+            options,
+          )
+        : m.notification_ownership_cancelled_by_you({}, options),
+    // biome-ignore lint/style/useNamingConvention: the stored cancel reason is snake_case
+    owner_changed: () =>
+      m.notification_ownership_cancelled_owner_changed({}, options),
+    // biome-ignore lint/style/useNamingConvention: the stored cancel reason is snake_case
+    receiver_left: () =>
+      m.notification_ownership_cancelled_receiver_left(
+        { receiverName },
+        options,
+      ),
+  }[payload.cancelReason];
+  return {
+    subject,
+    greeting: greetingOf({ recipientFirstName, locale }),
+    heading: subject,
+    facts: [why()],
+    action: ownershipActionOf({ payload, locale }),
     footer: m.email_footer_membership({ churchName }, options),
   };
 }

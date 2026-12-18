@@ -7,6 +7,7 @@ import {
   MINISTRY_ACCESS_LEVEL_OPTIONS,
   type MinistryAccessLevel,
 } from './entities/ministry-membership';
+import { OWNERSHIP_TRANSFER_CANCEL_REASON_OPTIONS } from './entities/ownership-transfer';
 
 /** The offer facts N1 renders (Spec 15): who invited, as what, until when. */
 const ministryInvitationOfferFactsSchema = z.object({
@@ -104,6 +105,43 @@ export const ministryLeaderLevelChangedNotificationDataSchema = z.object({
   ministryAccessLevel: z.enum(MINISTRY_ACCESS_LEVEL_OPTIONS),
 });
 
+/** Who reads an Ownership Transfer notice: the Owner who asked, or the receiver. */
+export const OWNERSHIP_TRANSFER_AUDIENCE_OPTIONS = [
+  'requester',
+  'receiver',
+] as const;
+
+export type OwnershipTransferAudience =
+  (typeof OWNERSHIP_TRANSFER_AUDIENCE_OPTIONS)[number];
+
+const ownershipTransferCancelReasonSchema = z.enum(
+  OWNERSHIP_TRANSFER_CANCEL_REASON_OPTIONS,
+);
+
+/**
+ * An Ownership Transfer started, took effect or was cancelled (#1544). The
+ * names, the receiver's Church Membership and the time are resolved at
+ * delivery and frozen there; it names no Ministry.
+ */
+export const ownershipTransferNotificationDataSchema = z.object({
+  ownershipTransferId: z.uuid(),
+  audience: z.enum(OWNERSHIP_TRANSFER_AUDIENCE_OPTIONS),
+  requesterName: z.string(),
+  receiverName: z.string(),
+  /** Opens the receiver's Acesso tab; null once they are no longer a Church Member. */
+  receiverMemberId: z.string().min(1).nullable(),
+  effectiveAt: instantSchema,
+  churchTimezone: z.string(),
+});
+
+/** A cancelled one says why, and names who cancelled it when that was not the Owner who asked. */
+export const ownershipTransferCancelledNotificationDataSchema =
+  ownershipTransferNotificationDataSchema.extend({
+    cancelReason: ownershipTransferCancelReasonSchema,
+    /** Another Owner, after the Church was handed on by other means; absent otherwise. */
+    cancelledByName: z.string().optional(),
+  });
+
 /**
  * Core's inbox kinds (ADR-0008): the Ministry invitation and the membership
  * notices. Data holds identifiers for deep links plus display facts frozen at
@@ -121,6 +159,13 @@ export const coreNotificationKindDataSchemas = {
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   ministry_leader_level_changed:
     ministryLeaderLevelChangedNotificationDataSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_started: ownershipTransferNotificationDataSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_completed: ownershipTransferNotificationDataSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_cancelled:
+    ownershipTransferCancelledNotificationDataSchema,
 } as const;
 
 type CoreInboxKind = keyof typeof coreNotificationKindDataSchemas;
@@ -129,8 +174,11 @@ export type CoreNotificationDataOf<K extends CoreInboxKind> = z.infer<
   (typeof coreNotificationKindDataSchemas)[K]
 >;
 
-/** The one of the inbox's groups Core files its kinds under. */
-export const CORE_NOTIFICATION_CATEGORY_OPTIONS = ['ministries'] as const;
+/** The inbox's groups Core files its kinds under: Ministries, and the Church itself (Igreja). */
+export const CORE_NOTIFICATION_CATEGORY_OPTIONS = [
+  'ministries',
+  'church',
+] as const;
 
 export type CoreNotificationCategory =
   (typeof CORE_NOTIFICATION_CATEGORY_OPTIONS)[number];
@@ -148,13 +196,30 @@ export const coreNotificationKindCategories: InboxKindCategories<
   ministry_removed: 'ministries',
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   ministry_leader_level_changed: 'ministries',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_started: 'church',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_completed: 'church',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_cancelled: 'church',
 };
 
-/** Every Core inbox kind is about exactly one Ministry, named by `ministryId`. */
+type MinistryInboxKind =
+  | 'ministry_invitation'
+  | 'ministry_added'
+  | 'ministry_removed'
+  | 'ministry_leader_level_changed';
+
+/** A Ministry notice is about exactly one Ministry, named by `ministryId`. */
 function oneMinistry({
   data,
-}: InboxDataInput<CoreNotificationDataOf<CoreInboxKind>>): string[] {
+}: InboxDataInput<CoreNotificationDataOf<MinistryInboxKind>>): string[] {
   return [data.ministryId];
+}
+
+/** A Church notice names no Ministry, so no Ministry filter ever shows it. */
+function noMinistry(): string[] {
+  return [];
 }
 
 /**
@@ -172,6 +237,12 @@ export const coreNotificationMinistryIdReaders: InboxMinistryIdReaders<
   ministry_removed: oneMinistry,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   ministry_leader_level_changed: oneMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_started: noMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_completed: noMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_cancelled: noMinistry,
 };
 
 /**
@@ -263,12 +334,28 @@ const transferDigestRequestDataSchema = z.object({
   withdrawnAssignments: z.array(withdrawnAssignmentLineSchema),
 });
 
+/** One notice of an Ownership Transfer, to one of its two people. */
+const ownershipTransferNoticeRequestSchema = z.object({
+  ownershipTransferId: z.uuid(),
+  audience: z.enum(OWNERSHIP_TRANSFER_AUDIENCE_OPTIONS),
+});
+
+/** The email to the Owner who asked; never to anybody else. */
+const ownershipTransferEmailRequestSchema = z.object({
+  ownershipTransferId: z.uuid(),
+});
+
+/** Who cancelled it, read at delivery: the Owner who asked, another Owner or nobody (the job). */
+const ownershipTransferCancelActorSchema = z.object({
+  actorId: z.string().min(1),
+});
+
 /**
  * What Church code enqueues per kind: identifiers only, validated before the
  * outbox row is written. Display facts are resolved at delivery and frozen by
  * each channel's first delivery (inbox row, prepared email). Every inbox kind
- * is enqueueable; the transfer kinds are email-only, so the inbox has no
- * template for them and stores no row.
+ * is enqueueable; the Volunteer Transfer kinds and the three `_email` kinds
+ * are email-only, so the inbox has no template for them and stores no row.
  */
 const notificationEnqueueDataSchemas = {
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
@@ -298,6 +385,23 @@ const notificationEnqueueDataSchemas = {
     ministryId: z.uuid(),
     ministryAccessLevel: z.enum(MINISTRY_ACCESS_LEVEL_OPTIONS),
   }),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_started: ownershipTransferNoticeRequestSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_completed: ownershipTransferNoticeRequestSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_cancelled: ownershipTransferNoticeRequestSchema.extend(
+    ownershipTransferCancelActorSchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_started_email: ownershipTransferEmailRequestSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_completed_email: ownershipTransferEmailRequestSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_cancelled_email:
+    ownershipTransferEmailRequestSchema.extend(
+      ownershipTransferCancelActorSchema.shape,
+    ),
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   transfer_ministry_digest: transferDigestRequestDataSchema,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
@@ -348,6 +452,36 @@ export const coreNotificationRequestDataSchemas = {
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   ministry_leader_level_changed:
     notificationEnqueueDataSchemas.ministry_leader_level_changed.extend(
+      requiredChurchIdentitySchema.shape,
+    ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_started:
+    notificationEnqueueDataSchemas.ownership_transfer_started.extend(
+      requiredChurchIdentitySchema.shape,
+    ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_completed:
+    notificationEnqueueDataSchemas.ownership_transfer_completed.extend(
+      requiredChurchIdentitySchema.shape,
+    ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_cancelled:
+    notificationEnqueueDataSchemas.ownership_transfer_cancelled.extend(
+      requiredChurchIdentitySchema.shape,
+    ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_started_email:
+    notificationEnqueueDataSchemas.ownership_transfer_started_email.extend(
+      requiredChurchIdentitySchema.shape,
+    ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_completed_email:
+    notificationEnqueueDataSchemas.ownership_transfer_completed_email.extend(
+      requiredChurchIdentitySchema.shape,
+    ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_cancelled_email:
+    notificationEnqueueDataSchemas.ownership_transfer_cancelled_email.extend(
       requiredChurchIdentitySchema.shape,
     ),
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
@@ -475,6 +609,13 @@ export const emailFactsSchema = z.object({
   ...queuedChurchIdentitySchema.shape,
 });
 
+/** What the Owner's emails render: the inbox facts, the Church and the link to the receiver's Acesso tab. */
+const ownershipTransferEmailFactsSchema =
+  ownershipTransferNotificationDataSchema
+    .omit({ audience: true })
+    .extend(emailFactsSchema.shape)
+    .extend({ actionUrl: z.string() });
+
 /**
  * What a frozen `facts` row must hold to render its email. Rows frozen before
  * a field joined the facts fail here and are skipped, never rendered with
@@ -499,7 +640,48 @@ export const coreNotificationDeliveryFactsSchemas = {
       .extend(emailFactsSchema.shape)
       .extend({ actionUrl: z.string() }),
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_started: ownershipTransferNotificationDataSchema.extend(
+    queuedChurchIdentitySchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_completed: ownershipTransferNotificationDataSchema.extend(
+    queuedChurchIdentitySchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_cancelled:
+    ownershipTransferCancelledNotificationDataSchema.extend(
+      queuedChurchIdentitySchema.shape,
+    ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_started_email: ownershipTransferEmailFactsSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_completed_email: ownershipTransferEmailFactsSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_cancelled_email: ownershipTransferEmailFactsSchema.extend({
+    cancelReason: ownershipTransferCancelReasonSchema,
+    cancelledByName: z.string().optional(),
+  }),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   transfer_ministry_digest: transferDigestDeliveryFactsSchema,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   transfer_leaderless_ministry: transferDigestDeliveryFactsSchema,
 } as const satisfies Record<CoreNotificationRequestKind, z.ZodType>;
+
+/** What an Ownership Transfer notice renders, frozen at first delivery with the queued identity. */
+export type OwnershipTransferNoticeFacts = z.infer<
+  (typeof coreNotificationDeliveryFactsSchemas)['ownership_transfer_started']
+>;
+
+export type OwnershipTransferCancelledNoticeFacts = z.infer<
+  (typeof coreNotificationDeliveryFactsSchemas)['ownership_transfer_cancelled']
+>;
+
+/** What the Owner's started and completed emails render. */
+export type OwnershipTransferEmailFacts = z.infer<
+  typeof ownershipTransferEmailFactsSchema
+>;
+
+/** What the Owner's cancelled email renders. */
+export type OwnershipTransferCancelledEmailFacts = z.infer<
+  (typeof coreNotificationDeliveryFactsSchemas)['ownership_transfer_cancelled_email']
+>;

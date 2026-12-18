@@ -5,6 +5,7 @@ import type { IActiveChurchResolver } from '../../domain/contracts/application/a
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IChurchAccessManager } from '../../domain/contracts/application/church-access-manager';
 import type { IMinistryMembershipManager } from '../../domain/contracts/application/ministry-membership-manager';
+import type { IOwnershipTransferManager } from '../../domain/contracts/application/ownership-transfer-manager';
 import type { IPeopleListManager } from '../../domain/contracts/application/people-list-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
@@ -13,24 +14,30 @@ import {
   requireListAccess,
 } from '../auth/permission-access';
 import {
+  accessRoleChangeBodySchema,
+  accessRoleChangeResponseSchema,
   changeMinistryAccessBodySchema,
-  churchAccessChangeBodySchema,
-  churchAccessChangeResponseSchema,
   endMinistryMembershipBodySchema,
   endMinistryMembershipResponseSchema,
   membershipOutcomeMapper,
   ministryMembershipChangeResponseSchema,
   ministryMembershipParamsSchema,
+  ownershipTransferParamsSchema,
+  ownershipTransferResponseSchema,
   peopleListQuerystringSchema,
   peopleListResponseSchema,
-  personDetailMapper,
   personDetailResponseSchema,
   personParamsSchema,
   setMinistryRolesBodySchema,
   upcomingAssignmentsResponseSchema,
 } from '../dtos/people-list.dto';
 import { requestCaller } from '../utils/request-caller';
-import type { PeopleControllerDependencies } from './people-controller.types';
+import type {
+  AccessRoleChangeRoute,
+  MayChangeOrDropRolesInput,
+  OwnershipTransferRoutesInput,
+  PeopleControllerDependencies,
+} from './people-controller.types';
 import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
 import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import {
@@ -46,6 +53,7 @@ export class PeopleController implements FastifyController {
 
   private readonly peopleListManager: IPeopleListManager;
   private readonly churchAccessManager: IChurchAccessManager;
+  private readonly ownershipTransferManager: IOwnershipTransferManager;
   private readonly ministryMembershipManager: IMinistryMembershipManager;
   private readonly activeChurchResolver: IActiveChurchResolver;
   private readonly sessionGateway: SessionGateway;
@@ -55,6 +63,7 @@ export class PeopleController implements FastifyController {
   constructor({
     peopleListManager,
     churchAccessManager,
+    ownershipTransferManager,
     ministryMembershipManager,
     activeChurchResolver,
     sessionGateway,
@@ -63,6 +72,7 @@ export class PeopleController implements FastifyController {
   }: PeopleControllerDependencies) {
     this.peopleListManager = peopleListManager;
     this.churchAccessManager = churchAccessManager;
+    this.ownershipTransferManager = ownershipTransferManager;
     this.ministryMembershipManager = ministryMembershipManager;
     this.activeChurchResolver = activeChurchResolver;
     this.sessionGateway = sessionGateway;
@@ -80,51 +90,27 @@ export class PeopleController implements FastifyController {
       resolver: this.activeChurchResolver,
       sessionGateway: this.sessionGateway,
     });
-    const mayGrantRoles = (request: FastifyRequest) =>
-      assertPermissionHeld({
-        authorityGuard: this.authorityGuard,
-        request,
-        permission: 'core:access-roles.change',
-      });
-
-    app.patch(
-      '/:memberId/church-access',
-      {
-        schema: {
-          tags: ['people'],
-          operationId: 'changeChurchAccess',
-          summary: "Change a member's Church access",
-          description:
-            'Make a Church Member an admin of the Active Church, or remove their admin access. Nobody may change the access of the Church Owner. Only a ChurchAdmin may call it; requesting the current level changes nothing. Church Membership, Ministry Memberships and Roles stay as they are.',
-          params: personParamsSchema,
-          body: churchAccessChangeBodySchema,
-          response: {
-            200: churchAccessChangeResponseSchema,
-            ...authErrorResponses,
-            404: errorResponseSchema,
-            409: errorResponseSchema,
-          },
-        },
-        // A non-admin is refused before any target lookup; the manager rechecks under the Church lock.
-        preHandler: mayGrantRoles,
-      },
-      async (request, reply) => {
-        const caller = requestCaller({ request });
-        const { churchId, userId: actorId } = caller;
-        const { memberId } = request.params;
-        const { accessLevel } = request.body;
-        const outcome = await this.churchAccessManager.changeChurchAccess({
-          churchId,
-          actorId,
-          memberId,
-          accessLevel,
-        });
-        if (outcome.kind === 'church-owner') {
-          throw new RefusalError({ code: 'CHURCH_OWNER_ROLE_FIXED' });
-        }
-        return reply.send(membershipOutcomeMapper.toResponse(outcome));
-      },
-    );
+    this.registerAccessRoleRoute({
+      app,
+      method: 'POST',
+      operationId: 'grantAccessRole',
+      summary: 'Give a person an Access Role',
+      description:
+        'Give a Church Member a Church-wide Access Role: Administrador (`admin`) or Financeiro (`finance`), with `ministryId` null. The Owner and an Admin give Administrador; only the Owner gives Financeiro. Nobody gives themselves either. Any other role, or a Church-wide one with a Ministry, is refused as not grantable; the Owner role, or Administrador for the Owner, as fixed. Giving a role the person holds changes nothing.',
+      dropsOwn: false,
+      change: (request) => this.churchAccessManager.grantAccessRole(request),
+    });
+    this.registerAccessRoleRoute({
+      app,
+      method: 'DELETE',
+      operationId: 'revokeAccessRole',
+      summary: "Take a person's Access Role away",
+      description:
+        "Take a Church-wide Access Role away from a Church Member, or drop your own: Administrador (`admin`) or Financeiro (`finance`), with `ministryId` null. Whoever gives a role takes it away; its holder may drop their own. Any other role, or a Church-wide one with a Ministry, is refused as not grantable; the Owner's role as fixed. Taking away a role the person doesn't hold changes nothing.",
+      dropsOwn: true,
+      change: (request) => this.churchAccessManager.revokeAccessRole(request),
+    });
+    this.registerOwnershipTransferRoutes({ app });
 
     app.put(
       '/:memberId/ministry-memberships/:membershipId/roles',
@@ -179,7 +165,7 @@ export class PeopleController implements FastifyController {
           operationId: 'changeMinistryAccess',
           summary: "Change a member's Ministry Access Level",
           description:
-            'Make a member a leader or a volunteer of one Ministry. Only a ChurchAdmin may call it. Promotion keeps Roles; a demotion needs at least one active Role, supplied as the complete roleIds set when the member holds none. Removing a Role an upcoming Assignment depends on refuses the whole operation with every such Assignment. The level and Roles save together under one audit; the current state changes nothing. Church access and other memberships stay as they are.',
+            'Make a member a leader or a volunteer of one Ministry. Only a ChurchAdmin may call it, and a leader to lower themselves to volunteer. Promotion keeps Roles; a demotion needs at least one active Role, supplied as the complete roleIds set when the member holds none. Removing a Role an upcoming Assignment depends on refuses the whole operation with every such Assignment. The level and Roles save together under one audit; the current state changes nothing. Church access and other memberships stay as they are.',
           params: ministryMembershipParamsSchema,
           body: changeMinistryAccessBodySchema,
           response: {
@@ -193,8 +179,14 @@ export class PeopleController implements FastifyController {
             422: errorResponseSchema,
           },
         },
-        // A non-admin is refused before any target lookup; the manager rechecks under the Church lock.
-        preHandler: mayGrantRoles,
+        // A non-admin is refused before any target lookup, a leader on anyone
+        // else's; the manager rechecks under the Church lock.
+        preHandler: (request) =>
+          this.assertMayChangeOrDropRoles({
+            request,
+            memberId: request.params.memberId,
+            drops: request.body.accessLevel === 'volunteer',
+          }),
       },
       async (request, reply) => {
         const caller = requestCaller({ request });
@@ -266,7 +258,7 @@ export class PeopleController implements FastifyController {
           operationId: 'getPerson',
           summary: 'Get a person',
           description:
-            'One Church Member of the Active Church with their active Ministry cards. A ChurchAdmin sees every card and the Church access facts; a Ministry leader sees only cards of Ministries they lead and no Church access. A missing, other-Church or out-of-scope member id is one 404.',
+            'One Church Member of the Active Church with their active Ministry cards. A ChurchAdmin sees every card and, in `churchAccess`, the Church-wide Access Roles held and which of them the caller may give or take away, with the pending Ownership Transfer on the page of the Owner and of the receiver; a Ministry leader sees only cards of Ministries they lead, and `churchAccess` on their own page alone. A missing, other-Church or out-of-scope member id is one 404.',
           params: personParamsSchema,
           response: {
             200: personDetailResponseSchema,
@@ -291,7 +283,7 @@ export class PeopleController implements FastifyController {
           memberId: request.params.memberId,
         });
         if (!result) throw new RefusalError({ code: 'NOT_FOUND' });
-        return reply.send(personDetailMapper.toResponse(result));
+        return reply.send(result);
       },
     );
 
@@ -334,5 +326,193 @@ export class PeopleController implements FastifyController {
         );
       },
     );
+  }
+
+  private registerOwnershipTransferRoutes({
+    app,
+  }: OwnershipTransferRoutesInput): void {
+    // Anyone but the Owner is refused before any lookup; the manager asks again
+    // under the Church lock.
+    const assertMayTransfer = (request: FastifyRequest) =>
+      assertPermissionHeld({
+        authorityGuard: this.authorityGuard,
+        request,
+        permission: 'core:ownership.change',
+      });
+
+    app.post(
+      '/:memberId/ownership-transfer',
+      {
+        schema: {
+          tags: ['people'],
+          operationId: 'startOwnershipTransfer',
+          summary: 'Hand the Church to a person',
+          description:
+            "Start an Ownership Transfer to a Church Member. Only the Owner may call it, for anyone but themselves. It takes effect by itself at `effectiveAt`, after the platform's wait, when the person becomes Owner and the caller an Admin; until then nothing changes and the Owner may cancel it. Refused while another one is pending in the Church.",
+          params: personParamsSchema,
+          response: {
+            201: ownershipTransferResponseSchema,
+            ...authErrorResponses,
+            404: errorResponseSchema,
+            409: errorResponseSchema,
+            422: errorResponseSchema,
+          },
+        },
+        preHandler: assertMayTransfer,
+      },
+      async (request, reply) => {
+        const { churchId, userId: actorId } = requestCaller({ request });
+        const { memberId } = request.params;
+        const outcome = await this.ownershipTransferManager.start({
+          churchId,
+          actorId,
+          memberId,
+          logError: (message) => request.log.error(message),
+        });
+        if (outcome.kind === 'receiver-invalid') {
+          throw new RefusalError({ code: 'OWNERSHIP_RECEIVER_INVALID' });
+        }
+        if (outcome.kind === 'already-pending') {
+          throw new RefusalError({ code: 'OWNERSHIP_TRANSFER_PENDING' });
+        }
+        const transfer = membershipOutcomeMapper.toResponse(outcome);
+        return reply.status(201).send(transfer);
+      },
+    );
+
+    app.delete(
+      '/:memberId/ownership-transfer/:transferId',
+      {
+        schema: {
+          tags: ['people'],
+          operationId: 'cancelOwnershipTransfer',
+          summary: 'Cancel an Ownership Transfer',
+          description:
+            'Cancel the pending Ownership Transfer to this person. Only the Owner may call it, at any moment before it takes effect, even past `effectiveAt`. One already completed or cancelled is refused as not pending.',
+          params: ownershipTransferParamsSchema,
+          response: {
+            204: z.null(),
+            ...authErrorResponses,
+            404: errorResponseSchema,
+            409: errorResponseSchema,
+          },
+        },
+        preHandler: assertMayTransfer,
+      },
+      async (request, reply) => {
+        const { churchId, userId: actorId } = requestCaller({ request });
+        const { memberId, transferId } = request.params;
+        const outcome = await this.ownershipTransferManager.cancel({
+          churchId,
+          actorId,
+          memberId,
+          transferId,
+        });
+        if (outcome.kind === 'not-pending') {
+          throw new RefusalError({ code: 'OWNERSHIP_TRANSFER_NOT_PENDING' });
+        }
+        membershipOutcomeMapper.toResponse(outcome);
+        return reply.status(204).send(null);
+      },
+    );
+  }
+
+  /** `grantAccessRole` or `revokeAccessRole`: one body, one answer. */
+  private registerAccessRoleRoute({
+    app,
+    method,
+    operationId,
+    summary,
+    description,
+    dropsOwn,
+    change,
+  }: AccessRoleChangeRoute): void {
+    const { authorityGuard } = this;
+    app.route({
+      method,
+      url: '/:memberId/access-roles',
+      schema: {
+        tags: ['people'],
+        operationId,
+        summary,
+        description,
+        params: personParamsSchema,
+        body: accessRoleChangeBodySchema,
+        response: {
+          200: accessRoleChangeResponseSchema,
+          ...authErrorResponses,
+          404: errorResponseSchema,
+          409: errorResponseSchema,
+          422: errorResponseSchema,
+        },
+      },
+      // A non-admin is refused before any target lookup, and somebody who may
+      // only drop their own on anyone else's page; the manager rechecks.
+      preHandler: (request) =>
+        dropsOwn
+          ? this.assertMayChangeOrDropRoles({
+              request,
+              memberId: request.params.memberId,
+              drops: true,
+            })
+          : assertPermissionHeld({
+              authorityGuard,
+              request,
+              permission: 'core:access-roles.change',
+            }),
+      handler: async (request, reply) => {
+        const { churchId, userId: actorId } = requestCaller({ request });
+        const { memberId } = request.params;
+        const { role, ministryId } = request.body;
+        const outcome = await change({
+          churchId,
+          actorId,
+          memberId,
+          role,
+          ministryId,
+        });
+        if (outcome.kind === 'church-owner') {
+          throw new RefusalError({ code: 'CHURCH_OWNER_ROLE_FIXED' });
+        }
+        if (outcome.kind === 'not-grantable') {
+          throw new RefusalError({ code: 'ACCESS_ROLE_NOT_GRANTABLE' });
+        }
+        const changed = membershipOutcomeMapper.toResponse(outcome);
+        return reply.send(changed);
+      },
+    });
+  }
+
+  /**
+   * 403 unless the caller gives roles, or the request only drops and may drop
+   * their own on their own page: every Member holds the drop permission, so on
+   * anyone else's page, missing or not, it is refused as before.
+   */
+  private async assertMayChangeOrDropRoles({
+    request,
+    memberId,
+    drops: onlyDrops,
+  }: MayChangeOrDropRolesInput): Promise<void> {
+    const caller = requestCaller({ request });
+    const { authorityGuard } = this;
+    const changes = await authorityGuard.decidePermissionAnywhere({
+      ...caller,
+      permission: 'core:access-roles.change',
+    });
+    if (changes.allowed) return;
+    if (!onlyDrops) throw new RefusalError({ code: 'FORBIDDEN' });
+    const drops = await authorityGuard.decidePermissionAnywhere({
+      ...caller,
+      permission: 'core:own-access-roles.change',
+    });
+    const { churchId, userId } = caller;
+    const ownPage =
+      drops.allowed &&
+      (await this.churchAccessManager.isOwnMembership({
+        churchId,
+        userId,
+        memberId,
+      }));
+    if (!ownPage) throw new RefusalError({ code: 'FORBIDDEN' });
   }
 }

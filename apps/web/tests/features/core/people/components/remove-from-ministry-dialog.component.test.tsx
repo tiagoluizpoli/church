@@ -78,6 +78,7 @@ function card(
     roles: [{ id: 'r-singer', name: 'Singer', archived: false }],
     canEditRoles: false,
     canChangeMinistryAccess: false,
+    canDropLeadership: false,
     canEndMembership: true,
     ...overrides,
   };
@@ -91,7 +92,6 @@ function detail(
     id: 'mem-1',
     name: 'Ana Souza',
     email: 'ana@example.com',
-    canChangeChurchAccess: false,
     addableMinistries: [],
     volunteersInAnotherChurch: false,
     ministries,
@@ -390,11 +390,14 @@ describe('Remove from Ministry', () => {
   it('drops privileged caches and refetches authority after an admin removes themselves', async () => {
     getPerson.mockResolvedValue(
       detail([card()], {
-        canChangeChurchAccess: true,
         churchAccess: {
           accessLevel: 'admin',
           isOwner: false,
           isSelf: true,
+          canGiveRoles: true,
+          roles: [],
+          givableRoles: [],
+          ownershipTransfer: { pending: null, start: null },
         },
       }),
     );
@@ -409,11 +412,14 @@ describe('Remove from Ministry', () => {
     const capabilityReads = getCallerCapabilities.mock.calls.length;
     getPerson.mockResolvedValue(
       detail([], {
-        canChangeChurchAccess: true,
         churchAccess: {
           accessLevel: 'admin',
           isOwner: false,
           isSelf: true,
+          canGiveRoles: true,
+          roles: [],
+          givableRoles: [],
+          ownershipTransfer: { pending: null, start: null },
         },
       }),
     );

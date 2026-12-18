@@ -40,6 +40,7 @@ import { isNotificationFiltered } from '@/features/core/notifications/lib/notifi
 import type { NotificationFilters } from '@/features/core/notifications/lib/notification-filters.types';
 import {
   openNotification,
+  resolveNotificationDestination,
   resolveNotificationLinks,
 } from '@/features/core/notifications/lib/notification-navigation';
 import { renderNotification } from '@/features/core/notifications/lib/notification-render';
@@ -182,6 +183,10 @@ function RowButtons({
   const catalog = useNotificationCatalog();
   const words = renderNotification({ item: item.source, catalog });
   const { title } = words;
+  const { target } = resolveNotificationDestination({
+    item: item.source,
+    catalog,
+  });
   return (
     <span ref={actions} className="flex items-center justify-end gap-1">
       {hasDetail(words) ? (
@@ -208,12 +213,17 @@ function RowButtons({
         <span className={ROW_BUTTON} />
       )}
       <RowActions>
-        <RowViewAction
-          label={m.row_actions_view_label({ name: title })}
-          render={
-            <button type="button" data-notification-open onClick={onOpen} />
-          }
-        />
+        {target ? (
+          <RowViewAction
+            label={m.row_actions_view_label({ name: title })}
+            render={
+              <button type="button" data-notification-open onClick={onOpen} />
+            }
+          />
+        ) : (
+          // Opens nothing: no eye, and the column still lines up.
+          <span className="size-9 max-md:size-11" />
+        )}
         {item.isUnread ? (
           <RowActionsMenu label={m.row_actions_menu_label({ name: title })}>
             <DropdownMenuItem
@@ -348,6 +358,7 @@ export function NotificationsPage() {
       catalog,
       markRead: inbox.markRead,
       navigate: (target) => navigate(target),
+      onInbox: true,
     });
   const toggle = (item: NotificationInboxItem) => {
     if (!expanded.has(item.id) && item.isUnread) inbox.markRead(item.id);
@@ -366,10 +377,12 @@ export function NotificationsPage() {
       return;
     readFocus.current = undefined;
     // After the grid's own focus repair, which would land on a neighbouring row.
+    // A row that opens nothing has no eye: the first button left in it takes focus.
     const timer = setTimeout(() =>
-      pending.row
-        .querySelector<HTMLElement>('[data-notification-open]')
-        ?.focus(),
+      (
+        pending.row.querySelector<HTMLElement>('[data-notification-open]') ??
+        pending.row.querySelector<HTMLElement>('button')
+      )?.focus(),
     );
     return () => clearTimeout(timer);
   }, [inbox.items]);
@@ -398,7 +411,9 @@ export function NotificationsPage() {
       />
       <NotificationFilterBar filters={filters} onChange={onFiltersChange} />
       <Card className="surface-panel">
-        <CardContent className="grid gap-2">
+        {/* One track no wider than the card: a long row scrolls the table instead of
+            pushing the card's header and the row's buttons out of sight. */}
+        <CardContent className="grid grid-cols-[minmax(0,1fr)] gap-2">
           {inbox.items.length === 0 ? (
             <LoadState
               isLoading={inbox.isLoading}

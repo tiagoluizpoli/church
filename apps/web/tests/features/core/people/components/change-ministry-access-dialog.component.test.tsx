@@ -79,6 +79,7 @@ function card(
     roles: [{ id: 'r-singer', name: 'Singer', archived: false }],
     canEditRoles: false,
     canChangeMinistryAccess: true,
+    canDropLeadership: false,
     canEndMembership: false,
     ...overrides,
   };
@@ -89,10 +90,17 @@ function detail(ministries = [card()], isSelf = false): GetPerson200 {
     id: 'mem-1',
     name: 'Ana Souza',
     email: 'ana@example.com',
-    canChangeChurchAccess: false,
     addableMinistries: [],
     volunteersInAnotherChurch: false,
-    churchAccess: { accessLevel: 'member', isOwner: false, isSelf },
+    churchAccess: {
+      accessLevel: 'member',
+      isOwner: false,
+      isSelf,
+      canGiveRoles: true,
+      roles: [],
+      givableRoles: [],
+      ownershipTransfer: { pending: null, start: null },
+    },
     ministries,
   };
 }

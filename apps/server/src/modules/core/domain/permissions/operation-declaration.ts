@@ -13,7 +13,11 @@ export type NoPermissionReason =
 
 /** The permission an operation asks for, or why it asks for none. */
 export type OperationDeclaration<TPermission> =
-  | { permission: TPermission }
+  | {
+      permission: TPermission;
+      /** Also accepted when the person it changes is the caller. */
+      onYourself?: TPermission;
+    }
   | { noPermission: NoPermissionReason };
 
 /**

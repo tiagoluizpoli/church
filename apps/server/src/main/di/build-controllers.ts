@@ -79,6 +79,7 @@ export function buildControllers({
     publicChurchProfileManager,
     publicEventManager,
     churchAccessManager,
+    ownershipTransferManager,
     ministryMembershipManager,
   },
   services: { webShell, sessionGateway },
@@ -252,6 +253,7 @@ export function buildControllers({
     new PeopleController({
       peopleListManager,
       churchAccessManager,
+      ownershipTransferManager,
       ministryMembershipManager,
       activeChurchResolver,
       sessionGateway,

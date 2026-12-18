@@ -4,6 +4,15 @@ Every permission belongs to a **Module**, and people are only ever granted **Acc
 
 This supersedes two bullets of ADR-0009. "Church access is `member.role`": `member.role` is now a plain membership. "Leading stays on Ministry Membership": leading is now a Ministry-scope grant that still requires that Ministry Membership. The rest of ADR-0009 holds.
 
+## Giving yourself a role and dropping your own
+
+Amended by [Granting Access Roles and Ownership Transfer](https://github.com/tiagoluizpoli/church/issues/1544), on the owner's decision of 2026-12-18. It amends "Nobody changes their own roles except to drop them" in [#1304](https://github.com/tiagoluizpoli/church/issues/1304) and "you can't add roles to yourself" in [#1497](https://github.com/tiagoluizpoli/church/issues/1497), for Ministry Leader only.
+
+- **Giving and taking away from someone else are one permission**, `core:access-roles.change`. Its record says whether the person is the caller (`isSelf`). The Owner and an Admin hold it for Administrador when the person isn't the caller, and for Ministry Leader always: making yourself Ministry Leader gives nothing an Owner or Admin doesn't already hold. Billing adds Financeiro for the Owner, when the person isn't the caller. Nobody gives themselves Administrador or Financeiro.
+- **The conditions stay positive** (equality and `in`), so a role nobody lists for yourself is refused. That is the default for every role a later Module adds.
+- **Dropping your own is a separate permission**, `core:own-access-roles.change`, held by the automatic Member role, where the person is the caller and the role is in a list of droppable roles. It is never accepted for giving a role. Holding it never lets a Member past the first 403 on somebody else's page.
+- **Each Module lists its droppable roles from its own folder.** Core lists Administrador and Ministry Leader, Billing lists Financeiro, and Kids will list Check-in Operator. Owner is in no list: it changes hands only by transfer.
+
 ## Why CASL
 
 For the server's checks alone, a hand-written check is as short and needs no

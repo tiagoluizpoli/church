@@ -108,14 +108,23 @@ test.describe('J2 — maintain People after joining', () => {
         .getByRole('link', { name: m.person_tab_access({}, PT) })
         .click();
       await page
-        .getByRole('button', { name: m.people_make_admin({}, PT) })
+        .getByRole('button', { name: m.person_access_give({}, PT) })
         .click();
-      await page
-        .getByRole('alertdialog')
-        .getByRole('button', { name: m.people_make_admin({}, PT) })
+      const give = page.getByRole('dialog');
+      await give
+        .getByRole('radio', { name: m.access_role_admin({}, PT) })
+        .click();
+      await expectLandscapeDialog({ dialog: give });
+      await give
+        .getByRole('button', { name: m.person_access_give({}, PT) })
         .click();
       await expect(
-        page.getByText(m.people_made_admin_toast({ name: leader.name }, PT)),
+        page.getByText(
+          m.person_access_given_toast(
+            { name: leader.name, role: m.access_role_admin({}, PT) },
+            PT,
+          ),
+        ),
       ).toBeVisible();
 
       const after = await fetchJson<CallerCapabilities>({
@@ -132,6 +141,37 @@ test.describe('J2 — maintain People after joining', () => {
     } finally {
       await leaderContext.close();
     }
+  });
+
+  test('the Owner starts passing the Church on, and cancels it', async ({
+    page,
+  }, testInfo) => {
+    // The first admin of a Church is its Owner.
+    const { admin: owner, newcomer } = loadPeopleJourney({ testInfo }).personas;
+    const { name } = newcomer;
+    const transfer = m.person_transfer_action({}, PT);
+
+    await signInPersonaPage({ page, persona: owner });
+    await openPerson({ page, name });
+    await page.getByRole('link', { name: m.person_tab_access({}, PT) }).click();
+    await page.getByRole('button', { name: transfer }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(
+      dialog.getByRole('list', { name: m.person_transfer_you({}, PT) }),
+    ).toBeVisible();
+    await expectLandscapeDialog({ dialog });
+    await dialog.getByRole('button', { name: transfer }).click();
+    await expect(dialog).toBeHidden();
+
+    const cancel = page.getByRole('button', {
+      name: m.person_transfer_cancel_named({ name }, PT),
+    });
+    await expect(cancel).toHaveText(m.people_access_cancel({}, PT));
+    await expect(page.getByRole('button', { name: transfer })).toBeDisabled();
+    await cancel.click();
+
+    await expect(cancel).toBeHidden();
+    await expect(page.getByRole('button', { name: transfer })).toBeEnabled();
   });
 
   test('the admin adds a Church Member from the Membros tab, and they see it in the bell', async ({

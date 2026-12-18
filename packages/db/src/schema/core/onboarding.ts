@@ -198,6 +198,35 @@ export interface ChurchAccessChangedDetails {
   after: 'member' | 'admin';
 }
 
+/**
+ * `access_role_granted` and `access_role_revoked` details: which Church
+ * Membership, which Access Role, and its Ministry; null for a Church-wide one.
+ */
+export interface AccessRoleChangedDetails {
+  churchMembershipId: string;
+  role: string;
+  ministryId: string | null;
+}
+
+/**
+ * The three `ownership_transfer_*` details. The row's subject is the receiver
+ * and its actor the Owner who asked for the transfer, except that a
+ * cancellation `by_owner` names the Owner who cancelled it. One the job makes
+ * (`receiver_left`, `owner_changed`) names who asked.
+ */
+export interface OwnershipTransferDetails {
+  ownershipTransferId: string;
+  /** When it takes effect, as fixed at its start. */
+  effectiveAt: string;
+  /** On a cancellation only: who or what cancelled it. */
+  cancelReason?: 'by_owner' | 'receiver_left' | 'owner_changed';
+  /**
+   * On a completion only: whether the receiver held Admin, which becoming Owner
+   * took away. The actor became an Admin with it.
+   */
+  receiverLostAdmin?: boolean;
+}
+
 /** `ministry_roles_changed` details: one Ministry Membership's complete Role set before and after, ids sorted. */
 export interface MinistryRolesChangedDetails {
   churchMembershipId: string;
@@ -264,6 +293,8 @@ export interface MinistryMembershipAddUndoneDetails {
 /** Structured per-action facts; null on rows whose action records none. */
 export type IdentityAuditDetails =
   | ChurchAccessChangedDetails
+  | AccessRoleChangedDetails
+  | OwnershipTransferDetails
   | MinistryRolesChangedDetails
   | MinistryMembershipEndedDetails
   | MinistryAccessChangedDetails

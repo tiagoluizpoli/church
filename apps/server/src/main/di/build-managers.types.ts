@@ -44,6 +44,7 @@ export type Managers = Pick<
   | 'publicChurchProfileManager'
   | 'publicEventManager'
   | 'churchAccessManager'
+  | 'ownershipTransferManager'
   | 'ministryMembershipManager'
 >;
 

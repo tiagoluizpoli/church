@@ -171,6 +171,8 @@ export interface IAuthorityManager<
 
 export interface MinistryMembershipQuestionInput {
   churchId: ChurchId;
+  /** Who asks: making yourself leader is asked as such. */
+  callerId: UserId;
   target: MinistryMembershipAuthorityTarget;
 }
 

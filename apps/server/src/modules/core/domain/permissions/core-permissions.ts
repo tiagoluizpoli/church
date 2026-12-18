@@ -6,6 +6,11 @@ import type {
   OwnedByMember,
 } from './core-access';
 
+/** The Access Role of a Church's one Owner. */
+export const OWNER_ROLE = 'owner';
+/** The Access Role of an Admin (Administrador). */
+export const ADMIN_ROLE = 'admin';
+
 const inChurch = ({ churchId }: ChurchScoped) => [{ churchId }];
 
 const inMinistry = ({ churchId, ministryId }: MinistryScoped) => [
@@ -16,16 +21,37 @@ const ownAsMember = ({ churchId, userId }: OwnedByMember) => [
   { churchId, userId },
 ];
 
-/** Finance isn't here: Billing owns it and says who grants it. */
+/**
+ * Finance isn't here: Billing owns it and says who grants it. Nobody gives
+ * themselves Administrador; the Owner and an Admin may make themselves Ministry
+ * Leader, which gives them nothing they don't hold (#1544).
+ */
 const grantCoreRoles = ({ churchId }: ChurchScoped) => [
-  { churchId, accessRole: { in: ['admin', 'ministry-leader'] } },
+  { churchId, accessRole: ADMIN_ROLE, isSelf: false },
+  { churchId, accessRole: 'ministry-leader' },
 ];
+
+/** Core's roles a holder may drop; each Module lists its own. */
+const dropOwnCoreRoles = ({ churchId }: OwnedByMember) => [
+  {
+    churchId,
+    isSelf: true,
+    accessRole: { in: [ADMIN_ROLE, 'ministry-leader'] },
+  },
+];
+
+/**
+ * Core's Church-wide Access Roles given and taken away by `grantAccessRole` and
+ * `revokeAccessRole`. The Owner's changes only by transfer.
+ */
+export const coreGrantedChurchRoles: readonly string[] = [ADMIN_ROLE];
 
 /**
  * Core's permissions and Access Roles (ADR-0023). The Owner and an Admin hold
  * every management permission of every Module by derivation, so a new one needs
- * no line here. What follows serving or being a Member has the source `fact`,
- * which the library refuses to both.
+ * no line here; handing the Church on is withheld from an Admin. What follows
+ * serving or being a Member has the source `fact`, which the library refuses to
+ * both.
  */
 export const corePermissions: PermissionModule<CoreAccess> = {
   permissions: {
@@ -43,6 +69,12 @@ export const corePermissions: PermissionModule<CoreAccess> = {
     'core:ministry-members.change': { kind: 'change', source: 'grant' },
     'core:people.view': { kind: 'read', source: 'grant' },
     'core:access-roles.change': { kind: 'change', source: 'grant' },
+    'core:own-access-roles.change': { kind: 'change', source: 'fact' },
+    'core:ownership.change': {
+      kind: 'change',
+      source: 'grant',
+      withheldFrom: ['admin'],
+    },
     'core:invitations.view': { kind: 'read', source: 'grant' },
     'core:invitations.change': { kind: 'change', source: 'grant' },
     'core:own-notifications.view': { kind: 'read', source: 'fact' },
@@ -93,6 +125,7 @@ export const corePermissions: PermissionModule<CoreAccess> = {
     member: {
       'core:own-notifications.view': ownAsMember,
       'core:own-notifications.change': ownAsMember,
+      'core:own-access-roles.change': dropOwnCoreRoles,
     },
   },
 };

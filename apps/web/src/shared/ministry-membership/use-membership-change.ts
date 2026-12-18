@@ -27,6 +27,10 @@ export function readMembershipRefusal(error: unknown): MembershipRefusal {
 /** Refusals meaning the shown card was stale; the dialog closes and the member refreshes. */
 const STALE: Record<string, () => string> = {
   MINISTRY_MEMBERSHIP_INACTIVE: () => m.error_ministry_membership_inactive(),
+  CHURCH_OWNER_ROLE_FIXED: () => m.error_church_owner_role_fixed(),
+  OWNERSHIP_TRANSFER_PENDING: () => m.error_ownership_transfer_pending(),
+  OWNERSHIP_TRANSFER_NOT_PENDING: () =>
+    m.error_ownership_transfer_not_pending(),
   FORBIDDEN: () => m.error_forbidden(),
   NOT_FOUND: () => m.people_detail_not_found(),
 };

@@ -1,17 +1,20 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { Users } from 'lucide-react';
+import { Church, Users } from 'lucide-react';
 import type {
   CoreNotificationKind,
   MinistryAddedData,
   MinistryAddedItem,
   MinistryInvitationData,
+  OwnershipTransferCancelledData,
+  OwnershipTransferData,
 } from '@/features/core/notifications/lib/core-notification-kinds.types';
 import type {
   NotificationCategoryDisplay,
   NotificationDetailLine,
   NotificationKinds,
   NotificationLink,
+  NotificationNavigationTarget,
   NotificationWords,
 } from '@/shared/components/notification-catalog.types';
 import { formatInstantOf } from '@/shared/utils/church-time';
@@ -21,6 +24,13 @@ export const coreNotificationCategory: NotificationCategoryDisplay = {
   label: () => m.notification_category_ministries(),
   Icon: Users,
   tone: 'serve',
+};
+
+/** The Church itself: who is its Responsável (Ownership Transfer, #1544). */
+export const coreChurchNotificationCategory: NotificationCategoryDisplay = {
+  label: () => m.notification_category_church(),
+  Icon: Church,
+  tone: 'church',
 };
 
 const plain = (text: string): NotificationDetailLine => ({ text });
@@ -85,7 +95,127 @@ export const coreNotificationKinds: NotificationKinds<CoreNotificationKind> = {
     },
     destination: () => ({ to: '/app' }),
   },
+  // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+  ownership_transfer_started: {
+    words({ data }) {
+      const { receiverName, requesterName } = data;
+      const effectiveAt = effectiveAtOf(data);
+      return data.audience === 'requester'
+        ? {
+            title: m.notification_ownership_started_requester_title({
+              receiverName,
+            }),
+            summary: m.notification_ownership_started_requester_body({
+              effectiveAt,
+            }),
+            details: [],
+          }
+        : {
+            title: m.notification_ownership_started_receiver_title({
+              effectiveAt,
+            }),
+            summary: m.notification_ownership_started_receiver_body({
+              requesterName,
+            }),
+            details: [],
+          };
+    },
+    // The receiver, a plain Member until it takes effect, can't open a person page.
+    destination: ({ data }) =>
+      data.audience === 'requester' ? receiverAccess(data) : null,
+  },
+  // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+  ownership_transfer_completed: {
+    words({ data }) {
+      const { receiverName, requesterName } = data;
+      return data.audience === 'requester'
+        ? {
+            title: m.notification_ownership_completed_requester_title({
+              receiverName,
+            }),
+            summary: m.notification_ownership_completed_requester_body(),
+            details: [],
+          }
+        : {
+            title: m.notification_ownership_completed_receiver_title(),
+            summary: m.notification_ownership_completed_receiver_body({
+              requesterName,
+            }),
+            details: [],
+          };
+    },
+    // Both reach the receiver's Acesso tab: the receiver's own, now the Owner's.
+    destination: ({ data }) => receiverAccess(data),
+  },
+  // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+  ownership_transfer_cancelled: {
+    words: ({ data }) => ({
+      title:
+        data.audience === 'requester'
+          ? m.notification_ownership_cancelled_requester_title({
+              receiverName: data.receiverName,
+            })
+          : m.notification_ownership_cancelled_receiver_title(),
+      summary: cancelledLine(data),
+      details: [],
+    }),
+    destination: ({ data }) =>
+      data.audience === 'requester' ? receiverAccess(data) : null,
+  },
 };
+
+/** When it takes effect, in the Church's time. */
+function effectiveAtOf({
+  effectiveAt,
+  churchTimezone,
+}: OwnershipTransferData): string {
+  return formatInstantOf({ value: effectiveAt, timeZone: churchTimezone });
+}
+
+/** The receiver's Acesso tab; nothing once they are no longer a Church Member. */
+function receiverAccess({
+  receiverMemberId,
+}: OwnershipTransferData): NotificationNavigationTarget | null {
+  return receiverMemberId
+    ? {
+        to: '/app/people/$memberId/access',
+        params: { memberId: receiverMemberId },
+      }
+    : null;
+}
+
+/**
+ * Why it was cancelled, and by whom, as its reader would say it: one short line, as the title
+ * already says it was cancelled (the email keeps the longer `cancelled_*` lines).
+ */
+function cancelledLine(data: OwnershipTransferCancelledData): string {
+  const { audience, cancelledByName, requesterName, receiverName } = data;
+  const isRequester = audience === 'requester';
+  switch (data.cancelReason) {
+    case 'by_owner': {
+      if (cancelledByName) {
+        return m.notification_ownership_cancelled_row_by_name({
+          name: cancelledByName,
+        });
+      }
+      return isRequester
+        ? m.notification_ownership_cancelled_by_you()
+        : m.notification_ownership_cancelled_row_by_name({
+            name: requesterName,
+          });
+    }
+    case 'owner_changed':
+      return isRequester
+        ? m.notification_ownership_cancelled_row_owner_changed()
+        : m.notification_ownership_cancelled_owner_changed_other({
+            requesterName,
+          });
+    case 'receiver_left':
+      return isRequester
+        ? m.notification_ownership_cancelled_row_receiver_left({ receiverName })
+        : m.notification_ownership_cancelled_you_left();
+  }
+}
 
 /**
  * "Added"'s lines that each open a place of their own: one per open check and

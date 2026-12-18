@@ -1,0 +1,133 @@
+import type { Instant } from '@lunalabs/time';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { UserId } from '../../branded-ids/user-id';
+import type {
+  OwnershipTransfer,
+  OwnershipTransferCancelReason,
+} from '../../entities/ownership-transfer';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+
+export interface FindOwnershipTransferInput {
+  churchId: ChurchId;
+  transferId: string;
+  tx: TransactionContext;
+}
+
+export interface FindPendingOwnershipTransferInput {
+  churchId: ChurchId;
+  /** Omitted for a read outside any change. */
+  tx?: TransactionContext;
+}
+
+export interface FindDueOwnershipTransfersInput {
+  /** Due at this moment or before it. */
+  dueAt: Instant;
+  limit: number;
+  /** The last one of the batch before; omitted for the first batch. */
+  afterId?: string;
+}
+
+/** Enough to take its Church's lock and read it again. */
+export type DueOwnershipTransfer = Pick<OwnershipTransfer, 'id' | 'churchId'>;
+
+export interface FindOwnershipTransferPartiesInput {
+  transfer: OwnershipTransfer;
+  tx: TransactionContext;
+}
+
+/** Where the two people of a transfer stand now. */
+export interface OwnershipTransferParties {
+  requesterIsOwner: boolean;
+  receiverIsMember: boolean;
+  receiverIsAdmin: boolean;
+}
+
+export interface FindOwnershipTransferReceiverInput {
+  churchId: ChurchId;
+  receiverId: UserId;
+}
+
+/** The receiver as their page names them. */
+export interface OwnershipTransferReceiver {
+  memberId: string;
+  name: string;
+}
+
+export interface FindOwnershipTransferNoticeInput {
+  churchId: ChurchId;
+  transferId: string;
+}
+
+/** A transfer as its Notifications and emails tell it, read at delivery. */
+export interface OwnershipTransferNotice {
+  requestedById: UserId;
+  requesterName: string;
+  receiverName: string;
+  /** Null once the receiver is no longer a Church Member. */
+  receiverMemberId: string | null;
+  effectiveAt: Instant;
+  /** Null unless it was cancelled. */
+  cancelReason: OwnershipTransferCancelReason | null;
+}
+
+export interface SaveOwnershipTransferStartInput {
+  churchId: ChurchId;
+  requestedById: UserId;
+  receiverId: UserId;
+  requestedAt: Instant;
+  effectiveAt: Instant;
+  tx: TransactionContext;
+}
+
+export interface SaveOwnershipTransferCompletionInput {
+  transfer: OwnershipTransfer;
+  /** The Admin grant the receiver loses, for the audit. */
+  receiverIsAdmin: boolean;
+  completedAt: Instant;
+  tx: TransactionContext;
+}
+
+export interface SaveOwnershipTransferCancellationInput {
+  transfer: OwnershipTransfer;
+  /** The Owner who cancels it, or who asked for it when nobody does. */
+  actorId: UserId;
+  reason: OwnershipTransferCancelReason;
+  cancelledAt: Instant;
+  tx: TransactionContext;
+}
+
+/**
+ * Ownership Transfers. Every method that takes a required `tx` runs after
+ * `ChurchAccessRepository.lockChurch` in it, and each save writes its one audit
+ * row, whose actor is the Owner who asked, or who cancelled it.
+ */
+export interface OwnershipTransferRepository {
+  findById(
+    input: FindOwnershipTransferInput,
+  ): Promise<OwnershipTransfer | undefined>;
+  /** The Church's one pending transfer. */
+  findPending(
+    input: FindPendingOwnershipTransferInput,
+  ): Promise<OwnershipTransfer | undefined>;
+  /** The receiver's Church Membership and name; undefined once they left. */
+  findReceiver(
+    input: FindOwnershipTransferReceiverInput,
+  ): Promise<OwnershipTransferReceiver | undefined>;
+  /** Undefined for an unknown one, or one of another Church. */
+  findNotice(
+    input: FindOwnershipTransferNoticeInput,
+  ): Promise<OwnershipTransferNotice | undefined>;
+  /** Pending ones of every Church, longest due first. */
+  findDue(
+    input: FindDueOwnershipTransfersInput,
+  ): Promise<DueOwnershipTransfer[]>;
+  findParties(
+    input: FindOwnershipTransferPartiesInput,
+  ): Promise<OwnershipTransferParties>;
+  saveStart(input: SaveOwnershipTransferStartInput): Promise<OwnershipTransfer>;
+  /** Moves the Owner role and marks the transfer completed. */
+  saveCompletion(input: SaveOwnershipTransferCompletionInput): Promise<void>;
+  saveCancellation(
+    input: SaveOwnershipTransferCancellationInput,
+  ): Promise<void>;
+}

@@ -88,6 +88,23 @@ export const appConfigSchema = z.object({
     /** The failure in a row that sends the one error report. */
     reportAfterFailures: positiveInt,
   }),
+  /** The Owner handing the Church on (spec #1544). */
+  ownershipTransfer: z.object({
+    /**
+     * The wait when the Platform Operator set none: the row
+     * `ownership_transfer_wait` in `runtime_configuration` overrides it.
+     */
+    defaultWaitHours: positiveInt,
+    /** How often the `ownership.complete-transfers` timed job completes due ones. */
+    completionIntervalMs: positiveInt,
+    /** How many due transfers the job reads at a time; a run reads every batch. */
+    completionBatchSize: positiveInt,
+    /**
+     * How long a completion waits for a lock. Past it the transfer fails, is
+     * tried again on the next run, and the job goes on to the next one.
+     */
+    completionLockWaitMs: positiveInt,
+  }),
   swapRequest: z.object({
     /** The reason (the request's note) needs at least this many trimmed characters. */
     noteMinLength: positiveInt,
@@ -191,6 +208,12 @@ export const appConfig = appConfigSchema.parse({
     runLimitMs: 10 * MINUTE_MS,
     backoffCapMinutes: 60,
     reportAfterFailures: 5,
+  },
+  ownershipTransfer: {
+    defaultWaitHours: 24,
+    completionIntervalMs: MINUTE_MS,
+    completionBatchSize: 20,
+    completionLockWaitMs: 5 * SECOND_MS,
   },
   swapRequest: { noteMinLength: 10, noteMaxLength: 500 },
   undoWindow: { lengthMs: 10 * SECOND_MS },

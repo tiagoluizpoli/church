@@ -18,8 +18,6 @@ export interface ListPeopleInput {
 export interface GetPersonInput {
   churchId: ChurchId;
   visibleTo: PeopleListAccess;
-  /** Whether `churchAccess` is told at all; the gatekeeper's answer. */
-  tellsChurchAccess: boolean;
   memberId: string;
   callerId: UserId;
 }

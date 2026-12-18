@@ -31,6 +31,9 @@ const coreKinds = [
   'ministry.leader-level-changed',
   'transfer.ministry-digest',
   'transfer.leaderless-ministry',
+  'ownership-transfer.started',
+  'ownership-transfer.completed',
+  'ownership-transfer.cancelled',
 ];
 
 describe('email templates', () => {

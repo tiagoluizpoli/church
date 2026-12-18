@@ -86,12 +86,13 @@ export function registerChurchSinks({
             }),
           };
     },
+    // An inbox-only kind has no email template, so the email sink skips it.
     templates: sinkTemplates<EmailRecipientAddress, EmailPayload>({
       kinds,
-      render:
-        ({ handler }) =>
-        (input) =>
-          handler.email(input),
+      render: ({ handler }) => {
+        const { email } = handler;
+        return email && ((input) => email.call(handler, input));
+      },
     }),
     sink: emailSink,
   });

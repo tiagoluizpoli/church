@@ -42,13 +42,19 @@ import { recordQuestion } from '../domain/permissions/record-question';
 /** Making or unmaking a leader gives or takes an Access Role; the rest changes the membership. */
 function membershipQuestion({
   churchId,
+  callerId,
   target: { operation, ...target },
 }: MinistryMembershipQuestionInput): CorePermissionQuestion {
   if (operation === 'changeLevel') {
-    const { ministryId } = target;
+    const { ministryId, subjectUserId } = target;
     return {
       permission: 'core:access-roles.change',
-      record: { churchId, ministryId, accessRole: 'ministry-leader' },
+      record: {
+        churchId,
+        ministryId,
+        accessRole: 'ministry-leader',
+        isSelf: subjectUserId === callerId,
+      },
     };
   }
   return {
@@ -143,18 +149,19 @@ export class DbAuthorityManager<
   async decideManageMinistryMembership(
     input: DecideManageMinistryMembershipInput,
   ): Promise<AuthorityDecision> {
+    const { churchId, userId: callerId, target } = input;
     const actor = await this.resolveActor(input);
-    const question = membershipQuestion(input);
+    const question = membershipQuestion({ churchId, callerId, target });
     return this.decideCore({ actor, question, scope: 'withinMinistry' });
   }
 
   async canManageMinistryMemberships(
     input: CanManageMinistryMembershipsInput,
   ): Promise<MinistryMembershipHints[]> {
-    const { churchId, targets } = input;
+    const { churchId, userId: callerId, targets } = input;
     const actor = await this.resolveActor(input);
     const allows = (target: MinistryMembershipAuthorityTarget) => {
-      const question = membershipQuestion({ churchId, target });
+      const question = membershipQuestion({ churchId, callerId, target });
       return this.decideCore({ actor, question }).allowed;
     };
     return targets.map((target) => ({

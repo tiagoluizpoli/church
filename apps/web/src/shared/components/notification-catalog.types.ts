@@ -36,6 +36,7 @@ export type NotificationNavigationTarget =
       to: '/app/my-schedule/$ministryId/$cycleId';
       params: { ministryId: string; cycleId: string };
     }
+  | { to: '/app/people/$memberId/access'; params: { memberId: string } }
   | { to: '/app/availability' }
   | { to: '/app/availability/$checkId'; params: { checkId: string } }
   | {
@@ -71,8 +72,11 @@ export interface NotificationKind<Item extends GetNotifications200ItemsItem> {
   words(item: Item): NotificationWords;
   /** The fixed verb for a kind that needs the person; never says it is done. */
   action?(): string;
-  /** Where opening it goes; the destination checks access itself. */
-  destination(item: Item): NotificationNavigationTarget;
+  /**
+   * Where opening it goes; the destination checks access itself. `null` opens
+   * nothing: a place the reader can't open would only refuse them.
+   */
+  destination(item: Item): NotificationNavigationTarget | null;
   /** The lines that each open a place of their own. */
   links?(item: Item): NotificationLink[];
 }

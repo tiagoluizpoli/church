@@ -22,6 +22,7 @@ import type { IMinistryMembersListManager } from '@/modules/core/domain/contract
 import type { IMinistryMembershipManager } from '@/modules/core/domain/contracts/application/ministry-membership-manager';
 import type { IMinistryRoleManager } from '@/modules/core/domain/contracts/application/ministry-role-manager';
 import type { INotificationManager } from '@/modules/core/domain/contracts/application/notification-manager';
+import type { IOwnershipTransferManager } from '@/modules/core/domain/contracts/application/ownership-transfer-manager';
 import type { IPeopleListManager } from '@/modules/core/domain/contracts/application/people-list-manager';
 import type { IPlanningEventManager } from '@/modules/core/domain/contracts/application/planning-event-manager';
 import type { IPublicChurchProfileManager } from '@/modules/core/domain/contracts/application/public-church-profile-manager';
@@ -52,8 +53,10 @@ import type { MinistryMembersRepository } from '@/modules/core/domain/contracts/
 import type { MinistryMembershipRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-membership.repository';
 import type { NotificationRepository } from '@/modules/core/domain/contracts/infrastructure/notification.repository';
 import type { OutboxRepository } from '@/modules/core/domain/contracts/infrastructure/outbox.repository';
+import type { OwnershipTransferRepository } from '@/modules/core/domain/contracts/infrastructure/ownership-transfer.repository';
 import type { PeopleListRepository } from '@/modules/core/domain/contracts/infrastructure/people-list.repository';
 import type { PlanningEventRepository } from '@/modules/core/domain/contracts/infrastructure/planning-event.repository';
+import type { PlatformSettingsRepository } from '@/modules/core/domain/contracts/infrastructure/platform-settings.repository';
 import type { PublicEventRepository } from '@/modules/core/domain/contracts/infrastructure/public-event.repository';
 import type { RedemptionRepository } from '@/modules/core/domain/contracts/infrastructure/redemption.repository';
 import type { RedemptionIdentityGateway } from '@/modules/core/domain/contracts/infrastructure/redemption-identity-gateway';
@@ -148,6 +151,8 @@ export interface CompositionRootDependencies {
   ministryMembersRepository: MinistryMembersRepository;
   setupProgressRepository: SetupProgressRepository;
   churchAccessRepository: ChurchAccessRepository;
+  ownershipTransferRepository: OwnershipTransferRepository;
+  platformSettingsRepository: PlatformSettingsRepository;
   ministryMembershipRepository: MinistryMembershipRepository;
   membershipSchedulingRepository: MembershipSchedulingRepository;
   schedulingMinistryRepository: SchedulingMinistryRepository;
@@ -213,6 +218,7 @@ export interface CompositionRootDependencies {
   ministryMembersListManager: IMinistryMembersListManager;
   setupProgressManager: ISetupProgressManager;
   churchAccessManager: IChurchAccessManager;
+  ownershipTransferManager: IOwnershipTransferManager;
   churchSettingsManager: IChurchSettingsManager;
   publicChurchProfileManager: IPublicChurchProfileManager;
   publicEventManager: IPublicEventManager;

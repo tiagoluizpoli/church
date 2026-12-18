@@ -19,11 +19,13 @@ import { DrizzleMinistryMembersRepository } from '@/modules/core/infrastructure/
 import { DrizzleMinistryMembershipRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-membership.repository';
 import { DrizzleNotificationRepository } from '@/modules/core/infrastructure/repositories/drizzle-notification.repository';
 import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
+import { DrizzleOwnershipTransferRepository } from '@/modules/core/infrastructure/repositories/drizzle-ownership-transfer.repository';
 import { DrizzlePeopleListRepository } from '@/modules/core/infrastructure/repositories/drizzle-people-list.repository';
 import { DrizzlePlanningEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-planning-event.repository';
 import { DrizzlePublicEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-public-event.repository';
 import { DrizzleRedemptionRepository } from '@/modules/core/infrastructure/repositories/drizzle-redemption.repository';
 import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
+import { DrizzleRuntimeConfigurationRepository } from '@/modules/core/infrastructure/repositories/drizzle-runtime-configuration.repository';
 import { DrizzleSectorRepository } from '@/modules/core/infrastructure/repositories/drizzle-sector.repository';
 import { DrizzleSecurityLogRepository } from '@/modules/core/infrastructure/repositories/drizzle-security-log.repository';
 import { DrizzleSetupProgressRepository } from '@/modules/core/infrastructure/repositories/drizzle-setup-progress.repository';
@@ -169,6 +171,12 @@ export function buildRepositories({
   const churchAccessRepository =
     overrides.churchAccessRepository ??
     new DrizzleChurchAccessRepository({ db: database });
+  const ownershipTransferRepository =
+    overrides.ownershipTransferRepository ??
+    new DrizzleOwnershipTransferRepository({ db: database });
+  const platformSettingsRepository =
+    overrides.platformSettingsRepository ??
+    new DrizzleRuntimeConfigurationRepository({ db: database });
   const ministryMembershipRepository =
     overrides.ministryMembershipRepository ??
     new DrizzleMinistryMembershipRepository({ db: database });
@@ -233,6 +241,8 @@ export function buildRepositories({
     ministryMembersRepository,
     setupProgressRepository,
     churchAccessRepository,
+    ownershipTransferRepository,
+    platformSettingsRepository,
     ministryMembershipRepository,
     membershipSchedulingRepository,
     schedulingMinistryRepository,

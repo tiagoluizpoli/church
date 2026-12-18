@@ -34,6 +34,9 @@ describe('notification kinds', () => {
       'ministry_invitation',
       'ministry_leader_level_changed',
       'ministry_removed',
+      'ownership_transfer_cancelled',
+      'ownership_transfer_completed',
+      'ownership_transfer_started',
       'schedule_published',
       'schedule_updated',
       'swap_request',
@@ -151,7 +154,7 @@ describe('the API order the composition root writes out', () => {
     );
   });
 
-  it('publishes the Ministry invitation, Scheduling 11, then Core other three', () => {
+  it('publishes the Ministry invitation, Scheduling 11, Core other three, then the Ownership Transfer three', () => {
     const [invitation, ...rest] = NOTIFICATION_KIND_OPTIONS;
 
     expect(invitation).toBe('ministry_invitation');
@@ -160,16 +163,20 @@ describe('the API order the composition root writes out', () => {
       'ministry_added',
       'ministry_removed',
       'ministry_leader_level_changed',
+      'ownership_transfer_started',
+      'ownership_transfer_completed',
+      'ownership_transfer_cancelled',
     ]);
   });
 
-  it('files the five category names in the API order, every Module one listed', () => {
+  it('files the six category names in the API order, every Module one listed', () => {
     expect(NOTIFICATION_CATEGORY_OPTIONS).toEqual([
       'schedules',
       'availability',
       'swaps',
       'ministries',
       'events',
+      'church',
     ]);
     expect([...NOTIFICATION_CATEGORY_OPTIONS].sort()).toEqual(
       [

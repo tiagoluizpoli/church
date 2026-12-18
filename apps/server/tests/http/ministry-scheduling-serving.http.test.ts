@@ -20,7 +20,7 @@ import {
   setTestClock,
   toDate,
 } from '@lunalabs/time';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import {
   afterAll,
   afterEach,
@@ -1198,4 +1198,173 @@ describe('an Event edit that adds a block', () => {
       roleIds: [helper.id],
     });
   }
+});
+
+describe('a stop saved while a way in runs', () => {
+  type Request = () => ReturnType<typeof openCycle>;
+
+  interface RaceInput {
+    /** The table `first` is held at: it keeps its locks and cannot commit. */
+    heldTable: string;
+    first: Request;
+    second: Request;
+  }
+
+  async function lockWaiters() {
+    const { rows } = await db.execute<{ waiting: number }>(
+      sql`select count(*)::int as waiting from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`,
+    );
+    return rows[0]?.waiting ?? 0;
+  }
+
+  /** `second` starts with `first` in flight, and must wait for its commit. */
+  async function race({ heldTable, first, second }: RaceInput) {
+    const started: ReturnType<Request>[] = [];
+    await db
+      .transaction(async (tx) => {
+        // Lets `first` read the table and lock its rows, but not write it.
+        await tx.execute(
+          sql`lock table ${sql.identifier(heldTable)} in share mode`,
+        );
+        for (const request of [first, second]) {
+          started.push(request());
+          await expect
+            .poll(lockWaiters, { timeout: 5_000 })
+            .toBe(started.length);
+        }
+      })
+      .catch(async (error) => {
+        await Promise.allSettled(started);
+        throw error;
+      });
+    const [firstAnswer, secondAnswer] = await Promise.all(started);
+    if (!firstAnswer || !secondAnswer) throw new Error('both requests start');
+    return { firstAnswer, secondAnswer };
+  }
+
+  /** The stop holds the Ministry and is about to write its settings. */
+  async function stopThen(fixture: Fixture, wayIn: Request) {
+    const { firstAnswer, secondAnswer } = await race({
+      heldTable: 'ministry_scheduling_settings',
+      first: () => updateScheduling(fixture.kidsId, { serving: false }),
+      second: wayIn,
+    });
+    expect(firstAnswer.statusCode).toBe(200);
+    return secondAnswer;
+  }
+
+  interface ThenStopInput {
+    fixture: Fixture;
+    /** A table the way in writes after it read whether Kids serves. */
+    heldTable: string;
+    wayIn: Request;
+  }
+
+  async function thenStop({ fixture, heldTable, wayIn }: ThenStopInput) {
+    const { firstAnswer, secondAnswer } = await race({
+      heldTable,
+      first: wayIn,
+      second: () => updateScheduling(fixture.kidsId, { serving: false }),
+    });
+    expect(secondAnswer.statusCode).toBe(200);
+    return { answer: firstAnswer, stopped: secondAnswer.json() };
+  }
+
+  it('leaves Kids out of a Cycle opening while the stop is in flight', async () => {
+    const fixture = await seed();
+    const julyId = await draftJuly(fixture);
+
+    const opened = await stopThen(fixture, () => openCycle(julyId));
+
+    expect(opened.statusCode).toBe(204);
+    expect(await servingInCycle(julyId)).toEqual(['Worship']);
+  });
+
+  it('counts the Cycle that opens first as work under way', async () => {
+    const fixture = await seed();
+    const julyId = await draftJuly(fixture);
+
+    const { answer, stopped } = await thenStop({
+      fixture,
+      heldTable: 'outbox_message',
+      wayIn: () => openCycle(julyId),
+    });
+
+    expect(answer.statusCode).toBe(204);
+    expect(await servingInCycle(julyId)).toEqual(['Kids', 'Worship']);
+    expect(stopped).toMatchObject({ state: 'stopping' });
+  });
+
+  it('leaves Kids out of an Event added while the stop is in flight', async () => {
+    const fixture = await seed();
+
+    const created = await stopThen(fixture, () =>
+      createEvent(fixture.juneCycleId, 'Added'),
+    );
+
+    expect(created.statusCode).toBe(201);
+    expect(await participatingIn(created.json().event.id)).toEqual(['Worship']);
+  });
+
+  it('waits for an Event being added, which Kids then takes part in', async () => {
+    const fixture = await seed();
+
+    const { answer, stopped } = await thenStop({
+      fixture,
+      heldTable: 'outbox_message',
+      wayIn: () => createEvent(fixture.juneCycleId, 'Added'),
+    });
+
+    expect(answer.statusCode).toBe(201);
+    expect(await participatingIn(answer.json().event.id)).toEqual([
+      'Kids',
+      'Worship',
+    ]);
+    expect(stopped).toMatchObject({ state: 'stopped' });
+  });
+
+  /** An Event Kids takes part in and serves no block of, and that block's save. */
+  async function unservedBlock(fixture: Fixture) {
+    const { eventId, eventTimeBlockId } = await addEvent({
+      cycleId: fixture.juneCycleId,
+      title: 'Unserved',
+      start: at(60),
+      end: at(120),
+    });
+    const { id: participationId } = await buildMinistryParticipation({
+      db,
+      churchId: CHURCH_ID,
+      ministryId: fixture.kidsId,
+      eventId,
+      state: 'preparing',
+      eventTimeBlockIds: [],
+    });
+    return () => saveBlock({ participationId, eventTimeBlockId, serves: true });
+  }
+
+  it('refuses a block saved while the stop is in flight', async () => {
+    const fixture = await seed();
+    const turnOn = await unservedBlock(fixture);
+
+    const refused = await stopThen(fixture, turnOn);
+
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({ error: 'MINISTRY_NOT_SERVING' });
+    expect(await servingInCycle(fixture.juneCycleId)).toEqual([]);
+  });
+
+  it('counts the block that is saved first as work under way', async () => {
+    const fixture = await seed();
+    const turnOn = await unservedBlock(fixture);
+
+    const { answer, stopped } = await thenStop({
+      fixture,
+      heldTable: 'shift',
+      wayIn: turnOn,
+    });
+
+    expect(answer.statusCode).toBe(200);
+    expect(await servingInCycle(fixture.juneCycleId)).toEqual(['Kids']);
+    expect(stopped).toMatchObject({ state: 'stopping' });
+  });
 });

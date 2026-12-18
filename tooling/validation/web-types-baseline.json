@@ -19,7 +19,6 @@
   "apps/web/src/features/core/church-settings/google-maps.ts": 26,
   "apps/web/src/features/core/church-settings/logo-crop.ts": 19,
   "apps/web/src/features/core/ministries/components/ministry-name-form.tsx": 2,
-  "apps/web/src/features/core/ministries/components/ministry-settings.tsx": 2,
   "apps/web/src/features/scheduling/components/usual-setup/usual-setup.utils.ts": 8,
   "apps/web/src/features/core/ministries/ministry-name.ts": 5,
   "apps/web/src/features/core/public-church/components/public-addresses-section.tsx": 3,

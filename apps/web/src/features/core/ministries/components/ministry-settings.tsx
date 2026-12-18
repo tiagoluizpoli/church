@@ -5,6 +5,10 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { MinistryArchive } from '@/features/core/ministries/components/ministry-archive';
 import { MinistryNameForm } from '@/features/core/ministries/components/ministry-name-form';
+import type {
+  MinistrySettingsProps,
+  SaveInput,
+} from '@/features/core/ministries/components/ministry-settings.types';
 import { CapabilityGate } from '@/shared/components/capability-gate';
 import type { CallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import {
@@ -12,14 +16,6 @@ import {
   useMinistry,
 } from '@/shared/queries/ministry-queries';
 import { adminApi } from '@/utils/api-instances';
-
-interface MinistrySettingsProps {
-  ministryId: string;
-}
-
-interface SaveInput {
-  name: string;
-}
 
 const isChurchAdmin = (capabilities: CallerCapabilities) =>
   capabilities.isChurchAdmin;

@@ -61,12 +61,18 @@ export interface ScreenQuestion {
   asks: (access: CallerAccess) => HeldAnywhere | boolean;
 }
 
+/** A record's id, and the label a question names it by, the same on every run. */
+export interface Labelled {
+  id: string;
+  label: string;
+}
+
 export interface ScreenQuestionsInput {
   churchId: string;
   /** Every Ministry of every Church: a form may name any. */
-  ministryIds: readonly string[];
+  ministries: readonly Labelled[];
   /** Whom a dialog adds: the caller and somebody else. */
-  subjectUserIds: readonly string[];
+  subjects: readonly Labelled[];
 }
 
 const isChurchAdmin = ({ isChurchAdmin: admin }: CallerAnswer) => admin;
@@ -91,12 +97,21 @@ function anywhere(
 /** The spec's screens table, #1727's places included. */
 export function screenQuestions(input: ScreenQuestionsInput): ScreenQuestion[] {
   const churchId = ChurchId.from(input.churchId);
-  const ministryIds = input.ministryIds.map(MinistryId.from);
-  const subjectUserIds = input.subjectUserIds.map(UserId.from);
-  const everyMinistry = [null, ...ministryIds];
+  const ministries = input.ministries.map(({ id, label }) => ({
+    ministryId: MinistryId.from(id),
+    label,
+  }));
+  const subjects = input.subjects.map(({ id, label }) => ({
+    subjectUserId: UserId.from(id),
+    label,
+  }));
+  const everyMinistry = [
+    { ministryId: null, label: 'no Ministry yet' },
+    ...ministries,
+  ];
   const offers = everyMinistry.map(
-    (ministryId): ScreenQuestion => ({
-      name: `invite as leader in ${ministryId ?? 'no Ministry yet'}`,
+    ({ ministryId, label }): ScreenQuestion => ({
+      name: `invite as leader in ${label}`,
       old: isChurchAdmin,
       asks: (access) =>
         access.can({
@@ -105,10 +120,10 @@ export function screenQuestions(input: ScreenQuestionsInput): ScreenQuestion[] {
         }),
     }),
   );
-  const leaderAdds = ministryIds.flatMap((ministryId) =>
-    subjectUserIds.map(
-      (subjectUserId): ScreenQuestion => ({
-        name: `add ${subjectUserId} as leader in ${ministryId}`,
+  const leaderAdds = ministries.flatMap(({ ministryId, label: ministry }) =>
+    subjects.map(
+      ({ subjectUserId, label: subject }): ScreenQuestion => ({
+        name: `add ${subject} as leader in ${ministry}`,
         old: isChurchAdmin,
         asks: (access) =>
           access.can({
@@ -126,8 +141,8 @@ export function screenQuestions(input: ScreenQuestionsInput): ScreenQuestion[] {
   );
   // As the two add dialogs ask: nobody picked, the Ministry chosen or not yet.
   const unpickedLeaderAdds = everyMinistry.map(
-    (ministryId): ScreenQuestion => ({
-      name: `add somebody as leader in ${ministryId ?? 'no Ministry yet'}`,
+    ({ ministryId, label }): ScreenQuestion => ({
+      name: `add somebody as leader in ${label}`,
       old: isChurchAdmin,
       asks: (access) =>
         access.can({

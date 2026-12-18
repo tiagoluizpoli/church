@@ -276,8 +276,8 @@ describe('Member detail', () => {
           isOwner,
           isSelf: false,
           canGiveRoles: true,
-          // As the server sends them: by name.
-          roles: roles.toSorted().map((role) => ({ role, canTakeAway: false })),
+          // As the server sends them: Owner, Admin, then the Modules' roles.
+          roles: roles.map((role) => ({ role, canTakeAway: false })),
           givableRoles: [],
           ownershipTransfer: { pending: null, start: null },
         },

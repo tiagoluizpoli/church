@@ -23,17 +23,8 @@ export function isChurchRole(role: string): role is keyof typeof CHURCH_ROLES {
   return Object.hasOwn(CHURCH_ROLES, role);
 }
 
-/** The Church-wide roles in the order the list, its filter and the chip name them. */
+/** The Church-wide roles in the order the list and its filter name them. */
 export const CHURCH_WIDE_ROLE_ORDER = ['owner', 'admin', 'finance'] as const;
-
-/** Held Church-wide roles in that order, any role this version doesn't know last, as sent. */
-export function inRoleOrder(roles: readonly string[]): string[] {
-  const known: readonly string[] = CHURCH_WIDE_ROLE_ORDER;
-  return [
-    ...known.filter((role) => roles.includes(role)),
-    ...roles.filter((role) => !known.includes(role)),
-  ];
-}
 
 /** A held role by its name on screen; one this version doesn't know shows as sent, never hidden. */
 export function accessRoleName(role: string): string {

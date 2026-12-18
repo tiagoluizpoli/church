@@ -3,6 +3,7 @@ import {
   identityAudit,
   member,
   ministryMembership,
+  volunteer,
 } from '@church/db';
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { m } from '@church/i18n/messages';
@@ -163,11 +164,11 @@ async function person({
       .values({ churchId: church, userId: key, role: access });
   }
   if (!leads) return;
-  const volunteer = await buildVolunteer({ db, churchId: church, userId: key });
+  const profile = await buildVolunteer({ db, churchId: church, userId: key });
   await buildMinistryMembership({
     db,
     churchId: church,
-    volunteerId: volunteer.id,
+    volunteerId: profile.id,
     ministryId: leads,
     ministryAccessLevel: 'leader',
     status: 'active',
@@ -1219,6 +1220,49 @@ describe('giving, taking away and dropping an Access Role', () => {
         ],
         givableRoles: [],
       });
+    });
+
+    it.each([
+      ['the Owner with Financeiro', 'olga', ['owner', 'finance']],
+      ['an Admin with Financeiro', 'ada', ['admin', 'finance']],
+    ])('names the roles held Owner first, then Administrador, then Financeiro: %s', async (_, target, inOrder) => {
+      await db
+        .insert(accessGrant)
+        .values({ churchId: CHURCH_A, userId: target, role: 'finance' });
+
+      const { roles } = await accessSeen({ as: 'olga', target });
+
+      expect(roles.map(({ role }: { role: string }) => role)).toEqual(inOrder);
+    });
+
+    it('shows a leader on their own page only the Ministry they lead, not one they just serve in', async () => {
+      const { id: kidsId } = await buildMinistry({
+        db,
+        churchId: CHURCH_A,
+        name: 'Kids',
+      });
+      const [profile] = await db
+        .select({ id: volunteer.id })
+        .from(volunteer)
+        .where(eq(volunteer.userId, 'wes'));
+      await buildMinistryMembership({
+        db,
+        churchId: CHURCH_A,
+        volunteerId: profile?.id ?? '',
+        ministryId: kidsId,
+        ministryAccessLevel: 'volunteer',
+        status: 'active',
+        roleIds: [],
+      });
+
+      // The Acesso tab has one line per Ministry of this answer.
+      const own = await detail({ as: 'wes', target: 'wes' });
+      expect(own.ministries).toMatchObject([
+        { ministryId: worshipId, ministryAccessLevel: 'leader' },
+      ]);
+
+      const seenByOwner = await detail({ as: 'olga', target: 'wes' });
+      expect(seenByOwner.ministries).toHaveLength(2);
     });
 
     it('tells a leader of their own roles on their own page only, and gives them nothing to give', async () => {

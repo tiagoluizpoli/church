@@ -14,6 +14,7 @@ import { renderRoute } from '@/tests/setup/render-route';
 const getCallerCapabilities = vi.fn();
 const listMinistries = vi.fn();
 const getMinistry = vi.fn();
+const getMinistryScheduling = vi.fn();
 const listSectors = vi.fn();
 const listMinistryRoles = vi.fn();
 const renameMinistry = vi.fn();
@@ -34,6 +35,8 @@ vi.mock('@/utils/api-instances', async () => ({
   adminApi: {
     listMinistries: (...args: unknown[]) => listMinistries(...args),
     getMinistry: (...args: unknown[]) => getMinistry(...args),
+    getMinistryScheduling: (...args: unknown[]) =>
+      getMinistryScheduling(...args),
     listSectors: () => listSectors(),
     listMinistryRoles: () => listMinistryRoles(),
     renameMinistry: (...args: unknown[]) => renameMinistry(...args),
@@ -108,6 +111,15 @@ function ministry(name: string) {
   };
 }
 
+function scheduling(state: 'serving' | 'stopping' | 'stopped') {
+  return {
+    state,
+    stopWouldWait: state === 'stopping',
+    prepMinutes: 0,
+    wrapUpMinutes: 0,
+  };
+}
+
 function refusal(status: number, data: unknown) {
   return new AxiosError('refused', String(status), undefined, undefined, {
     status,
@@ -129,6 +141,7 @@ beforeEach(() => {
   listSectors.mockResolvedValue({ sectors: [] });
   listMinistryRoles.mockResolvedValue({ roles: [] });
   getMinistry.mockResolvedValue(ministry('Worship'));
+  getMinistryScheduling.mockResolvedValue(scheduling('serving'));
   listMinistries.mockResolvedValue({ ministries: [ministry('Worship')] });
   listMinistryMembers.mockResolvedValue(membersPage());
   getMinistrySummary.mockResolvedValue(summary());
@@ -500,6 +513,55 @@ describe('Ministry setup guide and tab bar', () => {
       m.ministry_tab_usual_setup(),
       m.ministry_tab_event_groups(),
     ]);
+  });
+
+  it.each([
+    ['a ChurchAdmin', asAdmin, [m.ministry_tab_settings()]],
+    ['its leader', asLeader, []],
+  ] as const)("hides Scheduling's tabs and guide step of a stopped Ministry from %s", async (_who, signIn, ownTabs) => {
+    signIn();
+    getMinistryScheduling.mockResolvedValue(scheduling('stopped'));
+    renderWorkspace('/operational');
+
+    await waitFor(async () =>
+      expect(await tabNames()).toEqual([
+        m.ministry_tab_structure(),
+        m.ministry_tab_members(),
+        ...ownTabs,
+      ]),
+    );
+    const guide = (await screen.findByText(m.ministry_setup_guide_title()))
+      .parentElement as HTMLElement;
+    expect(
+      within(guide)
+        .getAllByRole('listitem')
+        .map((step) => step.textContent),
+    ).toEqual([
+      m.ministry_setup_guide_step_sectors(),
+      m.ministry_setup_guide_step_roles(),
+    ]);
+  });
+
+  it.each([
+    ['Stopping', () => Promise.resolve(scheduling('stopping'))],
+    ['loading', () => new Promise(() => undefined)],
+    ['unreadable', () => Promise.reject(refusal(403, {}))],
+  ] as const)("keeps Scheduling's tabs and guide step while its part is %s", async (_state, read) => {
+    asLeader();
+    getMinistryScheduling.mockImplementation(read);
+    renderWorkspace('/operational');
+
+    await waitFor(() => expect(getMinistryScheduling).toHaveBeenCalled());
+    await act(async () => undefined);
+    expect(await tabNames()).toEqual([
+      m.ministry_tab_structure(),
+      m.ministry_tab_members(),
+      m.ministry_tab_usual_setup(),
+      m.ministry_tab_event_groups(),
+    ]);
+    expect(
+      await screen.findByText(m.ministry_setup_guide_step_usual_setup()),
+    ).toBeVisible();
   });
 
   it('hides the guide once the Ministry has a Sector and a Role', async () => {

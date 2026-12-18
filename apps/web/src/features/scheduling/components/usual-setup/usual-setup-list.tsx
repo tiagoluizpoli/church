@@ -12,6 +12,7 @@ import type {
   UsualSetupListProps,
 } from './usual-setup-list.types';
 import { RowActions, RowViewAction } from '@/components/row-actions';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
@@ -26,6 +27,7 @@ import {
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useUsualSetup } from '@/features/scheduling/components/usual-setup/usual-setup-queries';
+import { useMinistryScheduling } from '@/features/scheduling/hooks/use-ministry-scheduling';
 import { cn } from '@/lib/utils';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
@@ -61,6 +63,7 @@ export function UsualSetupList({ ministryId }: UsualSetupListProps) {
     record: { churchId },
   });
   const setup = useUsualSetup({ ministryId });
+  const scheduling = useMinistryScheduling({ ministryId }).data;
   // One group per template, in order of first appearance: groupLeaves starts a
   // group wherever the key changes, so blocks that arrive apart are gathered first.
   const byTemplate = new Map<string, UsualSetupBlock[]>();
@@ -80,6 +83,14 @@ export function UsualSetupList({ ministryId }: UsualSetupListProps) {
       <p className="text-muted-foreground text-sm">
         {m.usual_setup_description()}
       </p>
+      {scheduling?.state === 'stopping' ? (
+        <Alert role="note">
+          <AlertDescription>
+            <strong>{m.usual_setup_stopping_title()}</strong>{' '}
+            {m.usual_setup_stopping_description()}
+          </AlertDescription>
+        </Alert>
+      ) : null}
       {setup.isPending ? (
         <Pending label={m.usual_setup_loading()} className="space-y-2">
           <Skeleton className="h-6 w-48" />

@@ -1,6 +1,8 @@
 import { m } from '@church/i18n/messages';
+import { MinistrySchedulingRow } from '@/features/scheduling/components/ministry-scheduling-row';
 import type {
   MinistryGuideStep,
+  MinistryModuleRow,
   MinistryTab,
 } from '@/shared/components/ministry-sections.types';
 
@@ -20,3 +22,10 @@ export const schedulingMinistryTabs: MinistryTab[] = [
 export const schedulingMinistryGuideSteps: MinistryGuideStep[] = [
   { id: 'usual-setup', label: m.ministry_setup_guide_step_usual_setup },
 ];
+
+/** Scheduling's row in the Módulos card. */
+export const schedulingMinistryModule: MinistryModuleRow = {
+  moduleId: 'volunteer-scheduling',
+  isOn: () => true,
+  Row: MinistrySchedulingRow,
+};

@@ -18,10 +18,15 @@ import {
 import { adminApi } from '@/utils/api-instances';
 
 /** For who may change the Church's Ministries. Renaming keeps the identity, so every view shows the new name. */
-export function MinistrySettings({ ministryId }: MinistrySettingsProps) {
+export function MinistrySettings({
+  ministryId,
+  modules,
+}: MinistrySettingsProps) {
   const queryClient = useQueryClient();
   const ministry = useMinistry({ ministryId }).data;
   const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
+
+  const modulesOn = modules.filter((module) => module.isOn());
 
   const rename = async ({ name }: SaveInput) => {
     await adminApi.renameMinistry(ministryId, { name });
@@ -61,6 +66,20 @@ export function MinistrySettings({ ministryId }: MinistrySettingsProps) {
               />
             </div>
           </section>
+          {modulesOn.length > 0 ? (
+            <section className="surface-panel space-y-4 p-4">
+              <h2 className="font-semibold text-lg">
+                {m.ministry_modules_title()}
+              </h2>
+              <ul className="max-w-xl divide-y divide-border">
+                {modulesOn.map(({ moduleId, Row }) => (
+                  <li key={moduleId} className="py-4 first:pt-0 last:pb-0">
+                    <Row ministryId={ministry.id} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
           <MinistryArchive ministryId={ministry.id} name={ministry.name} />
         </div>
       ) : null}

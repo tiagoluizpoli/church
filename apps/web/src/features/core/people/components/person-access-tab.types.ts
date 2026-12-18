@@ -2,6 +2,7 @@ import type { CHURCH_ROLES } from '@/features/core/people/components/access-role
 import type {
   GetPerson200,
   GetPerson200ChurchAccess,
+  GetPerson200ChurchAccessOwnershipTransferPending,
   GetPerson200MinistriesItem,
 } from '@/infrastructure/api/churchAPI.schemas';
 
@@ -63,12 +64,37 @@ export type AccessDialog =
       opening: string;
     }
   | { kind: 'take'; role: ChurchRole }
+  | { kind: 'transfer'; waitHours: number; opening: string }
   | { kind: 'level'; card: GetPerson200MinistriesItem };
 
 export interface TakeRoleDialogProps extends PersonAccessPanelProps {
   role: ChurchRole;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+}
+
+export interface TransferOwnershipDialogProps extends PersonAccessPanelProps {
+  /** How long the server would wait if it started now. */
+  waitHours: number;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export interface TransferChangesProps {
+  who: string;
+  changes: string[];
+}
+
+export interface PendingOwnershipTransferProps {
+  /** Of the sentence, which says why Passar a posse is off beside it. */
+  id: string;
+  /** Whose tab it is on. */
+  memberId: string;
+  /** The reader is the one who receives it. */
+  isReceiver: boolean;
+  transfer: NonNullable<GetPerson200ChurchAccessOwnershipTransferPending>;
+  /** Told at the press: the button goes away once it is cancelled. */
+  onCancel: () => void;
 }
 
 export interface GiveRoleDialogProps extends PersonAccessPanelProps {

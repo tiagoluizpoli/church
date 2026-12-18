@@ -1,5 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { overwriteGetLocale } from '@church/i18n/runtime';
+import { parseInstant, setTestClock } from '@lunalabs/time';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError } from 'axios';
@@ -18,6 +19,8 @@ const getPerson = vi.fn();
 const grantAccessRole = vi.fn();
 const revokeAccessRole = vi.fn();
 const changeMinistryAccess = vi.fn();
+const startOwnershipTransfer = vi.fn();
+const cancelOwnershipTransfer = vi.fn();
 const listMinistryRoles = vi.fn();
 const toastSuccess = vi.fn();
 const toastError = vi.fn();
@@ -29,6 +32,10 @@ vi.mock('@/utils/api-instances', async () => ({
     grantAccessRole: (...args: unknown[]) => grantAccessRole(...args),
     revokeAccessRole: (...args: unknown[]) => revokeAccessRole(...args),
     changeMinistryAccess: (...args: unknown[]) => changeMinistryAccess(...args),
+    startOwnershipTransfer: (...args: unknown[]) =>
+      startOwnershipTransfer(...args),
+    cancelOwnershipTransfer: (...args: unknown[]) =>
+      cancelOwnershipTransfer(...args),
   },
   adminApi: {
     listMinistries: vi.fn().mockResolvedValue({ ministries: [] }),
@@ -286,28 +293,28 @@ describe('the Acesso tab', () => {
       reader: 'the Owner',
       isSelf: true,
       owner: 'Responsável',
-      note: 'Você gerencia a igreja inteira: pessoas, ministérios e configurações. Toda igreja tem uma pessoa responsável, por isso este acesso não pode ser alterado.',
+      note: 'Toda igreja tem uma pessoa responsável. Para passar essa responsabilidade, abra a página de outra pessoa e use Passar a posse.',
     },
     {
       locale: 'pt-BR',
       reader: 'an Admin',
       isSelf: false,
       owner: 'Responsável',
-      note: 'Gerencia a igreja inteira: pessoas, ministérios e configurações. Toda igreja tem uma pessoa responsável, por isso este acesso não pode ser alterado.',
+      note: 'Só o Responsável pode passar a posse a outra pessoa.',
     },
     {
       locale: 'en',
       reader: 'the Owner',
       isSelf: true,
       owner: 'Owner',
-      note: "You manage the whole Church: people, Ministries and settings. Every Church has one Owner, so this access can't be changed.",
+      note: "Every Church has one Owner. To hand that over, open another person's page and use Hand over ownership.",
     },
     {
       locale: 'en',
       reader: 'an Admin',
       isSelf: false,
       owner: 'Owner',
-      note: "Manages the whole Church: people, Ministries and settings. Every Church has one Owner, so this access can't be changed.",
+      note: 'Only the Owner can hand ownership over to someone else.',
     },
   ] as const)('shows $reader who the Owner is, why, and no button, in $locale', async ({
     locale,
@@ -815,14 +822,12 @@ describe('taking a role away', () => {
 
     await waitFor(() =>
       expect(toastError).toHaveBeenCalledWith(
-        'O acesso do Responsável por esta Igreja não pode ser alterado.',
+        'O Responsável só muda por uma passagem de posse.',
       ),
     );
     expect(await within(await line()).findByText('Responsável')).toBeVisible();
     expect(
-      screen.getByText(
-        /^Gerencia a igreja inteira.* este acesso não pode ser alterado\.$/,
-      ),
+      screen.getByText('Só o Responsável pode passar a posse a outra pessoa.'),
     ).toBeVisible();
     expect(within(await line()).queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
@@ -1041,6 +1046,55 @@ describe('Largar', () => {
     expect(within(dialog).queryByText(/Só outra pessoa/)).toBeNull();
   });
 
+  it.each([
+    {
+      locale: 'pt-BR',
+      isOwner: true,
+      who: 'the Owner',
+      says: 'Nada muda enquanto você for Responsável, porque o Responsável já vê as cobranças da igreja.',
+    },
+    {
+      locale: 'en',
+      isOwner: true,
+      who: 'the Owner',
+      says: "Nothing changes while you're the Owner, because the Owner already sees the Church's bills.",
+    },
+    {
+      locale: 'pt-BR',
+      isOwner: false,
+      who: 'anyone else',
+      says: 'Você deixa de ver as cobranças da igreja. Seus outros perfis continuam. Só outra pessoa pode devolver este perfil.',
+    },
+    {
+      locale: 'en',
+      isOwner: false,
+      who: 'anyone else',
+      says: "You no longer see the Church's bills. Your other roles stay. Only someone else can give this role back.",
+    },
+  ] as const)('tells $who dropping Financeiro what changes for them, in $locale', async ({
+    locale,
+    isOwner,
+    says,
+  }) => {
+    overwriteGetLocale(() => locale);
+    const user = userEvent.setup();
+    getPerson.mockResolvedValue(
+      detail({
+        isOwner,
+        isSelf: true,
+        roles: [
+          isOwner ? OWNER : ADMIN,
+          { role: 'finance', canTakeAway: true },
+        ],
+      }),
+    );
+    open();
+
+    const dialog = await askToTake(user, dropName(m.access_role_finance()));
+
+    expect(within(dialog).getByText(says)).toBeVisible();
+  });
+
   it('reads in English', async () => {
     overwriteGetLocale(() => 'en');
     const user = userEvent.setup();
@@ -1053,6 +1107,384 @@ describe('Largar', () => {
       }),
     );
     expect(await screen.findByText('Drop Administrator?')).toBeVisible();
+  });
+});
+
+const TRANSFER_ID = 'transfer-1';
+/** 12:00 UTC: 09:00 in São Paulo, the Church's zone in these tests. */
+const EFFECTIVE_AT = '2026-12-21T12:00:00.000Z';
+const WHEN = '21/12/2026 09:00';
+
+type Transfer = ChurchAccess['ownershipTransfer'];
+
+const pendingTransfer = (
+  overrides: Partial<NonNullable<Transfer['pending']>> = {},
+): NonNullable<Transfer['pending']> => ({
+  id: TRANSFER_ID,
+  receiver: { memberId: 'mem-1', name: NAME },
+  effectiveAt: EFFECTIVE_AT,
+  canCancel: true,
+  ...overrides,
+});
+
+const canStart: Transfer = {
+  pending: null,
+  start: { canStart: true, waitHours: 24 },
+};
+/** The receiver's page as the Owner reads it while the transfer waits. */
+const waiting: Transfer = {
+  pending: pendingTransfer(),
+  start: { canStart: false, waitHours: 24 },
+};
+
+/** The Owner's own page, handing over to somebody else. */
+const ownPage = (pending: Transfer['pending']) =>
+  detail({
+    isOwner: true,
+    isSelf: true,
+    roles: [OWNER],
+    ownershipTransfer: { pending, start: null },
+  });
+const toNina = pendingTransfer({
+  receiver: { memberId: 'mem-nina', name: 'Nina Novaes' },
+});
+
+const openInSaoPaulo = () =>
+  renderRoute({
+    initialPath: '/app/people/mem-1/access',
+    churchTimezone: 'America/Sao_Paulo',
+  });
+
+const transferButton = () =>
+  screen.findByRole('button', { name: 'Passar a posse' });
+const cancelButton = (name = NAME) =>
+  screen.findByRole('button', { name: `Cancelar a passagem para ${name}` });
+
+async function askToTransfer(user: User) {
+  await user.click(await transferButton());
+  const dialog = await screen.findByRole('dialog');
+  await waitForDialogFocus();
+  return dialog;
+}
+
+const tab = () =>
+  screen.findByRole('region', { name: m.person_access_title() });
+
+describe('Passar a posse', () => {
+  it('is only for who the server says may start one', async () => {
+    getPerson.mockResolvedValue(detail());
+    openInSaoPaulo();
+
+    await line();
+    expect(
+      screen.queryByRole('button', { name: 'Passar a posse' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('says what changes for both and about when, then shows the time the server answered', async () => {
+    const user = userEvent.setup();
+    setTestClock({ instant: parseInstant({ value: '2026-12-20T11:30:00Z' }) });
+    let started = false;
+    getPerson.mockImplementation(async () =>
+      detail({ ownershipTransfer: started ? waiting : canStart }),
+    );
+    startOwnershipTransfer.mockImplementation(async () => {
+      started = true;
+      return { id: TRANSFER_ID, memberId: 'mem-1', effectiveAt: EFFECTIVE_AT };
+    });
+    openInSaoPaulo();
+
+    const dialog = await askToTransfer(user);
+    expect(dialog).toHaveAccessibleName('Passar a posse para Ana Souza?');
+    expect(dialog).toHaveAccessibleDescription(
+      'Vale por volta de 21/12/2026 08:30. Até lá, nada muda e você pode cancelar.',
+    );
+    const linesFor = (name: string) =>
+      within(within(dialog).getByRole('list', { name }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent);
+    expect(linesFor(NAME)).toEqual([
+      'Passa a ser Responsável: cuida da igreja inteira, vê as cobranças e pode passar a posse.',
+      'Os outros perfis continuam.',
+    ]);
+    expect(linesFor('Você')).toEqual([
+      'Deixa de ser Responsável e passa a ser Administrador. Os outros perfis continuam.',
+      'Só continua vendo as cobranças se tiver o perfil Financeiro.',
+      'Só volta a ser Responsável se receber a posse de volta.',
+    ]);
+    expect(within(dialog).queryByRole('textbox')).not.toBeInTheDocument();
+    expect(startOwnershipTransfer).not.toHaveBeenCalled();
+
+    await press(user, dialog, 'Passar a posse');
+
+    expect(
+      await within(await tab()).findByText(
+        `Ana Souza passa a ser Responsável em ${WHEN}.`,
+      ),
+    ).toBeVisible();
+    expect(startOwnershipTransfer).toHaveBeenCalledExactlyOnceWith('mem-1');
+    expect(toastSuccess).toHaveBeenCalledWith(
+      `Ana Souza passa a ser Responsável em ${WHEN}.`,
+    );
+    expect(await cancelButton()).toHaveTextContent(/^Cancelar$/);
+    expect(await transferButton()).toBeDisabled();
+    // The button that opened the dialog is off now: the reader stays in the tab.
+    await waitFor(async () => expect(await tab()).toHaveFocus());
+  });
+
+  it('tells the Owner that Responsável takes the place of an Admin’s role', async () => {
+    const user = userEvent.setup();
+    getPerson.mockResolvedValue(adminDetail({ ownershipTransfer: canStart }));
+    openInSaoPaulo();
+
+    const dialog = await askToTransfer(user);
+
+    expect(
+      within(dialog).getByText(
+        'Responsável entra no lugar de Administrador. Os outros perfis continuam.',
+      ),
+    ).toBeVisible();
+  });
+
+  it('starts and leaves by the keyboard alone', async () => {
+    const user = userEvent.setup();
+    getPerson.mockResolvedValue(detail({ ownershipTransfer: canStart }));
+    startOwnershipTransfer.mockResolvedValue({ effectiveAt: EFFECTIVE_AT });
+    openInSaoPaulo();
+
+    (await transferButton()).focus();
+    await user.keyboard('{Enter}');
+    await screen.findByRole('dialog');
+    await waitForDialogFocus();
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    await waitFor(async () => expect(await transferButton()).toHaveFocus());
+    expect(startOwnershipTransfer).not.toHaveBeenCalled();
+  });
+
+  it('is off while another one waits, and says why', async () => {
+    getPerson.mockResolvedValue(
+      detail({
+        ownershipTransfer: {
+          pending: null,
+          start: { canStart: false, waitHours: 24 },
+        },
+      }),
+    );
+    openInSaoPaulo();
+
+    const button = await transferButton();
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription(
+      'Já há uma passagem em andamento. Para escolher outra pessoa, cancele antes na sua página.',
+    );
+  });
+
+  it.each([
+    [
+      409,
+      'OWNERSHIP_TRANSFER_PENDING',
+      'Esta Igreja já tem uma passagem de posse em andamento. Cancele-a antes de começar outra.',
+    ],
+    [403, 'FORBIDDEN', m.error_forbidden()],
+  ])('explains a stale %i, closes, and reads the person again', async (status, code, message) => {
+    const user = userEvent.setup();
+    let stale = true;
+    getPerson.mockImplementation(async () =>
+      stale ? detail({ ownershipTransfer: canStart }) : adminDetail(),
+    );
+    startOwnershipTransfer.mockImplementation(async () => {
+      stale = false;
+      throw refusal(status, code);
+    });
+    openInSaoPaulo();
+
+    await press(user, await askToTransfer(user), 'Passar a posse');
+
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith(message));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(
+      await within(await line()).findByText('Administrador'),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Passar a posse' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('stays open with the reason after an unexpected error', async () => {
+    const user = userEvent.setup();
+    getPerson.mockResolvedValue(detail({ ownershipTransfer: canStart }));
+    startOwnershipTransfer.mockRejectedValue(new Error('offline'));
+    openInSaoPaulo();
+
+    const dialog = await askToTransfer(user);
+    await press(user, dialog, 'Passar a posse');
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      m.people_access_failed(),
+    );
+    expect(
+      within(dialog).getByRole('button', { name: 'Passar a posse' }),
+    ).toBeEnabled();
+  });
+});
+
+describe('while an Ownership Transfer waits', () => {
+  it('shows an Admin both tabs without Cancelar', async () => {
+    getPerson.mockResolvedValue(
+      detail({
+        ownershipTransfer: {
+          pending: pendingTransfer({ canCancel: false }),
+          start: null,
+        },
+      }),
+    );
+    const { unmount } = openInSaoPaulo();
+    const says = `Ana Souza passa a ser Responsável em ${WHEN}.`;
+    expect(await screen.findByText(says)).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Cancelar/ })).toBeNull();
+    unmount();
+
+    getPerson.mockResolvedValue(
+      detail({
+        isOwner: true,
+        roles: [OWNER],
+        ownershipTransfer: {
+          pending: { ...toNina, canCancel: false },
+          start: null,
+        },
+      }),
+    );
+    openInSaoPaulo();
+    expect(
+      await screen.findByText(
+        `Nina Novaes passa a ser Responsável em ${WHEN}.`,
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Cancelar/ })).toBeNull();
+  });
+
+  it.each([
+    ['pt-BR', `Você passa a ser Responsável em ${WHEN}.`],
+    ['en', `You become the Owner on ${WHEN}.`],
+  ] as const)('speaks to the receiver on their own tab, in %s', async (locale, says) => {
+    overwriteGetLocale(() => locale);
+    getPerson.mockResolvedValue(
+      adminDetail({
+        isSelf: true,
+        ownershipTransfer: {
+          pending: pendingTransfer({ canCancel: false }),
+          start: null,
+        },
+      }),
+    );
+    openInSaoPaulo();
+
+    expect(await screen.findByText(says)).toBeVisible();
+  });
+
+  it('lets the Owner cancel from their own tab, and keeps the reader there', async () => {
+    const user = userEvent.setup();
+    let cancelled = false;
+    getPerson.mockImplementation(async () =>
+      ownPage(cancelled ? null : toNina),
+    );
+    cancelOwnershipTransfer.mockImplementation(async () => {
+      cancelled = true;
+    });
+    openInSaoPaulo();
+
+    (await cancelButton('Nina Novaes')).focus();
+    await user.keyboard('{Enter}');
+
+    await waitFor(() =>
+      expect(screen.queryByText(/passa a ser Responsável em/)).toBeNull(),
+    );
+    expect(cancelOwnershipTransfer).toHaveBeenCalledExactlyOnceWith(
+      'mem-nina',
+      TRANSFER_ID,
+    );
+    expect(toastSuccess).toHaveBeenCalledWith(
+      'Passagem para Nina Novaes cancelada.',
+    );
+    await waitFor(async () => expect(await tab()).toHaveFocus());
+  });
+
+  it.each([
+    [403, 'FORBIDDEN'],
+    [409, 'OWNERSHIP_TRANSFER_NOT_PENDING'],
+  ])('after a %i on Cancelar, says it took effect when the receiver is Responsável now', async (status, code) => {
+    const user = userEvent.setup();
+    let completed = false;
+    getPerson.mockImplementation(async (id: string) => {
+      if (!completed) return ownPage(toNina);
+      return id === 'mem-nina'
+        ? detail({ isOwner: true, roles: [OWNER] })
+        : adminDetail({ isSelf: true });
+    });
+    cancelOwnershipTransfer.mockImplementation(async () => {
+      completed = true;
+      throw refusal(status, code);
+    });
+    openInSaoPaulo();
+
+    await user.click(await cancelButton('Nina Novaes'));
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledExactlyOnceWith(
+        'Não deu para cancelar: Nina Novaes já é Responsável.',
+      ),
+    );
+    expect(
+      await within(await line()).findByText('Administrador'),
+    ).toBeVisible();
+    expect(screen.queryByText(/passa a ser Responsável em/)).toBeNull();
+  });
+
+  it.each([
+    [403, 'FORBIDDEN', m.error_forbidden()],
+    [
+      409,
+      'OWNERSHIP_TRANSFER_NOT_PENDING',
+      'Esta passagem de posse já foi concluída ou cancelada.',
+    ],
+  ])('after a %i on Cancelar, gives the normal refusal when the receiver isn’t Responsável', async (status, code, message) => {
+    const user = userEvent.setup();
+    let stale = true;
+    getPerson.mockImplementation(async () =>
+      detail({ ownershipTransfer: stale ? waiting : canStart }),
+    );
+    cancelOwnershipTransfer.mockImplementation(async () => {
+      stale = false;
+      throw refusal(status, code);
+    });
+    openInSaoPaulo();
+
+    await user.click(await cancelButton());
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledExactlyOnceWith(message),
+    );
+    await waitFor(async () => expect(await transferButton()).toBeEnabled());
+    expect(screen.queryByText(/passa a ser Responsável em/)).toBeNull();
+  });
+
+  it('keeps Cancelar after an unexpected error', async () => {
+    const user = userEvent.setup();
+    getPerson.mockResolvedValue(detail({ ownershipTransfer: waiting }));
+    cancelOwnershipTransfer.mockRejectedValue(new Error('offline'));
+    openInSaoPaulo();
+
+    await user.click(await cancelButton());
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(m.people_access_failed()),
+    );
+    await waitFor(async () => expect(await cancelButton()).toBeEnabled());
   });
 });
 

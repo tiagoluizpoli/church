@@ -29,13 +29,18 @@ export function TakeRoleDialog({
   onOpenChange,
 }: TakeRoleDialogProps) {
   const { id: memberId, name } = person;
-  const { isSelf } = access;
+  const { isSelf, isOwner } = access;
   const { refresh, afterSelfReduction, closeIfStale } = useMembershipChange({
     memberId,
   });
   const [pending, setPending] = useState(false);
   const copy = CHURCH_ROLES[role];
   const roleName = copy.name();
+  // The Owner sees the bills as Owner: dropping Financeiro takes nothing from them.
+  const dropped =
+    isOwner && role === 'finance'
+      ? m.person_access_drop_finance_owner_description
+      : copy.dropped;
   const close = () => onOpenChange(false);
 
   const confirm = async () => {
@@ -83,7 +88,7 @@ export function TakeRoleDialog({
               : m.person_access_take_title({ role: roleName, name })}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {isSelf ? copy.dropped() : copy.taken({ name })}
+            {isSelf ? dropped() : copy.taken({ name })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

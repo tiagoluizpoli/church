@@ -335,13 +335,6 @@ const transferDigestRequestDataSchema = z.object({
   withdrawnAssignments: z.array(withdrawnAssignmentLineSchema),
 });
 
-/**
- * What Church code enqueues per kind: identifiers only, validated before the
- * outbox row is written. Display facts are resolved at delivery and frozen by
- * each channel's first delivery (inbox row, prepared email). Every inbox kind
- * is enqueueable; the transfer kinds are email-only, so the inbox has no
- * template for them and stores no row.
- */
 /** One notice of an Ownership Transfer, to one of its two people. */
 const ownershipTransferNoticeRequestSchema = z.object({
   ownershipTransferId: z.uuid(),
@@ -358,6 +351,13 @@ const ownershipTransferCancelActorSchema = z.object({
   actorId: z.string().min(1),
 });
 
+/**
+ * What Church code enqueues per kind: identifiers only, validated before the
+ * outbox row is written. Display facts are resolved at delivery and frozen by
+ * each channel's first delivery (inbox row, prepared email). Every inbox kind
+ * is enqueueable; the Volunteer Transfer kinds and the three `_email` kinds
+ * are email-only, so the inbox has no template for them and stores no row.
+ */
 const notificationEnqueueDataSchemas = {
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   ministry_invitation: z.object({

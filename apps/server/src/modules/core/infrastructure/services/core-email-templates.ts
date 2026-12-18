@@ -1,6 +1,9 @@
 import { m } from '@church/i18n/messages';
 import { formatInstant } from '@lunalabs/time';
-import type { EmailContent } from '../../domain/contracts/infrastructure/email-layout';
+import type {
+  EmailAction,
+  EmailContent,
+} from '../../domain/contracts/infrastructure/email-layout';
 import type { CoreEmailPayload } from '../../domain/contracts/infrastructure/email-sender';
 import type {
   EmailTemplates,
@@ -12,6 +15,7 @@ import type {
   MinistryOfferContentInput,
   MinistryOfferLinesInput,
   MinistryRemovedContentInput,
+  OwnershipActionInput,
   OwnershipTransferCancelledContentInput,
   OwnershipTransferCompletedContentInput,
   OwnershipTransferStartedContentInput,
@@ -434,6 +438,18 @@ function greetingOf({ recipientFirstName, locale }: GreetingInput): string {
     : m.email_greeting_transactional({}, options);
 }
 
+/** The receiver's Acesso tab, or the People list once they have left the Church. */
+function ownershipActionOf({
+  payload,
+  locale,
+}: OwnershipActionInput): EmailAction {
+  const { receiverMemberId, actionUrl } = payload;
+  const label = receiverMemberId
+    ? m.email_ownership_action({}, { locale })
+    : m.email_ownership_people_action({}, { locale });
+  return { label, url: actionUrl };
+}
+
 /** To the Owner who asked: who, when, how to cancel, and what to do if it was not them. */
 function ownershipTransferStartedContent({
   payload,
@@ -458,10 +474,7 @@ function ownershipTransferStartedContent({
       m.email_ownership_started_cancel({ receiverName }, options),
       m.email_ownership_started_not_you({}, options),
     ],
-    action: {
-      label: m.email_ownership_action({}, options),
-      url: payload.actionUrl,
-    },
+    action: ownershipActionOf({ payload, locale }),
     footer: m.email_footer_membership({ churchName }, options),
   };
 }
@@ -482,10 +495,7 @@ function ownershipTransferCompletedContent({
     greeting: greetingOf({ recipientFirstName, locale }),
     heading: subject,
     facts: [m.notification_ownership_completed_requester_body({}, options)],
-    action: {
-      label: m.email_ownership_action({}, options),
-      url: payload.actionUrl,
-    },
+    action: ownershipActionOf({ payload, locale }),
     footer: m.email_footer_membership({ churchName }, options),
   };
 }
@@ -526,10 +536,7 @@ function ownershipTransferCancelledContent({
     greeting: greetingOf({ recipientFirstName, locale }),
     heading: subject,
     facts: [why()],
-    action: {
-      label: m.email_ownership_action({}, options),
-      url: payload.actionUrl,
-    },
+    action: ownershipActionOf({ payload, locale }),
     footer: m.email_footer_membership({ churchName }, options),
   };
 }

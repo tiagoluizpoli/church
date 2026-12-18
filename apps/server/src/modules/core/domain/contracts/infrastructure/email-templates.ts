@@ -153,6 +153,14 @@ export interface OwnershipTransferCancelledContentInput {
   locale: EmailLocale;
 }
 
+export interface OwnershipActionInput {
+  payload: Pick<
+    OwnershipTransferStartedEmail,
+    'receiverMemberId' | 'actionUrl'
+  >;
+  locale: EmailLocale;
+}
+
 export interface TransferDigestContentInput {
   payload: TransferDigestEmail;
   locale: EmailLocale;

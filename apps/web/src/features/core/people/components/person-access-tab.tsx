@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
-import { Plus } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Ban, Plus } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
 import './person-access.css';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -14,12 +14,14 @@ import {
 import { ChangeMinistryAccessDialog } from '@/features/core/people/components/change-ministry-access-dialog';
 import { GiveRoleDialog } from '@/features/core/people/components/give-role-dialog';
 import type { MemberDetailProps } from '@/features/core/people/components/member-detail-page.types';
+import { PendingOwnershipTransfer } from '@/features/core/people/components/pending-ownership-transfer';
 import type {
   AccessDialog,
   AccessPlace,
   PersonAccessPanelProps,
 } from '@/features/core/people/components/person-access-tab.types';
 import { TakeRoleDialog } from '@/features/core/people/components/take-role-dialog';
+import { TransferOwnershipDialog } from '@/features/core/people/components/transfer-ownership-dialog';
 import { randomId } from '@/shared/utils/id';
 
 const CHURCH_LINE = 'church';
@@ -34,22 +36,27 @@ export function PersonAccessTab({ person }: MemberDetailProps) {
 
 function PersonAccessPanel({ person, access }: PersonAccessPanelProps) {
   const { name, ministries } = person;
-  const { canGiveRoles, isOwner, isSelf, roles } = access;
+  const { canGiveRoles, isOwner, isSelf, roles, ownershipTransfer } = access;
+  const { pending: transfer, start } = ownershipTransfer;
   const [dialog, setDialog] = useState<AccessDialog | null>(null);
   const [open, setOpen] = useState(false);
   const sectionRef = useRef<HTMLElement>(null);
+  /** The reader changed something here: the refresh may take the button they used. */
+  const acted = useRef(false);
+  const transferReasonId = useId();
 
   const show = (next: AccessDialog) => {
+    acted.current = true;
     setDialog(next);
     setOpen(true);
   };
   const give = (ministryId?: string) =>
     show({ kind: 'give', ministryId, opening: randomId() });
 
-  // A role taken away removes the button that had focus; keep the reader in the tab.
+  // A change can remove or turn off the button that had focus; keep the reader in the tab.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the person is read again
   useEffect(() => {
-    if (!dialog) return;
+    if (!acted.current) return;
     const timer = setTimeout(() => {
       if (document.activeElement === document.body) sectionRef.current?.focus();
     }, FOCUS_SETTLE_MS);
@@ -166,19 +173,63 @@ function PersonAccessPanel({ person, access }: PersonAccessPanelProps) {
           ) : null}
           <p>{m.person_access_note()}</p>
         </div>
-        {canGiveRoles ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="ms-auto min-h-11 md:min-h-0"
-            onClick={() => give()}
-          >
-            <Plus aria-hidden="true" />
-            {m.person_access_give()}
-          </Button>
-        ) : null}
+        <div className="ms-auto space-y-1 max-md:w-full">
+          <div className="flex flex-wrap justify-end gap-2">
+            {start ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-11 md:min-h-0"
+                disabled={!start.canStart}
+                aria-describedby={start.canStart ? undefined : transferReasonId}
+                onClick={() =>
+                  show({
+                    kind: 'transfer',
+                    waitHours: start.waitHours,
+                    opening: randomId(),
+                  })
+                }
+              >
+                {m.person_transfer_action()}
+              </Button>
+            ) : null}
+            {canGiveRoles ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-11 md:min-h-0"
+                onClick={() => give()}
+              >
+                <Plus aria-hidden="true" />
+                {m.person_access_give()}
+              </Button>
+            ) : null}
+          </div>
+          {/* On the receiver's own tab the line below is the reason. */}
+          {start && !start.canStart && !transfer ? (
+            <p
+              id={transferReasonId}
+              className="flex items-start gap-1 font-medium text-xs"
+            >
+              <Ban aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+              {m.person_transfer_reason_pending()}
+            </p>
+          ) : null}
+        </div>
       </div>
+      {transfer ? (
+        <PendingOwnershipTransfer
+          id={transferReasonId}
+          memberId={person.id}
+          isReceiver={isSelf && !isOwner}
+          transfer={transfer}
+          onCancel={() => {
+            acted.current = true;
+          }}
+        />
+      ) : null}
       <Card className="surface-panel">
         <CardContent>
           <DataTable
@@ -220,6 +271,13 @@ function PersonAccessPanel({ person, access }: PersonAccessPanelProps) {
       ) : null}
       {dialog?.kind === 'take' ? (
         <TakeRoleDialog {...dialogProps} role={dialog.role} />
+      ) : null}
+      {dialog?.kind === 'transfer' ? (
+        <TransferOwnershipDialog
+          key={dialog.opening}
+          {...dialogProps}
+          waitHours={dialog.waitHours}
+        />
       ) : null}
       {dialog?.kind === 'level' ? (
         <ChangeMinistryAccessDialog

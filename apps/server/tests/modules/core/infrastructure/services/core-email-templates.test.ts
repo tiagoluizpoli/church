@@ -542,6 +542,26 @@ describe('prepareEmail — Ownership Transfer, to the Owner who asked (#1544)', 
     );
     expect(request.text).toContain(line);
   });
+
+  it.each([
+    ['pt-BR', 'Abrir Pessoas'],
+    ['en', 'Open People'],
+  ] as const)('with the receiver gone, the button says it opens the People list (%s)', (locale, label) => {
+    const peopleUrl = 'https://app.church.test/app/people';
+    const request = prepareIn(
+      {
+        ...started,
+        kind: 'ownership-transfer.cancelled',
+        cancelReason: 'receiver_left',
+        receiverMemberId: null,
+        actionUrl: peopleUrl,
+      },
+      locale,
+    );
+
+    expect(request.text).toContain(`\n${label}: ${peopleUrl}\n`);
+    expect(request.html).toContain(`>${label}</a>`);
+  });
 });
 
 describe('prepareEmail — verification code (T2)', () => {

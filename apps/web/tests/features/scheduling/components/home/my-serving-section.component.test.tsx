@@ -603,11 +603,10 @@ describe('Home serving widgets', () => {
     const next = (
       await screen.findByRole('heading', { name: m.home_next_assignment() })
     ).closest('section') as HTMLElement;
-    expect(
-      await within(next).findByText(
-        'domingo, 11 de outubro · 10:30–12:00 · Chegada 10:00',
-      ),
-    ).toBeVisible();
+    const when = await within(next).findByText(/^domingo, 11 de outubro · /);
+    expect(when).toHaveTextContent(
+      /^domingo, 11 de outubro · 10:30–12:00 · Chegada 10:00$/,
+    );
   });
 
   it('shows no arrival on a next assignment without one', async () => {
@@ -621,9 +620,8 @@ describe('Home serving widgets', () => {
     const next = (
       await screen.findByRole('heading', { name: m.home_next_assignment() })
     ).closest('section') as HTMLElement;
-    expect(
-      await within(next).findByText('domingo, 11 de outubro · 10:30–12:00'),
-    ).toBeVisible();
+    const when = await within(next).findByText(/^domingo, 11 de outubro · /);
+    expect(when).toHaveTextContent(/^domingo, 11 de outubro · 10:30–12:00$/);
     expect(within(next).queryByText(/Chegada/)).not.toBeInTheDocument();
   });
 

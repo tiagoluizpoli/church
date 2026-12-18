@@ -44,7 +44,7 @@ import { NextShiftTeam } from '@/features/scheduling/components/home/next-shift-
 import { ServingStatsWidget } from '@/features/scheduling/components/home/serving-stats';
 import { ShiftLiveStatus } from '@/features/scheduling/components/home/shift-live-status';
 import { useShiftLink } from '@/features/scheduling/hooks/use-shift-link';
-import { withArrival } from '@/features/scheduling/utils/arrival-label';
+import { arrivalLabel } from '@/features/scheduling/utils/arrival-label';
 import {
   cachedHomeDashboardSchema,
   HOME_DASHBOARD_CACHE_KEY,
@@ -166,6 +166,9 @@ export function NextAssignmentWidget(props: HomeSectionProps) {
   const shiftLink = useShiftLink(props);
   const titleRef = useRef<HTMLSpanElement>(null);
   const alsoThatDay = sameDayShifts({ data: dashboard.data, timeZone });
+  const arrival = next
+    ? arrivalLabel({ arrivalTime: next.arrivalTime, timeZone })
+    : null;
   return (
     <HomeWidget
       title={m.home_next_assignment()}
@@ -212,7 +215,13 @@ export function NextAssignmentWidget(props: HomeSectionProps) {
                     end: next.endTime,
                     timeZone,
                   })}
-                  {withArrival({ arrivalTime: next.arrivalTime, timeZone })}
+                  {arrival ? (
+                    <>
+                      {' '}
+                      {/* Wraps as one piece, so the dot never ends a line. */}
+                      <span className="whitespace-nowrap">· {arrival}</span>
+                    </>
+                  ) : null}
                 </p>
                 <p className="flex flex-wrap items-center gap-2 text-muted-foreground text-sm">
                   {roleLine(next)}

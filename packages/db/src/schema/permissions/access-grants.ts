@@ -20,7 +20,10 @@ import { ministry } from '../core/core';
  * (`src/access-grants.ts`) use this table.
  *
  * Nothing removes a Church Membership today. Whoever first does must remove its
- * grants too: a leftover one counts again if the membership comes back.
+ * grants too: a leftover one counts again if the membership comes back. In the
+ * same transaction, under the Church lock, they also cancel a pending Ownership
+ * Transfer to that person (`cancelForDepartedReceiver`), and never remove the
+ * Owner's.
  */
 export const accessGrant = pgTable(
   'access_grant',

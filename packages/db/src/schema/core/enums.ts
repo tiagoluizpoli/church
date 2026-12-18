@@ -43,7 +43,8 @@ export const invitationRevocationReasonEnum = pgEnum(
  * redemption), decline, the cross-Church split's Church-only partial
  * acceptance, Ministry acceptance (existing-member redemption), and
  * Volunteer Transfer, and a ChurchAdmin changing a Church Member's Church
- * access, a Church-wide Access Role given or taken away, and the Ministry
+ * access, a Church-wide Access Role given or taken away, an Ownership
+ * Transfer's start, completion and cancellation, and the Ministry
  * Membership changes (access, Roles, ended, added, and an add undone within
  * its undo window). Failed identity
  * checks and throttling are deliberately excluded — those go to the security log, never here.
@@ -57,6 +58,9 @@ export const identityAuditActionEnum = pgEnum('identity_audit_action', [
   'church_access_changed',
   'access_role_granted',
   'access_role_revoked',
+  'ownership_transfer_started',
+  'ownership_transfer_completed',
+  'ownership_transfer_cancelled',
   'ministry_access_changed',
   'ministry_roles_changed',
   'ministry_membership_ended',

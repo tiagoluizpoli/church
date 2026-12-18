@@ -4,9 +4,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { clearDatabase, testDb } from './schema/setup';
 import {
   grantChurchAdmin,
+  grantChurchRole,
   grantMinistryLeader,
   revokeChurchAdmin,
+  revokeChurchRole,
   revokeMinistryLeader,
+  transferChurchOwner,
 } from '@/access-grants';
 import { getIntegrationDatabaseUrl } from '@/integration-database-url';
 import * as schema from '@/schema';
@@ -159,6 +162,94 @@ describe('granting Admin', () => {
     await grantAtOnce(['ana', 'ana']);
 
     expect(await grantsOf(CHURCH)).toEqual([held('ana', 'owner')]);
+  });
+});
+
+describe('moving the Owner role', () => {
+  beforeEach(async () => {
+    await clearDatabase();
+    for (const [id, slug] of [
+      [CHURCH, 'grant-church'],
+      [OTHER_CHURCH, 'other-grant-church'],
+    ] as const) {
+      await createChurch({ db: testDb, id, name: slug, slug });
+    }
+    await testDb.insert(schema.user).values(
+      ['ana', 'bia'].map((id) => ({
+        id,
+        name: id,
+        email: `${id}@grants.test`,
+      })),
+    );
+  });
+
+  const transfer = () =>
+    testDb.transaction((tx) =>
+      transferChurchOwner({
+        db: tx,
+        churchId: CHURCH,
+        fromUserId: 'ana',
+        toUserId: 'bia',
+      }),
+    );
+
+  it('makes the receiver Owner without Admin, the previous Owner Admin, and keeps the rest', async () => {
+    await testDb.insert(schema.accessGrant).values([
+      { churchId: CHURCH, userId: 'ana', role: 'owner' },
+      { churchId: CHURCH, userId: 'ana', role: 'finance' },
+      { churchId: CHURCH, userId: 'bia', role: 'admin' },
+      { churchId: CHURCH, userId: 'bia', role: 'finance' },
+      { churchId: OTHER_CHURCH, userId: 'ana', role: 'owner' },
+      { churchId: OTHER_CHURCH, userId: 'bia', role: 'admin' },
+    ]);
+
+    await transfer();
+
+    expect(await grantsOf(CHURCH)).toEqual([
+      held('ana', 'admin'),
+      held('ana', 'finance'),
+      held('bia', 'finance'),
+      held('bia', 'owner'),
+    ]);
+    expect(await grantsOf(OTHER_CHURCH)).toEqual([
+      held('ana', 'owner'),
+      held('bia', 'admin'),
+    ]);
+  });
+
+  it('refuses, changing nothing, when the giver is not the Owner', async () => {
+    const before = [held('ana', 'admin'), held('bia', 'admin')];
+    await testDb
+      .insert(schema.accessGrant)
+      .values(before.map((grant) => ({ ...grant, churchId: CHURCH })));
+
+    await expect(transfer()).rejects.toThrow('is not its Owner');
+
+    expect(await grantsOf(CHURCH)).toEqual(before);
+  });
+});
+
+describe('a Church-wide role', () => {
+  it.each(['owner', 'admin'])('is never %s', async (role) => {
+    await clearDatabase();
+    await createChurch({
+      db: testDb,
+      id: CHURCH,
+      name: 'Grant Church',
+      slug: 'grant-church',
+    });
+    await testDb
+      .insert(schema.user)
+      .values({ id: 'ana', name: 'ana', email: 'ana@grants.test' });
+    await testDb
+      .insert(schema.accessGrant)
+      .values({ churchId: CHURCH, userId: 'ana', role });
+    const input = { db: testDb, churchId: CHURCH, userId: 'ana', role };
+
+    await expect(grantChurchRole(input)).rejects.toThrow('not given');
+    await expect(revokeChurchRole(input)).rejects.toThrow('not given');
+
+    expect(await grantsOf(CHURCH)).toEqual([held('ana', role)]);
   });
 });
 

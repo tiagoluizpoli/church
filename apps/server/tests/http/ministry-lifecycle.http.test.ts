@@ -1034,7 +1034,7 @@ describe('POST /ministries/:ministryId/archive', () => {
       new DrizzleActuallyServesRepository({ db }).copyUsual({
         churchId: CHURCH_A as never,
         eventTimeBlockIds: [block.id as never],
-        listServing: (ministryIds) =>
+        listServing: ({ ministryIds }) =>
           scheduling.listServingMinistries({
             churchId: CHURCH_A as never,
             ministryIds,

@@ -1,7 +1,6 @@
 import type { CalendarDay } from '@lunalabs/time';
 import type { ChurchId } from '../../branded-ids/church-id';
 import type { CycleId } from '../../branded-ids/cycle-id';
-import type { MinistryId } from '../../branded-ids/ministry-id';
 import type {
   Cycle,
   CycleAnchors,
@@ -132,10 +131,4 @@ export interface DbCycleManagerDependencies {
   calendarChanges: ICalendarChange[];
   /** Every Module Ministries serve: Open copies only what one lists as serving. */
   servedModules: IServedModule[];
-}
-
-export interface ListServingAtOpenInput {
-  churchId: ChurchId;
-  ministryIds: MinistryId[];
-  tx: TransactionContext;
 }

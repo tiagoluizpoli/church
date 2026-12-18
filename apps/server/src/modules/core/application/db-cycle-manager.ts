@@ -25,14 +25,16 @@ import type {
   GetOpenSummaryManagerInput,
   ICycleManager,
   ListCyclesManagerInput,
-  ListServingAtOpenInput,
   LoadOpenableCycleInput,
   OpenableCycle,
   OpenCycleManagerInput,
   SuggestNextCycleInput,
   UpdateCycleManagerInput,
 } from '../domain/contracts/application/cycle-manager';
-import type { IServedModule } from '../domain/contracts/application/served-module';
+import type {
+  IServedModule,
+  ListServingMinistriesInput,
+} from '../domain/contracts/application/served-module';
 import type { ActuallyServesRepository } from '../domain/contracts/infrastructure/actually-serves.repository';
 import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
 import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.repository';
@@ -333,7 +335,7 @@ export class DbCycleManager implements ICycleManager {
         eventTimeBlockIds: draftEvents.flatMap(({ eventTimeBlocks }) =>
           eventTimeBlocks.map(({ id }) => id),
         ),
-        listServing: (ministryIds) =>
+        listServing: ({ ministryIds }) =>
           this.listServingAtOpen({ churchId: input.churchId, ministryIds, tx }),
         tx,
       });
@@ -519,7 +521,7 @@ export class DbCycleManager implements ICycleManager {
 
   /** The Ministries some served Module lists as serving now, each once. */
   private async listServingAtOpen(
-    input: ListServingAtOpenInput,
+    input: ListServingMinistriesInput,
   ): Promise<MinistryId[]> {
     const serving = new Set<MinistryId>();
     // Sequential: concurrent queries on one transaction connection warn in pg.

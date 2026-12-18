@@ -4,7 +4,6 @@ import {
   event,
   eventTimeBlock,
   eventTimeBlockMove,
-  ministrySchedulingSettings,
   outboxMessage,
   scheduleLastTold,
   shift,
@@ -78,6 +77,7 @@ import {
 } from '@/tests/scheduling-reshape/setup';
 import { buildDrizzleCalendarChanges } from '@/tests/test-support/calendar-changes';
 import { ChurchAdminControllers } from '@/tests/test-support/church-admin-controllers';
+import { setChurchWrapUp } from '@/tests/test-support/church-wrap-up';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { buildDrizzleServedModules } from '@/tests/test-support/served-modules';
@@ -832,19 +832,6 @@ async function seedClashBoard({ bookedBeforePreview }: ClashBoardInput) {
       }
     },
   };
-}
-
-interface SetChurchWrapUpInput {
-  churchId: string;
-  minutes: number;
-}
-
-/** Every Ministry of the Church gets the Wrap-up time; withdrawals keep the real Shift end. */
-async function setChurchWrapUp({ churchId, minutes }: SetChurchWrapUpInput) {
-  await db
-    .update(ministrySchedulingSettings)
-    .set({ wrapUpMinutes: minutes })
-    .where(eq(ministrySchedulingSettings.churchId, churchId));
 }
 
 describe('POST /admin/cycles/:cycleId/events/:eventId/move', () => {

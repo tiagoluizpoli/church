@@ -10,12 +10,16 @@ export interface ActuallyServesBlockInput {
   tx?: TransactionContext;
 }
 
+export interface ListServingOfInput {
+  ministryIds: MinistryId[];
+}
+
 export interface CopyUsuallyServesInput {
   churchId: ChurchId;
   /** Blocks without a template block, or whose block nobody answered, get nothing. */
   eventTimeBlockIds: EventTimeBlockId[];
   /** Of the locked active Ministries, those a served Module lists as serving now. */
-  listServing: (ministryIds: MinistryId[]) => Promise<MinistryId[]>;
+  listServing: (input: ListServingOfInput) => Promise<MinistryId[]>;
   tx: TransactionContext;
 }
 

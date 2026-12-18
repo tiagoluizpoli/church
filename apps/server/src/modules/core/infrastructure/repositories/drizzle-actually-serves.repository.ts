@@ -32,7 +32,8 @@ export class DrizzleActuallyServesRepository
     const db = getClient({ db: this.db, tx });
     const active = await lockActiveMinistries({ db, churchId });
     if (active.length === 0 || eventTimeBlockIds.length === 0) return;
-    const serving = await listServing(active.map(({ id }) => id as MinistryId));
+    const activeIds = active.map(({ id }) => id as MinistryId);
+    const serving = await listServing({ ministryIds: activeIds });
     if (serving.length === 0) return;
 
     await db

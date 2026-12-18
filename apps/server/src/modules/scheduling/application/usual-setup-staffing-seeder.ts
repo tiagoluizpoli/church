@@ -75,15 +75,14 @@ export class UsualSetupStaffingSeeder implements IUsualSetupStaffingSeeder {
       tx,
     });
     const ministryIds = active.map(({ id }) => id);
-    const serving = servingOnly
-      ? new Set(
-          await this.ministrySchedulingSettingsRepository.listServing({
-            churchId,
-            ministryIds,
-            tx,
-          }),
-        )
-      : new Set(ministryIds);
+    const servingIds = servingOnly
+      ? await this.ministrySchedulingSettingsRepository.listServing({
+          churchId,
+          ministryIds,
+          tx,
+        })
+      : ministryIds;
+    const serving = new Set(servingIds);
     const ministries = active.filter(({ id }) => serving.has(id));
     const directions =
       await this.ministrySchedulingSettingsRepository.listDirections({

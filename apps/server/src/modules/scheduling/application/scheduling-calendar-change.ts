@@ -696,13 +696,13 @@ export class SchedulingCalendarChange implements ICalendarChange {
         tx,
       });
     const ledIds = new Set(leaderships.map(({ ministryId }) => ministryId));
-    const serving = new Set(
+    const servingIds =
       await this.ministrySchedulingSettingsRepository.listServing({
         churchId,
         ministryIds: [...ledIds],
         tx,
-      }),
-    );
+      });
+    const serving = new Set(servingIds);
     const ministryIdsByUser = new Map<UserId, MinistryId[]>();
     for (const { userId, ministryId } of leaderships) {
       if (!serving.has(ministryId)) continue;

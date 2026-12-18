@@ -126,7 +126,7 @@ async function seedCycle() {
     name: 'September 2026',
     startDate: new Date('2026-09-01T00:00:00.000Z'),
     endDate: new Date('2026-10-01T00:00:00.000Z'),
-    state: 'sent',
+    state: 'open',
   });
   const role = await seedRole({ churchId, ministryId, name: 'Teacher' });
   const sector = await buildSector({

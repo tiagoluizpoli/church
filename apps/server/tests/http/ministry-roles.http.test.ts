@@ -654,9 +654,9 @@ async function seedPlanning() {
   ).id;
 }
 
-async function seedSentPlanning() {
+async function seedOpenPlanning() {
   await seedPlanning();
-  await db.update(cycle).set({ state: 'sent' }).where(eq(cycle.id, cycleId));
+  await db.update(cycle).set({ state: 'open' }).where(eq(cycle.id, cycleId));
 }
 
 async function isArchived(roleId: string) {
@@ -820,7 +820,7 @@ describe('POST /ministries/:ministryId/roles/:roleId/archive', () => {
 });
 
 describe('archived Roles in fresh use', () => {
-  beforeEach(seedSentPlanning);
+  beforeEach(seedOpenPlanning);
 
   it('refuses an archived Role for a new requirement or UsualSetup headcount as not found', async () => {
     const upcoming = await planEvent({
@@ -895,7 +895,7 @@ async function untilLockWait() {
 }
 
 describe('archive racing fresh use', () => {
-  beforeEach(seedSentPlanning);
+  beforeEach(seedOpenPlanning);
 
   async function upcomingEvent() {
     return planEvent({

@@ -36,13 +36,13 @@ describe('Phase 3 planning repositories', () => {
       name: 'Other Church',
       startDate: new Date('2026-08-01T00:00:00.000Z'),
       endDate: new Date('2026-09-01T00:00:00.000Z'),
-      state: 'sent',
+      state: 'open',
     });
 
     await repository.updateState({
       churchId: ChurchId.from(seed.churchAId),
       cycleId: created.id,
-      state: 'sent',
+      state: 'open',
     });
 
     const found = await repository.getById({
@@ -51,11 +51,11 @@ describe('Phase 3 planning repositories', () => {
     });
     const listed = await repository.list({
       churchId: ChurchId.from(seed.churchAId),
-      states: ['sent'],
+      states: ['open'],
     });
 
     expect(found.name).toBe('August 2026');
-    expect(found.state).toBe('sent');
+    expect(found.state).toBe('open');
     expect(listed).toHaveLength(1);
     expect(listed[0]?.churchId).toBe(seed.churchAId);
   });
@@ -69,7 +69,7 @@ describe('Phase 3 planning repositories', () => {
       name: 'July 2026',
       startDate: new Date('2026-07-01T00:00:00.000Z'),
       endDate: new Date('2026-07-31T00:00:00.000Z'),
-      state: 'sent',
+      state: 'open',
     });
     const lastDayToday = await repository.create({
       churchId,
@@ -105,7 +105,7 @@ describe('Phase 3 planning repositories', () => {
     ).toBe('draft');
     expect(await repository.countByState({ churchId })).toEqual({
       draft: 1,
-      sent: 0,
+      open: 0,
       past: 1,
     });
   });

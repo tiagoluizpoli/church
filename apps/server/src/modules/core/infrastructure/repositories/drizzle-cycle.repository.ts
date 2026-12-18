@@ -183,7 +183,7 @@ export class DrizzleCycleRepository implements CycleRepository {
       .from(cycle)
       .where(withChurchIsolation({ table: cycle, churchId: input.churchId }))
       .groupBy(cycle.state);
-    const counts: CycleStateCounts = { draft: 0, sent: 0, past: 0 };
+    const counts: CycleStateCounts = { draft: 0, open: 0, past: 0 };
     for (const row of rows) {
       counts[row.state] = row.total;
     }
@@ -324,8 +324,8 @@ export class DrizzleCycleRepository implements CycleRepository {
       .update(cycle)
       .set({
         state: input.state,
-        // Stamped with Send in its transaction; no later transition clears it.
-        ...(input.state === 'sent' ? { hasBeenSent: true } : {}),
+        // Stamped with Open in its transaction; no later transition clears it.
+        ...(input.state === 'open' ? { hasBeenOpened: true } : {}),
         updatedAt: nowAsDate(),
       })
       .where(

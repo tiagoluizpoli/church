@@ -84,4 +84,4 @@ export const eventTimeBlockStatusEnum = pgEnum('event_time_block_status', [
   'cancelled',
 ]);
 
-export const cycleStateEnum = pgEnum('cycle_state', ['draft', 'sent', 'past']);
+export const cycleStateEnum = pgEnum('cycle_state', ['draft', 'open', 'past']);

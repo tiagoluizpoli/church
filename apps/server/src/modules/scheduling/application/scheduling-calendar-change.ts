@@ -29,7 +29,7 @@ import { findMoveClashes } from '../domain/services/scheduling/event-move-staffi
 import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
 import type {
-  CycleSendInput,
+  CycleOpenInput,
   EventAddedInput,
   EventCancellationAnswer,
   EventCancellationInput,
@@ -87,11 +87,11 @@ export class SchedulingCalendarChange implements ICalendarChange {
    * No staffing row records its origin, so none can be proven provisional:
    * a Draft that already holds any is refused untouched, never replaced.
    */
-  async guardSend({
+  async guardOpen({
     churchId,
     cycleId,
     tx,
-  }: CycleSendInput): Promise<DomainError | undefined> {
+  }: CycleOpenInput): Promise<DomainError | undefined> {
     return (await this.participationRepository.hasCycleStaffing({
       churchId,
       cycleId,
@@ -101,19 +101,19 @@ export class SchedulingCalendarChange implements ICalendarChange {
       : undefined;
   }
 
-  async previewSend(input: CycleSendInput): Promise<MinistryId[]> {
+  async previewOpen(input: CycleOpenInput): Promise<MinistryId[]> {
     const seedInput = await this.seedInput(input);
     return [...(await this.staffingSeeder.plannedMinistryIds(seedInput))];
   }
 
-  async applySend(input: CycleSendInput): Promise<void> {
+  async applyOpen(input: CycleOpenInput): Promise<void> {
     const seedInput = await this.seedInput(input);
     await this.staffingSeeder.seed(seedInput);
     await this.enqueueCycleReady(input);
   }
 
   /**
-   * One participation per active Ministry at its Schedule's stage; a sent
+   * One participation per active Ministry at its Schedule's stage; an open
    * Cycle's Event added by hand tells their leaders (N10 add).
    */
   async applyEventAdded(input: EventAddedInput): Promise<void> {
@@ -123,7 +123,7 @@ export class SchedulingCalendarChange implements ICalendarChange {
       eventId: input.event.id,
       tx: input.tx,
     });
-    if (input.cycle.state === 'sent' && input.actingUserId) {
+    if (input.cycle.state === 'open' && input.actingUserId) {
       await this.enqueueEventAdded({
         ...input,
         actingUserId: input.actingUserId,
@@ -644,13 +644,13 @@ export class SchedulingCalendarChange implements ICalendarChange {
     }
   }
 
-  /** The pre-fill input for every block of the Events Send schedules. */
+  /** The pre-fill input for every block of the Events Open schedules. */
   private async seedInput({
     churchId,
     draftEvents,
     timeZone,
     tx,
-  }: CycleSendInput): Promise<SeedStaffingInput> {
+  }: CycleOpenInput): Promise<SeedStaffingInput> {
     return {
       churchId,
       eventTimeBlocks: draftEvents.flatMap((eventGroup) =>
@@ -670,13 +670,13 @@ export class SchedulingCalendarChange implements ICalendarChange {
   /**
    * N2 for each User actively leading an active Ministry now, listing those
    * Ministries; whether they were pre-filled does not matter. No admin
-   * fallback: a Church without leaders still sends.
+   * fallback: a Church without leaders still opens.
    */
   private async enqueueCycleReady({
     churchId,
     cycleId,
     tx,
-  }: CycleSendInput): Promise<void> {
+  }: CycleOpenInput): Promise<void> {
     const leaderships =
       await this.volunteerRepository.listActiveMinistryLeaderships({
         churchId,

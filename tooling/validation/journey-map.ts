@@ -166,10 +166,10 @@ const VOLUNTEER_AVAILABILITY_SPEC_PATHS = [
 // J9 (#812): swap request raise, keep, re-raise and cover.
 const SWAP_REQUEST_SPEC_PATHS = ['tests/scheduling/j9-swap-request.spec.ts'];
 
-// J10 (#826): a ChurchAdmin cancels a whole future Event after Send.
+// J10 (#826): a ChurchAdmin cancels a whole future Event after Open.
 const ADMIN_CANCEL_SPEC_PATHS = ['tests/scheduling/j10-admin-cancel.spec.ts'];
 
-// J11 (#1056): a ChurchAdmin edits a sent Event; the Assignment stays and
+// J11 (#1056): a ChurchAdmin edits an open Event; the Assignment stays and
 // Send updates tells the Volunteer.
 const ADMIN_EDIT_SPEC_PATHS = ['tests/scheduling/j11-admin-edit-event.spec.ts'];
 
@@ -978,7 +978,7 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     specPaths: NOTIFICATION_BELL_SPEC_PATHS,
   },
   {
-    // J5 observes a live N2 from Send, complementing the bell history seam.
+    // J5 observes a live N2 from Open, complementing the bell history seam.
     sourcePathPrefix: 'apps/web/src/features/core/notifications/',
     specPaths: [...NOTIFICATION_BELL_SPEC_PATHS, ...CYCLE_HANDOFF_SPEC_PATHS],
   },
@@ -1081,7 +1081,7 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     sourcePathPrefix,
     specPaths: ADMIN_CANCEL_SPEC_PATHS,
   })),
-  // J11 (#1056) — the sent-Event edit dialog and its entry points.
+  // J11 (#1056) — the open-Event edit dialog and its entry points.
   ...[
     'apps/web/src/features/core/calendar/components/planning-admin/event-edit-preview.tsx',
     'apps/web/src/features/core/calendar/components/planning-admin/calendar-row.tsx',
@@ -1107,14 +1107,14 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     specPaths: [...CYCLE_EDGE_SPEC_PATHS, ...CYCLE_HANDOFF_SPEC_PATHS],
   })),
   {
-    // J5 follows the actual Send transaction: graph validation, staffing
+    // J5 follows the actual Open transaction: graph validation, staffing
     // pre-fill and N2 enqueue all occur in this manager.
     sourcePathPrefix:
       'apps/server/src/modules/core/application/db-cycle-manager.ts',
     specPaths: CYCLE_HANDOFF_SPEC_PATHS,
   },
   {
-    // J5 edits retained Event blocks and removes a Draft Event before Send.
+    // J5 edits retained Event blocks and removes a Draft Event before Open.
     sourcePathPrefix:
       'apps/server/src/modules/core/application/db-planning-event-manager.ts',
     specPaths: CYCLE_HANDOFF_SPEC_PATHS,

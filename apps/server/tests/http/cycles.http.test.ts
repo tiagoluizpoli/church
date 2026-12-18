@@ -656,8 +656,8 @@ describe('GET /admin/cycles/:cycleId', () => {
   });
 
   it.each([
-    ['sent', 'sent'],
-    ['past-from-sent', 'past'],
+    ['open', 'open'],
+    ['past-from-open', 'past'],
   ] as const)('returns a stored %s Cycle with its complete graph', async (state, storedState) => {
     const seed = await signIn();
     const stored = await seedReviewCycle({ churchId: seed.churchAId, state });
@@ -966,8 +966,8 @@ describe('GET /admin/cycles', () => {
     expect(
       elapsed.json().cycles.map((listed: { id: string }) => listed.id),
     ).toEqual([past.id]);
-    expect(current.json().counts).toEqual({ draft: 1, sent: 0, past: 1 });
-    expect(elapsed.json().counts).toEqual({ draft: 1, sent: 0, past: 1 });
+    expect(current.json().counts).toEqual({ draft: 1, open: 0, past: 1 });
+    expect(elapsed.json().counts).toEqual({ draft: 1, open: 0, past: 1 });
   });
 
   it('filters by part of the name and by the days a Cycle overlaps', async () => {
@@ -1035,7 +1035,7 @@ describe('GET /admin/cycles', () => {
     expect(unfiltered.pastMatching).toBe(2);
   });
 
-  it('names the Sent Cycle running today, and none while it is a draft', async () => {
+  it('names the Open Cycle running today, and none while it is a draft', async () => {
     const seed = await signIn();
     const running = await seedCycle({
       churchId: seed.churchAId,
@@ -1049,7 +1049,7 @@ describe('GET /admin/cycles', () => {
     expect(await read()).toBeNull();
     await db
       .update(cycle)
-      .set({ state: 'sent' })
+      .set({ state: 'open' })
       .where(eq(cycle.id, running.id));
     expect(await read()).toBe(running.id);
   });
@@ -1106,17 +1106,17 @@ describe('GET /admin/cycles/:cycleId', () => {
 
   it('returns cancelled Events and EventTimeBlocks with their status', async () => {
     const seed = await signIn();
-    const sent = await seedCycle({
+    const opened = await seedCycle({
       churchId: seed.churchAId,
       startDate: '2026-10-12',
       endDate: '2026-10-25',
-      state: 'sent',
+      state: 'open',
     });
     for (const status of ['scheduled', 'cancelled'] as const) {
       const seeded = await buildEvent({
         db,
         churchId: seed.churchAId,
-        cycleId: sent.id,
+        cycleId: opened.id,
         title: status,
         start: START,
         end: END,
@@ -1140,7 +1140,7 @@ describe('GET /admin/cycles/:cycleId', () => {
 
     const response = await app.inject({
       method: 'GET',
-      url: `/api/v1/admin/cycles/${sent.id}`,
+      url: `/api/v1/admin/cycles/${opened.id}`,
     });
 
     expect(response.statusCode).toBe(200);
@@ -1172,11 +1172,11 @@ describe('GET /admin/cycles/:cycleId', () => {
 
   it('marks hidden Events and blocks, a block also through its Event, counting only planned ones', async () => {
     const seed = await signIn();
-    const sent = await seedCycle({
+    const opened = await seedCycle({
       churchId: seed.churchAId,
       startDate: '2026-10-12',
       endDate: '2026-10-25',
-      state: 'sent',
+      state: 'open',
     });
     for (const [title, status, isHidden] of [
       ['hidden', 'cancelled', true],
@@ -1186,7 +1186,7 @@ describe('GET /admin/cycles/:cycleId', () => {
       const seeded = await buildEvent({
         db,
         churchId: seed.churchAId,
-        cycleId: sent.id,
+        cycleId: opened.id,
         title,
         start: START,
         end: END,
@@ -1215,7 +1215,7 @@ describe('GET /admin/cycles/:cycleId', () => {
 
     const response = await app.inject({
       method: 'GET',
-      url: `/api/v1/admin/cycles/${sent.id}`,
+      url: `/api/v1/admin/cycles/${opened.id}`,
     });
 
     expect(response.statusCode).toBe(200);
@@ -1382,8 +1382,8 @@ describe('DELETE /admin/cycles/:cycleId', () => {
   });
 
   it.each([
-    'sent',
-    'past-from-sent',
+    'open',
+    'past-from-open',
   ] as const)('refuses a %s Cycle with ILLEGAL_STATE_TRANSITION and keeps its graph', async (state) => {
     const seed = await signIn();
     const target = await seedCycle({
@@ -1532,7 +1532,7 @@ describe('DELETE /admin/cycles/:cycleId', () => {
       }
     });
 
-    it('refuses with 409 when a Send committed first, keeping the graph', async () => {
+    it('refuses with 409 when an Open committed first, keeping the graph', async () => {
       const seed = await signIn();
       const target = await seedCycle({
         churchId: seed.churchAId,
@@ -1548,7 +1548,7 @@ describe('DELETE /admin/cycles/:cycleId', () => {
       try {
         const pending = deleteCycle(target.id).then((response) => response);
         await waitForChurchLockWaiter(holder);
-        await holder.query(`UPDATE cycle SET state = 'sent' WHERE id = $1`, [
+        await holder.query(`UPDATE cycle SET state = 'open' WHERE id = $1`, [
           target.id,
         ]);
         await holder.query('COMMIT');
@@ -1835,8 +1835,8 @@ describe('PATCH /admin/cycles/:cycleId', () => {
   });
 
   it.each([
-    ['sent', 'sent'],
-    ['past-from-sent', 'past'],
+    ['open', 'open'],
+    ['past-from-open', 'past'],
   ] as const)('refuses a %s Cycle with ILLEGAL_STATE_TRANSITION, changing nothing', async (state, storedState) => {
     const seed = await signIn();
     const target = await seedCycle({
@@ -2140,7 +2140,7 @@ describe('PATCH /admin/cycles/:cycleId', () => {
       }
     });
 
-    it('refuses with 409 when a Send committed first', async () => {
+    it('refuses with 409 when an Open committed first', async () => {
       const seed = await signIn();
       const target = await seedCycle({
         churchId: seed.churchAId,
@@ -2159,7 +2159,7 @@ describe('PATCH /admin/cycles/:cycleId', () => {
           },
         }).then((response) => response);
         await waitForChurchLockWaiter(holder);
-        await holder.query(`UPDATE cycle SET state = 'sent' WHERE id = $1`, [
+        await holder.query(`UPDATE cycle SET state = 'open' WHERE id = $1`, [
           target.id,
         ]);
         await holder.query('COMMIT');
@@ -2171,7 +2171,7 @@ describe('PATCH /admin/cycles/:cycleId', () => {
         expect(await storedCycle(target.id)).toMatchObject({
           name: 'October',
           endDate: '2026-10-25',
-          state: 'sent',
+          state: 'open',
         });
       } finally {
         await holder.end();

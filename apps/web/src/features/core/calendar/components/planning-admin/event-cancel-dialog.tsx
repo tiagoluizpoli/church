@@ -42,7 +42,7 @@ const REFRESHING_REFUSALS = new Set([
 ]);
 
 /**
- * Irreversibly cancels a future scheduled Event of a Sent Cycle. Opening the
+ * Irreversibly cancels a future scheduled Event of an Open Cycle. Opening the
  * dialog previews the impact (who is told now, open SwapRequests); confirm
  * stays disabled until the localized fixed word is typed, even with no
  * impact, and the success state shows the server's recalculated result.
@@ -66,12 +66,12 @@ export function EventCancelDialog({
   const [typed, setTyped] = useState('');
   const [hide, setHide] = useState(false);
   const queryClient = useQueryClient();
-  const { sentEventCancelled } = useCalendarChangeReads();
+  const { openEventCancelled } = useCalendarChangeReads();
   const refreshCancelled = () =>
     refreshPlanning({
       queryClient,
       cycleId,
-      reads: [CANCELLATION_NOTICE_READS, ...sentEventCancelled],
+      reads: [CANCELLATION_NOTICE_READS, ...openEventCancelled],
     });
   // Started or changed elsewhere: refresh so the review drops "Cancelar",
   // which unmounts this dialog, so its reason goes in a toast too.

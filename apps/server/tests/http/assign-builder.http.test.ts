@@ -124,7 +124,7 @@ describe('builder read', () => {
       name: 'August',
       startDate: new Date('2026-08-01T00:00:00Z'),
       endDate: new Date('2026-08-31T00:00:00Z'),
-      state: 'sent',
+      state: 'open',
     });
     await createSchedulingPhase3EventGraph({
       churchId: seed.churchAId,
@@ -196,7 +196,7 @@ describe('builder read', () => {
       name: 'August',
       startDate: new Date('2026-08-01T00:00:00Z'),
       endDate: new Date('2026-08-31T00:00:00Z'),
-      state: 'sent',
+      state: 'open',
     });
     const graph = await createSchedulingPhase3EventGraph({
       churchId: seed.churchAId,
@@ -270,7 +270,7 @@ describe('builder read', () => {
       name: 'August',
       startDate: new Date('2026-08-01T00:00:00Z'),
       endDate: new Date('2026-08-31T00:00:00Z'),
-      state: 'sent',
+      state: 'open',
     });
     const graphOn = (title: string, day: string) =>
       createSchedulingPhase3EventGraph({
@@ -396,7 +396,7 @@ describe('builder read', () => {
       name: 'August',
       startDate: new Date('2026-08-01T00:00:00Z'),
       endDate: new Date('2026-08-31T00:00:00Z'),
-      state: 'sent',
+      state: 'open',
     });
     const other = await buildMinistry({
       db,
@@ -486,7 +486,7 @@ it('keeps builder and eligible read query counts bounded as assignment history g
     name: 'August',
     startDate: new Date('2026-08-01Z'),
     endDate: new Date('2026-08-31Z'),
-    state: 'sent',
+    state: 'open',
   });
   let targetShiftId = '';
   for (let index = 0; index < 3; index++) {
@@ -521,7 +521,7 @@ it('keeps builder and eligible read query counts bounded as assignment history g
     name: 'July',
     startDate: new Date('2026-07-01Z'),
     endDate: new Date('2026-07-31Z'),
-    state: 'sent',
+    state: 'open',
   });
   const addHistory = async (index: number) => {
     const graph = await createSchedulingPhase3EventGraph({
@@ -595,7 +595,7 @@ it('keeps the builder read at a fixed statement count as the Cycle gains Events 
     name: 'August',
     startDate: new Date('2026-08-01Z'),
     endDate: new Date('2026-08-31Z'),
-    state: 'sent',
+    state: 'open',
   });
   const addServedEvent = async (day: number) => {
     const start = new Date(`2026-08-${day}T09:00:00Z`);

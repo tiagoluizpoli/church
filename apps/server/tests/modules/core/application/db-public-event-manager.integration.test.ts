@@ -31,7 +31,7 @@ const NOW = at('2026-12-01T00:00');
 describe('DbPublicEventManager', () => {
   let churchId: string;
   let otherChurchId: string;
-  let sentCycleId: string;
+  let openCycleId: string;
   let draftCycleId: string;
 
   beforeEach(async () => {
@@ -43,11 +43,11 @@ describe('DbPublicEventManager', () => {
       startDate: new Date('2026-12-01'),
       endDate: new Date('2026-12-31'),
     };
-    sentCycleId = (
+    openCycleId = (
       await createSchedulingPhase3Cycle({
         churchId,
-        name: 'Sent',
-        state: 'sent',
+        name: 'Open',
+        state: 'open',
         ...window,
       })
     ).id;
@@ -82,7 +82,7 @@ describe('DbPublicEventManager', () => {
     const created = await buildEvent({
       db: schedulingTestDb,
       churchId: owner,
-      cycleId: input.cycleId ?? sentCycleId,
+      cycleId: input.cycleId ?? openCycleId,
       title: input.title,
       start: at(input.start),
       end: at(input.end ?? plusHour(input.start)),
@@ -122,7 +122,7 @@ describe('DbPublicEventManager', () => {
       after: input.after,
     });
 
-  it('shows only public blocks of sent-Cycle Events, excluding draft Cycles and private-only Events', async () => {
+  it('shows only public blocks of open-Cycle Events, excluding draft Cycles and private-only Events', async () => {
     const shown = await publicEvent({
       title: 'Sunday',
       start: '2026-12-06T12:00',
@@ -161,7 +161,7 @@ describe('DbPublicEventManager', () => {
         await createSchedulingPhase3Cycle({
           churchId: otherChurchId,
           name: 'S',
-          state: 'sent',
+          state: 'open',
           startDate: new Date('2026-12-01'),
           endDate: new Date('2026-12-31'),
         })
@@ -337,7 +337,7 @@ describe('DbPublicEventManager', () => {
         newEnd: at(d),
         movedAt: at(movedAt),
       });
-    // Moved: as-sent 12:00 -> 14:00 -> current 12:00 (we then fix current below)
+    // Moved: as-opened 12:00 -> 14:00 -> current 12:00 (we then fix current below)
     await move(
       requireId(movedBlock),
       '2026-12-19T12:00',

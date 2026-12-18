@@ -376,13 +376,13 @@ describe('DELETE /admin/cycles/:cycleId/events/:eventId', () => {
     expect(await counts()).toEqual(before);
   });
 
-  it('returns 409 for a Sent Cycle with a draft Event and for a Past Cycle', async () => {
+  it('returns 409 for an Open Cycle with a draft Event and for a Past Cycle', async () => {
     const seed = await signIn();
-    for (const state of ['sent', 'past-from-sent'] as const) {
+    for (const state of ['open', 'past-from-open'] as const) {
       const target = await seedCycle({
         churchId: seed.churchAId,
         state,
-        ...(state === 'past-from-sent'
+        ...(state === 'past-from-open'
           ? { startDate: '2026-08-01', endDate: '2026-08-14' }
           : {}),
       });

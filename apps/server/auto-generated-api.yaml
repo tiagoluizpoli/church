@@ -353,8 +353,8 @@ paths:
       description: "Five independently derived setup facts of the Active Church: an
         active Ministry; one active Ministry holding both an active Sector and
         an active Role; an issued leader-level Ministry Invitation (pending or
-        accepted); an event template; and a Cycle ever sent, which an expired
-        unsent draft never is. Nothing is persisted."
+        accepted); an event template; and a Cycle ever opened, which an expired
+        never-opened draft never is. Nothing is persisted."
       responses:
         "200":
           description: Default Response
@@ -375,7 +375,7 @@ paths:
                     type: boolean
                   hasEventTemplate:
                     type: boolean
-                  hasEverSentCycle:
+                  hasEverOpenedCycle:
                     type: boolean
                 required:
                   - churchId
@@ -383,7 +383,7 @@ paths:
                   - hasMinistryWithSectorsAndRoles
                   - hasInvitedLeader
                   - hasEventTemplate
-                  - hasEverSentCycle
+                  - hasEverOpenedCycle
                 additionalProperties: false
         "401":
           description: Default Response
@@ -520,7 +520,7 @@ paths:
                     type: string
                     enum:
                       - draft
-                      - sent
+                      - open
                       - past
                   createdAt:
                     type: string
@@ -683,7 +683,7 @@ paths:
             type: string
             enum:
               - draft
-              - sent
+              - open
               - past
           in: query
           name: state
@@ -748,7 +748,7 @@ paths:
                           type: string
                           enum:
                             - draft
-                            - sent
+                            - open
                             - past
                         createdAt:
                           type: string
@@ -805,7 +805,7 @@ paths:
                         type: integer
                         minimum: -9007199254740991
                         maximum: 9007199254740991
-                      sent:
+                      open:
                         type: integer
                         minimum: -9007199254740991
                         maximum: 9007199254740991
@@ -815,7 +815,7 @@ paths:
                         maximum: 9007199254740991
                     required:
                       - draft
-                      - sent
+                      - open
                       - past
                     additionalProperties: false
                 required:
@@ -971,7 +971,7 @@ paths:
                         type: string
                         enum:
                           - draft
-                          - sent
+                          - open
                           - past
                       createdAt:
                         type: string
@@ -1013,7 +1013,7 @@ paths:
                         type: string
                         enum:
                           - draft
-                          - sent
+                          - open
                           - past
                       createdAt:
                         type: string
@@ -1156,7 +1156,7 @@ paths:
                         type: string
                         enum:
                           - draft
-                          - sent
+                          - open
                           - past
                       createdAt:
                         type: string
@@ -1423,7 +1423,7 @@ paths:
         submitted together as an inclusive CalendarDay range. The Cycle never
         conflicts with itself. A range sharing a day with another Cycle, or
         excluding the Church-local start day of any owned Event, is refused;
-        Events are never moved. Sent and Past Cycles are refused.
+        Events are never moved. Open and Past Cycles are refused.
       requestBody:
         required: true
         content:
@@ -1481,7 +1481,7 @@ paths:
                     type: string
                     enum:
                       - draft
-                      - sent
+                      - open
                       - past
                   createdAt:
                     type: string
@@ -1660,7 +1660,7 @@ paths:
       tags:
         - planning
       description: Hard-delete a Draft Cycle with every Event, Time Block and
-        participation it owns. Sent and Past Cycles are refused.
+        participation it owns. Open and Past Cycles are refused.
       parameters:
         - schema:
             type: string
@@ -1801,17 +1801,17 @@ paths:
                   - error
                   - message
                 additionalProperties: false
-  /api/v1/admin/cycles/{cycleId}/send-summary:
+  /api/v1/admin/cycles/{cycleId}/open-summary:
     get:
-      operationId: getCycleSendSummary
-      summary: Summarize a Draft Cycle before Send
+      operationId: getCycleOpenSummary
+      summary: Summarize a Draft Cycle before Open
       tags:
         - planning
       description: "Advisory confirmation facts for a Draft Cycle: its Event count and
-        the distinct active Ministries the Usual setup would pre-fill. Send
+        the distinct active Ministries the Usual setup would pre-fill. Open
         rechecks everything itself. Refuses an empty Draft (EMPTY_CYCLE), legacy
         Events breaking the final-graph rules (INVALID_CYCLE_EVENTS) and
-        Sent/Past Cycles."
+        Open/Past Cycles."
       parameters:
         - schema:
             type: string
@@ -1970,18 +1970,18 @@ paths:
                   - error
                   - message
                 additionalProperties: false
-  /api/v1/admin/cycles/{cycleId}/send:
+  /api/v1/admin/cycles/{cycleId}/open:
     post:
-      operationId: sendCycle
-      summary: Send a Cycle
+      operationId: openCycle
+      summary: Open a Cycle
       tags:
         - planning
-      description: "Send a Draft Cycle to its Ministries in one transaction: schedule
+      description: "Open a Draft Cycle to its Ministries in one transaction: schedule
         its Events, pre-fill staffing from the Usual setup and enqueue one
         Cycle-ready Notification per User leading an active Ministry. Refuses an
         empty Draft (EMPTY_CYCLE), legacy Events breaking the final-graph rules
         (INVALID_CYCLE_EVENTS), a Draft already holding staffing
-        (DRAFT_STAFFING_RECONCILIATION_REQUIRED) and Sent/Past Cycles
+        (DRAFT_STAFFING_RECONCILIATION_REQUIRED) and Open/Past Cycles
         (ILLEGAL_STATE_TRANSITION)."
       parameters:
         - schema:
@@ -4670,11 +4670,11 @@ paths:
         - planning
       description: Create a one-off or multi-day Event and every one of its
         EventTimeBlocks together, with its participation scaffold and no
-        staffing. A Draft Cycle saves a Draft Event; a Sent Cycle saves a
+        staffing. A Draft Cycle saves a Draft Event; an Open Cycle saves a
         scheduled Event, every active Ministry starts Not served at its Schedule
         stage, and affected leaders get an N10 Notification. Its Church-local
         start day must fall within the inclusive Cycle; its end may spill past
-        it. A Sent Cycle refuses a start that is not in the future
+        it. An Open Cycle refuses a start that is not in the future
         (TIME_IN_PAST).
       requestBody:
         required: true
@@ -5280,8 +5280,8 @@ paths:
       summary: Delete a Draft Event
       tags:
         - planning
-      description: Hard-delete an unsent Draft Event of a Draft Cycle with its draft
-        calendar and participation data. No Notification is created.
+      description: Hard-delete a never-opened Draft Event of a Draft Cycle with its
+        draft calendar and participation data. No Notification is created.
       parameters:
         - schema:
             type: string
@@ -5417,10 +5417,10 @@ paths:
   /api/v1/admin/cycles/{cycleId}/events/{eventId}/details:
     patch:
       operationId: updatePlanningEventDetails
-      summary: Edit the details of a Sent Event
+      summary: Edit the details of an Open Event
       tags:
         - planning
-      description: Change only the title and location of an Event in a Sent Cycle;
+      description: Change only the title and location of an Event in an Open Cycle;
         omitting the location clears it. EventTimeBlocks, Shifts and Assignments
         are untouched and no Notification is created. Past Cycles are read-only,
         and a cancelled Event is refused (EVENT_CANCELLED).
@@ -5706,7 +5706,7 @@ paths:
       summary: Preview cancelling an Event
       tags:
         - planning
-      description: "Preview cancelling a scheduled Event of a Sent Cycle, writing and
+      description: "Preview cancelling a scheduled Event of an Open Cycle, writing and
         sending nothing. Returns the scope bounds, the distinct published
         Volunteers who would be told (N9) and the Ministries they span, one
         told-count row per participating Ministry, and the open SwapRequests
@@ -5935,7 +5935,7 @@ paths:
       summary: Cancel an Event
       tags:
         - planning
-      description: "Irreversibly cancel a scheduled Event of a Sent Cycle. The
+      description: "Irreversibly cancel a scheduled Event of an Open Cycle. The
         confirmation must be the request locale's fixed word (cancel /
         cancelar), trimmed and case-insensitive, else 422 VALIDATION_ERROR
         reason CANCEL_CONFIRMATION. Recalculates the impact under the Church and
@@ -6546,7 +6546,7 @@ paths:
       summary: Preview moving an Event
       tags:
         - planning
-      description: "Preview moving a scheduled Event of a Sent Cycle to a new start,
+      description: "Preview moving a scheduled Event of an Open Cycle to a new start,
         writing and sending nothing. Returns the proposed Event and
         EventTimeBlock bounds (duration preserved, one delta for the Event, its
         EventTimeBlocks and Shifts) and a typed clash row, with Volunteer and
@@ -6855,7 +6855,7 @@ paths:
       summary: Move an Event
       tags:
         - planning
-      description: "Move a scheduled Event of a Sent Cycle to a new start.
+      description: "Move a scheduled Event of an Open Cycle to a new start.
         Recalculates the clashes under the Church lock shared with Assignment
         creation (never trusting a preview), applies one delta to the Event, its
         active EventTimeBlocks and their Shifts, and withdraws only the active
@@ -7173,11 +7173,11 @@ paths:
   /api/v1/admin/cycles/{cycleId}/events/{eventId}/edit/preview:
     post:
       operationId: previewPlanningEventEdit
-      summary: Preview editing a sent Event
+      summary: Preview editing an open Event
       tags:
         - planning
-      description: "Preview new bounds and EventTimeBlocks for a scheduled Event of a
-        Sent Cycle, writing and sending nothing. A block with `id` keeps that
+      description: "Preview new bounds and EventTimeBlocks for a scheduled Event of an
+        Open Cycle, writing and sending nothing. A block with `id` keeps that
         active block, one without is added and a left-out block is dropped. Each
         kept Shift keeps its share of its block. Returns the proposed bounds, a
         row per kept, added or dropped block and a typed clash row, with
@@ -7539,11 +7539,11 @@ paths:
   /api/v1/admin/cycles/{cycleId}/events/{eventId}/edit:
     post:
       operationId: editPlanningEvent
-      summary: Edit a sent Event
+      summary: Edit an open Event
       tags:
         - planning
-      description: "Apply new bounds and EventTimeBlocks to a scheduled Event of a
-        Sent Cycle, with the body of the edit preview. Recalculates the clashes
+      description: "Apply new bounds and EventTimeBlocks to a scheduled Event of an
+        Open Cycle, with the body of the edit preview. Recalculates the clashes
         under the Church lock shared with Assignment creation (never trusting a
         preview) and withdraws only the active Assignments whose new Shift would
         strictly overlap another active Assignment of their Volunteer: each is
@@ -8137,7 +8137,7 @@ paths:
       summary: Preview moving an EventTimeBlock
       tags:
         - planning
-      description: "Preview moving one EventTimeBlock of a scheduled Event in a Sent
+      description: "Preview moving one EventTimeBlock of a scheduled Event in an Open
         Cycle to a new start, writing and sending nothing. Only that block and
         its Shifts move (duration preserved); the Event bounds stretch to
         contain it, never shrink. Returns the proposed bounds and a typed clash
@@ -8465,7 +8465,7 @@ paths:
       summary: Move an EventTimeBlock
       tags:
         - planning
-      description: Move one EventTimeBlock of a scheduled Event in a Sent Cycle to a
+      description: Move one EventTimeBlock of a scheduled Event in an Open Cycle to a
         new start under the same Church lock and recalculation as an Event move.
         Only that block and its Shifts move; the Event bounds stretch, never
         shrink. Withdraws only the active Assignments of the block that would
@@ -8805,7 +8805,7 @@ paths:
       tags:
         - planning
       description: Preview cancelling one future EventTimeBlock of a scheduled Event
-        in a Sent Cycle, writing and sending nothing. Same impact shape as the
+        in an Open Cycle, writing and sending nothing. Same impact shape as the
         Event preview, limited to that block. Refuses as the Event preview does;
         a block that has started is ADMIN_CANCELLATION_WINDOW_CLOSED, a
         cancelled block is ILLEGAL_STATE_TRANSITION, an unknown or foreign block
@@ -9055,7 +9055,7 @@ paths:
       tags:
         - planning
       description: "Irreversibly cancel one future EventTimeBlock of a scheduled Event
-        in a Sent Cycle, under the same confirmation word, locks and single
+        in an Open Cycle, under the same confirmation word, locks and single
         transaction as an Event cancellation but limited to that block: only its
         Assignments, SwapRequests, UnavailableShifts and last-told entries are
         touched, N9 lists only its published Shifts and N10 carries the block
@@ -9708,7 +9708,7 @@ paths:
       tags:
         - planning
       description: "Set a Ministry's defaultDirection (all_in or all_out) for
-        source-linked EventTimeBlocks with no UsualSetup entry at Send: all_out
+        source-linked EventTimeBlocks with no UsualSetup entry at Open: all_out
         (the default) excludes them, all_in includes them with one whole-block
         Shift and no requirements. An explicit UsualSetup entry always wins, and
         source-less blocks are never auto-included."
@@ -17042,7 +17042,7 @@ paths:
         - prepare
       description: "List one row per Ministry and Cycle with its derived stage: every
         active Ministry for a ChurchAdmin, the led ones for a leader. `period`
-        picks Sent Cycles (`current`, the default), Past Cycles or both.
+        picks Open Cycles (`current`, the default), Past Cycles or both.
         Ministry, stage, search (Ministry or Cycle name) and `attention`
         (current Schedules that wait on the leader: not serving excluded,
         Published only with an open Swap request) filters combine before
@@ -17150,7 +17150,7 @@ paths:
                               type: string
                               enum:
                                 - draft
-                                - sent
+                                - open
                                 - past
                           required:
                             - id
@@ -17363,7 +17363,7 @@ paths:
       tags:
         - prepare
       description: "Totals over the caller's Ministries (every active one for a
-        ChurchAdmin, the led ones for a leader): for each of the latest six Sent
+        ChurchAdmin, the led ones for a leader): for each of the latest six Open
         or Past Cycles, oldest first, the requirement headcount (`needed`), the
         seats held by a draft or pending assignment (`filled`, capped per
         requirement), and availability checks asked and answered; plus, for the
@@ -17543,7 +17543,7 @@ paths:
       summary: Get one of the caller's Schedules
       tags:
         - prepare
-      description: Read one Ministry's Schedule of one Sent or Past Cycle, shaped as a
+      description: Read one Ministry's Schedule of one Open or Past Cycle, shaped as a
         `listSchedules` row. 404 when the Ministry is archived or outside the
         caller's led Ministries (a ChurchAdmin reaches every active one), the
         Cycle is a Draft, or either is unknown.
@@ -17602,7 +17602,7 @@ paths:
                         type: string
                         enum:
                           - draft
-                          - sent
+                          - open
                           - past
                     required:
                       - id

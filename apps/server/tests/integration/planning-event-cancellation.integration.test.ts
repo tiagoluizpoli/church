@@ -62,7 +62,7 @@ import { buildDrizzleCalendarChanges } from '@/tests/test-support/calendar-chang
 import {
   at,
   CHURCH_OCTOBER_1_NOON,
-  seedSentSunday,
+  seedOpenSunday,
 } from '@/tests/test-support/cancellation-fixture';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { buildDrizzleSwapRequestCoverDependencies } from '@/tests/test-support/swap-request-cover-notices';
@@ -118,7 +118,7 @@ async function statusOf(assignmentId: string) {
 
 describe('cancellation repository operations', () => {
   it('lists the scope active Assignments with published, open-request and Shift-line facts', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     const { churchId, eventId, welcomeId } = sunday;
 
     const whole = await assignmentRepository.listCancellationScopeAssignments({
@@ -178,7 +178,7 @@ describe('cancellation repository operations', () => {
   });
 
   it('deletes only the cancelled blocks UnavailableShifts, inside the Church', async () => {
-    const { churchId, welcomeId, seed, biaService } = await seedSentSunday();
+    const { churchId, welcomeId, seed, biaService } = await seedOpenSunday();
 
     const foreign = await unitOfWork.run((tx) =>
       unavailableShiftRepository.deleteScopeUnavailableShifts({
@@ -202,7 +202,7 @@ describe('cancellation repository operations', () => {
   });
 
   it('drops only the cancelled entries from last-told snapshots and keeps rows and toldAt', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     const { churchId, cycleId, ana, bia, unrelated, toldAt } = sunday;
     const cancelled = [
       AssignmentId.from(sunday.anaWelcome.assignment.id),
@@ -239,7 +239,7 @@ describe('cancellation repository operations', () => {
   });
 
   it('cancels one EventTimeBlock and leaves its sibling active', async () => {
-    const { churchId, welcomeId, serviceId } = await seedSentSunday();
+    const { churchId, welcomeId, serviceId } = await seedOpenSunday();
 
     await unitOfWork.run((tx) =>
       eventRepository.cancelEventTimeBlock({
@@ -260,7 +260,7 @@ describe('cancellation repository operations', () => {
 
 describe('DbPlanningEventManager cancellation', () => {
   it('previews the whole Event impact without writing', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     const { churchId, cycleId, eventId } = sunday;
     const snapshot = () =>
       Promise.all([
@@ -308,7 +308,7 @@ describe('DbPlanningEventManager cancellation', () => {
   });
 
   it('confirms one block: soft-cancels, audits, covers, unmarks and untells only its scope', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     const { churchId, cycleId, eventId, welcomeId, serviceId } = sunday;
     const actingUserId = UserId.from(sunday.seed.adminUserId);
     const anaAssignmentId = sunday.anaWelcome.assignment.id;
@@ -378,7 +378,7 @@ describe('DbPlanningEventManager cancellation', () => {
   });
 
   it('confirms the whole Event: every active Assignment, published or not, and nothing twice', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     const { churchId, cycleId, eventId } = sunday;
     const input = {
       churchId,
@@ -410,8 +410,8 @@ describe('DbPlanningEventManager cancellation', () => {
     );
   });
 
-  it('refuses a started scope, a foreign block and a non-Sent Cycle', async () => {
-    const sunday = await seedSentSunday();
+  it('refuses a started scope, a foreign block and a non-Open Cycle', async () => {
+    const sunday = await seedOpenSunday();
     const { churchId, cycleId, eventId, welcomeId, serviceId } = sunday;
     const preview = (
       scope: Parameters<typeof manager.previewCancellation>[0]['scope'],
@@ -517,7 +517,7 @@ function swapRequestManager(swapRequestRepo: DrizzleSwapRequestRepository) {
  */
 describe('a SwapRequest raised while confirm runs', () => {
   async function seedRace() {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     await buildChurchMembership({
       db,
       churchId: sunday.churchId,

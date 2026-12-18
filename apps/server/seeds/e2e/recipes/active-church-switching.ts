@@ -137,7 +137,7 @@ export function createActiveChurchSwitchingRecipe({
       name: 'Ciclo Natalino',
       startDate: firstWindow.startDate,
       endDate: firstWindow.endDate,
-      state: 'sent',
+      state: 'open',
     });
     // Anchored on the first's end, so it starts the day after: cycles of a
     // Church never overlap.
@@ -149,7 +149,7 @@ export function createActiveChurchSwitchingRecipe({
       name: 'Ciclo de Publicação',
       startDate: secondWindow.startDate,
       endDate: secondWindow.endDate,
-      state: 'sent',
+      state: 'open',
     });
 
     return {

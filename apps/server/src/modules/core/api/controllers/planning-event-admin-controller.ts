@@ -123,7 +123,7 @@ export class PlanningEventAdminController implements FastifyController {
           operationId: 'createPlanningEvent',
           summary: 'Create an Event with its Time blocks',
           description:
-            'Create a one-off or multi-day Event and every one of its EventTimeBlocks together, with its participation scaffold and no staffing. A Draft Cycle saves a Draft Event; a Sent Cycle saves a scheduled Event, every active Ministry starts Not served at its Schedule stage, and affected leaders get an N10 Notification. Its Church-local start day must fall within the inclusive Cycle; its end may spill past it. A Sent Cycle refuses a start that is not in the future (TIME_IN_PAST).',
+            'Create a one-off or multi-day Event and every one of its EventTimeBlocks together, with its participation scaffold and no staffing. A Draft Cycle saves a Draft Event; an Open Cycle saves a scheduled Event, every active Ministry starts Not served at its Schedule stage, and affected leaders get an N10 Notification. Its Church-local start day must fall within the inclusive Cycle; its end may spill past it. An Open Cycle refuses a start that is not in the future (TIME_IN_PAST).',
           body: createPlanningEventBodySchema,
           response: {
             201: eventGraphResponseSchema,
@@ -183,9 +183,9 @@ export class PlanningEventAdminController implements FastifyController {
           params: cycleEventParamsSchema,
           tags: ['planning'],
           operationId: 'updatePlanningEventDetails',
-          summary: 'Edit the details of a Sent Event',
+          summary: 'Edit the details of an Open Event',
           description:
-            'Change only the title and location of an Event in a Sent Cycle; omitting the location clears it. EventTimeBlocks, Shifts and Assignments are untouched and no Notification is created. Past Cycles are read-only, and a cancelled Event is refused (EVENT_CANCELLED).',
+            'Change only the title and location of an Event in an Open Cycle; omitting the location clears it. EventTimeBlocks, Shifts and Assignments are untouched and no Notification is created. Past Cycles are read-only, and a cancelled Event is refused (EVENT_CANCELLED).',
           body: updatePlanningEventDetailsBodySchema,
           response: {
             200: eventGraphResponseSchema,
@@ -219,7 +219,7 @@ export class PlanningEventAdminController implements FastifyController {
           operationId: 'deletePlanningEvent',
           summary: 'Delete a Draft Event',
           description:
-            'Hard-delete an unsent Draft Event of a Draft Cycle with its draft calendar and participation data. No Notification is created.',
+            'Hard-delete a never-opened Draft Event of a Draft Cycle with its draft calendar and participation data. No Notification is created.',
           response: { 204: z.null(), ...authErrorResponses },
         },
       },
@@ -244,7 +244,7 @@ export class PlanningEventAdminController implements FastifyController {
           operationId: 'previewPlanningEventCancellation',
           summary: 'Preview cancelling an Event',
           description:
-            'Preview cancelling a scheduled Event of a Sent Cycle, writing and sending nothing. Returns the scope bounds, the distinct published Volunteers who would be told (N9) and the Ministries they span, one told-count row per participating Ministry, and the open SwapRequests that would close. Advisory only: confirm recalculates. Refuses a Draft or Past Cycle or non-scheduled Event (ILLEGAL_STATE_TRANSITION) and an Event that has started (ADMIN_CANCELLATION_WINDOW_CLOSED).',
+            'Preview cancelling a scheduled Event of an Open Cycle, writing and sending nothing. Returns the scope bounds, the distinct published Volunteers who would be told (N9) and the Ministries they span, one told-count row per participating Ministry, and the open SwapRequests that would close. Advisory only: confirm recalculates. Refuses a Draft or Past Cycle or non-scheduled Event (ILLEGAL_STATE_TRANSITION) and an Event that has started (ADMIN_CANCELLATION_WINDOW_CLOSED).',
           response: {
             200: cancellationImpactResponseSchema,
             ...authErrorResponses,
@@ -274,7 +274,7 @@ export class PlanningEventAdminController implements FastifyController {
           operationId: 'cancelPlanningEvent',
           summary: 'Cancel an Event',
           description:
-            "Irreversibly cancel a scheduled Event of a Sent Cycle. The confirmation must be the request locale's fixed word (cancel / cancelar), trimmed and case-insensitive, else 422 VALIDATION_ERROR reason CANCEL_CONFIRMATION. Recalculates the impact under the Church and Event Participation locks, then in one transaction: soft-cancels and audits (event_cancelled, acting User) every active Assignment, closes their open SwapRequests as covered without N8, deletes their UnavailableShifts, drops only their last-told entries, enqueues N9 per published Volunteer and N10 per leader, and cancels the Event. Returns the actual impact. Refuses as preview does; a racing confirm gets ILLEGAL_STATE_TRANSITION.",
+            "Irreversibly cancel a scheduled Event of an Open Cycle. The confirmation must be the request locale's fixed word (cancel / cancelar), trimmed and case-insensitive, else 422 VALIDATION_ERROR reason CANCEL_CONFIRMATION. Recalculates the impact under the Church and Event Participation locks, then in one transaction: soft-cancels and audits (event_cancelled, acting User) every active Assignment, closes their open SwapRequests as covered without N8, deletes their UnavailableShifts, drops only their last-told entries, enqueues N9 per published Volunteer and N10 per leader, and cancels the Event. Returns the actual impact. Refuses as preview does; a racing confirm gets ILLEGAL_STATE_TRANSITION.",
           body: cancelPlanningEventBodySchema,
           response: {
             200: cancellationImpactResponseSchema,
@@ -380,7 +380,7 @@ export class PlanningEventAdminController implements FastifyController {
           operationId: 'previewPlanningEventMove',
           summary: 'Preview moving an Event',
           description:
-            'Preview moving a scheduled Event of a Sent Cycle to a new start, writing and sending nothing. Returns the proposed Event and EventTimeBlock bounds (duration preserved, one delta for the Event, its EventTimeBlocks and Shifts) and a typed clash row, with Volunteer and Ministry identities, for each active Assignment that would strictly overlap another active Assignment of the Church (touching ends are compatible). Advisory only: a later confirm recalculates. Refuses a Past Cycle or non-scheduled Event (ILLEGAL_STATE_TRANSITION), an Event that has started or a target start that is not in the future (MOVE_WINDOW_CLOSED) and a final start day outside the inclusive Cycle (EVENT_OUTSIDE_CYCLE); the end may spill.',
+            'Preview moving a scheduled Event of an Open Cycle to a new start, writing and sending nothing. Returns the proposed Event and EventTimeBlock bounds (duration preserved, one delta for the Event, its EventTimeBlocks and Shifts) and a typed clash row, with Volunteer and Ministry identities, for each active Assignment that would strictly overlap another active Assignment of the Church (touching ends are compatible). Advisory only: a later confirm recalculates. Refuses a Past Cycle or non-scheduled Event (ILLEGAL_STATE_TRANSITION), an Event that has started or a target start that is not in the future (MOVE_WINDOW_CLOSED) and a final start day outside the inclusive Cycle (EVENT_OUTSIDE_CYCLE); the end may spill.',
           body: movePlanningEventBodySchema,
           response: {
             200: eventMovePreviewResponseSchema,
@@ -415,7 +415,7 @@ export class PlanningEventAdminController implements FastifyController {
           operationId: 'movePlanningEvent',
           summary: 'Move an Event',
           description:
-            'Move a scheduled Event of a Sent Cycle to a new start. Recalculates the clashes under the Church lock shared with Assignment creation (never trusting a preview), applies one delta to the Event, its active EventTimeBlocks and their Shifts, and withdraws only the active Assignments that would strictly overlap another active Assignment of the Church: each is audited, its open SwapRequest closes as covered, and it is deleted. Kept Assignments keep their identity, UnavailableShifts and open SwapRequests; last-told snapshots are untouched, so Send updates tells Volunteers. Returns the moved graph and the actual withdrawals. Refuses as preview does, and a start equal to the current one (MOVE_UNCHANGED).',
+            'Move a scheduled Event of an Open Cycle to a new start. Recalculates the clashes under the Church lock shared with Assignment creation (never trusting a preview), applies one delta to the Event, its active EventTimeBlocks and their Shifts, and withdraws only the active Assignments that would strictly overlap another active Assignment of the Church: each is audited, its open SwapRequest closes as covered, and it is deleted. Kept Assignments keep their identity, UnavailableShifts and open SwapRequests; last-told snapshots are untouched, so Send updates tells Volunteers. Returns the moved graph and the actual withdrawals. Refuses as preview does, and a start equal to the current one (MOVE_UNCHANGED).',
           body: movePlanningEventBodySchema,
           response: {
             200: eventMoveResponseSchema,
@@ -449,9 +449,9 @@ export class PlanningEventAdminController implements FastifyController {
           params: cycleEventParamsSchema,
           tags: ['planning'],
           operationId: 'previewPlanningEventEdit',
-          summary: 'Preview editing a sent Event',
+          summary: 'Preview editing an open Event',
           description:
-            "Preview new bounds and EventTimeBlocks for a scheduled Event of a Sent Cycle, writing and sending nothing. A block with `id` keeps that active block, one without is added and a left-out block is dropped. Each kept Shift keeps its share of its block. Returns the proposed bounds, a row per kept, added or dropped block and a typed clash row, with Volunteer and Ministry identities, for each active Assignment whose new Shift would strictly overlap another active Assignment of its Volunteer (touching ends are compatible; of two of the Event's own, the earlier is kept). Advisory only: a later apply recalculates. Allowed while the Event runs. Refuses a Past Cycle or non-scheduled Event (ILLEGAL_STATE_TRANSITION), an ended Event (EDIT_WINDOW_CLOSED), a new or changed time that is not in the future (TIME_IN_PAST: a past time may only stay as stored), a proposal breaking the final-graph rules (VALIDATION_ERROR, EVENT_OUTSIDE_CYCLE), a dropped block with active Assignments (STAFFED_EVENT_TIME_BLOCK_DROP: cancel it instead) and an unknown or foreign block (404).",
+            "Preview new bounds and EventTimeBlocks for a scheduled Event of an Open Cycle, writing and sending nothing. A block with `id` keeps that active block, one without is added and a left-out block is dropped. Each kept Shift keeps its share of its block. Returns the proposed bounds, a row per kept, added or dropped block and a typed clash row, with Volunteer and Ministry identities, for each active Assignment whose new Shift would strictly overlap another active Assignment of its Volunteer (touching ends are compatible; of two of the Event's own, the earlier is kept). Advisory only: a later apply recalculates. Allowed while the Event runs. Refuses a Past Cycle or non-scheduled Event (ILLEGAL_STATE_TRANSITION), an ended Event (EDIT_WINDOW_CLOSED), a new or changed time that is not in the future (TIME_IN_PAST: a past time may only stay as stored), a proposal breaking the final-graph rules (VALIDATION_ERROR, EVENT_OUTSIDE_CYCLE), a dropped block with active Assignments (STAFFED_EVENT_TIME_BLOCK_DROP: cancel it instead) and an unknown or foreign block (404).",
           body: editPlanningEventBodySchema,
           response: {
             200: eventEditPreviewResponseSchema,
@@ -481,9 +481,9 @@ export class PlanningEventAdminController implements FastifyController {
           params: cycleEventParamsSchema,
           tags: ['planning'],
           operationId: 'editPlanningEvent',
-          summary: 'Edit a sent Event',
+          summary: 'Edit an open Event',
           description:
-            'Apply new bounds and EventTimeBlocks to a scheduled Event of a Sent Cycle, with the body of the edit preview. Recalculates the clashes under the Church lock shared with Assignment creation (never trusting a preview) and withdraws only the active Assignments whose new Shift would strictly overlap another active Assignment of their Volunteer: each is audited, its open SwapRequest closes as covered, and it is deleted. The Event and its kept blocks take the new times, a Shift still to come keeping its share of the rest of its block, a running one its start and an ended one its times; kept Assignments keep their identity, UnavailableShifts and open SwapRequests. A block without `id` is added with a Shift per Participation; a left-out unstaffed block is cancelled, never deleted. Last-told snapshots are untouched, so Send updates tells Volunteers (never about a started Shift); the leaders of the affected Ministries get the Event changed alert. Returns the edited graph and the actual withdrawals. Refuses as the preview does.',
+            'Apply new bounds and EventTimeBlocks to a scheduled Event of an Open Cycle, with the body of the edit preview. Recalculates the clashes under the Church lock shared with Assignment creation (never trusting a preview) and withdraws only the active Assignments whose new Shift would strictly overlap another active Assignment of their Volunteer: each is audited, its open SwapRequest closes as covered, and it is deleted. The Event and its kept blocks take the new times, a Shift still to come keeping its share of the rest of its block, a running one its start and an ended one its times; kept Assignments keep their identity, UnavailableShifts and open SwapRequests. A block without `id` is added with a Shift per Participation; a left-out unstaffed block is cancelled, never deleted. Last-told snapshots are untouched, so Send updates tells Volunteers (never about a started Shift); the leaders of the affected Ministries get the Event changed alert. Returns the edited graph and the actual withdrawals. Refuses as the preview does.',
           body: editPlanningEventBodySchema,
           response: {
             200: eventMoveResponseSchema,

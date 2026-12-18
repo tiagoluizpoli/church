@@ -27,8 +27,9 @@ import type { MinistryRepository } from '@/modules/core/domain/contracts/infrast
 
 /**
  * Pre-fills inclusions, Shifts and positive ShiftRequirements from the Usual
- * setup, inside the caller's transaction. Send uses it for a whole Cycle;
- * Apply on an already-Sent Cycle uses it for the blocks it adds.
+ * setup, inside the caller's transaction. Open uses it for a whole Cycle, and
+ * a leader opting into a block while preparing uses it for that block.
+ * Templates apply only to a Draft, so Apply never uses it.
  */
 export class UsualSetupStaffingSeeder implements IUsualSetupStaffingSeeder {
   private readonly profileSeeder: IProfileSeeder;

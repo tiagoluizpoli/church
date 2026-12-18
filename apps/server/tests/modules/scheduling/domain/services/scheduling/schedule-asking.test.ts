@@ -22,7 +22,7 @@ function cycleIn(state: CycleState) {
 }
 
 const asking = {
-  cycle: cycleIn('sent'),
+  cycle: cycleIn('open'),
   churchToday: day('2026-09-30'),
   servingStates: [
     'availability_requested',
@@ -32,10 +32,10 @@ const asking = {
 };
 
 describe('cycleAskRefusal', () => {
-  it('lets a Sent Cycle be asked through its last day', () => {
+  it('lets an Open Cycle be asked through its last day', () => {
     expect(
       cycleAskRefusal({
-        cycle: cycleIn('sent'),
+        cycle: cycleIn('open'),
         churchToday: day('2026-09-30'),
       }),
     ).toBeNull();

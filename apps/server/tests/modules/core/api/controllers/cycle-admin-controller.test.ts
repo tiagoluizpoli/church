@@ -33,7 +33,7 @@ const cycleManager = {
   createCycle: vi.fn(),
   listCycles: vi.fn(),
   getCycle: vi.fn(),
-  sendCycle: vi.fn(),
+  openCycle: vi.fn(),
 };
 
 const activeChurchResolver = {
@@ -147,10 +147,10 @@ describe('Church admin planning routes', () => {
     expect(conflict.statusCode).toBe(409);
   });
 
-  it('POST /api/v1/admin/cycles/:id/send returns 204 and 403 for non-admin users', async () => {
+  it('POST /api/v1/admin/cycles/:id/open returns 204 and 403 for non-admin users', async () => {
     const ok = await app.inject({
       method: 'POST',
-      url: '/api/v1/admin/cycles/22222222-2222-4222-8222-222222222222/send',
+      url: '/api/v1/admin/cycles/22222222-2222-4222-8222-222222222222/open',
     });
 
     expect(ok.statusCode).toBe(204);
@@ -162,17 +162,17 @@ describe('Church admin planning routes', () => {
 
     const forbidden = await app.inject({
       method: 'POST',
-      url: '/api/v1/admin/cycles/22222222-2222-4222-8222-222222222222/send',
+      url: '/api/v1/admin/cycles/22222222-2222-4222-8222-222222222222/open',
     });
 
     expect(forbidden.statusCode).toBe(403);
 
-    cycleManager.sendCycle.mockRejectedValueOnce(
-      new IllegalStateTransitionError({ from: 'sent', to: 'sent' }),
+    cycleManager.openCycle.mockRejectedValueOnce(
+      new IllegalStateTransitionError({ from: 'open', to: 'open' }),
     );
     const conflict = await app.inject({
       method: 'POST',
-      url: '/api/v1/admin/cycles/22222222-2222-4222-8222-222222222222/send',
+      url: '/api/v1/admin/cycles/22222222-2222-4222-8222-222222222222/open',
     });
 
     expect(conflict.statusCode).toBe(409);
@@ -185,7 +185,7 @@ describe('Church admin request input and empty replies (#1222)', () => {
   it('GET /admin/cycles passes the parsed query filters to the manager', async () => {
     cycleManager.listCycles.mockResolvedValue({
       cycles: [],
-      counts: { draft: 0, sent: 0, past: 0 },
+      counts: { draft: 0, open: 0, past: 0 },
       eventCounts: {},
       pastMatching: 0,
       currentCycleId: null,
@@ -220,7 +220,7 @@ describe('Church admin request input and empty replies (#1222)', () => {
   });
 
   it.each([
-    ['send a Cycle', 'POST', `${cycleUrl}/send`, undefined],
+    ['open a Cycle', 'POST', `${cycleUrl}/open`, undefined],
   ] as const)('%s answers 204 with an empty body', async (_case, method, url, payload) => {
     const response = await app.inject({ method, url, payload });
 

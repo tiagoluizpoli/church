@@ -101,7 +101,7 @@ const sameBounds = ({ left, right }: BoundsPair) =>
 
 /**
  * Every write takes the Church's Cycle lock (shared with Cycle create and
- * Send) before reading mutable Cycle or child state, so conflicting Cycle and
+ * Open) before reading mutable Cycle or child state, so conflicting Cycle and
  * Event writes serialize.
  */
 export class DbPlanningEventManager implements IPlanningEventManager {
@@ -155,7 +155,7 @@ export class DbPlanningEventManager implements IPlanningEventManager {
         churchTimeZone: church.timezone,
         tx,
       });
-      // Apply is Draft-only: a Sent Cycle's staffing is decided at Send.
+      // Apply is Draft-only: an Open Cycle's staffing is decided at Open.
       if (cycle.state !== 'draft') {
         throw new IllegalStateTransitionError({
           from: cycle.state,
@@ -396,7 +396,7 @@ export class DbPlanningEventManager implements IPlanningEventManager {
         tx,
       });
       const isDraft = cycle.state === 'draft';
-      if (!isDraft && cycle.state !== 'sent') {
+      if (!isDraft && cycle.state !== 'open') {
         throw new IllegalStateTransitionError({
           from: cycle.state,
           to: 'create-event',
@@ -405,7 +405,7 @@ export class DbPlanningEventManager implements IPlanningEventManager {
 
       const graph = toProposedGraph(input);
       assertEventGraph({ graph, cycle, timeZone: church.timezone });
-      // Leaders are told of a new Event, so a Sent one must still lie ahead.
+      // Leaders are told of a new Event, so an Open one must still lie ahead.
       if (
         !isDraft &&
         compareInstants({ left: graph.start, right: now() }) <= 0
@@ -479,7 +479,7 @@ export class DbPlanningEventManager implements IPlanningEventManager {
         tx,
       });
       const currentEvent = await this.getCycleEvent({ input, tx });
-      // Draft-only: after the send, removal is the cancellation.
+      // Draft-only: after the opening, removal is the cancellation.
       if (cycle.state !== 'draft' || currentEvent.status !== 'draft') {
         throw new IllegalStateTransitionError({
           from: cycle.state === 'draft' ? currentEvent.status : cycle.state,
@@ -594,8 +594,8 @@ export class DbPlanningEventManager implements IPlanningEventManager {
         tx,
       });
       const current = await this.getCycleEvent({ input, tx });
-      // Draft Cycles keep the complete-graph edit; this is the Sent alternative.
-      if (cycle.state !== 'sent') {
+      // Draft Cycles keep the complete-graph edit; this is the Open alternative.
+      if (cycle.state !== 'open') {
         throw new IllegalStateTransitionError({
           from: cycle.state,
           to: 'update-details',
@@ -805,7 +805,7 @@ export class DbPlanningEventManager implements IPlanningEventManager {
     });
     const event = await this.getCycleEvent({ input, tx });
 
-    if (cycle.state === 'sent' && event.status !== 'draft') {
+    if (cycle.state === 'open' && event.status !== 'draft') {
       throw new IllegalStateTransitionError({ from: event.status, to: action });
     }
 
@@ -903,7 +903,7 @@ export class DbPlanningEventManager implements IPlanningEventManager {
       });
       const currentEvent = await this.getCycleEvent({ input, tx });
 
-      // Draft-only: after the send, removal is the cancellation.
+      // Draft-only: after the opening, removal is the cancellation.
       if (cycle.state !== 'draft' || currentEvent.status !== 'draft') {
         throw new IllegalStateTransitionError({
           from: cycle.state === 'draft' ? currentEvent.status : cycle.state,
@@ -1035,10 +1035,10 @@ export class DbPlanningEventManager implements IPlanningEventManager {
       tx,
     });
     const event = await this.getCycleEvent({ input, tx });
-    // Only a scheduled Event of a Sent Cycle moves; Draft has its own editor.
-    if (cycle.state !== 'sent' || event.status !== 'scheduled') {
+    // Only a scheduled Event of an Open Cycle moves; Draft has its own editor.
+    if (cycle.state !== 'open' || event.status !== 'scheduled') {
       throw new IllegalStateTransitionError({
-        from: cycle.state === 'sent' ? event.status : cycle.state,
+        from: cycle.state === 'open' ? event.status : cycle.state,
         to: 'move',
       });
     }
@@ -1159,7 +1159,7 @@ export class DbPlanningEventManager implements IPlanningEventManager {
       );
       for (const block of proposal.eventTimeBlocks) {
         if (block.change === 'added' && block.proposed) {
-          // Like a block added before the Send.
+          // Like a block added before the Open.
           const added = await this.eventTimeBlockRepository.create({
             churchId,
             input: {
@@ -1178,7 +1178,7 @@ export class DbPlanningEventManager implements IPlanningEventManager {
           changedBlockIds.push(added.id);
         }
       }
-      // After the Send nothing is deleted: a dropped (unstaffed) block is cancelled.
+      // After the Open nothing is deleted: a dropped (unstaffed) block is cancelled.
       const droppedIds = proposal.eventTimeBlocks.flatMap(
         ({ change, eventTimeBlockId }) =>
           change === 'dropped' && eventTimeBlockId ? [eventTimeBlockId] : [],
@@ -1245,10 +1245,10 @@ export class DbPlanningEventManager implements IPlanningEventManager {
       tx,
     });
     const event = await this.getCycleEvent({ input, tx });
-    // Only a scheduled Event of a Sent Cycle is edited here; Draft has its own editor.
-    if (cycle.state !== 'sent' || event.status !== 'scheduled') {
+    // Only a scheduled Event of an Open Cycle is edited here; Draft has its own editor.
+    if (cycle.state !== 'open' || event.status !== 'scheduled') {
       throw new IllegalStateTransitionError({
-        from: cycle.state === 'sent' ? event.status : cycle.state,
+        from: cycle.state === 'open' ? event.status : cycle.state,
         to: 'edit',
       });
     }
@@ -1418,10 +1418,10 @@ export class DbPlanningEventManager implements IPlanningEventManager {
       tx,
     });
     const event = await this.getCycleEvent({ input, tx });
-    // Only a scheduled Event of a Sent Cycle cancels; Draft deletes instead.
-    if (cycle.state !== 'sent' || event.status !== 'scheduled') {
+    // Only a scheduled Event of an Open Cycle cancels; Draft deletes instead.
+    if (cycle.state !== 'open' || event.status !== 'scheduled') {
       throw new IllegalStateTransitionError({
-        from: cycle.state === 'sent' ? event.status : cycle.state,
+        from: cycle.state === 'open' ? event.status : cycle.state,
         to: 'cancel',
       });
     }

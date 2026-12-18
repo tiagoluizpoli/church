@@ -54,9 +54,9 @@ const SCHEDULE_LIST_PERIOD_CYCLE_STATES: Record<
   ScheduleListPeriod,
   CycleState[]
 > = {
-  current: ['sent'],
+  current: ['open'],
   past: ['past'],
-  all: ['sent', 'past'],
+  all: ['open', 'past'],
 };
 
 /** The completion facts alone: `gapCount` is for the publisher. */
@@ -232,7 +232,7 @@ export class DbScheduleReadModel implements IScheduleReadModel {
       visibleTo,
       ministryId,
       cycleId,
-      cycleStates: ['sent', 'past'],
+      cycleStates: ['open', 'past'],
       limit: 1,
     });
     if (!row) throw new NotFoundError('Schedule not found');

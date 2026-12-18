@@ -383,7 +383,7 @@ const staffingResponseShape = {
 };
 
 export const scheduleInsightsResponseSchema = z.object({
-  /** The latest Sent or Past Cycles in scope, oldest first. */
+  /** The latest Open or Past Cycles in scope, oldest first. */
   cycles: z.array(
     z.object({
       cycleId: z.string(),

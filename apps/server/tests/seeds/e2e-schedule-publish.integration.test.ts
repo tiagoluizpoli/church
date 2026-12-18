@@ -41,14 +41,14 @@ describe('schedule-publish E2E journey recipe', () => {
     await truncateAll();
   });
 
-  it('starts every Participation unpublished on one sent cycle, with nobody assigned', async () => {
+  it('starts every Participation unpublished on one open cycle, with nobody assigned', async () => {
     const journey = await load({ anchor: ANCHOR });
 
     const [cycleRow] = await testDb
       .select({ state: cycle.state })
       .from(cycle)
       .where(eq(cycle.id, journey.cycle.id));
-    expect(cycleRow?.state).toBe('sent');
+    expect(cycleRow?.state).toBe('open');
 
     const participations = await testDb
       .select({

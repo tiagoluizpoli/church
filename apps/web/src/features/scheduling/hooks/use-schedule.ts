@@ -33,7 +33,7 @@ export function useScheduleList({ filters }: UseScheduleListInput) {
   });
 }
 
-/** One Schedule of a Sent or Past Cycle; 404 when it is outside the caller's Ministries. */
+/** One Schedule of an Open or Past Cycle; 404 when it is outside the caller's Ministries. */
 export function useSchedule({
   ministryId,
   cycleId,

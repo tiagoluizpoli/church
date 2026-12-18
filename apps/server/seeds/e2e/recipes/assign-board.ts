@@ -199,7 +199,7 @@ export function createAssignBoardRecipe({
       startDate: anchor,
       // The last of CYCLE_LENGTH_DAYS included days.
       endDate: addCalendarDays({ day: anchor, days: CYCLE_LENGTH_DAYS - 1 }),
-      state: 'sent',
+      state: 'open',
     });
 
     const service = await buildAssignEvent({

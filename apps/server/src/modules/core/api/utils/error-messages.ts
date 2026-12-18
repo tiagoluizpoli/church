@@ -97,7 +97,7 @@ export function templateCollisions(
     : undefined;
 }
 
-/** The Cycle's Events whose saved graph Send refuses, also sent to the client. */
+/** The Cycle's Events whose saved graph Open refuses, also sent to the client. */
 export function invalidEvents(
   error: DomainError,
 ): OutsideEventReference[] | undefined {

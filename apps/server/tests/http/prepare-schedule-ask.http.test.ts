@@ -327,7 +327,7 @@ async function seedSchedule() {
     name: 'September 2026',
     startDate: new Date('2026-09-01T00:00:00.000Z'),
     endDate: new Date('2026-09-30T00:00:00.000Z'),
-    state: 'sent',
+    state: 'open',
   });
   const teacher = await seedRole({ churchId, ministryId, name: 'Teacher' });
   const singer = await seedRole({ churchId, ministryId, name: 'Singer' });
@@ -1285,7 +1285,7 @@ describe('POST /prepare/cycles/:cycleId/ask-availability', () => {
         name: 'Foreign',
         startDate: new Date('2026-09-01T00:00:00.000Z'),
         endDate: new Date('2026-09-30T00:00:00.000Z'),
-        state: 'sent',
+        state: 'open',
       });
       const archived = await buildMinistry({ db, churchId, name: 'Archived' });
       await db
@@ -1566,7 +1566,7 @@ describe('PUT /prepare/cycles/:cycleId/availability-deadline', () => {
         name: 'Other Church Cycle',
         startDate: new Date('2026-09-01T00:00:00.000Z'),
         endDate: new Date('2026-09-30T00:00:00.000Z'),
-        state: 'sent',
+        state: 'open',
       });
 
       const foreignCycle = await putDeadline({

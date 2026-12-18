@@ -101,7 +101,7 @@ beforeEach(() => {
 });
 
 describe('Church admin planning routes', () => {
-  it('POST .../event-time-blocks: creates an event time block and returns 201, and returns 409 for a sent cycle', async () => {
+  it('POST .../event-time-blocks: creates an event time block and returns 201, and returns 409 for an open cycle', async () => {
     const cycleId = '22222222-2222-4222-8222-222222222222';
     const eventId = '66666666-6666-4666-8666-666666666666';
     const eventTimeBlocksUrl = `/api/v1/admin/cycles/${cycleId}/events/${eventId}/event-time-blocks`;

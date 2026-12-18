@@ -36,7 +36,7 @@ function eventOneHourLater({ start, end, blocks }: PlanningEvent) {
 }
 
 /**
- * Events and Event Time Blocks (planning): the upcoming sent Cycle's first
+ * Events and Event Time Blocks (planning): the upcoming open Cycle's first
  * Event, or the draft Cycle's for what only a draft allows, and the Event's
  * first time block.
  */
@@ -123,7 +123,7 @@ export const planningEventsRows = defineRowGroup<SchedulingTargets>({
       route: `${EVENT}/details`,
       operationId: 'updatePlanningEventDetails',
       target: 'the upcoming Event, retitled',
-      request: ({ sentEvent: event }) => ({
+      request: ({ openEvent: event }) => ({
         params: eventParams(event),
         body: { title: 'Matrix Event' },
       }),
@@ -145,7 +145,7 @@ export const planningEventsRows = defineRowGroup<SchedulingTargets>({
       route: `${EVENT}/cancel/preview`,
       operationId: 'previewPlanningEventCancellation',
       target: 'the upcoming Event',
-      request: ({ sentEvent: event }) => ({ params: eventParams(event) }),
+      request: ({ openEvent: event }) => ({ params: eventParams(event) }),
       expected: {
         signedOut: denied(401, 'UNAUTHORIZED'),
         noChurch: denied(403, 'FORBIDDEN'),
@@ -164,7 +164,7 @@ export const planningEventsRows = defineRowGroup<SchedulingTargets>({
       route: `${EVENT}/cancel`,
       operationId: 'cancelPlanningEvent',
       target: "the upcoming Event, confirmed with the locale's word",
-      request: ({ sentEvent: event }) => ({
+      request: ({ openEvent: event }) => ({
         params: eventParams(event),
         body: { confirmation: 'cancelar' },
       }),
@@ -208,7 +208,7 @@ export const planningEventsRows = defineRowGroup<SchedulingTargets>({
       route: `${EVENT}/move/preview`,
       operationId: 'previewPlanningEventMove',
       target: 'the upcoming Event, an hour later',
-      request: ({ sentEvent: event }) => ({
+      request: ({ openEvent: event }) => ({
         params: eventParams(event),
         body: { start: shiftedBy(event.start, 60) },
       }),
@@ -230,7 +230,7 @@ export const planningEventsRows = defineRowGroup<SchedulingTargets>({
       route: `${EVENT}/move`,
       operationId: 'movePlanningEvent',
       target: 'the upcoming Event, an hour later',
-      request: ({ sentEvent: event }) => ({
+      request: ({ openEvent: event }) => ({
         params: eventParams(event),
         body: { start: shiftedBy(event.start, 60) },
       }),
@@ -252,7 +252,7 @@ export const planningEventsRows = defineRowGroup<SchedulingTargets>({
       route: `${EVENT}/edit/preview`,
       operationId: 'previewPlanningEventEdit',
       target: 'the upcoming Event, an hour later',
-      request: ({ sentEvent: event }) => ({
+      request: ({ openEvent: event }) => ({
         params: eventParams(event),
         body: eventOneHourLater(event),
       }),
@@ -274,7 +274,7 @@ export const planningEventsRows = defineRowGroup<SchedulingTargets>({
       route: `${EVENT}/edit`,
       operationId: 'editPlanningEvent',
       target: 'the upcoming Event, an hour later',
-      request: ({ sentEvent: event }) => ({
+      request: ({ openEvent: event }) => ({
         params: eventParams(event),
         body: eventOneHourLater(event),
       }),
@@ -385,7 +385,7 @@ export const planningEventsRows = defineRowGroup<SchedulingTargets>({
       route: `${BLOCK}/move/preview`,
       operationId: 'previewPlanningEventTimeBlockMove',
       target: "the upcoming Event's first time block, ten minutes later",
-      request: ({ sentEvent: event }) => ({
+      request: ({ openEvent: event }) => ({
         params: blockParams(event),
         body: { start: shiftedBy(event.blocks[0]?.startTime ?? '', 10) },
       }),
@@ -407,7 +407,7 @@ export const planningEventsRows = defineRowGroup<SchedulingTargets>({
       route: `${BLOCK}/move`,
       operationId: 'movePlanningEventTimeBlock',
       target: "the upcoming Event's first time block, ten minutes later",
-      request: ({ sentEvent: event }) => ({
+      request: ({ openEvent: event }) => ({
         params: blockParams(event),
         body: { start: shiftedBy(event.blocks[0]?.startTime ?? '', 10) },
       }),
@@ -429,7 +429,7 @@ export const planningEventsRows = defineRowGroup<SchedulingTargets>({
       route: `${BLOCK}/cancel/preview`,
       operationId: 'previewPlanningEventTimeBlockCancellation',
       target: "the upcoming Event's first time block",
-      request: ({ sentEvent: event }) => ({ params: blockParams(event) }),
+      request: ({ openEvent: event }) => ({ params: blockParams(event) }),
       expected: {
         signedOut: denied(401, 'UNAUTHORIZED'),
         noChurch: denied(403, 'FORBIDDEN'),
@@ -448,7 +448,7 @@ export const planningEventsRows = defineRowGroup<SchedulingTargets>({
       route: `${BLOCK}/cancel`,
       operationId: 'cancelPlanningEventTimeBlock',
       target: "the upcoming Event's first time block, confirmed",
-      request: ({ sentEvent: event }) => ({
+      request: ({ openEvent: event }) => ({
         params: blockParams(event),
         body: { confirmation: 'cancelar' },
       }),

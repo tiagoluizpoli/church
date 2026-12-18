@@ -10,7 +10,7 @@ interface RefreshPlanningInput {
   reads: readonly InvalidateQueryFilters[];
 }
 
-/** After a sent Event or block changes: its Cycle and every read that follows the change. */
+/** After an open Event or block changes: its Cycle and every read that follows the change. */
 export function refreshPlanning({
   queryClient,
   cycleId,

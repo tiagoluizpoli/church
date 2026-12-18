@@ -6,11 +6,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { announceStateConflict } from './announce-state-conflict';
 import type {
-  CycleSendActionProps,
-  CycleSendDialogProps,
+  CycleOpenActionProps,
+  CycleOpenDialogProps,
   RefusalBody,
   RefusalInput,
-} from './cycle-send-dialog.types';
+} from './cycle-open-dialog.types';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -32,35 +32,35 @@ import { pluralMessage } from '@/shared/utils/plural';
 import { requestErrorMessage } from '@/shared/utils/request-error-message';
 import { adminApi } from '@/utils/api-instances';
 
-/** Send to Ministries, disabled with its reason while the Draft is empty. */
-export function CycleSendAction({
+/** Open Cycle, disabled with its reason while the Draft is empty. */
+export function CycleOpenAction({
   cycleId,
   cycleName,
   eventCount,
-}: CycleSendActionProps) {
+}: CycleOpenActionProps) {
   const [isConfirming, setIsConfirming] = useState(false);
   const isEmpty = eventCount === 0;
   return (
     <div className="flex flex-col items-end gap-1">
       <Button
         type="button"
-        data-testid="send-cycle-button"
+        data-testid="open-cycle-button"
         disabled={isEmpty}
-        aria-describedby={isEmpty ? 'send-cycle-empty-reason' : undefined}
+        aria-describedby={isEmpty ? 'open-cycle-empty-reason' : undefined}
         onClick={() => setIsConfirming(true)}
       >
-        {m.cycle_review_send()}
+        {m.cycle_review_open()}
       </Button>
       {isEmpty ? (
         <p
-          id="send-cycle-empty-reason"
+          id="open-cycle-empty-reason"
           className="text-muted-foreground text-xs"
         >
           {m.error_empty_cycle()}
         </p>
       ) : null}
       {isConfirming ? (
-        <CycleSendDialog
+        <CycleOpenDialog
           cycleId={cycleId}
           cycleName={cycleName}
           onClose={() => setIsConfirming(false)}
@@ -101,33 +101,33 @@ function isRecoverableSummaryError({ error }: RefusalInput) {
 function refusalMessage({ error }: RefusalInput) {
   return isAxiosError(error) && error.response
     ? requestErrorMessage(error)
-    : m.cycle_send_failed();
+    : m.cycle_open_failed();
 }
 
 function prefillMessage(count: number) {
-  if (count === 0) return m.cycle_send_prefill_zero();
+  if (count === 0) return m.cycle_open_prefill_zero();
   return pluralMessage({
     count,
-    one: m.cycle_send_prefill_one,
-    other: () => m.cycle_send_prefill_other({ count }),
+    one: m.cycle_open_prefill_one,
+    other: () => m.cycle_open_prefill_other({ count }),
   });
 }
 
 /**
- * Confirms Send to Ministries with advisory counts: Send rechecks everything
+ * Confirms Open Cycle with advisory counts: Open rechecks everything
  * itself. A failure keeps the dialog for retry; a refusal refreshes the
  * authoritative Cycle first.
  */
-export function CycleSendDialog({
+export function CycleOpenDialog({
   cycleId,
   cycleName,
   onClose,
-}: CycleSendDialogProps) {
+}: CycleOpenDialogProps) {
   const queryClient = useQueryClient();
-  const { cycleSent } = useCalendarChangeReads();
+  const { cycleOpened } = useCalendarChangeReads();
   const summary = useQuery({
-    queryKey: ['cycle-send-summary', cycleId],
-    queryFn: () => adminApi.getCycleSendSummary(cycleId),
+    queryKey: ['cycle-open-summary', cycleId],
+    queryFn: () => adminApi.getCycleOpenSummary(cycleId),
     meta: { showsOwnError: true },
     gcTime: 0,
   });
@@ -144,8 +144,8 @@ export function CycleSendDialog({
       void refreshCycle();
     }
   }, [summary.error, refreshCycle]);
-  const send = useMutation({
-    mutationFn: () => adminApi.sendCycle(cycleId),
+  const opening = useMutation({
+    mutationFn: () => adminApi.openCycle(cycleId),
     onError: async (error) => {
       // A refusal may come from a state this page has not seen yet.
       announceStateConflict({ error });
@@ -154,42 +154,42 @@ export function CycleSendDialog({
     onSuccess: async () => {
       await Promise.all([
         refreshCycle(),
-        // Sent Cycles now appear in every leader's Schedules.
-        ...cycleSent.map((filters) => queryClient.invalidateQueries(filters)),
+        // Open Cycles now appear in every leader's Schedules.
+        ...cycleOpened.map((filters) => queryClient.invalidateQueries(filters)),
       ]);
-      toast.success(m.cycle_send_success());
+      toast.success(m.cycle_open_success());
       onClose();
     },
   });
   const canRetrySummary =
     summary.isError && isRecoverableSummaryError({ error: summary.error });
   const invalidEvents = invalidEventsOf({
-    error: send.error ?? summary.error,
+    error: opening.error ?? summary.error,
   });
 
   return (
     <AlertDialog
       open
       onOpenChange={(open) => {
-        if (!open && !send.isPending) onClose();
+        if (!open && !opening.isPending) onClose();
       }}
     >
       <AlertDialogContent
-        data-testid="cycle-send-dialog"
+        data-testid="cycle-open-dialog"
         className="data-[size=default]:sm:max-w-2xl"
       >
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {m.cycle_send_title({ cycleName })}
+            {m.cycle_open_title({ cycleName })}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {m.cycle_send_irreversible()}
+            {m.cycle_open_irreversible()}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogBody className="dialog-list-fade grid gap-4 md:max-h-96">
           {summary.isPending ? (
             <Pending
-              label={m.cycle_send_summary_loading()}
+              label={m.cycle_open_summary_loading()}
               className="space-y-2"
             >
               <Skeleton className="h-4 w-full" />
@@ -197,19 +197,19 @@ export function CycleSendDialog({
             </Pending>
           ) : canRetrySummary ? (
             <RetryAlert
-              message={m.cycle_send_summary_error()}
-              testId="cycle-send-summary-error"
+              message={m.cycle_open_summary_error()}
+              testId="cycle-open-summary-error"
               onRetry={() => summary.refetch()}
               disabled={summary.isFetching}
             />
           ) : summary.data ? (
-            <ul className="space-y-1 text-sm" data-testid="cycle-send-summary">
+            <ul className="space-y-1 text-sm" data-testid="cycle-open-summary">
               <li>
                 {pluralMessage({
                   count: summary.data.eventCount,
-                  one: m.cycle_send_events_one,
+                  one: m.cycle_open_events_one,
                   other: () =>
-                    m.cycle_send_events_other({
+                    m.cycle_open_events_other({
                       count: summary.data.eventCount,
                     }),
                 })}
@@ -217,13 +217,13 @@ export function CycleSendDialog({
               <li>{prefillMessage(summary.data.prefilledMinistryCount)}</li>
             </ul>
           ) : null}
-          {send.isError || (summary.isError && !canRetrySummary) ? (
+          {opening.isError || (summary.isError && !canRetrySummary) ? (
             <div
               className="space-y-1 text-destructive text-sm"
               role="alert"
-              data-testid="cycle-send-error"
+              data-testid="cycle-open-error"
             >
-              <p>{refusalMessage({ error: send.error ?? summary.error })}</p>
+              <p>{refusalMessage({ error: opening.error ?? summary.error })}</p>
               {invalidEvents.length > 0 ? (
                 <ul className="list-disc ps-5 md:columns-2 md:gap-8">
                   {invalidEvents.map((invalid) => (
@@ -235,22 +235,24 @@ export function CycleSendDialog({
           ) : null}
         </AlertDialogBody>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={send.isPending}>
-            {m.cycle_send_cancel()}
+          <AlertDialogCancel disabled={opening.isPending}>
+            {m.cycle_open_cancel()}
           </AlertDialogCancel>
           <AlertDialogAction
             disabled={
-              send.isPending || !summary.isSuccess || summary.isFetching
+              opening.isPending || !summary.isSuccess || summary.isFetching
             }
-            data-testid="confirm-cycle-send-button"
+            data-testid="confirm-cycle-open-button"
             onClick={(event) => {
               // Keep the dialog open until the mutation settles.
               event.preventDefault();
-              if (summary.isSuccess && !summary.isFetching) send.mutate();
+              if (summary.isSuccess && !summary.isFetching) opening.mutate();
             }}
           >
-            {send.isPending ? <Spinner /> : null}
-            {send.isPending ? m.cycle_review_sending() : m.cycle_review_send()}
+            {opening.isPending ? <Spinner /> : null}
+            {opening.isPending
+              ? m.cycle_review_opening()
+              : m.cycle_review_open()}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -42,7 +42,7 @@ vi.mock('@/utils/api-instances', async () => ({
     markNotificationRead: vi.fn().mockResolvedValue({ marked: true }),
   },
   setupApi: {
-    getSetupProgress: vi.fn().mockResolvedValue({ hasEverSentCycle: true }),
+    getSetupProgress: vi.fn().mockResolvedValue({ hasEverOpenedCycle: true }),
   },
   adminApi: {
     getCycleAnchors: vi.fn().mockResolvedValue({ current: null, next: null }),

@@ -11,7 +11,7 @@ export interface PublicEventBlock {
   movePath: EventTimeBlockMovePath;
 }
 
-/** An Event of a sent Cycle with at least one public block, showing only those. */
+/** An Event of an open Cycle with at least one public block, showing only those. */
 export interface PublicEvent {
   eventId: string;
   title: string;

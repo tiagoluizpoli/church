@@ -14,7 +14,7 @@ const move = (from: number, to: number) => ({
 });
 
 describe('eventTimeBlockMovePath', () => {
-  it('shows no mark and the current time as as-sent when there are no moves', () => {
+  it('shows no mark and the current time as as-opened when there are no moves', () => {
     expect(
       eventTimeBlockMovePath({
         currentStart: at(9),
@@ -54,7 +54,7 @@ describe('eventTimeBlockMovePath', () => {
     ]);
   });
 
-  it('shows no mark when moved back to the as-sent time', () => {
+  it('shows no mark when moved back to the as-opened time', () => {
     const path = eventTimeBlockMovePath({
       currentStart: at(9),
       currentEnd: at(10),

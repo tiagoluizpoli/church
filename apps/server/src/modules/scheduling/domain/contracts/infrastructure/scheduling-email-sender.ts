@@ -67,7 +67,7 @@ export interface ScheduleUpdatedEmail
   changes: ScheduleUpdatedEmailChange[];
 }
 
-/** N2: a sent Cycle the recipient's Ministries now prepare. */
+/** N2: an open Cycle the recipient's Ministries now prepare. */
 export interface CycleReadyToPrepareEmail {
   kind: 'cycle.ready-to-prepare';
   to: string;
@@ -85,7 +85,7 @@ export interface CycleReadyToPrepareEmail {
   actionUrl: string;
 }
 
-/** N10: an admin changed an Event of a Sent Cycle. */
+/** N10: an admin changed an Event of an Open Cycle. */
 export interface EventChangedEmail {
   kind: 'event.changed';
   to: string;

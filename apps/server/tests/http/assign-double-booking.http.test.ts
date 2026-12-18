@@ -173,7 +173,7 @@ async function seedCrossMinistryOverlap({
     name: 'September 2026',
     startDate: new Date('2026-09-01T00:00:00.000Z'),
     endDate: new Date('2026-10-01T00:00:00.000Z'),
-    state: 'sent',
+    state: 'open',
   });
   const target = await createSchedulingPhase3EventGraph({
     churchId: seed.churchAId,
@@ -1902,7 +1902,7 @@ describe('requirement-bound Assignment HTTP contract', () => {
       name: 'Foreign',
       startDate: new Date('2026-09-01T00:00:00Z'),
       endDate: new Date('2026-10-01T00:00:00Z'),
-      state: 'sent',
+      state: 'open',
     });
     const foreignGraph = await createSchedulingPhase3EventGraph({
       churchId: seed.foreignChurchId,

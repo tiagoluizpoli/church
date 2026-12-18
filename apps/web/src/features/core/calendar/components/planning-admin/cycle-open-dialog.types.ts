@@ -1,10 +1,10 @@
-export interface CycleSendActionProps {
+export interface CycleOpenActionProps {
   cycleId: string;
   cycleName: string;
   eventCount: number;
 }
 
-export interface CycleSendDialogProps {
+export interface CycleOpenDialogProps {
   cycleId: string;
   cycleName: string;
   onClose: () => void;

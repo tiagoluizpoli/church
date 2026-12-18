@@ -146,7 +146,7 @@ export type GetSetupProgress200 = {
   hasMinistryWithSectorsAndRoles: boolean;
   hasInvitedLeader: boolean;
   hasEventTemplate: boolean;
-  hasEverSentCycle: boolean;
+  hasEverOpenedCycle: boolean;
 };
 
 export type GetSetupProgress401 = {
@@ -196,7 +196,7 @@ export type CreateCycle201State = typeof CreateCycle201State[keyof typeof Create
 
 export const CreateCycle201State = {
   draft: 'draft',
-  sent: 'sent',
+  open: 'open',
   past: 'past',
 } as const;
 
@@ -282,7 +282,7 @@ export type ListCyclesState = typeof ListCyclesState[keyof typeof ListCyclesStat
 
 export const ListCyclesState = {
   draft: 'draft',
-  sent: 'sent',
+  open: 'open',
   past: 'past',
 } as const;
 
@@ -299,7 +299,7 @@ export type ListCycles200CyclesItemState = typeof ListCycles200CyclesItemState[k
 
 export const ListCycles200CyclesItemState = {
   draft: 'draft',
-  sent: 'sent',
+  open: 'open',
   past: 'past',
 } as const;
 
@@ -341,7 +341,7 @@ export type ListCycles200Counts = {
      * @minimum -9007199254740991
      * @maximum 9007199254740991
      */
-  sent: number;
+  open: number;
   /**
      * @minimum -9007199254740991
      * @maximum 9007199254740991
@@ -408,7 +408,7 @@ export type GetCycleAnchors200CurrentState = typeof GetCycleAnchors200CurrentSta
 
 export const GetCycleAnchors200CurrentState = {
   draft: 'draft',
-  sent: 'sent',
+  open: 'open',
   past: 'past',
 } as const;
 
@@ -435,7 +435,7 @@ export type GetCycleAnchors200NextState = typeof GetCycleAnchors200NextState[key
 
 export const GetCycleAnchors200NextState = {
   draft: 'draft',
-  sent: 'sent',
+  open: 'open',
   past: 'past',
 } as const;
 
@@ -500,7 +500,7 @@ export type GetCycle200CycleState = typeof GetCycle200CycleState[keyof typeof Ge
 
 export const GetCycle200CycleState = {
   draft: 'draft',
-  sent: 'sent',
+  open: 'open',
   past: 'past',
 } as const;
 
@@ -657,7 +657,7 @@ export type UpdateCycle200State = typeof UpdateCycle200State[keyof typeof Update
 
 export const UpdateCycle200State = {
   draft: 'draft',
-  sent: 'sent',
+  open: 'open',
   past: 'past',
 } as const;
 
@@ -777,7 +777,7 @@ export type DeleteCycle503 = {
   message: string;
 };
 
-export type GetCycleSendSummary200 = {
+export type GetCycleOpenSummary200 = {
   /**
      * @minimum 0
      * @maximum 9007199254740991
@@ -790,17 +790,17 @@ export type GetCycleSendSummary200 = {
   prefilledMinistryCount: number;
 };
 
-export type GetCycleSendSummary401 = {
+export type GetCycleOpenSummary401 = {
   error: string;
   message: string;
 };
 
-export type GetCycleSendSummary403 = {
+export type GetCycleOpenSummary403 = {
   error: string;
   message: string;
 };
 
-export type GetCycleSendSummary409 = {
+export type GetCycleOpenSummary409 = {
   error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
   message: string;
 } | {
@@ -816,7 +816,7 @@ export type GetCycleSendSummary409 = {
 })[];
 };
 
-export type GetCycleSendSummary422 = {
+export type GetCycleOpenSummary422 = {
   error: 'VALIDATION_ERROR';
   message: string;
   issues: unknown[];
@@ -826,29 +826,29 @@ export type GetCycleSendSummary422 = {
   [key: string]: unknown;
 };
 
-export type GetCycleSendSummary503Error = typeof GetCycleSendSummary503Error[keyof typeof GetCycleSendSummary503Error];
+export type GetCycleOpenSummary503Error = typeof GetCycleOpenSummary503Error[keyof typeof GetCycleOpenSummary503Error];
 
 
-export const GetCycleSendSummary503Error = {
+export const GetCycleOpenSummary503Error = {
   SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
 } as const;
 
-export type GetCycleSendSummary503 = {
-  error: GetCycleSendSummary503Error;
+export type GetCycleOpenSummary503 = {
+  error: GetCycleOpenSummary503Error;
   message: string;
 };
 
-export type SendCycle401 = {
+export type OpenCycle401 = {
   error: string;
   message: string;
 };
 
-export type SendCycle403 = {
+export type OpenCycle403 = {
   error: string;
   message: string;
 };
 
-export type SendCycle409 = {
+export type OpenCycle409 = {
   error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
   message: string;
 } | {
@@ -864,7 +864,7 @@ export type SendCycle409 = {
 })[];
 };
 
-export type SendCycle422 = {
+export type OpenCycle422 = {
   error: 'VALIDATION_ERROR';
   message: string;
   issues: unknown[];
@@ -874,15 +874,15 @@ export type SendCycle422 = {
   [key: string]: unknown;
 };
 
-export type SendCycle503Error = typeof SendCycle503Error[keyof typeof SendCycle503Error];
+export type OpenCycle503Error = typeof OpenCycle503Error[keyof typeof OpenCycle503Error];
 
 
-export const SendCycle503Error = {
+export const OpenCycle503Error = {
   SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
 } as const;
 
-export type SendCycle503 = {
-  error: SendCycle503Error;
+export type OpenCycle503 = {
+  error: OpenCycle503Error;
   message: string;
 };
 
@@ -7510,7 +7510,7 @@ export type ListSchedules200SchedulesItemCycleState = typeof ListSchedules200Sch
 
 export const ListSchedules200SchedulesItemCycleState = {
   draft: 'draft',
-  sent: 'sent',
+  open: 'open',
   past: 'past',
 } as const;
 
@@ -7736,7 +7736,7 @@ export type GetSchedule200CycleState = typeof GetSchedule200CycleState[keyof typ
 
 export const GetSchedule200CycleState = {
   draft: 'draft',
-  sent: 'sent',
+  open: 'open',
   past: 'past',
 } as const;
 

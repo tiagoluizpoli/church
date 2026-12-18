@@ -711,12 +711,12 @@ describe('PATCH /admin/cycles/:cycleId/events/:eventId', () => {
   });
 
   it.each([
-    'sent',
-    'past-from-sent',
+    'open',
+    'past-from-open',
   ] as const)('refuses a Draft Event in a %s Cycle with ILLEGAL_STATE_TRANSITION', async (state) => {
     const seed = await signIn();
     const target = await seedCycle({ churchId: seed.churchAId, state });
-    // A Sent Cycle's reopened Event is draft again: still no back door.
+    // An Open Cycle's reopened Event is draft again: still no back door.
     const fixture = await seedGeneratedEvent({
       churchId: seed.churchAId,
       cycleId: target.id,
@@ -917,10 +917,10 @@ describe('Público and place on an edited Event', () => {
   });
 });
 
-describe('Público and place on a Sent Event', () => {
-  async function seedSent() {
+describe('Público and place on an Open Event', () => {
+  async function seedOpen() {
     const seed = await signIn();
-    const target = await seedCycle({ churchId: seed.churchAId, state: 'sent' });
+    const target = await seedCycle({ churchId: seed.churchAId, state: 'open' });
     const fixture = await seedGeneratedEvent({
       churchId: seed.churchAId,
       cycleId: target.id,
@@ -941,7 +941,7 @@ describe('Público and place on a Sent Event', () => {
   }
 
   it('changes Público and place of a block that has not started, leaving the others', async () => {
-    const { cycleId, fixture } = await seedSent();
+    const { cycleId, fixture } = await seedOpen();
 
     const response = await patchDetails({
       cycleId,
@@ -974,7 +974,7 @@ describe('Público and place on a Sent Event', () => {
   });
 
   it('sets a Church Address as the place of a block that has not started, and refuses it on a started one', async () => {
-    const { cycleId, fixture } = await seedSent();
+    const { cycleId, fixture } = await seedOpen();
     const [row] = await db
       .select({ churchId: eventTimeBlock.churchId })
       .from(eventTimeBlock)
@@ -1019,7 +1019,7 @@ describe('Público and place on a Sent Event', () => {
   });
 
   it('refuses a change to a started block but accepts it unchanged', async () => {
-    const { cycleId, fixture } = await seedSent();
+    const { cycleId, fixture } = await seedOpen();
     setTestClock({ instant: parseInstant({ value: at('09:30') }) });
 
     const changed = await patchDetails({
@@ -1047,7 +1047,7 @@ describe('Público and place on a Sent Event', () => {
   });
 
   it('404s a block of another Event', async () => {
-    const { cycleId, fixture } = await seedSent();
+    const { cycleId, fixture } = await seedOpen();
 
     const response = await patchDetails({
       cycleId,
@@ -1349,7 +1349,7 @@ describe('Edit Event access', () => {
   });
 });
 
-describe('Edit Sent Event details', () => {
+describe('Edit Open Event details', () => {
   function patchDetails({ cycleId, eventId, payload }: PatchEventInput) {
     return app.inject({
       method: 'PATCH',
@@ -1373,7 +1373,7 @@ describe('Edit Sent Event details', () => {
   }
 
   it('changes only title and location, silently', async () => {
-    const { cycleId, fixture } = await seedEventIn('sent');
+    const { cycleId, fixture } = await seedEventIn('open');
     const before = await storedGraph();
 
     const response = await patchDetails({
@@ -1397,7 +1397,7 @@ describe('Edit Sent Event details', () => {
   });
 
   it('clears the location when omitted, even once the Event has started', async () => {
-    const { cycleId, fixture } = await seedEventIn('sent');
+    const { cycleId, fixture } = await seedEventIn('open');
     setTestClock({ instant: parseInstant({ value: at('10:30') }) });
 
     const response = await patchDetails({
@@ -1411,7 +1411,7 @@ describe('Edit Sent Event details', () => {
   });
 
   it('refuses an Event cancelled meanwhile with EVENT_CANCELLED and writes nothing', async () => {
-    const { cycleId, fixture } = await seedEventIn('sent');
+    const { cycleId, fixture } = await seedEventIn('open');
     await db
       .update(event)
       .set({ status: 'cancelled' })
@@ -1430,7 +1430,7 @@ describe('Edit Sent Event details', () => {
   });
 
   it('rejects a blank title', async () => {
-    const { cycleId, fixture } = await seedEventIn('sent');
+    const { cycleId, fixture } = await seedEventIn('open');
 
     const response = await patchDetails({
       cycleId,
@@ -1442,7 +1442,7 @@ describe('Edit Sent Event details', () => {
   });
 
   it.each([
-    'past-from-sent',
+    'past-from-open',
     'draft',
   ] as const)('refuses a %s Cycle with ILLEGAL_STATE_TRANSITION', async (state) => {
     const { cycleId, fixture } = await seedEventIn(state);
@@ -1463,7 +1463,7 @@ describe('Edit Sent Event details', () => {
     const seed = await signIn();
     const foreignCycle = await seedCycle({
       churchId: seed.churchBId,
-      state: 'sent',
+      state: 'open',
     });
     const foreign = await seedGeneratedEvent({
       churchId: seed.churchBId,
@@ -1519,11 +1519,11 @@ describe('Edited Event location trim', () => {
     expect(stored?.location).toBeNull();
   });
 
-  it('trims a padded location and drops a blank one on a Sent details edit', async () => {
+  it('trims a padded location and drops a blank one on an Open details edit', async () => {
     const seed = await signIn();
     const { id: cycleId } = await seedCycle({
       churchId: seed.churchAId,
-      state: 'sent',
+      state: 'open',
     });
     const fixture = await seedGeneratedEvent({
       churchId: seed.churchAId,

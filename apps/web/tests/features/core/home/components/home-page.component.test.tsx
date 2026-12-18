@@ -47,7 +47,7 @@ vi.mock('@/utils/api-instances', async () => ({
       .mockResolvedValue({ counts: { review: 3, noSectors: 1 } }),
   },
   setupApi: {
-    getSetupProgress: vi.fn().mockResolvedValue({ hasEverSentCycle: true }),
+    getSetupProgress: vi.fn().mockResolvedValue({ hasEverOpenedCycle: true }),
   },
   peopleApi: {
     listPeople: vi.fn().mockResolvedValue({

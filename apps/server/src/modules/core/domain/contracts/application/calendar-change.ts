@@ -23,10 +23,10 @@ import type {
 } from '../../services/planning/event-move.types';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
-export interface CycleSendInput {
+export interface CycleOpenInput {
   churchId: ChurchId;
   cycleId: CycleId;
-  /** The Draft Events Send schedules, with every block. */
+  /** The Draft Events Open schedules, with every block. */
   draftEvents: EventWithEventTimeBlocks[];
   timeZone: string;
   tx: TransactionContext;
@@ -45,7 +45,7 @@ export interface EventAddedInput {
 
 export interface EventTimeBlockAddedInput {
   churchId: ChurchId;
-  /** Added on its own to a Draft Event, or by an edit after Send. */
+  /** Added on its own to a Draft Event, or by an edit after Open. */
   eventTimeBlock: EventTimeBlock;
   tx: TransactionContext;
 }
@@ -190,12 +190,12 @@ export interface EventCancellationAnswer {
  * work; a throw rolls the whole change back.
  */
 export interface ICalendarChange {
-  /** Before Send writes anything: the refusal to throw, or undefined. */
-  guardSend(input: CycleSendInput): Promise<DomainError | undefined>;
-  /** The Send summary (read only): the Ministries this Module would pre-fill. */
-  previewSend(input: CycleSendInput): Promise<MinistryId[]>;
-  /** Send, after Core opened the Cycle and copied the usual serves. */
-  applySend(input: CycleSendInput): Promise<void>;
+  /** Before Open writes anything: the refusal to throw, or undefined. */
+  guardOpen(input: CycleOpenInput): Promise<DomainError | undefined>;
+  /** The Open summary (read only): the Ministries this Module would pre-fill. */
+  previewOpen(input: CycleOpenInput): Promise<MinistryId[]>;
+  /** Open, after Core opened the Cycle and copied the usual serves. */
+  applyOpen(input: CycleOpenInput): Promise<void>;
   /** An Event was created by hand or by applying templates. */
   applyEventAdded(input: EventAddedInput): Promise<void>;
   /** A block was added to an existing Event. */

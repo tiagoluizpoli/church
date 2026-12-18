@@ -8,7 +8,7 @@ import {
   type SchedulingTargets,
 } from '@/tests/http/authorization-matrix/scheduling-targets';
 
-/** Igreja Semente's Cycles (planning): list, create, edit, Send. */
+/** Igreja Semente's Cycles (planning): list, create, edit, Open. */
 export const cyclesRows = defineRowGroup<SchedulingTargets>({
   name: 'cycles',
   targets: findSchedulingTargets,
@@ -138,8 +138,8 @@ export const cyclesRows = defineRowGroup<SchedulingTargets>({
     },
     {
       method: 'GET',
-      route: '/api/v1/admin/cycles/{cycleId}/send-summary',
-      operationId: 'getCycleSendSummary',
+      route: '/api/v1/admin/cycles/{cycleId}/open-summary',
+      operationId: 'getCycleOpenSummary',
       target: 'the draft Cycle',
       request: ({ draftCycleId }) => ({
         params: { cycleId: draftCycleId },
@@ -159,8 +159,8 @@ export const cyclesRows = defineRowGroup<SchedulingTargets>({
     },
     {
       method: 'POST',
-      route: '/api/v1/admin/cycles/{cycleId}/send',
-      operationId: 'sendCycle',
+      route: '/api/v1/admin/cycles/{cycleId}/open',
+      operationId: 'openCycle',
       target: 'the draft Cycle',
       request: ({ draftCycleId }) => ({
         params: { cycleId: draftCycleId },

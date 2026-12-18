@@ -542,7 +542,7 @@ it.each([
         name: 'Cycle',
         startDate: parseCalendarDay({ value: '2099-01-01' }),
         endDate: parseCalendarDay({ value: '2099-02-01' }),
-        state: 'sent',
+        state: 'open',
       },
     }),
   );

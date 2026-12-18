@@ -71,8 +71,8 @@ import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-o
 
 /**
  * Every stage accepts edits, so a published Schedule can prepare an Event added
- * to its Sent Cycle; answered Shifts stay guarded and Send updates tells the rest.
- * Elapsed or unsent Cycles refuse.
+ * to its Open Cycle; answered Shifts stay guarded and Send updates tells the rest.
+ * Elapsed or never-opened Cycles refuse.
  */
 function ensurePreparationEditable({
   cycle,
@@ -85,7 +85,7 @@ function ensurePreparationEditable({
   if (compareCalendarDays({ left: churchToday, right: cycle.endDate }) > 0) {
     throw new IllegalStateTransitionError({ from: 'past', to });
   }
-  if (cycle.state !== 'sent') {
+  if (cycle.state !== 'open') {
     throw new IllegalStateTransitionError({ from: cycle.state, to });
   }
 }

@@ -56,7 +56,7 @@ export interface VolunteerScheduleAssignment {
   replacing: boolean;
 }
 
-/** One Ministry's part of one sent Cycle, published. */
+/** One Ministry's part of one open Cycle, published. */
 export interface VolunteerPublishedScheduleSummary {
   ministryId: string;
   ministryName: string;

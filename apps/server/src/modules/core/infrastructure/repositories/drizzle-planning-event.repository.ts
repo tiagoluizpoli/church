@@ -28,6 +28,7 @@ import {
   assertPlaceAddresses,
   getClient,
   isValidUuid,
+  nameOrder,
   withChurchIsolation,
 } from './helpers';
 import { shownEventTimeBlock } from './live-event-time-block';
@@ -194,7 +195,7 @@ export class DrizzlePlanningEventRepository implements PlanningEventRepository {
       .orderBy(
         asc(event.start),
         asc(event.end),
-        asc(event.title),
+        asc(nameOrder({ name: event.title })),
         asc(event.id),
       );
 

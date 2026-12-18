@@ -83,7 +83,7 @@ export async function availabilityCheckProblems({
       and mm.church_id = a.church_id and mm.status = 'active'
     join ${volunteer} v on v.id = mm.volunteer_id
     join ${user} u on u.id = v.user_id
-    where c.state = 'sent' and c.end_date >= ${anchor}
+    where c.state = 'open' and c.end_date >= ${anchor}
       and (${servingState(sql`p.state <> 'published'`)}
         or not ${servingState(sql`true`)})
       and ${holdsNeededRole}

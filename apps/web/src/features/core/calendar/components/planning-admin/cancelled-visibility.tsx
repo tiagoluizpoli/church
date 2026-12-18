@@ -61,7 +61,7 @@ export function CancelledVisibilityAction({
     onOpenChange?.(next);
   };
   const queryClient = useQueryClient();
-  const { sentEventCancelled } = useCalendarChangeReads();
+  const { openEventCancelled } = useCalendarChangeReads();
   const change = useMutation({
     mutationFn: (hidden: boolean) =>
       eventTimeBlockId
@@ -77,7 +77,7 @@ export function CancelledVisibilityAction({
       return refreshPlanning({
         queryClient,
         cycleId,
-        reads: [CANCELLATION_NOTICE_READS, ...sentEventCancelled],
+        reads: [CANCELLATION_NOTICE_READS, ...openEventCancelled],
       });
     },
   });

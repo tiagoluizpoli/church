@@ -13,11 +13,11 @@ import {
   cycleDetailsResponseSchema,
   cycleListResponseSchema,
   cycleMapper,
+  cycleOpenSummaryResponseSchema,
   cycleParamsSchema,
   cycleResponseSchema,
-  cycleSendSummaryResponseSchema,
   listCyclesQuerySchema,
-  sendCycleConflictResponseSchema,
+  openCycleConflictResponseSchema,
   updateCycleBodySchema,
   updateCycleConflictResponseSchema,
 } from '../dtos/cycle.dto';
@@ -83,7 +83,7 @@ export class CycleAdminController implements FastifyController {
           operationId: 'getSetupProgress',
           summary: 'Get the Active Church setup progress',
           description:
-            'Five independently derived setup facts of the Active Church: an active Ministry; one active Ministry holding both an active Sector and an active Role; an issued leader-level Ministry Invitation (pending or accepted); an event template; and a Cycle ever sent, which an expired unsent draft never is. Nothing is persisted.',
+            'Five independently derived setup facts of the Active Church: an active Ministry; one active Ministry holding both an active Sector and an active Role; an issued leader-level Ministry Invitation (pending or accepted); an event template; and a Cycle ever opened, which an expired never-opened draft never is. Nothing is persisted.',
           response: {
             200: setupProgressResponseSchema,
             ...authErrorResponses,
@@ -209,26 +209,26 @@ export class CycleAdminController implements FastifyController {
     );
 
     app.get(
-      '/cycles/:cycleId/send-summary',
+      '/cycles/:cycleId/open-summary',
       {
         config: { permission: 'core:calendar.view' },
         schema: {
           params: cycleParamsSchema,
           tags: ['planning'],
-          operationId: 'getCycleSendSummary',
-          summary: 'Summarize a Draft Cycle before Send',
+          operationId: 'getCycleOpenSummary',
+          summary: 'Summarize a Draft Cycle before Open',
           description:
-            'Advisory confirmation facts for a Draft Cycle: its Event count and the distinct active Ministries the Usual setup would pre-fill. Send rechecks everything itself. Refuses an empty Draft (EMPTY_CYCLE), legacy Events breaking the final-graph rules (INVALID_CYCLE_EVENTS) and Sent/Past Cycles.',
+            'Advisory confirmation facts for a Draft Cycle: its Event count and the distinct active Ministries the Usual setup would pre-fill. Open rechecks everything itself. Refuses an empty Draft (EMPTY_CYCLE), legacy Events breaking the final-graph rules (INVALID_CYCLE_EVENTS) and Open/Past Cycles.',
           response: {
-            200: cycleSendSummaryResponseSchema,
+            200: cycleOpenSummaryResponseSchema,
             ...authErrorResponses,
-            409: sendCycleConflictResponseSchema,
+            409: openCycleConflictResponseSchema,
           },
         },
       },
       async (request, reply) => {
         const { cycleId } = request.params;
-        const summary = await this.cycleManager.getSendSummary({
+        const summary = await this.cycleManager.getOpenSummary({
           churchId: request.churchId,
           cycleId,
         });
@@ -237,26 +237,26 @@ export class CycleAdminController implements FastifyController {
     );
 
     app.post(
-      '/cycles/:cycleId/send',
+      '/cycles/:cycleId/open',
       {
         config: { permission: 'core:calendar.change' },
         schema: {
           params: cycleParamsSchema,
           tags: ['planning'],
-          operationId: 'sendCycle',
-          summary: 'Send a Cycle',
+          operationId: 'openCycle',
+          summary: 'Open a Cycle',
           description:
-            'Send a Draft Cycle to its Ministries in one transaction: schedule its Events, pre-fill staffing from the Usual setup and enqueue one Cycle-ready Notification per User leading an active Ministry. Refuses an empty Draft (EMPTY_CYCLE), legacy Events breaking the final-graph rules (INVALID_CYCLE_EVENTS), a Draft already holding staffing (DRAFT_STAFFING_RECONCILIATION_REQUIRED) and Sent/Past Cycles (ILLEGAL_STATE_TRANSITION).',
+            'Open a Draft Cycle to its Ministries in one transaction: schedule its Events, pre-fill staffing from the Usual setup and enqueue one Cycle-ready Notification per User leading an active Ministry. Refuses an empty Draft (EMPTY_CYCLE), legacy Events breaking the final-graph rules (INVALID_CYCLE_EVENTS), a Draft already holding staffing (DRAFT_STAFFING_RECONCILIATION_REQUIRED) and Open/Past Cycles (ILLEGAL_STATE_TRANSITION).',
           response: {
             204: z.null(),
             ...authErrorResponses,
-            409: sendCycleConflictResponseSchema,
+            409: openCycleConflictResponseSchema,
           },
         },
       },
       async (request, reply) => {
         const { cycleId } = request.params;
-        await this.cycleManager.sendCycle({
+        await this.cycleManager.openCycle({
           churchId: request.churchId,
           cycleId,
         });
@@ -274,7 +274,7 @@ export class CycleAdminController implements FastifyController {
           operationId: 'updateCycle',
           summary: 'Edit a Draft Cycle',
           description:
-            'Rename or re-date a Draft Cycle; name, startDate and endDate are submitted together as an inclusive CalendarDay range. The Cycle never conflicts with itself. A range sharing a day with another Cycle, or excluding the Church-local start day of any owned Event, is refused; Events are never moved. Sent and Past Cycles are refused.',
+            'Rename or re-date a Draft Cycle; name, startDate and endDate are submitted together as an inclusive CalendarDay range. The Cycle never conflicts with itself. A range sharing a day with another Cycle, or excluding the Church-local start day of any owned Event, is refused; Events are never moved. Open and Past Cycles are refused.',
           body: updateCycleBodySchema,
           response: {
             200: cycleResponseSchema,
@@ -307,7 +307,7 @@ export class CycleAdminController implements FastifyController {
           operationId: 'deleteCycle',
           summary: 'Delete a Draft Cycle',
           description:
-            'Hard-delete a Draft Cycle with every Event, Time Block and participation it owns. Sent and Past Cycles are refused.',
+            'Hard-delete a Draft Cycle with every Event, Time Block and participation it owns. Open and Past Cycles are refused.',
           response: {
             204: z.null(),
             ...authErrorResponses,

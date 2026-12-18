@@ -208,7 +208,7 @@ async function seedGraph({ year = 2030 }: { year?: number } = {}) {
     name: 'Future',
     startDate: new Date(`${year}-10-01`),
     endDate: new Date(`${year}-10-31`),
-    state: 'sent',
+    state: 'open',
   });
   const graph = await createSchedulingPhase3EventGraph({
     churchId,

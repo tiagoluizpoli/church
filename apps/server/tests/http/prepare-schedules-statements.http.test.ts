@@ -291,13 +291,13 @@ async function seedPublishedSchedule({
   return { ministry, block, participation, place };
 }
 
-async function seedSentCycle(churchId: string) {
+async function seedOpenCycle(churchId: string) {
   return createSchedulingPhase3Cycle({
     churchId,
     name: 'October 2099',
     startDate: new Date('2099-10-01T00:00:00.000Z'),
     endDate: new Date('2099-10-31T00:00:00.000Z'),
-    state: 'sent',
+    state: 'open',
   });
 }
 
@@ -317,7 +317,7 @@ describe('Schedules list, single Schedule and insights statement budgets', () =>
   it('costs the same for one published Schedule and for six sharing its Cycle', async () => {
     const { churchAId: churchId } = await seedSchedulingPhase3Base();
     signInAdmin(churchId);
-    const cycle = await seedSentCycle(churchId);
+    const cycle = await seedOpenCycle(churchId);
     const first = await seedPublishedSchedule({
       churchId,
       cycleId: cycle.id,
@@ -356,7 +356,7 @@ describe('Schedules list, single Schedule and insights statement budgets', () =>
   it('costs the same for a small and a large Assignment history', async () => {
     const { churchAId: churchId } = await seedSchedulingPhase3Base();
     signInAdmin(churchId);
-    const cycle = await seedSentCycle(churchId);
+    const cycle = await seedOpenCycle(churchId);
     const schedule = await seedPublishedSchedule({
       churchId,
       cycleId: cycle.id,
@@ -401,7 +401,7 @@ describe('Schedules list, single Schedule and insights statement budgets', () =>
     const { churchAId: churchId, ministryAId } =
       await seedSchedulingPhase3Base();
     signInAdmin(churchId);
-    const cycle = await seedSentCycle(churchId);
+    const cycle = await seedOpenCycle(churchId);
     const seedAssigningEvent = async (title: string) => {
       const { block, participation } = await seedScheduleEvent({
         churchId,
@@ -489,7 +489,7 @@ describe('affectedVolunteerCount on the Schedules list and the single Schedule',
    */
   async function seedChanges() {
     const { churchAId: churchId } = await seedSchedulingPhase3Base();
-    const cycle = await seedSentCycle(churchId);
+    const cycle = await seedOpenCycle(churchId);
     const day = '2099-10-04';
     const alpha = await buildMinistry({ db, churchId, name: 'Alpha' });
     const live = await seedScheduleEvent({

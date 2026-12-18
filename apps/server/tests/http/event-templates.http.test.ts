@@ -683,7 +683,7 @@ interface EditGraph {
 /**
  * Template with Welcome, Worship and an overnight Vigil; Ministry A uses
  * Welcome and Vigil, Ministry 2 Vigil (serves: false), Ministry 3 Worship.
- * A sibling and a foreign-Church template, and generated Draft/Sent Events
+ * A sibling and a foreign-Church template, and generated Draft/Open Events
  * staffed from Vigil.
  */
 async function seedEditGraph(): Promise<EditGraph> {
@@ -793,7 +793,7 @@ async function seedEditGraph(): Promise<EditGraph> {
   }
   for (const [state, month] of [
     ['draft', 11],
-    ['sent', 10],
+    ['open', 10],
   ] as const) {
     const cycle = await createSchedulingPhase3Cycle({
       churchId,

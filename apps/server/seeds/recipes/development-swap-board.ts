@@ -116,7 +116,7 @@ export async function loadDevelopmentSwapBoard({
     name: cycleNameOf({ startDate }),
     startDate,
     endDate: cycle.endDate,
-    state: 'sent',
+    state: 'open',
   });
   const shifts: PlannedShift[] = [];
   for (const plannedEvent of planEvents({

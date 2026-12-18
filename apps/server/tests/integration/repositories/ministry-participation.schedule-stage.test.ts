@@ -41,7 +41,7 @@ describe('Schedule stage in SQL', () => {
       name: 'October 2026',
       startDate: new Date('2026-10-01T00:00:00.000Z'),
       endDate: new Date('2026-10-31T00:00:00.000Z'),
-      state: 'sent',
+      state: 'open',
     });
     const expected = new Map<string, string>();
     for (const [index, states] of COMBINATIONS.entries()) {
@@ -87,7 +87,7 @@ describe('Schedule stage in SQL', () => {
     }).listScheduleRows({
       churchId: ChurchId.from(churchId),
       visibleTo: schedulesOfAdmin({ churchId: ChurchId.from(churchId) }),
-      cycleStates: ['sent'],
+      cycleStates: ['open'],
       limit: 50,
     });
 

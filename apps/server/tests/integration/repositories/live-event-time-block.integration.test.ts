@@ -29,7 +29,7 @@ describe('shownEventTimeBlock', () => {
       db,
       churchId,
       name: 'October',
-      state: 'sent',
+      state: 'open',
       startDate: parseCalendarDay({ value: '2026-10-12' }),
       endDate: parseCalendarDay({ value: '2026-10-25' }),
     });

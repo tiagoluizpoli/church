@@ -669,7 +669,7 @@ describe('POST /ministries/:ministryId/members/:membershipId/undo', () => {
       name: 'Novembro',
       startDate: '2026-11-01' as never,
       endDate: '2026-11-30' as never,
-      state: 'sent',
+      state: 'open',
     });
     const event = await buildEvent({
       db,
@@ -860,7 +860,7 @@ describe('POST /ministries/:ministryId/members/:membershipId/undo during an ask'
       name: 'Dezembro',
       startDate: '2026-12-01' as never,
       endDate: '2026-12-31' as never,
-      state: 'sent',
+      state: 'open',
     });
     const event = await buildEvent({
       db,

@@ -9,17 +9,17 @@ const PREPARE_READS: InvalidateQueryFilters = {
     typeof key === 'string' && key.startsWith('prepare-'),
 };
 
-const SENT_EVENT_READS: readonly InvalidateQueryFilters[] = [
+const OPEN_EVENT_READS: readonly InvalidateQueryFilters[] = [
   { queryKey: CYCLE_BUILDER_QUERY_KEY },
   PREPARE_READS,
 ];
 
 /** Scheduling and availability reads that follow a calendar change. */
 export const schedulingCalendarChangeReads: CalendarChangeReads = {
-  cycleSent: [PREPARE_READS],
-  sentEventChanged: SENT_EVENT_READS,
-  sentEventCancelled: [
-    ...SENT_EVENT_READS,
+  cycleOpened: [PREPARE_READS],
+  openEventChanged: OPEN_EVENT_READS,
+  openEventCancelled: [
+    ...OPEN_EVENT_READS,
     { queryKey: ['my-schedule'] },
     { queryKey: ['my-ministry-schedule'] },
     { queryKey: ['volunteer-dashboard'] },

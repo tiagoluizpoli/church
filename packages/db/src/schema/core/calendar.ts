@@ -29,8 +29,8 @@ export const cycle = pgTable(
     startDate: date('start_date', { mode: 'date' }).notNull(),
     endDate: date('end_date', { mode: 'date' }).notNull(),
     state: cycleStateEnum('state').default('draft').notNull(),
-    /** Durable Send history: set by Send and kept through Past, unlike `state`. */
-    hasBeenSent: boolean('has_been_sent').default(false).notNull(),
+    /** Durable Open history: set by Open and kept through Past, unlike `state`. */
+    hasBeenOpened: boolean('has_been_opened').default(false).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' })
       .defaultNow()
       .notNull(),
@@ -148,9 +148,9 @@ export const eventTimeBlock = pgTable(
 );
 
 /**
- * Append-only: one row per EventTimeBlock move made after its Cycle was sent,
+ * Append-only: one row per EventTimeBlock move made after its Cycle was opened,
  * written in the move's transaction. The first row's previous bounds are the
- * as-sent time.
+ * as-opened time.
  */
 export const eventTimeBlockMove = pgTable(
   'event_time_block_move',

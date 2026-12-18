@@ -1094,7 +1094,7 @@ describe('development seed recipe', () => {
     ]);
   });
 
-  it("materializes the previous complete month and Kids' next month as sent Cycles, none in the anchor's", async () => {
+  it("materializes the previous complete month and Kids' next month as open Cycles, none in the anchor's", async () => {
     const cycles = await testDb
       .select({
         churchId: cycle.churchId,
@@ -1116,13 +1116,13 @@ describe('development seed recipe', () => {
         churchId: seeded.church.id,
         startDate: '2026-02-01',
         endDate: '2026-02-28',
-        state: 'sent',
+        state: 'open',
       },
       {
         churchId: seeded.church.id,
         startDate: '2026-04-01',
         endDate: '2026-04-30',
-        state: 'sent',
+        state: 'open',
       },
     ]);
   });
@@ -2109,7 +2109,7 @@ describe('development seed recipe', () => {
       join ${ministryParticipation} p on p.event_id = e.id
       join ${ministry} m on m.id = p.ministry_id
       left join ${assignment} a on a.participation_id = p.id
-      where c.start_date = '2026-04-01' and c.end_date = '2026-04-30' and c.state = 'sent'
+      where c.start_date = '2026-04-01' and c.end_date = '2026-04-30' and c.state = 'open'
       group by m.name, p.state`);
     expect(rows.rows).toEqual([
       {
@@ -2389,7 +2389,7 @@ describe('development seed recipe', () => {
       },
     },
     {
-      label: 'the historical Cycle is not sent',
+      label: 'the historical Cycle is not open',
       problem: 'Cycle',
       break: async ({ tx }: SeedTransactionInput) => {
         await tx.execute(sql`update ${cycle} set state = 'draft'`);

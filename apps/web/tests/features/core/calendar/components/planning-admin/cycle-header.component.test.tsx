@@ -61,7 +61,7 @@ describe('CycleHeader (T058)', () => {
           name: 'August 2026',
           startDate: '2026-08-01',
           endDate: '2026-08-31',
-          state: 'sent',
+          state: 'open',
         },
       ],
     });
@@ -71,7 +71,7 @@ describe('CycleHeader (T058)', () => {
         name: 'August 2026',
         startDate: '2026-08-01',
         endDate: '2026-08-31',
-        state: 'sent',
+        state: 'open',
       },
       events: [],
       counts: { eventCount: 0, eventTimeBlockCount: 0 },
@@ -90,7 +90,7 @@ describe('CycleHeader (T058)', () => {
     expect(nameStatusChip).not.toBe(periodChip);
     expect(nameStatusChip).toHaveTextContent('August 2026');
     expect(screen.getByTestId('selected-cycle-state')).toHaveTextContent(
-      m.cycle_state_sent(),
+      m.cycle_state_open(),
     );
     expect(periodChip).toHaveTextContent('01/08/2026');
     expect(periodChip).toHaveTextContent('31/08/2026');

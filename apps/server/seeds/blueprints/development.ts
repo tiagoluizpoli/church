@@ -166,7 +166,7 @@ export interface DevelopmentBlueprint {
   keyPersonas: readonly KeyPersona[];
   /** The primary Church's gatherings; the second Church plans nothing. */
   gatherings: GatheringsBlueprint;
-  /** The trail its sent historical Cycle carries. */
+  /** The trail its opened historical Cycle carries. */
   history: HistoryBlueprint;
   /** The primary Church's open and closed invitations to new addresses. */
   invitations: InvitationsBlueprint;

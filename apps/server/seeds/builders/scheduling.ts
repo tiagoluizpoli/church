@@ -43,13 +43,13 @@ export type SeededShiftRequirement = typeof shiftRequirement.$inferSelect;
 export type SeededAssignment = typeof assignment.$inferSelect;
 export type CycleState = SeededCycle['state'];
 /**
- * A seeded Cycle's lifecycle. Past names its provenance, because only a sent
- * Cycle carries Send history: an expired draft is Past too, but never sent.
+ * A seeded Cycle's lifecycle. Past names its provenance, because only an open
+ * Cycle carries Open history: an expired draft is Past too, but never opened.
  */
 export type SeededCycleLifecycle =
   | Exclude<CycleState, 'past'>
   | 'past-from-draft'
-  | 'past-from-sent';
+  | 'past-from-open';
 export type EventStatus = SeededEvent['status'];
 export type ParticipationState = SeededMinistryParticipation['state'];
 export type AssignmentStatus = SeededAssignment['status'];
@@ -72,7 +72,7 @@ interface SeededCycleStateInput {
 
 interface SeededCycleState {
   state: CycleState;
-  hasBeenSent: boolean;
+  hasBeenOpened: boolean;
 }
 
 function seededCycleState({
@@ -80,11 +80,11 @@ function seededCycleState({
 }: SeededCycleStateInput): SeededCycleState {
   switch (lifecycle) {
     case 'past-from-draft':
-      return { state: 'past', hasBeenSent: false };
-    case 'past-from-sent':
-      return { state: 'past', hasBeenSent: true };
+      return { state: 'past', hasBeenOpened: false };
+    case 'past-from-open':
+      return { state: 'past', hasBeenOpened: true };
     default:
-      return { state: lifecycle, hasBeenSent: lifecycle === 'sent' };
+      return { state: lifecycle, hasBeenOpened: lifecycle === 'open' };
   }
 }
 
@@ -252,7 +252,7 @@ export interface BuildEventTimeBlockMoveInput {
   movedAt?: Instant;
 }
 
-/** One recorded post-Send move; the first row's previous bounds are the as-sent time. */
+/** One recorded post-Open move; the first row's previous bounds are the as-opened time. */
 export async function buildEventTimeBlockMove({
   db,
   churchId,

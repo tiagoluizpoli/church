@@ -7552,11 +7552,13 @@ paths:
         keeping its share of the rest of its block, a running one its start and
         an ended one its times; kept Assignments keep their identity,
         UnavailableShifts and open SwapRequests. A block without `id` is added
-        with a Shift per Participation; a left-out unstaffed block is cancelled,
-        never deleted. Last-told snapshots are untouched, so Send updates tells
-        Volunteers (never about a started Shift); the leaders of the affected
-        Ministries get the Event changed alert. Returns the edited graph and the
-        actual withdrawals. Refuses as the preview does."
+        with a Shift per Participation, except for a Ministry that stopped or is
+        stopping Volunteer Scheduling and serves no block of the Event; a
+        left-out unstaffed block is cancelled, never deleted. Last-told
+        snapshots are untouched, so Send updates tells Volunteers (never about a
+        started Shift); the leaders of the affected Ministries get the Event
+        changed alert. Returns the edited graph and the actual withdrawals.
+        Refuses as the preview does."
       requestBody:
         required: true
         content:

@@ -113,7 +113,7 @@ export class SchedulingCalendarChange implements ICalendarChange {
   }
 
   /**
-   * One participation per active Ministry at its Schedule's stage; an open
+   * One participation per serving Ministry at its Schedule's stage; an open
    * Cycle's Event added by hand tells their leaders (N10 add).
    */
   async applyEventAdded(input: EventAddedInput): Promise<void> {
@@ -134,7 +134,9 @@ export class SchedulingCalendarChange implements ICalendarChange {
 
   /**
    * One whole-block Shift per participation of the Event, served or not, as
-   * before the extension point (both suspected bugs on #1655 kept).
+   * before the extension point (both suspected bugs on #1655 kept). A Stopping
+   * or stopped Ministry gets one only in an Event it serves: elsewhere it could
+   * not staff the Shift, which would block its ask for availability.
    */
   async applyEventTimeBlockAdded({
     churchId,

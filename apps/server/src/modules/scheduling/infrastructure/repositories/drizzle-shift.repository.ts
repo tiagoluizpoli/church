@@ -1,8 +1,10 @@
 import {
+  actuallyServes,
   event,
   eventTimeBlock,
   ministry,
   ministryParticipation,
+  ministrySchedulingSettings,
   role,
   sector,
   shift,
@@ -10,7 +12,17 @@ import {
 } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { fromDate, nowAsDate, toDate } from '@lunalabs/time';
-import { and, asc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  eq,
+  exists,
+  gt,
+  inArray,
+  isNull,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { ShiftId } from '../../domain/branded-ids/shift-id';
 import type {
   CreateEventTimeBlockShiftsInput,
@@ -45,6 +57,10 @@ import type { ShiftRequirement } from '../../domain/entities/shift-requirement';
 import { mapShift } from '../mappers/shift.mapper';
 import { mapShiftRequirement } from '../mappers/shift-requirement.mapper';
 import type { DrizzleShiftRepositoryInput } from './drizzle-shift.repository.types';
+import {
+  actuallyServesOfParticipation,
+  eventTimeBlockServedByParticipation,
+} from './participation-actually-serves';
 import { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
 import {
   getClient,
@@ -129,6 +145,28 @@ export class DrizzleShiftRepository implements ShiftRepository {
     tx,
   }: CreateEventTimeBlockShiftsInput): Promise<void> {
     const db = getClient({ db: this.db, tx });
+    const servesScheduling = exists(
+      db
+        .select({ ministryId: ministrySchedulingSettings.ministryId })
+        .from(ministrySchedulingSettings)
+        .where(
+          and(
+            eq(
+              ministrySchedulingSettings.ministryId,
+              ministryParticipation.ministryId,
+            ),
+            isNull(ministrySchedulingSettings.stopRequestedAt),
+          ),
+        ),
+    );
+    const servesEvent = exists(
+      db
+        .select({ ministryId: actuallyServes.ministryId })
+        .from(actuallyServes)
+        .innerJoin(eventTimeBlock, eventTimeBlockServedByParticipation())
+        .innerJoin(event, eq(event.id, eventTimeBlock.eventId))
+        .where(and(actuallyServesOfParticipation(), liveEventTimeBlock())),
+    );
     // list-order: one shift inserted per participation; order unused
     const participations = await db
       .select()
@@ -137,6 +175,7 @@ export class DrizzleShiftRepository implements ShiftRepository {
         and(
           eq(ministryParticipation.eventId, block.eventId),
           withChurchIsolation({ table: ministryParticipation, churchId }),
+          or(servesScheduling, servesEvent),
         ),
       );
     if (participations.length) {

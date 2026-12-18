@@ -207,7 +207,10 @@ export interface ShiftRepository {
     input: ListShiftConflictFactsInput,
   ): Promise<ShiftConflictFacts[]>;
   createMany(input: CreateShiftsInput): Promise<Shift[]>;
-  /** One whole-block Shift for every participation of the block's Event. */
+  /**
+   * One whole-block Shift for every participation of the block's Event whose
+   * Ministry serves Volunteer Scheduling, or serves a live block of that Event.
+   */
   createForEventTimeBlock(
     input: CreateEventTimeBlockShiftsInput,
   ): Promise<void>;

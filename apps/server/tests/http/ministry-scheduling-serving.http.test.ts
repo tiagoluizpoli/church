@@ -7,6 +7,7 @@ import {
   ministry,
   ministryParticipation,
   ministrySchedulingSettings,
+  shift,
 } from '@church/db';
 import {
   addMinutes,
@@ -16,6 +17,7 @@ import {
   parseTimeOfDay,
   resetClock,
   setTestClock,
+  toDate,
 } from '@lunalabs/time';
 import { and, asc, eq } from 'drizzle-orm';
 import {
@@ -30,13 +32,19 @@ import {
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
-import { buildMinistry } from '@/seeds/builders/ministry';
+import {
+  buildMinistry,
+  buildRole,
+  buildSector,
+} from '@/seeds/builders/ministry';
 import { buildEventTemplate, buildUsualSetup } from '@/seeds/builders/planning';
 import {
   buildCycle,
   buildEvent,
   buildEventTimeBlock,
   buildMinistryParticipation,
+  buildShift,
+  buildShiftRequirement,
 } from '@/seeds/builders/scheduling';
 import {
   buildMinistryMembership,
@@ -839,4 +847,260 @@ describe('way in 4: turning a block on by hand', () => {
     expect(inCancelled.json()).toMatchObject({ error: 'EVENT_CANCELLED' });
     expect(await kidsServes(fixture, inServed.secondBlockId)).toBe(false);
   });
+});
+
+describe('an Event edit that adds a block', () => {
+  interface TakePartInput {
+    ministryId: string;
+    eventId: string;
+  }
+
+  /** The Ministry takes part in the Event and serves none of its blocks. */
+  async function takePart({ ministryId, eventId }: TakePartInput) {
+    const { id } = await buildMinistryParticipation({
+      db,
+      churchId: CHURCH_ID,
+      ministryId,
+      eventId,
+      state: 'preparing',
+      eventTimeBlockIds: [],
+    });
+    return id;
+  }
+
+  interface EditInput {
+    fixture: Fixture;
+    eventId: string;
+    /** Left out, the Event's first block is dropped. */
+    keptBlockId?: string;
+  }
+
+  /** The 60–120 Event grows to 180, with an "Extra" block in the new hour. */
+  async function addBlockByEdit({ fixture, eventId, keptBlockId }: EditInput) {
+    const kept = {
+      id: keptBlockId,
+      label: 'Kept',
+      startTime: iso(60),
+      endTime: iso(120),
+    };
+    const extra = {
+      label: 'Extra',
+      startTime: iso(120),
+      endTime: iso(180),
+    };
+    const response = await app.inject({
+      method: 'POST',
+      url: `/api/v1/admin/cycles/${fixture.juneCycleId}/events/${eventId}/edit`,
+      headers: { 'x-user': ADMIN },
+      payload: {
+        start: iso(60),
+        end: iso(180),
+        eventTimeBlocks: keptBlockId ? [kept, extra] : [extra],
+      },
+    });
+    expect(response.statusCode, response.body).toBe(200);
+    const [added] = await db
+      .select({ id: eventTimeBlock.id })
+      .from(eventTimeBlock)
+      .where(
+        and(
+          eq(eventTimeBlock.eventId, eventId),
+          eq(eventTimeBlock.label, 'Extra'),
+        ),
+      );
+    if (!added) throw new Error('no block added');
+    return added.id;
+  }
+
+  const iso = (minutes: number) =>
+    toDate({ instant: at(minutes) }).toISOString();
+
+  /** The Ministries with a Shift in the block, by name. */
+  async function shiftsIn(eventTimeBlockId: string) {
+    const rows = await db
+      .select({ name: ministry.name })
+      .from(shift)
+      .innerJoin(
+        ministryParticipation,
+        eq(ministryParticipation.id, shift.participationId),
+      )
+      .innerJoin(ministry, eq(ministry.id, ministryParticipation.ministryId))
+      .where(eq(shift.eventTimeBlockId, eventTimeBlockId))
+      .orderBy(asc(ministry.name));
+    return rows.map(({ name }) => name);
+  }
+
+  /** "Under way", which Kids serves, and "Unserved", where both take part and neither serves. */
+  async function underWayAndUnserved(fixture: Fixture) {
+    const underWay = await serve({
+      ministryId: fixture.kidsId,
+      cycleId: fixture.juneCycleId,
+      title: 'Under way',
+      start: at(60),
+      end: at(120),
+    });
+    const unserved = await unservedEvent(fixture);
+    return { underWay, unserved };
+  }
+
+  async function unservedEvent(fixture: Fixture) {
+    const added = await addEvent({
+      cycleId: fixture.juneCycleId,
+      title: 'Unserved',
+      start: at(60),
+      end: at(120),
+    });
+    const { eventId } = added;
+    await takePart({ ministryId: fixture.worshipId, eventId });
+    const kidsParticipationId = await takePart({
+      ministryId: fixture.kidsId,
+      eventId,
+    });
+    return { ...added, kidsParticipationId };
+  }
+
+  it('gives a Stopping Ministry a Shift only in an Event it serves', async () => {
+    const fixture = await seed();
+    const { underWay, unserved } = await underWayAndUnserved(fixture);
+    expect(await stop(fixture.kidsId)).toMatchObject({ state: 'stopping' });
+
+    const inUnserved = await addBlockByEdit({
+      fixture,
+      eventId: unserved.eventId,
+      keptBlockId: unserved.eventTimeBlockId,
+    });
+    const inServed = await addBlockByEdit({
+      fixture,
+      eventId: underWay.eventId,
+      keptBlockId: underWay.eventTimeBlockId,
+    });
+
+    expect(await shiftsIn(inUnserved)).toEqual(['Worship']);
+    expect(await shiftsIn(inServed)).toEqual(['Kids']);
+  });
+
+  it('gives a stopped Ministry no Shift', async () => {
+    const fixture = await seed();
+    const unserved = await unservedEvent(fixture);
+    expect(await stop(fixture.kidsId)).toMatchObject({ state: 'stopped' });
+
+    const added = await addBlockByEdit({
+      fixture,
+      eventId: unserved.eventId,
+      keptBlockId: unserved.eventTimeBlockId,
+    });
+
+    expect(await shiftsIn(added)).toEqual(['Worship']);
+  });
+
+  it('gives a Stopping Ministry no Shift when the same edit drops the only block it served', async () => {
+    const fixture = await seed();
+    const { underWay } = await underWayAndUnserved(fixture);
+    await serve({
+      ministryId: fixture.kidsId,
+      cycleId: fixture.juneCycleId,
+      title: 'Elsewhere',
+      start: at(240),
+      end: at(300),
+    });
+    expect(await stop(fixture.kidsId)).toMatchObject({ state: 'stopping' });
+
+    const added = await addBlockByEdit({ fixture, eventId: underWay.eventId });
+
+    expect(await shiftsIn(added)).toEqual([]);
+  });
+
+  it('lets the leader clear a Shift written before the stop, and then ask for availability', async () => {
+    const fixture = await seed();
+    const { underWay, unserved } = await underWayAndUnserved(fixture);
+    await staffWithEligibleVolunteer({ fixture, ...underWay });
+    const added = await addBlockByEdit({
+      fixture,
+      eventId: unserved.eventId,
+      keptBlockId: unserved.eventTimeBlockId,
+    });
+    expect(await shiftsIn(added)).toEqual(['Kids', 'Worship']);
+    expect(await stop(fixture.kidsId)).toMatchObject({ state: 'stopping' });
+    const blocked = await askAvailability(fixture);
+    expect(blocked.statusCode).toBe(409);
+    expect(blocked.json()).toMatchObject({
+      error: 'ASK_BLOCKED_FLAGGED_SHIFTS',
+    });
+
+    const cleared = await saveBlock({
+      participationId: unserved.kidsParticipationId,
+      eventTimeBlockId: added,
+      serves: false,
+    });
+
+    expect(cleared.statusCode, cleared.body).toBe(200);
+    expect(await shiftsIn(added)).toEqual(['Worship']);
+    const asked = await askAvailability(fixture);
+    expect(asked.statusCode, asked.body).toBe(200);
+  });
+
+  function askAvailability(fixture: Fixture) {
+    return app.inject({
+      method: 'POST',
+      url: `/api/v1/prepare/cycles/${fixture.juneCycleId}/ask-availability`,
+      headers: { 'x-user': KIDS_LEADER },
+      payload: { ministryId: fixture.kidsId },
+    });
+  }
+
+  interface StaffInput {
+    fixture: Fixture;
+    participationId: string;
+    eventTimeBlockId: string;
+  }
+
+  /** The 60–120 block needs one Helper, a Role one Kids Volunteer holds. */
+  async function staffWithEligibleVolunteer({
+    fixture: { kidsId },
+    participationId,
+    eventTimeBlockId,
+  }: StaffInput) {
+    const scope = { db, churchId: CHURCH_ID };
+    const helper = await buildRole({
+      ...scope,
+      ministryId: kidsId,
+      name: 'Helper',
+    });
+    const room = await buildSector({
+      ...scope,
+      ministryId: kidsId,
+      name: 'Room',
+    });
+    const needed = await buildShift({
+      ...scope,
+      participationId,
+      eventTimeBlockId,
+      start: at(60),
+      end: at(120),
+    });
+    await buildShiftRequirement({
+      ...scope,
+      participationId,
+      shiftId: needed.id,
+      roleId: helper.id,
+      sectorId: room.id,
+      peopleNeeded: 1,
+    });
+    const userId = 'serving-helper';
+    await buildUser({
+      db,
+      id: userId,
+      name: userId,
+      email: `${userId}@serving.test`,
+    });
+    await buildChurchMembership({ ...scope, userId, accessLevel: 'member' });
+    const profile = await buildVolunteer({ ...scope, userId });
+    await buildMinistryMembership({
+      ...scope,
+      volunteerId: profile.id,
+      ministryId: kidsId,
+      ministryAccessLevel: 'volunteer',
+      roleIds: [helper.id],
+    });
+  }
 });

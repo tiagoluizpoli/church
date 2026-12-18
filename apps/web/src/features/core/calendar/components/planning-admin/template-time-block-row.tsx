@@ -1,7 +1,6 @@
 import { m } from '@church/i18n/messages';
-import type { TimeOfDay } from '@lunalabs/time';
-import type { TemplateTimeBlockDraft } from './planning-admin.types';
 import { describeTemplateTimeBlockSpan } from './planning-admin.utils';
+import type { TemplateTimeBlockRowProps } from './template-time-block-row.types';
 import { TimeBlockPlacePicker } from './time-block-place-picker';
 import { TimeOfDayField } from '@/components/time-of-day-field';
 import { Button } from '@/components/ui/button';
@@ -9,60 +8,11 @@ import { useFormControlSize } from '@/components/ui/form-control-size';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 
-interface LabelChangeInput {
-  blockKey: string;
-  field: 'label';
-  value: string;
-}
-
-interface TimeChangeInput {
-  blockKey: string;
-  field: 'startTime' | 'endTime';
-  value: TimeOfDay;
-}
-
-interface PlaceChangeInput {
-  blockKey: string;
-  field: 'place';
-  value: string;
-}
-
-interface PlaceAddressChangeInput {
-  blockKey: string;
-  field: 'placeAddressId';
-  value: string | null;
-}
-
-interface PublicChangeInput {
-  blockKey: string;
-  field: 'isPublic';
-  value: boolean;
-}
-
-type BlockChangeInput =
-  | LabelChangeInput
-  | TimeChangeInput
-  | PlaceChangeInput
-  | PlaceAddressChangeInput
-  | PublicChangeInput;
-
-interface RemoveBlockInput {
-  blockKey: string;
-}
-
-export interface TemplateTimeBlockRowProps {
-  block: TemplateTimeBlockDraft;
-  index: number;
-  totalBlocks: number;
-  /** Inline refusal for this row's label (duplicate, from the server or client). */
-  labelError?: string;
-  /** Inline refusal for this row's times. */
-  timeError?: string;
-  onBlockChange: (input: BlockChangeInput) => void;
-  onRemoveBlock: (input: RemoveBlockInput) => void;
-}
+// Importers keep their path; the types live beside this file.
+export type { TemplateTimeBlockRowProps } from './template-time-block-row.types';
 
 export function TemplateTimeBlockRow({
   block,
@@ -74,7 +24,12 @@ export function TemplateTimeBlockRow({
   onRemoveBlock,
 }: TemplateTimeBlockRowProps) {
   // Público and place are a ChurchAdmin decision (ADR 0009); leaders edit the rest.
-  const { isChurchAdmin } = useCallerCapabilities();
+  const { access } = useCallerCapabilities();
+  const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
+  const changesTemplates = access.can({
+    permission: 'core:event-templates.change',
+    record: { churchId },
+  });
   const touch = useFormControlSize() === 'touch';
   return (
     <div
@@ -99,7 +54,7 @@ export function TemplateTimeBlockRow({
       {/* One row per block on a wide surface (Nome · Início · Término · Local · Público), stacked when narrow. */}
       <div
         className={
-          isChurchAdmin
+          changesTemplates
             ? 'grid @3xl:grid-cols-[minmax(12rem,1fr)_8rem_8rem_minmax(10rem,14rem)_auto] gap-3 sm:grid-cols-2'
             : 'grid @3xl:grid-cols-[minmax(12rem,1fr)_8rem_8rem] gap-3 sm:grid-cols-2'
         }
@@ -169,7 +124,7 @@ export function TemplateTimeBlockRow({
             }
           />
         </div>
-        {isChurchAdmin ? (
+        {changesTemplates ? (
           <>
             <TimeBlockPlacePicker
               id={`${block.key}-place`}

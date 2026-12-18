@@ -38,6 +38,11 @@ export function recordAskedPermissions(): AskedPermissions {
         asked.add(question.permission);
         return access.can(question);
       },
+      conditionsFor: (question) => {
+        asked.add(question.permission);
+        return access.conditionsFor(question);
+      },
+      toRules: (input) => access.toRules(input),
       requireAnywhere: (question) => {
         asked.add(question.permission);
         access.requireAnywhere(question);

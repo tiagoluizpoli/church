@@ -19,9 +19,15 @@ const PT = { locale: 'pt-BR' } as const;
 /** The e2e undo window holds the Notification 3 s, then the outbox drains it. */
 const OUTBOX_NOTIFICATION_TIMEOUT_MS = 15_000;
 
+/** The capabilities answer's rules: each permission held, with its conditions. */
 interface CallerCapabilities {
-  isChurchAdmin: boolean;
+  rules: {
+    held: { permission: string; conditions: Record<string, unknown>[] }[];
+  };
 }
+
+/** Only an Owner or Admin holds it, for the whole Church. */
+const CHURCH_ADMIN_PERMISSION = 'core:church-settings.view';
 
 interface OpenPersonInput {
   page: Page;
@@ -93,7 +99,9 @@ test.describe('J2 — maintain People after joining', () => {
         request: leaderContext.request,
         path: '/api/v1/caller-capabilities',
       });
-      expect(before.isChurchAdmin).toBe(false);
+      expect(
+        before.rules.held.map(({ permission }) => permission),
+      ).not.toContain(CHURCH_ADMIN_PERMISSION);
 
       await openPerson({ page, name: leader.name });
       await page
@@ -114,7 +122,10 @@ test.describe('J2 — maintain People after joining', () => {
         request: leaderContext.request,
         path: '/api/v1/caller-capabilities',
       });
-      expect(after.isChurchAdmin).toBe(true);
+      expect(after.rules.held).toContainEqual({
+        permission: CHURCH_ADMIN_PERMISSION,
+        conditions: [{ churchId: journey.church.id }],
+      });
       // The leader now reaches Church-wide People, including the Ministry-less admin.
       const leaderPage = await leaderContext.newPage();
       await openPerson({ page: leaderPage, name: admin.name });

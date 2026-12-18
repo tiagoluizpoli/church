@@ -1,6 +1,5 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { now, toDate } from '@lunalabs/time';
-import type { ChurchId } from '../domain/branded-ids/church-id';
 import type { MinistryId } from '../domain/branded-ids/ministry-id';
 import type {
   ArchiveMinistryInput,
@@ -8,14 +7,16 @@ import type {
   DbMinistryManagerDependencies,
   GetActiveMinistryInput,
   IMinistryManager,
-  ListMinistriesByIdsInput,
   ListMinistryPageRequest,
   MinistryPage,
   MinistrySummary,
   RenameMinistryInput,
   SummarizeMinistriesInput,
 } from '../domain/contracts/application/ministry-manager';
-import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
+import type {
+  ListVisibleMinistriesInput,
+  MinistryRepository,
+} from '../domain/contracts/infrastructure/ministry.repository';
 import type { MinistryInvitationRepository } from '../domain/contracts/infrastructure/ministry-invitation.repository';
 import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
 import type { SectorRepository } from '../domain/contracts/infrastructure/sector.repository';
@@ -70,7 +71,7 @@ export class DbMinistryManager implements IMinistryManager {
 
   async listPage({
     churchId,
-    ministryIds,
+    visibleTo,
     search,
     status,
     cursor,
@@ -78,7 +79,7 @@ export class DbMinistryManager implements IMinistryManager {
   }: ListMinistryPageRequest): Promise<MinistryPage> {
     const page = await this.ministryRepo.listPage({
       churchId,
-      ids: ministryIds,
+      visibleTo,
       search,
       status,
       cursor,
@@ -91,15 +92,8 @@ export class DbMinistryManager implements IMinistryManager {
     return { ...page, summaries };
   }
 
-  async listByChurch(churchId: ChurchId): Promise<Ministry[]> {
-    return this.ministryRepo.listByChurch({ churchId });
-  }
-
-  async listByIds({
-    churchId,
-    ministryIds,
-  }: ListMinistriesByIdsInput): Promise<Ministry[]> {
-    return this.ministryRepo.listByChurch({ churchId, ids: ministryIds });
+  async listVisible(input: ListVisibleMinistriesInput): Promise<Ministry[]> {
+    return this.ministryRepo.listVisible(input);
   }
 
   async getActive({

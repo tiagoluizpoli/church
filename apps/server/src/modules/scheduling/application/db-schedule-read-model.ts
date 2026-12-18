@@ -130,20 +130,20 @@ export class DbScheduleReadModel implements IScheduleReadModel {
 
   async listSchedules({
     churchId,
-    ministryIds,
+    visibleTo,
     filters: { period, ...filters },
     cursor,
     limit,
   }: ListSchedulesInput): Promise<ScheduleListPage> {
     const [ministries, stageCounts, page] = await Promise.all([
-      this.ministryRepository.listByChurch({ churchId, ids: ministryIds }),
+      this.ministryRepository.listVisible({ churchId, visibleTo }),
       this.participationRepository.countCurrentSchedulesByStage({
         churchId,
-        ministryIds,
+        visibleTo,
       }),
       this.participationRepository.listScheduleRows({
         churchId,
-        ministryIds,
+        visibleTo,
         ...filters,
         cycleStates: SCHEDULE_LIST_PERIOD_CYCLE_STATES[period],
         after: cursor ? decodeScheduleListCursor({ cursor }) : undefined,
@@ -185,13 +185,13 @@ export class DbScheduleReadModel implements IScheduleReadModel {
 
   async getScheduleInsights({
     churchId,
-    ministryIds,
+    visibleTo,
   }: GetScheduleInsightsInput): Promise<ScheduleInsightsView> {
     const [church, rows] = await Promise.all([
       this.churchRepository.getById({ id: churchId }),
       this.participationRepository.listCycleStaffing({
         churchId,
-        ministryIds,
+        visibleTo,
         cycleLimit: SCHEDULE_INSIGHTS_CYCLE_LIMIT,
       }),
     ]);
@@ -210,7 +210,7 @@ export class DbScheduleReadModel implements IScheduleReadModel {
     if (!focus) return { cycles, focus: null };
     const ministries = await this.participationRepository.listMinistryStaffing({
       churchId,
-      ministryIds,
+      visibleTo,
       cycleId: focus.cycleId as CycleId,
     });
     return {
@@ -221,7 +221,7 @@ export class DbScheduleReadModel implements IScheduleReadModel {
 
   async getSchedule({
     churchId,
-    ministryIds,
+    visibleTo,
     ministryId,
     cycleId,
   }: GetScheduleInput): Promise<ScheduleView> {
@@ -229,7 +229,7 @@ export class DbScheduleReadModel implements IScheduleReadModel {
       rows: [row],
     } = await this.participationRepository.listScheduleRows({
       churchId,
-      ministryIds,
+      visibleTo,
       ministryId,
       cycleId,
       cycleStates: ['open', 'past'],

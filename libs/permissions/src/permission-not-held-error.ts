@@ -1,4 +1,4 @@
-import { DomainError } from '@lunalabs/building-blocks';
+import { DomainError } from '@lunalabs/building-blocks/domain-error';
 import type { PermissionNotHeldErrorOptions } from './permission-not-held-error.types';
 
 /** The person holds this permission over no record at all. */

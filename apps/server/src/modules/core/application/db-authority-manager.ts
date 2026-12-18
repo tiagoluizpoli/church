@@ -3,11 +3,10 @@ import { AuthorityService } from '../domain/authority/authority-service';
 import type {
   AuthorityActor,
   AuthorityDecision,
-  MinistryReach,
 } from '../domain/authority/types';
 import type { ChurchId } from '../domain/branded-ids/church-id';
-import type { MinistryId } from '../domain/branded-ids/ministry-id';
 import type {
+  AuthorityCaller,
   CallerCapabilitiesProjection,
   CanManageInvitationsInput,
   CanManageMinistryMembershipsInput,
@@ -18,7 +17,6 @@ import type {
   DecidePermissionAnywhereRequest,
   DecidePermissionRequest,
   IAuthorityManager,
-  LedMinistryCapability,
   ListSchedulingChurchIdsInput,
   MinistryExistsInput,
   MinistryMembershipAuthorityTarget,
@@ -26,7 +24,6 @@ import type {
   MinistryMembershipQuestionInput,
   ResolveActorInput,
   ResolveCallerCapabilitiesInput,
-  ResolveReachRequest,
 } from '../domain/contracts/application/authority-manager';
 import type { AuthorityActorRepository } from '../domain/contracts/infrastructure/authority-actor.repository';
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
@@ -34,15 +31,13 @@ import type { SchedulingScopeRepository } from '../domain/contracts/infrastructu
 import type { CorePermissionQuestion } from '../domain/permissions/core-access';
 import { corePermissionCatalog } from '../domain/permissions/core-permission-catalog';
 import type {
+  AskedAccess,
   AskedCatalog,
   AskedQuestion,
   MinistryPermission,
-  ReachPermission,
+  SentCatalog,
 } from '../domain/permissions/permission-question';
 import { recordQuestion } from '../domain/permissions/record-question';
-
-/** The Access Roles that manage a whole Church. */
-const ADMIN_ROLES: ReadonlySet<string> = new Set(['owner', 'admin']);
 
 /** Making or unmaking a leader gives or takes an Access Role; the rest changes the membership. */
 function membershipQuestion({
@@ -70,6 +65,8 @@ export class DbAuthorityManager<
   private readonly scopeRepository: SchedulingScopeRepository;
   private readonly ministryRepository: MinistryRepository;
   private readonly catalog: AskedCatalog<TQuestion | CorePermissionQuestion>;
+  /** The same catalog, typed for the rules the browser is sent. */
+  private readonly sentCatalog: SentCatalog<TQuestion | CorePermissionQuestion>;
 
   constructor({
     actorRepository,
@@ -81,6 +78,7 @@ export class DbAuthorityManager<
     this.scopeRepository = scopeRepository;
     this.ministryRepository = ministryRepository;
     this.catalog = permissionCatalog;
+    this.sentCatalog = permissionCatalog;
   }
 
   async decidePermission(
@@ -119,13 +117,10 @@ export class DbAuthorityManager<
     return this.decide({ actor, question, scope: 'object' });
   }
 
-  async resolveReach(
-    input: ResolveReachRequest<ReachPermission<TQuestion>>,
-  ): Promise<MinistryReach | null> {
-    const { permission } = input;
+  async resolveAccess(input: AuthorityCaller): Promise<AskedAccess<TQuestion>> {
     const { catalog } = this;
     const actor = await this.resolveActor(input);
-    return AuthorityService.resolveReach({ catalog, actor, permission });
+    return AuthorityService.accessOf({ catalog, actor });
   }
 
   async canManageInvitations(
@@ -175,29 +170,10 @@ export class DbAuthorityManager<
     const { churchId } = input;
     const actor = await this.resolveActor(input);
     const heldRoles = AuthorityService.heldRoles({ actor });
-    const leaderOf = heldRoles.flatMap((held) =>
-      held.role === 'ministry-leader' && 'ministryId' in held.facts
-        ? [held.facts.ministryId]
-        : [],
-    );
-    const ledMinistryIds = new Set(leaderOf);
-    // Keyed by Ministry, in membership order, so one Ministry is listed once.
-    const ledEntries = actor.ministryMemberships
-      .filter(({ ministryId }) => ledMinistryIds.has(ministryId))
-      .map<[MinistryId, LedMinistryCapability]>(
-        ({ ministryId, ministryName }) => [
-          ministryId,
-          { ministryId, name: ministryName },
-        ],
-      );
-    const ledMinistries = new Map(ledEntries);
+    const access = this.sentCatalog.accessFor({ heldRoles });
     return {
       churchId,
-      isChurchAdmin: heldRoles.some(({ role }) => ADMIN_ROLES.has(role)),
-      ledMinistries: [...ledMinistries.values()],
-      hasVolunteerMembership: heldRoles.some(
-        ({ role }) => role === 'volunteer',
-      ),
+      rules: access.toRules({ scopeId: churchId }),
     };
   }
 

@@ -270,8 +270,18 @@ export function AddMinistryMemberDialog({
 }: AddMinistryMemberDialogProps) {
   const hintId = useId();
   const isDesktop = useMediaQuery('(min-width: 768px)');
-  const { isChurchAdmin } = useCallerCapabilities();
+  const { access } = useCallerCapabilities();
   const churchId = useCallerCapabilitiesScope()?.churchId;
+  // The browser has no user id for the person: a condition naming them answers no.
+  const addsLeaders = access.can({
+    permission: 'core:ministry-members.change',
+    record: {
+      churchId: churchId ?? '',
+      ministryId,
+      ministryAccessLevel: 'leader',
+      operation: 'add',
+    },
+  });
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -280,7 +290,7 @@ export function AddMinistryMemberDialog({
   const [roleIds, setRoleIds] = useState<string[]>([]);
   const [failure, setFailure] = useState<string>();
   const { refresh } = useMembershipChange({ memberId: picked?.id ?? '' });
-  const effectiveLevel = isChurchAdmin ? level : 'volunteer';
+  const effectiveLevel = addsLeaders ? level : 'volunteer';
 
   const reset = () => {
     setPicked(undefined);
@@ -337,7 +347,7 @@ export function AddMinistryMemberDialog({
     <MinistryPlaceFields
       ministryId={ministryId}
       level={
-        isChurchAdmin
+        addsLeaders
           ? {
               mode: 'choose',
               value: level,

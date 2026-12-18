@@ -225,6 +225,7 @@ export function createMinistryRepositoryFake() {
     listUnendedParticipationCycles:
       vi.fn<MinistryRepository['listUnendedParticipationCycles']>(),
     archive: vi.fn<MinistryRepository['archive']>(),
+    listVisible: vi.fn<MinistryRepository['listVisible']>(),
     listNamedInNotifications:
       vi.fn<MinistryRepository['listNamedInNotifications']>(),
   } satisfies MinistryRepository;

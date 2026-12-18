@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { adminApi } from '@/utils/api-instances';
 
@@ -36,13 +37,19 @@ export function EventDetailsForm({ cycleId, graph }: EventDetailsFormProps) {
   const [title, setTitle] = useState(savedTitle);
   const [location, setLocation] = useState(savedLocation ?? '');
   const [blocks, setBlocks] = useState(() => editEventForm({ graph }).blocks);
-  const { isChurchAdmin } = useCallerCapabilities();
+  const { access } = useCallerCapabilities();
+  const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
+  // Público and place are sent only by who may change the Church's Events.
+  const changesEvents = access.can({
+    permission: 'core:calendar.change',
+    record: { churchId },
+  });
   const [error, setError] = useState<string | null>(null);
 
   const mutation = useMutation({
     mutationFn: () => {
       // Started blocks are locked: only the others may carry a change.
-      const eventTimeBlocks = isChurchAdmin
+      const eventTimeBlocks = changesEvents
         ? blocks
             .filter(({ id, locked }) => id && !locked)
             .map(({ id = '', isPublic, place, placeAddressId }) => ({

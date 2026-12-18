@@ -26,5 +26,6 @@ export interface PeopleDirectoryPageProps {
 }
 
 export interface BroadMinistryOptionsInput {
-  isChurchAdmin: boolean;
+  /** The caller may see people in no Ministry. */
+  seesNoMinistry: boolean;
 }

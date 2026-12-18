@@ -16,6 +16,7 @@ import {
 } from '@/components/workspace-page';
 import { classifyMinistryReadError } from '@/features/core/ministries/ministry-name';
 import { cn } from '@/lib/utils';
+import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import type { MinistryWorkspaceProps } from '@/shared/components/ministry-sections.types';
 import { useActiveTabInView } from '@/shared/hooks/use-active-tab-in-view';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
@@ -29,7 +30,13 @@ export function MinistryWorkspace({
   tabs: moduleTabs,
   guideSteps,
 }: MinistryWorkspaceProps) {
-  const { isChurchAdmin } = useCallerCapabilities();
+  const { access } = useCallerCapabilities();
+  const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
+  // The Settings tab is for who may change the Church's Ministries.
+  const changesMinistries = access.can({
+    permission: 'core:ministries.change',
+    record: { churchId },
+  });
   const ministryQuery = useMinistry({ ministryId });
   const [dismissedOpen, setGuideOpen, dismissGuide] = useMinistrySetupGuide();
   const sectors = useSectorList({ ministryId });
@@ -47,7 +54,7 @@ export function MinistryWorkspace({
   const tabList = useRef<HTMLUListElement>(null);
   useActiveTabInView({
     tabList,
-    dependencies: [ministryQuery.isSuccess, isChurchAdmin],
+    dependencies: [ministryQuery.isSuccess, changesMinistries],
   });
 
   function reopenGuide() {
@@ -100,7 +107,7 @@ export function MinistryWorkspace({
     );
   }
 
-  const tabs = moduleTabs.filter((tab) => isChurchAdmin || !tab.adminOnly);
+  const tabs = moduleTabs.filter((tab) => changesMinistries || !tab.adminOnly);
 
   return (
     <WorkspacePage>

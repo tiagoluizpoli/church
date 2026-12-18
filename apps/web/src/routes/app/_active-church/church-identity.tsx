@@ -10,7 +10,12 @@ export const Route = createFileRoute('/app/_active-church/church-identity')({
 
 function ChurchIdentityRoute() {
   return (
-    <CapabilityGate allow={(c) => c.isChurchAdmin} refusal="no-access">
+    <CapabilityGate
+      allow={(access) =>
+        access.heldAnywhere({ permission: 'core:church-settings.view' })
+      }
+      refusal="no-access"
+    >
       <ChurchSettingsPage />
     </CapabilityGate>
   );

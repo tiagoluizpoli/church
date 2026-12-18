@@ -9,8 +9,8 @@ import type {
   AskedQuestion,
   AskedRecord,
 } from '../permissions/permission-question';
-import { recordQuestion } from '../permissions/record-question';
 import type {
+  AccessOfInput,
   AuthorityActor,
   AuthorityDecision,
   AuthorityDenyReason,
@@ -19,9 +19,7 @@ import type {
   HeldRolesInput,
   IsChurchAdminInput,
   MinistryMembershipFact,
-  MinistryReach,
   PermissionScope,
-  ResolveReachInput,
 } from './types';
 
 interface DenyInput {
@@ -106,6 +104,18 @@ function heldRoles({ actor }: HeldRolesInput): CallerHeldRole[] {
   return roles;
 }
 
+/**
+ * Everything this caller may do, for questions about several records and for a
+ * list's filter. Facts that don't fit the Active Church give nothing.
+ */
+function accessOf<TQuestion extends AskedQuestion>({
+  catalog,
+  actor,
+}: AccessOfInput<TQuestion>): AskedAccess<TQuestion> {
+  const roles = heldRoles({ actor });
+  return catalog.accessFor({ heldRoles: roles });
+}
+
 /** Facts that don't fit the Active Church refuse before any permission is asked. */
 function findScopeMismatch({
   actor,
@@ -146,6 +156,7 @@ function refusalReason({
 
 export const AuthorityService = {
   heldRoles,
+  accessOf,
 
   /** May this caller do this to this very record? */
   decide<TQuestion extends AskedQuestion>({
@@ -157,8 +168,7 @@ export const AuthorityService = {
     const { record } = question;
     const mismatch = findScopeMismatch({ actor, record });
     if (mismatch) return deny({ reason: mismatch });
-    const roles = heldRoles({ actor });
-    const access = catalog.accessFor({ heldRoles: roles });
+    const access = accessOf({ catalog, actor });
     if (access.can(question)) return allow();
     const reason = refusalReason({ access, record, scope });
     return deny({ reason });
@@ -175,8 +185,7 @@ export const AuthorityService = {
   }: DecidePermissionAnywhereInput<TQuestion>): AuthorityDecision {
     const mismatch = findScopeMismatch({ actor });
     if (mismatch) return deny({ reason: mismatch });
-    const roles = heldRoles({ actor });
-    const access = catalog.accessFor({ heldRoles: roles });
+    const access = accessOf({ catalog, actor });
     try {
       access.requireAnywhere({ permission });
       return allow();
@@ -184,31 +193,6 @@ export const AuthorityService = {
       if (!(error instanceof PermissionNotHeldError)) throw error;
       return deny({ reason: 'INSUFFICIENT_ACCESS_LEVEL' });
     }
-  },
-
-  /**
-   * Where a caller may read a list: the whole Church, else each Ministry of
-   * theirs, in membership order; null for nowhere.
-   */
-  resolveReach<TQuestion extends AskedQuestion>({
-    catalog,
-    actor,
-    permission,
-  }: ResolveReachInput<TQuestion>): MinistryReach | null {
-    const { activeChurchId: churchId } = actor;
-    const holds = (ministryId: MinistryId | null) => {
-      const question = recordQuestion<TQuestion>({
-        permission,
-        record: { churchId, ministryId },
-      });
-      return AuthorityService.decide({ catalog, actor, question }).allowed;
-    };
-    if (holds(null)) return { kind: 'church' };
-    const memberOf = actor.ministryMemberships.map(
-      ({ ministryId }) => ministryId,
-    );
-    const held = [...new Set(memberOf)].filter(holds);
-    return held.length > 0 ? { kind: 'ministries', ministryIds: held } : null;
   },
 
   /**

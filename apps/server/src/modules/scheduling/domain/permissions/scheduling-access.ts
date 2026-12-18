@@ -5,6 +5,7 @@ import type {
   OwnedByVolunteer,
 } from '@/modules/core/domain/permissions/core-access';
 import type {
+  ListAccess,
   MinistryPermission,
   PermissionQuestion,
 } from '@/modules/core/domain/permissions/permission-question';
@@ -43,6 +44,9 @@ export type SchedulingPermission = keyof SchedulingPermissionRecords;
 /** A permission of Scheduling with the record it is asked about. */
 export type SchedulingPermissionQuestion =
   PermissionQuestion<SchedulingPermissionRecords>;
+
+/** Whose Schedules a list shows. */
+export type ScheduleListAccess = ListAccess<SchedulingPermissionQuestion>;
 
 /** A permission of Scheduling asked about one Ministry. */
 export type SchedulingMinistryPermission =

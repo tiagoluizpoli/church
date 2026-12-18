@@ -724,10 +724,11 @@ describe('repository list ordering', () => {
         userId: UserId.from(seed.adminUserId),
         activeChurchId: churchId,
       });
-      expect(actor.ministryMemberships.map((m) => m.ministryName)).toEqual([
-        'Alpha',
-        'Scheduling Ministry A',
-        'zeta',
+      // Alpha, Scheduling Ministry A, zeta.
+      expect(actor.ministryMemberships.map((m) => m.ministryId)).toEqual([
+        uuid(1),
+        seed.ministryAId,
+        uuid(2),
       ]);
     });
 

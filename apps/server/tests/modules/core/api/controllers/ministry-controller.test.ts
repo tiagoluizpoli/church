@@ -31,8 +31,7 @@ const mockGetSession = vi.mocked(
 );
 
 const ministryManager = {
-  listByChurch: vi.fn(),
-  listByIds: vi.fn(),
+  listVisible: vi.fn(),
   summarize: vi.fn(async () => new Map()),
   archive: vi.fn(),
 };
@@ -48,10 +47,13 @@ const activeChurchResolver = {
 };
 
 const authorityGuard = {
-  resolveReach: vi.fn(),
+  resolveAccess: vi.fn(),
   decidePermissionAnywhere: vi.fn(),
   decidePermission: vi.fn(),
 };
+
+/** Stands for whatever the gatekeeper hands out; the controller only passes it on. */
+const CALLER_ACCESS = { can: vi.fn(), conditionsFor: vi.fn() };
 
 let app: FastifyTypedInstance;
 
@@ -101,10 +103,8 @@ beforeEach(() => {
   activeChurchResolver.resolve.mockResolvedValue(
     createActiveChurchResolution(),
   );
-  authorityGuard.resolveReach.mockResolvedValue({
-    kind: 'ministries',
-    ministryIds: ['ministry-1'],
-  });
+  authorityGuard.resolveAccess.mockResolvedValue(CALLER_ACCESS);
+  CALLER_ACCESS.conditionsFor.mockReturnValue([{}]);
   authorityGuard.decidePermissionAnywhere.mockResolvedValue({ allowed: true });
 });
 
@@ -118,29 +118,21 @@ describe('Ministry controller authorization wiring', () => {
     });
 
     expect(response.statusCode).toBe(401);
-    expect(ministryManager.listByIds).not.toHaveBeenCalled();
+    expect(ministryManager.listVisible).not.toHaveBeenCalled();
   });
 
-  it('GET /api/v1/ministries returns led Ministries for a leader and every Ministry for an admin', async () => {
-    ministryManager.listByIds.mockResolvedValue([]);
+  it('GET /api/v1/ministries lists by what the gatekeeper says the caller may do', async () => {
+    ministryManager.listVisible.mockResolvedValue([]);
 
-    const allowed = await app.inject({
+    const response = await app.inject({
       method: 'GET',
       url: '/api/v1/ministries',
     });
-    expect(allowed.statusCode).toBe(200);
 
-    authorityGuard.resolveReach.mockResolvedValueOnce({ kind: 'church' });
-    ministryManager.listByChurch.mockResolvedValueOnce([]);
-    const admin = await app.inject({
-      method: 'GET',
-      url: '/api/v1/ministries',
-    });
-    expect(admin.statusCode).toBe(200);
-    expect(ministryManager.listByChurch).toHaveBeenCalledTimes(1);
-    expect(ministryManager.listByIds).toHaveBeenCalledExactlyOnceWith({
+    expect(response.statusCode).toBe(200);
+    expect(ministryManager.listVisible).toHaveBeenCalledExactlyOnceWith({
       churchId: '11111111-1111-4111-8111-111111111111',
-      ministryIds: ['ministry-1'],
+      visibleTo: { access: CALLER_ACCESS, permission: 'core:ministries.view' },
     });
   });
 
@@ -150,7 +142,8 @@ describe('Ministry controller authorization wiring', () => {
       volunteerId: null,
     });
 
-    authorityGuard.resolveReach.mockResolvedValueOnce(null);
+    // Held nowhere: the list's access answers the 403 itself.
+    CALLER_ACCESS.conditionsFor.mockReturnValueOnce([]);
     const response = await app.inject({
       method: 'GET',
       url: '/api/v1/ministries',
@@ -160,7 +153,7 @@ describe('Ministry controller authorization wiring', () => {
       error: 'FORBIDDEN',
       message: m.error_forbidden(),
     });
-    expect(ministryManager.listByIds).not.toHaveBeenCalled();
+    expect(ministryManager.listVisible).not.toHaveBeenCalled();
   });
 });
 

@@ -218,7 +218,7 @@ const DEPENDENTS: Record<string, string[]> = {
   '@lunalabs/file-storage': ['@church/server', '@lunalabs/document-rendering'],
   '@lunalabs/notifications': ['@church/server'],
   '@lunalabs/timed-work': ['@church/server', '@lunalabs/notifications'],
-  '@lunalabs/permissions': ['@church/server'],
+  '@lunalabs/permissions': ['@church/server', '@church/web'],
   '@lunalabs/time': [
     '@church/auth',
     '@church/db',

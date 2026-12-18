@@ -304,7 +304,7 @@ export function HomePage({ notice, widgets, prioritySources }: HomePageProps) {
               key={role}
               role={role}
               titled={sections.length > 1}
-              churchWide={capacities.church}
+              churchWide={capacities.churchWide}
             >
               {widgetCells({ widgets: held[role] })}
             </HomeRoleSection>

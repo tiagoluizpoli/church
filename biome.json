@@ -5,7 +5,8 @@
     "./tooling/biome/no-whole-config.grit",
     "./tooling/biome/no-app-config-import.grit",
     "./tooling/biome/no-random-uuid.grit",
-    "./tooling/biome/no-casl-import.grit"
+    "./tooling/biome/no-casl-import.grit",
+    "./tooling/biome/no-ucast-import.grit"
   ],
   "vcs": {
     "enabled": false,

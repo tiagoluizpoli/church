@@ -22,11 +22,6 @@ export interface PeopleListFilters {
   access?: PeopleAccess;
 }
 
-/** What the caller may see; decided by the application, enforced in the query itself. */
-export type PeopleListScope =
-  | { kind: 'church' }
-  | { kind: 'ministries'; ministryIds: MinistryId[] };
-
 export interface PeopleListMinistry {
   id: string;
   name: string;
@@ -39,7 +34,7 @@ export interface PeopleListItem {
   name: string;
   email: string;
   isAdmin: boolean;
-  /** Only Ministries inside the caller's scope. */
+  /** Only Ministries the caller may see. */
   ministries: PeopleListMinistry[];
 }
 
@@ -96,7 +91,7 @@ export interface PersonDetail {
   addableMinistries: { id: string; name: string }[];
   /** An active Volunteer profile in another Church; that Church is never named. */
   volunteersInAnotherChurch: boolean;
-  /** Admin scope only; omitted for leaders. */
+  /** Only for a caller who may change it; the key itself is left out for anyone else. */
   churchAccess?: PersonChurchAccess;
 }
 

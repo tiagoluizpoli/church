@@ -8,6 +8,7 @@ import type {
   MinistryListCounts,
   MinistryListStatus,
 } from '../../entities/ministry';
+import type { ListAccess } from '../../permissions/permission-question';
 import type { NotificationMinistryOption } from '@/modules/core/domain/contracts/application/notification-manager';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
@@ -27,9 +28,12 @@ export interface MinistryRepository {
   /** Active Ministries only, alphabetical ignoring case. */
   listByChurch(input: ListMinistriesByChurchInput): Promise<Ministry[]>;
 
+  /** The active Ministries the caller may see, in the order of `listByChurch`. */
+  listVisible(input: ListVisibleMinistriesInput): Promise<Ministry[]>;
+
   /**
    * One page of active Ministries, alphabetical ignoring case then by id,
-   * after the search and status filters; `counts` cover the whole scope.
+   * after the search and status filters; `counts` cover all the caller may see.
    */
   listPage(input: ListMinistryPageInput): Promise<MinistryPageRecord>;
 
@@ -76,6 +80,12 @@ export interface ListMinistriesByChurchInput {
   tx?: TransactionContext;
 }
 
+export interface ListVisibleMinistriesInput {
+  churchId: ChurchId;
+  /** Any Module's permission: other lists offer these Ministries too. */
+  visibleTo: ListAccess;
+}
+
 export interface ListMinistriesNeedingReviewInput {
   churchId: ChurchId;
   ministryIds: MinistryId[];
@@ -83,8 +93,7 @@ export interface ListMinistriesNeedingReviewInput {
 
 export interface ListMinistryPageInput {
   churchId: ChurchId;
-  /** Narrows the scope to these Ministries (a leader's); the whole Church when absent. */
-  ids?: MinistryId[];
+  visibleTo: ListAccess;
   /** Case-insensitive literal substring of the name. */
   search?: string;
   status: MinistryListStatus;

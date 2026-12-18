@@ -36,6 +36,7 @@ import type {
   ListMinistriesNeedingReviewInput,
   ListMinistryPageInput,
   ListUnendedParticipationCyclesInput,
+  ListVisibleMinistriesInput,
   LockActiveMinistryInput,
   MinistryPageRecord,
   MinistryRepository,
@@ -64,6 +65,7 @@ import {
   withChurchIsolation,
 } from './helpers';
 import { liveEventTimeBlock } from './live-event-time-block';
+import { permissionFilter } from './permission-filter';
 import { isUniqueViolation } from './unique-violation';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
@@ -73,6 +75,19 @@ const NO_MINISTRIES: MinistryListCounts = { total: 0, review: 0, noSectors: 0 };
 
 function countWhere(condition: SQL) {
   return sql<number>`count(*) filter (where ${condition})`.mapWith(Number);
+}
+
+/** The Church's active Ministries the caller may see. */
+function activeAndVisible({ churchId, visibleTo }: ListVisibleMinistriesInput) {
+  return and(
+    withChurchIsolation({ table: ministry, churchId }),
+    isNull(ministry.deletedAt),
+    permissionFilter({
+      ...visibleTo,
+      table: ministry,
+      columns: { churchId: 'churchId', ministryId: 'id' },
+    }),
+  );
 }
 
 /** The active-name index refusal, including races, as the domain conflict. */
@@ -171,21 +186,28 @@ export class DrizzleMinistryRepository implements MinistryRepository {
     return rows.map(mapMinistry);
   }
 
+  async listVisible({
+    churchId,
+    visibleTo,
+  }: ListVisibleMinistriesInput): Promise<Ministry[]> {
+    const rows = await this.db
+      .select()
+      .from(ministry)
+      .where(activeAndVisible({ churchId, visibleTo }))
+      .orderBy(asc(sql`lower(${ministry.name})`), asc(ministry.id));
+    return rows.map(mapMinistry);
+  }
+
   async listPage({
     churchId,
-    ids,
+    visibleTo,
     search,
     status,
     cursor,
     limit,
   }: ListMinistryPageInput): Promise<MinistryPageRecord> {
-    if (ids?.length === 0) return { ministries: [], counts: NO_MINISTRIES };
     const client = getClient({ db: this.db });
-    const inScope = and(
-      withChurchIsolation({ table: ministry, churchId }),
-      isNull(ministry.deletedAt),
-      ids ? inArray(ministry.id, ids) : undefined,
-    );
+    const inScope = activeAndVisible({ churchId, visibleTo });
     const needsReview = this.needsReview(churchId);
     const withoutSectors = notExists(
       client

@@ -5,10 +5,13 @@
  * permission nowhere, then 404 for an object they may not reach,
  * indistinguishable from a missing one.
  */
-import type { MinistryReach } from '../../domain/authority/types';
 import type { MinistryId } from '../../domain/branded-ids/ministry-id';
 import type { VolunteerId } from '../../domain/branded-ids/volunteer-id';
-import type { AskedQuestion } from '../../domain/permissions/permission-question';
+import type {
+  AskedQuestion,
+  ListAccess,
+  ReachPermission,
+} from '../../domain/permissions/permission-question';
 import { recordQuestion } from '../../domain/permissions/record-question';
 import { requestCaller } from '../utils/request-caller';
 import type {
@@ -18,7 +21,7 @@ import type {
   AssertPermissionInput,
   CreateRoutePermissionHookInput,
   PermissionHook,
-  RequireReachInput,
+  RequireListAccessInput,
   ResolvePermittedMinistryInput,
 } from './permission-access.types';
 import { RefusalError } from '@/shared/api/utils/refusal-error';
@@ -113,18 +116,24 @@ export async function assertOwnVolunteerPermission<
   await assertPermission({ ...access, question });
 }
 
-/** Where the caller may read a list: 403 for nowhere. */
-export async function requireReach<TQuestion extends AskedQuestion>({
-  authorityGuard,
-  request,
+/** 403 for a caller who may see none of it, then what narrows the list to theirs. */
+export async function requireListAccess<
+  TQuestion extends AskedQuestion,
+  TPermission extends ReachPermission<TQuestion>,
+>({
   permission,
-}: RequireReachInput<TQuestion>): Promise<MinistryReach> {
-  const reach = await authorityGuard.resolveReach({
-    ...requestCaller({ request }),
-    permission,
-  });
-  if (!reach) throw new RefusalError({ code: 'FORBIDDEN' });
-  return reach;
+  ...asked
+}: RequireListAccessInput<TQuestion, TPermission>): Promise<
+  ListAccess<TQuestion, TPermission>
+> {
+  const { authorityGuard, request } = asked;
+  const caller = requestCaller({ request });
+  // One read of the caller answers both. Facts that don't fit the Active Church
+  // hold nothing, so they get the 403 too.
+  const access = await authorityGuard.resolveAccess(caller);
+  const heldIn = access.conditionsFor({ permission });
+  if (heldIn.length === 0) throw new RefusalError({ code: 'FORBIDDEN' });
+  return { access, permission };
 }
 
 /**

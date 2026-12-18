@@ -1,25 +1,22 @@
-import type {
-  AuthorityDecision,
-  MinistryReach,
-} from '../../domain/authority/types';
+import type { AuthorityDecision } from '../../domain/authority/types';
 import type {
   AuthorityGuardDependencies,
   IAuthorityGuard,
 } from '../../domain/contracts/application/authority-guard';
 import type {
+  AuthorityCaller,
   CallerCapabilitiesProjection,
   DecideMinistryPermissionRequest,
   DecidePermissionAnywhereRequest,
   DecidePermissionRequest,
   IAuthorityManager,
   ResolveCallerCapabilitiesInput,
-  ResolveReachRequest,
 } from '../../domain/contracts/application/authority-manager';
 import type { CorePermissionQuestion } from '../../domain/permissions/core-access';
 import type {
+  AskedAccess,
   AskedQuestion,
   MinistryPermission,
-  ReachPermission,
 } from '../../domain/permissions/permission-question';
 
 /**
@@ -55,10 +52,8 @@ export class AuthorityGuard<
     return this.manager.decideMinistryPermission(input);
   }
 
-  resolveReach(
-    input: ResolveReachRequest<ReachPermission<TQuestion>>,
-  ): Promise<MinistryReach | null> {
-    return this.manager.resolveReach(input);
+  resolveAccess(input: AuthorityCaller): Promise<AskedAccess<TQuestion>> {
+    return this.manager.resolveAccess(input);
   }
 
   resolveCallerCapabilities(

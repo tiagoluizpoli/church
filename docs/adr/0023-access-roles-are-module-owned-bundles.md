@@ -4,6 +4,15 @@ Every permission belongs to a **Module**, and people are only ever granted **Acc
 
 This supersedes two bullets of ADR-0009. "Church access is `member.role`": `member.role` is now a plain membership. "Leading stays on Ministry Membership": leading is now a Ministry-scope grant that still requires that Ministry Membership. The rest of ADR-0009 holds.
 
+## Why CASL
+
+For the server's checks alone, a hand-written check is as short and needs no
+dependency. Written both ways, the leader's invitation limit and the own-record
+rule agreed with the old `AuthorityService` on all 42,330 questions asked. CASL
+is kept because the checks, the lists and the browser use the same rules: a list
+turns them into SQL with `@ucast/sql`, and the browser reads them, finished, in
+the capabilities answer.
+
 ## Considered options
 
 - **Keep `admin` in Better Auth `member.role` and `leader` in `ministry_access_level`, and store only the new roles in a table.** Rejected: there would be two sources for "which roles does this person hold".

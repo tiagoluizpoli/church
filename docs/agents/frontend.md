@@ -13,6 +13,17 @@ Load for frontend or UI work.
   `DialogFooter`, so they stay on screen
   ([Adopt house components on touch](../../.specify/memory/constitution.md#core-rules)).
 - Keep sensitive operations on the server.
+- Ask what the caller may do through `useCallerCapabilities().access`, never by
+  role. An answer about one record comes with the record (`canResend`,
+  `canEditRoles`, …): use it as sent. Everything else asks the rules:
+  - `access.can({ permission, record })` decides about one record, with the
+    Active Church's id and what the form knows. A form with no Ministry chosen yet
+    asks with `ministryId: null`, so its choices show at once.
+  - `access.heldAnywhere({ permission })` is for a menu entry, a page gate
+    (`CapabilityGate allow`) or a Home section, never for an action on one record.
+    Its answer can't be passed where a record answer is expected.
+  - Missing or unreadable rules answer no: a control hides while loading, after a
+    failed read and for another Church's answer, and never shows.
 - Select the applicable UI/design skill after identifying the task and targets.
 - The web has no DI: read `appConfig` by direct import from `@church/app-config`.
 - Gate parked UI at the mount point (do not render it), not with CSS.

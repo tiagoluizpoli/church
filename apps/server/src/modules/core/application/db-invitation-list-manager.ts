@@ -38,14 +38,14 @@ export class DbInvitationListManager implements IInvitationListManager {
     churchId,
     userId,
     actor,
-    scope,
+    visibleTo,
     filters,
     cursor,
     limit,
   }: ListInvitationsRequest): Promise<InvitationListPage> {
     const page = await this.invitationListRepository.list({
       churchId,
-      scope,
+      visibleTo,
       filters,
       cursor,
       limit: limit ?? this.defaultPageSize,
@@ -66,13 +66,13 @@ export class DbInvitationListManager implements IInvitationListManager {
     churchId,
     userId,
     actor,
-    scope,
+    visibleTo,
     kind,
     id,
   }: GetInvitationRequest): Promise<InvitationDetail | undefined> {
     const row = await this.invitationListRepository.get({
       churchId,
-      scope,
+      visibleTo,
       kind,
       id,
       now: nowAsDate(),

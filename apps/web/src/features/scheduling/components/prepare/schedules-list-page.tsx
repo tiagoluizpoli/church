@@ -35,6 +35,7 @@ import {
   ListSchedulesPeriod,
   ListSchedulesStage,
 } from '@/infrastructure/api/churchAPI.schemas';
+import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
 
@@ -123,7 +124,13 @@ function OpenAction(row: ListSchedules200SchedulesItem) {
 }
 
 function FilterBar({ filters, options, onChange }: FilterBarProps) {
-  const { isChurchAdmin } = useCallerCapabilities();
+  const { access } = useCallerCapabilities();
+  const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
+  // Who sees the whole Church's Schedules always gets the filter; a leader only with several Ministries.
+  const seesWholeChurch = access.can({
+    permission: 'scheduling:schedules.view',
+    record: { churchId, ministryId: null },
+  });
   const committed = filters.search ?? '';
   const { search, setSearch, commitNow } = useDebouncedSearch({
     committed,
@@ -155,7 +162,7 @@ function FilterBar({ filters, options, onChange }: FilterBarProps) {
           className="min-h-11 md:min-h-0"
         />
       </div>
-      {isChurchAdmin || ministries.length > 1 ? (
+      {seesWholeChurch || ministries.length > 1 ? (
         <div className="flex flex-col gap-1">
           <Label htmlFor="schedules-filter-ministry">
             {m.schedules_filter()}

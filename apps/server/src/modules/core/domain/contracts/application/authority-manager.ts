@@ -1,8 +1,8 @@
+import type { PermissionRules } from '@lunalabs/permissions';
 import type {
   AuthorityActor,
   AuthorityDecision,
   DecidePermissionInput,
-  MinistryReach,
   PermissionScope,
 } from '../../authority/types';
 import type { ChurchId } from '../../branded-ids/church-id';
@@ -15,10 +15,10 @@ import type {
   MinistryMemberRecord,
 } from '../../permissions/core-access';
 import type {
-  AskedCatalog,
+  AskedAccess,
   AskedQuestion,
   MinistryPermission,
-  ReachPermission,
+  SentCatalog,
 } from '../../permissions/permission-question';
 import type { AuthorityActorRepository } from '@/modules/core/domain/contracts/infrastructure/authority-actor.repository';
 import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
@@ -55,10 +55,6 @@ export interface DecideMinistryPermissionRequest<TPermission>
   extends AuthorityCaller {
   permission: TPermission;
   ministryId: MinistryId;
-}
-
-export interface ResolveReachRequest<TPermission> extends AuthorityCaller {
-  permission: TPermission;
 }
 
 /** One stored offer: a Ministry Invitation's Ministry and stored level, or neither for a Church offer. */
@@ -119,17 +115,11 @@ export interface ListSchedulingChurchIdsInput {
 
 export interface ResolveCallerCapabilitiesInput extends AuthorityCaller {}
 
-export interface LedMinistryCapability {
-  ministryId: MinistryId;
-  name: string;
-}
-
 /** Navigation data only; protected resources still ask AuthorityService. */
 export interface CallerCapabilitiesProjection {
   churchId: ChurchId;
-  isChurchAdmin: boolean;
-  ledMinistries: LedMinistryCapability[];
-  hasVolunteerMembership: boolean;
+  /** What the caller may do in this Church, finished, for the browser to ask. */
+  rules: PermissionRules;
 }
 
 /**
@@ -152,10 +142,11 @@ export interface IAuthorityManager<
   decideMinistryPermission(
     input: DecideMinistryPermissionRequest<MinistryPermission<TQuestion>>,
   ): Promise<AuthorityDecision>;
-  /** Where the caller may read a list; null for nowhere. */
-  resolveReach(
-    input: ResolveReachRequest<ReachPermission<TQuestion>>,
-  ): Promise<MinistryReach | null>;
+  /**
+   * All the caller may do, for a list's filter; it answers no question by itself.
+   * A caller whose facts don't fit the Church holds nothing.
+   */
+  resolveAccess(input: AuthorityCaller): Promise<AskedAccess<TQuestion>>;
   /** Whether the caller may resend or revoke each offer, in input order; one actor read. */
   canManageInvitations(input: CanManageInvitationsInput): Promise<boolean[]>;
   /** The gatekeeper's target-aware Ministry Membership decision for one stored target. */
@@ -201,7 +192,7 @@ export interface DbAuthorityManagerDependencies<
   TQuestion extends AskedQuestion = CorePermissionQuestion,
 > {
   /** Every Module's permissions; Core's alone when left out. */
-  permissionCatalog?: AskedCatalog<TQuestion | CorePermissionQuestion>;
+  permissionCatalog?: SentCatalog<TQuestion | CorePermissionQuestion>;
   actorRepository: AuthorityActorRepository;
   scopeRepository: SchedulingScopeRepository;
   ministryRepository: MinistryRepository;

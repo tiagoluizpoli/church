@@ -323,6 +323,18 @@ describe('HomePage', () => {
     ).toBeInTheDocument();
   });
 
+  it('tells a leader the Liderança section holds only the Ministries they lead', async () => {
+    givenCapabilities({ ledMinistries: 1, hasVolunteerMembership: true });
+    renderHomePage();
+
+    expect(
+      await screen.findByText(m.home_role_scheduling_hint_leader()),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(m.home_role_scheduling_hint_admin()),
+    ).not.toBeInTheDocument();
+  });
+
   it('names the section only for screen readers when the caller holds one role', async () => {
     givenCapabilities({ hasVolunteerMembership: true });
     renderHomePage();
@@ -656,6 +668,71 @@ describe('HomePage', () => {
       expect(queryClient.getQueryData(keyFor('church'))).toBeUndefined(),
     );
     expect(queryClient.getQueryData(keyFor('serving'))).toBeDefined();
+  });
+
+  it('reads the leadership again, and drops the old answer, when a leadership is added', async () => {
+    givenCapabilities({ ledMinistries: 1 });
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const insights = vi.mocked(adminApi.getScheduleInsights);
+    renderHomePage({ queryClient });
+    await waitFor(() => expect(insights).toHaveBeenCalledTimes(1));
+    const leadership = () =>
+      queryClient.getQueriesData({
+        queryKey: homeSectionQueryKey({
+          section: 'leadership',
+          churchId: DEFAULT_CHURCH_ID,
+          userId: HOME_USER_ID,
+          parts: ['insights'],
+        }),
+      });
+    const [[before]] = leadership();
+
+    givenCapabilities({ ledMinistries: 2 });
+    await queryClient.invalidateQueries({ queryKey: ['caller-capabilities'] });
+
+    await waitFor(() => expect(insights).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(leadership()).toHaveLength(1));
+    const [[after]] = leadership();
+    expect(after).not.toEqual(before);
+  });
+
+  it("never shows another Church's leadership after the Active Church switches", async () => {
+    const otherChurchId = 'church-2';
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const insightsOf = (name: string) =>
+      ({
+        cycles: [
+          { cycleId: 'c', name, needed: 10, filled: 5, asked: 4, answered: 2 },
+        ],
+        focus: null,
+      }) as Awaited<ReturnType<typeof adminApi.getScheduleInsights>>;
+    // The same User leads a Ministry with the same id in both Churches.
+    givenCapabilities({ ledMinistries: 1 });
+    vi.mocked(adminApi.getScheduleInsights).mockResolvedValueOnce(
+      insightsOf('Ciclo da primeira'),
+    );
+    const first = renderHomePage({ queryClient });
+    expect(await screen.findAllByText('Ciclo da primeira')).not.toHaveLength(0);
+    first.unmount();
+
+    callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+      callerCapabilitiesFixture({ churchId: otherChurchId, ledMinistries: 1 }),
+    );
+    // The second Church's read never answers: whatever shows came from the cache.
+    vi.mocked(adminApi.getScheduleInsights).mockReturnValueOnce(
+      new Promise(() => {}),
+    );
+    renderHomePage({ queryClient, churchId: otherChurchId });
+
+    await waitFor(() =>
+      expect(vi.mocked(adminApi.getScheduleInsights)).toHaveBeenCalledTimes(2),
+    );
+    expect(await screen.findByText(m.home_trend_title())).toBeInTheDocument();
+    expect(screen.queryAllByText('Ciclo da primeira')).toHaveLength(0);
   });
 
   it('shows access-denied, membership-removed and Church-only banners at the top', async () => {

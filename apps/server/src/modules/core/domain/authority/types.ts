@@ -8,7 +8,6 @@ import type { CorePermissionQuestion } from '../permissions/core-access';
 import type {
   AskedCatalog,
   AskedQuestion,
-  ReachPermission,
 } from '../permissions/permission-question';
 
 export const CHURCH_ACCESS_LEVEL_OPTIONS = ['member', 'admin'] as const;
@@ -28,8 +27,6 @@ export interface IsChurchAdminInput {
 export interface MinistryMembershipFact {
   churchId: ChurchId;
   ministryId: MinistryId;
-  /** Read with the membership, so a led Ministry is named without its own lookup. */
-  ministryName: string;
   accessLevel: MinistryAccessLevel;
   /**
    * Roles the Volunteer is qualified for within this Ministry. Never a
@@ -79,6 +76,12 @@ export interface HeldRolesInput {
   actor: AuthorityActor;
 }
 
+export interface AccessOfInput<
+  TQuestion extends AskedQuestion = CorePermissionQuestion,
+> extends HeldRolesInput {
+  catalog: AskedCatalog<TQuestion>;
+}
+
 export interface DecidePermissionInput<
   TQuestion extends AskedQuestion = CorePermissionQuestion,
 > extends HeldRolesInput {
@@ -91,18 +94,6 @@ export interface DecidePermissionInput<
 
 export interface DecidePermissionAnywhereInput<
   TQuestion extends AskedQuestion = CorePermissionQuestion,
-> extends HeldRolesInput {
-  catalog: AskedCatalog<TQuestion>;
+> extends AccessOfInput<TQuestion> {
   permission: TQuestion['permission'];
 }
-
-export interface ResolveReachInput<
-  TQuestion extends AskedQuestion = CorePermissionQuestion,
-> extends Pick<DecidePermissionInput<TQuestion>, 'catalog' | 'actor'> {
-  permission: ReachPermission<TQuestion>;
-}
-
-/** Every Ministry of the Church, or only the ones listed. */
-export type MinistryReach =
-  | { kind: 'church' }
-  | { kind: 'ministries'; ministryIds: MinistryId[] };

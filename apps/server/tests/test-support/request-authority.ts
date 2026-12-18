@@ -37,7 +37,6 @@ export function servingActor({
       {
         churchId,
         ministryId: MinistryId.from('served-ministry'),
-        ministryName: 'Served',
         accessLevel: 'volunteer',
         qualifiedRoleIds: [],
       },

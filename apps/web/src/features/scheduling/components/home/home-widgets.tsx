@@ -44,7 +44,7 @@ export function schedulingHomeWidgets({
       role: 'scheduling',
       span: 12,
       Component: ({ capacities, ...props }) => (
-        <CycleBand {...props} showCycles={capacities.church} />
+        <CycleBand {...props} showCycles={capacities.cycles} />
       ),
       cacheSection: 'leadership',
     },

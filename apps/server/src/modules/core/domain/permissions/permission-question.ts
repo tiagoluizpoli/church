@@ -1,3 +1,8 @@
+import type {
+  HeldCondition,
+  PermissionRules,
+  ToRulesInput,
+} from '@lunalabs/permissions';
 import type { MinistryId } from '../branded-ids/ministry-id';
 import type {
   CallerHeldRole,
@@ -93,10 +98,38 @@ export interface AskAnywhereInput<TPermission> {
 /** What one caller may do (`PermissionAccess`), for the questions asked here. */
 export interface AskedAccess<TQuestion extends AskedQuestion> {
   can(question: TQuestion): boolean;
+  /** Where it is held, for `permissionFilter` to write a list's query from. */
+  conditionsFor(
+    input: AskAnywhereInput<TQuestion['permission']>,
+  ): readonly HeldCondition[];
   requireAnywhere(input: AskAnywhereInput<TQuestion['permission']>): void;
+}
+
+/**
+ * Whose rows a list shows: what the caller may do, and the permission the list is
+ * read by. `permissionFilter` turns it into the query's filter; only the
+ * gatekeeper gives the access.
+ */
+export interface ListAccess<
+  TQuestion extends AskedQuestion = AskedQuestion,
+  TPermission extends ReachPermission<TQuestion> = ReachPermission<TQuestion>,
+> {
+  access: AskedAccess<TQuestion>;
+  permission: TPermission;
 }
 
 /** What the gatekeeper asks: Core's own catalog, or that of every Module. */
 export interface AskedCatalog<TQuestion extends AskedQuestion> {
   accessFor(input: AccessForCallerInput): AskedAccess<TQuestion>;
+}
+
+/** The same access, which can also be sent to the browser as finished rules. */
+export interface SentAccess<TQuestion extends AskedQuestion>
+  extends AskedAccess<TQuestion> {
+  toRules(input: ToRulesInput): PermissionRules;
+}
+
+/** The catalog of every Module, as the authority manager holds it. */
+export interface SentCatalog<TQuestion extends AskedQuestion> {
+  accessFor(input: AccessForCallerInput): SentAccess<TQuestion>;
 }

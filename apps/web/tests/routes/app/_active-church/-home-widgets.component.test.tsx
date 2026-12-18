@@ -5,8 +5,10 @@ import type { HomeCapacities } from '@/shared/hooks/use-home-capacities.types';
 function widgets(capacities: Partial<HomeCapacities>) {
   const caps: HomeCapacities = {
     church: false,
+    cycles: false,
     leadership: false,
     serving: false,
+    churchWide: false,
     leadershipScope: '',
     ...capacities,
   };

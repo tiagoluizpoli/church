@@ -4,12 +4,12 @@ import type {
   InvitationListFilters,
   InvitationListKind,
   InvitationListRowsPage,
-  InvitationListScope,
 } from '../../entities/invitation-list-item';
+import type { InvitationListAccess } from '../../permissions/core-access';
 
 export interface ListInvitationsInput {
   churchId: ChurchId;
-  scope: InvitationListScope;
+  visibleTo: InvitationListAccess;
   filters: InvitationListFilters;
   cursor?: string;
   limit: number;
@@ -18,15 +18,15 @@ export interface ListInvitationsInput {
 
 export interface GetInvitationInput {
   churchId: ChurchId;
-  scope: InvitationListScope;
+  visibleTo: InvitationListAccess;
   kind: InvitationListKind;
   id: string;
   now: Date;
 }
 
 export interface InvitationListRepository {
-  /** Offers matching the filters within the scope (never accepted ones): open by expiry soonest first, then closed newest-closed first (unstamped last), then kind and id. Throws MinistryInvitationNotFoundError for a Ministry filter outside the scope. */
+  /** The offers the caller may see that match the filters (never accepted ones): open by expiry soonest first, then closed newest-closed first (unstamped last), then kind and id. Throws MinistryInvitationNotFoundError for a Ministry filter they may not see. */
   list(input: ListInvitationsInput): Promise<InvitationListRowsPage>;
-  /** One offer in any status within the scope; undefined when missing, foreign or out of scope alike. */
+  /** One offer in any status; undefined when missing, foreign or not visible to the caller alike. */
   get(input: GetInvitationInput): Promise<InvitationDetailRow | undefined>;
 }

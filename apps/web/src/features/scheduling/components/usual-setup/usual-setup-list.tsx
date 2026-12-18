@@ -27,6 +27,7 @@ import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useUsualSetup } from '@/features/scheduling/components/usual-setup/usual-setup-queries';
 import { cn } from '@/lib/utils';
+import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 
 const USUAL_SETUP_COLUMNS: DataTableColumn[] = [
@@ -53,7 +54,12 @@ function TemplateLabel({ block }: TemplateLabelProps) {
 
 /** The Usual setup tab: every current Time block and what this Ministry serves there. */
 export function UsualSetupList({ ministryId }: UsualSetupListProps) {
-  const { isChurchAdmin } = useCallerCapabilities();
+  const { access } = useCallerCapabilities();
+  const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
+  const seesTemplates = access.can({
+    permission: 'core:event-templates.view',
+    record: { churchId },
+  });
   const setup = useUsualSetup({ ministryId });
   // One group per template, in order of first appearance: groupLeaves starts a
   // group wherever the key changes, so blocks that arrive apart are gathered first.
@@ -96,7 +102,7 @@ export function UsualSetupList({ ministryId }: UsualSetupListProps) {
           <p className="text-muted-foreground">
             {m.usual_setup_no_templates()}
           </p>
-          {isChurchAdmin ? (
+          {seesTemplates ? (
             <Link
               to="/app/event-templates"
               className="text-sm underline underline-offset-2"

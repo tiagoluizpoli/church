@@ -160,6 +160,27 @@ avoid a trap that made everyone an admin with no error, and it has two ways in:
 Test a new condition in a select from one table where **somebody else** holds the
 access and the caller must get "no".
 
+**Filtering a list.** A list shows only the rows the caller may see through
+`permissionFilter({ access, permission, table, columns })` in
+`modules/core/infrastructure/repositories/permission-filter.ts`, in its `where`,
+join or count. `columns` names the table's columns for the catalog's `churchId`
+and `ministryId`. It is the only code that turns conditions into SQL, and the only
+importer of `@ucast/*`. Nothing held gives `false`, an empty list.
+
+- Never negate it. Where the Ministry column is empty, a leader's filter is NULL:
+  a `where` hides the row, as it should, but `not(...)` hides it too.
+- An answer in the select list leaves the repository as a real true or false
+  (`coalesce(..., false)`), never NULL.
+- Rows with no Ministry column (people in no Ministry, admin invitations) are not
+  filtered in SQL: ask the gatekeeper once with `ministryId: null`, then add those
+  rows or leave them out.
+
+**An answer about one record comes with the record; everything else asks the
+rules.** What may be done to one row (`canResend`, `canEditRoles`,
+`canChangeChurchAccess`, …) is worked out on the server and sent beside it. The
+browser asks the rules in the capabilities answer for the rest
+([frontend](frontend.md)).
+
 **Lock first, then ask.** Never put a condition in a select that locks rows
 (`.for(...)`): it can answer from before the wait. Lock, then ask in a new
 statement.

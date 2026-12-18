@@ -44,12 +44,14 @@ import {
   decodePeopleListCursor,
   encodePeopleListCursor,
 } from '../../domain/people-list-cursor';
+import type { PeopleListAccess } from '../../domain/permissions/core-access';
 import {
   isChurchAdmin,
   isChurchOwner,
   leadsMinistry,
 } from './access-conditions';
 import type {
+  ActiveMembershipInput,
   DrizzlePeopleListRepositoryInput,
   MemberFilterInput,
   MinistriesOfInput,
@@ -57,6 +59,7 @@ import type {
   VisibleScopeInput,
 } from './drizzle-people-list.repository.types';
 import { containsPattern, getClient } from './helpers';
+import { permissionFilter } from './permission-filter';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 const NO_PEOPLE: PeopleListCounts = {
@@ -76,13 +79,12 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
 
   async list({
     churchId,
-    scope,
+    visibleTo,
     filters,
     cursor,
     limit,
   }: ListPeopleInput): Promise<PeopleListPage> {
     const client = getClient({ db: this.db });
-    const isAdmin = scope.kind === 'church';
     const ministries = await client
       .select({ id: ministry.id, name: ministry.name })
       .from(ministry)
@@ -90,7 +92,7 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
         and(
           eq(ministry.churchId, churchId),
           isNull(ministry.deletedAt),
-          isAdmin ? undefined : inArray(ministry.id, scope.ministryIds),
+          visibleMinistries(visibleTo),
         ),
       )
       .orderBy(asc(ministry.name), asc(ministry.id));
@@ -103,10 +105,7 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
     ) {
       throw new PeopleMinistryNotFoundError();
     }
-    if (!isAdmin && ministries.length === 0) {
-      return { items: [], options, counts: NO_PEOPLE };
-    }
-    const counts = await this.countScope({ churchId, scope });
+    const counts = await this.countVisible({ churchId, visibleTo });
 
     const position = cursor ? decodePeopleListCursor({ cursor }) : undefined;
     const name = sql`${user.name} COLLATE "C"`;
@@ -124,7 +123,7 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
       .where(
         and(
           eq(churchMember.organizationId, churchId),
-          this.memberFilter({ churchId, scope, filters }),
+          this.memberFilter({ churchId, visibleTo, filters }),
           position &&
             or(
               sql`${name} > ${position.name}`,
@@ -138,7 +137,7 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
     const page = rows.slice(0, limit);
     const badges = await this.ministriesOf({
       churchId,
-      scope,
+      visibleTo,
       userIds: page.map((row) => row.userId),
     });
     const last = page.at(-1);
@@ -159,10 +158,10 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
     };
   }
 
-  /** Header totals for the whole scope in one aggregate; the filters and cursor never apply. */
-  private async countScope({
+  /** Header totals of everybody the caller may see in one aggregate; the filters and cursor never apply. */
+  private async countVisible({
     churchId,
-    scope,
+    visibleTo,
   }: VisibleScopeInput): Promise<PeopleListCounts> {
     const countWhere = (condition: SQL) =>
       sql<number>`count(*) filter (where ${condition})`.mapWith(Number);
@@ -172,20 +171,22 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
         total: count(),
         admins: countWhere(rowIsAdmin),
         leaders: countWhere(
-          this.hasVisibleMembership({ churchId, scope, level: 'leader' }),
+          this.hasVisibleMembership({ churchId, visibleTo, level: 'leader' }),
         ),
         volunteers: countWhere(
-          this.hasVisibleMembership({ churchId, scope, level: 'volunteer' }),
+          this.hasVisibleMembership({
+            churchId,
+            visibleTo,
+            level: 'volunteer',
+          }),
         ),
-        withoutMinistry: countWhere(
-          not(this.hasVisibleMembership({ churchId, scope })),
-        ),
+        withoutMinistry: countWhere(this.inNoMinistry({ churchId, visibleTo })),
       })
       .from(churchMember)
       .where(
         and(
           eq(churchMember.organizationId, churchId),
-          this.memberFilter({ churchId, scope, filters: {} }),
+          this.memberFilter({ churchId, visibleTo, filters: {} }),
         ),
       );
     return row ?? NO_PEOPLE;
@@ -193,7 +194,8 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
 
   async get({
     churchId,
-    scope,
+    visibleTo,
+    tellsChurchAccess,
     memberId,
     callerId,
   }: GetPersonInput): Promise<PersonDetailRecord | undefined> {
@@ -213,6 +215,8 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
         and(
           eq(churchMember.organizationId, churchId),
           eq(churchMember.id, memberId),
+          // Exactly the people the list shows.
+          this.memberFilter({ churchId, visibleTo, filters: {} }),
         ),
       )
       .limit(1);
@@ -257,12 +261,11 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
       .where(
         and(
           eq(volunteer.userId, row.userId),
-          ...activeMembershipVisible({ churchId, scope }),
+          activeMembership({ churchId }),
+          visibleMinistries(visibleTo),
         ),
       )
       .orderBy(asc(ministry.name), asc(ministry.id));
-    // A leader's reach is the Ministries they lead: no card, no member.
-    if (scope.kind === 'ministries' && cards.length === 0) return undefined;
 
     const roleRows =
       cards.length === 0
@@ -315,9 +318,7 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
           eq(ministry.churchId, churchId),
           isNull(ministry.deletedAt),
           notInArray(ministry.id, held),
-          ...(scope.kind === 'ministries'
-            ? [inArray(ministry.id, scope.ministryIds)]
-            : []),
+          visibleMinistries(visibleTo),
         ),
       )
       .orderBy(asc(ministry.name), asc(ministry.id));
@@ -343,7 +344,7 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
       addableMinistries,
       volunteersInAnotherChurch: Boolean(elsewhere),
     };
-    if (scope.kind !== 'church') return detail;
+    if (!tellsChurchAccess) return detail;
     return {
       ...detail,
       churchAccess: {
@@ -354,10 +355,14 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
     };
   }
 
-  /** Search, Ministry, Access and Without Ministry combine; a leader's scope is always applied. */
+  /**
+   * Search, Ministry, Access and Without Ministry combine, always inside the
+   * people the caller may see: those in a Ministry they see, and those in none
+   * when the gatekeeper allows it.
+   */
   private memberFilter({
     churchId,
-    scope,
+    visibleTo,
     filters,
   }: MemberFilterInput): SQL | undefined {
     const { search, access } = filters;
@@ -365,10 +370,11 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
     const ministryId = withoutMinistry ? undefined : filters.ministryId;
     // Leader/volunteer match one visible membership together with the Ministry; Admin is Church-wide.
     const level = access === 'admin' ? undefined : access;
-    const membership =
-      level || scope.kind === 'ministries' || ministryId
-        ? this.hasVisibleMembership({ churchId, scope, ministryId, level })
-        : undefined;
+    const inNoMinistry = this.inNoMinistry({ churchId, visibleTo });
+    const visible =
+      level || ministryId
+        ? this.hasVisibleMembership({ churchId, visibleTo, ministryId, level })
+        : or(this.hasVisibleMembership({ churchId, visibleTo }), inNoMinistry);
     return and(
       search
         ? or(
@@ -377,17 +383,39 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
           )
         : undefined,
       access === 'admin' ? rowIsAdmin : undefined,
-      membership,
+      visible,
       // The same predicate as `counts.withoutMinistry`; with a leader/volunteer filter it matches nobody.
-      withoutMinistry
-        ? not(this.hasVisibleMembership({ churchId, scope }))
-        : undefined,
+      withoutMinistry ? inNoMinistry : undefined,
+    );
+  }
+
+  /**
+   * The member is in no active Ministry, for a caller the gatekeeper lets see
+   * such people; `false` for anyone else. It never negates the filter: a negated
+   * condition shows more, not less.
+   */
+  private inNoMinistry({ churchId, visibleTo }: VisibleScopeInput): SQL {
+    const { access, permission } = visibleTo;
+    const record = { churchId, ministryId: null };
+    if (!access.can({ permission, record })) return sql`false`;
+    return notExists(
+      getClient({ db: this.db })
+        .select({ one: sql`1` })
+        .from(ministryMembership)
+        .innerJoin(volunteer, eq(volunteer.id, ministryMembership.volunteerId))
+        .innerJoin(ministry, eq(ministry.id, ministryMembership.ministryId))
+        .where(
+          and(
+            eq(volunteer.userId, churchMember.userId),
+            activeMembership({ churchId }),
+          ),
+        ),
     );
   }
 
   private hasVisibleMembership({
     churchId,
-    scope,
+    visibleTo,
     ministryId,
     level,
   }: VisibleMembershipInput): SQL {
@@ -400,7 +428,8 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
         .where(
           and(
             eq(volunteer.userId, churchMember.userId),
-            ...activeMembershipVisible({ churchId, scope }),
+            activeMembership({ churchId }),
+            visibleMinistries(visibleTo),
             ministryId ? eq(ministry.id, ministryId) : undefined,
             level === 'leader' ? rowLeads : undefined,
             level === 'volunteer' ? not(rowLeads) : undefined,
@@ -412,7 +441,7 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
   /** The visible Ministries of each page member, by User id. */
   private async ministriesOf({
     churchId,
-    scope,
+    visibleTo,
     userIds,
   }: MinistriesOfInput): Promise<Map<string, PeopleListMinistry[]>> {
     const byUser = new Map<string, PeopleListMinistry[]>();
@@ -430,7 +459,8 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
       .where(
         and(
           inArray(volunteer.userId, userIds),
-          ...activeMembershipVisible({ churchId, scope }),
+          activeMembership({ churchId }),
+          visibleMinistries(visibleTo),
         ),
       )
       .orderBy(asc(ministry.name), asc(ministry.id));
@@ -462,12 +492,11 @@ const rowLeads = leadsMinistry({
 const otherLeader = alias(ministryMembership, 'other_leader');
 const otherLeaderVolunteer = alias(volunteer, 'other_leader_volunteer');
 
-/** Rows that are an active Ministry Membership of a current Volunteer in a live Ministry of the Church, within the scope. */
-function activeMembershipVisible({
+/** Rows that are an active Ministry Membership of a current Volunteer in a live Ministry of the Church. */
+function activeMembership({
   churchId,
-  scope,
-}: VisibleScopeInput): SQL[] {
-  return [
+}: ActiveMembershipInput): SQL | undefined {
+  return and(
     eq(volunteer.churchId, churchId),
     isNull(volunteer.leftAt),
     eq(ministryMembership.churchId, churchId),
@@ -475,8 +504,13 @@ function activeMembershipVisible({
     isNull(ministryMembership.leftAt),
     eq(ministry.churchId, churchId),
     isNull(ministry.deletedAt),
-    ...(scope.kind === 'ministries'
-      ? [inArray(ministry.id, scope.ministryIds)]
-      : []),
-  ];
+  );
 }
+
+/** The Ministries the caller may see people of, on `ministry`. */
+const visibleMinistries = (visibleTo: PeopleListAccess) =>
+  permissionFilter({
+    ...visibleTo,
+    table: ministry,
+    columns: { churchId: 'churchId', ministryId: 'id' },
+  });

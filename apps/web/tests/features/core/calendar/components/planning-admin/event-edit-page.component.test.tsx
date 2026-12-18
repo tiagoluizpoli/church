@@ -32,9 +32,23 @@ vi.mock('@/utils/api-instances', () => ({
   },
 }));
 const capabilities = vi.hoisted(() => ({ isChurchAdmin: true }));
-vi.mock('@/shared/hooks/use-caller-capabilities', () => ({
-  useCallerCapabilities: () => capabilities,
-}));
+vi.mock('@/shared/hooks/use-caller-capabilities', async () => {
+  const { callerCapabilitiesState } = await import(
+    '@/tests/setup/caller-capabilities'
+  );
+  return {
+    useCallerCapabilities: () => callerCapabilitiesState(capabilities),
+  };
+});
+vi.mock('@/shared/components/caller-capabilities-scope', async () => {
+  const { DEFAULT_CHURCH_ID } = await import('@/tests/setup/active-church');
+  return {
+    useCallerCapabilitiesScope: () => ({
+      churchId: DEFAULT_CHURCH_ID,
+      userId: 'user-1',
+    }),
+  };
+});
 vi.mock('sonner', () => ({
   toast: {
     success: (...args: unknown[]) => toastSuccess(...args),

@@ -23,11 +23,8 @@ import {
 import * as React from 'react';
 import { toast } from 'sonner';
 import { useCallerCapabilitiesScope } from '../shared/components/caller-capabilities-scope';
-import {
-  type CallerCapabilities,
-  isAdminOrLeader,
-  useCallerCapabilities,
-} from '../shared/hooks/use-caller-capabilities';
+import type { CallerAccess } from '../shared/hooks/caller-access.types';
+import { useCallerCapabilities } from '../shared/hooks/use-caller-capabilities';
 import { ActiveChurchTabSyncGuard } from './active-church-tab-sync-guard';
 import { ChurchLogoTile } from './church-logo-tile';
 import { ChurchSwitcherMenu } from './church-switcher-menu';
@@ -88,7 +85,7 @@ const HOME_ENTRY: NavEntry = {
   label: () => m.nav_home(),
   to: APP_HOME,
   icon: House,
-  isVisible: () => true,
+  isVisible: () => 'somewhere',
 };
 
 // The Core: add or retarget a Church entry here. Order is render order.
@@ -97,19 +94,22 @@ const CHURCH_ENTRIES: NavEntry[] = [
     label: () => m.nav_church_identity(),
     to: '/app/church-identity',
     icon: Church,
-    isVisible: (c) => c.isChurchAdmin,
+    isVisible: (access) =>
+      access.heldAnywhere({ permission: 'core:church-settings.view' }),
   },
   {
     label: () => m.nav_ministries(),
     to: '/app/ministries',
     icon: Layers,
-    isVisible: isAdminOrLeader,
+    isVisible: (access) =>
+      access.heldAnywhere({ permission: 'core:ministries.view' }),
   },
   {
     label: () => m.nav_people(),
     to: '/app/people',
     icon: Users,
-    isVisible: isAdminOrLeader,
+    isVisible: (access) =>
+      access.heldAnywhere({ permission: 'core:people.view' }),
   },
 ];
 
@@ -124,13 +124,17 @@ const NAV_MODULES: NavModule[] = [
         label: () => m.nav_my_schedule(),
         to: '/app/my-schedule',
         icon: CalendarCheck,
-        isVisible: (c) => c.hasVolunteerMembership,
+        isVisible: (access) =>
+          access.heldAnywhere({ permission: 'scheduling:own-schedule.view' }),
       },
       {
         label: () => m.nav_availability(),
         to: '/app/availability',
         icon: Clock,
-        isVisible: (c) => c.hasVolunteerMembership,
+        isVisible: (access) =>
+          access.heldAnywhere({
+            permission: 'scheduling:own-availability.view',
+          }),
       },
     ],
     manage: [
@@ -138,19 +142,22 @@ const NAV_MODULES: NavModule[] = [
         label: () => m.nav_event_templates(),
         to: '/app/event-templates',
         icon: LayoutTemplate,
-        isVisible: (c) => c.isChurchAdmin,
+        isVisible: (access) =>
+          access.heldAnywhere({ permission: 'core:event-templates.view' }),
       },
       {
         label: () => m.nav_cycles(),
         to: '/app/cycles',
         icon: CalendarRange,
-        isVisible: (c) => c.isChurchAdmin,
+        isVisible: (access) =>
+          access.heldAnywhere({ permission: 'core:calendar.view' }),
       },
       {
         label: () => m.nav_schedules(),
         to: '/app/schedules',
         icon: ClipboardList,
-        isVisible: isAdminOrLeader,
+        isVisible: (access) =>
+          access.heldAnywhere({ permission: 'scheduling:schedules.view' }),
       },
     ],
   },
@@ -162,9 +169,9 @@ function groupOf(group: NavGroupNode): NavGroupNode[] {
 }
 
 // The one nav tree: Início, the Core, then one group per Module that is on.
-function buildNavTree(capabilities: CallerCapabilities): NavNode[] {
+function buildNavTree(access: CallerAccess): NavNode[] {
   const visible = (entries: NavEntry[]) =>
-    entries.filter((entry) => entry.isVisible(capabilities));
+    entries.filter((entry) => entry.isVisible(access));
   return [
     HOME_ENTRY,
     ...groupOf({
@@ -598,8 +605,8 @@ export function AppShell({
   const [isPaletteOpen, setIsPaletteOpen] = React.useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const capabilities = useCallerCapabilities();
-  const navTree = buildNavTree(capabilities);
+  const { access } = useCallerCapabilities();
+  const navTree = buildNavTree(access);
   const mobileSubtitle =
     flattenEntries(navTree)
       .find((entry) => isEntryActive({ pathname: location.pathname, entry }))

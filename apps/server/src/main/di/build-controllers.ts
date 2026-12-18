@@ -1,5 +1,6 @@
 import type { BuildControllersInput } from './build-controllers.types';
 import { inboxKinds } from './notification-kinds';
+import { permissionCatalog } from './permission-catalog';
 import { ActiveChurchController } from '@/modules/core/api/controllers/active-church-controller';
 import { CallerCapabilitiesController } from '@/modules/core/api/controllers/caller-capabilities-controller';
 import { ChurchInvitationRedemptionController } from '@/modules/core/api/controllers/church-invitation-redemption-controller';
@@ -20,6 +21,7 @@ import { RedemptionDebugController } from '@/modules/core/api/controllers/redemp
 import { SectorController } from '@/modules/core/api/controllers/sector-controller';
 import { VolunteerController } from '@/modules/core/api/controllers/volunteer-controller';
 import { VolunteerTransferController } from '@/modules/core/api/controllers/volunteer-transfer-controller';
+import { callerCapabilitiesSchema } from '@/modules/core/api/dtos/caller-capabilities.dto';
 import { memberNotificationSchemas } from '@/modules/core/api/dtos/member-notification.dto';
 import { AssignCycleController } from '@/modules/scheduling/api/controllers/assign-cycle-controller';
 import { AssignStaffingController } from '@/modules/scheduling/api/controllers/assign-staffing-controller';
@@ -218,6 +220,9 @@ export function buildControllers({
       activeChurchResolver,
       sessionGateway,
       authorityGuard,
+      responseSchema: callerCapabilitiesSchema({
+        permissions: permissionCatalog.permissions,
+      }),
     }),
     new NotificationController({
       notificationManager,

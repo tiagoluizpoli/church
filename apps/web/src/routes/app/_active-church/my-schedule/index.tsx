@@ -21,7 +21,9 @@ function MyScheduleRoute() {
   );
   return (
     <CapabilityGate
-      allow={({ hasVolunteerMembership }) => hasVolunteerMembership}
+      allow={(access) =>
+        access.heldAnywhere({ permission: 'scheduling:own-schedule.view' })
+      }
       refusal="not-serving"
     >
       <MySchedulePage filters={filters} onFiltersChange={onFiltersChange} />

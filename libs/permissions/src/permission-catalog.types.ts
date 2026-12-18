@@ -26,6 +26,7 @@ export interface PermissionCatalogOptions {
 /** One permission of a role, and where the role holds it. */
 interface BundledPermission {
   permission: string;
+  source: RoleSource;
   conditionsFor: AnyConditionsFor;
 }
 

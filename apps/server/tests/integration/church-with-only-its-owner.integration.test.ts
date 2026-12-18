@@ -2,11 +2,14 @@ import { accessGrant, grantMinistryLeader, member } from '@church/db';
 import { and, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ChurchRecipients } from '@/modules/core/application/church-recipients';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbPeopleListManager } from '@/modules/core/application/db-people-list-manager';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import { MinistryInvitationId } from '@/modules/core/domain/branded-ids/ministry-invitation-id';
 import { UserId } from '@/modules/core/domain/branded-ids/user-id';
 import type { PeopleListFilters } from '@/modules/core/domain/entities/people-list-item';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleChurchMembershipRepository } from '@/modules/core/infrastructure/auth/drizzle-church-membership-repository';
 import { DrizzleSchedulingScopeResolver } from '@/modules/core/infrastructure/auth/drizzle-scheduling-scope-resolver';
 import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
@@ -31,7 +34,19 @@ const recipients = new ChurchRecipients({
   churchRepository: new DrizzleChurchRepository({ db: testDb }),
   volunteerRepository: new DrizzleVolunteerRepository({ db: testDb }),
 });
-const people = new DrizzlePeopleListRepository({ db: testDb });
+const authorityManager = new DbAuthorityManager({
+  actorRepository: new DrizzleAuthorityActorResolver({ db: testDb }),
+  scopeRepository: {} as never,
+  ministryRepository: {} as never,
+});
+// The Owner's real rules, and the manager's own question about Church access.
+const people = new DbPeopleListManager({
+  peopleListRepository: new DrizzlePeopleListRepository({ db: testDb }),
+  authorityManager,
+  config: {
+    people: { pageSize: 20, maxPageSize: 50, answersMaxPageSize: 200 },
+  },
+});
 
 let fixture: TwoChurchIdentityFixture;
 let churchId: ChurchId;
@@ -51,8 +66,14 @@ beforeEach(async () => {
   expect(grants).toEqual([{ userId: ownerId, role: 'owner' }]);
 });
 
-const listPeople = (filters: PeopleListFilters = {}) =>
-  people.list({ churchId, scope: { kind: 'church' }, filters, limit: 20 });
+/** What the Owner may see of people, as the gatekeeper gives it. */
+const ofOwner = async () => ({
+  access: await authorityManager.resolveAccess({ churchId, userId: ownerId }),
+  permission: 'core:people.view' as const,
+});
+
+const listPeople = async (filters: PeopleListFilters = {}) =>
+  people.list({ churchId, visibleTo: await ofOwner(), filters });
 
 describe('a Church whose only admin is its Owner', () => {
   it('tells the Owner of a Swap request in a Ministry without a leader', async () => {
@@ -148,11 +169,12 @@ describe('a Church whose only admin is its Owner', () => {
       );
     const person = await people.get({
       churchId,
-      scope: { kind: 'church' },
+      visibleTo: await ofOwner(),
       memberId: row?.id ?? '',
       callerId: ownerId,
     });
-    expect(person?.churchAccess).toEqual({
+    expect(person?.canChangeChurchAccess).toBe(true);
+    expect(person?.person.churchAccess).toEqual({
       accessLevel: 'admin',
       isOwner: true,
       isSelf: true,

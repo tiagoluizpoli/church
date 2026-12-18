@@ -22,6 +22,7 @@ import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Spinner } from '@/components/ui/spinner';
 import { useMediaQuery } from '@/hooks/use-media-query';
+import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { INVITATIONS_QUERY_KEY } from '@/shared/invitations/invitations-query-key';
@@ -147,7 +148,8 @@ export function InviteDialog({
   onSuccess,
 }: InviteDialogProps = {}) {
   const ministryOnly = initialMinistryId !== undefined;
-  const { isChurchAdmin } = useCallerCapabilities();
+  const { access } = useCallerCapabilities();
+  const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
   const { churchTimezone } = useTimezone();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -189,16 +191,39 @@ export function InviteDialog({
   const emailId = useId();
   const emailErrorId = useId();
 
-  // A leader of exactly one Ministry never has to pick it.
+  // Each offer is asked about as made; with no Ministry chosen yet, with none.
+  const offersAdmin = access.can({
+    permission: 'core:invitations.change',
+    record: { churchId, ministryId: null, ministryAccessLevel: null },
+  });
+  const offersLeader = access.can({
+    permission: 'core:invitations.change',
+    record: {
+      churchId,
+      ministryId: ministryId || null,
+      ministryAccessLevel: 'leader',
+    },
+  });
+  const createsMinistries = access.can({
+    permission: 'core:ministries.change',
+    record: { churchId },
+  });
+  const inviteAsOptions: InviteAs[] = [
+    'volunteer',
+    ...(offersLeader ? (['leader'] as const) : []),
+    ...(!ministryOnly && offersAdmin ? (['admin'] as const) : []),
+  ];
+
+  // Who can't invite outside a Ministry, with exactly one, never has to pick it.
   const onlyMinistry =
-    !isChurchAdmin && ministries.length === 1 ? ministries[0] : undefined;
+    !offersAdmin && ministries.length === 1 ? ministries[0] : undefined;
   useEffect(() => {
     if (onlyMinistry && !ministryId) setMinistryId(onlyMinistry.id);
   }, [onlyMinistry, ministryId]);
 
-  const asAdmin = !ministryOnly && isChurchAdmin && inviteAs === 'admin';
+  const asAdmin = !ministryOnly && offersAdmin && inviteAs === 'admin';
   const level: AccessLevel =
-    isChurchAdmin && inviteAs === 'leader' ? 'leader' : 'volunteer';
+    offersLeader && inviteAs === 'leader' ? 'leader' : 'volunteer';
 
   const reset = () => {
     setEmail('');
@@ -355,13 +380,9 @@ export function InviteDialog({
             ) : null}
           </div>
 
-          {isChurchAdmin ? (
+          {inviteAsOptions.length > 1 ? (
             <InviteAsChoice
-              options={
-                ministryOnly
-                  ? (['volunteer', 'leader'] as const)
-                  : (['volunteer', 'leader', 'admin'] as const)
-              }
+              options={inviteAsOptions}
               value={inviteAs}
               onChange={(next) => {
                 setInviteAs(next);
@@ -394,7 +415,7 @@ export function InviteDialog({
           ) : noMinistry ? (
             <p className="text-muted-foreground text-sm">
               {m.invitations_invite_no_ministry()}{' '}
-              {isChurchAdmin ? (
+              {createsMinistries ? (
                 <NewTabLink
                   href="/app/ministries"
                   label={m.invitations_invite_create_ministry()}
@@ -421,7 +442,7 @@ export function InviteDialog({
                 },
               }}
               level={
-                isChurchAdmin
+                offersLeader
                   ? { mode: 'held', value: level }
                   : { mode: 'announce', value: 'volunteer' }
               }

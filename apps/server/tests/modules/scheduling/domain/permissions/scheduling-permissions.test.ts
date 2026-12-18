@@ -22,7 +22,6 @@ const membership = (
 ): MinistryMembershipFact => ({
   churchId,
   ministryId: worship,
-  ministryName: 'Worship',
   accessLevel,
   qualifiedRoleIds: [],
 });

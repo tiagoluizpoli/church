@@ -39,8 +39,6 @@ import type {
 } from '../domain/permissions/permission-question';
 import { recordQuestion } from '../domain/permissions/record-question';
 
-/** The Access Roles that manage a whole Church. */
-
 /** Making or unmaking a leader gives or takes an Access Role; the rest changes the membership. */
 function membershipQuestion({
   churchId,

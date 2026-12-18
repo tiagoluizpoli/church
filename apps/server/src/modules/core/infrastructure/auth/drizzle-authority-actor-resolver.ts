@@ -144,7 +144,6 @@ export class DrizzleAuthorityActorResolver implements AuthorityActorRepository {
       .select({
         id: ministryMembership.id,
         ministryId: ministryMembership.ministryId,
-        ministryName: ministry.name,
         leads: leadsMinistry({
           userId,
           churchId,
@@ -160,7 +159,7 @@ export class DrizzleAuthorityActorResolver implements AuthorityActorRepository {
           eq(ministryMembership.status, 'active'),
         ),
       )
-      // Ministry name order: the caller capabilities list led Ministries as read.
+      // A total order: the rules sent to the browser follow it, and Home keys its cache on them.
       .orderBy(
         asc(sql`lower(${ministry.name})`),
         asc(ministry.id),
@@ -193,7 +192,6 @@ export class DrizzleAuthorityActorResolver implements AuthorityActorRepository {
     const ministryMemberships: MinistryMembershipFact[] = rows.map((row) => ({
       churchId,
       ministryId: row.ministryId as MinistryId,
-      ministryName: row.ministryName,
       // An archived Ministry keeps its Members' historical reads but grants no leadership.
       accessLevel: row.leads ? 'leader' : 'volunteer',
       qualifiedRoleIds: (rolesByMembership.get(row.id) ?? []).map(

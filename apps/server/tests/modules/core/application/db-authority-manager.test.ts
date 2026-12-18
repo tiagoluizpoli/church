@@ -45,7 +45,6 @@ function ministryLeaderActor(): AuthorityActor {
       {
         churchId,
         ministryId,
-        ministryName: 'Worship',
         accessLevel: 'leader',
         qualifiedRoleIds: [],
       },
@@ -526,7 +525,6 @@ describe('DbAuthorityManager', () => {
     ): MinistryMembershipFact => ({
       churchId,
       ministryId,
-      ministryName: 'Worship',
       accessLevel: 'volunteer',
       qualifiedRoleIds: [],
       ...overrides,

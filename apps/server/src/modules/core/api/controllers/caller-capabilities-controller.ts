@@ -26,6 +26,7 @@ export class CallerCapabilitiesController implements FastifyController {
     sessionGateway,
     authorityGuard,
     // Core's names alone, as an authority manager built without the whole catalog.
+    // It must list the manager's catalog, or a Scheduling or Billing holder gets a 500.
     responseSchema = callerCapabilitiesSchema({
       permissions: corePermissionCatalog.permissions,
     }),

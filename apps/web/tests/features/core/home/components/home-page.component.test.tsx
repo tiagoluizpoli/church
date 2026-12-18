@@ -323,6 +323,18 @@ describe('HomePage', () => {
     ).toBeInTheDocument();
   });
 
+  it('tells a leader the Liderança section holds only the Ministries they lead', async () => {
+    givenCapabilities({ ledMinistries: 1, hasVolunteerMembership: true });
+    renderHomePage();
+
+    expect(
+      await screen.findByText(m.home_role_scheduling_hint_leader()),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(m.home_role_scheduling_hint_admin()),
+    ).not.toBeInTheDocument();
+  });
+
   it('names the section only for screen readers when the caller holds one role', async () => {
     givenCapabilities({ hasVolunteerMembership: true });
     renderHomePage();

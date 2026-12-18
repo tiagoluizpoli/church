@@ -1,11 +1,30 @@
-import { ministry, templateTimeBlock, usualSetup } from '@church/db';
-import { and, eq, exists, type SQL, sql } from 'drizzle-orm';
+import {
+  actuallyServes,
+  cycle,
+  event,
+  eventTimeBlock,
+  ministry,
+  ministrySchedulingSettings,
+  templateTimeBlock,
+  usualSetup,
+} from '@church/db';
+import { now } from '@lunalabs/time';
+import {
+  and,
+  eq,
+  exists,
+  isNotNull,
+  notExists,
+  type SQL,
+  sql,
+} from 'drizzle-orm';
 import type { SchedulingMinistryReviewInput } from './ministry-needs-review.sql.types';
 import type {
   MinistryNeedsReviewInput,
   MinistryReviewAnswer,
   MinistryRowCondition,
 } from '@/modules/core/domain/contracts/infrastructure/ministry-review-answer';
+import { workUnderWay } from '@/modules/core/infrastructure/repositories/work-under-way';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 const MINUTES_PER_HOUR = 60;
@@ -47,7 +66,8 @@ function splitOverflowsBlock(): SQL {
 /**
  * Scheduling's answer: whether the outer query's `ministry` row has a Usual
  * setup block needing review, `usualSetupNeedsReview` of the domain answered
- * in SQL. The two must change together.
+ * in SQL. The two must change together. A Ministry that stopped serving
+ * Scheduling has no setup to review (#1546).
  */
 export class SchedulingMinistryReview implements MinistryReviewAnswer {
   constructor({ db }: SchedulingMinistryReviewInput) {
@@ -57,7 +77,7 @@ export class SchedulingMinistryReview implements MinistryReviewAnswer {
   private readonly db: AnyDrizzleDb;
 
   needsReview({ churchId }: MinistryNeedsReviewInput): MinistryRowCondition {
-    const condition = exists(
+    const setupNeedsReview = exists(
       this.db
         .select({ one: sql`1` })
         .from(usualSetup)
@@ -78,6 +98,34 @@ export class SchedulingMinistryReview implements MinistryReviewAnswer {
           ),
         ),
     );
+    const condition = and(setupNeedsReview, this.hasNotStopped({ churchId }));
     return condition as unknown as MinistryRowCondition;
+  }
+
+  /** Serving or Stopping: no stop asked for, or work still under way. */
+  private hasNotStopped({ churchId }: MinistryNeedsReviewInput): SQL {
+    const hasWorkUnderWay = this.db
+      .select({ one: sql`1` })
+      .from(actuallyServes)
+      .innerJoin(
+        eventTimeBlock,
+        eq(eventTimeBlock.id, actuallyServes.eventTimeBlockId),
+      )
+      .innerJoin(event, eq(event.id, eventTimeBlock.eventId))
+      .innerJoin(cycle, eq(cycle.id, event.cycleId))
+      .where(workUnderWay({ churchId, ministryId: ministry.id, now: now() }));
+    return notExists(
+      this.db
+        .select({ one: sql`1` })
+        .from(ministrySchedulingSettings)
+        .where(
+          and(
+            eq(ministrySchedulingSettings.ministryId, ministry.id),
+            eq(ministrySchedulingSettings.churchId, churchId),
+            isNotNull(ministrySchedulingSettings.stopRequestedAt),
+            notExists(hasWorkUnderWay),
+          ),
+        ),
+    );
   }
 }

@@ -514,6 +514,117 @@ describe('way in 1: opening a Cycle', () => {
   });
 });
 
+describe('the Open summary', () => {
+  it('counts neither a Stopping Ministry nor a stopped one as pre-filled', async () => {
+    const fixture = await seed();
+    await serve({
+      ministryId: fixture.kidsId,
+      cycleId: fixture.juneCycleId,
+      title: 'Under way',
+      start: at(60),
+      end: at(120),
+    });
+    const julyId = await draftJuly(fixture);
+    const prefilledCount = async () => {
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/v1/admin/cycles/${julyId}/open-summary`,
+        headers: { 'x-user': ADMIN },
+      });
+      expect(response.statusCode).toBe(200);
+      return response.json().prefilledMinistryCount;
+    };
+    expect(await prefilledCount()).toBe(2);
+
+    expect(await stop(fixture.kidsId)).toMatchObject({ state: 'stopping' });
+    expect(await prefilledCount()).toBe(1);
+
+    expect(await stop(fixture.worshipId)).toMatchObject({ state: 'stopped' });
+    expect(await prefilledCount()).toBe(0);
+  });
+});
+
+describe('"Needs review" on the Ministries list', () => {
+  it('flags a serving or Stopping Ministry, and no longer once it stopped', async () => {
+    const fixture = await seed();
+    await serve({
+      ministryId: fixture.kidsId,
+      cycleId: fixture.juneCycleId,
+      title: 'Under way',
+      start: at(60),
+      end: at(120),
+    });
+    const template = await buildEventTemplate({
+      db,
+      churchId: CHURCH_ID,
+      name: 'Sunday',
+      recurrence: { kind: 'weekly', weekdays: [0] },
+      blocks: [
+        {
+          label: 'Service',
+          startTime: parseTimeOfDay({ value: '10:00' }),
+          endTime: parseTimeOfDay({ value: '12:00' }),
+        },
+      ],
+    });
+    const [service] = template.blocks;
+    if (!service) throw new Error('template block');
+    for (const ministryId of [fixture.kidsId, fixture.worshipId]) {
+      await buildUsualSetup({
+        db,
+        churchId: CHURCH_ID,
+        ministryId,
+        sourceTemplateTimeBlockId: service.id,
+        id: randomUUID(),
+        serves: true,
+        // Ends after the block: needs review.
+        shiftSplit: {
+          kind: 'manual',
+          spans: [
+            {
+              startTime: parseTimeOfDay({ value: '10:00' }),
+              endTime: parseTimeOfDay({ value: '13:00' }),
+            },
+          ],
+        },
+        headcounts: [],
+      });
+    }
+    const flagged = async () => {
+      const read = async (query: string) => {
+        const response = await app.inject({
+          method: 'GET',
+          url: `/api/v1/ministries/directory?limit=50${query}`,
+          headers: { 'x-user': ADMIN },
+        });
+        expect(response.statusCode).toBe(200);
+        return response.json();
+      };
+      const names = (rows: { name: string }[]) => rows.map(({ name }) => name);
+      const all = await read('');
+      const review = await read('&status=review');
+      const marked = all.ministries.filter(
+        (row: { needsReview: boolean }) => row.needsReview,
+      );
+      expect(names(review.ministries)).toEqual(names(marked));
+      expect(all.counts.review).toBe(marked.length);
+      return names(marked);
+    };
+    expect(await flagged()).toEqual(['Kids', 'Worship']);
+
+    // Worship has no work under way; Kids keeps its Event until it ends.
+    await stop(fixture.worshipId);
+    await stop(fixture.kidsId);
+    expect(await flagged()).toEqual(['Kids']);
+
+    setTestClock({ instant: at(120) });
+    expect(await flagged()).toEqual([]);
+
+    await updateScheduling(fixture.worshipId, { serving: true });
+    expect(await flagged()).toEqual(['Worship']);
+  });
+});
+
 describe('"Hora de preparar" when a Cycle opens', () => {
   const KIDS_AND_WORSHIP_LEADER = 'serving-two-leader';
 

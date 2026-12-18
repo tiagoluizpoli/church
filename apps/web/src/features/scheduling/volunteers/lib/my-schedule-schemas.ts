@@ -16,6 +16,8 @@ const assignmentSchema = z.object({
   shiftId: z.string(),
   startTime: z.string(),
   endTime: z.string(),
+  // Absent in copies stored before the arrival time existed.
+  arrivalTime: z.string().nullable().default(null),
   ministryId: z.string(),
   ministryName: z.string(),
   sectorName: z.string(),
@@ -115,6 +117,8 @@ export const cachedAssignmentDetailSchema = z.object({
   eventTitle: z.string(),
   startTime: z.string(),
   endTime: z.string(),
+  // Absent in copies stored before the arrival time existed.
+  arrivalTime: z.string().nullable().default(null),
   cycleId: z.string(),
   ministryId: z.string(),
   ministryName: z.string(),

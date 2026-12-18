@@ -52,6 +52,7 @@ import {
   WorkspaceIntroPanel,
   WorkspacePage,
 } from '@/components/workspace-page';
+import { arrivalLabel } from '@/features/scheduling/utils/arrival-label';
 import { cn } from '@/lib/utils';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useOnlineState } from '@/shared/hooks/use-online-state';
@@ -118,7 +119,7 @@ function introLine({ detail, past }: IntroLineInput) {
 }
 
 /** The time, then how soon (primary) or that it is over (muted). */
-function WhenValue({ when, timing, countdown }: WhenValueProps) {
+function WhenValue({ when, arrival, timing, countdown }: WhenValueProps) {
   const state =
     timing === 'past' ? (
       <span className="font-normal text-muted-foreground">
@@ -132,6 +133,12 @@ function WhenValue({ when, timing, countdown }: WhenValueProps) {
   return (
     <>
       <span className="tabular-nums">{when}</span>
+      {arrival ? (
+        <>
+          <span aria-hidden="true"> · </span>
+          <span className="tabular-nums">{arrival}</span>
+        </>
+      ) : null}
       {state ? (
         <>
           <span aria-hidden="true"> · </span>
@@ -455,6 +462,7 @@ function AssignmentView({
               value={
                 <WhenValue
                   when={shiftWhen({ detail, timeZone })}
+                  arrival={arrivalLabel({ ...detail, timeZone })}
                   timing={timing}
                   countdown={startsIn({
                     startTime: detail.startTime,

@@ -40,6 +40,7 @@ const item = (id: string, startTime: string, endTime: string) => ({
   shiftId: `s-${id}`,
   startTime,
   endTime,
+  arrivalTime: null as string | null,
   ministryId: 'kids',
   ministryName: 'Kids',
   sectorName: 'Babies Room',
@@ -192,6 +193,56 @@ describe('MySchedulePage', () => {
       ).getByRole('link'),
     ).toHaveTextContent('Tomorrow Mon 19 Oct 10:30–12:00');
     expect(screen.getByRole('heading', { name: 'Tue 20 Oct' })).toBeVisible();
+  });
+
+  it('shows the arrival beside the time only on a line that has one, in the Church Timezone', async () => {
+    vi.setSystemTime(new Date('2026-10-18T14:00:00.000Z'));
+    const first = {
+      ...item('a-3', '2026-10-19T13:30:00.000Z', '2026-10-19T15:00:00.000Z'),
+      arrivalTime: '2026-10-19T13:00:00.000Z',
+    };
+    // 02:45Z on the 20th is 23:45 on the 19th in São Paulo: the day before.
+    const early = {
+      ...item('a-4', '2026-10-20T03:15:00.000Z', '2026-10-20T05:00:00.000Z'),
+      arrivalTime: '2026-10-20T02:45:00.000Z',
+    };
+    const later = item(
+      'a-6',
+      '2026-10-19T15:00:00.000Z',
+      '2026-10-19T16:00:00.000Z',
+    );
+    api.getPublishedVolunteerSchedule.mockResolvedValue({
+      ...DATA,
+      assignments: [first, later, early],
+      next: first,
+    });
+    renderPage();
+    const next = await screen.findByRole('region', {
+      name: 'Next assignment',
+    });
+    expect(within(next).getByRole('link')).toHaveTextContent(
+      '10:30–12:00 Arrive 10:00',
+    );
+    const lineOf = (id: string) =>
+      screen
+        .getAllByRole('link', { name: /^View Sunday, .*/ })
+        .filter(
+          (link) => link.getAttribute('href') === `/app/my-schedule/${id}`,
+        )
+        .map((link) => link.closest('[role="listitem"], [role="row"]'));
+    // Once in the mobile list and once in the desktop table.
+    for (const line of lineOf('a-3')) {
+      expect(line).toHaveTextContent('10:30–12:00 · Arrive 10:00');
+    }
+    for (const line of lineOf('a-4')) {
+      expect(line).toHaveTextContent('00:15–02:00 · Arrive 23:45');
+    }
+    for (const line of lineOf('a-6')) {
+      expect(line).toHaveTextContent('12:00–13:00');
+      expect(line).not.toHaveTextContent('Arrive');
+    }
+    expect(lineOf('a-3')).toHaveLength(2);
+    expect(lineOf('a-6')).toHaveLength(2);
   });
 
   it('names the Ministry only when the Volunteer serves in more than one, and never twice', async () => {

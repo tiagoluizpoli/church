@@ -44,6 +44,7 @@ import { NextShiftTeam } from '@/features/scheduling/components/home/next-shift-
 import { ServingStatsWidget } from '@/features/scheduling/components/home/serving-stats';
 import { ShiftLiveStatus } from '@/features/scheduling/components/home/shift-live-status';
 import { useShiftLink } from '@/features/scheduling/hooks/use-shift-link';
+import { withArrival } from '@/features/scheduling/utils/arrival-label';
 import {
   cachedHomeDashboardSchema,
   HOME_DASHBOARD_CACHE_KEY,
@@ -211,6 +212,7 @@ export function NextAssignmentWidget(props: HomeSectionProps) {
                     end: next.endTime,
                     timeZone,
                   })}
+                  {withArrival({ arrivalTime: next.arrivalTime, timeZone })}
                 </p>
                 <p className="flex flex-wrap items-center gap-2 text-muted-foreground text-sm">
                   {roleLine(next)}

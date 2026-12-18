@@ -23,6 +23,8 @@ const upcomingSchema = z.object({
   sectorName: z.string(),
   startTime: z.string(),
   endTime: z.string(),
+  // Absent in copies stored before the arrival time existed.
+  arrivalTime: z.string().nullable().default(null),
   status: z.enum(['pending']),
   timingState: z.enum(['in_progress', 'upcoming']),
   swapRequested: z.boolean(),

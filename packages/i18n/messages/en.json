@@ -1678,6 +1678,7 @@
   "assignment_stale_back": "Back to my schedule",
   "assignment_field_event": "Event",
   "assignment_field_when": "When",
+  "assignment_arrival": "Arrive {time}",
   "assignment_field_leader": "Ministry leader",
   "assignment_roster_heading": "Who is serving",
   "assignment_roster_you": "You",

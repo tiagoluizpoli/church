@@ -1678,6 +1678,7 @@
   "assignment_stale_back": "Voltar para minha escala",
   "assignment_field_event": "Evento",
   "assignment_field_when": "Quando",
+  "assignment_arrival": "Chegada {time}",
   "assignment_field_leader": "Líder do ministério",
   "assignment_roster_heading": "Quem está servindo",
   "assignment_roster_you": "Você",

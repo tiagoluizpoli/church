@@ -40,6 +40,7 @@ const DETAIL: GetAssignmentDetail200 = {
   // 13:00Z is 10:00 in São Paulo, 12 Oct 2026 (a Monday).
   startTime: '2026-10-12T13:00:00.000Z',
   endTime: '2026-10-12T15:00:00.000Z',
+  arrivalTime: null,
   cycleId: 'cycle-1',
   ministryId: 'kids',
   ministryName: 'Kids',
@@ -159,6 +160,26 @@ describe('AssignmentDetailPage', () => {
     expect(
       screen.getByText('You serve as Teacher in Babies Room, Kids ministry.'),
     ).toBeInTheDocument();
+  });
+
+  it('shows the arrival beside the time only when the Shift has one', async () => {
+    api.getAssignmentDetail.mockResolvedValue({
+      ...DETAIL,
+      // 12:30Z is 09:30 in São Paulo.
+      arrivalTime: '2026-10-12T12:30:00.000Z',
+    });
+    renderPage();
+    expect(await screen.findByTestId('assignment-when-chip')).toHaveTextContent(
+      'Mon 12 Oct · 10:00–12:00 · Arrive 09:30 · in 11 days',
+    );
+  });
+
+  it('shows no arrival when the Shift has none', async () => {
+    api.getAssignmentDetail.mockResolvedValue(DETAIL);
+    renderPage();
+    const when = await screen.findByTestId('assignment-when-chip');
+    expect(when).toHaveTextContent('Mon 12 Oct · 10:00–12:00 · in 11 days');
+    expect(when).not.toHaveTextContent('Arrive');
   });
 
   it('adds the year to a shift outside the current year', async () => {

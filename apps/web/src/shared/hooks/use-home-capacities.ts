@@ -1,5 +1,9 @@
+import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
-import type { HomeCapacityState } from '@/shared/hooks/use-home-capacities.types';
+import type {
+  HomeCapacityState,
+  HomeSectionPermission,
+} from '@/shared/hooks/use-home-capacities.types';
 
 /**
  * Additive Home capacities from the caller-capabilities boundary. `ready`
@@ -7,22 +11,27 @@ import type { HomeCapacityState } from '@/shared/hooks/use-home-capacities.types
  */
 export function useHomeCapacities(): HomeCapacityState {
   const capabilities = useCallerCapabilities();
+  const scope = useCallerCapabilitiesScope();
   if (capabilities.isResolving) return { status: 'resolving' };
   if (capabilities.isError) {
     return { status: 'error', retry: capabilities.retry };
   }
-  const { isChurchAdmin, ledMinistryIds } = capabilities;
-  const ledKey =
-    // list-order: an identity key for the led Ministries, never shown as a list.
-    [...ledMinistryIds].sort().join(',');
-  const leadershipScope = `${isChurchAdmin ? 'admin' : 'leader'}:${ledKey}`;
+  const { access, rulesKey } = capabilities;
+  // Each section is a place on Home: held anywhere opens it, never one record.
+  const holds = (permission: HomeSectionPermission) =>
+    access.heldAnywhere({ permission }) !== null;
   return {
     status: 'ready',
     capacities: {
-      church: capabilities.isChurchAdmin,
-      leadership: capabilities.isChurchAdmin || capabilities.leadsMinistries,
-      serving: capabilities.hasVolunteerMembership,
-      leadershipScope,
+      church: holds('core:church-settings.view'),
+      cycles: holds('core:calendar.view'),
+      leadership: holds('scheduling:schedules.view'),
+      serving: holds('core:own-dashboard.view'),
+      churchWide: access.can({
+        permission: 'scheduling:schedules.view',
+        record: { churchId: scope?.churchId ?? '', ministryId: null },
+      }),
+      leadershipScope: rulesKey,
     },
   };
 }

@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CommandPalette } from '@/components/command-palette';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
+import { callerCapabilitiesState } from '@/tests/setup/caller-capabilities';
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children, to, ...props }: { children: ReactNode; to: string }) => (
@@ -42,15 +43,7 @@ describe('CommandPalette (#219, right-sized from search.spec.ts)', () => {
   });
 
   it('filters commands by query and shows a "Go to X" link for each match', async () => {
-    mockedUseCallerCapabilities.mockReturnValue({
-      isChurchAdmin: false,
-      leadsMinistries: false,
-      hasVolunteerMembership: false,
-      ledMinistryIds: [],
-      isResolving: false,
-      isError: false,
-      retry: vi.fn(),
-    });
+    mockedUseCallerCapabilities.mockReturnValue(callerCapabilitiesState());
     const onOpenChange = vi.fn();
     render(<CommandPalette open onOpenChange={onOpenChange} />);
 
@@ -73,15 +66,7 @@ describe('CommandPalette (#219, right-sized from search.spec.ts)', () => {
   });
 
   it('shows "No results found" when the query matches nothing', async () => {
-    mockedUseCallerCapabilities.mockReturnValue({
-      isChurchAdmin: false,
-      leadsMinistries: false,
-      hasVolunteerMembership: false,
-      ledMinistryIds: [],
-      isResolving: false,
-      isError: false,
-      retry: vi.fn(),
-    });
+    mockedUseCallerCapabilities.mockReturnValue(callerCapabilitiesState());
     render(<CommandPalette open onOpenChange={vi.fn()} />);
 
     const user = userEvent.setup();
@@ -94,15 +79,7 @@ describe('CommandPalette (#219, right-sized from search.spec.ts)', () => {
   });
 
   it('closes and navigates when a result is clicked', async () => {
-    mockedUseCallerCapabilities.mockReturnValue({
-      isChurchAdmin: false,
-      leadsMinistries: false,
-      hasVolunteerMembership: false,
-      ledMinistryIds: [],
-      isResolving: false,
-      isError: false,
-      retry: vi.fn(),
-    });
+    mockedUseCallerCapabilities.mockReturnValue(callerCapabilitiesState());
     const onOpenChange = vi.fn();
     render(<CommandPalette open onOpenChange={onOpenChange} />);
 
@@ -117,15 +94,7 @@ describe('CommandPalette (#219, right-sized from search.spec.ts)', () => {
   });
 
   it('closes on Escape', async () => {
-    mockedUseCallerCapabilities.mockReturnValue({
-      isChurchAdmin: false,
-      leadsMinistries: false,
-      hasVolunteerMembership: false,
-      ledMinistryIds: [],
-      isResolving: false,
-      isError: false,
-      retry: vi.fn(),
-    });
+    mockedUseCallerCapabilities.mockReturnValue(callerCapabilitiesState());
     const onOpenChange = vi.fn();
     render(<CommandPalette open onOpenChange={onOpenChange} />);
 
@@ -136,15 +105,9 @@ describe('CommandPalette (#219, right-sized from search.spec.ts)', () => {
   });
 
   it('only lists Scheduling for a caller who can see it', async () => {
-    mockedUseCallerCapabilities.mockReturnValue({
-      isChurchAdmin: true,
-      leadsMinistries: false,
-      hasVolunteerMembership: false,
-      ledMinistryIds: [],
-      isResolving: false,
-      isError: false,
-      retry: vi.fn(),
-    });
+    mockedUseCallerCapabilities.mockReturnValue(
+      callerCapabilitiesState({ isChurchAdmin: true }),
+    );
     render(<CommandPalette open onOpenChange={vi.fn()} />);
 
     expect(
@@ -157,15 +120,7 @@ describe('CommandPalette (#219, right-sized from search.spec.ts)', () => {
   });
 
   it('renders nothing when closed', () => {
-    mockedUseCallerCapabilities.mockReturnValue({
-      isChurchAdmin: false,
-      leadsMinistries: false,
-      hasVolunteerMembership: false,
-      ledMinistryIds: [],
-      isResolving: false,
-      isError: false,
-      retry: vi.fn(),
-    });
+    mockedUseCallerCapabilities.mockReturnValue(callerCapabilitiesState());
     const { container } = render(
       <CommandPalette open={false} onOpenChange={vi.fn()} />,
     );

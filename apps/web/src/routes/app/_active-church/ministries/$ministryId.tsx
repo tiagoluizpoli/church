@@ -5,7 +5,6 @@ import {
   ministryTabs,
 } from '@/routes/app/_active-church/ministries/-ministry-sections';
 import { CapabilityGate } from '@/shared/components/capability-gate';
-import { isAdminOrLeader } from '@/shared/hooks/use-caller-capabilities';
 
 export const Route = createFileRoute(
   '/app/_active-church/ministries/$ministryId',
@@ -16,7 +15,12 @@ export const Route = createFileRoute(
 function MinistryWorkspaceRoute() {
   const { ministryId } = Route.useParams();
   return (
-    <CapabilityGate allow={isAdminOrLeader} refusal="no-access">
+    <CapabilityGate
+      allow={(access) =>
+        access.heldAnywhere({ permission: 'core:ministries.view' })
+      }
+      refusal="no-access"
+    >
       <MinistryWorkspace
         ministryId={ministryId}
         tabs={ministryTabs}

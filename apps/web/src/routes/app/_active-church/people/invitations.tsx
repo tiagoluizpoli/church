@@ -5,7 +5,6 @@ import { InvitationListPage } from '@/features/core/invitations/components/invit
 import type { InvitationFilters } from '@/features/core/invitations/invitation-queries';
 import { invitationStatusParam } from '@/features/core/invitations/invitation-status';
 import { CapabilityGate } from '@/shared/components/capability-gate';
-import { isAdminOrLeader } from '@/shared/hooks/use-caller-capabilities';
 
 export const Route = createFileRoute('/app/_active-church/people/invitations')({
   validateSearch: (search) =>
@@ -46,7 +45,12 @@ function InvitationsPage() {
     [navigate, router],
   );
   return (
-    <CapabilityGate allow={isAdminOrLeader} refusal="no-access">
+    <CapabilityGate
+      allow={(access) =>
+        access.heldAnywhere({ permission: 'core:invitations.view' })
+      }
+      refusal="no-access"
+    >
       <InvitationListPage filters={filters} onFiltersChange={onFiltersChange} />
     </CapabilityGate>
   );

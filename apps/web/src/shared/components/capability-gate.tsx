@@ -1,13 +1,15 @@
 import { m } from '@church/i18n/messages';
+import type { HeldAnywhere } from '@lunalabs/permissions';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
+import type { CallerAccess } from '@/shared/hooks/caller-access.types';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
-import type { CallerCapabilities } from '@/shared/hooks/use-caller-capabilities.types';
 
 interface CapabilityGateProps {
-  allow: (capabilities: CallerCapabilities) => boolean;
+  /** Asks the rules about the page: held anywhere, or for the Church itself. */
+  allow: (access: CallerAccess) => HeldAnywhere | boolean;
   refusal: 'no-access' | 'not-serving';
   children?: ReactNode;
 }
@@ -49,7 +51,7 @@ export function CapabilityGate({
     );
   }
 
-  if (!allow(capabilities)) {
+  if (!allow(capabilities.access)) {
     return (
       <p className="text-muted-foreground" role="status">
         {refusal === 'no-access' ? m.shell_no_access() : m.shell_not_serving()}

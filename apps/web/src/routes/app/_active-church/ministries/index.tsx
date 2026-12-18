@@ -3,7 +3,6 @@ import { useCallback } from 'react';
 import { z } from 'zod';
 import { MinistryListPage } from '@/features/core/ministries/components/ministry-list-page';
 import { CapabilityGate } from '@/shared/components/capability-gate';
-import { isAdminOrLeader } from '@/shared/hooks/use-caller-capabilities';
 import type { MinistryDirectoryFilters } from '@/shared/queries/ministry-queries.types';
 
 export const Route = createFileRoute('/app/_active-church/ministries/')({
@@ -38,7 +37,12 @@ function MinistriesPage() {
     [navigate, router],
   );
   return (
-    <CapabilityGate allow={isAdminOrLeader} refusal="no-access">
+    <CapabilityGate
+      allow={(access) =>
+        access.heldAnywhere({ permission: 'core:ministries.view' })
+      }
+      refusal="no-access"
+    >
       <MinistryListPage filters={filters} onFiltersChange={onFiltersChange} />
     </CapabilityGate>
   );

@@ -10,6 +10,7 @@ import { useAvailabilityCheckBreadcrumb } from '@/features/scheduling/volunteers
 import { CallerCapabilitiesScopeProvider } from '@/shared/components/caller-capabilities-scope';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { activeChurchApiMock } from '@/tests/setup/active-church';
+import { callerCapabilitiesState } from '@/tests/setup/caller-capabilities';
 import { renderWithProviders } from '@/tests/setup/render';
 
 const parked = vi.hoisted(() => ({ on: true }));
@@ -180,15 +181,14 @@ function asPersona({
   hasVolunteerMembership = false,
   isResolving = false,
 }: PersonaInput = {}) {
-  mockedUseCallerCapabilities.mockReturnValue({
-    isChurchAdmin,
-    leadsMinistries,
-    hasVolunteerMembership,
-    ledMinistryIds: [],
-    isResolving,
-    isError: false,
-    retry: vi.fn(),
-  });
+  mockedUseCallerCapabilities.mockReturnValue(
+    callerCapabilitiesState({
+      isChurchAdmin,
+      leadsMinistries,
+      hasVolunteerMembership,
+      isResolving,
+    }),
+  );
 }
 
 const HOME = m.nav_home();

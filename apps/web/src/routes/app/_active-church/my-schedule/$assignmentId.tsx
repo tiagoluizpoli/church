@@ -12,7 +12,9 @@ function AssignmentRoute() {
   const { assignmentId } = Route.useParams();
   return (
     <CapabilityGate
-      allow={({ hasVolunteerMembership }) => hasVolunteerMembership}
+      allow={(access) =>
+        access.heldAnywhere({ permission: 'scheduling:own-schedule.view' })
+      }
       refusal="not-serving"
     >
       <AssignmentDetailPage key={assignmentId} assignmentId={assignmentId} />

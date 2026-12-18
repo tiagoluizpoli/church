@@ -14,6 +14,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AvailabilityListPage } from '@/features/scheduling/volunteers/components/availability-list-page';
 import type { ListAvailabilityChecks200ChecksItem } from '@/infrastructure/api/churchAPI.schemas';
 import { CallerCapabilitiesScopeProvider } from '@/shared/components/caller-capabilities-scope';
+import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import { renderWithProviders } from '@/tests/setup/render';
 
 const api = vi.hoisted(() => ({
@@ -79,12 +80,12 @@ function renderPage(
 
 beforeEach(() => {
   vi.resetAllMocks();
-  api.getCallerCapabilities.mockResolvedValue({
-    churchId: 'church',
-    isChurchAdmin: false,
-    ledMinistries: [],
-    hasVolunteerMembership: true,
-  });
+  api.getCallerCapabilities.mockResolvedValue(
+    callerCapabilitiesFixture({
+      churchId: 'church',
+      hasVolunteerMembership: true,
+    }),
+  );
   api.listAvailabilityChecks.mockResolvedValue(listOf([CHECK]));
   api.getVolunteerDashboard.mockReturnValue(new Promise(() => {}));
   setTestClock({ instant: parseInstant({ value: '2026-10-02T01:00:00Z' }) });
@@ -422,12 +423,12 @@ describe('Availability checks list', () => {
   });
 
   it('shows not-serving without requesting checks', async () => {
-    api.getCallerCapabilities.mockResolvedValue({
-      churchId: 'church',
-      isChurchAdmin: false,
-      ledMinistries: [],
-      hasVolunteerMembership: false,
-    });
+    api.getCallerCapabilities.mockResolvedValue(
+      callerCapabilitiesFixture({
+        churchId: 'church',
+        hasVolunteerMembership: false,
+      }),
+    );
     renderPage();
     expect(await screen.findByText(m.shell_not_serving())).toBeVisible();
     expect(api.listAvailabilityChecks).not.toHaveBeenCalled();

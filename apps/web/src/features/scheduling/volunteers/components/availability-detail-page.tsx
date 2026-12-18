@@ -154,7 +154,9 @@ function AvailabilityDetailContent({
 export function AvailabilityDetailPage(props: AvailabilityDetailPageProps) {
   return (
     <CapabilityGate
-      allow={({ hasVolunteerMembership }) => hasVolunteerMembership}
+      allow={(access) =>
+        access.heldAnywhere({ permission: 'scheduling:own-availability.view' })
+      }
       refusal="not-serving"
     >
       <AvailabilityDetailContent {...props} />

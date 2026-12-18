@@ -1,11 +1,23 @@
+import type {
+  HeldPermission,
+  OwnPermission,
+} from '@/shared/hooks/caller-access.types';
+
+/** A permission whose holding anywhere opens a section of Home. */
+export type HomeSectionPermission = HeldPermission | OwnPermission;
+
 export interface HomeCapacities {
-  /** Church section: ChurchAdmin. */
+  /** Church section: `core:church-settings.view` held anywhere. */
   church: boolean;
-  /** Ministries I lead: ChurchAdmin (every Ministry) or a Ministry leader. */
+  /** The Cycles in the Cycle band: `core:calendar.view` held anywhere. */
+  cycles: boolean;
+  /** Schedules I lead: `scheduling:schedules.view` held anywhere. */
   leadership: boolean;
-  /** My serving: serving membership only. */
+  /** My serving: `core:own-dashboard.view`. */
   serving: boolean;
-  /** Identity of the leadership authority (admin flag + led Ministries); changes when it grows or shrinks. */
+  /** Schedules of the whole Church: `scheduling:schedules.view` with no Ministry. */
+  churchWide: boolean;
+  /** Identity of the caller's rules; changes whenever what they may do changes. */
   leadershipScope: string;
 }
 

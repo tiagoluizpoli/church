@@ -658,6 +658,61 @@ describe('HomePage', () => {
     expect(queryClient.getQueryData(keyFor('serving'))).toBeDefined();
   });
 
+  it('reads the leadership again, and drops the old answer, when a leadership is added', async () => {
+    givenCapabilities({ ledMinistries: 1 });
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const insights = vi.mocked(adminApi.getScheduleInsights);
+    renderHomePage({ queryClient });
+    await waitFor(() => expect(insights).toHaveBeenCalledTimes(1));
+    const leadership = () =>
+      queryClient.getQueriesData({
+        queryKey: homeSectionQueryKey({
+          section: 'leadership',
+          churchId: DEFAULT_CHURCH_ID,
+          userId: HOME_USER_ID,
+          parts: ['insights'],
+        }),
+      });
+    const [[before]] = leadership();
+
+    givenCapabilities({ ledMinistries: 2 });
+    await queryClient.invalidateQueries({ queryKey: ['caller-capabilities'] });
+
+    await waitFor(() => expect(insights).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(leadership()).toHaveLength(1));
+    const [[after]] = leadership();
+    expect(after).not.toEqual(before);
+  });
+
+  it("never shows another Church's cached leadership after the Active Church switches", async () => {
+    const otherChurchId = 'church-2';
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const otherRules = callerCapabilitiesFixture({
+      churchId: otherChurchId,
+      ledMinistries: 1,
+    }).rules;
+    const stale = homeSectionQueryKey({
+      section: 'leadership',
+      churchId: otherChurchId,
+      userId: HOME_USER_ID,
+      parts: ['insights', JSON.stringify(otherRules)],
+    });
+    queryClient.setQueryData(stale, { cycles: [], focus: null });
+    givenCapabilities({ ledMinistries: 1 });
+    renderHomePage({ queryClient });
+
+    await waitFor(() =>
+      expect(vi.mocked(adminApi.getScheduleInsights)).toHaveBeenCalledTimes(1),
+    );
+    await waitFor(() =>
+      expect(queryClient.getQueryData(stale)).toBeUndefined(),
+    );
+  });
+
   it('shows access-denied, membership-removed and Church-only banners at the top', async () => {
     givenCapabilities({});
     renderHomePage({

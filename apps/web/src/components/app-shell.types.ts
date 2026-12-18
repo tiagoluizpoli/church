@@ -1,6 +1,7 @@
+import type { HeldAnywhere } from '@lunalabs/permissions';
 import type * as React from 'react';
 import type { BreadcrumbSegmentOverride } from '@/shared/components/breadcrumb-segment-override.types';
-import type { CallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
+import type { CallerAccess } from '@/shared/hooks/caller-access.types';
 
 export type { BreadcrumbSegmentOverride } from '@/shared/components/breadcrumb-segment-override.types';
 
@@ -17,7 +18,8 @@ export interface NavEntry {
   label: () => string;
   to: string;
   icon: React.ComponentType<NavIconProps>;
-  isVisible: (capabilities: CallerCapabilities) => boolean;
+  /** Asks the rules where the page's permission is held: the menu is about places. */
+  isVisible: (access: CallerAccess) => HeldAnywhere;
 }
 
 /** A heading over its items. `id` is a stable English key (folding persists on it). */

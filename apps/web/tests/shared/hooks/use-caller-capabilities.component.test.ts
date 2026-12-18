@@ -1,3 +1,4 @@
+import { RulesAccess } from '@lunalabs/permissions';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, renderHook, waitFor } from '@testing-library/react';
 import { createElement, memo } from 'react';
@@ -11,6 +12,7 @@ import {
   useTimezoneContext,
 } from '@/shared/components/timezone-provider';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
+import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import { callerCapabilitiesApi } from '@/utils/api-instances';
 
 vi.mock('@/utils/api-instances', () => ({
@@ -45,6 +47,7 @@ function renderCallerCapabilities() {
 }
 
 const CHURCH_ID = '11111111-1111-4111-8111-111111111111';
+const OTHER_CHURCH_ID = '22222222-2222-4222-8222-222222222222';
 
 describe('useCallerCapabilities', () => {
   it('assumes every capability false while the query is still resolving', () => {
@@ -60,6 +63,8 @@ describe('useCallerCapabilities', () => {
       isResolving: true,
       isError: false,
       retry: expect.any(Function),
+      access: expect.any(RulesAccess),
+      rulesKey: expect.any(String),
     });
   });
 
@@ -69,6 +74,7 @@ describe('useCallerCapabilities', () => {
       isChurchAdmin: true,
       ledMinistries: [{ ministryId: 'm1', name: 'Louvor' }],
       hasVolunteerMembership: true,
+      rules: { version: 1, scopeId: CHURCH_ID, held: [], own: [] },
     });
 
     const { result } = renderCallerCapabilities();
@@ -82,6 +88,8 @@ describe('useCallerCapabilities', () => {
       isResolving: false,
       isError: false,
       retry: expect.any(Function),
+      access: expect.any(RulesAccess),
+      rulesKey: expect.any(String),
     });
   });
 
@@ -91,6 +99,7 @@ describe('useCallerCapabilities', () => {
       isChurchAdmin: false,
       ledMinistries: [],
       hasVolunteerMembership: false,
+      rules: { version: 1, scopeId: CHURCH_ID, held: [], own: [] },
     });
 
     const { result } = renderCallerCapabilities();
@@ -113,6 +122,8 @@ describe('useCallerCapabilities', () => {
       isResolving: false,
       isError: true,
       retry: expect.any(Function),
+      access: expect.any(RulesAccess),
+      rulesKey: expect.any(String),
     });
   });
 
@@ -123,6 +134,7 @@ describe('useCallerCapabilities', () => {
       isChurchAdmin: true,
       ledMinistries: [],
       hasVolunteerMembership: false,
+      rules: { version: 1, scopeId: CHURCH_ID, held: [], own: [] },
     });
 
     const { result } = renderCallerCapabilities();
@@ -139,6 +151,7 @@ describe('useCallerCapabilities', () => {
       isChurchAdmin: true,
       ledMinistries: [],
       hasVolunteerMembership: false,
+      rules: { version: 1, scopeId: CHURCH_ID, held: [], own: [] },
     });
     mockedGetCallerCapabilities.mockRejectedValueOnce(new Error('Unavailable'));
 
@@ -160,6 +173,7 @@ describe('useCallerCapabilities', () => {
       isChurchAdmin: true,
       ledMinistries: [],
       hasVolunteerMembership: true,
+      rules: { version: 1, scopeId: 'other-church', held: [], own: [] },
     });
 
     const { result } = renderCallerCapabilities();
@@ -202,4 +216,122 @@ it('updates context consumers only when their identity or timezone changes', () 
     { userId: 'user-2', churchId: 'church-2' },
     { churchTimezone: 'America/Sao_Paulo' },
   );
+});
+
+describe('the access from the rules: missing or unreadable rules hide', () => {
+  /** What a menu, a page gate and a record question would show. */
+  const shows = (result: {
+    current: ReturnType<typeof useCallerCapabilities>;
+  }) => {
+    const { access } = result.current;
+    return {
+      menu: access.heldAnywhere({ permission: 'core:church-settings.view' }),
+      own: access.heldAnywhere({ permission: 'scheduling:own-schedule.view' }),
+      record: access.can({
+        permission: 'core:ministries.change',
+        record: { churchId: CHURCH_ID },
+      }),
+    };
+  };
+  const HIDDEN = { menu: null, own: null, record: false };
+  const adminWhoServes = () =>
+    callerCapabilitiesFixture({
+      churchId: CHURCH_ID,
+      isChurchAdmin: true,
+      hasVolunteerMembership: true,
+    });
+
+  it('shows what readable rules of this Church hold', async () => {
+    mockedGetCallerCapabilities.mockResolvedValue(adminWhoServes());
+    const { result } = renderCallerCapabilities();
+    await waitFor(() => expect(result.current.isResolving).toBe(false));
+    expect(shows(result)).toEqual({
+      menu: 'somewhere',
+      own: 'somewhere',
+      record: true,
+    });
+  });
+
+  it('hides everything while the answer loads', () => {
+    mockedGetCallerCapabilities.mockReturnValue(new Promise(() => {}));
+    const { result } = renderCallerCapabilities();
+    expect(result.current.isResolving).toBe(true);
+    expect(shows(result)).toEqual(HIDDEN);
+  });
+
+  it('hides everything when the read fails', async () => {
+    mockedGetCallerCapabilities.mockRejectedValue(new Error('Unavailable'));
+    const { result } = renderCallerCapabilities();
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(shows(result)).toEqual(HIDDEN);
+  });
+
+  it("hides everything when the answer is another Church's", async () => {
+    const answer = adminWhoServes();
+    mockedGetCallerCapabilities.mockResolvedValue({
+      ...answer,
+      churchId: OTHER_CHURCH_ID,
+      rules: { ...answer.rules, scopeId: OTHER_CHURCH_ID },
+    });
+    const { result } = renderCallerCapabilities();
+    await waitFor(() => expect(result.current.isResolving).toBe(false));
+    expect(shows(result)).toEqual(HIDDEN);
+  });
+
+  it('hides everything when only the rules are made for another Church', async () => {
+    const answer = adminWhoServes();
+    mockedGetCallerCapabilities.mockResolvedValue({
+      ...answer,
+      rules: { ...answer.rules, scopeId: OTHER_CHURCH_ID },
+    });
+    const { result } = renderCallerCapabilities();
+    await waitFor(() => expect(result.current.isResolving).toBe(false));
+    expect(shows(result)).toEqual(HIDDEN);
+  });
+
+  it('hides what asks a permission the rules hold only under an unknown name', async () => {
+    mockedGetCallerCapabilities.mockResolvedValue({
+      ...adminWhoServes(),
+      rules: {
+        version: 1,
+        scopeId: CHURCH_ID,
+        held: [
+          { permission: 'manage', conditions: [{ churchId: CHURCH_ID }] },
+          {
+            permission: 'core:church-settings.views',
+            conditions: [{ churchId: CHURCH_ID }],
+          },
+          {
+            permission: 'core:ministries.changes',
+            conditions: [{ churchId: CHURCH_ID }],
+          },
+        ] as never,
+        own: ['scheduling:own-schedules.view', 'manage'] as never,
+      },
+    });
+    const { result } = renderCallerCapabilities();
+    await waitFor(() => expect(result.current.isResolving).toBe(false));
+    expect(shows(result)).toEqual(HIDDEN);
+  });
+
+  it('hides what asks a permission whose only condition is malformed', async () => {
+    mockedGetCallerCapabilities.mockResolvedValue({
+      ...adminWhoServes(),
+      rules: {
+        version: 1,
+        scopeId: CHURCH_ID,
+        held: [
+          { permission: 'core:church-settings.view', conditions: [{}] },
+          {
+            permission: 'core:ministries.change',
+            conditions: [{ churchId: { ['$ne']: 'nobody' } }],
+          },
+        ] as never,
+        own: [],
+      },
+    });
+    const { result } = renderCallerCapabilities();
+    await waitFor(() => expect(result.current.isResolving).toBe(false));
+    expect(shows(result)).toEqual(HIDDEN);
+  });
 });

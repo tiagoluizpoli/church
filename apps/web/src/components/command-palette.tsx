@@ -5,10 +5,7 @@ import * as React from 'react';
 import type { CommandItem, CommandPaletteProps } from './command-palette.types';
 import { MobileDrawer } from './mobile-drawer';
 import { useMediaQuery } from '@/hooks/use-media-query';
-import {
-  isAdminOrLeader,
-  useCallerCapabilities,
-} from '@/shared/hooks/use-caller-capabilities';
+import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 
 const BASE_COMMANDS: CommandItem[] = [
   { label: () => m.nav_home(), to: '/app', icon: Home },
@@ -25,7 +22,10 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const isDesktop = useMediaQuery('(min-width: 768px)');
   const [query, setQuery] = React.useState('');
   const inputRef = React.useRef<HTMLInputElement>(null);
-  const commands: CommandItem[] = isAdminOrLeader(useCallerCapabilities())
+  const { access } = useCallerCapabilities();
+  const commands: CommandItem[] = access.heldAnywhere({
+    permission: 'scheduling:schedules.view',
+  })
     ? [...BASE_COMMANDS, SCHEDULING_COMMAND]
     : BASE_COMMANDS;
 

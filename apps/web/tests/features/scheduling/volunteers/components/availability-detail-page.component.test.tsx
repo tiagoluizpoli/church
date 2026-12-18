@@ -33,6 +33,7 @@ import * as unavailableShifts from '@/features/scheduling/volunteers/lib/unavail
 import type { GetAvailabilityCheck200 } from '@/infrastructure/api/churchAPI.schemas';
 import { CallerCapabilitiesScopeProvider } from '@/shared/components/caller-capabilities-scope';
 import { dayOf } from '@/shared/utils/church-time';
+import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import { renderWithProviders } from '@/tests/setup/render';
 
 const api = vi.hoisted(() => ({
@@ -220,12 +221,12 @@ function renderPage(
 beforeEach(() => {
   vi.resetAllMocks();
   localStorage.clear();
-  api.getCallerCapabilities.mockResolvedValue({
-    churchId: 'church',
-    isChurchAdmin: false,
-    ledMinistries: [],
-    hasVolunteerMembership: true,
-  });
+  api.getCallerCapabilities.mockResolvedValue(
+    callerCapabilitiesFixture({
+      churchId: 'church',
+      hasVolunteerMembership: true,
+    }),
+  );
   api.getAvailabilityCheck.mockResolvedValue(CHECK);
   setTestClock({ instant: parseInstant({ value: '2026-10-02T01:00:00Z' }) });
 });
@@ -1443,12 +1444,12 @@ describe('Availability check page', () => {
   });
 
   it('shows the not-serving gate without fetching a check', async () => {
-    api.getCallerCapabilities.mockResolvedValue({
-      churchId: 'church',
-      isChurchAdmin: false,
-      ledMinistries: [],
-      hasVolunteerMembership: false,
-    });
+    api.getCallerCapabilities.mockResolvedValue(
+      callerCapabilitiesFixture({
+        churchId: 'church',
+        hasVolunteerMembership: false,
+      }),
+    );
     renderPage();
     expect(await screen.findByText(m.shell_not_serving())).toBeVisible();
     expect(api.getAvailabilityCheck).not.toHaveBeenCalled();

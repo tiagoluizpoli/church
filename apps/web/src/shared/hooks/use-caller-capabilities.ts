@@ -1,5 +1,12 @@
+import { RulesAccess } from '@lunalabs/permissions';
 import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
+import type {
+  CallerAccess,
+  CallerRecords,
+  OwnPermission,
+} from '@/shared/hooks/caller-access.types';
 import type {
   CallerCapabilities,
   CallerCapabilitiesState,
@@ -24,6 +31,11 @@ const NO_CAPABILITIES: CallerCapabilities = {
   hasVolunteerMembership: false,
 };
 const NO_LED_MINISTRIES: string[] = [];
+/** No rules, so every question answers no. */
+const NO_ACCESS: CallerAccess = new RulesAccess<CallerRecords, OwnPermission>({
+  rules: undefined,
+  scopeId: '',
+});
 
 /**
  * Resolves what the caller may do in the Active Church from the server's
@@ -48,6 +60,25 @@ export function useCallerCapabilities(): CallerCapabilitiesState {
     callerCapabilitiesQuery.refetch();
   };
 
+  const { data } = callerCapabilitiesQuery;
+  const churchId = scope?.churchId;
+  // The reader refuses rules made for another Church than the Active one.
+  const access = useMemo<CallerAccess>(
+    () =>
+      data && churchId
+        ? new RulesAccess<CallerRecords, OwnPermission>({
+            rules: data.rules,
+            scopeId: churchId,
+          })
+        : NO_ACCESS,
+    [data, churchId],
+  );
+  // The server orders every read it builds the rules from, so the JSON is stable.
+  const rulesKey = useMemo(
+    () => (data ? JSON.stringify(data.rules) : ''),
+    [data],
+  );
+
   if (!scope || callerCapabilitiesQuery.isLoading) {
     return {
       ...NO_CAPABILITIES,
@@ -55,6 +86,8 @@ export function useCallerCapabilities(): CallerCapabilitiesState {
       isResolving: true,
       isError: false,
       retry,
+      access: NO_ACCESS,
+      rulesKey: '',
     };
   }
 
@@ -67,6 +100,8 @@ export function useCallerCapabilities(): CallerCapabilitiesState {
       isResolving: false,
       isError: true,
       retry,
+      access: NO_ACCESS,
+      rulesKey: '',
     };
   }
 
@@ -80,5 +115,7 @@ export function useCallerCapabilities(): CallerCapabilitiesState {
     isResolving: false,
     isError: false,
     retry,
+    access,
+    rulesKey,
   };
 }

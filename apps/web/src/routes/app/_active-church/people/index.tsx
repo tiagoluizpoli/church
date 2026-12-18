@@ -7,7 +7,6 @@ import { PeopleDirectoryPage } from '@/features/core/people/components/people-di
 import type { PeopleDirectoryPageProps } from '@/features/core/people/components/people-directory-page.types';
 import { PEOPLE_SEARCH_MAX_LENGTH } from '@/features/core/people/people-queries';
 import { CapabilityGate } from '@/shared/components/capability-gate';
-import { isAdminOrLeader } from '@/shared/hooks/use-caller-capabilities';
 import { NO_MINISTRY } from '@/shared/people/people-query-keys';
 import type { PeopleFilters } from '@/shared/people/people-query-keys.types';
 
@@ -56,7 +55,12 @@ function PeoplePage() {
     [router, navigate],
   );
   return (
-    <CapabilityGate allow={isAdminOrLeader} refusal="no-access">
+    <CapabilityGate
+      allow={(access) =>
+        access.heldAnywhere({ permission: 'core:people.view' })
+      }
+      refusal="no-access"
+    >
       <PeopleDirectory filters={filters} onFiltersChange={onFiltersChange} />
     </CapabilityGate>
   );

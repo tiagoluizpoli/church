@@ -46,6 +46,7 @@ import { DbAssignmentProposalManager } from '@/modules/scheduling/application/db
 import { DbAvailabilityCheckManager } from '@/modules/scheduling/application/db-availability-check-manager';
 import { DbAvailabilityOpener } from '@/modules/scheduling/application/db-availability-opener';
 import { DbEventGroupManager } from '@/modules/scheduling/application/db-event-group-manager';
+import { DbMinistrySchedulingManager } from '@/modules/scheduling/application/db-ministry-scheduling-manager';
 import { DbParticipationReader } from '@/modules/scheduling/application/db-participation-reader';
 import { DbPrepareManager } from '@/modules/scheduling/application/db-prepare-manager';
 import { DbScheduleBuilderReader } from '@/modules/scheduling/application/db-schedule-builder-reader';
@@ -63,6 +64,7 @@ import { SchedulePublishedNotices } from '@/modules/scheduling/application/sched
 import { SchedulingCalendarChange } from '@/modules/scheduling/application/scheduling-calendar-change';
 import { SchedulingMinistryMembershipChange } from '@/modules/scheduling/application/scheduling-ministry-membership-change';
 import { SchedulingNotificationFacts } from '@/modules/scheduling/application/scheduling-notification-facts';
+import { SchedulingServedModule } from '@/modules/scheduling/application/scheduling-served-module';
 import { SchedulingVolunteerHomeAnswer } from '@/modules/scheduling/application/scheduling-volunteer-home-answer';
 import { SwapRequestCoverNotices } from '@/modules/scheduling/application/swap-request-cover-notices';
 import { UsualSetupStaffingSeeder } from '@/modules/scheduling/application/usual-setup-staffing-seeder';
@@ -216,6 +218,12 @@ export function buildManagers({
       precedenceRepository: templatePrecedenceRepository,
       unitOfWork,
     });
+  // Every Module that Ministries serve; Scheduling only, today.
+  const servedModules = [
+    new SchedulingServedModule({
+      repository: ministrySchedulingSettingsRepository,
+    }),
+  ];
   const ministryManager =
     overrides.ministryManager ??
     new DbMinistryManager({
@@ -224,6 +232,7 @@ export function buildManagers({
       unitOfWork,
       sectorRepo: sectorRepository,
       roleRepo: roleRepository,
+      servedModules,
     });
   const ministryRoleManager =
     overrides.ministryRoleManager ??
@@ -367,6 +376,7 @@ export function buildManagers({
   const calendarChanges = [
     new SchedulingCalendarChange({
       participationRepository: ministryParticipationRepository,
+      ministrySchedulingSettingsRepository,
       staffingSeeder,
       volunteerRepository,
       notifications: schedulingNotifications,
@@ -387,6 +397,7 @@ export function buildManagers({
       unitOfWork,
       actuallyServesRepository,
       calendarChanges,
+      servedModules,
     });
   const planningEventManager =
     overrides.planningEventManager ??
@@ -476,6 +487,7 @@ export function buildManagers({
     assignmentRepository,
     availabilityCheckRepository,
     ministryRepository,
+    ministrySchedulingSettingsRepository,
     participationRepository: ministryParticipationRepository,
     roleRepository,
     sectorRepository,
@@ -486,6 +498,7 @@ export function buildManagers({
   const prepareManager =
     overrides.prepareManager ??
     new DbPrepareManager({
+      ministrySchedulingSettingsRepository,
       shiftSplitter: new ShiftSplitter(),
       assignmentRepository,
       churchRepository,
@@ -517,6 +530,13 @@ export function buildManagers({
       usualSetupRepository,
       usuallyServesRepository,
       participationReader,
+    });
+  const ministrySchedulingManager =
+    overrides.ministrySchedulingManager ??
+    new DbMinistrySchedulingManager({
+      ministryRepository,
+      ministrySchedulingSettingsRepository,
+      unitOfWork,
     });
   const scheduleBuilderReader =
     overrides.scheduleBuilderReader ??
@@ -705,6 +725,7 @@ export function buildManagers({
     swapRequestListManager,
     prepareManager,
     usualSetupManager,
+    ministrySchedulingManager,
     schedulingAuthority,
     scheduleBuilderReader,
     assignmentProposalManager,

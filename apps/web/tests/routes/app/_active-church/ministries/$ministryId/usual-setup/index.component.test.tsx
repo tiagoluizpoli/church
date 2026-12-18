@@ -19,6 +19,7 @@ import { renderRoute } from '@/tests/setup/render-route';
 
 const getCallerCapabilities = vi.fn();
 const listUsualSetup = vi.fn();
+const getMinistryScheduling = vi.fn();
 
 vi.mock('@/utils/api-instances', async () => ({
   adminApi: {
@@ -27,6 +28,8 @@ vi.mock('@/utils/api-instances', async () => ({
     listSectors: async () => ({ sectors: SECTORS }),
     listMinistryRoles: async () => ({ roles: ROLES }),
     listUsualSetup: (...args: unknown[]) => listUsualSetup(...args),
+    getMinistryScheduling: (...args: unknown[]) =>
+      getMinistryScheduling(...args),
   },
   callerCapabilitiesApi: {
     getCallerCapabilities: (...args: unknown[]) =>
@@ -59,10 +62,15 @@ vi.mock('@/components/ui/sonner', () => ({
 beforeEach(() => {
   vi.clearAllMocks();
   listUsualSetup.mockResolvedValue(setupOf(WELCOME, SERVICE, NIGHT));
+  getMinistryScheduling.mockResolvedValue(schedulingPart('serving'));
   getCallerCapabilities.mockResolvedValue(
     callerCapabilitiesFixture({ ledMinistries: 1 }),
   );
 });
+
+function schedulingPart(state: 'serving' | 'stopping') {
+  return { state, stopWouldWait: true, prepMinutes: 0, wrapUpMinutes: 0 };
+}
 
 function renderList() {
   return renderRoute({
@@ -117,6 +125,27 @@ describe('/app/ministries/$ministryId/usual-setup', () => {
     expect(screen.getByTestId('data-table-mobile-list')).toBeVisible();
     expect(document.querySelector('[aria-busy="true"]')).toBeNull();
   });
+
+  it('says a Stopping Ministry enters no new Events, above its setup', async () => {
+    getMinistryScheduling.mockResolvedValue(schedulingPart('stopping'));
+
+    renderList();
+
+    const note = await screen.findByRole('note');
+    expect(note).toHaveTextContent(
+      'Este ministério está encerrando a Escala de voluntários. Ele termina os eventos em que já atua, mas não entra em eventos novos.',
+    );
+    expect(await screen.findByTestId('data-table-mobile-list')).toBeVisible();
+  });
+
+  it('shows no such note while the Ministry serves', async () => {
+    renderList();
+
+    expect(await screen.findByTestId('data-table-mobile-list')).toBeVisible();
+    await waitFor(() => expect(getMinistryScheduling).toHaveBeenCalled());
+    expect(screen.queryByRole('note')).toBeNull();
+  });
+
   it('marks a block whose manual split needs review and explains the whole-block fallback', async () => {
     listUsualSetup.mockResolvedValue(setupOf(WELCOME, FLAGGED_SERVICE));
 

@@ -63,6 +63,10 @@ export const schedulingOperations: OperationDeclarations<SchedulingPermission> =
     setMinistryDefaultDirection: {
       permission: 'scheduling:ministry-settings.change',
     },
+    getMinistryScheduling: { permission: 'scheduling:usual-setup.view' },
+    updateMinistryScheduling: {
+      permission: 'scheduling:ministry-settings.change',
+    },
 
     getPublishedVolunteerSchedule: {
       permission: 'scheduling:own-schedule.view',

@@ -7552,11 +7552,13 @@ paths:
         keeping its share of the rest of its block, a running one its start and
         an ended one its times; kept Assignments keep their identity,
         UnavailableShifts and open SwapRequests. A block without `id` is added
-        with a Shift per Participation; a left-out unstaffed block is cancelled,
-        never deleted. Last-told snapshots are untouched, so Send updates tells
-        Volunteers (never about a started Shift); the leaders of the affected
-        Ministries get the Event changed alert. Returns the edited graph and the
-        actual withdrawals. Refuses as the preview does."
+        with a Shift per Participation, except for a Ministry that stopped or is
+        stopping Volunteer Scheduling and serves no block of the Event; a
+        left-out unstaffed block is cancelled, never deleted. Last-told
+        snapshots are untouched, so Send updates tells Volunteers (never about a
+        started Shift); the leaders of the affected Ministries get the Event
+        changed alert. Returns the edited graph and the actual withdrawals.
+        Refuses as the preview does."
       requestBody:
         required: true
         content:
@@ -17034,6 +17036,362 @@ paths:
                   - error
                   - message
                 additionalProperties: false
+  /api/v1/ministries/{ministryId}/scheduling/:
+    get:
+      operationId: getMinistryScheduling
+      summary: Read a Ministry's Volunteer Scheduling part
+      tags:
+        - ministries
+      description: Whether the Ministry serves Volunteer Scheduling (serving, stopping
+        while its work under way finishes, or stopped), whether switching it off
+        now would wait for work under way, and its Prep and Wrap-up minutes.
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+          in: path
+          name: ministryId
+          required: true
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  state:
+                    type: string
+                    enum:
+                      - serving
+                      - stopping
+                      - stopped
+                  stopWouldWait:
+                    type: boolean
+                  prepMinutes:
+                    type: integer
+                    minimum: 0
+                    maximum: 240
+                  wrapUpMinutes:
+                    type: integer
+                    minimum: 0
+                    maximum: 240
+                required:
+                  - state
+                  - stopWouldWait
+                  - prepMinutes
+                  - wrapUpMinutes
+                additionalProperties: false
+        "401":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "403":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "404":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "409":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - ACTIVE_CHURCH_SELECTION_REQUIRED
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: {}
+        "422":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - VALIDATION_ERROR
+                      message:
+                        type: string
+                      issues:
+                        type: array
+                        items: {}
+                    required:
+                      - error
+                      - message
+                      - issues
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: {}
+        "503":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - SERVICE_UNAVAILABLE
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+    patch:
+      operationId: updateMinistryScheduling
+      summary: Change a Ministry's Volunteer Scheduling part
+      tags:
+        - ministries
+      description: "serving false asks for a stop unless one was asked already: with
+        work under way the Ministry is stopping until it ends, otherwise stopped
+        at once. serving true clears the stop, which cancels a stopping one and
+        serves a stopped one again. Prep and Wrap-up are whole minutes from 0 to
+        240. Answers as the read."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                serving:
+                  type: boolean
+                prepMinutes:
+                  type: integer
+                  minimum: 0
+                  maximum: 240
+                wrapUpMinutes:
+                  type: integer
+                  minimum: 0
+                  maximum: 240
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+          in: path
+          name: ministryId
+          required: true
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  state:
+                    type: string
+                    enum:
+                      - serving
+                      - stopping
+                      - stopped
+                  stopWouldWait:
+                    type: boolean
+                  prepMinutes:
+                    type: integer
+                    minimum: 0
+                    maximum: 240
+                  wrapUpMinutes:
+                    type: integer
+                    minimum: 0
+                    maximum: 240
+                required:
+                  - state
+                  - stopWouldWait
+                  - prepMinutes
+                  - wrapUpMinutes
+                additionalProperties: false
+        "401":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "403":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "404":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "409":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - ACTIVE_CHURCH_SELECTION_REQUIRED
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: {}
+        "422":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - VALIDATION_ERROR
+                      message:
+                        type: string
+                      issues:
+                        type: array
+                        items: {}
+                    required:
+                      - error
+                      - message
+                      - issues
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: {}
+        "503":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - SERVICE_UNAVAILABLE
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
   /api/v1/prepare/schedules:
     get:
       operationId: listSchedules
@@ -21966,21 +22324,42 @@ paths:
                   warnings:
                     type: array
                     items:
-                      type: object
-                      properties:
-                        type:
-                          type: string
-                          enum:
-                            - UNAVAILABLE
-                            - DOUBLE_BOOKED
-                        details:
-                          type: string
-                        conflictingId:
-                          type: string
-                      required:
-                        - type
-                        - details
-                      additionalProperties: false
+                      oneOf:
+                        - type: object
+                          properties:
+                            type:
+                              type: string
+                              enum:
+                                - UNAVAILABLE
+                                - DOUBLE_BOOKED
+                            details:
+                              type: string
+                            conflictingId:
+                              type: string
+                          required:
+                            - type
+                            - details
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            type:
+                              type: string
+                              enum:
+                                - WRAP_UP
+                            details:
+                              type: string
+                            ministryName:
+                              type: string
+                            until:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          required:
+                            - type
+                            - details
+                            - ministryName
+                            - until
+                          additionalProperties: false
                 required:
                   - assignment
                   - warnings
@@ -32103,6 +32482,11 @@ paths:
                           type: string
                           format: date-time
                           pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        arrivalTime:
+                          nullable: true
+                          type: string
+                          format: date-time
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                         status:
                           type: string
                           enum:
@@ -32134,6 +32518,7 @@ paths:
                         - sectorName
                         - startTime
                         - endTime
+                        - arrivalTime
                         - status
                         - timingState
                         - swapRequested
@@ -32169,6 +32554,11 @@ paths:
                         type: string
                         format: date-time
                         pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      arrivalTime:
+                        nullable: true
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                       status:
                         type: string
                         enum:
@@ -32200,6 +32590,7 @@ paths:
                       - sectorName
                       - startTime
                       - endTime
+                      - arrivalTime
                       - status
                       - timingState
                       - swapRequested
@@ -33894,6 +34285,11 @@ paths:
                     type: string
                     format: date-time
                     pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                  arrivalTime:
+                    nullable: true
+                    type: string
+                    format: date-time
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                   cycleId:
                     type: string
                   ministryId:
@@ -34000,6 +34396,7 @@ paths:
                   - eventTitle
                   - startTime
                   - endTime
+                  - arrivalTime
                   - cycleId
                   - ministryId
                   - ministryName
@@ -35270,6 +35667,11 @@ paths:
                           type: string
                           format: date-time
                           pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        arrivalTime:
+                          nullable: true
+                          type: string
+                          format: date-time
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                         ministryId:
                           type: string
                         ministryName:
@@ -35297,6 +35699,7 @@ paths:
                         - shiftId
                         - startTime
                         - endTime
+                        - arrivalTime
                         - ministryId
                         - ministryName
                         - sectorName
@@ -35366,6 +35769,11 @@ paths:
                         type: string
                         format: date-time
                         pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      arrivalTime:
+                        nullable: true
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                       ministryId:
                         type: string
                       ministryName:
@@ -35393,6 +35801,7 @@ paths:
                       - shiftId
                       - startTime
                       - endTime
+                      - arrivalTime
                       - ministryId
                       - ministryName
                       - sectorName

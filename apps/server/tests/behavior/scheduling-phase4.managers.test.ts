@@ -45,6 +45,7 @@ import {
   createEventTimeBlockRepositoryFake,
   createMinistryParticipationRepositoryFake,
   createMinistryRepositoryFake,
+  createMinistrySchedulingSettingsRepositoryFake,
   createPlanningEventRepositoryFake,
   createRoleRepositoryFake,
   createSectorRepositoryFake,
@@ -129,6 +130,8 @@ function createParticipationHarness({
   const unitOfWork = createUnitOfWorkFake({ tx });
   const notifications = createChurchNotificationsSpy();
   const manager = buildParticipationModules({
+    ministrySchedulingSettingsRepository:
+      createMinistrySchedulingSettingsRepositoryFake(),
     availabilityCheckRepository: {
       listActiveMemberships: async () => [],
       listByCycle: async () => [],

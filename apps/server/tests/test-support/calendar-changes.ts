@@ -46,12 +46,15 @@ export function buildDrizzleCalendarChanges({
   const participationRepository = new DrizzleMinistryParticipationRepository({
     db,
   });
+  const ministrySchedulingSettingsRepository =
+    new DrizzleMinistrySchedulingSettingsRepository({ db });
   const churchRepository = new DrizzleChurchRepository({ db });
   const volunteerRepository = new DrizzleVolunteerRepository({ db });
   const shiftRepository = new DrizzleShiftRepository({ db });
   return [
     new SchedulingCalendarChange({
       participationRepository,
+      ministrySchedulingSettingsRepository,
       staffingSeeder: new UsualSetupStaffingSeeder({
         profileSeeder: new ProfileSeeder(),
         participationRepository,
@@ -62,8 +65,7 @@ export function buildDrizzleCalendarChanges({
           db,
           reviewAnswers: [],
         }),
-        ministrySchedulingSettingsRepository:
-          new DrizzleMinistrySchedulingSettingsRepository({ db }),
+        ministrySchedulingSettingsRepository,
       }),
       volunteerRepository,
       notifications,

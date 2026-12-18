@@ -15,6 +15,7 @@ import type {
   CreateSectorBody,
   GetEventGroups200,
   GetMinistry200,
+  GetMinistryScheduling200,
   GetMinistrySummary200,
   ListMinistries200,
   ListMinistryAddCandidates200,
@@ -39,7 +40,9 @@ import type {
   SaveEventGroupsBody,
   SaveUsualSetupBlock200,
   SaveUsualSetupBlockBody,
-  UndoMinistryMemberAddBody
+  UndoMinistryMemberAddBody,
+  UpdateMinistryScheduling200,
+  UpdateMinistrySchedulingBody
 } from './churchAPI.schemas';
 
 import { apiClient } from '../../utils/api-client';
@@ -379,6 +382,33 @@ const saveUsualSetupBlock = (
       );
     }
   /**
+ * Whether the Ministry serves Volunteer Scheduling (serving, stopping while its work under way finishes, or stopped), whether switching it off now would wait for work under way, and its Prep and Wrap-up minutes.
+ * @summary Read a Ministry's Volunteer Scheduling part
+ */
+const getMinistryScheduling = (
+    ministryId: string,
+ ) => {
+      return apiClient<GetMinistryScheduling200>(
+      {url: `/api/v1/ministries/${ministryId}/scheduling/`, method: 'GET'
+    },
+      );
+    }
+  /**
+ * serving false asks for a stop unless one was asked already: with work under way the Ministry is stopping until it ends, otherwise stopped at once. serving true clears the stop, which cancels a stopping one and serves a stopped one again. Prep and Wrap-up are whole minutes from 0 to 240. Answers as the read.
+ * @summary Change a Ministry's Volunteer Scheduling part
+ */
+const updateMinistryScheduling = (
+    ministryId: string,
+    updateMinistrySchedulingBody: UpdateMinistrySchedulingBody,
+ ) => {
+      return apiClient<UpdateMinistryScheduling200>(
+      {url: `/api/v1/ministries/${ministryId}/scheduling/`, method: 'PATCH',
+      headers: {'Content-Type': 'application/json', },
+      data: updateMinistrySchedulingBody
+    },
+      );
+    }
+  /**
  * The Ministry's Event groups in order with their EventTemplates, the catch-all's custom name, and every EventTemplate of the Church. No groups means the export is one plain list.
  * @summary Read a Ministry's Event groups
  */
@@ -405,7 +435,7 @@ const saveEventGroups = (
     },
       );
     }
-  return {listMinistries,createMinistry,listMinistryDirectory,getMinistry,renameMinistry,archiveMinistry,mintMinistryInvitation,resendMinistryInvitation,revokeMinistryInvitation,listMinistryRoles,createMinistryRole,renameMinistryRole,archiveMinistryRole,getMinistrySummary,listMinistryMembers,addMinistryMember,listMinistryAddCandidates,undoMinistryMemberAdd,listSectors,createSector,renameSector,archiveSector,listUsualSetup,saveUsualSetupBlock,getEventGroups,saveEventGroups}};
+  return {listMinistries,createMinistry,listMinistryDirectory,getMinistry,renameMinistry,archiveMinistry,mintMinistryInvitation,resendMinistryInvitation,revokeMinistryInvitation,listMinistryRoles,createMinistryRole,renameMinistryRole,archiveMinistryRole,getMinistrySummary,listMinistryMembers,addMinistryMember,listMinistryAddCandidates,undoMinistryMemberAdd,listSectors,createSector,renameSector,archiveSector,listUsualSetup,saveUsualSetupBlock,getMinistryScheduling,updateMinistryScheduling,getEventGroups,saveEventGroups}};
 export type ListMinistriesResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['listMinistries']>>>
 export type CreateMinistryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['createMinistry']>>>
 export type ListMinistryDirectoryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['listMinistryDirectory']>>>
@@ -430,5 +460,7 @@ export type RenameSectorResult = NonNullable<Awaited<ReturnType<ReturnType<typeo
 export type ArchiveSectorResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['archiveSector']>>>
 export type ListUsualSetupResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['listUsualSetup']>>>
 export type SaveUsualSetupBlockResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['saveUsualSetupBlock']>>>
+export type GetMinistrySchedulingResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['getMinistryScheduling']>>>
+export type UpdateMinistrySchedulingResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['updateMinistryScheduling']>>>
 export type GetEventGroupsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['getEventGroups']>>>
 export type SaveEventGroupsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['saveEventGroups']>>>

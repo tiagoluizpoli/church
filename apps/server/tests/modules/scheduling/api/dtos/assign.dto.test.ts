@@ -130,8 +130,8 @@ describe('assignMapper', () => {
       });
 
       expect(response.warnings).toHaveLength(2);
-      expect(response.warnings[0]?.conflictingId).toBeUndefined();
-      expect(response.warnings[1]?.conflictingId).toBe('a2');
+      expect(response.warnings[0]).not.toHaveProperty('conflictingId');
+      expect(response.warnings[1]).toMatchObject({ conflictingId: 'a2' });
       expect(
         createParticipationAssignmentResponseSchema.safeParse(response).success,
       ).toBe(true);

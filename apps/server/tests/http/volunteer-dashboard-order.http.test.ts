@@ -254,7 +254,9 @@ describe('volunteer dashboard next assignment', () => {
     );
     participationRepo.listByIds.mockResolvedValue(participations);
     eventRepo.listByIds.mockResolvedValue(events);
-    shiftRepo.listByIds.mockResolvedValue(shifts);
+    shiftRepo.listArrivalShifts.mockResolvedValue(
+      shifts.map((shift) => ({ shift, prepMinutes: 0, firstInBlock: true })),
+    );
     shiftRepo.listRequirementsByIds.mockResolvedValue(requirements);
     roleRepo.listByIds.mockResolvedValue([
       new Role({ id: 'role', props: { churchId, ministryId, name: 'Singer' } }),
@@ -405,7 +407,9 @@ function arrange({ events, items }: ArrangeInput) {
   );
   participationRepo.listByIds.mockResolvedValue(participations);
   eventRepo.listByIds.mockResolvedValue(eventEntities);
-  shiftRepo.listByIds.mockResolvedValue(shifts);
+  shiftRepo.listArrivalShifts.mockResolvedValue(
+    shifts.map((shift) => ({ shift, prepMinutes: 0, firstInBlock: true })),
+  );
   shiftRepo.listRequirementsByIds.mockResolvedValue(
     items.map(
       (item) =>

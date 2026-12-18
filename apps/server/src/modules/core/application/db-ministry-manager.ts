@@ -13,6 +13,7 @@ import type {
   RenameMinistryInput,
   SummarizeMinistriesInput,
 } from '../domain/contracts/application/ministry-manager';
+import type { IServedModule } from '../domain/contracts/application/served-module';
 import type {
   ListVisibleMinistriesInput,
   MinistryRepository,
@@ -31,6 +32,7 @@ export class DbMinistryManager implements IMinistryManager {
   private readonly unitOfWork: UnitOfWork;
   private readonly sectorRepo: SectorRepository;
   private readonly roleRepo: RoleRepository;
+  private readonly servedModules: IServedModule[];
 
   constructor({
     ministryRepo,
@@ -38,12 +40,14 @@ export class DbMinistryManager implements IMinistryManager {
     unitOfWork,
     sectorRepo,
     roleRepo,
+    servedModules,
   }: DbMinistryManagerDependencies) {
     this.ministryRepo = ministryRepo;
     this.invitationRepo = invitationRepo;
     this.unitOfWork = unitOfWork;
     this.sectorRepo = sectorRepo;
     this.roleRepo = roleRepo;
+    this.servedModules = servedModules;
   }
 
   async summarize({
@@ -110,8 +114,19 @@ export class DbMinistryManager implements IMinistryManager {
     return ministry;
   }
 
-  async create(input: CreateMinistryInput): Promise<Ministry> {
-    return this.ministryRepo.create(input);
+  /** One transaction: the Ministry and every served Module's part of it, or nothing. */
+  async create({ churchId, name }: CreateMinistryInput): Promise<Ministry> {
+    return this.unitOfWork.run(async (tx) => {
+      const created = await this.ministryRepo.create({ churchId, name, tx });
+      for (const module of this.servedModules) {
+        await module.onMinistryCreated({
+          churchId,
+          ministryId: created.id,
+          tx,
+        });
+      }
+      return created;
+    });
   }
 
   async rename(input: RenameMinistryInput): Promise<Ministry> {

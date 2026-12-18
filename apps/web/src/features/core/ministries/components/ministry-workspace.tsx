@@ -54,7 +54,11 @@ export function MinistryWorkspace({
   const tabList = useRef<HTMLUListElement>(null);
   useActiveTabInView({
     tabList,
-    dependencies: [ministryQuery.isSuccess, changesMinistries],
+    dependencies: [
+      ministryQuery.isSuccess,
+      changesMinistries,
+      moduleTabs.length,
+    ],
   });
 
   function reopenGuide() {

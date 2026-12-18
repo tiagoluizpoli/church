@@ -7461,6 +7461,160 @@ export type SaveUsualSetupBlock503 = {
   message: string;
 };
 
+export type GetMinistryScheduling200State = typeof GetMinistryScheduling200State[keyof typeof GetMinistryScheduling200State];
+
+
+export const GetMinistryScheduling200State = {
+  serving: 'serving',
+  stopping: 'stopping',
+  stopped: 'stopped',
+} as const;
+
+export type GetMinistryScheduling200 = {
+  state: GetMinistryScheduling200State;
+  stopWouldWait: boolean;
+  /**
+     * @minimum 0
+     * @maximum 240
+     */
+  prepMinutes: number;
+  /**
+     * @minimum 0
+     * @maximum 240
+     */
+  wrapUpMinutes: number;
+};
+
+export type GetMinistryScheduling401 = {
+  error: string;
+  message: string;
+};
+
+export type GetMinistryScheduling403 = {
+  error: string;
+  message: string;
+};
+
+export type GetMinistryScheduling404 = {
+  error: string;
+  message: string;
+};
+
+export type GetMinistryScheduling409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetMinistryScheduling422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetMinistryScheduling503Error = typeof GetMinistryScheduling503Error[keyof typeof GetMinistryScheduling503Error];
+
+
+export const GetMinistryScheduling503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type GetMinistryScheduling503 = {
+  error: GetMinistryScheduling503Error;
+  message: string;
+};
+
+export type UpdateMinistrySchedulingBody = {
+  serving?: boolean;
+  /**
+     * @minimum 0
+     * @maximum 240
+     */
+  prepMinutes?: number;
+  /**
+     * @minimum 0
+     * @maximum 240
+     */
+  wrapUpMinutes?: number;
+};
+
+export type UpdateMinistryScheduling200State = typeof UpdateMinistryScheduling200State[keyof typeof UpdateMinistryScheduling200State];
+
+
+export const UpdateMinistryScheduling200State = {
+  serving: 'serving',
+  stopping: 'stopping',
+  stopped: 'stopped',
+} as const;
+
+export type UpdateMinistryScheduling200 = {
+  state: UpdateMinistryScheduling200State;
+  stopWouldWait: boolean;
+  /**
+     * @minimum 0
+     * @maximum 240
+     */
+  prepMinutes: number;
+  /**
+     * @minimum 0
+     * @maximum 240
+     */
+  wrapUpMinutes: number;
+};
+
+export type UpdateMinistryScheduling401 = {
+  error: string;
+  message: string;
+};
+
+export type UpdateMinistryScheduling403 = {
+  error: string;
+  message: string;
+};
+
+export type UpdateMinistryScheduling404 = {
+  error: string;
+  message: string;
+};
+
+export type UpdateMinistryScheduling409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type UpdateMinistryScheduling422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type UpdateMinistryScheduling503Error = typeof UpdateMinistryScheduling503Error[keyof typeof UpdateMinistryScheduling503Error];
+
+
+export const UpdateMinistryScheduling503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type UpdateMinistryScheduling503 = {
+  error: UpdateMinistryScheduling503Error;
+  message: string;
+};
+
 export type ListSchedulesParams = {
   period?: ListSchedulesPeriod;
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
@@ -9559,18 +9713,16 @@ export type CreateParticipationAssignment201Assignment = {
   assignedBy?: string;
 };
 
-export type CreateParticipationAssignment201WarningsItemType = typeof CreateParticipationAssignment201WarningsItemType[keyof typeof CreateParticipationAssignment201WarningsItemType];
-
-
-export const CreateParticipationAssignment201WarningsItemType = {
-  UNAVAILABLE: 'UNAVAILABLE',
-  DOUBLE_BOOKED: 'DOUBLE_BOOKED',
-} as const;
-
 export type CreateParticipationAssignment201WarningsItem = {
-  type: CreateParticipationAssignment201WarningsItemType;
+  type: 'UNAVAILABLE' | 'DOUBLE_BOOKED';
   details: string;
   conflictingId?: string;
+} | {
+  type: 'WRAP_UP';
+  details: string;
+  ministryName: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  until: string;
 };
 
 export type CreateParticipationAssignment201 = {
@@ -13592,6 +13744,11 @@ export type GetVolunteerDashboard200UpcomingAssignmentsItem = {
   startTime: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   endTime: string;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+     */
+  arrivalTime: string | null;
   status: GetVolunteerDashboard200UpcomingAssignmentsItemStatus;
   timingState: GetVolunteerDashboard200UpcomingAssignmentsItemTimingState;
   swapRequested: boolean;
@@ -13632,6 +13789,11 @@ export type GetVolunteerDashboard200NextAssignment = {
   startTime: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   endTime: string;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+     */
+  arrivalTime: string | null;
   status: GetVolunteerDashboard200NextAssignmentStatus;
   timingState: GetVolunteerDashboard200NextAssignmentTimingState;
   swapRequested: boolean;
@@ -14291,6 +14453,11 @@ export type GetAssignmentDetail200 = {
   startTime: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   endTime: string;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+     */
+  arrivalTime: string | null;
   cycleId: string;
   ministryId: string;
   ministryName: string;
@@ -14866,6 +15033,11 @@ export type GetPublishedVolunteerSchedule200AssignmentsItem = {
   startTime: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   endTime: string;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+     */
+  arrivalTime: string | null;
   ministryId: string;
   ministryName: string;
   sectorName: string;
@@ -14921,6 +15093,11 @@ export type GetPublishedVolunteerSchedule200Next = {
   startTime: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   endTime: string;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+     */
+  arrivalTime: string | null;
   ministryId: string;
   ministryName: string;
   sectorName: string;

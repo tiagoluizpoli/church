@@ -15,7 +15,6 @@ import {
   count,
   eq,
   exists,
-  gt,
   ilike,
   inArray,
   isNull,
@@ -64,9 +63,9 @@ import {
   isValidUuid,
   withChurchIsolation,
 } from './helpers';
-import { liveEventTimeBlock } from './live-event-time-block';
 import { permissionFilter } from './permission-filter';
 import { isUniqueViolation } from './unique-violation';
+import { workUnderWay } from './work-under-way';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 const ACTIVE_NAME_CONSTRAINT = 'ministry_church_active_name_idx';
@@ -352,9 +351,6 @@ export class DrizzleMinistryRepository implements MinistryRepository {
     now,
     tx,
   }: ListUnendedParticipationCyclesInput): Promise<ParticipationCycle[]> {
-    // Only serving counts (decision 1, #1596): a "Não serve" Ministry serves
-    // no live block (a cancelled Event or block serves nobody). Event end
-    // decides the rest, so a stale-status Event still blocks.
     const rows = await getClient({ db: this.db, tx })
       .selectDistinct({ cycleId: cycle.id, cycleName: cycle.name })
       .from(actuallyServes)
@@ -364,14 +360,7 @@ export class DrizzleMinistryRepository implements MinistryRepository {
       )
       .innerJoin(event, eq(event.id, eventTimeBlock.eventId))
       .innerJoin(cycle, eq(cycle.id, event.cycleId))
-      .where(
-        and(
-          eq(actuallyServes.ministryId, ministryId),
-          withChurchIsolation({ table: actuallyServes, churchId }),
-          gt(event.end, toDate({ instant: now })),
-          liveEventTimeBlock(),
-        ),
-      )
+      .where(workUnderWay({ churchId, ministryId, now }))
       .orderBy(asc(cycle.name), asc(cycle.id));
     return rows.map((row) => ({
       cycleId: row.cycleId as CycleId,

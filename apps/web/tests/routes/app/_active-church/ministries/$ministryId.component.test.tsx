@@ -14,6 +14,7 @@ import { renderRoute } from '@/tests/setup/render-route';
 const getCallerCapabilities = vi.fn();
 const listMinistries = vi.fn();
 const getMinistry = vi.fn();
+const getMinistryScheduling = vi.fn();
 const listSectors = vi.fn();
 const listMinistryRoles = vi.fn();
 const renameMinistry = vi.fn();
@@ -34,6 +35,8 @@ vi.mock('@/utils/api-instances', async () => ({
   adminApi: {
     listMinistries: (...args: unknown[]) => listMinistries(...args),
     getMinistry: (...args: unknown[]) => getMinistry(...args),
+    getMinistryScheduling: (...args: unknown[]) =>
+      getMinistryScheduling(...args),
     listSectors: () => listSectors(),
     listMinistryRoles: () => listMinistryRoles(),
     renameMinistry: (...args: unknown[]) => renameMinistry(...args),
@@ -108,6 +111,15 @@ function ministry(name: string) {
   };
 }
 
+function scheduling(state: 'serving' | 'stopping' | 'stopped') {
+  return {
+    state,
+    stopWouldWait: state === 'stopping',
+    prepMinutes: 0,
+    wrapUpMinutes: 0,
+  };
+}
+
 function refusal(status: number, data: unknown) {
   return new AxiosError('refused', String(status), undefined, undefined, {
     status,
@@ -129,6 +141,7 @@ beforeEach(() => {
   listSectors.mockResolvedValue({ sectors: [] });
   listMinistryRoles.mockResolvedValue({ roles: [] });
   getMinistry.mockResolvedValue(ministry('Worship'));
+  getMinistryScheduling.mockResolvedValue(scheduling('serving'));
   listMinistries.mockResolvedValue({ ministries: [ministry('Worship')] });
   listMinistryMembers.mockResolvedValue(membersPage());
   getMinistrySummary.mockResolvedValue(summary());
@@ -502,6 +515,55 @@ describe('Ministry setup guide and tab bar', () => {
     ]);
   });
 
+  it.each([
+    ['a ChurchAdmin', asAdmin, [m.ministry_tab_settings()]],
+    ['its leader', asLeader, []],
+  ] as const)("hides Scheduling's tabs and guide step of a stopped Ministry from %s", async (_who, signIn, ownTabs) => {
+    signIn();
+    getMinistryScheduling.mockResolvedValue(scheduling('stopped'));
+    renderWorkspace('/operational');
+
+    await waitFor(async () =>
+      expect(await tabNames()).toEqual([
+        m.ministry_tab_structure(),
+        m.ministry_tab_members(),
+        ...ownTabs,
+      ]),
+    );
+    const guide = (await screen.findByText(m.ministry_setup_guide_title()))
+      .parentElement as HTMLElement;
+    expect(
+      within(guide)
+        .getAllByRole('listitem')
+        .map((step) => step.textContent),
+    ).toEqual([
+      m.ministry_setup_guide_step_sectors(),
+      m.ministry_setup_guide_step_roles(),
+    ]);
+  });
+
+  it.each([
+    ['Stopping', () => Promise.resolve(scheduling('stopping'))],
+    ['loading', () => new Promise(() => undefined)],
+    ['unreadable', () => Promise.reject(refusal(403, {}))],
+  ] as const)("keeps Scheduling's tabs and guide step while its part is %s", async (_state, read) => {
+    asLeader();
+    getMinistryScheduling.mockImplementation(read);
+    renderWorkspace('/operational');
+
+    await waitFor(() => expect(getMinistryScheduling).toHaveBeenCalled());
+    await act(async () => undefined);
+    expect(await tabNames()).toEqual([
+      m.ministry_tab_structure(),
+      m.ministry_tab_members(),
+      m.ministry_tab_usual_setup(),
+      m.ministry_tab_event_groups(),
+    ]);
+    expect(
+      await screen.findByText(m.ministry_setup_guide_step_usual_setup()),
+    ).toBeVisible();
+  });
+
   it('hides the guide once the Ministry has a Sector and a Role', async () => {
     asAdmin();
     listSectors.mockResolvedValue({ sectors: [{ id: 's1', name: 'Stage' }] });
@@ -616,6 +678,12 @@ describe('Ministry setup guide and tab bar', () => {
 });
 
 describe('Ministry Settings', () => {
+  // The Módulos card has its own Salvar; this one is the name form's.
+  const nameSaveButton = (input: HTMLElement) =>
+    within(input.closest('form') as HTMLElement).getByRole('button', {
+      name: m.ministry_settings_save(),
+    });
+
   it('renames the Ministry and refreshes its name and the Ministry lists', async () => {
     asAdmin();
     renameMinistry.mockResolvedValue(ministry('Praise'));
@@ -628,9 +696,7 @@ describe('Ministry Settings', () => {
     getMinistry.mockResolvedValue(ministry('Praise'));
     await user.clear(input);
     await user.type(input, ' Praise ');
-    await user.click(
-      screen.getByRole('button', { name: m.ministry_settings_save() }),
-    );
+    await user.click(nameSaveButton(input));
 
     expect(renameMinistry).toHaveBeenCalledWith(MINISTRY_ID, {
       name: 'Praise',
@@ -657,9 +723,7 @@ describe('Ministry Settings', () => {
     const input = await screen.findByLabelText(m.ministries_name_label());
     await user.clear(input);
     await user.type(input, 'Kids');
-    await user.click(
-      screen.getByRole('button', { name: m.ministry_settings_save() }),
-    );
+    await user.click(nameSaveButton(input));
 
     expect(
       await screen.findByText(m.error_ministry_name_in_use()),
@@ -1197,13 +1261,15 @@ describe('/app/ministries/$ministryId/members: row actions', () => {
     const user = userEvent.setup();
     renderWorkspace('/members');
     const row = await anaRow();
+    // Counted before the menu opens: what it reads may refresh the list at once.
+    const listReadsBeforeOpen = listMinistryMembers.mock.calls.length;
     await user.click(
       within(row).getByRole('button', {
         name: m.ministry_members_actions_label({ name: 'Ana Souza' }),
       }),
     );
     const menu = await screen.findByRole('menu');
-    return { user, row, menu };
+    return { user, row, menu, listReadsBeforeOpen };
   }
 
   beforeEach(() => {
@@ -1279,8 +1345,7 @@ describe('/app/ministries/$ministryId/members: row actions', () => {
   it('says the person already left and refreshes the stale list', async () => {
     asLeader();
     getPerson.mockResolvedValue({ ...anaDetail(), ministries: [] });
-    const { menu } = await openMenu();
-    const reads = listMinistryMembers.mock.calls.length;
+    const { menu, listReadsBeforeOpen: reads } = await openMenu();
 
     expect(
       await within(menu).findByText(m.ministry_members_actions_left()),

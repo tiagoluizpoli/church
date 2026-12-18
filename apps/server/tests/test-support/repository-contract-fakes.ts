@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import type { IAuthorityManager } from '@/modules/core/domain/contracts/application/authority-manager';
 import type { ActuallyServesRepository } from '@/modules/core/domain/contracts/infrastructure/actually-serves.repository';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
@@ -234,10 +235,17 @@ export function createMinistryRepositoryFake() {
 /** Every Ministry reads as `all_out` until a suite says otherwise. */
 export function createMinistrySchedulingSettingsRepositoryFake() {
   return {
+    createPart: vi.fn<MinistrySchedulingSettingsRepository['createPart']>(),
+    // Every Ministry serves Volunteer Scheduling unless a test says otherwise.
+    listServing: vi
+      .fn<MinistrySchedulingSettingsRepository['listServing']>()
+      .mockImplementation(async ({ ministryIds }) => ministryIds),
     listDirections: vi
       .fn<MinistrySchedulingSettingsRepository['listDirections']>()
       .mockResolvedValue(new Map()),
     saveSettings: vi.fn<MinistrySchedulingSettingsRepository['saveSettings']>(),
+    getPart: vi.fn<MinistrySchedulingSettingsRepository['getPart']>(),
+    savePart: vi.fn<MinistrySchedulingSettingsRepository['savePart']>(),
     setDefaultDirection:
       vi.fn<MinistrySchedulingSettingsRepository['setDefaultDirection']>(),
   } satisfies MinistrySchedulingSettingsRepository;
@@ -283,6 +291,8 @@ export function createMinistryParticipationRepositoryFake() {
         MinistryParticipationRepository['listInclusionsByParticipations']
       >(),
     touch: vi.fn<MinistryParticipationRepository['touch']>(),
+    servesLiveBlock:
+      vi.fn<MinistryParticipationRepository['servesLiveBlock']>(),
     findAvailabilityRequestedAt:
       vi.fn<MinistryParticipationRepository['findAvailabilityRequestedAt']>(),
     listScheduleSummaries:
@@ -380,6 +390,7 @@ export function createShiftRepositoryFake() {
       .fn<ShiftRepository['listConflictFacts']>()
       .mockResolvedValue([]),
     listByIds: vi.fn<ShiftRepository['listByIds']>(),
+    listArrivalShifts: vi.fn<ShiftRepository['listArrivalShifts']>(),
     createMany: vi.fn<ShiftRepository['createMany']>(),
     createForEventTimeBlock:
       vi.fn<ShiftRepository['createForEventTimeBlock']>(),
@@ -407,6 +418,19 @@ export function createShiftRepositoryFake() {
       .mockResolvedValue([]),
     getRequirementForShift: vi.fn<ShiftRepository['getRequirementForShift']>(),
     listCycleCancellations: vi.fn<ShiftRepository['listCycleCancellations']>(),
+    // A Ministry with no Wrap-up time and no Assignments near the target.
+    listWrapUpShifts: vi
+      .fn<ShiftRepository['listWrapUpShifts']>()
+      .mockImplementation(async ({ target }) => ({
+        target: {
+          shift: target,
+          ministryId: MinistryId.from('0b7f3c9e-5d1a-4c2b-9e8f-1a2b3c4d5e6f'),
+          ministryName: 'Ministry',
+          wrapUpMinutes: 0,
+          lastInBlock: true,
+        },
+        bookings: [],
+      })),
   } satisfies ShiftRepository;
 }
 

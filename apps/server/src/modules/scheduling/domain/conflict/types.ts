@@ -1,3 +1,5 @@
+import type { Instant } from '@lunalabs/time';
+
 // --- Hard Constraint Reason Codes ---
 export type HardConstraintReason =
   | 'INVALID_MOVE_TARGET'
@@ -10,7 +12,9 @@ export type HardConstraintReason =
 export type SoftConflictType = 'UNAVAILABLE' | 'DOUBLE_BOOKED';
 
 // --- Conflict Issue (single detected soft conflict) ---
-export type ConflictIssue = {
+export type ConflictIssue = SoftConflictIssue | WrapUpConflictIssue;
+
+export type SoftConflictIssue = {
   type: SoftConflictType;
   details: string;
   conflictingId?: string;
@@ -18,4 +22,12 @@ export type ConflictIssue = {
     serviceCount?: number;
     fairnessThreshold?: number;
   };
+};
+
+/** Someone assigned into a Ministry's Wrap-up window: the text needs these two. */
+export type WrapUpConflictIssue = {
+  type: 'WRAP_UP';
+  details: string;
+  ministryName: string;
+  until: Instant;
 };

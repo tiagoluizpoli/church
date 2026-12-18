@@ -14,6 +14,7 @@ import type {
 } from '../domain/contracts/application/usual-setup-staffing-seeder';
 import type { AssignmentRepository } from '../domain/contracts/infrastructure/assignment.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
+import type { MinistrySchedulingSettingsRepository } from '../domain/contracts/infrastructure/ministry-scheduling-settings.repository';
 import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.repository';
 import type { UnavailableShiftRepository } from '../domain/contracts/infrastructure/unavailable-shift.repository';
 import { DraftStaffingReconciliationRequiredError } from '../domain/errors/draft-staffing-reconciliation-required';
@@ -49,6 +50,7 @@ import type { VolunteerRepository } from '@/modules/core/domain/contracts/infras
 /** Scheduling's answer to calendar changes: its staffing and notices. */
 export class SchedulingCalendarChange implements ICalendarChange {
   private readonly participationRepository: MinistryParticipationRepository;
+  private readonly ministrySchedulingSettingsRepository: MinistrySchedulingSettingsRepository;
   private readonly staffingSeeder: IUsualSetupStaffingSeeder;
   private readonly volunteerRepository: VolunteerRepository;
   private readonly notifications: IChurchNotifications<SchedulingNotificationRequestSchemas>;
@@ -61,6 +63,7 @@ export class SchedulingCalendarChange implements ICalendarChange {
 
   constructor({
     participationRepository,
+    ministrySchedulingSettingsRepository,
     staffingSeeder,
     volunteerRepository,
     notifications,
@@ -72,6 +75,8 @@ export class SchedulingCalendarChange implements ICalendarChange {
     assignmentLifecycle,
   }: SchedulingCalendarChangeDependencies) {
     this.participationRepository = participationRepository;
+    this.ministrySchedulingSettingsRepository =
+      ministrySchedulingSettingsRepository;
     this.staffingSeeder = staffingSeeder;
     this.volunteerRepository = volunteerRepository;
     this.notifications = notifications;
@@ -113,7 +118,7 @@ export class SchedulingCalendarChange implements ICalendarChange {
   }
 
   /**
-   * One participation per active Ministry at its Schedule's stage; an open
+   * One participation per serving Ministry at its Schedule's stage; an open
    * Cycle's Event added by hand tells their leaders (N10 add).
    */
   async applyEventAdded(input: EventAddedInput): Promise<void> {
@@ -134,7 +139,9 @@ export class SchedulingCalendarChange implements ICalendarChange {
 
   /**
    * One whole-block Shift per participation of the Event, served or not, as
-   * before the extension point (both suspected bugs on #1655 kept).
+   * before the extension point (both suspected bugs on #1655 kept). A Stopping
+   * or stopped Ministry gets one only in an Event it serves: elsewhere it could
+   * not staff the Shift, which would block its ask for availability.
    */
   async applyEventTimeBlockAdded({
     churchId,
@@ -662,15 +669,21 @@ export class SchedulingCalendarChange implements ICalendarChange {
           endTime: eventTimeBlock.endTime,
         })),
       ),
-      setup: await this.staffingSeeder.loadSetup({ churchId, timeZone, tx }),
+      setup: await this.staffingSeeder.loadSetup({
+        churchId,
+        timeZone,
+        servingOnly: true,
+        tx,
+      }),
       tx,
     };
   }
 
   /**
-   * N2 for each User actively leading an active Ministry now, listing those
-   * Ministries; whether they were pre-filled does not matter. No admin
-   * fallback: a Church without leaders still opens.
+   * N2 for each User actively leading a serving Ministry now, listing those
+   * Ministries; whether they were pre-filled does not matter. A Stopping or
+   * stopped one has nothing to prepare in this Cycle. No admin fallback: a
+   * Church without leaders still opens.
    */
   private async enqueueCycleReady({
     churchId,
@@ -682,8 +695,17 @@ export class SchedulingCalendarChange implements ICalendarChange {
         churchId,
         tx,
       });
+    const ledIds = new Set(leaderships.map(({ ministryId }) => ministryId));
+    const servingIds =
+      await this.ministrySchedulingSettingsRepository.listServing({
+        churchId,
+        ministryIds: [...ledIds],
+        tx,
+      });
+    const serving = new Set(servingIds);
     const ministryIdsByUser = new Map<UserId, MinistryId[]>();
     for (const { userId, ministryId } of leaderships) {
+      if (!serving.has(ministryId)) continue;
       const ministryIds = ministryIdsByUser.get(userId) ?? [];
       if (!ministryIds.includes(ministryId)) ministryIds.push(ministryId);
       ministryIdsByUser.set(userId, ministryIds);

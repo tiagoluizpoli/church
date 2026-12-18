@@ -1157,6 +1157,19 @@ export class DbPlanningEventManager implements IPlanningEventManager {
       const changedBlockIds = kept.map(
         ({ eventTimeBlockId }) => eventTimeBlockId,
       );
+      // After the Open nothing is deleted: a dropped (unstaffed) block is cancelled.
+      const droppedIds = proposal.eventTimeBlocks.flatMap(
+        ({ change, eventTimeBlockId }) =>
+          change === 'dropped' && eventTimeBlockId ? [eventTimeBlockId] : [],
+      );
+      for (const eventTimeBlockId of droppedIds) {
+        await this.eventRepository.cancelEventTimeBlock({
+          churchId,
+          eventTimeBlockId,
+          tx,
+        });
+      }
+      // After the drops, so a Module sees which blocks the Event still has.
       for (const block of proposal.eventTimeBlocks) {
         if (block.change === 'added' && block.proposed) {
           // Like a block added before the Open.
@@ -1178,19 +1191,7 @@ export class DbPlanningEventManager implements IPlanningEventManager {
           changedBlockIds.push(added.id);
         }
       }
-      // After the Open nothing is deleted: a dropped (unstaffed) block is cancelled.
-      const droppedIds = proposal.eventTimeBlocks.flatMap(
-        ({ change, eventTimeBlockId }) =>
-          change === 'dropped' && eventTimeBlockId ? [eventTimeBlockId] : [],
-      );
-      for (const eventTimeBlockId of droppedIds) {
-        await this.eventRepository.cancelEventTimeBlock({
-          churchId,
-          eventTimeBlockId,
-          tx,
-        });
-        changedBlockIds.push(eventTimeBlockId);
-      }
+      changedBlockIds.push(...droppedIds);
 
       // New Event bounds concern every Ministry of the Event; otherwise only
       // the changed blocks' Ministries are told (none: no alert).

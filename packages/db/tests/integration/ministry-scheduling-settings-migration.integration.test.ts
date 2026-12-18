@@ -16,6 +16,8 @@ import { getIntegrationDatabaseUrl } from '@/integration-database-url';
 
 const MIGRATIONS = join(import.meta.dirname, '../../src/migrations');
 const FIRST_TAG = '0095_ministry_scheduling_settings_copy';
+// The later backfill gives every Ministry a row; this suite stops before it.
+const BACKFILL_TAG = /^\d{4}_ministry_scheduling_part$/;
 const scratchName = `church_ministry_scheduling_settings_${process.pid}`;
 
 const church = '31000000-0000-4000-8000-000000000001';
@@ -30,6 +32,22 @@ const ministries = {
 let admin: pg.Client;
 let scratch: pg.Client;
 let folder: string;
+let untilBackfill: string;
+
+/** A migrations copy whose journal stops before the first entry `stop` matches. */
+function migrationsBefore(stop: (tag: string) => boolean) {
+  const copy = mkdtempSync(join(tmpdir(), 'ministry-scheduling-settings-'));
+  cpSync(MIGRATIONS, copy, { recursive: true });
+  const journalPath = join(copy, 'meta/_journal.json');
+  const journal = JSON.parse(readFileSync(journalPath, 'utf8'));
+  const index = journal.entries.findIndex((entry: { tag: string }) =>
+    stop(entry.tag),
+  );
+  if (index < 0) throw new Error('Missing migration to stop before');
+  journal.entries = journal.entries.slice(0, index);
+  writeFileSync(journalPath, JSON.stringify(journal));
+  return copy;
+}
 
 function scratchUrls() {
   const url = new URL(getIntegrationDatabaseUrl());
@@ -49,16 +67,8 @@ beforeAll(async () => {
   await scratch.connect();
 
   // A migrations copy whose journal stops before the copy.
-  folder = mkdtempSync(join(tmpdir(), 'ministry-scheduling-settings-'));
-  cpSync(MIGRATIONS, folder, { recursive: true });
-  const journalPath = join(folder, 'meta/_journal.json');
-  const journal = JSON.parse(readFileSync(journalPath, 'utf8'));
-  const index = journal.entries.findIndex(
-    (entry: { tag: string }) => entry.tag === FIRST_TAG,
-  );
-  if (index < 0) throw new Error(`Missing migration: ${FIRST_TAG}`);
-  journal.entries = journal.entries.slice(0, index);
-  writeFileSync(journalPath, JSON.stringify(journal));
+  folder = migrationsBefore((tag) => tag === FIRST_TAG);
+  untilBackfill = migrationsBefore((tag) => BACKFILL_TAG.test(tag));
   await migrate(drizzle(scratch), { migrationsFolder: folder });
 
   await scratch.query(
@@ -80,14 +90,15 @@ beforeAll(async () => {
     );
   }
 
-  await migrate(drizzle(scratch), { migrationsFolder: MIGRATIONS });
+  await migrate(drizzle(scratch), { migrationsFolder: untilBackfill });
 });
 
 afterAll(async () => {
   await scratch?.end();
   if (admin) await dropDatabase({ admin, database: scratchName });
   await admin?.end();
-  if (folder) rmSync(folder, { recursive: true, force: true });
+  for (const copy of [folder, untilBackfill])
+    if (copy) rmSync(copy, { recursive: true, force: true });
 });
 
 describe('the move of a Ministry Scheduling settings', () => {

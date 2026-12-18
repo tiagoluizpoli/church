@@ -21,6 +21,8 @@ export interface IntroLineInput {
 
 export interface WhenValueProps {
   when: string;
+  /** `Chegada 08:30`, or null when the Shift has no arrival. */
+  arrival: string | null;
   timing: ShiftTiming;
   countdown: string | null;
 }

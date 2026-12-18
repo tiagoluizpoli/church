@@ -27,6 +27,7 @@ import { AssignCycleController } from '@/modules/scheduling/api/controllers/assi
 import { AssignStaffingController } from '@/modules/scheduling/api/controllers/assign-staffing-controller';
 import { EventGroupController } from '@/modules/scheduling/api/controllers/event-group-controller';
 import { MinistryAdminController } from '@/modules/scheduling/api/controllers/ministry-admin-controller';
+import { MinistrySchedulingController } from '@/modules/scheduling/api/controllers/ministry-scheduling-controller';
 import { PrepareAvailabilityController } from '@/modules/scheduling/api/controllers/prepare-availability-controller';
 import { PrepareParticipationController } from '@/modules/scheduling/api/controllers/prepare-participation-controller';
 import { PrepareScheduleController } from '@/modules/scheduling/api/controllers/prepare-schedule-controller';
@@ -59,6 +60,7 @@ export function buildControllers({
     swapRequestListManager,
     prepareManager,
     usualSetupManager,
+    ministrySchedulingManager,
     schedulingAuthority,
     scheduleBuilderReader,
     assignmentProposalManager,
@@ -158,6 +160,13 @@ export function buildControllers({
     new UsualSetupController({
       ministryManager,
       usualSetupManager,
+      activeChurchResolver,
+      sessionGateway,
+      authorityGuard,
+    }),
+    new MinistrySchedulingController({
+      ministryManager,
+      ministrySchedulingManager,
       activeChurchResolver,
       sessionGateway,
       authorityGuard,

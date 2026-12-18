@@ -1,9 +1,10 @@
 import { appConfig } from '@church/app-config';
 import { event, eventTimeBlock, ministryParticipation } from '@church/db';
-import { fromDate } from '@lunalabs/time';
+import { fromDate, resetClock, setTestClock } from '@lunalabs/time';
 import { eq, inArray, sql } from 'drizzle-orm';
 import {
   afterAll,
+  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -15,6 +16,9 @@ import { createFastify } from '@/main/fastify/setup';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { EventId } from '@/modules/core/domain/branded-ids/event-id';
 import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DbMinistrySchedulingManager } from '@/modules/scheduling/application/db-ministry-scheduling-manager';
+import { DrizzleMinistrySchedulingSettingsRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-scheduling-settings.repository';
 import { buildSector } from '@/seeds/builders/ministry';
 import { buildEvent, buildEventTimeBlock } from '@/seeds/builders/scheduling';
 import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
@@ -22,6 +26,7 @@ import {
   asTxContext,
   DrizzleTransactionContext,
 } from '@/shared/infrastructure/repositories/drizzle-transaction-context';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -60,6 +65,15 @@ let app: FastifyTypedInstance;
 let participationReader: ReturnType<
   typeof createSchedulingManagers
 >['participationModules']['participationReader'];
+const ministrySchedulingManager = new DbMinistrySchedulingManager({
+  ministryRepository: new DrizzleMinistryRepository({
+    db: schedulingTestDb,
+    reviewAnswers: [],
+  }),
+  ministrySchedulingSettingsRepository:
+    new DrizzleMinistrySchedulingSettingsRepository({ db: schedulingTestDb }),
+  unitOfWork: new DrizzleUnitOfWork({ db: schedulingTestDb }),
+});
 
 beforeAll(async () => {
   const managers = createSchedulingManagers();
@@ -91,6 +105,8 @@ beforeAll(async () => {
 afterAll(async () => {
   await app.close();
 });
+
+afterEach(() => resetClock());
 
 beforeEach(async () => {
   vi.resetAllMocks();
@@ -487,5 +503,74 @@ describe('create-on-read with two leaders at once', () => {
       .from(ministryParticipation)
       .where(eq(ministryParticipation.eventId, unplanned.id));
     expect(stored).toHaveLength(1);
+  });
+
+  it('creates no participation for a Stopping Ministry when both reads run at once, and neither fails', async () => {
+    const scope = await seedCycle();
+    // Before Sunday Worship ends, so the Ministry still has work under way.
+    setTestClock({
+      instant: fromDate({ date: new Date('2026-09-01T12:00:00.000Z') }),
+    });
+    const ministry = {
+      churchId: ChurchId.from(scope.churchId),
+      ministryId: MinistryId.from(scope.ministryId),
+    };
+    await ministrySchedulingManager.updateMinistryScheduling({
+      ...ministry,
+      serving: false,
+    });
+    expect(
+      await ministrySchedulingManager.getMinistryScheduling(ministry),
+    ).toMatchObject({ state: 'stopping' });
+    const start = fromDate({ date: new Date('2026-09-13T12:00:00.000Z') });
+    const end = fromDate({ date: new Date('2026-09-13T14:00:00.000Z') });
+    const unplanned = await buildEvent({
+      db: schedulingTestDb,
+      churchId: scope.churchId,
+      cycleId: scope.cycleId,
+      title: 'Unplanned 13',
+      start,
+      end,
+      status: 'scheduled',
+    });
+    const input = { ...ministry, eventIds: [EventId.from(unplanned.id)] };
+
+    // Leader A reads and holds the transaction open while leader B reads.
+    let commitA = () => {};
+    let read = () => {};
+    const aRead = new Promise<void>((resolve) => {
+      read = resolve;
+    });
+    const inTransaction = (
+      tx: Parameters<Parameters<typeof schedulingTestDb.transaction>[0]>[0],
+    ) => asTxContext(new DrizzleTransactionContext({ tx }));
+    const leaderA = schedulingTestDb.transaction(async (tx) => {
+      const rows = await participationReader.getOrCreateParticipations({
+        ...input,
+        tx: inTransaction(tx),
+      });
+      read();
+      await new Promise<void>((resolve) => {
+        commitA = resolve;
+      });
+      return rows;
+    });
+    await aRead;
+    const leaderB = schedulingTestDb.transaction((tx) =>
+      participationReader.getOrCreateParticipations({
+        ...input,
+        tx: inTransaction(tx),
+      }),
+    );
+    commitA();
+
+    const [rowsA, rowsB] = await Promise.all([leaderA, leaderB]);
+    expect(rowsA).toEqual([]);
+    expect(rowsB).toEqual([]);
+    const stored = await schedulingTestDb
+      .select({ id: ministryParticipation.id })
+      .from(ministryParticipation)
+      .where(eq(ministryParticipation.eventId, unplanned.id));
+    expect(stored).toEqual([]);
   });
 });

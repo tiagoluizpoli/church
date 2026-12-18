@@ -5,86 +5,45 @@ import type {
   CycleBuilderCellSelectInput,
   MoveAssignmentInput,
 } from '../components/builder/board/cycle-builder-cell';
-import type { FailedAssignmentWrite } from '../components/builder/board/cycle-builder-cell-parts';
 import { builderErrorMessage } from '../utils/builder/cycle-builder-error.utils';
-import type { CycleBuilderData } from './use-cycle-builder';
 import { isOptimisticAssignmentId } from './use-cycle-builder.optimistic';
+import type {
+  ApplyAssignmentInput,
+  FailedWriteEntry,
+  RemoveAssignmentInput,
+  ReportInput,
+  UnavailableState,
+  UseCycleBuilderActionsInput,
+  WrapUpMessageInput,
+} from './use-cycle-builder-actions.types';
+import { useTimezone } from '@/shared/hooks/use-timezone';
+import { formatTimeOf } from '@/shared/utils/church-time';
 import { randomId } from '@/shared/utils/id';
 import type { AssigneeMembership } from '@/utils/format-assignee-role-label';
 
-interface CreateAssignmentBody {
-  volunteerId: string;
-  shiftRequirementId: string;
-}
+export type { CycleBuilderMutations } from './use-cycle-builder-actions.types';
 
-export interface CreateAssignmentInput {
-  shiftId: string;
-  body: CreateAssignmentBody;
-}
+/** Long enough to read the person, the Ministry and the hour of each window. */
+const WRAP_UP_TOAST_MS = 12_000;
 
-interface ReassignAssignmentBody {
-  volunteerId: string;
-}
-
-export interface ReassignAssignmentInput {
-  assignmentId: string;
-  body: ReassignAssignmentBody;
-}
-
-interface MoveMutationInput {
-  assignmentId: string;
-  body: { shiftRequirementId: string };
-}
-
-export interface CycleBuilderMutations {
-  moveAssignment?: {
-    isPending: boolean;
-    mutateAsync: (input: MoveMutationInput) => Promise<unknown>;
-  };
-  createAssignment: {
-    isPending: boolean;
-    mutateAsync: (input: CreateAssignmentInput) => Promise<unknown>;
-  };
-  deleteAssignment: {
-    isPending: boolean;
-    mutateAsync: (assignmentId: string) => Promise<unknown>;
-  };
-  reassignAssignment: {
-    isPending: boolean;
-    mutateAsync: (input: ReassignAssignmentInput) => Promise<unknown>;
-  };
-}
-
-interface UnavailableState {
-  input: CycleBuilderCellSelectInput;
-  volunteerName: string;
-  volunteerMembership?: AssigneeMembership;
-}
-
-interface UseCycleBuilderActionsInput extends CycleBuilderMutations {
-  data: CycleBuilderData;
-  onAssignmentApplied?: () => void;
-}
-
-interface FailedWriteEntry {
-  failedWrite: FailedAssignmentWrite;
-  input: CycleBuilderCellSelectInput;
-  move?: MoveAssignmentInput;
-}
-
-interface ApplyAssignmentInput {
-  input: CycleBuilderCellSelectInput;
-  mode?: 'create' | 'reassign';
-}
-
-interface RemoveAssignmentInput {
-  assignmentId: string;
-  volunteerName: string;
-}
-
-interface ReportInput {
-  message: string;
-  tone: 'success' | 'error';
+/** One sentence per Wrap-up window the assign met; null when it met none. */
+function wrapUpMessage({
+  answer,
+  volunteerName,
+  timeZone,
+}: WrapUpMessageInput): string | null {
+  const sentences = answer.warnings.flatMap((warning) =>
+    warning.type === 'WRAP_UP'
+      ? [
+          m.builder_logic_wrap_up_warning({
+            volunteerName,
+            ministryName: warning.ministryName,
+            time: formatTimeOf({ value: warning.until, timeZone }),
+          }),
+        ]
+      : [],
+  );
+  return sentences.length > 0 ? sentences.join(' ') : null;
 }
 
 export function useCycleBuilderActions({
@@ -95,6 +54,7 @@ export function useCycleBuilderActions({
   moveAssignment,
   onAssignmentApplied,
 }: UseCycleBuilderActionsInput) {
+  const { churchTimezone: timeZone } = useTimezone();
   const [unavailable, setUnavailable] = useState<UnavailableState | null>(null);
   const [failedWrites, setFailedWrites] = useState<FailedWriteEntry[]>([]);
   const [announcement, setAnnouncement] = useState('');
@@ -105,7 +65,10 @@ export function useCycleBuilderActions({
     Boolean(moveAssignment?.isPending);
 
   const report = ({ message, tone }: ReportInput) => {
-    tone === 'error' ? toast.error(message) : toast.success(message);
+    if (tone === 'error') toast.error(message);
+    else if (tone === 'warning')
+      toast.warning(message, { duration: WRAP_UP_TOAST_MS });
+    else toast.success(message);
     setAnnouncement(message);
   };
 
@@ -165,19 +128,21 @@ export function useCycleBuilderActions({
       input.eventTimeBlockLabel ?? m.builder_logic_this_shift();
     const shouldCreate = mode === 'create' || (!mode && !input.assignmentId);
     try {
+      let warning: string | null = null;
       if (!shouldCreate && input.assignmentId) {
         await reassignAssignment.mutateAsync({
           assignmentId: input.assignmentId,
           body: { volunteerId: input.volunteerId },
         });
       } else {
-        await createAssignment.mutateAsync({
+        const answer = await createAssignment.mutateAsync({
           shiftId: input.shiftId,
           body: {
             volunteerId: input.volunteerId,
             shiftRequirementId: input.shiftRequirementId,
           },
         });
+        warning = wrapUpMessage({ answer, volunteerName, timeZone });
       }
       setFailedWrites((current) =>
         current.filter(
@@ -187,13 +152,18 @@ export function useCycleBuilderActions({
         ),
       );
       onAssignmentApplied?.();
-      report({
-        message: m.builder_logic_assigned({
-          volunteerName,
-          eventTimeBlockLabel,
-        }),
-        tone: 'success',
-      });
+      // The Wrap-up warning takes the success toast's place: one toast per assign.
+      report(
+        warning
+          ? { message: warning, tone: 'warning' }
+          : {
+              message: m.builder_logic_assigned({
+                volunteerName,
+                eventTimeBlockLabel,
+              }),
+              tone: 'success',
+            },
+      );
       return true;
     } catch (error) {
       const message = builderErrorMessage({

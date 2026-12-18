@@ -35,6 +35,7 @@ import type {
 import type { EventTimeBlock } from '@/modules/core/domain/entities/event-time-block';
 import type { AssignmentRepository } from '@/modules/scheduling/domain/contracts/infrastructure/assignment.repository';
 import type { MinistryParticipationRepository } from '@/modules/scheduling/domain/contracts/infrastructure/ministry-participation.repository';
+import type { MinistrySchedulingSettingsRepository } from '@/modules/scheduling/domain/contracts/infrastructure/ministry-scheduling-settings.repository';
 import type { ShiftRepository } from '@/modules/scheduling/domain/contracts/infrastructure/shift.repository';
 import type { UnavailableShiftRepository } from '@/modules/scheduling/domain/contracts/infrastructure/unavailable-shift.repository';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
@@ -276,6 +277,12 @@ export interface GroupByInput<Item> {
   keyOf: (item: Item) => string;
 }
 
+export interface AssertMayServeInput {
+  churchId: ChurchId;
+  participation: MinistryParticipation;
+  tx: TransactionContext;
+}
+
 export interface DbPrepareManagerDependencies {
   assignmentRepository: AssignmentRepository;
   churchRepository: ChurchRepository;
@@ -283,6 +290,7 @@ export interface DbPrepareManagerDependencies {
   eventRepository: PlanningEventRepository;
   eventTimeBlockRepository: EventTimeBlockRepository;
   ministryRepository: MinistryRepository;
+  ministrySchedulingSettingsRepository: MinistrySchedulingSettingsRepository;
   participationRepository: MinistryParticipationRepository;
   actuallyServesRepository: ActuallyServesRepository;
   shiftRepository: ShiftRepository;

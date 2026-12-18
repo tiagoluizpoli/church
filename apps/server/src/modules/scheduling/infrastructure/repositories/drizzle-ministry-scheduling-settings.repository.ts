@@ -1,14 +1,23 @@
 import { ministry, ministrySchedulingSettings } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
-import { nowAsDate } from '@lunalabs/time';
-import { and, eq, isNull } from 'drizzle-orm';
+import { fromDate, nowAsDate } from '@lunalabs/time';
+import { and, eq, sql } from 'drizzle-orm';
 import type {
+  CreateMinistrySchedulingPartInput,
+  GetMinistrySchedulingPartInput,
   ListMinistryDirectionsInput,
+  ListServingMinistryIdsInput,
+  MinistrySchedulingPart,
   MinistrySchedulingSettingsRepository,
+  SaveMinistrySchedulingPartInput,
   SaveMinistrySchedulingSettingsInput,
   SetMinistryDefaultDirectionInput,
 } from '../../domain/contracts/infrastructure/ministry-scheduling-settings.repository';
-import type { DrizzleMinistrySchedulingSettingsRepositoryInput } from './drizzle-ministry-scheduling-settings.repository.types';
+import type {
+  DrizzleMinistrySchedulingSettingsRepositoryInput,
+  MinistrySchedulingPartRow,
+} from './drizzle-ministry-scheduling-settings.repository.types';
+import { selectServingMinistryIds } from './serving-ministries';
 import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import type {
   DefaultDirection,
@@ -20,6 +29,31 @@ import {
   withChurchIsolation,
 } from '@/modules/core/infrastructure/repositories/helpers';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
+
+const partColumns = {
+  stopRequestedAt: ministrySchedulingSettings.stopRequestedAt,
+  prepMinutes: ministrySchedulingSettings.prepMinutes,
+  wrapUpMinutes: ministrySchedulingSettings.wrapUpMinutes,
+};
+
+/** Read through the Ministry: a missing row reads as serving, with Prep and Wrap-up 0. */
+const partThroughMinistryColumns = {
+  stopRequestedAt: ministrySchedulingSettings.stopRequestedAt,
+  prepMinutes: sql<number>`coalesce(${ministrySchedulingSettings.prepMinutes}, 0)`,
+  wrapUpMinutes: sql<number>`coalesce(${ministrySchedulingSettings.wrapUpMinutes}, 0)`,
+};
+
+function toPart({
+  stopRequestedAt,
+  ...minutes
+}: MinistrySchedulingPartRow): MinistrySchedulingPart {
+  return {
+    ...minutes,
+    stopRequestedAt: stopRequestedAt
+      ? fromDate({ date: stopRequestedAt })
+      : null,
+  };
+}
 
 export class DrizzleMinistrySchedulingSettingsRepository
   implements MinistrySchedulingSettingsRepository
@@ -55,17 +89,115 @@ export class DrizzleMinistrySchedulingSettingsRepository
         target: ministrySchedulingSettings.ministryId,
         set: changes,
       });
-    // A row holds only values that differ from their defaults.
-    await client
-      .delete(ministrySchedulingSettings)
+    return mapMinistry(owner);
+  }
+
+  async createPart({
+    churchId,
+    ministryId,
+    serving,
+    tx,
+  }: CreateMinistrySchedulingPartInput): Promise<void> {
+    await getClient({ db: this.db, tx })
+      .insert(ministrySchedulingSettings)
+      .values({
+        ministryId,
+        churchId,
+        stopRequestedAt: serving ? null : nowAsDate(),
+      });
+  }
+
+  async getPart({
+    churchId,
+    ministryId,
+    tx,
+  }: GetMinistrySchedulingPartInput): Promise<
+    MinistrySchedulingPart | undefined
+  > {
+    // list-order: one row, by the Ministry's primary key
+    const [row] = await getClient({ db: this.db, tx })
+      .select(partThroughMinistryColumns)
+      .from(ministry)
+      .leftJoin(
+        ministrySchedulingSettings,
+        eq(ministrySchedulingSettings.ministryId, ministry.id),
+      )
       .where(
         and(
-          eq(ministrySchedulingSettings.ministryId, ministryId),
-          eq(ministrySchedulingSettings.defaultDirection, 'all_out'),
-          isNull(ministrySchedulingSettings.eventGroupCatchAllName),
+          eq(ministry.id, ministryId),
+          withChurchIsolation({ table: ministry, churchId }),
         ),
       );
-    return mapMinistry(owner);
+    return row && toPart(row);
+  }
+
+  async savePart({
+    churchId,
+    ministryId,
+    serving,
+    prepMinutes,
+    wrapUpMinutes,
+    tx,
+  }: SaveMinistrySchedulingPartInput): Promise<
+    MinistrySchedulingPart | undefined
+  > {
+    const client = getClient({ db: this.db, tx });
+    // Touched first, as `saveSettings` does: a way in holding the Ministry's
+    // share lock finishes before the stop is saved, or sees it.
+    const [owner] = await client
+      .update(ministry)
+      .set({ updatedAt: nowAsDate() })
+      .where(
+        and(
+          eq(ministry.id, ministryId),
+          withChurchIsolation({ table: ministry, churchId }),
+        ),
+      )
+      .returning({ id: ministry.id });
+    if (!owner) return undefined;
+    if (
+      serving === undefined &&
+      prepMinutes === undefined &&
+      wrapUpMinutes === undefined
+    ) {
+      return this.getPart({ churchId, ministryId, tx });
+    }
+    const { stopRequestedAt: stopColumn } = ministrySchedulingSettings;
+    const askedAt = nowAsDate();
+    const firstStopKept = sql`coalesce(${stopColumn}, ${askedAt})`;
+    const insertedStop =
+      serving === undefined ? undefined : serving ? null : askedAt;
+    const updatedStop =
+      serving === undefined ? undefined : serving ? null : firstStopKept;
+    // Writes a missing row, the values left out at their defaults.
+    const [row] = await client
+      .insert(ministrySchedulingSettings)
+      .values({
+        ministryId,
+        churchId,
+        stopRequestedAt: insertedStop,
+        prepMinutes,
+        wrapUpMinutes,
+      })
+      .onConflictDoUpdate({
+        target: ministrySchedulingSettings.ministryId,
+        set: {
+          stopRequestedAt: updatedStop,
+          prepMinutes,
+          wrapUpMinutes,
+        },
+      })
+      .returning(partColumns);
+    return row && toPart(row);
+  }
+
+  listServing({
+    churchId,
+    ministryIds,
+    tx,
+  }: ListServingMinistryIdsInput): Promise<MinistryId[]> {
+    const db = getClient({ db: this.db, tx });
+    return selectServingMinistryIds({ db, churchId, ministryIds });
   }
 
   async listDirections({

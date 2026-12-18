@@ -10,6 +10,7 @@ import type {
 } from '../../entities/cycle';
 import type { EventWithEventTimeBlocks } from '../../entities/event';
 import type { ICalendarChange } from '@/modules/core/domain/contracts/application/calendar-change';
+import type { IServedModule } from '@/modules/core/domain/contracts/application/served-module';
 import type { ActuallyServesRepository } from '@/modules/core/domain/contracts/infrastructure/actually-serves.repository';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
 import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
@@ -128,4 +129,6 @@ export interface DbCycleManagerDependencies {
   actuallyServesRepository: ActuallyServesRepository;
   /** Each Module's answer to a calendar change, asked in this order. */
   calendarChanges: ICalendarChange[];
+  /** Every Module Ministries serve: Open copies only what one lists as serving. */
+  servedModules: IServedModule[];
 }

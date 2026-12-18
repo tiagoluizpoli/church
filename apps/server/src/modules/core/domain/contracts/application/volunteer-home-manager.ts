@@ -22,6 +22,8 @@ export interface DashboardAssignmentItem {
   sectorName: string;
   startTime: string;
   endTime: string;
+  /** When to arrive: on the Ministry's first Shift in its block, Prep time before its start; null otherwise. */
+  arrivalTime: Instant | null;
   status: 'pending';
   timingState: 'in_progress' | 'upcoming';
   /** An open Swap request is waiting on the Ministry leader. */

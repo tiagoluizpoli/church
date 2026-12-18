@@ -40,6 +40,12 @@ export interface StaffingSeedEventTimeBlock {
 export interface LoadUsualSetupSeedContextInput {
   churchId: ChurchId;
   timeZone: string;
+  /**
+   * True leaves out every Ministry not serving Volunteer Scheduling, so Open
+   * starts nothing for a Stopping or stopped one. A leader's own opt-in keeps
+   * them all: whether that block may be turned on is decided before.
+   */
+  servingOnly: boolean;
   tx: TransactionContext;
 }
 

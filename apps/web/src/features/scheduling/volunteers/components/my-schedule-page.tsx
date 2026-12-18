@@ -94,6 +94,10 @@ import {
   WorkspaceIntroPanel,
   WorkspacePage,
 } from '@/components/workspace-page';
+import {
+  arrivalLabel,
+  withArrival,
+} from '@/features/scheduling/utils/arrival-label';
 import { STRUCK } from '@/lib/struck';
 import { cn } from '@/lib/utils';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
@@ -157,6 +161,7 @@ function toListRows({ rows, levels }: ToListRowsInput): ListRow[] {
 function NextAssignment({ row, timeZone, showMinistry }: NextAssignmentProps) {
   const { assignment } = row;
   const countdown = startsIn({ startTime: assignment.startTime, timeZone });
+  const arrival = arrivalLabel({ ...assignment, timeZone });
   return (
     <section aria-labelledby="next-assignment">
       <Card className="surface-panel">
@@ -189,6 +194,11 @@ function NextAssignment({ row, timeZone, showMinistry }: NextAssignmentProps) {
                   <span className="whitespace-nowrap font-semibold text-xl tabular-nums md:text-2xl">
                     {assignmentTimeRange({ assignment, timeZone })}
                   </span>{' '}
+                  {arrival ? (
+                    <span className="whitespace-nowrap font-medium text-sm tabular-nums">
+                      {arrival}
+                    </span>
+                  ) : null}{' '}
                   {countdown ? (
                     <span className="font-medium text-primary text-sm">
                       {countdown}
@@ -376,7 +386,8 @@ function UpcomingTable({
               return (
                 <span
                   className={cn(
-                    'block tabular-nums',
+                    // One line on desktop, arrival included.
+                    'block whitespace-nowrap tabular-nums',
                     assignment.cancelled && STRUCK,
                     byDay &&
                       GROUP_INDENT[
@@ -385,6 +396,7 @@ function UpcomingTable({
                   )}
                 >
                   {assignmentTimeRange({ assignment, timeZone })}
+                  {withArrival({ ...assignment, timeZone })}
                 </span>
               );
             case 'event':
@@ -432,6 +444,7 @@ function UpcomingTable({
           const item = row.leaf;
           const { assignment } = item;
           const time = assignmentTimeRange({ assignment, timeZone });
+          const arrival = withArrival({ ...assignment, timeZone });
           const body = (
             <span className="min-w-0 flex-1 space-y-0.5">
               {byDay ? null : (
@@ -445,7 +458,11 @@ function UpcomingTable({
                   assignment.cancelled && STRUCK,
                 )}
               >
-                <span className="tabular-nums">{time}</span>{' '}
+                {/* With an arrival the times take their own line, so it never runs into the title. */}
+                <span className={cn('tabular-nums', arrival && 'block')}>
+                  {time}
+                  {arrival}
+                </span>{' '}
                 {assignment.eventTitle}
               </span>
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground text-xs">

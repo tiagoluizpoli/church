@@ -15,6 +15,7 @@ import type {
 import type { AssignmentRepository } from '../domain/contracts/infrastructure/assignment.repository';
 import type { AvailabilityCheckRepository } from '../domain/contracts/infrastructure/availability-check.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
+import type { MinistrySchedulingSettingsRepository } from '../domain/contracts/infrastructure/ministry-scheduling-settings.repository';
 import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.repository';
 import type { UnavailableShiftRepository } from '../domain/contracts/infrastructure/unavailable-shift.repository';
 import { isActiveAssignmentStatus } from '../domain/entities/assignment';
@@ -29,6 +30,7 @@ export class DbParticipationReader implements IParticipationReader {
   private readonly assignmentRepository: AssignmentRepository;
   private readonly availabilityCheckRepository: AvailabilityCheckRepository;
   private readonly ministryRepository: MinistryRepository;
+  private readonly ministrySchedulingSettingsRepository: MinistrySchedulingSettingsRepository;
   private readonly participationRepository: MinistryParticipationRepository;
   private readonly roleRepository: RoleRepository;
   private readonly sectorRepository: SectorRepository;
@@ -40,6 +42,7 @@ export class DbParticipationReader implements IParticipationReader {
     assignmentRepository,
     availabilityCheckRepository,
     ministryRepository,
+    ministrySchedulingSettingsRepository,
     participationRepository,
     roleRepository,
     sectorRepository,
@@ -50,6 +53,8 @@ export class DbParticipationReader implements IParticipationReader {
     this.assignmentRepository = assignmentRepository;
     this.availabilityCheckRepository = availabilityCheckRepository;
     this.ministryRepository = ministryRepository;
+    this.ministrySchedulingSettingsRepository =
+      ministrySchedulingSettingsRepository;
     this.participationRepository = participationRepository;
     this.roleRepository = roleRepository;
     this.sectorRepository = sectorRepository;
@@ -121,6 +126,16 @@ export class DbParticipationReader implements IParticipationReader {
         strength: 'share',
         tx,
       });
+      // A Stopping or stopped Ministry enters no new Event (#1546).
+      const serving =
+        await this.ministrySchedulingSettingsRepository.listServing({
+          churchId,
+          ministryIds: [ministryId],
+          tx,
+        });
+      if (serving.length === 0) {
+        return eventIds.flatMap((eventId) => byEvent.get(eventId) ?? []);
+      }
       const created = await this.participationRepository.createMany({
         churchId,
         ministryId,

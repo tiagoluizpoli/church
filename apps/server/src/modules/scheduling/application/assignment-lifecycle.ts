@@ -42,6 +42,7 @@ import {
   isMarkedUnavailable,
 } from '../domain/services/scheduling/assignment-eligibility';
 import type { AssignmentEligibility } from '../domain/services/scheduling/assignment-eligibility.types';
+import { findWrapUpWindows } from '../domain/services/scheduling/wrap-up-windows';
 import type { EventRepository } from '@/modules/core/domain/contracts/infrastructure/event.repository';
 import type { EventTimeBlockRepository } from '@/modules/core/domain/contracts/infrastructure/event-time-block.repository';
 import type { VolunteerRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer.repository';
@@ -208,6 +209,12 @@ export class AssignmentFactsReader implements IAssignmentFactsReader {
         volunteerIds: [volunteerId],
         tx,
       });
+    const wrapUp = await this.shiftRepository.listWrapUpShifts({
+      churchId,
+      target: shift,
+      volunteerId,
+      tx,
+    });
     const overlapping = await this.assignmentRepository.listByVolunteerInRange({
       churchId,
       volunteerId,
@@ -217,6 +224,7 @@ export class AssignmentFactsReader implements IAssignmentFactsReader {
     });
     return {
       requirementError,
+      wrapUp,
       eligibility: {
         now: now(),
         shift,
@@ -388,7 +396,7 @@ export class AssignmentLifecycle implements IAssignmentLifecycle {
     facts: loaded,
     tx,
   }: AssignInput): Promise<CreateParticipationAssignmentResult> {
-    const { eligibility, requirementError } = loaded;
+    const { eligibility, requirementError, wrapUp } = loaded;
     const { shift, requirement } = eligibility;
     this.admit({
       check: 'manual',
@@ -407,14 +415,22 @@ export class AssignmentLifecycle implements IAssignmentLifecycle {
     await this.startAssigning({ churchId, participation, tx });
     return {
       assignment,
-      warnings: isMarkedUnavailable(eligibility)
-        ? [
-            {
-              type: 'UNAVAILABLE' as const,
-              details: 'Volunteer is marked unavailable for this shift',
-            },
-          ]
-        : [],
+      warnings: [
+        ...(isMarkedUnavailable(eligibility)
+          ? [
+              {
+                type: 'UNAVAILABLE' as const,
+                details: 'Volunteer is marked unavailable for this shift',
+              },
+            ]
+          : []),
+        ...findWrapUpWindows(wrapUp).map(({ ministryName, until }) => ({
+          type: 'WRAP_UP' as const,
+          details: `Volunteer is still in ${ministryName}'s wrap-up time until ${until}`,
+          ministryName,
+          until,
+        })),
+      ],
     };
   }
 

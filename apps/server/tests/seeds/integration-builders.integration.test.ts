@@ -16,6 +16,9 @@ import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { parseCalendarDay, parseInstant, parseTimeOfDay } from '@lunalabs/time';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { DrizzleMinistrySchedulingSettingsRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-scheduling-settings.repository';
 import {
   buildChurch,
   buildChurchMembership,
@@ -165,6 +168,55 @@ describe('integration composition of the shared seed builders', () => {
       ministryId: ministry.id,
       churchId: CHURCH_ID,
     });
+  });
+
+  it("gives every built Ministry Scheduling's part, serving unless a stop was asked for", async () => {
+    await buildChurch({
+      db: testDb,
+      id: CHURCH_ID,
+      name: 'Built Church',
+      slug: 'built-church',
+      timezone: 'UTC',
+    });
+    const [plain, allIn, stopped] = await Promise.all(
+      (
+        [
+          ['33333333-3333-4333-8333-333333333361', 'Plain', {}],
+          [
+            '33333333-3333-4333-8333-333333333362',
+            'All in',
+            { defaultDirection: 'all_in' },
+          ],
+          [
+            '33333333-3333-4333-8333-333333333363',
+            'Stopped',
+            { schedulingStopRequestedAt: new Date('2026-01-01T00:00:00Z') },
+          ],
+        ] as const
+      ).map(([id, name, options]) =>
+        buildMinistry({
+          db: testDb,
+          churchId: CHURCH_ID,
+          id,
+          name,
+          ...options,
+        }),
+      ),
+    );
+    const settings = new DrizzleMinistrySchedulingSettingsRepository({
+      db: testDb,
+    });
+    const churchId = ChurchId.from(CHURCH_ID);
+    const ids = [plain, allIn, stopped].map((built) =>
+      MinistryId.from(built?.id ?? ''),
+    );
+
+    expect(await settings.listServing({ churchId, ministryIds: ids })).toEqual(
+      ids.slice(0, 2),
+    );
+    expect(await settings.listDirections({ churchId })).toEqual(
+      new Map([[ids[1], 'all_in']]),
+    );
   });
 
   it('qualifies a Volunteer only for the Roles granted and retires a profile with leftAt', async () => {

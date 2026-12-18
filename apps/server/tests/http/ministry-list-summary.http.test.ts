@@ -39,6 +39,7 @@ import {
 } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { buildDrizzleServedModules } from '@/tests/test-support/served-modules';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -82,6 +83,7 @@ beforeAll(async () => {
       unitOfWork: new DrizzleUnitOfWork({ db }),
       sectorRepo: new DrizzleSectorRepository({ db }),
       roleRepo: new DrizzleRoleRepository({ db }),
+      servedModules: buildDrizzleServedModules({ db }),
     }),
     ministryInvitationManager: {} as never,
     activeChurchResolver: activeChurchResolver as never,

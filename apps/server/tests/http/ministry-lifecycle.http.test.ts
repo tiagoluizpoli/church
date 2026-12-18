@@ -31,6 +31,9 @@ import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
 import { MinistryController } from '@/modules/core/api/controllers/ministry-controller';
 import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
 import { DbMinistryManager } from '@/modules/core/application/db-ministry-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { IServedModule } from '@/modules/core/domain/contracts/application/served-module';
 import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleActuallyServesRepository } from '@/modules/core/infrastructure/repositories/drizzle-actually-serves.repository';
 import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
@@ -62,6 +65,7 @@ import {
 } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { buildDrizzleServedModules } from '@/tests/test-support/served-modules';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -75,6 +79,11 @@ const mockGetSession = vi.mocked(
 const activeChurchResolver = { resolve: vi.fn() };
 
 let app: FastifyTypedInstance;
+const [scheduling] = buildDrizzleServedModules({ db: schedulingTestDb });
+if (!scheduling) throw new Error('Scheduling is a served Module');
+/** The Modules the Ministry manager calls; a test may add one that fails. */
+const servedModules: IServedModule[] = [scheduling];
+const unitOfWork = new DrizzleUnitOfWork({ db: schedulingTestDb });
 
 beforeAll(async () => {
   const db = schedulingTestDb;
@@ -94,9 +103,10 @@ beforeAll(async () => {
         db,
         config: appConfig,
       }),
-      unitOfWork: new DrizzleUnitOfWork({ db }),
+      unitOfWork,
       sectorRepo: new DrizzleSectorRepository({ db }),
       roleRepo: new DrizzleRoleRepository({ db }),
+      servedModules,
     }),
     ministryInvitationManager: {} as never,
     activeChurchResolver: activeChurchResolver as never,
@@ -407,6 +417,40 @@ describe('POST /ministries', () => {
       message: m.error_ministry_name_in_use({}, PT_BR),
     });
     expect((await create({ name: 'old' })).statusCode).toBe(201);
+  });
+
+  it('gives a new Ministry its serving Scheduling part', async () => {
+    signIn('admin');
+
+    const res = await create({ name: 'Media' });
+
+    expect(res.statusCode).toBe(201);
+    const ministryId = MinistryId.from(res.json().id);
+    const serving = await unitOfWork.run((tx) =>
+      scheduling.listServingMinistries({
+        churchId: ChurchId.from(CHURCH_A),
+        ministryIds: [ministryId],
+        tx,
+      }),
+    );
+    expect(serving).toEqual([ministryId]);
+  });
+
+  it('creates no Ministry when a served Module fails after Scheduling wrote its part', async () => {
+    signIn('admin');
+    const failing: IServedModule = {
+      onMinistryCreated: () => Promise.reject(new Error('Part not written')),
+      listServingMinistries: () => Promise.resolve([]),
+    };
+    servedModules.push(failing);
+
+    try {
+      expect((await create({ name: 'Media' })).statusCode).toBe(500);
+    } finally {
+      servedModules.pop();
+    }
+    expect(await listedNames()).toEqual(['kids', 'Worship']);
+    expect((await create({ name: 'Media' })).statusCode).toBe(201);
   });
 
   it('lets exactly one of two concurrent case-variant creates win', async () => {
@@ -990,6 +1034,12 @@ describe('POST /ministries/:ministryId/archive', () => {
       new DrizzleActuallyServesRepository({ db }).copyUsual({
         churchId: CHURCH_A as never,
         eventTimeBlockIds: [block.id as never],
+        listServing: ({ ministryIds }) =>
+          scheduling.listServingMinistries({
+            churchId: CHURCH_A as never,
+            ministryIds,
+            tx,
+          }),
         tx,
       }),
     );

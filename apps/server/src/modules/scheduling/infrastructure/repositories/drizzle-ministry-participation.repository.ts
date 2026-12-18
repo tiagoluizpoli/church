@@ -85,6 +85,7 @@ import type {
   ScopeParticipatingMinistry,
   SeededMinistry,
   SeedPlanningParticipationsInput,
+  ServesLiveBlockInput,
   TouchParticipationInput,
   UpdateParticipationStateInput,
 } from '../../domain/contracts/infrastructure/ministry-participation.repository';
@@ -116,6 +117,7 @@ import {
   actuallyServesOfParticipation,
   eventTimeBlockServedByParticipation,
 } from './participation-actually-serves';
+import { selectServingMinistryIds } from './serving-ministries';
 import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
 import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import { mapCycle } from '@/modules/core/infrastructure/mappers/cycle.mapper';
@@ -648,10 +650,19 @@ export class DrizzleMinistryParticipationRepository
     input: SeedPlanningParticipationsInput,
   ): Promise<SeededMinistry[]> {
     const db = getClient({ db: this.db, tx: input.tx });
-    const ministries = await lockActiveMinistries({
+    const active = await lockActiveMinistries({
       db,
       churchId: input.churchId,
     });
+    // Nothing new starts for a Stopping or stopped Ministry (#1546).
+    const servingIds = new Set<string>(
+      await selectServingMinistryIds({
+        db,
+        churchId: input.churchId,
+        ministryIds: active.map(({ id }) => id),
+      }),
+    );
+    const ministries = active.filter(({ id }) => servingIds.has(id));
 
     if (ministries.length === 0) {
       return [];
@@ -827,6 +838,28 @@ export class DrizzleMinistryParticipationRepository
       );
 
     return rows.map(mapParticipationEventTimeBlockInclusion);
+  }
+
+  async servesLiveBlock({
+    churchId,
+    participationId,
+    tx,
+  }: ServesLiveBlockInput): Promise<boolean> {
+    const [row] = await getClient({ db: this.db, tx })
+      .select({ participationId: ministryParticipation.id })
+      .from(ministryParticipation)
+      .innerJoin(event, eq(event.id, ministryParticipation.eventId))
+      .innerJoin(actuallyServes, actuallyServesOfParticipation())
+      .innerJoin(eventTimeBlock, eventTimeBlockServedByParticipation())
+      .where(
+        and(
+          eq(ministryParticipation.id, participationId),
+          withChurchIsolation({ table: ministryParticipation, churchId }),
+          liveEventTimeBlock(),
+        ),
+      )
+      .limit(1);
+    return row !== undefined;
   }
 
   async touch(input: TouchParticipationInput): Promise<void> {

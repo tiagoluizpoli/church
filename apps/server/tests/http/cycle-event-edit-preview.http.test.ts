@@ -79,8 +79,10 @@ import {
 } from '@/tests/scheduling-reshape/setup';
 import { buildDrizzleCalendarChanges } from '@/tests/test-support/calendar-changes';
 import { ChurchAdminControllers } from '@/tests/test-support/church-admin-controllers';
+import { setChurchWrapUp } from '@/tests/test-support/church-wrap-up';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { buildDrizzleServedModules } from '@/tests/test-support/served-modules';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -124,6 +126,7 @@ beforeAll(async () => {
       unitOfWork,
       actuallyServesRepository: new DrizzleActuallyServesRepository({ db }),
       calendarChanges: buildDrizzleCalendarChanges({ db }),
+      servedModules: buildDrizzleServedModules({ db }),
     }),
     planningEventManager: new DbPlanningEventManager({
       cycleEventGenerator: new CycleEventGenerator(),
@@ -1195,9 +1198,12 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit', () => {
     expect(await writeSnapshot()).toEqual(before);
   });
 
-  it('recalculates over a stale preview and withdraws only the actual clashes, auditing them and closing their open SwapRequests as covered', async () => {
+  it.each([
+    0, 60,
+  ])('recalculates over a stale preview and withdraws only the actual clashes, auditing them and closing their open SwapRequests as covered (Wrap-up %i)', async (wrapUpMinutes) => {
     const seed = await signIn();
     const churchId = seed.churchAId;
+    await setChurchWrapUp({ churchId, minutes: wrapUpMinutes });
     const { cycle, sunday, media, ana } = await seedStaffedSunday({
       churchId,
       ministryId: seed.ministryAId,

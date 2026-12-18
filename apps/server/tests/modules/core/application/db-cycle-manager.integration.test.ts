@@ -28,6 +28,7 @@ import {
   schedulingTestDb,
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
+import { buildDrizzleServedModules } from '@/tests/test-support/served-modules';
 
 const db = schedulingTestDb;
 
@@ -66,6 +67,7 @@ function managerAsking(calendarChanges: ICalendarChange[]) {
     unitOfWork: new DrizzleUnitOfWork({ db }),
     actuallyServesRepository: new DrizzleActuallyServesRepository({ db }),
     calendarChanges,
+    servedModules: buildDrizzleServedModules({ db }),
   });
 }
 

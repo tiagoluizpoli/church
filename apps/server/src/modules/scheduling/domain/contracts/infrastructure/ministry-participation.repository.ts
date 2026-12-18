@@ -141,6 +141,12 @@ export interface FindAvailabilityRequestedAtInput {
   tx?: TransactionContext;
 }
 
+export interface ServesLiveBlockInput {
+  churchId: ChurchId;
+  participationId: MinistryParticipationId;
+  tx?: TransactionContext;
+}
+
 export interface TouchParticipationInput {
   churchId: ChurchId;
   participationId: MinistryParticipationId;
@@ -449,6 +455,8 @@ export interface MinistryParticipationRepository {
     input: ListInclusionsByParticipationsInput,
   ): Promise<ParticipationEventTimeBlockInclusion[]>;
   touch(input: TouchParticipationInput): Promise<void>;
+  /** Whether the participation's Ministry serves a live (not cancelled) block of its Event, ended or not. */
+  servesLiveBlock(input: ServesLiveBlockInput): Promise<boolean>;
   /** When the Ministry first asked for availability in the Cycle: its earliest Availability Check. Null before any ask. */
   findAvailabilityRequestedAt(
     input: FindAvailabilityRequestedAtInput,

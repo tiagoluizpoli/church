@@ -10,19 +10,26 @@ export interface ActuallyServesBlockInput {
   tx?: TransactionContext;
 }
 
+export interface ListServingOfInput {
+  ministryIds: MinistryId[];
+}
+
 export interface CopyUsuallyServesInput {
   churchId: ChurchId;
   /** Blocks without a template block, or whose block nobody answered, get nothing. */
   eventTimeBlockIds: EventTimeBlockId[];
+  /** Of the locked active Ministries, those a served Module lists as serving now. */
+  listServing: (input: ListServingOfInput) => Promise<MinistryId[]>;
   tx: TransactionContext;
 }
 
 /** Core's answer to whether a Ministry serves an EventTimeBlock. */
 export interface ActuallyServesRepository {
   /**
-   * Each active Ministry that usually serves a block's template block now
-   * serves the block. Locks the active Ministries against a concurrent
-   * archive first, as Event creation does.
+   * Each active Ministry that usually serves a block's template block, and
+   * that `listServing` keeps, now serves the block. Locks the active
+   * Ministries against a concurrent archive or stop first, as Event creation
+   * does, then asks `listServing`.
    */
   copyUsual(input: CopyUsuallyServesInput): Promise<void>;
   /** The Ministry serves the block; already serving changes nothing. */

@@ -10,6 +10,7 @@ import type {
   ApplyPreparationGraphInput,
   ApplyShiftChangeInput,
   AssertHeadcountFloorsInput,
+  AssertMayServeInput,
   AssertNoShiftResponsesInput,
   BuildEventViewInput,
   CountByInput,
@@ -40,6 +41,7 @@ import type {
 import type { IUsualSetupStaffingSeeder } from '../domain/contracts/application/usual-setup-staffing-seeder';
 import type { AssignmentRepository } from '../domain/contracts/infrastructure/assignment.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
+import type { MinistrySchedulingSettingsRepository } from '../domain/contracts/infrastructure/ministry-scheduling-settings.repository';
 import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.repository';
 import type { UnavailableShiftRepository } from '../domain/contracts/infrastructure/unavailable-shift.repository';
 import { isActiveAssignmentStatus } from '../domain/entities/assignment';
@@ -50,6 +52,8 @@ import {
 import { HeadcountBelowAssignedError } from '../domain/errors/headcount-below-assigned';
 import { InvalidShiftIndexError } from '../domain/errors/invalid-shift-index';
 import { InvalidShiftSplitError } from '../domain/errors/invalid-shift-split';
+import { MinistryNotServingError } from '../domain/errors/ministry-not-serving';
+import { MinistryStoppingError } from '../domain/errors/ministry-stopping';
 import { PreparationEmptyError } from '../domain/errors/preparation-empty';
 import { ShiftHasResponsesError } from '../domain/errors/shift-has-responses';
 import type { IShiftSplitter } from '../domain/services/scheduling/shift-splitter.types';
@@ -320,6 +324,7 @@ export class DbPrepareManager implements IPrepareManager {
   private readonly eventRepository: PlanningEventRepository;
   private readonly eventTimeBlockRepository: EventTimeBlockRepository;
   private readonly ministryRepository: MinistryRepository;
+  private readonly ministrySchedulingSettingsRepository: MinistrySchedulingSettingsRepository;
   private readonly participationRepository: MinistryParticipationRepository;
   private readonly actuallyServesRepository: ActuallyServesRepository;
   private readonly shiftRepository: ShiftRepository;
@@ -336,6 +341,7 @@ export class DbPrepareManager implements IPrepareManager {
     eventRepository,
     eventTimeBlockRepository,
     ministryRepository,
+    ministrySchedulingSettingsRepository,
     participationRepository,
     actuallyServesRepository,
     shiftRepository,
@@ -352,6 +358,8 @@ export class DbPrepareManager implements IPrepareManager {
     this.eventRepository = eventRepository;
     this.eventTimeBlockRepository = eventTimeBlockRepository;
     this.ministryRepository = ministryRepository;
+    this.ministrySchedulingSettingsRepository =
+      ministrySchedulingSettingsRepository;
     this.participationRepository = participationRepository;
     this.actuallyServesRepository = actuallyServesRepository;
     this.shiftRepository = shiftRepository;
@@ -552,6 +560,7 @@ export class DbPrepareManager implements IPrepareManager {
       });
       ensurePreparationEditable({ cycle, timeZone });
       assertEventTimeBlockNotCancelled({ event, eventTimeBlock });
+      if (serves) await this.assertMayServe({ churchId, participation, tx });
 
       const target = { churchId, participation, eventTimeBlock, tx };
       // Locked so a racing answer or Assignment is counted below, never cascaded away.
@@ -588,6 +597,38 @@ export class DbPrepareManager implements IPrepareManager {
 
       return this.loadPreparationView({ ...target, event, blockRequirements });
     });
+  }
+
+  /**
+   * Nothing new starts (#1546): a Stopping Ministry turns blocks on only in
+   * the Events it already serves, ended ones included, and a stopped one
+   * nowhere. Read under the Ministry's share lock, so a concurrent stop is
+   * seen or waits.
+   */
+  private async assertMayServe({
+    churchId,
+    participation,
+    tx,
+  }: AssertMayServeInput): Promise<void> {
+    const { ministryId } = participation;
+    const serving = await this.ministrySchedulingSettingsRepository.listServing(
+      { churchId, ministryIds: [ministryId], tx },
+    );
+    if (serving.length > 0) return;
+    const underWay =
+      await this.ministryRepository.listUnendedParticipationCycles({
+        churchId,
+        ministryId,
+        now: now(),
+        tx,
+      });
+    if (underWay.length === 0) throw new MinistryNotServingError();
+    const servesEvent = await this.participationRepository.servesLiveBlock({
+      churchId,
+      participationId: participation.id,
+      tx,
+    });
+    if (!servesEvent) throw new MinistryStoppingError();
   }
 
   private async discardPreparation({
@@ -634,7 +675,12 @@ export class DbPrepareManager implements IPrepareManager {
         startTime: eventTimeBlock.startTime,
         endTime: eventTimeBlock.endTime,
       },
-      setup: await this.staffingSeeder.loadSetup({ churchId, timeZone, tx }),
+      setup: await this.staffingSeeder.loadSetup({
+        churchId,
+        timeZone,
+        servingOnly: false,
+        tx,
+      }),
       tx,
     });
     if (seeded) return;

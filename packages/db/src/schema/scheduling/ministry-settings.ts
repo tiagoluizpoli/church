@@ -1,11 +1,18 @@
-import { pgTable, uuid, varchar } from 'drizzle-orm/pg-core';
+import {
+  pgTable,
+  smallint,
+  timestamp,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core';
 import { church } from '../core/church';
 import { ministry } from '../core/core';
 import { defaultDirectionEnum } from './enums';
 
 /**
- * A Ministry's Scheduling settings. A row exists only while a value differs
- * from its default: no row reads as `all_out` and the default catch-all name.
+ * Scheduling's part of a Ministry. The app writes a row for every Ministry,
+ * archived included, when the Ministry is created, but nothing enforces it:
+ * a missing row reads as serving, with Prep and Wrap-up 0.
  */
 export const ministrySchedulingSettings = pgTable(
   'ministry_scheduling_settings',
@@ -23,5 +30,14 @@ export const ministrySchedulingSettings = pgTable(
     eventGroupCatchAllName: varchar('event_group_catch_all_name', {
       length: 255,
     }),
+    /** When a stop of serving Scheduling was asked for; null while serving. */
+    stopRequestedAt: timestamp('stop_requested_at', {
+      withTimezone: true,
+      mode: 'date',
+    }),
+    /** How early the Ministry's people arrive before its first Shift in a block. */
+    prepMinutes: smallint('prep_minutes').default(0).notNull(),
+    /** How long the Ministry's people stay after its Shift ends. */
+    wrapUpMinutes: smallint('wrap_up_minutes').default(0).notNull(),
   },
 );

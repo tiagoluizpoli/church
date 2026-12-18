@@ -386,6 +386,7 @@ describe('GET /volunteer/schedule reads (database-backed)', () => {
       eventTitle: title,
       shiftId: seeded.shiftId,
       startTime: start,
+      arrivalTime: null,
       endTime: new Date(Date.parse(start) + SHIFT_MS).toISOString(),
       ministryId: owner.id,
       ministryName: owner.name,

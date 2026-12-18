@@ -1,16 +1,36 @@
 import {
+  actuallyServes,
+  assignment,
   event,
   eventTimeBlock,
   ministry,
   ministryParticipation,
+  ministrySchedulingSettings,
   role,
   sector,
   shift,
   shiftRequirement,
 } from '@church/db';
+import { MAX_MINISTRY_MINUTES } from '@church/domain-rules/ministry-minutes';
 import { NotFoundError } from '@lunalabs/building-blocks';
-import { fromDate, nowAsDate, toDate } from '@lunalabs/time';
-import { and, asc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
+import { addMinutes, fromDate, nowAsDate, toDate } from '@lunalabs/time';
+import {
+  and,
+  asc,
+  eq,
+  exists,
+  gt,
+  inArray,
+  isNull,
+  lt,
+  max,
+  min,
+  ne,
+  notExists,
+  or,
+  sql,
+} from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { ShiftId } from '../../domain/branded-ids/shift-id';
 import type {
   CreateEventTimeBlockShiftsInput,
@@ -33,19 +53,29 @@ import type {
   ListShiftsByIdsInput,
   ListShiftsByParticipationInput,
   ListShiftsByParticipationsInput,
+  ListWrapUpShiftsInput,
   MoveEventShiftsInput,
   RetimeShiftsInput,
   SaveShiftRequirementInput,
   ShiftConflictFacts,
   ShiftRepository,
   UpdateShiftInput,
+  WrapUpShifts,
 } from '../../domain/contracts/infrastructure/shift.repository';
+import { ACTIVE_ASSIGNMENT_STATUSES } from '../../domain/entities/assignment';
 import type { Shift } from '../../domain/entities/shift';
 import type { ShiftRequirement } from '../../domain/entities/shift-requirement';
+import type { ArrivalShift } from '../../domain/services/scheduling/arrival-time.types';
 import { mapShift } from '../mappers/shift.mapper';
 import { mapShiftRequirement } from '../mappers/shift-requirement.mapper';
 import type { DrizzleShiftRepositoryInput } from './drizzle-shift.repository.types';
+import {
+  actuallyServesOfParticipation,
+  eventTimeBlockServedByParticipation,
+} from './participation-actually-serves';
+import { stopAskedFor } from './serving-ministries';
 import { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import {
   getClient,
   isValidUuid,
@@ -99,6 +129,95 @@ export class DrizzleShiftRepository implements ShiftRepository {
     }));
   }
 
+  async listWrapUpShifts({
+    churchId,
+    target,
+    volunteerId,
+    tx,
+  }: ListWrapUpShiftsInput): Promise<WrapUpShifts> {
+    const sibling = alias(shift, 'wrap_up_sibling_shift');
+    const blockEnd = getClient({ db: this.db, tx })
+      .select({ end: max(sibling.endTime) })
+      .from(sibling)
+      .where(
+        and(
+          eq(sibling.participationId, shift.participationId),
+          eq(sibling.eventTimeBlockId, shift.eventTimeBlockId),
+          withChurchIsolation({ table: sibling, churchId }),
+        ),
+      );
+    const booked = getClient({ db: this.db, tx })
+      .select({ id: assignment.id })
+      .from(assignment)
+      .where(
+        and(
+          eq(assignment.shiftId, shift.id),
+          eq(assignment.volunteerId, volunteerId),
+          inArray(assignment.status, [...ACTIVE_ASSIGNMENT_STATUSES]),
+          withChurchIsolation({ table: assignment, churchId }),
+        ),
+      );
+    // Only Assignments this near can start in, or own, a window touching the target.
+    const reachFrom = addMinutes({
+      instant: target.startTime,
+      minutes: -MAX_MINISTRY_MINUTES,
+    });
+    const reachTo = addMinutes({
+      instant: target.endTime,
+      minutes: MAX_MINISTRY_MINUTES,
+    });
+    const rows = await getClient({ db: this.db, tx })
+      .select({
+        shift,
+        ministryId: ministry.id,
+        ministryName: ministry.name,
+        wrapUpMinutes: sql<number>`coalesce(${ministrySchedulingSettings.wrapUpMinutes}, 0)`,
+        lastInBlock: sql<boolean>`${shift.endTime} = (${blockEnd})`,
+      })
+      .from(shift)
+      .innerJoin(
+        ministryParticipation,
+        eq(ministryParticipation.id, shift.participationId),
+      )
+      .innerJoin(ministry, eq(ministry.id, ministryParticipation.ministryId))
+      // Nothing enforces a settings row for every Ministry: a missing one reads
+      // as serving, with Prep and Wrap-up 0, and hides no Shift.
+      .leftJoin(
+        ministrySchedulingSettings,
+        eq(ministrySchedulingSettings.ministryId, ministry.id),
+      )
+      .where(
+        and(
+          withChurchIsolation({ table: shift, churchId }),
+          withChurchIsolation({ table: ministryParticipation, churchId }),
+          withChurchIsolation({ table: ministry, churchId }),
+          or(
+            eq(shift.id, target.id),
+            and(
+              ne(shift.id, target.id),
+              exists(booked),
+              gt(shift.endTime, toDate({ instant: reachFrom })),
+              lt(shift.startTime, toDate({ instant: reachTo })),
+            ),
+          ),
+        ),
+      )
+      .orderBy(asc(shift.startTime), asc(shift.id));
+    const shifts = rows.map((row) => ({
+      shift: mapShift(row.shift),
+      ministryId: MinistryId.from(row.ministryId),
+      ministryName: row.ministryName,
+      wrapUpMinutes: row.wrapUpMinutes,
+      lastInBlock: row.lastInBlock,
+    }));
+    const found = shifts.find(({ shift: { id } }) => id === target.id);
+    if (!found) throw new NotFoundError('Shift not found');
+    return {
+      target: found,
+      bookings: shifts.filter(({ shift: { id } }) => id !== target.id),
+    };
+  }
+
   async createMany(input: CreateShiftsInput): Promise<Shift[]> {
     if (input.shifts.length === 0) {
       return [];
@@ -129,6 +248,20 @@ export class DrizzleShiftRepository implements ShiftRepository {
     tx,
   }: CreateEventTimeBlockShiftsInput): Promise<void> {
     const db = getClient({ db: this.db, tx });
+    const servesScheduling = notExists(
+      db
+        .select({ ministryId: ministrySchedulingSettings.ministryId })
+        .from(ministrySchedulingSettings)
+        .where(stopAskedFor({ ministryId: ministryParticipation.ministryId })),
+    );
+    const servesEvent = exists(
+      db
+        .select({ ministryId: actuallyServes.ministryId })
+        .from(actuallyServes)
+        .innerJoin(eventTimeBlock, eventTimeBlockServedByParticipation())
+        .innerJoin(event, eq(event.id, eventTimeBlock.eventId))
+        .where(and(actuallyServesOfParticipation(), liveEventTimeBlock())),
+    );
     // list-order: one shift inserted per participation; order unused
     const participations = await db
       .select()
@@ -137,6 +270,7 @@ export class DrizzleShiftRepository implements ShiftRepository {
         and(
           eq(ministryParticipation.eventId, block.eventId),
           withChurchIsolation({ table: ministryParticipation, churchId }),
+          or(servesScheduling, servesEvent),
         ),
       );
     if (participations.length) {
@@ -268,6 +402,59 @@ export class DrizzleShiftRepository implements ShiftRepository {
       )
       .orderBy(asc(shift.startTime), asc(shift.id));
     return rows.map(mapShift);
+  }
+
+  async listArrivalShifts({
+    churchId,
+    shiftIds,
+    tx,
+  }: ListShiftsByIdsInput): Promise<ArrivalShift[]> {
+    if (shiftIds.length === 0) return [];
+    const db = getClient({ db: this.db, tx });
+    const sibling = alias(shift, 'arrival_sibling_shift');
+    const blockStart = db
+      .select({ start: min(sibling.startTime) })
+      .from(sibling)
+      .where(
+        and(
+          eq(sibling.participationId, shift.participationId),
+          eq(sibling.eventTimeBlockId, shift.eventTimeBlockId),
+          withChurchIsolation({ table: sibling, churchId }),
+        ),
+      );
+    const rows = await db
+      .select({
+        shift,
+        prepMinutes: sql<number>`coalesce(${ministrySchedulingSettings.prepMinutes}, 0)`,
+        firstInBlock: sql<boolean>`${shift.startTime} = (${blockStart})`,
+      })
+      .from(shift)
+      .innerJoin(
+        ministryParticipation,
+        eq(ministryParticipation.id, shift.participationId),
+      )
+      // Nothing enforces a settings row for every Ministry: a missing one reads
+      // as serving, with Prep and Wrap-up 0, and hides no Shift.
+      .leftJoin(
+        ministrySchedulingSettings,
+        eq(
+          ministrySchedulingSettings.ministryId,
+          ministryParticipation.ministryId,
+        ),
+      )
+      .where(
+        and(
+          inArray(shift.id, shiftIds),
+          withChurchIsolation({ table: shift, churchId }),
+          withChurchIsolation({ table: ministryParticipation, churchId }),
+        ),
+      )
+      .orderBy(asc(shift.startTime), asc(shift.id));
+    return rows.map((row) => ({
+      shift: mapShift(row.shift),
+      prepMinutes: row.prepMinutes,
+      firstInBlock: row.firstInBlock,
+    }));
   }
 
   listByParticipation({

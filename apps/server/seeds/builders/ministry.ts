@@ -22,8 +22,10 @@ export interface BuildMinistryInput {
   churchId: string;
   id?: string;
   name: string;
-  /** Writes Scheduling's settings row when not the default `all_out`. */
+  /** Scheduling's `defaultDirection`; `all_out` when left out. */
   defaultDirection?: (typeof ministrySchedulingSettings.$inferInsert)['defaultDirection'];
+  /** When a stop of serving Scheduling was asked for; left out, the Ministry serves it. */
+  schedulingStopRequestedAt?: Date;
 }
 
 export async function buildMinistry({
@@ -32,16 +34,19 @@ export async function buildMinistry({
   id,
   name,
   defaultDirection,
+  schedulingStopRequestedAt,
 }: BuildMinistryInput): Promise<SeededMinistry> {
   const built = requireInsertedRow({
     rows: await db.insert(ministry).values({ id, churchId, name }).returning(),
     description: `Ministry ${name}`,
   });
-  if (defaultDirection && defaultDirection !== 'all_out') {
-    await db
-      .insert(ministrySchedulingSettings)
-      .values({ ministryId: built.id, churchId, defaultDirection });
-  }
+  // Every Ministry has Scheduling's part, as Ministry creation writes it.
+  await db.insert(ministrySchedulingSettings).values({
+    ministryId: built.id,
+    churchId,
+    defaultDirection,
+    stopRequestedAt: schedulingStopRequestedAt,
+  });
   return built;
 }
 

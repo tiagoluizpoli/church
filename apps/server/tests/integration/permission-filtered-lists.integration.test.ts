@@ -32,6 +32,7 @@ import {
   seededUserId as userIdOf,
   SEEDED_VOLUNTEER as VOLUNTEER,
 } from '@/tests/test-support/seeded-church-app';
+import { buildDrizzleServedModules } from '@/tests/test-support/served-modules';
 
 /** Covers the whole seed in one page. */
 const ALL = 50;
@@ -307,6 +308,7 @@ describe('somebody who holds nothing, at the list itself', () => {
     unitOfWork: {} as never,
     sectorRepo: new DrizzleSectorRepository({ db }),
     roleRepo: new DrizzleRoleRepository({ db }),
+    servedModules: buildDrizzleServedModules({ db }),
   });
   const { scheduleReadModel } = createSchedulingManagers().participationModules;
   const authorityManager = new DbAuthorityManager<ChurchPermissionQuestion>({

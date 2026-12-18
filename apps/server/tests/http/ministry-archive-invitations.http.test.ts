@@ -47,6 +47,7 @@ import {
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
+import { buildDrizzleServedModules } from '@/tests/test-support/served-modules';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -91,6 +92,7 @@ async function buildApp({ wrapRepo = (repo) => repo }: BuildAppInput = {}) {
       unitOfWork: harness.unitOfWork,
       sectorRepo: {} as never,
       roleRepo: {} as never,
+      servedModules: buildDrizzleServedModules({ db }),
     }),
     ministryInvitationManager: harness.manager,
     activeChurchResolver: activeChurchResolver as never,

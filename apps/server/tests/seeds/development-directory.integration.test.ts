@@ -592,6 +592,19 @@ describe('development seed recipe', () => {
     ]);
   });
 
+  it("gives every Ministry Scheduling's part, serving with no Prep or Wrap-up time", async () => {
+    const ministries = await queryCount({
+      query: sql`select count(*) as value from ministry`,
+    });
+    const servingParts = await queryCount({
+      query: sql`select count(*) as value from ministry_scheduling_settings
+        where stop_requested_at is null and prep_minutes = 0 and wrap_up_minutes = 0`,
+    });
+
+    expect(ministries).toBe(6);
+    expect(servingParts).toBe(6);
+  });
+
   it("declares each primary Ministry's Roles and Sectors", async () => {
     const roles = await testDb
       .select({ ministry: ministry.name, role: role.name })

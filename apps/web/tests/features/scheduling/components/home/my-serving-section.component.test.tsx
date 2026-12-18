@@ -101,6 +101,7 @@ const assignment = (id: string, day: number, swapRequested = false) => ({
   shiftId: `s-${id}`,
   startTime: `2026-10-${day}T13:30:00.000Z`,
   endTime: `2026-10-${day}T15:00:00.000Z`,
+  arrivalTime: null as string | null,
   ministryId: 'kids',
   ministryName: `Kids ${id}`,
   sectorName: 'Room',
@@ -585,6 +586,43 @@ describe('Home serving widgets', () => {
     expect(
       await within(next).findByText(m.my_schedule_swap_requested()),
     ).toBeVisible();
+  });
+
+  it('shows the arrival beside the time of the next assignment only when it has one', async () => {
+    givenServing();
+    const first = {
+      ...assignment('a-1', 11),
+      // 13:00Z is 10:00 in São Paulo.
+      arrivalTime: '2026-10-11T13:00:00.000Z',
+    };
+    volunteerApi.getVolunteerDashboard.mockResolvedValue(
+      dashboard({ nextAssignment: first, upcomingAssignments: [first] }),
+    );
+    renderHomePage();
+
+    const next = (
+      await screen.findByRole('heading', { name: m.home_next_assignment() })
+    ).closest('section') as HTMLElement;
+    const when = await within(next).findByText(/^domingo, 11 de outubro · /);
+    expect(when).toHaveTextContent(
+      /^domingo, 11 de outubro · 10:30–12:00 · Chegada 10:00$/,
+    );
+  });
+
+  it('shows no arrival on a next assignment without one', async () => {
+    givenServing();
+    const first = assignment('a-1', 11);
+    volunteerApi.getVolunteerDashboard.mockResolvedValue(
+      dashboard({ nextAssignment: first, upcomingAssignments: [first] }),
+    );
+    renderHomePage();
+
+    const next = (
+      await screen.findByRole('heading', { name: m.home_next_assignment() })
+    ).closest('section') as HTMLElement;
+    const when = await within(next).findByText(/^domingo, 11 de outubro · /);
+    expect(when).toHaveTextContent(/^domingo, 11 de outubro · 10:30–12:00$/);
+    expect(within(next).queryByText(/Chegada/)).not.toBeInTheDocument();
   });
 
   it('marks a shift a cover put them in as the Replacement (#1521)', async () => {

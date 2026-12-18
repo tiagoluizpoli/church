@@ -12,7 +12,7 @@ import { Toaster as Sonner, type ToasterProps } from 'sonner';
 import { useMediaQuery } from '@/hooks/use-media-query';
 
 const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = 'system' } = useTheme();
+  const { theme = 'system', resolvedTheme } = useTheme();
   const isDesktop = useMediaQuery('(min-width: 768px)');
 
   return (
@@ -36,6 +36,11 @@ const Toaster = ({ ...props }: ToasterProps) => {
           '--normal-text': 'var(--popover-foreground)',
           '--normal-border': 'var(--border)',
           '--border-radius': 'var(--radius)',
+          // Sonner's light warning amber reads at 3.1:1 on its background;
+          // the app's warning amber reaches AA. Dark keeps sonner's own.
+          ...(resolvedTheme === 'light'
+            ? { '--warning-text': 'var(--color-amber-700)' }
+            : {}),
         } as React.CSSProperties
       }
       toastOptions={{

@@ -36,6 +36,10 @@ import {
   WorkspacePage,
 } from '@/components/workspace-page';
 import {
+  accessRoleName,
+  CHURCH_WIDE_ROLE_ORDER,
+} from '@/features/core/people/components/access-roles';
+import {
   PEOPLE_SEARCH_MAX_LENGTH,
   usePeopleList,
 } from '@/features/core/people/people-queries';
@@ -53,7 +57,11 @@ const SEARCH_DEBOUNCE_MS = 300;
 const SKELETON_ROWS = [0, 1, 2];
 const FIELD = 'flex flex-col gap-1';
 const TRIGGER = 'min-h-11 w-full md:min-h-0 md:w-48';
-const ACCESS_VALUES = ['admin', 'leader', 'volunteer'] as const;
+const ACCESS_VALUES = [
+  ...CHURCH_WIDE_ROLE_ORDER,
+  'leader',
+  'volunteer',
+] as const;
 
 /** "Todos os ministérios", and "Sem ministério" for who sees people in no Ministry: a leader never does. */
 function broadMinistryOptions({
@@ -66,10 +74,9 @@ function broadMinistryOptions({
 }
 
 function accessLabel(value: string): string {
-  if (value === 'admin') return m.join_church_access_admin();
-  return value === 'leader'
-    ? m.ministry_access_level_leader()
-    : m.ministry_access_level_volunteer();
+  if (value === 'leader') return m.ministry_access_level_leader();
+  if (value === 'volunteer') return m.ministry_access_level_volunteer();
+  return accessRoleName(value);
 }
 
 function PersonMinistries({ person }: PersonProps) {
@@ -117,10 +124,16 @@ function PersonAction({ person }: PersonProps) {
 
 function PersonName({ person }: PersonProps) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div data-slot="people-name" className="flex flex-wrap items-center gap-2">
       <span className="break-words font-medium">{person.name}</span>
+      {person.isOwner ? (
+        <Badge variant="secondary">{accessRoleName('owner')}</Badge>
+      ) : null}
       {person.isAdmin ? (
-        <Badge variant="secondary">{m.join_church_access_admin()}</Badge>
+        <Badge variant="secondary">{accessRoleName('admin')}</Badge>
+      ) : null}
+      {person.isFinance ? (
+        <Badge variant="secondary">{accessRoleName('finance')}</Badge>
       ) : null}
     </div>
   );

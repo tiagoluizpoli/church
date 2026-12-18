@@ -235,6 +235,60 @@ describe('Member detail', () => {
     expect(getPerson).toHaveBeenCalledWith('mem-1');
   });
 
+  it.each([
+    {
+      who: 'the Owner',
+      isOwner: true,
+      roles: ['owner'],
+      chip: () => m.access_role_owner(),
+    },
+    {
+      who: 'an Admin with Finance',
+      isOwner: false,
+      roles: ['admin', 'finance'],
+      chip: () => `${m.access_role_admin()}, ${m.access_role_finance()}`,
+    },
+    {
+      who: 'a Member with Finance',
+      isOwner: false,
+      roles: ['finance'],
+      chip: () => m.access_role_finance(),
+    },
+  ])('names in the Acesso chip the Church-wide roles $who holds, as the Acesso tab does', async ({
+    isOwner,
+    roles,
+    chip,
+  }) => {
+    getPerson.mockResolvedValue(
+      detail({
+        churchAccess: {
+          accessLevel:
+            roles.includes('finance') && !isOwner && roles.length === 1
+              ? 'member'
+              : 'admin',
+          isOwner,
+          isSelf: false,
+          canGiveRoles: true,
+          // As the server sends them: by name.
+          roles: roles.toSorted().map((role) => ({ role, canTakeAway: false })),
+          givableRoles: [],
+        },
+      }),
+    );
+
+    open('mem-1', '/access');
+
+    expect(await screen.findByTestId('person-access-chip')).toHaveTextContent(
+      `${m.person_fact_access()}${chip()}`,
+    );
+    const access = await screen.findByRole('grid', {
+      name: m.person_access_list_label({ name: 'Ana Souza' }),
+    });
+    for (const name of chip().split(', ')) {
+      expect(within(access).getByText(name)).toBeVisible();
+    }
+  });
+
   it('lists up to two led Ministries in Lidera, then +N, and says Nenhum for none', async () => {
     const leads = (name: string) =>
       kidsVolunteer({

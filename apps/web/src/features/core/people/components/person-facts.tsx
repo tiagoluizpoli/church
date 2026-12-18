@@ -1,5 +1,9 @@
 import { m } from '@church/i18n/messages';
 import { HeaderStatChip } from '@/components/header-stat-chip';
+import {
+  accessRoleName,
+  inRoleOrder,
+} from '@/features/core/people/components/access-roles';
 import type { MemberDetailProps } from '@/features/core/people/components/member-detail-page.types';
 
 const NAMED_LEADS = 2;
@@ -54,9 +58,11 @@ export function PersonFacts({ person }: MemberDetailProps) {
             testId="person-access-chip"
             label={m.person_fact_access()}
             value={
-              access.accessLevel === 'admin'
-                ? m.people_church_access_admin()
-                : m.people_church_access_member()
+              access.roles.length === 0
+                ? m.people_church_access_member()
+                : inRoleOrder(access.roles.map(({ role }) => role))
+                    .map(accessRoleName)
+                    .join(', ')
             }
           />
         </li>

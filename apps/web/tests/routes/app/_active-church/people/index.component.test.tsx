@@ -55,6 +55,8 @@ function person(
     name: 'Ana Souza',
     email: 'ana@example.com',
     isAdmin: false,
+    isOwner: false,
+    isFinance: false,
     ministries: [],
     ...overrides,
   };
@@ -314,7 +316,9 @@ describe('People directory', () => {
   it('restores the filters from the URL and drops malformed ones', async () => {
     listPeople.mockResolvedValue(page([person({})]));
 
-    renderPeople(`/app/people?search=ana&ministryId=${KIDS_ID}&access=owner`);
+    renderPeople(
+      `/app/people?search=ana&ministryId=${KIDS_ID}&access=treasurer`,
+    );
 
     await rows();
     expect(listPeople).toHaveBeenCalledWith({
@@ -537,6 +541,66 @@ describe('People directory', () => {
 
     expect(await screen.findByText(m.people_load_failed())).toBeInTheDocument();
     expect(screen.queryByText('Ana Souza')).not.toBeInTheDocument();
+  });
+
+  it('badges Responsável, Administrador and Financeiro, never the Owner as Administrador', async () => {
+    listPeople.mockResolvedValue(
+      page([
+        person({ id: 'o', name: 'Olga Owner', isOwner: true }),
+        person({ id: 'a', name: 'Abel Admin', isAdmin: true, isFinance: true }),
+        person({ id: 'f', name: 'Fay Finance', isFinance: true }),
+        person({ id: 'p', name: 'Pat Plain' }),
+      ]),
+    );
+
+    renderPeople();
+
+    const badges = (name: string) =>
+      Array.from(
+        screen
+          .getAllByText(name)[0]
+          ?.closest('[data-slot="people-name"]')
+          ?.querySelectorAll('[data-slot="badge"]') ?? [],
+      ).map((badge) => badge.textContent);
+    await rows();
+    expect(badges('Olga Owner')).toEqual([m.access_role_owner()]);
+    expect(badges('Abel Admin')).toEqual([
+      m.access_role_admin(),
+      m.access_role_finance(),
+    ]);
+    expect(badges('Fay Finance')).toEqual([m.access_role_finance()]);
+    expect(badges('Pat Plain')).toEqual([]);
+  });
+
+  it('offers the five Acesso options in order and keeps the choice in the URL', async () => {
+    const user = userEvent.setup();
+    listPeople.mockResolvedValue(page([person({})]));
+
+    const { router } = renderPeople('/app/people?access=finance');
+
+    await rows();
+    expect(listPeople).toHaveBeenCalledWith({ access: 'finance' });
+    const select = screen.getByLabelText(m.people_filter_access());
+    expect(select).toHaveTextContent(m.access_role_finance());
+    await user.click(select);
+    await screen.findByRole('option', { name: m.access_role_owner() });
+    expect(
+      screen.getAllByRole('option').map((option) => option.textContent),
+    ).toEqual([
+      m.invitations_filter_any(),
+      m.access_role_owner(),
+      m.access_role_admin(),
+      m.access_role_finance(),
+      m.ministry_access_level_leader(),
+      m.ministry_access_level_volunteer(),
+    ]);
+    await user.click(
+      screen.getByRole('option', { name: m.access_role_owner() }),
+    );
+    await waitFor(() =>
+      expect(router.state.location.search).toEqual({ access: 'owner' }),
+    );
+    expect(listPeople).toHaveBeenLastCalledWith({ access: 'owner' });
   });
 
   it('uses pt-BR catalog values by default and English when the locale is English', async () => {

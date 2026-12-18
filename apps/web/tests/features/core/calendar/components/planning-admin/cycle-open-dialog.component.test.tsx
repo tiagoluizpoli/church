@@ -5,18 +5,18 @@ import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
 import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { CycleSendAction } from '@/features/core/calendar/components/planning-admin/cycle-send-dialog';
+import { CycleOpenAction } from '@/features/core/calendar/components/planning-admin/cycle-open-dialog';
 import { startHangingRefetch } from '@/tests/setup/refetch';
 import { renderWithProviders } from '@/tests/setup/render';
 
-const getCycleSendSummary = vi.fn();
-const sendCycle = vi.fn();
+const getCycleOpenSummary = vi.fn();
+const openCycle = vi.fn();
 const getCycle = vi.fn();
 
 vi.mock('@/utils/api-instances', () => ({
   adminApi: {
-    getCycleSendSummary: (...args: unknown[]) => getCycleSendSummary(...args),
-    sendCycle: (...args: unknown[]) => sendCycle(...args),
+    getCycleOpenSummary: (...args: unknown[]) => getCycleOpenSummary(...args),
+    openCycle: (...args: unknown[]) => openCycle(...args),
     getCycle: (...args: unknown[]) => getCycle(...args),
   },
 }));
@@ -43,7 +43,7 @@ interface RenderInput {
 
 function render({ eventCount = 3, queryClient }: RenderInput = {}) {
   return renderWithProviders(
-    <CycleSendAction
+    <CycleOpenAction
       cycleId="cycle-1"
       cycleName="Outubro"
       eventCount={eventCount}
@@ -55,11 +55,11 @@ function render({ eventCount = 3, queryClient }: RenderInput = {}) {
 async function openConfirmation({ queryClient }: RenderInput = {}) {
   const user = userEvent.setup();
   render({ queryClient });
-  await user.click(screen.getByRole('button', { name: m.cycle_review_send() }));
+  await user.click(screen.getByRole('button', { name: m.cycle_review_open() }));
   return user;
 }
 
-/** An active Cycle read, as on review: authoritative Sent state removes Draft actions. */
+/** An active Cycle read, as on review: authoritative Open state removes Draft actions. */
 function CycleReview() {
   const cycle = useQuery({
     queryKey: ['cycle-details', 'cycle-1'],
@@ -69,27 +69,27 @@ function CycleReview() {
     <>
       <output data-testid="cycle-state">{cycle.data?.state}</output>
       {cycle.data?.state === 'draft' ? (
-        <CycleSendAction cycleId="cycle-1" cycleName="Outubro" eventCount={3} />
+        <CycleOpenAction cycleId="cycle-1" cycleName="Outubro" eventCount={3} />
       ) : null}
     </>
   );
 }
 
 beforeEach(() => {
-  getCycleSendSummary.mockReset();
-  sendCycle.mockReset();
+  getCycleOpenSummary.mockReset();
+  openCycle.mockReset();
   getCycle.mockReset();
-  getCycleSendSummary.mockResolvedValue({
+  getCycleOpenSummary.mockResolvedValue({
     eventCount: 3,
     prefilledMinistryCount: 1,
   });
 });
 
-describe('Send to Ministries confirmation', () => {
-  it('disables Send on an empty Draft and says why', () => {
+describe('Open Cycle confirmation', () => {
+  it('disables Open on an empty Draft and says why', () => {
     render({ eventCount: 0 });
 
-    const button = screen.getByRole('button', { name: m.cycle_review_send() });
+    const button = screen.getByRole('button', { name: m.cycle_review_open() });
     expect(button).toBeDisabled();
     expect(button).toHaveAccessibleDescription(m.error_empty_cycle());
   });
@@ -99,31 +99,31 @@ describe('Send to Ministries confirmation', () => {
 
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent(
-      m.cycle_send_title({ cycleName: 'Outubro' }),
+      m.cycle_open_title({ cycleName: 'Outubro' }),
     );
-    expect(dialog).toHaveTextContent(m.cycle_send_irreversible());
+    expect(dialog).toHaveTextContent(m.cycle_open_irreversible());
     expect(
-      await screen.findByText(m.cycle_send_events_other({ count: 3 })),
+      await screen.findByText(m.cycle_open_events_other({ count: 3 })),
     ).toBeVisible();
-    expect(screen.getByText(m.cycle_send_prefill_one())).toBeVisible();
-    expect(getCycleSendSummary).toHaveBeenCalledWith('cycle-1');
+    expect(screen.getByText(m.cycle_open_prefill_one())).toBeVisible();
+    expect(getCycleOpenSummary).toHaveBeenCalledWith('cycle-1');
   });
 
-  it('waits for successful summary counts before enabling Send', async () => {
+  it('waits for successful summary counts before enabling Open', async () => {
     let finishSummary: (value: {
       eventCount: number;
       prefilledMinistryCount: number;
     }) => void = () => {};
-    getCycleSendSummary.mockReturnValue(
+    getCycleOpenSummary.mockReturnValue(
       new Promise((resolve) => {
         finishSummary = resolve;
       }),
     );
     const user = await openConfirmation();
-    const confirm = await screen.findByTestId('confirm-cycle-send-button');
+    const confirm = await screen.findByTestId('confirm-cycle-open-button');
 
     const loading = screen.getByRole('status', {
-      name: m.cycle_send_summary_loading(),
+      name: m.cycle_open_summary_loading(),
     });
     expect(loading).toHaveAttribute('aria-busy', 'true');
     await waitFor(() =>
@@ -131,12 +131,12 @@ describe('Send to Ministries confirmation', () => {
     );
     expect(confirm).toBeDisabled();
     await user.click(confirm);
-    expect(sendCycle).not.toHaveBeenCalled();
+    expect(openCycle).not.toHaveBeenCalled();
 
     finishSummary({ eventCount: 3, prefilledMinistryCount: 1 });
-    expect(await screen.findByTestId('cycle-send-summary')).toBeVisible();
+    expect(await screen.findByTestId('cycle-open-summary')).toBeVisible();
     await waitFor(() => expect(confirm).toBeEnabled());
-    expect(sendCycle).not.toHaveBeenCalled();
+    expect(openCycle).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -155,79 +155,79 @@ describe('Send to Ministries confirmation', () => {
       ),
     },
     { failure: 'non-Axios', error: new Error('offline') },
-  ])('keeps Send disabled after a $failure summary failure and offers retry', async ({
+  ])('keeps Open disabled after a $failure summary failure and offers retry', async ({
     error,
   }) => {
     let finishSummary: (value: {
       eventCount: number;
       prefilledMinistryCount: number;
     }) => void = () => {};
-    getCycleSendSummary.mockRejectedValueOnce(error).mockReturnValueOnce(
+    getCycleOpenSummary.mockRejectedValueOnce(error).mockReturnValueOnce(
       new Promise((resolve) => {
         finishSummary = resolve;
       }),
     );
     const user = await openConfirmation();
-    const alert = await screen.findByTestId('cycle-send-summary-error');
-    const confirm = screen.getByTestId('confirm-cycle-send-button');
-    expect(alert).toHaveTextContent(m.cycle_send_summary_error());
+    const alert = await screen.findByTestId('cycle-open-summary-error');
+    const confirm = screen.getByTestId('confirm-cycle-open-button');
+    expect(alert).toHaveTextContent(m.cycle_open_summary_error());
     expect(confirm).toBeDisabled();
     await user.click(confirm);
-    expect(sendCycle).not.toHaveBeenCalled();
+    expect(openCycle).not.toHaveBeenCalled();
 
     await user.click(
       within(alert).getByRole('button', { name: m.event_templates_retry() }),
     );
     expect(confirm).toBeDisabled();
-    expect(sendCycle).not.toHaveBeenCalled();
+    expect(openCycle).not.toHaveBeenCalled();
     finishSummary({ eventCount: 3, prefilledMinistryCount: 1 });
-    expect(await screen.findByTestId('cycle-send-summary')).toBeVisible();
+    expect(await screen.findByTestId('cycle-open-summary')).toBeVisible();
     await waitFor(() => expect(confirm).toBeEnabled());
-    expect(getCycleSendSummary).toHaveBeenCalledTimes(2);
+    expect(getCycleOpenSummary).toHaveBeenCalledTimes(2);
     await user.click(confirm);
     await waitFor(() =>
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
     );
-    expect(sendCycle).toHaveBeenCalledTimes(1);
+    expect(openCycle).toHaveBeenCalledTimes(1);
   });
 
   it('does nothing when dismissed', async () => {
     const user = await openConfirmation();
 
     await user.click(
-      await screen.findByRole('button', { name: m.cycle_send_cancel() }),
+      await screen.findByRole('button', { name: m.cycle_open_cancel() }),
     );
 
     await waitFor(() =>
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
     );
-    expect(sendCycle).not.toHaveBeenCalled();
+    expect(openCycle).not.toHaveBeenCalled();
   });
 
   it('submits once while pending, then reports success and closes', async () => {
     let finish: () => void = () => {};
-    sendCycle.mockReturnValue(
+    openCycle.mockReturnValue(
       new Promise<void>((resolve) => {
         finish = resolve;
       }),
     );
     const user = await openConfirmation();
-    const confirm = await screen.findByTestId('confirm-cycle-send-button');
+    const confirm = await screen.findByTestId('confirm-cycle-open-button');
 
     await user.click(confirm);
     await user.click(confirm);
 
     expect(confirm).toBeDisabled();
-    expect(confirm).toHaveTextContent(m.cycle_review_sending());
-    expect(sendCycle).toHaveBeenCalledTimes(1);
+    expect(confirm).toHaveTextContent(m.cycle_review_opening());
+    expect(openCycle).toHaveBeenCalledTimes(1);
     finish();
     await waitFor(() =>
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
     );
-    expect(toast.success).toHaveBeenCalledWith(m.cycle_send_success());
+    expect(toast.success).toHaveBeenCalledWith(m.cycle_open_success());
   });
 
-  it('refreshes the Cycle and every Prepare read after Send, and leaves the builder alone', async () => {
+  it('refreshes the Cycle and every Prepare read after Open, and leaves the builder alone', async () => {
     const queryClient = new QueryClient();
     const refreshed = [
       ['cycle-details', 'cycle-1'],
@@ -241,10 +241,10 @@ describe('Send to Ministries confirmation', () => {
     for (const queryKey of [...refreshed, ...untouched]) {
       queryClient.setQueryData(queryKey, {});
     }
-    sendCycle.mockResolvedValue(undefined);
+    openCycle.mockResolvedValue(undefined);
     const user = await openConfirmation({ queryClient });
 
-    await user.click(await screen.findByTestId('confirm-cycle-send-button'));
+    await user.click(await screen.findByTestId('confirm-cycle-open-button'));
 
     await waitFor(() =>
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
@@ -256,26 +256,26 @@ describe('Send to Ministries confirmation', () => {
   });
 
   it('keeps the confirmation after a failure so the admin can retry', async () => {
-    sendCycle.mockRejectedValueOnce(new Error('network'));
-    sendCycle.mockResolvedValueOnce(undefined);
+    openCycle.mockRejectedValueOnce(new Error('network'));
+    openCycle.mockResolvedValueOnce(undefined);
     const user = await openConfirmation();
-    const confirm = await screen.findByTestId('confirm-cycle-send-button');
+    const confirm = await screen.findByTestId('confirm-cycle-open-button');
 
     await user.click(confirm);
 
-    expect(await screen.findByTestId('cycle-send-error')).toHaveTextContent(
-      m.cycle_send_failed(),
+    expect(await screen.findByTestId('cycle-open-error')).toHaveTextContent(
+      m.cycle_open_failed(),
     );
     await user.click(confirm);
     await waitFor(() =>
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
     );
-    expect(sendCycle).toHaveBeenCalledTimes(2);
+    expect(openCycle).toHaveBeenCalledTimes(2);
   });
 
   it('refreshes the authoritative state on a refusal and names the Events to repair', async () => {
     const message = m.error_invalid_cycle_events();
-    sendCycle.mockRejectedValue(
+    openCycle.mockRejectedValue(
       conflict({
         error: 'INVALID_CYCLE_EVENTS',
         message,
@@ -284,21 +284,21 @@ describe('Send to Ministries confirmation', () => {
     );
     const user = await openConfirmation();
 
-    await user.click(await screen.findByTestId('confirm-cycle-send-button'));
+    await user.click(await screen.findByTestId('confirm-cycle-open-button'));
 
-    const error = await screen.findByTestId('cycle-send-error');
+    const error = await screen.findByTestId('cycle-open-error');
     expect(error).toHaveTextContent(message);
     expect(error).toHaveTextContent('Retiro antigo');
     expect(screen.getByRole('alertdialog')).toBeVisible();
-    await waitFor(() => expect(getCycleSendSummary).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(getCycleOpenSummary).toHaveBeenCalledTimes(2));
     expect(toast.success).not.toHaveBeenCalled();
   });
 
-  it('refreshes an authoritative Sent Cycle after a summary conflict without sending or reporting success', async () => {
+  it('refreshes an authoritative Open Cycle after a summary conflict without opening or reporting success', async () => {
     getCycle
       .mockResolvedValueOnce({ state: 'draft' })
-      .mockResolvedValue({ state: 'sent' });
-    getCycleSendSummary.mockRejectedValue(
+      .mockResolvedValue({ state: 'open' });
+    getCycleOpenSummary.mockRejectedValue(
       conflict({
         error: 'ILLEGAL_STATE_TRANSITION',
         message: m.error_illegal_state_transition(),
@@ -306,53 +306,53 @@ describe('Send to Ministries confirmation', () => {
     );
     const user = userEvent.setup();
     renderWithProviders(<CycleReview />);
-    await user.click(await screen.findByTestId('send-cycle-button'));
+    await user.click(await screen.findByTestId('open-cycle-button'));
 
     await waitFor(() =>
-      expect(screen.getByTestId('cycle-state')).toHaveTextContent('sent'),
+      expect(screen.getByTestId('cycle-state')).toHaveTextContent('open'),
     );
     expect(getCycle).toHaveBeenCalledTimes(2);
-    expect(screen.queryByTestId('send-cycle-button')).not.toBeInTheDocument();
-    expect(sendCycle).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('open-cycle-button')).not.toBeInTheDocument();
+    expect(openCycle).not.toHaveBeenCalled();
     expect(toast.success).not.toHaveBeenCalled();
   });
 
-  it('shows a refused summary, such as an already-Sent Cycle, from the server', async () => {
+  it('shows a refused summary, such as an already-Open Cycle, from the server', async () => {
     const message = m.error_illegal_state_transition();
-    getCycleSendSummary.mockRejectedValue(
+    getCycleOpenSummary.mockRejectedValue(
       conflict({ error: 'ILLEGAL_STATE_TRANSITION', message }),
     );
 
     await openConfirmation();
 
-    expect(await screen.findByTestId('cycle-send-error')).toHaveTextContent(
+    expect(await screen.findByTestId('cycle-open-error')).toHaveTextContent(
       message,
     );
   });
 });
 
-describe('Send to Ministries summary refetch', () => {
+describe('Open Cycle summary refetch', () => {
   it('keeps the counts on screen while the summary refetches', async () => {
     const queryClient = new QueryClient();
     const user = userEvent.setup();
     renderWithProviders(
-      <CycleSendAction cycleId="cycle-1" cycleName="Outubro" eventCount={3} />,
+      <CycleOpenAction cycleId="cycle-1" cycleName="Outubro" eventCount={3} />,
       { queryClient },
     );
     await user.click(
-      screen.getByRole('button', { name: m.cycle_review_send() }),
+      screen.getByRole('button', { name: m.cycle_review_open() }),
     );
     expect(
-      await screen.findByText(m.cycle_send_events_other({ count: 3 })),
+      await screen.findByText(m.cycle_open_events_other({ count: 3 })),
     ).toBeVisible();
 
-    await startHangingRefetch({ queryClient, read: getCycleSendSummary });
+    await startHangingRefetch({ queryClient, read: getCycleOpenSummary });
 
     expect(
-      screen.getByText(m.cycle_send_events_other({ count: 3 })),
+      screen.getByText(m.cycle_open_events_other({ count: 3 })),
     ).toBeVisible();
     expect(
-      screen.queryByRole('status', { name: m.cycle_send_summary_loading() }),
+      screen.queryByRole('status', { name: m.cycle_open_summary_loading() }),
     ).toBeNull();
   });
 });

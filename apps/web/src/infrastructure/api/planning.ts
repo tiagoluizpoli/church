@@ -25,7 +25,7 @@ import type {
   EditPlanningEventBody,
   GetCycle200,
   GetCycleAnchors200,
-  GetCycleSendSummary200,
+  GetCycleOpenSummary200,
   GetEventTemplate200,
   GetEventTemplateUsage200,
   ListCycles200,
@@ -118,7 +118,7 @@ const getCycle = (
       );
     }
   /**
- * Rename or re-date a Draft Cycle; name, startDate and endDate are submitted together as an inclusive CalendarDay range. The Cycle never conflicts with itself. A range sharing a day with another Cycle, or excluding the Church-local start day of any owned Event, is refused; Events are never moved. Sent and Past Cycles are refused.
+ * Rename or re-date a Draft Cycle; name, startDate and endDate are submitted together as an inclusive CalendarDay range. The Cycle never conflicts with itself. A range sharing a day with another Cycle, or excluding the Church-local start day of any owned Event, is refused; Events are never moved. Open and Past Cycles are refused.
  * @summary Edit a Draft Cycle
  */
 const updateCycle = (
@@ -133,7 +133,7 @@ const updateCycle = (
       );
     }
   /**
- * Hard-delete a Draft Cycle with every Event, Time Block and participation it owns. Sent and Past Cycles are refused.
+ * Hard-delete a Draft Cycle with every Event, Time Block and participation it owns. Open and Past Cycles are refused.
  * @summary Delete a Draft Cycle
  */
 const deleteCycle = (
@@ -145,26 +145,26 @@ const deleteCycle = (
       );
     }
   /**
- * Advisory confirmation facts for a Draft Cycle: its Event count and the distinct active Ministries the Usual setup would pre-fill. Send rechecks everything itself. Refuses an empty Draft (EMPTY_CYCLE), legacy Events breaking the final-graph rules (INVALID_CYCLE_EVENTS) and Sent/Past Cycles.
- * @summary Summarize a Draft Cycle before Send
+ * Advisory confirmation facts for a Draft Cycle: its Event count and the distinct active Ministries the Usual setup would pre-fill. Open rechecks everything itself. Refuses an empty Draft (EMPTY_CYCLE), legacy Events breaking the final-graph rules (INVALID_CYCLE_EVENTS) and Open/Past Cycles.
+ * @summary Summarize a Draft Cycle before Open
  */
-const getCycleSendSummary = (
+const getCycleOpenSummary = (
     cycleId: string,
  ) => {
-      return apiClient<GetCycleSendSummary200>(
-      {url: `/api/v1/admin/cycles/${cycleId}/send-summary`, method: 'GET'
+      return apiClient<GetCycleOpenSummary200>(
+      {url: `/api/v1/admin/cycles/${cycleId}/open-summary`, method: 'GET'
     },
       );
     }
   /**
- * Send a Draft Cycle to its Ministries in one transaction: schedule its Events, pre-fill staffing from the Usual setup and enqueue one Cycle-ready Notification per User leading an active Ministry. Refuses an empty Draft (EMPTY_CYCLE), legacy Events breaking the final-graph rules (INVALID_CYCLE_EVENTS), a Draft already holding staffing (DRAFT_STAFFING_RECONCILIATION_REQUIRED) and Sent/Past Cycles (ILLEGAL_STATE_TRANSITION).
- * @summary Send a Cycle
+ * Open a Draft Cycle to its Ministries in one transaction: schedule its Events, pre-fill staffing from the Usual setup and enqueue one Cycle-ready Notification per User leading an active Ministry. Refuses an empty Draft (EMPTY_CYCLE), legacy Events breaking the final-graph rules (INVALID_CYCLE_EVENTS), a Draft already holding staffing (DRAFT_STAFFING_RECONCILIATION_REQUIRED) and Open/Past Cycles (ILLEGAL_STATE_TRANSITION).
+ * @summary Open a Cycle
  */
-const sendCycle = (
+const openCycle = (
     cycleId: string,
  ) => {
       return apiClient<null>(
-      {url: `/api/v1/admin/cycles/${cycleId}/send`, method: 'POST'
+      {url: `/api/v1/admin/cycles/${cycleId}/open`, method: 'POST'
     },
       );
     }
@@ -289,7 +289,7 @@ const applyPlanningTemplates = (
       );
     }
   /**
- * Create a one-off or multi-day Event and every one of its EventTimeBlocks together, with its participation scaffold and no staffing. A Draft Cycle saves a Draft Event; a Sent Cycle saves a scheduled Event, every active Ministry starts Not served at its Schedule stage, and affected leaders get an N10 Notification. Its Church-local start day must fall within the inclusive Cycle; its end may spill past it. A Sent Cycle refuses a start that is not in the future (TIME_IN_PAST).
+ * Create a one-off or multi-day Event and every one of its EventTimeBlocks together, with its participation scaffold and no staffing. A Draft Cycle saves a Draft Event; an Open Cycle saves a scheduled Event, every active Ministry starts Not served at its Schedule stage, and affected leaders get an N10 Notification. Its Church-local start day must fall within the inclusive Cycle; its end may spill past it. An Open Cycle refuses a start that is not in the future (TIME_IN_PAST).
  * @summary Create an Event with its Time blocks
  */
 const createPlanningEvent = (
@@ -320,7 +320,7 @@ const updatePlanningEvent = (
       );
     }
   /**
- * Hard-delete an unsent Draft Event of a Draft Cycle with its draft calendar and participation data. No Notification is created.
+ * Hard-delete a never-opened Draft Event of a Draft Cycle with its draft calendar and participation data. No Notification is created.
  * @summary Delete a Draft Event
  */
 const deletePlanningEvent = (
@@ -333,8 +333,8 @@ const deletePlanningEvent = (
       );
     }
   /**
- * Change only the title and location of an Event in a Sent Cycle; omitting the location clears it. EventTimeBlocks, Shifts and Assignments are untouched and no Notification is created. Past Cycles are read-only, and a cancelled Event is refused (EVENT_CANCELLED).
- * @summary Edit the details of a Sent Event
+ * Change only the title and location of an Event in an Open Cycle; omitting the location clears it. EventTimeBlocks, Shifts and Assignments are untouched and no Notification is created. Past Cycles are read-only, and a cancelled Event is refused (EVENT_CANCELLED).
+ * @summary Edit the details of an Open Event
  */
 const updatePlanningEventDetails = (
     cycleId: string,
@@ -349,7 +349,7 @@ const updatePlanningEventDetails = (
       );
     }
   /**
- * Preview cancelling a scheduled Event of a Sent Cycle, writing and sending nothing. Returns the scope bounds, the distinct published Volunteers who would be told (N9) and the Ministries they span, one told-count row per participating Ministry, and the open SwapRequests that would close. Advisory only: confirm recalculates. Refuses a Draft or Past Cycle or non-scheduled Event (ILLEGAL_STATE_TRANSITION) and an Event that has started (ADMIN_CANCELLATION_WINDOW_CLOSED).
+ * Preview cancelling a scheduled Event of an Open Cycle, writing and sending nothing. Returns the scope bounds, the distinct published Volunteers who would be told (N9) and the Ministries they span, one told-count row per participating Ministry, and the open SwapRequests that would close. Advisory only: confirm recalculates. Refuses a Draft or Past Cycle or non-scheduled Event (ILLEGAL_STATE_TRANSITION) and an Event that has started (ADMIN_CANCELLATION_WINDOW_CLOSED).
  * @summary Preview cancelling an Event
  */
 const previewPlanningEventCancellation = (
@@ -362,7 +362,7 @@ const previewPlanningEventCancellation = (
       );
     }
   /**
- * Irreversibly cancel a scheduled Event of a Sent Cycle. The confirmation must be the request locale's fixed word (cancel / cancelar), trimmed and case-insensitive, else 422 VALIDATION_ERROR reason CANCEL_CONFIRMATION. Recalculates the impact under the Church and Event Participation locks, then in one transaction: soft-cancels and audits (event_cancelled, acting User) every active Assignment, closes their open SwapRequests as covered without N8, deletes their UnavailableShifts, drops only their last-told entries, enqueues N9 per published Volunteer and N10 per leader, and cancels the Event. Returns the actual impact. Refuses as preview does; a racing confirm gets ILLEGAL_STATE_TRANSITION.
+ * Irreversibly cancel a scheduled Event of an Open Cycle. The confirmation must be the request locale's fixed word (cancel / cancelar), trimmed and case-insensitive, else 422 VALIDATION_ERROR reason CANCEL_CONFIRMATION. Recalculates the impact under the Church and Event Participation locks, then in one transaction: soft-cancels and audits (event_cancelled, acting User) every active Assignment, closes their open SwapRequests as covered without N8, deletes their UnavailableShifts, drops only their last-told entries, enqueues N9 per published Volunteer and N10 per leader, and cancels the Event. Returns the actual impact. Refuses as preview does; a racing confirm gets ILLEGAL_STATE_TRANSITION.
  * @summary Cancel an Event
  */
 const cancelPlanningEvent = (
@@ -411,7 +411,7 @@ const setPlanningEventTimeBlockHidden = (
       );
     }
   /**
- * Preview moving a scheduled Event of a Sent Cycle to a new start, writing and sending nothing. Returns the proposed Event and EventTimeBlock bounds (duration preserved, one delta for the Event, its EventTimeBlocks and Shifts) and a typed clash row, with Volunteer and Ministry identities, for each active Assignment that would strictly overlap another active Assignment of the Church (touching ends are compatible). Advisory only: a later confirm recalculates. Refuses a Past Cycle or non-scheduled Event (ILLEGAL_STATE_TRANSITION), an Event that has started or a target start that is not in the future (MOVE_WINDOW_CLOSED) and a final start day outside the inclusive Cycle (EVENT_OUTSIDE_CYCLE); the end may spill.
+ * Preview moving a scheduled Event of an Open Cycle to a new start, writing and sending nothing. Returns the proposed Event and EventTimeBlock bounds (duration preserved, one delta for the Event, its EventTimeBlocks and Shifts) and a typed clash row, with Volunteer and Ministry identities, for each active Assignment that would strictly overlap another active Assignment of the Church (touching ends are compatible). Advisory only: a later confirm recalculates. Refuses a Past Cycle or non-scheduled Event (ILLEGAL_STATE_TRANSITION), an Event that has started or a target start that is not in the future (MOVE_WINDOW_CLOSED) and a final start day outside the inclusive Cycle (EVENT_OUTSIDE_CYCLE); the end may spill.
  * @summary Preview moving an Event
  */
 const previewPlanningEventMove = (
@@ -427,7 +427,7 @@ const previewPlanningEventMove = (
       );
     }
   /**
- * Move a scheduled Event of a Sent Cycle to a new start. Recalculates the clashes under the Church lock shared with Assignment creation (never trusting a preview), applies one delta to the Event, its active EventTimeBlocks and their Shifts, and withdraws only the active Assignments that would strictly overlap another active Assignment of the Church: each is audited, its open SwapRequest closes as covered, and it is deleted. Kept Assignments keep their identity, UnavailableShifts and open SwapRequests; last-told snapshots are untouched, so Send updates tells Volunteers. Returns the moved graph and the actual withdrawals. Refuses as preview does, and a start equal to the current one (MOVE_UNCHANGED).
+ * Move a scheduled Event of an Open Cycle to a new start. Recalculates the clashes under the Church lock shared with Assignment creation (never trusting a preview), applies one delta to the Event, its active EventTimeBlocks and their Shifts, and withdraws only the active Assignments that would strictly overlap another active Assignment of the Church: each is audited, its open SwapRequest closes as covered, and it is deleted. Kept Assignments keep their identity, UnavailableShifts and open SwapRequests; last-told snapshots are untouched, so Send updates tells Volunteers. Returns the moved graph and the actual withdrawals. Refuses as preview does, and a start equal to the current one (MOVE_UNCHANGED).
  * @summary Move an Event
  */
 const movePlanningEvent = (
@@ -443,8 +443,8 @@ const movePlanningEvent = (
       );
     }
   /**
- * Preview new bounds and EventTimeBlocks for a scheduled Event of a Sent Cycle, writing and sending nothing. A block with `id` keeps that active block, one without is added and a left-out block is dropped. Each kept Shift keeps its share of its block. Returns the proposed bounds, a row per kept, added or dropped block and a typed clash row, with Volunteer and Ministry identities, for each active Assignment whose new Shift would strictly overlap another active Assignment of its Volunteer (touching ends are compatible; of two of the Event's own, the earlier is kept). Advisory only: a later apply recalculates. Allowed while the Event runs. Refuses a Past Cycle or non-scheduled Event (ILLEGAL_STATE_TRANSITION), an ended Event (EDIT_WINDOW_CLOSED), a new or changed time that is not in the future (TIME_IN_PAST: a past time may only stay as stored), a proposal breaking the final-graph rules (VALIDATION_ERROR, EVENT_OUTSIDE_CYCLE), a dropped block with active Assignments (STAFFED_EVENT_TIME_BLOCK_DROP: cancel it instead) and an unknown or foreign block (404).
- * @summary Preview editing a sent Event
+ * Preview new bounds and EventTimeBlocks for a scheduled Event of an Open Cycle, writing and sending nothing. A block with `id` keeps that active block, one without is added and a left-out block is dropped. Each kept Shift keeps its share of its block. Returns the proposed bounds, a row per kept, added or dropped block and a typed clash row, with Volunteer and Ministry identities, for each active Assignment whose new Shift would strictly overlap another active Assignment of its Volunteer (touching ends are compatible; of two of the Event's own, the earlier is kept). Advisory only: a later apply recalculates. Allowed while the Event runs. Refuses a Past Cycle or non-scheduled Event (ILLEGAL_STATE_TRANSITION), an ended Event (EDIT_WINDOW_CLOSED), a new or changed time that is not in the future (TIME_IN_PAST: a past time may only stay as stored), a proposal breaking the final-graph rules (VALIDATION_ERROR, EVENT_OUTSIDE_CYCLE), a dropped block with active Assignments (STAFFED_EVENT_TIME_BLOCK_DROP: cancel it instead) and an unknown or foreign block (404).
+ * @summary Preview editing an open Event
  */
 const previewPlanningEventEdit = (
     cycleId: string,
@@ -459,8 +459,8 @@ const previewPlanningEventEdit = (
       );
     }
   /**
- * Apply new bounds and EventTimeBlocks to a scheduled Event of a Sent Cycle, with the body of the edit preview. Recalculates the clashes under the Church lock shared with Assignment creation (never trusting a preview) and withdraws only the active Assignments whose new Shift would strictly overlap another active Assignment of their Volunteer: each is audited, its open SwapRequest closes as covered, and it is deleted. The Event and its kept blocks take the new times, a Shift still to come keeping its share of the rest of its block, a running one its start and an ended one its times; kept Assignments keep their identity, UnavailableShifts and open SwapRequests. A block without `id` is added with a Shift per Participation; a left-out unstaffed block is cancelled, never deleted. Last-told snapshots are untouched, so Send updates tells Volunteers (never about a started Shift); the leaders of the affected Ministries get the Event changed alert. Returns the edited graph and the actual withdrawals. Refuses as the preview does.
- * @summary Edit a sent Event
+ * Apply new bounds and EventTimeBlocks to a scheduled Event of an Open Cycle, with the body of the edit preview. Recalculates the clashes under the Church lock shared with Assignment creation (never trusting a preview) and withdraws only the active Assignments whose new Shift would strictly overlap another active Assignment of their Volunteer: each is audited, its open SwapRequest closes as covered, and it is deleted. The Event and its kept blocks take the new times, a Shift still to come keeping its share of the rest of its block, a running one its start and an ended one its times; kept Assignments keep their identity, UnavailableShifts and open SwapRequests. A block without `id` is added with a Shift per Participation; a left-out unstaffed block is cancelled, never deleted. Last-told snapshots are untouched, so Send updates tells Volunteers (never about a started Shift); the leaders of the affected Ministries get the Event changed alert. Returns the edited graph and the actual withdrawals. Refuses as the preview does.
+ * @summary Edit an open Event
  */
 const editPlanningEvent = (
     cycleId: string,
@@ -491,7 +491,7 @@ const createPlanningEventTimeBlock = (
       );
     }
   /**
- * Preview moving one EventTimeBlock of a scheduled Event in a Sent Cycle to a new start, writing and sending nothing. Only that block and its Shifts move (duration preserved); the Event bounds stretch to contain it, never shrink. Returns the proposed bounds and a typed clash row for each active Assignment of the block that would strictly overlap another active Assignment of the Church. Advisory only: a later confirm recalculates. Refuses as the Event move does; an unknown or foreign block is 404.
+ * Preview moving one EventTimeBlock of a scheduled Event in an Open Cycle to a new start, writing and sending nothing. Only that block and its Shifts move (duration preserved); the Event bounds stretch to contain it, never shrink. Returns the proposed bounds and a typed clash row for each active Assignment of the block that would strictly overlap another active Assignment of the Church. Advisory only: a later confirm recalculates. Refuses as the Event move does; an unknown or foreign block is 404.
  * @summary Preview moving an EventTimeBlock
  */
 const previewPlanningEventTimeBlockMove = (
@@ -508,7 +508,7 @@ const previewPlanningEventTimeBlockMove = (
       );
     }
   /**
- * Move one EventTimeBlock of a scheduled Event in a Sent Cycle to a new start under the same Church lock and recalculation as an Event move. Only that block and its Shifts move; the Event bounds stretch, never shrink. Withdraws only the active Assignments of the block that would strictly overlap another active Assignment, with established removal behavior. Returns the moved graph and the actual withdrawals. Refuses a start equal to the current one (MOVE_UNCHANGED).
+ * Move one EventTimeBlock of a scheduled Event in an Open Cycle to a new start under the same Church lock and recalculation as an Event move. Only that block and its Shifts move; the Event bounds stretch, never shrink. Withdraws only the active Assignments of the block that would strictly overlap another active Assignment, with established removal behavior. Returns the moved graph and the actual withdrawals. Refuses a start equal to the current one (MOVE_UNCHANGED).
  * @summary Move an EventTimeBlock
  */
 const movePlanningEventTimeBlock = (
@@ -525,7 +525,7 @@ const movePlanningEventTimeBlock = (
       );
     }
   /**
- * Preview cancelling one future EventTimeBlock of a scheduled Event in a Sent Cycle, writing and sending nothing. Same impact shape as the Event preview, limited to that block. Refuses as the Event preview does; a block that has started is ADMIN_CANCELLATION_WINDOW_CLOSED, a cancelled block is ILLEGAL_STATE_TRANSITION, an unknown or foreign block is 404.
+ * Preview cancelling one future EventTimeBlock of a scheduled Event in an Open Cycle, writing and sending nothing. Same impact shape as the Event preview, limited to that block. Refuses as the Event preview does; a block that has started is ADMIN_CANCELLATION_WINDOW_CLOSED, a cancelled block is ILLEGAL_STATE_TRANSITION, an unknown or foreign block is 404.
  * @summary Preview cancelling an EventTimeBlock
  */
 const previewPlanningEventTimeBlockCancellation = (
@@ -539,7 +539,7 @@ const previewPlanningEventTimeBlockCancellation = (
       );
     }
   /**
- * Irreversibly cancel one future EventTimeBlock of a scheduled Event in a Sent Cycle, under the same confirmation word, locks and single transaction as an Event cancellation but limited to that block: only its Assignments, SwapRequests, UnavailableShifts and last-told entries are touched, N9 lists only its published Shifts and N10 carries the block bounds. The Event and sibling blocks are untouched. Returns the actual impact.
+ * Irreversibly cancel one future EventTimeBlock of a scheduled Event in an Open Cycle, under the same confirmation word, locks and single transaction as an Event cancellation but limited to that block: only its Assignments, SwapRequests, UnavailableShifts and last-told entries are touched, N9 lists only its published Shifts and N10 carries the block bounds. The Event and sibling blocks are untouched. Returns the actual impact.
  * @summary Cancel an EventTimeBlock
  */
 const cancelPlanningEventTimeBlock = (
@@ -587,7 +587,7 @@ const deletePlanningEventTimeBlock = (
       );
     }
   /**
- * Set a Ministry's defaultDirection (all_in or all_out) for source-linked EventTimeBlocks with no UsualSetup entry at Send: all_out (the default) excludes them, all_in includes them with one whole-block Shift and no requirements. An explicit UsualSetup entry always wins, and source-less blocks are never auto-included.
+ * Set a Ministry's defaultDirection (all_in or all_out) for source-linked EventTimeBlocks with no UsualSetup entry at Open: all_out (the default) excludes them, all_in includes them with one whole-block Shift and no requirements. An explicit UsualSetup entry always wins, and source-less blocks are never auto-included.
  * @summary Set a Ministry's default direction
  */
 const setMinistryDefaultDirection = (
@@ -601,15 +601,15 @@ const setMinistryDefaultDirection = (
     },
       );
     }
-  return {createCycle,listCycles,getCycleAnchors,getCycle,updateCycle,deleteCycle,getCycleSendSummary,sendCycle,createEventTemplate,listEventTemplates,getEventTemplate,updateEventTemplate,deleteEventTemplate,getEventTemplateUsage,listTemplatePrecedences,changeTemplatePrecedence,applyPlanningTemplates,createPlanningEvent,updatePlanningEvent,deletePlanningEvent,updatePlanningEventDetails,previewPlanningEventCancellation,cancelPlanningEvent,setPlanningEventHidden,setPlanningEventTimeBlockHidden,previewPlanningEventMove,movePlanningEvent,previewPlanningEventEdit,editPlanningEvent,createPlanningEventTimeBlock,previewPlanningEventTimeBlockMove,movePlanningEventTimeBlock,previewPlanningEventTimeBlockCancellation,cancelPlanningEventTimeBlock,updatePlanningEventTimeBlock,deletePlanningEventTimeBlock,setMinistryDefaultDirection}};
+  return {createCycle,listCycles,getCycleAnchors,getCycle,updateCycle,deleteCycle,getCycleOpenSummary,openCycle,createEventTemplate,listEventTemplates,getEventTemplate,updateEventTemplate,deleteEventTemplate,getEventTemplateUsage,listTemplatePrecedences,changeTemplatePrecedence,applyPlanningTemplates,createPlanningEvent,updatePlanningEvent,deletePlanningEvent,updatePlanningEventDetails,previewPlanningEventCancellation,cancelPlanningEvent,setPlanningEventHidden,setPlanningEventTimeBlockHidden,previewPlanningEventMove,movePlanningEvent,previewPlanningEventEdit,editPlanningEvent,createPlanningEventTimeBlock,previewPlanningEventTimeBlockMove,movePlanningEventTimeBlock,previewPlanningEventTimeBlockCancellation,cancelPlanningEventTimeBlock,updatePlanningEventTimeBlock,deletePlanningEventTimeBlock,setMinistryDefaultDirection}};
 export type CreateCycleResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPlanning>['createCycle']>>>
 export type ListCyclesResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPlanning>['listCycles']>>>
 export type GetCycleAnchorsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPlanning>['getCycleAnchors']>>>
 export type GetCycleResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPlanning>['getCycle']>>>
 export type UpdateCycleResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPlanning>['updateCycle']>>>
 export type DeleteCycleResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPlanning>['deleteCycle']>>>
-export type GetCycleSendSummaryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPlanning>['getCycleSendSummary']>>>
-export type SendCycleResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPlanning>['sendCycle']>>>
+export type GetCycleOpenSummaryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPlanning>['getCycleOpenSummary']>>>
+export type OpenCycleResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPlanning>['openCycle']>>>
 export type CreateEventTemplateResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPlanning>['createEventTemplate']>>>
 export type ListEventTemplatesResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPlanning>['listEventTemplates']>>>
 export type GetEventTemplateResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPlanning>['getEventTemplate']>>>

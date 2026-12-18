@@ -339,14 +339,14 @@ function applyTemplates(fixture: Seed) {
   });
 }
 
-function send(fixture: Seed, locale?: string) {
-  return post(`/admin/cycles/${fixture.cycleId}/send`, undefined, locale);
+function open(fixture: Seed, locale?: string) {
+  return post(`/admin/cycles/${fixture.cycleId}/open`, undefined, locale);
 }
 
 async function summary(fixture: Seed) {
   const response = await app.inject({
     method: 'GET',
-    url: `/api/v1/admin/cycles/${fixture.cycleId}/send-summary`,
+    url: `/api/v1/admin/cycles/${fixture.cycleId}/open-summary`,
   });
   expect(response.statusCode).toBe(200);
   return response.json();
@@ -557,7 +557,7 @@ async function waitForBlockedPid(
   throw new Error('Request did not reach the expected PostgreSQL lock');
 }
 
-describe('POST /admin/cycles/:cycleId/send pre-fills staffing from the latest Usual setup', () => {
+describe('POST /admin/cycles/:cycleId/open pre-fills staffing from the latest Usual setup', () => {
   it('applies calendar copies only, then seeds setup saved after Apply with exact indexed counts and precedence', async () => {
     const fixture = await seed();
     expect((await applyTemplates(fixture)).statusCode).toBe(201);
@@ -566,7 +566,7 @@ describe('POST /admin/cycles/:cycleId/send pre-fills staffing from the latest Us
       shifts: [],
     });
 
-    // Saved after Apply, before Send.
+    // Saved after Apply, before Open.
     expect(
       (
         await saveSetup(
@@ -599,7 +599,7 @@ describe('POST /admin/cycles/:cycleId/send pre-fills staffing from the latest Us
       prefilledMinistryCount: 2,
     });
 
-    expect((await send(fixture)).statusCode).toBe(204);
+    expect((await open(fixture)).statusCode).toBe(204);
 
     expect(await staffing(fixture.cycleId)).toEqual({
       // all_in without an entry: every block; Worship: its serving blocks;
@@ -665,7 +665,7 @@ describe('POST /admin/cycles/:cycleId/send pre-fills staffing from the latest Us
       ],
     });
     expect(await cycleState(fixture.cycleId)).toEqual({
-      state: 'sent',
+      state: 'open',
       events: ['scheduled'],
     });
   });
@@ -677,7 +677,7 @@ describe('POST /admin/cycles/:cycleId/send pre-fills staffing from the latest Us
     expect((await applyTemplates(fixture)).statusCode).toBe(201);
     // Created after the Events, so nothing of it exists on them yet.
     const late = await buildMinistry({ db, churchId, name: 'Late' });
-    // Also late, but never set up: Send pre-fills nothing of it.
+    // Also late, but never set up: Open pre-fills nothing of it.
     const unset = await buildMinistry({ db, churchId, name: 'Unset' });
     const usher = await buildSector({
       db,
@@ -713,7 +713,7 @@ describe('POST /admin/cycles/:cycleId/send pre-fills staffing from the latest Us
       prefilledMinistryCount: 2,
     });
 
-    expect((await send(fixture)).statusCode).toBe(204);
+    expect((await open(fixture)).statusCode).toBe(204);
 
     const { inclusions, shifts } = await staffing(fixture.cycleId);
     expect(inclusions.filter(({ ministry }) => ministry === 'Late')).toEqual([
@@ -794,7 +794,7 @@ describe('POST /admin/cycles/:cycleId/send pre-fills staffing from the latest Us
       ).statusCode,
     ).toBe(200);
 
-    expect((await send(fixture)).statusCode).toBe(204);
+    expect((await open(fixture)).statusCode).toBe(204);
 
     const { shifts } = await staffing(fixture.cycleId);
     expect(shifts.filter((row) => row.block !== 'Night')).toEqual([
@@ -836,7 +836,7 @@ describe('POST /admin/cycles/:cycleId/send pre-fills staffing from the latest Us
     ]);
   });
 
-  it('keeps Sent staffing, Assignments and availability unchanged after later setup saves and refuses a repeat Send', async () => {
+  it('keeps Open staffing, Assignments and availability unchanged after later setup saves and refuses a repeat Open', async () => {
     const fixture = await seed();
     const db = schedulingTestDb;
     await saveSetup(
@@ -845,8 +845,8 @@ describe('POST /admin/cycles/:cycleId/send pre-fills staffing from the latest Us
       SERVING_WELCOME(fixture),
     );
     await applyTemplates(fixture);
-    expect((await send(fixture)).statusCode).toBe(204);
-    const sent = await staffing(fixture.cycleId);
+    expect((await open(fixture)).statusCode).toBe(204);
+    const opened = await staffing(fixture.cycleId);
 
     const [requirement] = await db
       .select()
@@ -894,11 +894,11 @@ describe('POST /admin/cycles/:cycleId/send pre-fills staffing from the latest Us
         })
       ).statusCode,
     ).toBe(200);
-    const repeat = await send(fixture, 'en');
+    const repeat = await open(fixture, 'en');
     expect(repeat.statusCode).toBe(409);
     expect(repeat.json()).toMatchObject({ error: 'ILLEGAL_STATE_TRANSITION' });
 
-    expect(await staffing(fixture.cycleId)).toEqual(sent);
+    expect(await staffing(fixture.cycleId)).toEqual(opened);
     expect(await db.select().from(unavailableShift)).toHaveLength(1);
     expect(
       (await db.select().from(shiftRequirement)).find(
@@ -907,11 +907,11 @@ describe('POST /admin/cycles/:cycleId/send pre-fills staffing from the latest Us
     ).toEqual(requirement.shift_requirement);
   });
 
-  it('serializes simultaneous Sends so staffing is created once', async () => {
+  it('serializes simultaneous Opens so staffing is created once', async () => {
     const fixture = await seed();
     await applyTemplates(fixture);
 
-    const results = await Promise.all([send(fixture), send(fixture)]);
+    const results = await Promise.all([open(fixture), open(fixture)]);
 
     expect(results.map(({ statusCode }) => statusCode).sort()).toEqual([
       204, 409,
@@ -923,7 +923,7 @@ describe('POST /admin/cycles/:cycleId/send pre-fills staffing from the latest Us
     expect(await queuedCount()).toBe(1);
   });
 
-  it('makes a usual-answer save wait for a Send that copied it, so the served block keeps its Shifts', async () => {
+  it('makes a usual-answer save wait for an Open that copied it, so the served block keeps its Shifts', async () => {
     const fixture = await seed();
     const db = schedulingTestDb;
     await saveSetup(
@@ -955,16 +955,16 @@ describe('POST /admin/cycles/:cycleId/send pre-fills staffing from the latest Us
     try {
       await blocker.query('BEGIN');
       const blockerPid = await readBackendPid(blocker);
-      // Send pauses at its first Worship Shift (the foreign key check), after
+      // Open pauses at its first Worship Shift (the foreign key check), after
       // it copied the usual answers.
       await blocker.query(
         'SELECT id FROM ministry_participation WHERE id = $1 FOR UPDATE',
         [participation.id],
       );
-      const sent = send(fixture).then((result) => result);
-      pending.push(sent);
-      const sendPid = await waitForBlockedPid(blocker, blockerPid);
-      if (sendPid === undefined) throw new Error('Send never paused');
+      const opened = open(fixture).then((result) => result);
+      pending.push(opened);
+      const openPid = await waitForBlockedPid(blocker, blockerPid);
+      if (openPid === undefined) throw new Error('Open never paused');
       let saveSettled = false;
       const saved = saveSetup(fixture.worship.id, fixture.welcome.id, {
         serves: false,
@@ -976,10 +976,10 @@ describe('POST /admin/cycles/:cycleId/send pre-fills staffing from the latest Us
       });
       pending.push(saved);
       expect(
-        await waitForBlockedPid(blocker, sendPid, () => saveSettled),
+        await waitForBlockedPid(blocker, openPid, () => saveSettled),
       ).toBeDefined();
       await blocker.query('COMMIT');
-      expect((await sent).statusCode).toBe(204);
+      expect((await opened).statusCode).toBe(204);
       expect((await saved).statusCode).toBe(200);
     } finally {
       await blocker.query('ROLLBACK');
@@ -1004,7 +1004,7 @@ describe('POST /admin/cycles/:cycleId/send pre-fills staffing from the latest Us
     const sunday = await appliedSunday(fixture);
     expect((await editSunday({ fixture, sunday })).statusCode).toBe(200);
 
-    expect((await send(fixture)).statusCode).toBe(204);
+    expect((await open(fixture)).statusCode).toBe(204);
 
     const { shifts } = await staffing(fixture.cycleId);
     expect(
@@ -1030,17 +1030,17 @@ describe('POST /admin/cycles/:cycleId/send pre-fills staffing from the latest Us
     expect(shifts.filter((row) => row.block === 'Lunch')).toEqual([]);
   });
 
-  it('serializes a concurrent Event edit and Send into one valid order that never edits the Sent calendar', async () => {
+  it('serializes a concurrent Event edit and Open into one valid order that never edits the Open calendar', async () => {
     const fixture = await seed();
     await applyTemplates(fixture);
     const sunday = await appliedSunday(fixture);
 
-    const [edit, sent] = await Promise.all([
+    const [edit, opened] = await Promise.all([
       editSunday({ fixture, sunday }),
-      send(fixture),
+      open(fixture),
     ]);
 
-    expect(sent.statusCode).toBe(204);
+    expect(opened.statusCode).toBe(204);
     const [stored] = await schedulingTestDb
       .select({ title: event.title, status: event.status })
       .from(event)
@@ -1051,7 +1051,7 @@ describe('POST /admin/cycles/:cycleId/send pre-fills staffing from the latest Us
       .where(eq(eventTimeBlock.eventId, sunday.eventId))
       .orderBy(asc(eventTimeBlock.startTime));
     if (edit.statusCode === 200) {
-      // Edit first: Send scheduled the edited graph.
+      // Edit first: Open scheduled the edited graph.
       expect(stored).toEqual({ title: 'Edited Sunday', status: 'scheduled' });
       expect(blocks.map(({ label }) => label)).toEqual([
         'Arrival',
@@ -1059,7 +1059,7 @@ describe('POST /admin/cycles/:cycleId/send pre-fills staffing from the latest Us
         'Lunch',
       ]);
     } else {
-      // Send first: the stale edit is refused and the Sent calendar stays.
+      // Open first: the stale edit is refused and the Open calendar stays.
       expect(edit.statusCode).toBe(409);
       expect(edit.json().error).toBe('ILLEGAL_STATE_TRANSITION');
       expect(stored).toEqual({ title: 'Sunday', status: 'scheduled' });
@@ -1079,7 +1079,7 @@ describe('POST /admin/cycles/:cycleId/send pre-fills staffing from the latest Us
     // insert fail after other Ministries' rows were written.
     await schedulingTestDb.delete(sector).where(eq(sector.id, fixture.door.id));
 
-    expect((await send(fixture)).statusCode).toBe(500);
+    expect((await open(fixture)).statusCode).toBe(500);
 
     expect(await staffing(fixture.cycleId)).toEqual({
       inclusions: [],
@@ -1156,8 +1156,8 @@ describe('POST /admin/cycles/:cycleId/send pre-fills staffing from the latest Us
     });
     const before = await staffing(fixture.cycleId);
 
-    const english = await send(fixture, 'en');
-    const portuguese = await send(fixture);
+    const english = await open(fixture, 'en');
+    const portuguese = await open(fixture);
 
     expect(english.statusCode).toBe(409);
     expect(english.json()).toEqual({

@@ -209,7 +209,7 @@ describe('Schedule publish authorization and refusals', () => {
       name: 'Future',
       startDate: new Date('2035-01-01T00:00:00Z'),
       endDate: new Date('2035-02-01T00:00:00Z'),
-      state: 'sent',
+      state: 'open',
     });
     const graph = await createSchedulingPhase3EventGraph({
       churchId: seed.churchId,

@@ -67,7 +67,7 @@ export class DrizzlePublicEventRepository implements PublicEventRepository {
       .where(
         and(
           withChurchIsolation({ table: event, churchId }),
-          eq(cycle.hasBeenSent, true),
+          eq(cycle.hasBeenOpened, true),
           // A draft Event is never shown publicly.
           ne(event.status, 'draft'),
           eq(eventTimeBlock.isPublic, true),

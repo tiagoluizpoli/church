@@ -67,7 +67,7 @@ export interface SelectedCycleInput {
 
 export interface CyclesTableRowInput {
   cycle: CycleSummary;
-  /** The Sent Cycle running today, as the server named it. */
+  /** The Open Cycle running today, as the server named it. */
   currentCycleId?: string | null;
 }
 
@@ -137,11 +137,6 @@ export interface ErrorStatusInput {
   error: unknown;
 }
 
-export interface CompareRowsInput {
-  left: CycleCalendarTableRow;
-  right: CycleCalendarTableRow;
-}
-
 export interface GroupRowsByWeekInput {
   rows: CycleCalendarTableRow[];
   timeZone: string;
@@ -154,7 +149,7 @@ export interface EventSpanLabelInput {
 }
 
 export interface CanCancelEventTimeBlockInput {
-  /** The Event allows block cancellation: Sent Cycle, scheduled Event. */
+  /** The Event allows block cancellation: Open Cycle, scheduled Event. */
   eventAllows: boolean;
   status: string;
   start: string;

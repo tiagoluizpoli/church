@@ -555,7 +555,7 @@ describe('volunteer dashboard', () => {
             name: 'August',
             startDate: parseCalendarDay({ value: '2026-08-01' }),
             endDate: parseCalendarDay({ value: '2026-08-31' }),
-            state: 'sent',
+            state: 'open',
           },
         }),
       ]);

@@ -414,7 +414,7 @@ interface StaffedSundayInput {
  * also serves the Other Event 13–14 and Bia, on Media too, serves it 14–15.
  */
 async function seedStaffedSunday({ churchId, ministryId }: StaffedSundayInput) {
-  const cycle = await seedCycle({ churchId, state: 'sent' });
+  const cycle = await seedCycle({ churchId, state: 'open' });
   const sunday = await seedScheduledEvent({ churchId, cycleId: cycle.id });
   const other = await seedScheduledEvent({
     churchId,
@@ -487,7 +487,7 @@ async function seedStaffedSunday({ churchId, ministryId }: StaffedSundayInput) {
 describe('POST /admin/cycles/:cycleId/events/:eventId/edit/preview', () => {
   it('proposes the new bounds with a row per kept, added and dropped block, and writes nothing', async () => {
     const seed = await signIn();
-    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'sent' });
+    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'open' });
     const sunday = await seedScheduledEvent({
       churchId: seed.churchAId,
       cycleId: cycle.id,
@@ -548,7 +548,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit/preview', () => {
 
   it('previews an edit of an Event that is running', async () => {
     const seed = await signIn();
-    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'sent' });
+    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'open' });
     const sunday = await seedScheduledEvent({
       churchId: seed.churchAId,
       cycleId: cycle.id,
@@ -579,7 +579,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit/preview', () => {
 
   it('refuses an Event that has ended with a localized EDIT_WINDOW_CLOSED', async () => {
     const seed = await signIn();
-    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'sent' });
+    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'open' });
     const sunday = await seedScheduledEvent({
       churchId: seed.churchAId,
       cycleId: cycle.id,
@@ -743,7 +743,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit/preview', () => {
     ],
   ] as const)('refuses %s with VALIDATION_ERROR', async (_name, change, reason, field) => {
     const seed = await signIn();
-    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'sent' });
+    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'open' });
     const sunday = await seedScheduledEvent({
       churchId: seed.churchAId,
       cycleId: cycle.id,
@@ -765,7 +765,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit/preview', () => {
 
   it('refuses an empty label with VALIDATION_ERROR', async () => {
     const seed = await signIn();
-    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'sent' });
+    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'open' });
     const sunday = await seedScheduledEvent({
       churchId: seed.churchAId,
       cycleId: cycle.id,
@@ -790,8 +790,8 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit/preview', () => {
 
   it.each([
     ['a Draft Cycle', 'draft', 'scheduled'],
-    ['a Past Cycle', 'past-from-sent', 'scheduled'],
-    ['a Draft Event of a Sent Cycle', 'sent', 'draft'],
+    ['a Past Cycle', 'past-from-open', 'scheduled'],
+    ['a Draft Event of an Open Cycle', 'open', 'draft'],
   ] as const)('refuses %s with ILLEGAL_STATE_TRANSITION', async (_name, cycleState, eventStatus) => {
     const seed = await signIn();
     const cycle = await seedCycle({
@@ -818,7 +818,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit/preview', () => {
 
   it('answers 404 to a block of another Event and across Churches', async () => {
     const seed = await signIn();
-    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'sent' });
+    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'open' });
     const sunday = await seedScheduledEvent({
       churchId: seed.churchAId,
       cycleId: cycle.id,
@@ -834,7 +834,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit/preview', () => {
       db,
       churchId: seed.churchBId,
       name: 'Foreign',
-      state: 'sent',
+      state: 'open',
       startDate: parseCalendarDay({ value: CYCLE_START }),
       endDate: parseCalendarDay({ value: CYCLE_END }),
     });
@@ -872,7 +872,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit/preview', () => {
 
   it('answers 403 to a non-admin', async () => {
     const seed = await signIn({ persona: 'member' });
-    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'sent' });
+    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'open' });
     const sunday = await seedScheduledEvent({
       churchId: seed.churchAId,
       cycleId: cycle.id,
@@ -1039,7 +1039,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit', () => {
 
   it('extends an Event that is running', async () => {
     const seed = await signIn();
-    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'sent' });
+    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'open' });
     const sunday = await seedScheduledEvent({
       churchId: seed.churchAId,
       cycleId: cycle.id,
@@ -1077,7 +1077,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit', () => {
   it('keeps the past of a running block: an ended Shift stays, a running one keeps its start, the rest follows', async () => {
     const seed = await signIn();
     const churchId = seed.churchAId;
-    const cycle = await seedCycle({ churchId, state: 'sent' });
+    const cycle = await seedCycle({ churchId, state: 'open' });
     const sunday = await seedScheduledEvent({ churchId, cycleId: cycle.id });
     const participation = await buildMinistryParticipation({
       db,
@@ -1128,7 +1128,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit', () => {
 
   it('refuses an Event that has ended with EDIT_WINDOW_CLOSED and writes nothing', async () => {
     const seed = await signIn();
-    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'sent' });
+    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'open' });
     const sunday = await seedScheduledEvent({
       churchId: seed.churchAId,
       cycleId: cycle.id,
@@ -1155,7 +1155,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit', () => {
     const churchId = seed.churchAId;
     const { cycle, sunday } = staffed
       ? await seedStaffedSunday({ churchId, ministryId: seed.ministryAId })
-      : await seedCycle({ churchId, state: 'sent' }).then(async (cycle) => ({
+      : await seedCycle({ churchId, state: 'open' }).then(async (cycle) => ({
           cycle,
           sunday: await seedScheduledEvent({ churchId, cycleId: cycle.id }),
         }));
@@ -1467,7 +1467,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit', () => {
 
   it('cancels a dropped unstaffed block, keeping it visible as cancelled', async () => {
     const seed = await signIn();
-    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'sent' });
+    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'open' });
     const sunday = await seedScheduledEvent({
       churchId: seed.churchAId,
       cycleId: cycle.id,
@@ -1539,7 +1539,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit', () => {
         time: parseTimeOfDay({ value: time }),
         timeZone,
       });
-    const cycle = await seedCycle({ churchId, state: 'sent' });
+    const cycle = await seedCycle({ churchId, state: 'open' });
     const vigil = await buildEvent({
       db,
       churchId,
@@ -1638,7 +1638,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit', () => {
       db,
       churchId: seed.churchBId,
       name: 'Foreign',
-      state: 'sent',
+      state: 'open',
       startDate: parseCalendarDay({ value: CYCLE_START }),
       endDate: parseCalendarDay({ value: CYCLE_END }),
     });
@@ -1660,7 +1660,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit', () => {
 
   it('answers 403 to a non-admin', async () => {
     const seed = await signIn({ persona: 'member' });
-    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'sent' });
+    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'open' });
     const sunday = await seedScheduledEvent({
       churchId: seed.churchAId,
       cycleId: cycle.id,

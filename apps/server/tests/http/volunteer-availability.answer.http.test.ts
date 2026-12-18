@@ -172,7 +172,7 @@ async function seedCheck() {
     name: 'September',
     startDate: new Date('2026-09-01'),
     endDate: new Date('2026-09-30'),
-    state: 'sent',
+    state: 'open',
   });
   const member = await seedVolunteerMembership({
     churchId,

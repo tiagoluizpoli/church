@@ -103,7 +103,7 @@ export interface UpdatePlanningEventManagerInput {
   eventTimeBlocks: PlanningEventTimeBlockEdit[];
 }
 
-/** Title and location of a Sent Event; nothing else in the graph changes. */
+/** Title and location of an Open Event; nothing else in the graph changes. */
 export interface UpdatePlanningEventDetailsManagerInput {
   churchId: ChurchId;
   cycleId: CycleId;
@@ -192,7 +192,7 @@ export interface PlanningEditTimeBlock {
   endTime: Date;
 }
 
-/** The complete proposed bounds and blocks of a scheduled Event of a Sent Cycle. */
+/** The complete proposed bounds and blocks of a scheduled Event of an Open Cycle. */
 export interface PreviewPlanningEditManagerInput {
   churchId: ChurchId;
   cycleId: CycleId;

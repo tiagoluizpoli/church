@@ -6,7 +6,7 @@ import type {
   ScheduleAskRefusal,
 } from './schedule-asking.types';
 
-/** Only a Sent Cycle that has not ended can be asked about; null when this one can. */
+/** Only an Open Cycle that has not ended can be asked about; null when this one can. */
 export function cycleAskRefusal({
   cycle,
   churchToday,
@@ -14,7 +14,7 @@ export function cycleAskRefusal({
   if (compareCalendarDays({ left: churchToday, right: cycle.endDate }) > 0) {
     return 'past';
   }
-  return cycle.state === 'sent' ? null : cycle.state;
+  return cycle.state === 'open' ? null : cycle.state;
 }
 
 /**

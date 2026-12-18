@@ -36,7 +36,7 @@ export interface ListScheduleSummariesInput {
   ministryId: MinistryId;
 }
 
-/** Iteration 3 (research.md R15/R16): one row per sent `Cycle`
+/** Iteration 3 (research.md R15/R16): one row per open `Cycle`
  * church-wide, annotated with this ministry's participation data. A cycle
  * the ministry has zero events in still appears, with `isPartOf: false`,
  * `status: 'not_started'`, and `availabilityRequestedForAll: false`. */
@@ -53,7 +53,7 @@ export interface ScheduleSummaryView {
   availabilityRequestedForAny: boolean;
 }
 
-/** `current` lists Sent Cycles, `past` Past Cycles, `all` both (current first). */
+/** `current` lists Open Cycles, `past` Past Cycles, `all` both (current first). */
 export const SCHEDULE_LIST_PERIOD_OPTIONS = ['current', 'past', 'all'] as const;
 
 export type ScheduleListPeriod = (typeof SCHEDULE_LIST_PERIOD_OPTIONS)[number];
@@ -103,7 +103,7 @@ export interface FocusCycleInsightView {
 }
 
 export interface ScheduleInsightsView {
-  /** The latest Sent or Past Cycles in scope, oldest first. */
+  /** The latest Open or Past Cycles in scope, oldest first. */
   cycles: CycleInsightView[];
   /** The Cycle running on the Church's today, else the latest one; null without any. */
   focus: FocusCycleInsightView | null;
@@ -119,7 +119,7 @@ export interface ListSchedulesInput {
   limit: number;
 }
 
-/** One Schedule of a Sent or Past Cycle, within the caller's Ministries. */
+/** One Schedule of an Open or Past Cycle, within the caller's Ministries. */
 export interface GetScheduleInput {
   churchId: ChurchId;
   /** The led Ministries a leader is scoped to; omitted for a ChurchAdmin. */
@@ -152,7 +152,7 @@ export interface ScheduleAskingView {
   asked: number;
 }
 
-/** One Ministry's part of one Sent or Past Cycle. `asking` is set only in that stage. */
+/** One Ministry's part of one Open or Past Cycle. `asking` is set only in that stage. */
 export interface ScheduleView {
   affectedVolunteerCount: number;
   ministry: Ministry;

@@ -150,7 +150,7 @@ async function seedWorld() {
     name: 'Year',
     startDate: new Date('2029-01-01T00:00:00Z'),
     endDate: new Date('2030-12-31T00:00:00Z'),
-    state: 'sent',
+    state: 'open',
   });
   const roles = new Map<string, string>();
   const roleId = async (name: string) => {

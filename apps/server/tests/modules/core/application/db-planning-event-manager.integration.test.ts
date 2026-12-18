@@ -87,12 +87,12 @@ const db = schedulingTestDb;
 
 function fakeAnswer() {
   return {
-    guardSend: vi
-      .fn<ICalendarChange['guardSend']>()
+    guardOpen: vi
+      .fn<ICalendarChange['guardOpen']>()
       .mockResolvedValue(undefined),
-    previewSend: vi.fn<ICalendarChange['previewSend']>().mockResolvedValue([]),
-    applySend: vi
-      .fn<ICalendarChange['applySend']>()
+    previewOpen: vi.fn<ICalendarChange['previewOpen']>().mockResolvedValue([]),
+    applyOpen: vi
+      .fn<ICalendarChange['applyOpen']>()
       .mockResolvedValue(undefined),
     applyEventAdded: vi
       .fn<ICalendarChange['applyEventAdded']>()
@@ -344,7 +344,7 @@ describe('DbPlanningEventManager asks every calendar change answer when Events a
 });
 
 describe("Scheduling's answer to a block added to a Draft Event (#1655, kept as today)", () => {
-  it('creates one Shift per participation, so Send then refuses the Draft', async () => {
+  it('creates one Shift per participation, so Open then refuses the Draft', async () => {
     const fixture = await seed();
     const calendarChanges = buildDrizzleCalendarChanges({ db });
     const manager = managerAsking(calendarChanges);
@@ -374,7 +374,7 @@ describe("Scheduling's answer to a block added to a Draft Event (#1655, kept as 
       calendarChanges,
     });
     await expect(
-      cycleManager.sendCycle({
+      cycleManager.openCycle({
         churchId: fixture.churchId,
         cycleId: fixture.draftId,
       }),
@@ -386,23 +386,23 @@ const NOW = '2026-12-20T12:00:00.000Z';
 const iso = (time: string) => `2027-01-03T${time}:00.000Z`;
 const inst = (time: string) => parseInstant({ value: iso(time) });
 
-/** A sent January Cycle whose Sunday runs 13–15 with Welcome 13–14 and Service 14–15. */
-async function seedSentSunday() {
+/** An open January Cycle whose Sunday runs 13–15 with Welcome 13–14 and Service 14–15. */
+async function seedOpenSunday() {
   setTestClock({ instant: parseInstant({ value: NOW }) });
   const base = await seedSchedulingPhase3Base();
   const churchId = ChurchId.from(base.churchAId);
-  const sent = await buildCycle({
+  const opened = await buildCycle({
     db,
     churchId,
     name: 'January',
     startDate: parseCalendarDay({ value: '2027-01-02' }),
     endDate: parseCalendarDay({ value: '2027-01-08' }),
-    state: 'sent',
+    state: 'open',
   });
   const stored = await buildEvent({
     db,
     churchId,
-    cycleId: sent.id,
+    cycleId: opened.id,
     title: 'Sunday',
     start: inst('13:00'),
     end: inst('15:00'),
@@ -428,16 +428,16 @@ async function seedSentSunday() {
     base,
     churchId,
     actingUserId: UserId.from(base.adminUserId),
-    cycleId: CycleId.from(sent.id),
+    cycleId: CycleId.from(opened.id),
     eventId: EventId.from(stored.id),
     welcomeId: EventTimeBlockId.from(welcome.id),
     serviceId: EventTimeBlockId.from(service.id),
   };
 }
 
-type SentSunday = Awaited<ReturnType<typeof seedSentSunday>>;
+type OpenSunday = Awaited<ReturnType<typeof seedOpenSunday>>;
 
-function aClash({ eventId: _eventId, serviceId, base }: SentSunday): MoveClash {
+function aClash({ eventId: _eventId, serviceId, base }: OpenSunday): MoveClash {
   return {
     assignmentId: AssignmentId.from(crypto.randomUUID()),
     eventTimeBlockId: serviceId,
@@ -495,7 +495,7 @@ async function writeSnapshot() {
 
 describe('DbPlanningEventManager asks every calendar change answer when an Event or block moves', () => {
   it('previews with every answer’s clashes, taking no lock and writing nothing', async () => {
-    const fixture = await seedSentSunday();
+    const fixture = await seedOpenSunday();
     const clash = aClash(fixture);
     const first = fakeAnswer();
     const second = fakeAnswer();
@@ -529,7 +529,7 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
   });
 
   it('confirms under the locks: asks again, withdraws before Core writes and applies after', async () => {
-    const fixture = await seedSentSunday();
+    const fixture = await seedOpenSunday();
     const answer = fakeAnswer();
     const steps: string[] = [];
     const fresh = moveAnswer([aClash(fixture)]);
@@ -583,7 +583,7 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
   });
 
   it('tells a block move with the moved block’s bounds', async () => {
-    const fixture = await seedSentSunday();
+    const fixture = await seedOpenSunday();
     const answer = fakeAnswer();
     const fresh = moveAnswer();
     answer.answerEventMove.mockResolvedValue(fresh);
@@ -606,7 +606,7 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
   });
 
   it('leaves the Event and its blocks as they were when an answer fails', async () => {
-    const fixture = await seedSentSunday();
+    const fixture = await seedOpenSunday();
     const answer = fakeAnswer();
     const failing = moveAnswer();
     failing.applyMove.mockRejectedValue(new Error('scheduling down'));
@@ -630,7 +630,7 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
 
 describe('DbPlanningEventManager asks every calendar change answer when an Event is edited', () => {
   /** Welcome dropped, Service 14–15:30, Closing added 15:30–16. */
-  const editOf = (fixture: SentSunday) => ({
+  const editOf = (fixture: OpenSunday) => ({
     churchId: fixture.churchId,
     cycleId: fixture.cycleId,
     eventId: fixture.eventId,
@@ -652,7 +652,7 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
   });
 
   it('previews with every answer’s clashes, taking no lock and writing nothing', async () => {
-    const fixture = await seedSentSunday();
+    const fixture = await seedOpenSunday();
     const clash = aClash(fixture);
     const answer = fakeAnswer();
     const previewed = editAnswer([clash]);
@@ -679,7 +679,7 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
   });
 
   it('refuses with the answer’s refusal and writes nothing', async () => {
-    const fixture = await seedSentSunday();
+    const fixture = await seedOpenSunday();
     const answer = fakeAnswer();
     answer.answerEventEdit.mockRejectedValue(
       new StaffedEventTimeBlockDropError({
@@ -699,7 +699,7 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
   });
 
   it('confirms under the locks: asks again, withdraws before Core writes and applies after', async () => {
-    const fixture = await seedSentSunday();
+    const fixture = await seedOpenSunday();
     const answer = fakeAnswer();
     const steps: string[] = [];
     const fresh = editAnswer([aClash(fixture)]);
@@ -761,7 +761,7 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
   });
 
   it('takes the Church lock before asking the answers for their locks', async () => {
-    const fixture = await seedSentSunday();
+    const fixture = await seedOpenSunday();
     const answer = fakeAnswer();
     const held: number[] = [];
     answer.lockEventChange.mockImplementation(async ({ tx }) => {
@@ -781,7 +781,7 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
   });
 
   it('tells only the changed blocks when the Event keeps its bounds', async () => {
-    const fixture = await seedSentSunday();
+    const fixture = await seedOpenSunday();
     const answer = fakeAnswer();
     const fresh = editAnswer();
     answer.answerEventEdit.mockResolvedValue(fresh);
@@ -817,7 +817,7 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
   });
 
   it('leaves the Event and its blocks as they were when an answer fails', async () => {
-    const fixture = await seedSentSunday();
+    const fixture = await seedOpenSunday();
     const answer = fakeAnswer();
     const failing = editAnswer();
     failing.applyEdit.mockRejectedValue(new Error('scheduling down'));
@@ -845,7 +845,7 @@ async function cancelSnapshot() {
 }
 
 describe('DbPlanningEventManager asks every calendar change answer when an Event or block is cancelled', () => {
-  const partOf = ({ base }: SentSunday): EventCancellationImpact => ({
+  const partOf = ({ base }: OpenSunday): EventCancellationImpact => ({
     volunteerCount: 2,
     ministryCount: 1,
     ministries: [
@@ -859,7 +859,7 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
   });
 
   it('previews the scope with every answer’s impact, taking no lock and writing nothing', async () => {
-    const fixture = await seedSentSunday();
+    const fixture = await seedOpenSunday();
     const first = fakeAnswer();
     const second = fakeAnswer();
     const previewed = cancellationAnswer(partOf(fixture));
@@ -902,7 +902,7 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
   });
 
   it('confirms under the locks: asks again, the answer cancels before Core marks the block cancelled', async () => {
-    const fixture = await seedSentSunday();
+    const fixture = await seedOpenSunday();
     const answer = fakeAnswer();
     const steps: string[] = [];
     // The preview's impact differs: confirm must use what it reads under the locks.
@@ -974,7 +974,7 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
   });
 
   it('cancels nothing when an answer fails', async () => {
-    const fixture = await seedSentSunday();
+    const fixture = await seedOpenSunday();
     const answer = fakeAnswer();
     const failing = cancellationAnswer();
     failing.cancel.mockRejectedValue(new Error('scheduling down'));
@@ -1000,7 +1000,7 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
  * Event 15:00–16:00 on the same day, both through Ministry A.
  */
 async function seedStaffedSunday() {
-  const fixture = await seedSentSunday();
+  const fixture = await seedOpenSunday();
   const { churchId, base } = fixture;
   const role = await buildRole({
     db,

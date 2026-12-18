@@ -7,9 +7,9 @@ import { testDb } from '@/tests/integration/repositories/setup';
  * The Scheduling targets every Scheduling row group shares, found once in the
  * seeded graph by natural key. Igreja Semente's Kids is the Ministry: Natália
  * and Otávio lead it, Rafael serves in it, and Alice Viana is a Kids
- * Volunteer on no schedule. Three Cycles exist: last month's (sent and
+ * Volunteer on no schedule. Three Cycles exist: last month's (opened and
  * published, past), next month's (Kids published, holding the Swap requests)
- * and the one after (sent, availability asked, no Assignments).
+ * and the one after (open, availability asked, no Assignments).
  */
 export interface SchedulingTargets {
   churchId: string;
@@ -33,7 +33,7 @@ export interface SchedulingTargets {
   precedence: { templateId: string; otherTemplateId: string };
   templateTimeBlockId: string;
   /** The upcoming Cycle's first Event, its first Event Time Block. */
-  sentEvent: PlanningEvent;
+  openEvent: PlanningEvent;
   /**
    * The upcoming Cycle's last Event, which the matrix cancels through the
    * API, and its second-to-last Event, whose first time block it cancels.
@@ -252,7 +252,7 @@ export async function findSchedulingTargets(
         order by "order", id limit 1`,
     'Culto de Domingo time block',
   );
-  const sentEvent = await eventAt({ cycleId: text(upcoming.id), position: 0 });
+  const openEvent = await eventAt({ cycleId: text(upcoming.id), position: 0 });
   const cancelledEvent = await eventAt({
     cycleId: text(upcoming.id),
     position: -1,
@@ -264,7 +264,7 @@ export async function findSchedulingTargets(
   await cancelForHiding(world, { cancelledEvent, cancelledBlockEvent });
   const upcomingParticipation = await one(
     sql`select id from ministry_participation
-        where event_id = ${sentEvent.eventId} and ministry_id = ${kidsId}`,
+        where event_id = ${openEvent.eventId} and ministry_id = ${kidsId}`,
     'Kids Participation in the upcoming Event',
   );
   const assignment = await one(
@@ -359,7 +359,7 @@ export async function findSchedulingTargets(
       otherTemplateId: text(precedence.template_b_id),
     },
     templateTimeBlockId: text(templateBlock.id),
-    sentEvent,
+    openEvent,
     cancelledEvent,
     cancelledBlockEvent,
     upcomingParticipationId: text(upcomingParticipation.id),

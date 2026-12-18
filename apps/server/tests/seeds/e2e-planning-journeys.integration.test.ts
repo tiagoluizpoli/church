@@ -186,7 +186,7 @@ describe('planning journey recipes (#329 planning cluster)', () => {
     expect(stored).toHaveLength(2);
   });
 
-  it('cycle-access adds one sent cycle inside the window', async () => {
+  it('cycle-access adds one open cycle inside the window', async () => {
     const journey = await runE2eJourneyRecipe({
       db: testDb,
       recipe: createCycleAccessRecipe({
@@ -196,7 +196,7 @@ describe('planning journey recipes (#329 planning cluster)', () => {
     });
 
     expect(await cyclesOf({ churchId: journey.church.id })).toEqual([
-      { name: journey.cycle.name, state: 'sent' },
+      { name: journey.cycle.name, state: 'open' },
     ]);
   });
 

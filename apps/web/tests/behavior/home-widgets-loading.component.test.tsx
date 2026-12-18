@@ -55,7 +55,7 @@ const surfaces: Surface[] = [
     ui: <ChurchSection {...props} />,
     label: () => m.home_setup_loading(),
     loaded: () => m.home_setup_section(),
-    data: { hasEverSentCycle: false },
+    data: { hasEverOpenedCycle: false },
   },
   {
     name: 'LeadershipSection',

@@ -186,7 +186,7 @@ async function seedWorld() {
       name,
       startDate: new Date(start),
       endDate: new Date(end),
-      state: 'sent',
+      state: 'open',
     });
     return seeded.id;
   };

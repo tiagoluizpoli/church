@@ -18,7 +18,7 @@ export function useChurchPriority({
   if (setup.isPending || people.isPending)
     return { pending: true, candidates: [] };
   const priorities = churchPriorities({
-    setupDone: setup.data?.hasEverSentCycle,
+    setupDone: setup.data?.hasEverOpenedCycle,
     withoutMinistry: people.data?.counts.withoutMinistry,
   });
   return {

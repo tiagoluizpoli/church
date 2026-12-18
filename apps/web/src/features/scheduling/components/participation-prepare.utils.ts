@@ -62,20 +62,20 @@ export function toScheduleKey({
 
 /** Aggregates per-ministry event/time block counts for the ministry-list landing
  * page. Pure function over already-fetched data: the caller fetches the
- * Ministries, the sent Cycles, each Ministry's Events and its participation
- * per sent Cycle (research.md R10). "Cycle set" = union of every cycle
- * currently in `sent` state, not a single "most recent" cycle. */
+ * Ministries, the open Cycles, each Ministry's Events and its participation
+ * per open Cycle (research.md R10). "Cycle set" = union of every cycle
+ * currently in `open` state, not a single "most recent" cycle. */
 export function buildMinistryPrepareSummary({
   ministries,
-  sentCycleIds,
+  openCycleIds,
   eventsByMinistryId,
   eventTimeBlockCountByMinistryAndCycle,
 }: BuildMinistryPrepareSummaryInput): MinistryPrepareSummaryRow[] {
-  const sentCycleIdSet = new Set(sentCycleIds);
+  const openCycleIdSet = new Set(openCycleIds);
 
   return ministries.map((ministry) => {
     const relevantEvents = (eventsByMinistryId[ministry.id] ?? []).filter(
-      (event) => sentCycleIdSet.has(event.cycleId),
+      (event) => openCycleIdSet.has(event.cycleId),
     );
     const relevantCycleIds = new Set(
       relevantEvents.map((event) => event.cycleId),

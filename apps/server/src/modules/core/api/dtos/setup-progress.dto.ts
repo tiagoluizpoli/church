@@ -9,7 +9,7 @@ export const setupProgressResponseSchema = z.object({
   hasMinistryWithSectorsAndRoles: z.boolean(),
   hasInvitedLeader: z.boolean(),
   hasEventTemplate: z.boolean(),
-  hasEverSentCycle: z.boolean(),
+  hasEverOpenedCycle: z.boolean(),
 });
 
 interface SetupProgressResponseInput {

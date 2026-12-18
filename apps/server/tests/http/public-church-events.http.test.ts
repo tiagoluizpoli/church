@@ -41,7 +41,7 @@ const at = (value: string) => parseInstant({ value: `${value}:00.000Z` });
 let app: FastifyTypedInstance;
 let clientIp = 0;
 let remoteAddress = '';
-let sentCycleId: string;
+let openCycleId: string;
 let draftCycleId: string;
 
 beforeAll(async () => {
@@ -92,12 +92,12 @@ beforeEach(async () => {
     slug: 'ib-esperanca',
     timezone: 'America/Sao_Paulo',
   });
-  sentCycleId = (
+  openCycleId = (
     await buildCycle({
       db,
       churchId: CHURCH_A,
-      name: 'Sent',
-      state: 'sent',
+      name: 'Open',
+      state: 'open',
       startDate: '2099-01-01' as never,
       endDate: '2099-12-31' as never,
     })
@@ -133,7 +133,7 @@ async function seedEvent({
   const created = await buildEvent({
     db,
     churchId: CHURCH_A,
-    cycleId: cycleId ?? sentCycleId,
+    cycleId: cycleId ?? openCycleId,
     title,
     start: at(start),
     end: at(end),
@@ -279,7 +279,7 @@ describe('GET /public/churches/:slug/events', () => {
     ]);
   });
 
-  it('leaves out an Event reopened to draft inside a Sent Cycle', async () => {
+  it('leaves out an Event reopened to draft inside an Open Cycle', async () => {
     await seedEvent({ title: 'Publico', start: '2099-03-01T13:00' });
     await seedEvent({
       title: 'Reaberto',

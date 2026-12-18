@@ -353,7 +353,7 @@ describe('Cycle ready to prepare Notification (N2)', () => {
     ).toEqual({
       title: 'Hora de preparar Dezembro 2026',
       summary:
-        'Dezembro 2026 (01/12/2026 – 31/12/2026) foi enviado com 3 eventos para preparar.',
+        'Dezembro 2026 (01/12/2026 – 31/12/2026) foi aberto com 3 eventos para preparar.',
       details: [{ text: 'Seus ministérios: Louvor, Kids' }],
       action: 'Preparar',
     });
@@ -366,7 +366,7 @@ describe('Cycle ready to prepare Notification (N2)', () => {
     );
 
     expect(summary).toBe(
-      'Dezembro 2026 (01/12/2026 – 31/12/2026) was sent with 1 Event to prepare.',
+      'Dezembro 2026 (01/12/2026 – 31/12/2026) was opened with 1 Event to prepare.',
     );
     expect(details).toEqual([{ text: 'Your Ministry: Louvor' }]);
   });

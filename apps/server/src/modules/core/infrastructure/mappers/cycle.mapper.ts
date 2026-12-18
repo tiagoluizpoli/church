@@ -12,7 +12,7 @@ export function mapCycle(row: CycleRow): Cycle {
     startDate: fromDateColumn({ date: row.startDate }),
     endDate: fromDateColumn({ date: row.endDate }),
     state: row.state as CycleProps['state'],
-    hasBeenSent: row.hasBeenSent,
+    hasBeenOpened: row.hasBeenOpened,
   };
 
   return new Cycle({

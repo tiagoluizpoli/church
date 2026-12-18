@@ -95,7 +95,7 @@ function isTimeRangeText(content: string): boolean {
 }
 
 interface TwoEventCycleResponseInput {
-  state: 'draft' | 'sent';
+  state: 'draft' | 'open';
 }
 
 function twoEventCycleResponse({ state }: TwoEventCycleResponseInput) {
@@ -357,7 +357,7 @@ describe('CycleReviewCard table view (US2)', () => {
     ).toBeInTheDocument();
   });
 
-  it('localizes the Draft send controls', async () => {
+  it('localizes the Draft open controls', async () => {
     listCycles.mockResolvedValue({
       cycles: [
         {
@@ -374,15 +374,15 @@ describe('CycleReviewCard table view (US2)', () => {
     render({});
     await selectTheOnlyCycle();
 
-    expect(await screen.findByTestId('send-cycle-button')).toHaveTextContent(
-      'Enviar aos ministérios',
+    expect(await screen.findByTestId('open-cycle-button')).toHaveTextContent(
+      'Abrir ciclo',
     );
     expect(
       screen.getByText(/Confirme as datas, os horários e os tipos de evento/),
     ).toBeVisible();
   });
 
-  it('keeps the sent cycle table read-only with no new editing affordance', async () => {
+  it('keeps the open cycle table read-only with no new editing affordance', async () => {
     listCycles.mockResolvedValue({
       cycles: [
         {
@@ -390,11 +390,11 @@ describe('CycleReviewCard table view (US2)', () => {
           name: 'August 2026',
           startDate: '2026-08-01',
           endDate: '2026-08-31',
-          state: 'sent',
+          state: 'open',
         },
       ],
     });
-    getCycle.mockResolvedValue(twoEventCycleResponse({ state: 'sent' }));
+    getCycle.mockResolvedValue(twoEventCycleResponse({ state: 'open' }));
 
     render({ isReadOnly: true });
     await selectTheOnlyCycle();
@@ -406,7 +406,7 @@ describe('CycleReviewCard table view (US2)', () => {
     expect(
       screen.queryByRole('button', { name: m.cycles_add_event_button() }),
     ).not.toBeInTheDocument();
-    expect(screen.queryByTestId('send-cycle-button')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('open-cycle-button')).not.toBeInTheDocument();
   });
 
   it('shows the empty-state message instead of an empty table when the cycle has no events', async () => {
@@ -608,7 +608,7 @@ describe('CycleReviewCard day/time block edit and delete (US3)', () => {
     expect(remove).toHaveAttribute('data-variant', 'destructive');
   });
 
-  it('sent cycle shows no edit/delete controls anywhere in the table', async () => {
+  it('open cycle shows no edit/delete controls anywhere in the table', async () => {
     listCycles.mockResolvedValue({
       cycles: [
         {
@@ -616,11 +616,11 @@ describe('CycleReviewCard day/time block edit and delete (US3)', () => {
           name: 'August 2026',
           startDate: '2026-08-01',
           endDate: '2026-08-31',
-          state: 'sent',
+          state: 'open',
         },
       ],
     });
-    getCycle.mockResolvedValue(twoEventCycleResponse({ state: 'sent' }));
+    getCycle.mockResolvedValue(twoEventCycleResponse({ state: 'open' }));
 
     render({ isReadOnly: true });
     await selectTheOnlyCycle();
@@ -881,13 +881,13 @@ describe('CycleReviewCard weekly review', () => {
     return screen.findByRole('grid', { name: m.cycle_review_title() });
   }
 
-  it('orders Events by start inside Church-local weeks, using the Church day rather than the UTC day', async () => {
+  it('groups Events into Church-local weeks in the order they arrive, using the Church day rather than the UTC day', async () => {
     const table = await renderWeeks([
       reviewEvent({
-        id: 'e3',
-        title: 'Next Sunday',
-        start: '2026-10-18T13:00:00Z',
-        end: '2026-10-18T15:00:00Z',
+        id: 'e1',
+        title: 'First Sunday',
+        start: '2026-10-11T13:00:00Z',
+        end: '2026-10-11T15:00:00Z',
       }),
       reviewEvent({
         id: 'e2',
@@ -896,10 +896,10 @@ describe('CycleReviewCard weekly review', () => {
         end: '2026-10-18T04:00:00Z',
       }),
       reviewEvent({
-        id: 'e1',
-        title: 'First Sunday',
-        start: '2026-10-11T13:00:00Z',
-        end: '2026-10-11T15:00:00Z',
+        id: 'e3',
+        title: 'Next Sunday',
+        start: '2026-10-18T13:00:00Z',
+        end: '2026-10-18T15:00:00Z',
       }),
     ]);
 
@@ -957,7 +957,7 @@ describe('CycleReviewCard resolution states', () => {
     await waitFor(() =>
       expect(loading.querySelector('[data-slot="skeleton"]')).not.toBeNull(),
     );
-    expect(screen.queryByTestId('send-cycle-button')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('open-cycle-button')).not.toBeInTheDocument();
   });
 
   it('keeps the reviewed Cycle on screen while a refetch is in flight', async () => {
@@ -1052,11 +1052,11 @@ describe('CycleReviewCard cancelled scopes', () => {
           name: 'August 2026',
           startDate: '2026-08-01',
           endDate: '2026-08-31',
-          state: 'sent',
+          state: 'open',
         },
       ],
     });
-    const before = twoEventCycleResponse({ state: 'sent' });
+    const before = twoEventCycleResponse({ state: 'open' });
     getCycle.mockResolvedValue(before);
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
@@ -1117,10 +1117,10 @@ describe('CycleReviewCard cancelled scopes', () => {
 });
 
 describe('CycleReviewCard block move on desktop', () => {
-  it('offers the move preview on a single active block of a sent Event, as on a phone', async () => {
-    const sent = twoEventCycleResponse({ state: 'sent' });
-    listCycles.mockResolvedValue({ cycles: [sent.cycle] });
-    getCycle.mockResolvedValue(sent);
+  it('offers the move preview on a single active block of an open Event, as on a phone', async () => {
+    const opened = twoEventCycleResponse({ state: 'open' });
+    listCycles.mockResolvedValue({ cycles: [opened.cycle] });
+    getCycle.mockResolvedValue(opened);
 
     render({ isReadOnly: false });
     const user = await selectTheOnlyCycle();
@@ -1138,12 +1138,12 @@ describe('CycleReviewCard block move on desktop', () => {
 
 describe('CycleReviewCard actions on cancelled scopes', () => {
   it('offers no cancel, move or delete action on a cancelled Event or block', async () => {
-    const sent = twoEventCycleResponse({ state: 'sent' });
-    const [sunday, wednesday] = sent.events;
+    const opened = twoEventCycleResponse({ state: 'open' });
+    const [sunday, wednesday] = opened.events;
     const [worship, message] = sunday.eventTimeBlocks;
-    listCycles.mockResolvedValue({ cycles: [sent.cycle] });
+    listCycles.mockResolvedValue({ cycles: [opened.cycle] });
     getCycle.mockResolvedValue({
-      ...sent,
+      ...opened,
       events: [
         {
           ...sunday,
@@ -1185,7 +1185,7 @@ describe('CycleReviewCard hidden cancelled scopes', () => {
     hiddenBlock = false,
     hiddenEvent = false,
   }: RenderCancelledInput = {}) {
-    const past = twoEventCycleResponse({ state: 'sent' });
+    const past = twoEventCycleResponse({ state: 'open' });
     const [sunday, wednesday] = past.events;
     const [worship, message] = sunday.eventTimeBlocks;
     const [midweek] = wednesday.eventTimeBlocks;

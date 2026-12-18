@@ -20,8 +20,8 @@ export interface EventTimeBlockMoveStep {
 }
 
 export interface EventTimeBlockMovePath {
-  /** False when there is nothing to mark: no moves, or back at the as-sent time. */
+  /** False when there is nothing to mark: no moves, or back at the as-opened time. */
   moved: boolean;
-  /** As-sent time first, then each later time; the last is the current time. */
+  /** As-opened time first, then each later time; the last is the current time. */
   steps: EventTimeBlockMoveStep[];
 }

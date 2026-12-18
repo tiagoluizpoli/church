@@ -24,7 +24,7 @@ import {
 import { type AssignCycleSummary, buildAssignEvent } from './assign-event';
 
 /**
- * The starting graph of the swap-request journey (J9, #812): a sent Cycle
+ * The starting graph of the swap-request journey (J9, #812): an open Cycle
  * whose one Worship Event is already published, with the Volunteer assigned
  * on its single Usher seat. A second qualified Volunteer is the replacement
  * the leader reassigns to. Assignment and publish setup are not retested.
@@ -97,7 +97,7 @@ export function createSwapRequestRecipe({
       name: 'Ciclo de Trocas',
       startDate: anchor,
       endDate: addCalendarDays({ day: anchor, days: CYCLE_LENGTH_DAYS - 1 }),
-      state: 'sent',
+      state: 'open',
     });
     const service = await buildAssignEvent({
       db,

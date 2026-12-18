@@ -22,7 +22,7 @@ const cycle = new Cycle({
     name: 'October',
     startDate: parseCalendarDay({ value: '2026-10-12' }),
     endDate: parseCalendarDay({ value: '2026-10-25' }),
-    state: 'sent',
+    state: 'open',
   },
 });
 export const welcomeId =

@@ -67,8 +67,8 @@ export const scheduleUpdatedNotificationDataSchema =
   });
 
 /**
- * N2: a Cycle was sent and the recipient leads these Ministries in it. The
- * Ministries are those captured at Send, named at first delivery.
+ * N2: a Cycle was opened and the recipient leads these Ministries in it. The
+ * Ministries are those captured at Open, named at first delivery.
  */
 export const cycleReadyToPrepareNotificationDataSchema = z.object({
   cycleId: z.uuid(),
@@ -202,7 +202,7 @@ const hideableNoticeShape = {
 };
 
 /**
- * N10: an admin changed a Sent Cycle's Event. One message per recipient; the
+ * N10: an admin changed an Open Cycle's Event. One message per recipient; the
  * Ministries are those the recipient leads (or covers as fallback) that the
  * change affects, merged into one line each. Frozen when enqueued.
  */
@@ -408,7 +408,7 @@ const notificationEnqueueDataSchemas = {
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   cycle_ready_to_prepare: z.object({
     cycleId: z.uuid(),
-    /** The recipient's active Ministries at Send; never widened later. */
+    /** The recipient's active Ministries at Open; never widened later. */
     ministryIds: z.array(z.uuid()).min(1),
   }),
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case

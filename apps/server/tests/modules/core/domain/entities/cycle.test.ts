@@ -29,14 +29,14 @@ describe('Cycle', () => {
     const cycle = new Cycle({
       props: {
         churchId: '11111111-1111-1111-1111-111111111111',
-        name: 'Pre-sent',
+        name: 'Pre-open',
         startDate: parseCalendarDay({ value: '2026-07-01' }),
         endDate: parseCalendarDay({ value: '2026-07-31' }),
-        state: 'sent',
+        state: 'open',
       },
     });
 
-    expect(cycle.state).toBe('sent');
+    expect(cycle.state).toBe('open');
   });
 
   it('accepts a one-day cycle whose start and end are the same day', () => {
@@ -66,40 +66,40 @@ describe('Cycle', () => {
     ).toThrow(InvalidDateRangeError);
   });
 
-  it('sends from draft to sent', () => {
+  it('opens from draft to open', () => {
     const cycle = createCycle();
 
-    expect(cycle.hasBeenSent).toBe(false);
+    expect(cycle.hasBeenOpened).toBe(false);
 
-    cycle.send();
+    cycle.open();
 
-    expect(cycle.state).toBe('sent');
-    expect(cycle.hasBeenSent).toBe(true);
+    expect(cycle.state).toBe('open');
+    expect(cycle.hasBeenOpened).toBe(true);
   });
 
-  it('rejects sending once no longer draft', () => {
-    const sent = createCycle();
-    sent.send();
+  it('rejects opening once no longer draft', () => {
+    const opened = createCycle();
+    opened.open();
 
-    expect(() => sent.send()).toThrow(IllegalStateTransitionError);
+    expect(() => opened.open()).toThrow(IllegalStateTransitionError);
 
     const past = createCycle();
     past.markPast();
 
-    expect(() => past.send()).toThrow(IllegalStateTransitionError);
+    expect(() => past.open()).toThrow(IllegalStateTransitionError);
   });
 
-  it('marks draft and sent cycles past', () => {
+  it('marks draft and open cycles past', () => {
     const draft = createCycle();
     draft.markPast();
     expect(draft.state).toBe('past');
-    expect(draft.hasBeenSent).toBe(false);
+    expect(draft.hasBeenOpened).toBe(false);
 
-    const sent = createCycle();
-    sent.send();
-    sent.markPast();
-    expect(sent.state).toBe('past');
-    expect(sent.hasBeenSent).toBe(true);
+    const opened = createCycle();
+    opened.open();
+    opened.markPast();
+    expect(opened.state).toBe('past');
+    expect(opened.hasBeenOpened).toBe(true);
   });
 
   it('rejects marking an already past cycle past', () => {

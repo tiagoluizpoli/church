@@ -38,10 +38,10 @@ async function readsRefreshedBy(moment: keyof CalendarChangeReads) {
 
 describe('schedulingCalendarChangeReads', () => {
   it.each<[keyof CalendarChangeReads, string[]]>([
-    ['cycleSent', PREPARE_READS],
-    ['sentEventChanged', ['cycle-builder', ...PREPARE_READS]],
+    ['cycleOpened', PREPARE_READS],
+    ['openEventChanged', ['cycle-builder', ...PREPARE_READS]],
     [
-      'sentEventCancelled',
+      'openEventCancelled',
       CACHED_READS.filter((root) => root !== 'usual-setup'),
     ],
     ['templateChanged', ['usual-setup']],

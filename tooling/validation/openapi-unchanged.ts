@@ -103,10 +103,15 @@ function getChangedSections({
     .sort();
 }
 
-/** The `api:` keys in the log's `## Log` table; the key-format section above it only shows the format. */
-function readApiKeys(log: string): Set<string> {
+/** How many rows of the Log table carry each key; a key twice in one row counts once. */
+function countApiKeyRows(log: string): Map<string, number> {
   const table = log.split(/^## Log$/m)[1] ?? '';
-  return new Set([...table.matchAll(API_KEY)].map(([, id]) => id ?? ''));
+  const rowsByKey = new Map<string, number>();
+  for (const row of table.split('\n')) {
+    const keys = new Set([...row.matchAll(API_KEY)].map(([, id]) => id ?? ''));
+    for (const key of keys) rowsByKey.set(key, (rowsByKey.get(key) ?? 0) + 1);
+  }
+  return rowsByKey;
 }
 
 /** The failures, one per line; empty when the documents match or every difference is logged. */
@@ -129,10 +134,13 @@ export function checkOpenApiUnchanged({
     ];
   }
 
-  // Only keys this branch added: an earlier step's key excuses only its own change.
-  const logged = readApiKeys(baseLog ?? '');
+  // A key explains a change only in a row this branch added: an earlier row
+  // excuses only its own change, so the key must sit in more rows than at the base.
+  const logged = countApiKeyRows(baseLog ?? '');
   const explained = new Set(
-    [...readApiKeys(log)].filter((key) => !logged.has(key)),
+    [...countApiKeyRows(log)]
+      .filter(([key, rows]) => rows > (logged.get(key) ?? 0))
+      .map(([key]) => key),
   );
   const sectionFailures = changedSections.map(
     (section) =>

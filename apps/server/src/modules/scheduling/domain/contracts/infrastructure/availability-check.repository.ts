@@ -259,7 +259,7 @@ export interface AvailabilityCheckRepository {
   listEligibleMemberships(
     input: ListEligibleMembershipsInput,
   ): Promise<ActiveMinistryMembership[]>;
-  /** Cycles, by id, where the Ministry has an ask record and the Cycle is Sent. */
+  /** Cycles, by id, where the Ministry has an ask record and the Cycle is Open. */
   listAskedCycleIds(input: ListAskedCycleIdsInput): Promise<CycleId[]>;
   /** The memberships' checks in the Cycle, withdrawn ones included. */
   listMembershipChecks(

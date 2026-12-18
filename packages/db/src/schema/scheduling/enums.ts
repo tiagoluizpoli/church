@@ -26,7 +26,7 @@ export const auditActionEnum = pgEnum('audit_action', [
   'event_cancelled',
 ]);
 
-/** A Ministry's Send fallback for blocks with no Usual setup entry. */
+/** A Ministry's Open fallback for blocks with no Usual setup entry. */
 export const defaultDirectionEnum = pgEnum('default_direction', [
   'all_in',
   'all_out',

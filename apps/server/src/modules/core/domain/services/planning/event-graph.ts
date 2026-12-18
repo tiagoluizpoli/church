@@ -9,7 +9,7 @@ function isPositive({ start, end }: InstantRange): boolean {
 }
 
 /**
- * Final-graph rules shared by create, edit and Send: positive bounds, at least
+ * Final-graph rules shared by create, edit and Open: positive bounds, at least
  * one block, a start day inside the inclusive Cycle (the end may spill past
  * it), and blocks that are contained, labelled and uniquely labelled and
  * identified. Gaps and overlaps between blocks are allowed. Throws the first

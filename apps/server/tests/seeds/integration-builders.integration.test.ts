@@ -277,7 +277,7 @@ describe('integration composition of the shared seed builders', () => {
       name: 'June',
       startDate: parseCalendarDay({ value: '2024-06-01' }),
       endDate: parseCalendarDay({ value: '2024-06-30' }),
-      state: 'sent',
+      state: 'open',
     });
     const leftAt = parseInstant({ value: '2024-06-10T12:00:00Z' });
     const ended = await buildMinistryMembership({
@@ -704,10 +704,10 @@ describe('integration composition of the shared seed builders', () => {
 
   it.each([
     ['draft', 'draft', false],
-    ['sent', 'sent', true],
+    ['open', 'open', true],
     ['past-from-draft', 'past', false],
-    ['past-from-sent', 'past', true],
-  ] as const)('builds a %s Cycle with its Send history', async (lifecycle, state, hasBeenSent) => {
+    ['past-from-open', 'past', true],
+  ] as const)('builds a %s Cycle with its Open history', async (lifecycle, state, hasBeenOpened) => {
     await buildChurch({
       db: testDb,
       id: CHURCH_ID,
@@ -725,6 +725,6 @@ describe('integration composition of the shared seed builders', () => {
       state: lifecycle,
     });
 
-    expect(built).toMatchObject({ state, hasBeenSent });
+    expect(built).toMatchObject({ state, hasBeenOpened });
   });
 });

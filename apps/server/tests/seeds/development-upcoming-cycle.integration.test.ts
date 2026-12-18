@@ -247,13 +247,13 @@ describe('development upcoming Cycle step', () => {
     expect(stale.rows).toEqual([]);
   });
 
-  it("leaves one sent Cycle covering the month two months after the anchor's", () => {
+  it("leaves one open Cycle covering the month two months after the anchor's", () => {
     const lastDay = new Date(
       `${addCalendarMonths({ day: ANCHOR, months: 3 })}T00:00:00Z`,
     );
     lastDay.setUTCDate(0);
     expect(upcoming).toMatchObject({
-      state: 'sent',
+      state: 'open',
       starts: addCalendarMonths({ day: ANCHOR, months: 2 }),
       ends: lastDay.toISOString().slice(0, 10),
     });
@@ -283,7 +283,7 @@ describe('development upcoming Cycle step', () => {
     expect(assignments.rows).toEqual([{ total: 0 }]);
   });
 
-  it("leaves every active Ministry leader Send's ready-to-prepare notification for the Ministries they lead", async () => {
+  it("leaves every active Ministry leader Open's ready-to-prepare notification for the Ministries they lead", async () => {
     const inbox = await testDb.execute<LeaderInboxRow>(sql`
       select u.email,
         array_agg(m.id::text order by m.id) as led,

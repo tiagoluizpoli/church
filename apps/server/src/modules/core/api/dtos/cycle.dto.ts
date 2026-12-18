@@ -67,18 +67,18 @@ export const updateCycleConflictResponseSchema = errorResponseSchema.extend({
     .optional(),
 });
 
-/** Advisory Send confirmation facts for a Draft Cycle. */
-export const cycleSendSummaryResponseSchema = z.object({
+/** Advisory Open confirmation facts for a Draft Cycle. */
+export const cycleOpenSummaryResponseSchema = z.object({
   eventCount: z.number().int().nonnegative(),
   prefilledMinistryCount: z.number().int().nonnegative(),
 });
 
 /**
- * A 409 to Send: `EMPTY_CYCLE`, `ILLEGAL_STATE_TRANSITION`, draft staffing
+ * A 409 to Open: `EMPTY_CYCLE`, `ILLEGAL_STATE_TRANSITION`, draft staffing
  * still to be reconciled, or `INVALID_CYCLE_EVENTS` naming every Event of this
  * Cycle to repair.
  */
-export const sendCycleConflictResponseSchema = errorResponseSchema.extend({
+export const openCycleConflictResponseSchema = errorResponseSchema.extend({
   invalidEvents: z
     .array(
       z.object({
@@ -92,8 +92,8 @@ export const sendCycleConflictResponseSchema = errorResponseSchema.extend({
 });
 
 export const listCyclesQuerySchema = z.object({
-  state: z.enum(['draft', 'sent', 'past']).optional(),
-  /** current: Draft and Sent; past: Past. Ignored when `state` is given. */
+  state: z.enum(['draft', 'open', 'past']).optional(),
+  /** current: Draft and Open; past: Past. Ignored when `state` is given. */
   period: z.enum(['current', 'past']).optional(),
   /** Case-insensitive part of the name. */
   search: z.string().trim().min(1).max(100).optional(),
@@ -108,7 +108,7 @@ export const cycleResponseSchema = z.object({
   name: z.string(),
   startDate: calendarDaySchema,
   endDate: calendarDaySchema,
-  state: z.enum(['draft', 'sent', 'past']),
+  state: z.enum(['draft', 'open', 'past']),
   createdAt: instantSchema,
   updatedAt: instantSchema,
 });
@@ -122,7 +122,7 @@ export const cycleListResponseSchema = z.object({
   ),
   /** Past Cycles matching `search`, `from` and `to`, whatever `state` or `period`. */
   pastMatching: z.number().int(),
-  /** The Sent Cycle running on the Church's today, null when none is. */
+  /** The Open Cycle running on the Church's today, null when none is. */
   currentCycleId: z.string().nullable(),
   /** The month to plan next, from the day after the latest Cycle. */
   next: z.object({
@@ -134,12 +134,12 @@ export const cycleListResponseSchema = z.object({
   /** Every Cycle of the Church per state, whatever the filter. */
   counts: z.object({
     draft: z.number().int(),
-    sent: z.number().int(),
+    open: z.number().int(),
     past: z.number().int(),
   }),
 });
 
-/** Home's anchors: the running Sent Cycle and the earliest upcoming one, either absent. */
+/** Home's anchors: the running Open Cycle and the earliest upcoming one, either absent. */
 export const cycleAnchorsResponseSchema = z.object({
   current: cycleResponseSchema.nullable(),
   next: cycleResponseSchema.nullable(),

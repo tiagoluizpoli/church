@@ -8,8 +8,8 @@ export interface SetupProgress {
   /** A leader-level Ministry Invitation was issued and not revoked or declined. */
   hasInvitedLeader: boolean;
   hasEventTemplate: boolean;
-  /** Durable Send history: an expired unsent draft never counts. */
-  hasEverSentCycle: boolean;
+  /** Durable Open history: an expired never-opened draft never counts. */
+  hasEverOpenedCycle: boolean;
 }
 
 export interface GetSetupProgressInput {

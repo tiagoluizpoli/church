@@ -3,7 +3,7 @@ import { EventCancelDialog } from './event-cancel-dialog';
 import { EventDeleteButton } from './event-delete-button';
 import { EventDetailsForm } from './event-details-form';
 import type {
-  EditsSentDetailsInput,
+  EditsOpenDetailsInput,
   EventEditFormProps,
   EventEditPageProps,
   FindGraphInput,
@@ -22,7 +22,7 @@ import { useTimezone } from '@/shared/hooks/use-timezone';
 export type { EventEditPageProps } from './event-edit-page.types';
 
 /**
- * Edits one Draft Event (or a Sent Event's details), selected by route id from its Cycle's detail, so a
+ * Edits one Draft Event (or an Open Event's details), selected by route id from its Cycle's detail, so a
  * direct visit or refresh works; an Event outside this Cycle is not found.
  */
 export function EventEditPage({ cycleId, eventId }: EventEditPageProps) {
@@ -37,10 +37,10 @@ export function EventEditPage({ cycleId, eventId }: EventEditPageProps) {
           ? graph.event.title
           : m.event_editor_edit_title();
       }}
-      // The Draft copy invites time and block changes a Sent Event refuses.
+      // The Draft copy invites time and block changes an Open Event refuses.
       description={({ cycle, events }) => {
         const graph = findGraph({ events, eventId });
-        return editsSentDetails({ cycle, graph }) ||
+        return editsOpenDetails({ cycle, graph }) ||
           (graph && isReadOnly({ cycle, graph }))
           ? null
           : m.event_editor_edit_description();
@@ -74,7 +74,7 @@ export function EventEditPage({ cycleId, eventId }: EventEditPageProps) {
             </div>
           );
         }
-        if (editsSentDetails({ cycle, graph })) {
+        if (editsOpenDetails({ cycle, graph })) {
           return <EventDetailsForm cycleId={cycleId} graph={graph} />;
         }
         if (isReadOnly({ cycle, graph })) {
@@ -128,13 +128,13 @@ function findGraph({ events, eventId }: FindGraphInput) {
   return events.find(({ event }) => event.id === eventId);
 }
 
-/** A Sent Cycle's scheduled Event edits its details only. */
-function editsSentDetails({ cycle, graph }: EditsSentDetailsInput) {
-  return cycle.state === 'sent' && graph?.event.status === 'scheduled';
+/** An Open Cycle's scheduled Event edits its details only. */
+function editsOpenDetails({ cycle, graph }: EditsOpenDetailsInput) {
+  return cycle.state === 'open' && graph?.event.status === 'scheduled';
 }
 
-/** Neither a Draft Event of a Draft Cycle nor a Sent Event's details. */
+/** Neither a Draft Event of a Draft Cycle nor an Open Event's details. */
 function isReadOnly({ cycle, graph }: IsReadOnlyInput) {
   const isDraft = cycle.state === 'draft' && graph.event.status === 'draft';
-  return !isDraft && !editsSentDetails({ cycle, graph });
+  return !isDraft && !editsOpenDetails({ cycle, graph });
 }

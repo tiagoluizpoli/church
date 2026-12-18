@@ -319,7 +319,7 @@ async function seedAsked() {
     name: 'August',
     startDate: new Date('2026-08-01T00:00:00.000Z'),
     endDate: new Date('2026-08-31T00:00:00.000Z'),
-    state: 'sent',
+    state: 'open',
   });
   const cycleId = cycle.id;
 
@@ -773,7 +773,7 @@ describe('GET /prepare/cycles/:cycleId/availability-status', () => {
       name: 'Foreign August',
       startDate: new Date('2026-08-01T00:00:00.000Z'),
       endDate: new Date('2026-08-31T00:00:00.000Z'),
-      state: 'sent',
+      state: 'open',
     });
     signIn({ userId: adminUserId, churchId });
 

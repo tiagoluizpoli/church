@@ -25,7 +25,6 @@ import type {
   CanCancelEventInput,
   CanCancelEventTimeBlockInput,
   CanEditEventInput,
-  CompareRowsInput,
   ConflictingCycle,
   CycleCalendarTableRowInput,
   CycleEndValidityInput,
@@ -101,18 +100,16 @@ export function createTemplateFormFromTemplate({
   return {
     name: template.name,
     recurrence: template.recurrence,
-    blocks: [...template.blocks]
-      .sort((leftBlock, rightBlock) => leftBlock.order - rightBlock.order)
-      .map((block) => ({
-        key: block.id,
-        persistedId: block.id,
-        label: block.label,
-        startTime: parseTimeOfDay({ value: block.startTime }),
-        endTime: parseTimeOfDay({ value: block.endTime }),
-        isPublic: block.isPublic,
-        place: block.place ?? '',
-        placeAddressId: block.placeAddressId,
-      })),
+    blocks: template.blocks.map((block) => ({
+      key: block.id,
+      persistedId: block.id,
+      label: block.label,
+      startTime: parseTimeOfDay({ value: block.startTime }),
+      endTime: parseTimeOfDay({ value: block.endTime }),
+      isPublic: block.isPublic,
+      place: block.place ?? '',
+      placeAddressId: block.placeAddressId,
+    })),
   };
 }
 
@@ -215,7 +212,7 @@ export function templateBlockErrors({
 }
 
 /**
- * A Draft still has to be sent, so it takes the needs-attention amber; Sent
+ * A Draft still has to be opened, so it takes the needs-attention amber; Open
  * and Past are settled and stay neutral, Past the quietest.
  */
 export function stateBadgeProps({
@@ -229,7 +226,7 @@ export function stateBadgeProps({
     };
   }
 
-  return { variant: state === 'sent' ? 'secondary' : 'outline' };
+  return { variant: state === 'open' ? 'secondary' : 'outline' };
 }
 
 export function eventStatusBadgeVariant({
@@ -340,13 +337,13 @@ export function canSaveTemplate({
   );
 }
 
-/** Sent and Past Cycles are review-only: only a Draft exposes mutation controls. */
+/** Open and Past Cycles are review-only: only a Draft exposes mutation controls. */
 export function cycleIsReadOnly({ cycle }: SelectedCycleInput): boolean {
   return Boolean(cycle) && cycle?.state !== 'draft';
 }
 
 export function cycleStateLabel({ state }: CycleStateLabelInput): string {
-  if (state === 'sent') return m.cycle_state_sent();
+  if (state === 'open') return m.cycle_state_open();
   if (state === 'past') return m.cycle_state_past();
   return m.cycle_state_draft();
 }
@@ -375,29 +372,17 @@ export function isNotFoundError({ error }: ErrorStatusInput): boolean {
 
 const DAYS_IN_WEEK = 7;
 
-/** Start ascending; equal starts fall back to end, title, then id so the
- * order never depends on the response order. */
-function compareReviewRows({ left, right }: CompareRowsInput): number {
-  return (
-    Date.parse(left.start) - Date.parse(right.start) ||
-    Date.parse(left.end) - Date.parse(right.end) ||
-    left.title.localeCompare(right.title) ||
-    left.eventId.localeCompare(right.eventId)
-  );
-}
-
 /** Groups Events by the Sunday-first Church-local week of their start day
  * (the weekday-index convention of Event templates), so a multi-day Event
- * appears once, in the week it starts. */
+ * appears once, in the week it starts. Rows come in the server's order
+ * (start, end, title, id; `listCycleEvents`). */
 export function groupRowsByWeek({
   rows,
   timeZone,
 }: GroupRowsByWeekInput): CycleCalendarWeek[] {
   const weeks = new Map<string, CycleCalendarWeek>();
 
-  for (const row of [...rows].sort((left, right) =>
-    compareReviewRows({ left, right }),
-  )) {
+  for (const row of rows) {
     const day = dayOf({ value: row.start, timeZone });
     const weekStart = addCalendarDays({
       day,
@@ -492,7 +477,7 @@ function hasStarted({ start }: HasStartedInput): boolean {
   return compareInstants({ left: currentInstant, right: startInstant }) >= 0;
 }
 
-/** A scheduled Event of a Sent Cycle until it ends; a running one included. */
+/** A scheduled Event of an Open Cycle until it ends; a running one included. */
 export function canEditEvent({
   cycleState,
   eventStatus,
@@ -514,15 +499,15 @@ export function canCancelEventTimeBlock({
   return eventAllows && status === 'active' && !hasStarted({ start });
 }
 
-/** A scheduled Event of a Sent Cycle; each block is judged on its own start. */
+/** A scheduled Event of an Open Cycle; each block is judged on its own start. */
 export function canCancelEventBlocks({
   cycleState,
   eventStatus,
 }: Omit<CanCancelEventInput, 'start'>): boolean {
-  return cycleState === 'sent' && eventStatus === 'scheduled';
+  return cycleState === 'open' && eventStatus === 'scheduled';
 }
 
-/** A scheduled Event of a Sent Cycle that has not started; the server decides. */
+/** A scheduled Event of an Open Cycle that has not started; the server decides. */
 export function canCancelEvent({
   cycleState,
   eventStatus,

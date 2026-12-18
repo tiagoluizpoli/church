@@ -228,28 +228,28 @@ test.describe('Cycles table view — desktop (US1/US2)', () => {
     await expect(calendarTable.getByText('Worship')).toHaveCount(0);
   });
 
-  test('sent cycle calendar review table stays read-only', async ({
+  test('open cycle calendar review table stays read-only', async ({
     page,
   }, testInfo) => {
     await createCycleWithSundayTemplateApplied({ page, testInfo });
 
-    await page.getByTestId('send-cycle-button').click();
-    await page.getByTestId('confirm-cycle-send-button').click();
+    await page.getByTestId('open-cycle-button').click();
+    await page.getByTestId('confirm-cycle-open-button').click();
     await expect(page.getByTestId('selected-cycle-state')).toHaveText(
-      m.cycle_state_sent({}, { locale: 'pt-BR' }),
+      m.cycle_state_open({}, { locale: 'pt-BR' }),
     );
 
     const calendarTable = page.getByRole('grid', {
       name: m.cycle_review_title({}, { locale: 'pt-BR' }),
     });
     await expect(calendarTable).toBeVisible();
-    // A Sent Cycle still takes a new Event through the complete editor.
+    // An Open Cycle still takes a new Event through the complete editor.
     await expect(
       page.getByRole('link', {
         name: m.cycles_add_event_button({}, { locale: 'pt-BR' }),
       }),
     ).toBeAttached();
-    await expect(page.getByTestId('send-cycle-button')).not.toBeAttached();
+    await expect(page.getByTestId('open-cycle-button')).not.toBeAttached();
   });
 });
 
@@ -280,7 +280,7 @@ test.describe('Cycles table view — mobile no-regression (US3)', () => {
 });
 
 test.describe('Cycles day/time block edit and delete (US3)', () => {
-  test('draft cycle edits an Event on its nested page, keeps time block delete, and a sent cycle shows no controls', async ({
+  test('draft cycle edits an Event on its nested page, keeps time block delete, and an open cycle shows no controls', async ({
     page,
   }, testInfo) => {
     const journey = loadPlanningAdminJourney({ testInfo });
@@ -403,11 +403,11 @@ test.describe('Cycles day/time block edit and delete (US3)', () => {
       .poll(() => page.getByTestId('cycle-event-count-chip').textContent())
       .not.toBe(eventCountChipBefore);
 
-    // Send the cycle: no edit/delete controls should render anywhere.
-    await page.getByTestId('send-cycle-button').click();
-    await page.getByTestId('confirm-cycle-send-button').click();
+    // Open the cycle: no edit/delete controls should render anywhere.
+    await page.getByTestId('open-cycle-button').click();
+    await page.getByTestId('confirm-cycle-open-button').click();
     await expect(page.getByTestId('selected-cycle-state')).toHaveText(
-      m.cycle_state_sent({}, { locale: 'pt-BR' }),
+      m.cycle_state_open({}, { locale: 'pt-BR' }),
     );
     await expect(
       table.getByRole('button', { name: /^Excluir dia/ }),
@@ -419,7 +419,7 @@ test.describe('Cycles day/time block edit and delete (US3)', () => {
 test.describe('Cycles mobile add/edit/delete (US1, 021)', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
-  test('draft cycle supports mobile add, nested edit and delete for Events and time blocks; sent cycle shows no controls', async ({
+  test('draft cycle supports mobile add, nested edit and delete for Events and time blocks; open cycle shows no controls', async ({
     page,
   }, testInfo) => {
     const { templateName, monthStart } =
@@ -518,13 +518,13 @@ test.describe('Cycles mobile add/edit/delete (US1, 021)', () => {
     ).toBeDisabled();
     await page.keyboard.press('Escape');
 
-    // Send the cycle: no mobile add/edit/delete affordance may remain.
-    await page.getByTestId('send-cycle-button').click();
-    await page.getByTestId('confirm-cycle-send-button').click();
+    // Open the cycle: no mobile add/edit/delete affordance may remain.
+    await page.getByTestId('open-cycle-button').click();
+    await page.getByTestId('confirm-cycle-open-button').click();
     await expect(page.getByTestId('selected-cycle-state')).toHaveText(
-      m.cycle_state_sent({}, { locale: 'pt-BR' }),
+      m.cycle_state_open({}, { locale: 'pt-BR' }),
     );
-    // A Sent Cycle still takes a new Event through the complete editor.
+    // An Open Cycle still takes a new Event through the complete editor.
     await expect(
       page.getByRole('link', {
         name: m.cycles_add_event_button({}, { locale: 'pt-BR' }),
@@ -541,7 +541,7 @@ test.describe('Cycles mobile add/edit/delete (US1, 021)', () => {
     ).toHaveCount(0);
   });
 
-  test('a send that races a mobile edit refuses the save, reloads the Sent Cycle and applies no change (FR-010)', async ({
+  test('an open that races a mobile edit refuses the save, reloads the Open Cycle and applies no change (FR-010)', async ({
     page,
     browser,
   }, testInfo) => {
@@ -560,8 +560,8 @@ test.describe('Cycles mobile add/edit/delete (US1, 021)', () => {
       .getByLabel(m.event_editor_title_label({}, { locale: 'pt-BR' }))
       .fill('Raced edit');
 
-    // A second session sends the cycle while the first session's mobile
-    // Event page is still open — the "send that occurs between page load
+    // A second session opens the cycle while the first session's mobile
+    // Event page is still open — the "open that occurs between page load
     // and the action" race from spec 020's FR-013.
     const secondContext = await newPersonaContext({
       browser,
@@ -569,10 +569,10 @@ test.describe('Cycles mobile add/edit/delete (US1, 021)', () => {
     });
     const secondPage = await secondContext.newPage();
     await secondPage.goto(cycleUrl);
-    await secondPage.getByTestId('send-cycle-button').click();
-    await secondPage.getByTestId('confirm-cycle-send-button').click();
+    await secondPage.getByTestId('open-cycle-button').click();
+    await secondPage.getByTestId('confirm-cycle-open-button').click();
     await expect(secondPage.getByTestId('selected-cycle-state')).toHaveText(
-      m.cycle_state_sent({}, { locale: 'pt-BR' }),
+      m.cycle_state_open({}, { locale: 'pt-BR' }),
     );
     await secondContext.close();
 
@@ -582,14 +582,14 @@ test.describe('Cycles mobile add/edit/delete (US1, 021)', () => {
       })
       .click();
 
-    // The refusal reloads the authoritative Sent Cycle: no complete-graph form remains.
+    // The refusal reloads the authoritative Open Cycle: no complete-graph form remains.
     await expect(page.getByTestId('event-details-form')).toBeVisible();
     await expect(page.getByTestId('event-editor-form')).toHaveCount(0);
     await page.goto(cycleUrl);
     await expect(page.getByText('Raced edit')).toHaveCount(0);
     // Every week the Sunday template generated shares this exact title, so
     // this locator legitimately matches all of them (not just the one that
-    // raced the send) — asserting `.first()` is enough to confirm the
+    // raced the open) — asserting `.first()` is enough to confirm the
     // original title survived, without over-claiming which specific day.
     await expect(
       page.getByTestId('planning-events-list').getByText(templateName).first(),

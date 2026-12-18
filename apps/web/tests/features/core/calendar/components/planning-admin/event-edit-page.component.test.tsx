@@ -59,7 +59,7 @@ vi.mock('@tanstack/react-router', () => ({
 const SAO_PAULO = 'America/Sao_Paulo';
 
 interface CycleResponseInput {
-  state?: 'draft' | 'sent' | 'past';
+  state?: 'draft' | 'open' | 'past';
   eventStatus?: 'draft' | 'scheduled' | 'cancelled';
 }
 
@@ -384,8 +384,8 @@ describe('EventEditPage', () => {
     ).toHaveTextContent(m.event_editor_event_not_found());
     second.unmount();
 
-    // A Sent Cycle's Event reopened to draft is still not editable here.
-    getCycle.mockResolvedValue(cycleResponse({ state: 'sent' }));
+    // An Open Cycle's Event reopened to draft is still not editable here.
+    getCycle.mockResolvedValue(cycleResponse({ state: 'open' }));
     renderPage();
     expect(
       await screen.findByTestId('event-edit-not-draft'),
@@ -497,10 +497,10 @@ describe('Delete a Draft Event', () => {
   });
 });
 
-describe('Edit Sent Event details', () => {
+describe('Edit Open Event details', () => {
   beforeEach(() => {
     getCycle.mockResolvedValue(
-      cycleResponse({ state: 'sent', eventStatus: 'scheduled' }),
+      cycleResponse({ state: 'open', eventStatus: 'scheduled' }),
     );
   });
 
@@ -620,7 +620,7 @@ describe('Edit Sent Event details', () => {
 
   it('names a cancelled Event and says it was cancelled, with no edit copy', async () => {
     getCycle.mockResolvedValue(
-      cycleResponse({ state: 'sent', eventStatus: 'cancelled' }),
+      cycleResponse({ state: 'open', eventStatus: 'cancelled' }),
     );
     renderPage();
 
@@ -653,11 +653,11 @@ const CAMPINAS = {
   uf: 'SP',
 };
 
-describe('Público and place on a Sent Event', () => {
+describe('Público and place on an Open Event', () => {
   beforeEach(() => {
     getChurchSettings.mockResolvedValue({ addresses: [] });
     getCycle.mockResolvedValue(
-      cycleResponse({ state: 'sent', eventStatus: 'scheduled' }),
+      cycleResponse({ state: 'open', eventStatus: 'scheduled' }),
     );
     capabilities.isChurchAdmin = true;
   });

@@ -309,5 +309,5 @@ HAVING count(*) > 1;
   then repeat the preflight. No blind deletion or deduplication.
 
 Migration `0052_ministry_default_direction_all_out` flips existing `all_in`
-Ministries to `all_out`; it is repeat-safe and leaves Sent staffing alone.
-Running it against a deployment is a separate, authorized step.
+Ministries to `all_out`; it is repeat-safe and leaves the staffing of open
+Cycles alone. Running it against a deployment is a separate, authorized step.

@@ -323,8 +323,8 @@ describe('describeTemplateTimeBlockSpan', () => {
 });
 
 describe('cycleIsReadOnly', () => {
-  it('is true for a sent or past cycle and false for a draft or none', () => {
-    expect(cycleIsReadOnly({ cycle: makeCycle({ state: 'sent' }) })).toBe(true);
+  it('is true for an open or past cycle and false for a draft or none', () => {
+    expect(cycleIsReadOnly({ cycle: makeCycle({ state: 'open' }) })).toBe(true);
     expect(cycleIsReadOnly({ cycle: makeCycle({ state: 'past' }) })).toBe(true);
     expect(cycleIsReadOnly({ cycle: makeCycle({ state: 'draft' }) })).toBe(
       false,
@@ -350,13 +350,13 @@ describe('groupRowsByWeek', () => {
     eventTimeBlocks: [],
   });
 
-  it('groups by the Sunday-first Church week of the start day, in start order', () => {
+  it("groups by the Sunday-first Church week of the start day, keeping the rows' order", () => {
     const weeks = groupRowsByWeek({
       timeZone: 'America/Sao_Paulo',
       rows: [
-        row('next-sunday', '2026-10-18T13:00:00Z', '2026-10-18T15:00:00Z'),
-        row('saturday', '2026-10-17T13:00:00Z', '2026-10-17T15:00:00Z'),
         row('sunday', '2026-10-11T13:00:00Z', '2026-10-11T15:00:00Z'),
+        row('saturday', '2026-10-17T13:00:00Z', '2026-10-17T15:00:00Z'),
+        row('next-sunday', '2026-10-18T13:00:00Z', '2026-10-18T15:00:00Z'),
       ],
     });
 
@@ -385,26 +385,6 @@ describe('groupRowsByWeek', () => {
       rows: [expect.objectContaining({ eventId: 'retreat' })],
     });
   });
-
-  it('breaks start ties by end, title, then id', () => {
-    const start = '2026-10-14T13:00:00Z';
-    const weeks = groupRowsByWeek({
-      timeZone: 'UTC',
-      rows: [
-        row('b', start, '2026-10-14T16:00:00Z', 'Same'),
-        row('a2', start, '2026-10-14T15:00:00Z', 'Same'),
-        row('a1', start, '2026-10-14T15:00:00Z', 'Same'),
-        row('z', start, '2026-10-14T15:00:00Z', 'Alpha'),
-      ],
-    });
-
-    expect(weeks[0]?.rows.map((r) => r.eventId)).toEqual([
-      'z',
-      'a1',
-      'a2',
-      'b',
-    ]);
-  });
 });
 
 describe('stateBadgeProps', () => {
@@ -414,7 +394,7 @@ describe('stateBadgeProps', () => {
       className:
         'border-amber-600/40 bg-amber-500/8 text-amber-700 dark:text-amber-300',
     });
-    expect(stateBadgeProps({ state: 'sent' })).toEqual({
+    expect(stateBadgeProps({ state: 'open' })).toEqual({
       variant: 'secondary',
     });
     expect(stateBadgeProps({ state: 'past' })).toEqual({ variant: 'outline' });
@@ -521,7 +501,7 @@ describe('Recurrence in the template request', () => {
 
 describe('canEditEvent', () => {
   const sunday = {
-    cycleState: 'sent',
+    cycleState: 'open',
     eventStatus: 'scheduled',
     end: '2026-08-02T11:00:00Z',
   };
@@ -541,7 +521,7 @@ describe('canEditEvent', () => {
     [{ cycleState: 'draft' }],
     [{ cycleState: 'past' }],
     [{ eventStatus: 'cancelled' }],
-  ])('is closed outside a scheduled Event of a Sent Cycle: %o', (override) => {
+  ])('is closed outside a scheduled Event of an Open Cycle: %o', (override) => {
     setTestClock({ instant: parseInstant({ value: '2026-08-01T09:00:00Z' }) });
 
     expect(canEditEvent({ ...sunday, ...override })).toBe(false);

@@ -458,7 +458,7 @@ describe('POST /ministries/:ministryId/archive — refusals and rollback', () =>
       name: 'Next',
       startDate: '2030-01-01' as never,
       endDate: '2030-12-31' as never,
-      state: 'sent',
+      state: 'open',
     });
     const eventRow = await buildEvent({
       db,

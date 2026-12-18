@@ -145,7 +145,7 @@ async function seedCycle({
     name,
     startDate: fromNow(startOffsetMs),
     endDate: fromNow(endOffsetMs),
-    state: 'sent',
+    state: 'open',
   });
 }
 

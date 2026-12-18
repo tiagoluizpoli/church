@@ -234,10 +234,10 @@ export const prepareRows = defineRowGroup<SchedulingTargets>({
         '/api/v1/prepare/participations/{participationId}/event-time-blocks/{eventTimeBlockId}/preparation',
       operationId: 'saveEventTimeBlockPreparation',
       target: "Kids in the upcoming Event's first time block, not serving",
-      request: ({ upcomingParticipationId, sentEvent }) => ({
+      request: ({ upcomingParticipationId, openEvent }) => ({
         params: {
           participationId: upcomingParticipationId,
-          eventTimeBlockId: sentEvent.eventTimeBlockId,
+          eventTimeBlockId: openEvent.eventTimeBlockId,
         },
         body: { serves: false },
       }),

@@ -254,7 +254,7 @@ async function seedSchedule() {
     name: 'September 2026',
     startDate: new Date('2026-09-01T00:00:00.000Z'),
     endDate: new Date('2026-09-30T00:00:00.000Z'),
-    state: 'sent',
+    state: 'open',
   });
   const teacher = await seedRole({ churchId, ministryId, name: 'Teacher' });
   const graph = await createSchedulingPhase3EventGraph({
@@ -1138,7 +1138,7 @@ describe('POST /prepare/cycles/:cycleId/remind-availability', () => {
         name: 'Foreign',
         startDate: new Date('2026-09-01T00:00:00.000Z'),
         endDate: new Date('2026-09-30T00:00:00.000Z'),
-        state: 'sent',
+        state: 'open',
       });
       const archived = await buildMinistry({ db, churchId, name: 'Archived' });
       await db

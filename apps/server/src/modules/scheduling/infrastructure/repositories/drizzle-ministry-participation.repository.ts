@@ -831,7 +831,7 @@ export class DrizzleMinistryParticipationRepository
   ): Promise<ScheduleSummaryRow[]> {
     const db = getClient({ db: this.db, tx: input.tx });
 
-    const sentCycles = await db
+    const openCycles = await db
       .select({
         id: cycle.id,
         name: cycle.name,
@@ -842,16 +842,16 @@ export class DrizzleMinistryParticipationRepository
       .where(
         and(
           withChurchIsolation({ table: cycle, churchId: input.churchId }),
-          eq(cycle.state, 'sent'),
+          eq(cycle.state, 'open'),
         ),
       )
       .orderBy(asc(cycle.startDate), asc(cycle.id));
 
-    if (sentCycles.length === 0) {
+    if (openCycles.length === 0) {
       return [];
     }
 
-    const cycles = sentCycles;
+    const cycles = openCycles;
 
     if (cycles.length === 0) {
       return [];
@@ -1075,7 +1075,7 @@ export class DrizzleMinistryParticipationRepository
     const schedules = this.scheduleStages({
       churchId,
       ministryIds,
-      cycleStates: ['sent'],
+      cycleStates: ['open'],
       tx,
     });
     // list-order: one row per stage: grouped and ordered by it
@@ -1457,7 +1457,7 @@ export class DrizzleMinistryParticipationRepository
       .where(
         and(
           withChurchIsolation({ table: cycle, churchId }),
-          inArray(cycle.state, ['sent', 'past']),
+          inArray(cycle.state, ['open', 'past']),
         ),
       )
       .orderBy(desc(cycle.startDate), desc(cycle.id))

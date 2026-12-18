@@ -8,7 +8,7 @@ import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
 import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import type {
-  CycleSendInput,
+  CycleOpenInput,
   ICalendarChange,
 } from '@/modules/core/domain/contracts/application/calendar-change';
 import { DrizzleActuallyServesRepository } from '@/modules/core/infrastructure/repositories/drizzle-actually-serves.repository';
@@ -37,12 +37,12 @@ class SchedulingRefusal extends DomainError {
 
 function fakeAnswer() {
   return {
-    guardSend: vi
-      .fn<ICalendarChange['guardSend']>()
+    guardOpen: vi
+      .fn<ICalendarChange['guardOpen']>()
       .mockResolvedValue(undefined),
-    previewSend: vi.fn<ICalendarChange['previewSend']>().mockResolvedValue([]),
-    applySend: vi
-      .fn<ICalendarChange['applySend']>()
+    previewOpen: vi.fn<ICalendarChange['previewOpen']>().mockResolvedValue([]),
+    applyOpen: vi
+      .fn<ICalendarChange['applyOpen']>()
       .mockResolvedValue(undefined),
     applyEventAdded: vi
       .fn<ICalendarChange['applyEventAdded']>()
@@ -168,24 +168,24 @@ beforeEach(async () => {
   await resetSchedulingPhase3Db();
 });
 
-describe('DbCycleManager asks every calendar change answer at Send', () => {
-  it('counts the distinct Ministries the answers would pre-fill in the Send summary', async () => {
+describe('DbCycleManager asks every calendar change answer at Open', () => {
+  it('counts the distinct Ministries the answers would pre-fill in the Open summary', async () => {
     const fixture = await seed();
     const first = fakeAnswer();
     const second = fakeAnswer();
-    first.previewSend.mockResolvedValue([fixture.ministryAId]);
-    second.previewSend.mockResolvedValue([
+    first.previewOpen.mockResolvedValue([fixture.ministryAId]);
+    second.previewOpen.mockResolvedValue([
       fixture.ministryAId,
       fixture.ministryBId,
     ]);
 
-    const summary = await managerAsking([first, second]).getSendSummary(
+    const summary = await managerAsking([first, second]).getOpenSummary(
       fixture,
     );
 
     expect(summary).toEqual({ eventCount: 1, prefilledMinistryCount: 2 });
     for (const answer of [first, second]) {
-      expect(answer.previewSend).toHaveBeenCalledWith(
+      expect(answer.previewOpen).toHaveBeenCalledWith(
         expect.objectContaining({
           churchId: fixture.churchId,
           cycleId: fixture.cycleId,
@@ -197,8 +197,8 @@ describe('DbCycleManager asks every calendar change answer at Send', () => {
           timeZone: 'America/Sao_Paulo',
         }),
       );
-      expect(answer.guardSend).not.toHaveBeenCalled();
-      expect(answer.applySend).not.toHaveBeenCalled();
+      expect(answer.guardOpen).not.toHaveBeenCalled();
+      expect(answer.applyOpen).not.toHaveBeenCalled();
     }
     expect(await written(fixture)).toEqual({
       state: 'draft',
@@ -207,13 +207,13 @@ describe('DbCycleManager asks every calendar change answer at Send', () => {
     });
   });
 
-  it('guards before writing, then answers once the Cycle is sent and the usual serves are copied', async () => {
+  it('guards before writing, then answers once the Cycle is opened and the usual serves are copied', async () => {
     const fixture = await seed();
     const calls: string[] = [];
     const seen: unknown[] = [];
     const answers = [fakeAnswer(), fakeAnswer()];
     for (const [index, answer] of answers.entries()) {
-      answer.guardSend.mockImplementation(async ({ tx }: CycleSendInput) => {
+      answer.guardOpen.mockImplementation(async ({ tx }: CycleOpenInput) => {
         calls.push(`guard ${index}`);
         const [stored] = await getClient({ db, tx })
           .select({ state: cycle.state })
@@ -222,7 +222,7 @@ describe('DbCycleManager asks every calendar change answer at Send', () => {
         seen.push(`guard ${index}: ${stored?.state}`);
         return undefined;
       });
-      answer.applySend.mockImplementation(async ({ tx }: CycleSendInput) => {
+      answer.applyOpen.mockImplementation(async ({ tx }: CycleOpenInput) => {
         calls.push(`apply ${index}`);
         const client = getClient({ db, tx });
         const [stored] = await client
@@ -236,18 +236,18 @@ describe('DbCycleManager asks every calendar change answer at Send', () => {
       });
     }
 
-    await managerAsking(answers).sendCycle(fixture);
+    await managerAsking(answers).openCycle(fixture);
 
     expect(calls).toEqual(['guard 0', 'guard 1', 'apply 0', 'apply 1']);
-    // Guards see the Draft; answers see it sent with Ministry A's usual block.
+    // Guards see the Draft; answers see it opened with Ministry A's usual block.
     expect(seen).toEqual([
       'guard 0: draft',
       'guard 1: draft',
-      { state: 'sent', serves: [{ ministryId: fixture.ministryAId }] },
-      { state: 'sent', serves: [{ ministryId: fixture.ministryAId }] },
+      { state: 'open', serves: [{ ministryId: fixture.ministryAId }] },
+      { state: 'open', serves: [{ ministryId: fixture.ministryAId }] },
     ]);
     expect(await written(fixture)).toEqual({
-      state: 'sent',
+      state: 'open',
       events: ['scheduled'],
       serves: [
         {
@@ -258,19 +258,19 @@ describe('DbCycleManager asks every calendar change answer at Send', () => {
     });
   });
 
-  it('throws a refusal before Send as given, leaving the Cycle a Draft with nothing written', async () => {
+  it('throws a refusal before Open as given, leaving the Cycle a Draft with nothing written', async () => {
     const fixture = await seed();
     const refusing = fakeAnswer();
     const refusal = new SchedulingRefusal('refused');
-    refusing.guardSend.mockResolvedValue(refusal);
+    refusing.guardOpen.mockResolvedValue(refusal);
     const other = fakeAnswer();
 
     await expect(
-      managerAsking([refusing, other]).sendCycle(fixture),
+      managerAsking([refusing, other]).openCycle(fixture),
     ).rejects.toBe(refusal);
 
-    expect(other.applySend).not.toHaveBeenCalled();
-    expect(refusing.applySend).not.toHaveBeenCalled();
+    expect(other.applyOpen).not.toHaveBeenCalled();
+    expect(refusing.applyOpen).not.toHaveBeenCalled();
     expect(await written(fixture)).toEqual({
       state: 'draft',
       events: ['draft'],
@@ -278,12 +278,12 @@ describe('DbCycleManager asks every calendar change answer at Send', () => {
     });
   });
 
-  it('rolls the whole Send back when an answer fails at Send', async () => {
+  it('rolls the whole Open back when an answer fails at Open', async () => {
     const fixture = await seed();
     const failing = fakeAnswer();
-    failing.applySend.mockRejectedValue(new Error('scheduling unavailable'));
+    failing.applyOpen.mockRejectedValue(new Error('scheduling unavailable'));
 
-    await expect(managerAsking([failing]).sendCycle(fixture)).rejects.toThrow(
+    await expect(managerAsking([failing]).openCycle(fixture)).rejects.toThrow(
       'scheduling unavailable',
     );
 

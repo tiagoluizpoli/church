@@ -71,7 +71,7 @@ interface SeedScheduleInput {
   participationState: ParticipationState;
 }
 
-/** A Sent Cycle whose one served Shift needs `roleId`, at the given stage. */
+/** An Open Cycle whose one served Shift needs `roleId`, at the given stage. */
 async function seedSchedule({
   churchId,
   ministryId,
@@ -87,7 +87,7 @@ async function seedSchedule({
     name,
     startDate: new Date(`${month}-01T00:00:00.000Z`),
     endDate: new Date(`${month}-${lastDay}T00:00:00.000Z`),
-    state: 'sent',
+    state: 'open',
   });
   const start = new Date(`${month}-06T12:00:00.000Z`);
   const end = new Date(`${month}-06T14:00:00.000Z`);

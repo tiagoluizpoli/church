@@ -47,7 +47,7 @@ import { buildDrizzleCalendarChanges } from '@/tests/test-support/calendar-chang
 import {
   at,
   CHURCH_OCTOBER_1_NOON,
-  seedSentSunday,
+  seedOpenSunday,
 } from '@/tests/test-support/cancellation-fixture';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
@@ -144,7 +144,7 @@ const TITLE = 'Secret Vigil';
 
 /** The cancellation board, with Bia able to hold a bell (a Church Member). */
 async function seedSunday() {
-  const sunday = await seedSentSunday();
+  const sunday = await seedOpenSunday();
   // The fixture's title is also the weekday name the anonymised wording uses.
   await db.update(event).set({ title: TITLE });
   await buildChurchMembership({

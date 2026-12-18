@@ -39,7 +39,7 @@ export type {
 } from './event-move-preview.types';
 
 /**
- * Previews moving a scheduled Event of a Sent Cycle: asks for the new start,
+ * Previews moving a scheduled Event of an Open Cycle: asks for the new start,
  * then shows the proposed bounds and the typed Volunteer/Ministry clashes.
  * The preview is write-free; an explicit confirm of the previewed start moves
  * the Event and shows the Assignments the server actually withdrew.
@@ -63,7 +63,7 @@ export function EventMovePreview({
   };
   const [target, setTarget] = useState<Instant>(start);
   const queryClient = useQueryClient();
-  const { sentEventChanged } = useCalendarChangeReads();
+  const { openEventChanged } = useCalendarChangeReads();
   const preview = useMutation({
     mutationFn: (value: Instant) =>
       eventTimeBlockId
@@ -86,7 +86,7 @@ export function EventMovePreview({
           )
         : adminApi.movePlanningEvent(cycleId, eventId, { start: value }),
     onSuccess: () =>
-      refreshPlanning({ queryClient, cycleId, reads: sentEventChanged }),
+      refreshPlanning({ queryClient, cycleId, reads: openEventChanged }),
   });
   const result = preview.data;
   const moved = move.data;

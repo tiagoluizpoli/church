@@ -3,7 +3,6 @@
   "apps/server/tests/dtos/assignment.dto.test.ts",
   "apps/server/tests/dtos/church-settings.dto.test.ts",
   "apps/server/tests/dtos/cycle-builder.dto.test.ts",
-  "apps/server/tests/dtos/cycle.dto.test.ts",
   "apps/server/tests/dtos/event-template.dto.test.ts",
   "apps/server/tests/main/fastify/error-handler.test.ts",
   "apps/server/tests/main/fastify/trust-proxy.test.ts",

@@ -284,7 +284,7 @@ describe('DbCycleManager', () => {
     expect(cycleRepository.create).not.toHaveBeenCalled();
   });
 
-  it('sends the cycle and seeds staffing in the same transaction', async () => {
+  it('opens the cycle and seeds staffing in the same transaction', async () => {
     const {
       manager,
       cycle,
@@ -328,11 +328,11 @@ describe('DbCycleManager', () => {
     };
     vi.spyOn(staffingSeeder, 'loadSetup').mockResolvedValue(setup);
     const seed = vi.spyOn(staffingSeeder, 'seed').mockResolvedValue(undefined);
-    await manager.sendCycle({ churchId, cycleId });
+    await manager.openCycle({ churchId, cycleId });
     expect(cycleRepository.updateState).toHaveBeenCalledWith({
       churchId,
       cycleId,
-      state: 'sent',
+      state: 'open',
       tx,
     });
     expect(seed).toHaveBeenCalledWith({
@@ -351,7 +351,7 @@ describe('DbCycleManager', () => {
     });
   });
 
-  it('schedules draft events when sending', async () => {
+  it('schedules draft events when opening', async () => {
     const {
       manager,
       cycle,
@@ -398,7 +398,7 @@ describe('DbCycleManager', () => {
       timeZone: 'UTC',
     });
     vi.spyOn(staffingSeeder, 'seed').mockResolvedValue(undefined);
-    await manager.sendCycle({ churchId, cycleId });
+    await manager.openCycle({ churchId, cycleId });
     expect(eventRepository.updateEvent).toHaveBeenCalledWith({
       churchId,
       eventId,
@@ -406,7 +406,7 @@ describe('DbCycleManager', () => {
       tx,
     });
   });
-  it('refuses to send a draft with existing staffing', async () => {
+  it('refuses to open a draft with existing staffing', async () => {
     const {
       manager,
       cycle,
@@ -432,7 +432,7 @@ describe('DbCycleManager', () => {
       },
     ]);
     vi.mocked(participationRepository.hasCycleStaffing).mockResolvedValue(true);
-    await expect(manager.sendCycle({ churchId, cycleId })).rejects.toThrow(
+    await expect(manager.openCycle({ churchId, cycleId })).rejects.toThrow(
       DraftStaffingReconciliationRequiredError,
     );
     expect(cycleRepository.updateState).not.toHaveBeenCalled();
@@ -608,11 +608,11 @@ describe('DbPlanningEventManager', () => {
       leftoverEventTimeBlocks: [],
     });
   });
-  it('refuses to apply templates to a sent cycle without writing', async () => {
+  it('refuses to apply templates to an open cycle without writing', async () => {
     const { manager, cycleRepository, eventRepository } =
       createPlanningEventHarness();
     vi.mocked(cycleRepository.getById).mockResolvedValue(
-      makeCycle({ state: 'sent' }),
+      makeCycle({ state: 'open' }),
     );
     await expect(
       manager.generateFromTemplates({
@@ -784,11 +784,11 @@ describe('DbPlanningEventManager', () => {
       tx,
     });
   });
-  it('refuses editing or deleting a sent Cycle event', async () => {
+  it('refuses editing or deleting an open Cycle event', async () => {
     const { manager, cycleRepository, eventRepository } =
       createPlanningEventHarness();
     vi.mocked(cycleRepository.getById).mockResolvedValue(
-      makeCycle({ state: 'sent' }),
+      makeCycle({ state: 'open' }),
     );
     vi.mocked(eventRepository.getEvent).mockResolvedValue(
       makeEvent({ status: 'scheduled' }),
@@ -874,7 +874,7 @@ describe('DbPlanningEventManager', () => {
     expect(eventTimeBlockRepository.deleteById).not.toHaveBeenCalled();
     expect(eventTimeBlockRepository.update).not.toHaveBeenCalled();
   });
-  it('rejects event time block edits after the cycle is sent', async () => {
+  it('rejects event time block edits after the cycle is opened', async () => {
     const {
       manager,
       cycleRepository,
@@ -882,7 +882,7 @@ describe('DbPlanningEventManager', () => {
       eventTimeBlockRepository,
     } = createPlanningEventHarness();
     vi.mocked(cycleRepository.getById).mockResolvedValue(
-      makeCycle({ state: 'sent' }),
+      makeCycle({ state: 'open' }),
     );
     vi.mocked(eventRepository.getEvent).mockResolvedValue(
       makeEvent({ status: 'scheduled' }),

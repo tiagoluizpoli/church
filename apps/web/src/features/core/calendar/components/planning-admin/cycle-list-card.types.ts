@@ -1,6 +1,6 @@
 import type { SCOPE_OPTIONS, STATE_OPTIONS } from './cycle-list-card';
-/** No status means the current and upcoming Cycles: Draft and Sent. */
-export type CycleStatusFilter = 'draft' | 'sent' | 'past' | 'all';
+/** No status means the current and upcoming Cycles: Draft and Open. */
+export type CycleStatusFilter = 'draft' | 'open' | 'past' | 'all';
 
 export interface CycleFilters {
   status?: CycleStatusFilter;

@@ -123,7 +123,7 @@ export interface CycleRepository {
   list(input: ListCyclesInput): Promise<Cycle[]>;
   /** How many Cycles `list` would return for the same filters. */
   count(input: ListCyclesInput): Promise<number>;
-  /** Marks every Draft or Sent Cycle that ended before today as Past. */
+  /** Marks every Draft or Open Cycle that ended before today as Past. */
   resolveElapsed(input: ResolveElapsedCyclesInput): Promise<void>;
   resolveElapsedInTimeZone(
     input: ResolveElapsedCyclesInTimeZoneInput,

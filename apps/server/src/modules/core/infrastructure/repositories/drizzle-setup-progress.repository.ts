@@ -72,13 +72,13 @@ export class DrizzleSetupProgressRepository implements SetupProgressRepository {
       .select({ id: eventTemplate.id })
       .from(eventTemplate)
       .where(withChurchIsolation({ table: eventTemplate, churchId }));
-    const sentCycles = this.db
+    const openCycles = this.db
       .select({ id: cycle.id })
       .from(cycle)
       .where(
         and(
           withChurchIsolation({ table: cycle, churchId }),
-          eq(cycle.hasBeenSent, true),
+          eq(cycle.hasBeenOpened, true),
         ),
       );
 
@@ -89,7 +89,7 @@ export class DrizzleSetupProgressRepository implements SetupProgressRepository {
         hasMinistryWithSectorsAndRoles: sql<boolean>`${exists(configuredMinistries)}`,
         hasInvitedLeader: sql<boolean>`${exists(leaderInvitations)}`,
         hasEventTemplate: sql<boolean>`${exists(templates)}`,
-        hasEverSentCycle: sql<boolean>`${exists(sentCycles)}`,
+        hasEverOpenedCycle: sql<boolean>`${exists(openCycles)}`,
       })
       .from(church)
       .where(eq(church.id, churchId));

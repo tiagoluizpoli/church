@@ -623,8 +623,8 @@ describe('Church Addresses', () => {
     const cycle = await buildCycle({
       db,
       churchId: CHURCH_A,
-      name: 'Sent',
-      state: 'sent',
+      name: 'Open',
+      state: 'open',
       startDate: '2099-01-01' as never,
       endDate: '2099-12-31' as never,
     });
@@ -1285,18 +1285,18 @@ describe('Deleting a Church Address in use', () => {
         },
       ],
     });
-    const sent = await buildCycle({
+    const opened = await buildCycle({
       db,
       churchId: CHURCH_A,
-      name: 'Sent',
-      state: 'sent',
+      name: 'Open',
+      state: 'open',
       startDate: '2099-01-01' as never,
       endDate: '2099-12-31' as never,
     });
     const upcoming = await buildEvent({
       db,
       churchId: CHURCH_A,
-      cycleId: sent.id,
+      cycleId: opened.id,
       title: 'Culto de março',
       start: parseInstant({ value: '2099-03-01T22:00:00.000Z' }),
       end: parseInstant({ value: '2099-03-02T00:00:00.000Z' }),
@@ -1635,15 +1635,15 @@ describe('Deleting a Church Address in use', () => {
   it('deletes an address only started Events used, keeping their place', async () => {
     signIn();
     const [sede, anexo] = (await saveAddresses([SEDE, ANEXO])).json().addresses;
-    const sent = await buildCycle({
+    const opened = await buildCycle({
       db,
       churchId: CHURCH_A,
-      name: 'Sent',
-      state: 'sent',
+      name: 'Open',
+      state: 'open',
       startDate: '2000-01-01' as never,
       endDate: '2000-12-31' as never,
     });
-    const started = await seedStartedBlock(anexo.id, sent.id);
+    const started = await seedStartedBlock(anexo.id, opened.id);
 
     const res = await deleteAnexo(sede);
 

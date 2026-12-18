@@ -38,7 +38,7 @@ vi.mock('@/utils/api-instances', async () => ({
   adminApi: {
     // The server always answers with counts and the next suggestion.
     listCycles: async (...args: unknown[]) => ({
-      counts: { draft: 0, sent: 0, past: 0 },
+      counts: { draft: 0, open: 0, past: 0 },
       pastMatching: 0,
       currentCycleId: null,
       next: { startDate: '2027-01-01', endDate: '2027-01-31', isDue: false },

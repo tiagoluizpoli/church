@@ -91,7 +91,7 @@ async function seedCycle(page: Page, testInfo: TestInfo) {
     `${SERVER_URL}/api/v1/admin/cycles/${cycle.id}/apply-templates`,
     { data: { templateIds: [template.id] } },
   );
-  await page.request.post(`${SERVER_URL}/api/v1/admin/cycles/${cycle.id}/send`);
+  await page.request.post(`${SERVER_URL}/api/v1/admin/cycles/${cycle.id}/open`);
   const participation = (await (
     await page.request.get(
       `${SERVER_URL}/api/v1/prepare/cycles/${cycle.id}/participation`,

@@ -112,7 +112,7 @@ async function seedCheck() {
     name: 'September',
     startDate: new Date('2026-09-01'),
     endDate: new Date('2026-09-30'),
-    state: 'sent',
+    state: 'open',
   });
   const member = await seedVolunteerMembership({
     churchId,
@@ -215,7 +215,7 @@ async function seedFurtherCheck({
     name: `Month ${month}`,
     startDate: new Date(`2026-${month}-01`),
     endDate: new Date(`2026-${month}-28`),
-    state: 'sent',
+    state: 'open',
   });
   const check = await buildAvailabilityCheck({
     db,
@@ -254,7 +254,7 @@ describe('Volunteer availability reads through PostgreSQL', () => {
       name: 'October',
       startDate: new Date('2026-10-01'),
       endDate: new Date('2026-10-31'),
-      state: 'sent',
+      state: 'open',
     });
     const pending = await buildAvailabilityCheck({
       db,
@@ -268,7 +268,7 @@ describe('Volunteer availability reads through PostgreSQL', () => {
       name: 'Past',
       startDate: new Date('2026-07-01'),
       endDate: new Date('2026-07-31'),
-      state: 'past-from-sent',
+      state: 'past-from-open',
     });
     await buildAvailabilityCheck({
       db,
@@ -538,7 +538,7 @@ describe('Volunteer availability reads through PostgreSQL', () => {
         name,
         startDate: new Date(startDate),
         endDate: new Date(startDate.replace(/-01$/, '-28')),
-        state: 'sent',
+        state: 'open',
       });
       if (answerBy) {
         await db.insert(availabilityAsk).values({
@@ -711,7 +711,7 @@ describe('Volunteer availability reads through PostgreSQL', () => {
       name: 'Foreign Cycle',
       startDate: new Date('2026-09-01'),
       endDate: new Date('2026-09-30'),
-      state: 'sent',
+      state: 'open',
     });
     const foreign = await seedVolunteerMembership({
       churchId: base.churchBId,

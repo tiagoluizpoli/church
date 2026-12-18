@@ -63,7 +63,7 @@ export interface SeedAskableScheduleInput {
 }
 
 /**
- * A Sent March 2027 Cycle whose one Event has the Ministry preparing a
+ * An Open March 2027 Cycle whose one Event has the Ministry preparing a
  * Schedule with one Shift needing `roleId`, and one Volunteer holding it:
  * ready to be asked.
  */
@@ -91,7 +91,7 @@ export async function seedAskableSchedule({
     name: 'Março',
     startDate: '2027-03-01' as never,
     endDate: '2027-03-28' as never,
-    state: 'sent',
+    state: 'open',
   });
   const event = await buildEvent({
     db,

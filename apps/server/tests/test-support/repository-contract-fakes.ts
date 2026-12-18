@@ -290,8 +290,8 @@ export function createMinistryParticipationRepositoryFake() {
         MinistryParticipationRepository['listInclusionsByParticipations']
       >(),
     touch: vi.fn<MinistryParticipationRepository['touch']>(),
-    hasWorkUnderWay:
-      vi.fn<MinistryParticipationRepository['hasWorkUnderWay']>(),
+    servesLiveBlock:
+      vi.fn<MinistryParticipationRepository['servesLiveBlock']>(),
     findAvailabilityRequestedAt:
       vi.fn<MinistryParticipationRepository['findAvailabilityRequestedAt']>(),
     listScheduleSummaries:

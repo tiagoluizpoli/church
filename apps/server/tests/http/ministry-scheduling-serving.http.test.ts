@@ -351,6 +351,29 @@ async function stopRequestedAt(ministryId: string) {
   return row?.at;
 }
 
+interface SaveBlockInput {
+  participationId: string;
+  eventTimeBlockId: string;
+  serves: boolean;
+  locale?: string;
+}
+
+/** The Kids leader's save of one block in Prepare. */
+function saveBlock({
+  participationId,
+  eventTimeBlockId,
+  serves,
+  locale = 'pt-BR',
+}: SaveBlockInput) {
+  return app.inject({
+    method: 'PUT',
+    url: `/api/v1/prepare/participations/${participationId}/event-time-blocks/${eventTimeBlockId}/preparation`,
+    headers: { 'x-user': KIDS_LEADER },
+    cookies: { [appConfig.localeCookieName]: locale },
+    payload: { serves },
+  });
+}
+
 /** The Ministries serving a block of the Cycle, by name. */
 async function servingInCycle(cycleId: string) {
   const rows = await db
@@ -626,13 +649,16 @@ describe('way in 4: turning a block on by hand', () => {
     };
   }
 
-  function turnOn(participationId: string, eventTimeBlockId: string) {
-    return app.inject({
-      method: 'PUT',
-      url: `/api/v1/prepare/participations/${participationId}/event-time-blocks/${eventTimeBlockId}/preparation`,
-      headers: { 'x-user': KIDS_LEADER },
-      cookies: { [appConfig.localeCookieName]: 'pt-BR' },
-      payload: { serves: true },
+  function turnOn(
+    participationId: string,
+    eventTimeBlockId: string,
+    locale?: string,
+  ) {
+    return saveBlock({
+      participationId,
+      eventTimeBlockId,
+      serves: true,
+      locale,
     });
   }
 
@@ -651,6 +677,10 @@ describe('way in 4: turning a block on by hand', () => {
 
   const REFUSAL =
     'Este ministério está encerrando a Escala de voluntários. Ele termina os eventos em que já atua, mas não entra em eventos novos. Para voltar a escalar aqui, um administrador pode cancelar o encerramento em Configurações › Módulos.';
+  const NOT_SERVING =
+    'Este ministério não atua na Escala de voluntários. Para voltar a escalar aqui, um administrador pode ligar a Escala de voluntários em Configurações › Módulos.';
+  const NOT_SERVING_EN =
+    "This Ministry doesn't serve Volunteer Scheduling. To schedule here again, an administrator can switch Volunteer Scheduling on in Settings › Modules.";
 
   it('turns a block on in an Event the Stopping Ministry already serves, and refuses one in an Event it does not', async () => {
     const fixture = await seed();
@@ -712,9 +742,101 @@ describe('way in 4: turning a block on by hand', () => {
     const refused = await turnOn(participation.id, unserved.eventTimeBlockId);
 
     expect(refused.statusCode).toBe(409);
-    expect(refused.json()).toMatchObject({ error: 'MINISTRY_STOPPING' });
-    const inEnded = await turnOn(ended.participationId, endedSecondBlock.id);
+    expect(refused.json()).toMatchObject({
+      error: 'MINISTRY_NOT_SERVING',
+      message: NOT_SERVING,
+    });
+    const inEnded = await turnOn(
+      ended.participationId,
+      endedSecondBlock.id,
+      'en',
+    );
     expect(inEnded.statusCode).toBe(409);
-    expect(inEnded.json()).toMatchObject({ error: 'MINISTRY_STOPPING' });
+    expect(inEnded.json()).toMatchObject({
+      error: 'MINISTRY_NOT_SERVING',
+      message: NOT_SERVING_EN,
+    });
+  });
+
+  it('while Stopping, still saves blocks of an Event it serves that has ended', async () => {
+    const fixture = await seed();
+    const ended = await serve({
+      ministryId: fixture.kidsId,
+      cycleId: fixture.juneCycleId,
+      title: 'Ended',
+      start: at(-120),
+      end: at(-60),
+    });
+    const endedSecondBlock = await buildEventTimeBlock({
+      db,
+      churchId: CHURCH_ID,
+      eventId: ended.eventId,
+      start: at(-120),
+      end: at(-60),
+      label: 'Second',
+    });
+    const { unserved } = await servedAndUnserved(fixture);
+    expect(await stop(fixture.kidsId)).toMatchObject({ state: 'stopping' });
+
+    for (const blockId of [ended.eventTimeBlockId, endedSecondBlock.id]) {
+      const saved = await turnOn(ended.participationId, blockId);
+      expect(saved.statusCode).toBe(200);
+      expect(await kidsServes(fixture, blockId)).toBe(true);
+    }
+    const refused = await turnOn(
+      unserved.participationId,
+      unserved.eventTimeBlockId,
+    );
+    expect(refused.json()).toMatchObject({ error: 'MINISTRY_STOPPING' });
+  });
+
+  it('does not count a cancelled block as serving the Event', async () => {
+    const fixture = await seed();
+    const { served: inServed } = await servedAndUnserved(fixture);
+    await serve({
+      ministryId: fixture.kidsId,
+      cycleId: fixture.juneCycleId,
+      title: 'Elsewhere',
+      start: at(180),
+      end: at(240),
+    });
+    await db
+      .update(eventTimeBlock)
+      .set({ status: 'cancelled' })
+      .where(eq(eventTimeBlock.id, inServed.eventTimeBlockId));
+    expect(await stop(fixture.kidsId)).toMatchObject({ state: 'stopping' });
+
+    const refused = await turnOn(
+      inServed.participationId,
+      inServed.secondBlockId,
+    );
+
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({ error: 'MINISTRY_STOPPING' });
+    expect(await kidsServes(fixture, inServed.secondBlockId)).toBe(false);
+  });
+
+  it('does not count a cancelled Event as work under way', async () => {
+    const fixture = await seed();
+    const { served: inServed, unserved } = await servedAndUnserved(fixture);
+    await db
+      .update(event)
+      .set({ status: 'cancelled' })
+      .where(eq(event.id, inServed.eventId));
+    expect(await stop(fixture.kidsId)).toMatchObject({ state: 'stopped' });
+
+    const elsewhere = await turnOn(
+      unserved.participationId,
+      unserved.eventTimeBlockId,
+    );
+    expect(elsewhere.statusCode).toBe(409);
+    expect(elsewhere.json()).toMatchObject({ error: 'MINISTRY_NOT_SERVING' });
+    const inCancelled = await turnOn(
+      inServed.participationId,
+      inServed.secondBlockId,
+    );
+    expect(inCancelled.statusCode).toBe(409);
+    expect(inCancelled.json()).toMatchObject({ error: 'EVENT_CANCELLED' });
+    expect(await kidsServes(fixture, inServed.secondBlockId)).toBe(false);
   });
 });

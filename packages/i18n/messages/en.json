@@ -109,6 +109,7 @@
   "builder_shift_started": "{shift} started at {time} and is read-only.",
   "error_shift_started": "This Shift has started and can no longer be changed.",
   "error_ministry_stopping": "This Ministry is stopping Volunteer Scheduling. It finishes the Events it already serves, but enters no new ones. To schedule here again, an administrator can cancel the stop in Settings › Modules.",
+  "error_ministry_not_serving": "This Ministry doesn't serve Volunteer Scheduling. To schedule here again, an administrator can switch Volunteer Scheduling on in Settings › Modules.",
   "error_shift_published": "Some Shifts have been published. Refresh and review your answer.",
   "error_shift_has_responses": "Volunteers already answered for or are assigned to a Shift this change would discard. Nothing was changed.",
   "error_upcoming_assignments": "Upcoming Assignments still depend on this. Change them in the Assign board first.",

@@ -52,6 +52,7 @@ import {
 import { HeadcountBelowAssignedError } from '../domain/errors/headcount-below-assigned';
 import { InvalidShiftIndexError } from '../domain/errors/invalid-shift-index';
 import { InvalidShiftSplitError } from '../domain/errors/invalid-shift-split';
+import { MinistryNotServingError } from '../domain/errors/ministry-not-serving';
 import { MinistryStoppingError } from '../domain/errors/ministry-stopping';
 import { PreparationEmptyError } from '../domain/errors/preparation-empty';
 import { ShiftHasResponsesError } from '../domain/errors/shift-has-responses';
@@ -599,9 +600,10 @@ export class DbPrepareManager implements IPrepareManager {
   }
 
   /**
-   * Nothing new starts (#1546): a Ministry not serving Volunteer Scheduling
-   * turns a block on only in an Event where it still has work under way. Read
-   * under the Ministry's share lock, so a concurrent stop is seen or waits.
+   * Nothing new starts (#1546): a Stopping Ministry turns blocks on only in
+   * the Events it already serves, ended ones included, and a stopped one
+   * nowhere. Read under the Ministry's share lock, so a concurrent stop is
+   * seen or waits.
    */
   private async assertMayServe({
     churchId,
@@ -613,13 +615,20 @@ export class DbPrepareManager implements IPrepareManager {
       { churchId, ministryIds: [ministryId], tx },
     );
     if (serving.length > 0) return;
-    const underWay = await this.participationRepository.hasWorkUnderWay({
+    const underWay =
+      await this.ministryRepository.listUnendedParticipationCycles({
+        churchId,
+        ministryId,
+        now: now(),
+        tx,
+      });
+    if (underWay.length === 0) throw new MinistryNotServingError();
+    const servesEvent = await this.participationRepository.servesLiveBlock({
       churchId,
       participationId: participation.id,
-      now: now(),
       tx,
     });
-    if (!underWay) throw new MinistryStoppingError();
+    if (!servesEvent) throw new MinistryStoppingError();
   }
 
   private async discardPreparation({

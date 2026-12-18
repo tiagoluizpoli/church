@@ -17,7 +17,7 @@ import {
   unavailableShift,
 } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
-import { fromDate, nowAsDate, toDate } from '@lunalabs/time';
+import { fromDate, nowAsDate } from '@lunalabs/time';
 import {
   and,
   asc,
@@ -47,7 +47,6 @@ import type {
   FindAvailabilityRequestedAtInput,
   GetParticipationInput,
   HasCycleStaffingInput,
-  HasWorkUnderWayInput,
   ListCycleStaffingInput,
   ListInclusionsByParticipationsInput,
   ListInclusionsInput,
@@ -86,6 +85,7 @@ import type {
   ScopeParticipatingMinistry,
   SeededMinistry,
   SeedPlanningParticipationsInput,
+  ServesLiveBlockInput,
   TouchParticipationInput,
   UpdateParticipationStateInput,
 } from '../../domain/contracts/infrastructure/ministry-participation.repository';
@@ -840,12 +840,11 @@ export class DrizzleMinistryParticipationRepository
     return rows.map(mapParticipationEventTimeBlockInclusion);
   }
 
-  async hasWorkUnderWay({
+  async servesLiveBlock({
     churchId,
     participationId,
-    now,
     tx,
-  }: HasWorkUnderWayInput): Promise<boolean> {
+  }: ServesLiveBlockInput): Promise<boolean> {
     const [row] = await getClient({ db: this.db, tx })
       .select({ participationId: ministryParticipation.id })
       .from(ministryParticipation)
@@ -856,7 +855,6 @@ export class DrizzleMinistryParticipationRepository
         and(
           eq(ministryParticipation.id, participationId),
           withChurchIsolation({ table: ministryParticipation, churchId }),
-          gt(event.end, toDate({ instant: now })),
           liveEventTimeBlock(),
         ),
       )

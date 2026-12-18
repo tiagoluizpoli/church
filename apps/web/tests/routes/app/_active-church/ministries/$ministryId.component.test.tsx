@@ -1259,13 +1259,15 @@ describe('/app/ministries/$ministryId/members: row actions', () => {
     const user = userEvent.setup();
     renderWorkspace('/members');
     const row = await anaRow();
+    // Counted before the menu opens: what it reads may refresh the list at once.
+    const listReadsBeforeOpen = listMinistryMembers.mock.calls.length;
     await user.click(
       within(row).getByRole('button', {
         name: m.ministry_members_actions_label({ name: 'Ana Souza' }),
       }),
     );
     const menu = await screen.findByRole('menu');
-    return { user, row, menu };
+    return { user, row, menu, listReadsBeforeOpen };
   }
 
   beforeEach(() => {
@@ -1341,8 +1343,7 @@ describe('/app/ministries/$ministryId/members: row actions', () => {
   it('says the person already left and refreshes the stale list', async () => {
     asLeader();
     getPerson.mockResolvedValue({ ...anaDetail(), ministries: [] });
-    const { menu } = await openMenu();
-    const reads = listMinistryMembers.mock.calls.length;
+    const { menu, listReadsBeforeOpen: reads } = await openMenu();
 
     expect(
       await within(menu).findByText(m.ministry_members_actions_left()),

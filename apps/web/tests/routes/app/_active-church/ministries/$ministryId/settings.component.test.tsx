@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { schedulingMinistryModule } from '@/features/scheduling/utils/ministry-sections';
@@ -507,7 +507,10 @@ describe('Prep and Wrap-up time in the Scheduling row', () => {
     expect(getMinistryScheduling.mock.calls.length).toBeGreaterThan(
       readsBefore,
     );
+    // Let the row render the refetched read before looking.
+    await act(async () => {});
     expect(await findPrep(card)).toHaveValue('30');
+    expect(await findWrapUp(card)).toHaveValue('0');
   });
 
   it('keeps the draft and says so when the save fails', async () => {

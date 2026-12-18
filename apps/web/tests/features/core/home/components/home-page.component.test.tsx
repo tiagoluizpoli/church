@@ -710,14 +710,17 @@ describe('HomePage', () => {
     callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
       callerCapabilitiesFixture({ churchId: otherChurchId, ledMinistries: 1 }),
     );
-    vi.mocked(adminApi.getScheduleInsights).mockResolvedValueOnce(
-      insightsOf('Ciclo da segunda'),
+    // The second Church's read never answers: whatever shows came from the cache.
+    vi.mocked(adminApi.getScheduleInsights).mockReturnValueOnce(
+      new Promise(() => {}),
     );
     renderHomePage({ queryClient, churchId: otherChurchId });
 
-    expect(await screen.findAllByText('Ciclo da segunda')).not.toHaveLength(0);
+    await waitFor(() =>
+      expect(vi.mocked(adminApi.getScheduleInsights)).toHaveBeenCalledTimes(2),
+    );
+    expect(await screen.findByText(m.home_trend_title())).toBeInTheDocument();
     expect(screen.queryAllByText('Ciclo da primeira')).toHaveLength(0);
-    expect(vi.mocked(adminApi.getScheduleInsights)).toHaveBeenCalledTimes(2);
   });
 
   it('shows access-denied, membership-removed and Church-only banners at the top', async () => {

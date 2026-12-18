@@ -314,6 +314,15 @@ describe('the access from the rules: missing or unreadable rules hide', () => {
     expect(shows(result)).toEqual(HIDDEN);
   });
 
+  it('hides everything, with an empty cache key, when the answer has no rules', async () => {
+    const { rules: _rules, ...withoutRules } = adminWhoServes();
+    mockedGetCallerCapabilities.mockResolvedValue(withoutRules as never);
+    const { result } = renderCallerCapabilities();
+    await waitFor(() => expect(result.current.isResolving).toBe(false));
+    expect(shows(result)).toEqual(HIDDEN);
+    expect(result.current.rulesKey).toBe('');
+  });
+
   it('hides what asks a permission whose only condition is malformed', async () => {
     mockedGetCallerCapabilities.mockResolvedValue({
       ...adminWhoServes(),

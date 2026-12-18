@@ -75,7 +75,8 @@ export function useCallerCapabilities(): CallerCapabilitiesState {
   );
   // The server orders every read it builds the rules from, so the JSON is stable.
   const rulesKey = useMemo(
-    () => (data ? JSON.stringify(data.rules) : ''),
+    // An older server sends no rules: no key, as nothing is held.
+    () => (data?.rules ? JSON.stringify(data.rules) : ''),
     [data],
   );
 

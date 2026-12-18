@@ -7,10 +7,14 @@ import type { UserId } from '../branded-ids/user-id';
  * longer a Church Member. `owner_changed`: the person who asked is no longer
  * the Owner.
  */
+export const OWNERSHIP_TRANSFER_CANCEL_REASON_OPTIONS = [
+  'by_owner',
+  'receiver_left',
+  'owner_changed',
+] as const;
+
 export type OwnershipTransferCancelReason =
-  | 'by_owner'
-  | 'receiver_left'
-  | 'owner_changed';
+  (typeof OWNERSHIP_TRANSFER_CANCEL_REASON_OPTIONS)[number];
 
 /** The Owner's request to hand the Church to another Church Member. */
 export interface OwnershipTransfer {

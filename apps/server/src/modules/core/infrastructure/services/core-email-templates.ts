@@ -80,11 +80,9 @@ function ministryInvitationContent({
 }: MinistryInvitationContentInput): EmailContent {
   const options = { locale };
   const { churchName } = payload;
-  const firstName = payload.recipientFirstName.trim();
+  const { recipientFirstName } = payload;
   const base = {
-    greeting: firstName
-      ? m.email_greeting_notification({ firstName }, options)
-      : m.email_greeting_transactional({}, options),
+    greeting: greetingOf({ recipientFirstName, locale }),
     footer: m.email_footer_membership({ churchName }, options),
   };
   return withChurchPlace({
@@ -107,7 +105,7 @@ function ministryAddedContent({
   locale,
 }: MinistryAddedContentInput): EmailContent {
   const options = { locale };
-  const firstName = payload.recipientFirstName.trim();
+  const { recipientFirstName } = payload;
   const title = m.notification_ministry_added_title(
     { ministryName: payload.ministryName },
     options,
@@ -129,9 +127,7 @@ function ministryAddedContent({
         : m.notification_ministry_added_body_volunteer({ actorName }, options);
   return {
     subject: title,
-    greeting: firstName
-      ? m.email_greeting_notification({ firstName }, options)
-      : m.email_greeting_transactional({}, options),
+    greeting: greetingOf({ recipientFirstName, locale }),
     heading: title,
     facts: [addedLine],
     ...ministryAddedOpenList({ payload, locale }),
@@ -169,7 +165,7 @@ function ministryRemovedContent({
   locale,
 }: MinistryRemovedContentInput): EmailContent {
   const options = { locale };
-  const firstName = payload.recipientFirstName.trim();
+  const { recipientFirstName } = payload;
   const title = m.notification_ministry_removed_title(
     { ministryName: payload.ministryName },
     options,
@@ -180,9 +176,7 @@ function ministryRemovedContent({
   );
   return {
     subject: title,
-    greeting: firstName
-      ? m.email_greeting_notification({ firstName }, options)
-      : m.email_greeting_transactional({}, options),
+    greeting: greetingOf({ recipientFirstName, locale }),
     heading: title,
     facts: payload.message
       ? [
@@ -210,7 +204,7 @@ function ministryLeaderLevelChangedContent({
   locale,
 }: MinistryLeaderLevelChangedContentInput): EmailContent {
   const options = { locale };
-  const firstName = payload.recipientFirstName.trim();
+  const { recipientFirstName } = payload;
   const names = { ministryName: payload.ministryName };
   const leader = payload.ministryAccessLevel === 'leader';
   const title = leader
@@ -218,9 +212,7 @@ function ministryLeaderLevelChangedContent({
     : m.notification_ministry_leader_level_volunteer_title(names, options);
   return {
     subject: title,
-    greeting: firstName
-      ? m.email_greeting_notification({ firstName }, options)
-      : m.email_greeting_transactional({}, options),
+    greeting: greetingOf({ recipientFirstName, locale }),
     heading: title,
     facts: [
       leader

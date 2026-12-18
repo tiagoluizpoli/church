@@ -133,21 +133,28 @@ export interface DbOwnershipTransferManagerDependencies {
   config: Pick<AppConfig, 'ownershipTransfer'>;
 }
 
-/** The moments both people are told of besides a cancellation. */
-export type OwnershipTransferMoment = 'started' | 'completed';
-
-export interface TellOwnershipTransferInput {
+interface TellOwnershipTransferChangeInput {
   transfer: OwnershipTransfer;
-  moment: OwnershipTransferMoment;
   tx: TransactionContext;
 }
 
-export interface TellOwnershipTransferCancelledInput {
-  transfer: OwnershipTransfer;
+interface TellOwnershipTransferProgressInput
+  extends TellOwnershipTransferChangeInput {
+  moment: 'started' | 'completed';
+  actorId?: undefined;
+}
+
+interface TellOwnershipTransferCancelledInput
+  extends TellOwnershipTransferChangeInput {
+  moment: 'cancelled';
   /** The Owner who cancelled it, or who asked for it when the job did. */
   actorId: UserId;
-  tx: TransactionContext;
 }
+
+/** One moment of a transfer both people are told of. */
+export type TellOwnershipTransferInput =
+  | TellOwnershipTransferProgressInput
+  | TellOwnershipTransferCancelledInput;
 
 /** The two people of a transfer, each as a recipient in its Church. */
 export interface OwnershipTransferRecipients {

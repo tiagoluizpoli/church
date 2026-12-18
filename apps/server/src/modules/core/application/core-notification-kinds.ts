@@ -320,17 +320,14 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
       dataSchema: coreNotificationRequestDataSchemas.ownership_transfer_started,
       factsSchema:
         coreNotificationDeliveryFactsSchemas.ownership_transfer_started,
-      loadFacts: async ({ to, data }) =>
-        loadedWithQueuedIdentity({
-          resolved: noticeFacts({
-            facts: await this.loadOwnershipTransferFacts({
-              churchId: to.churchId,
-              ownershipTransferId: data.ownershipTransferId,
-            }),
-            audience: data.audience,
-          }),
-          data,
-        }),
+      loadFacts: async ({ to, data }) => {
+        const facts = await this.loadOwnershipTransferFacts({
+          churchId: to.churchId,
+          ownershipTransferId: data.ownershipTransferId,
+        });
+        const resolved = noticeFacts({ facts, audience: data.audience });
+        return loadedWithQueuedIdentity({ resolved, data });
+      },
       inbox: ({ data }) => ({
         kind: 'ownership_transfer_started',
         data: ownershipTransferNotificationDataSchema.parse(data),
@@ -370,10 +367,9 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
           ownershipTransferId: data.ownershipTransferId,
           actorId: data.actorId,
         });
-        return loadedWithQueuedIdentity({
-          resolved: cancelledNoticeFacts({ facts, audience: data.audience }),
-          data,
-        });
+        const { audience } = data;
+        const resolved = cancelledNoticeFacts({ facts, audience });
+        return loadedWithQueuedIdentity({ resolved, data });
       },
       inbox: ({ data }) => ({
         kind: 'ownership_transfer_cancelled',
@@ -391,16 +387,14 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
         coreNotificationRequestDataSchemas.ownership_transfer_started_email,
       factsSchema:
         coreNotificationDeliveryFactsSchemas.ownership_transfer_started_email,
-      loadFacts: async ({ to, data }) =>
-        loadedWithQueuedIdentity({
-          resolved: emailFacts(
-            await this.loadOwnershipTransferFacts({
-              churchId: to.churchId,
-              ownershipTransferId: data.ownershipTransferId,
-            }),
-          ),
-          data,
-        }),
+      loadFacts: async ({ to, data }) => {
+        const facts = await this.loadOwnershipTransferFacts({
+          churchId: to.churchId,
+          ownershipTransferId: data.ownershipTransferId,
+        });
+        const resolved = emailFacts(facts);
+        return loadedWithQueuedIdentity({ resolved, data });
+      },
       email: ({ data, address }) => ({
         kind: 'ownership-transfer.started',
         to: [address.email],
@@ -444,10 +438,8 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
           ownershipTransferId: data.ownershipTransferId,
           actorId: data.actorId,
         });
-        return loadedWithQueuedIdentity({
-          resolved: cancelledEmailFacts(facts),
-          data,
-        });
+        const resolved = cancelledEmailFacts(facts);
+        return loadedWithQueuedIdentity({ resolved, data });
       },
       email: ({ data, address }) => ({
         kind: 'ownership-transfer.cancelled',

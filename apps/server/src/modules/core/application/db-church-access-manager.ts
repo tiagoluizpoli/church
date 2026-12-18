@@ -10,10 +10,8 @@ import type {
   MayChangeAccessRoleInput,
 } from '../domain/contracts/application/church-access-manager';
 import type { ChurchAccessRepository } from '../domain/contracts/infrastructure/church-access.repository';
+import { ADMIN_ROLE, OWNER_ROLE } from '../domain/permissions/core-permissions';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
-
-const OWNER_ROLE = 'owner';
-const ADMIN_ROLE = 'admin';
 
 /**
  * One Church's access changes run one at a time: the Church lock is taken

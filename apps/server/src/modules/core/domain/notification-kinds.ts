@@ -7,6 +7,7 @@ import {
   MINISTRY_ACCESS_LEVEL_OPTIONS,
   type MinistryAccessLevel,
 } from './entities/ministry-membership';
+import { OWNERSHIP_TRANSFER_CANCEL_REASON_OPTIONS } from './entities/ownership-transfer';
 
 /** The offer facts N1 renders (Spec 15): who invited, as what, until when. */
 const ministryInvitationOfferFactsSchema = z.object({
@@ -113,11 +114,9 @@ export const OWNERSHIP_TRANSFER_AUDIENCE_OPTIONS = [
 export type OwnershipTransferAudience =
   (typeof OWNERSHIP_TRANSFER_AUDIENCE_OPTIONS)[number];
 
-const ownershipTransferCancelReasonSchema = z.enum([
-  'by_owner',
-  'receiver_left',
-  'owner_changed',
-]);
+const ownershipTransferCancelReasonSchema = z.enum(
+  OWNERSHIP_TRANSFER_CANCEL_REASON_OPTIONS,
+);
 
 /**
  * An Ownership Transfer started, took effect or was cancelled (#1544). The

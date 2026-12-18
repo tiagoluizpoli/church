@@ -16,7 +16,6 @@ import type {
   ReadOwnershipTransferWaitInput,
   StartOwnershipTransferOutcome,
   StartOwnershipTransferRequest,
-  TellOwnershipTransferCancelledInput,
   TellOwnershipTransferInput,
 } from '../domain/contracts/application/ownership-transfer-manager';
 import type { ChurchAccessRepository } from '../domain/contracts/infrastructure/church-access.repository';
@@ -219,6 +218,8 @@ export class DbOwnershipTransferManager implements IOwnershipTransferManager {
       transfer && concerns
         ? await this.ownershipTransferRepository.findReceiver(transfer)
         : undefined;
+    const canBeGiven = callerMayTransfer && !isOwner;
+    const wait = canBeGiven ? await this.readWait({}) : undefined;
     return {
       pending:
         transfer && receiver
@@ -229,13 +230,7 @@ export class DbOwnershipTransferManager implements IOwnershipTransferManager {
               canCancel: callerMayTransfer,
             }
           : null,
-      start:
-        callerMayTransfer && !isOwner
-          ? {
-              canStart: !transfer,
-              waitHours: (await this.readWait({})).waitHours,
-            }
-          : null,
+      start: wait ? { canStart: !transfer, waitHours: wait.waitHours } : null,
     };
   }
 
@@ -253,23 +248,25 @@ export class DbOwnershipTransferManager implements IOwnershipTransferManager {
       cancelledAt: now(),
       tx,
     });
-    await this.tellCancelled({ transfer, actorId, tx });
+    await this.tell({ transfer, moment: 'cancelled', actorId, tx });
   }
 
   /**
    * Queues each person's notice and the email, in the change's transaction:
    * a change that rolls back queues nothing. The email goes to the Owner who
    * asked, whoever owns the Church now; the receiver is never emailed.
+   * Only a cancellation stores `actorId`, who cancelled it.
    */
   private async tell({
     transfer,
     moment,
+    actorId,
     tx,
   }: TellOwnershipTransferInput): Promise<void> {
     const { id: ownershipTransferId } = transfer;
     const { requester, receiver } = partiesOf(transfer);
     const kind = `ownership_transfer_${moment}` as const;
-    const data = { ownershipTransferId };
+    const data = { ownershipTransferId, actorId };
     await this.notifications.enqueue({
       tx,
       kind,
@@ -285,35 +282,6 @@ export class DbOwnershipTransferManager implements IOwnershipTransferManager {
     await this.notifications.enqueue({
       tx,
       kind: `${kind}_email`,
-      to: requester,
-      data,
-    });
-  }
-
-  /** As `tell`, naming who cancelled it. */
-  private async tellCancelled({
-    transfer,
-    actorId,
-    tx,
-  }: TellOwnershipTransferCancelledInput): Promise<void> {
-    const { id: ownershipTransferId } = transfer;
-    const { requester, receiver } = partiesOf(transfer);
-    const data = { ownershipTransferId, actorId };
-    await this.notifications.enqueue({
-      tx,
-      kind: 'ownership_transfer_cancelled',
-      to: requester,
-      data: { ...data, audience: 'requester' },
-    });
-    await this.notifications.enqueue({
-      tx,
-      kind: 'ownership_transfer_cancelled',
-      to: receiver,
-      data: { ...data, audience: 'receiver' },
-    });
-    await this.notifications.enqueue({
-      tx,
-      kind: 'ownership_transfer_cancelled_email',
       to: requester,
       data,
     });

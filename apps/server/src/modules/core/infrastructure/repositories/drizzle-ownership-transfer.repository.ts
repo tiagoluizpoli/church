@@ -17,6 +17,7 @@ import type {
   FindOwnershipTransferInput,
   FindOwnershipTransferNoticeInput,
   FindOwnershipTransferPartiesInput,
+  FindOwnershipTransferReceiverInput,
   FindPendingOwnershipTransferInput,
   OwnershipTransferNotice,
   OwnershipTransferParties,
@@ -97,7 +98,7 @@ export class DrizzleOwnershipTransferRepository
   async findReceiver({
     churchId,
     receiverId,
-  }: Pick<OwnershipTransfer, 'churchId' | 'receiverId'>): Promise<
+  }: FindOwnershipTransferReceiverInput): Promise<
     OwnershipTransferReceiver | undefined
   > {
     const [row] = await this.db
@@ -164,19 +165,14 @@ export class DrizzleOwnershipTransferRepository
     const past = afterId
       ? sql`(${ownershipTransfer.effectiveAt}, ${ownershipTransfer.id}) > (select last_one.effective_at, last_one.id from ${ownershipTransfer} as last_one where last_one.id = ${afterId})`
       : undefined;
+    const dueDate = toDate({ instant: dueAt });
     const rows = await this.db
       .select({
         id: ownershipTransfer.id,
         churchId: ownershipTransfer.churchId,
       })
       .from(ownershipTransfer)
-      .where(
-        and(
-          isPending,
-          lte(ownershipTransfer.effectiveAt, toDate({ instant: dueAt })),
-          past,
-        ),
-      )
+      .where(and(isPending, lte(ownershipTransfer.effectiveAt, dueDate), past))
       .orderBy(asc(ownershipTransfer.effectiveAt), asc(ownershipTransfer.id))
       .limit(limit);
     return rows.map(({ id, churchId }) => ({

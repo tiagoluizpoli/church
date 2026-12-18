@@ -42,6 +42,11 @@ export interface OwnershipTransferParties {
   receiverIsAdmin: boolean;
 }
 
+export interface FindOwnershipTransferReceiverInput {
+  churchId: ChurchId;
+  receiverId: UserId;
+}
+
 /** The receiver as their page names them. */
 export interface OwnershipTransferReceiver {
   memberId: string;
@@ -106,7 +111,7 @@ export interface OwnershipTransferRepository {
   ): Promise<OwnershipTransfer | undefined>;
   /** The receiver's Church Membership and name; undefined once they left. */
   findReceiver(
-    input: Pick<OwnershipTransfer, 'churchId' | 'receiverId'>,
+    input: FindOwnershipTransferReceiverInput,
   ): Promise<OwnershipTransferReceiver | undefined>;
   /** Undefined for an unknown one, or one of another Church. */
   findNotice(

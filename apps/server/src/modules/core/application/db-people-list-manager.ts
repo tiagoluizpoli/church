@@ -15,9 +15,8 @@ import type {
   PeopleListPage,
   PersonDetailView,
 } from '../domain/entities/people-list-item';
+import { ADMIN_ROLE, OWNER_ROLE } from '../domain/permissions/core-permissions';
 
-const OWNER_ROLE = 'owner';
-const ADMIN_ROLE = 'admin';
 const LEADER_ROLE = 'ministry-leader';
 const CHANGE = 'core:access-roles.change';
 const DROP_OWN = 'core:own-access-roles.change';

@@ -477,7 +477,8 @@ export class PeopleController implements FastifyController {
         if (outcome.kind === 'not-grantable') {
           throw new RefusalError({ code: 'ACCESS_ROLE_NOT_GRANTABLE' });
         }
-        return reply.send(membershipOutcomeMapper.toResponse(outcome));
+        const changed = membershipOutcomeMapper.toResponse(outcome);
+        return reply.send(changed);
       },
     });
   }

@@ -6,6 +6,11 @@ import type {
   OwnedByMember,
 } from './core-access';
 
+/** The Access Role of a Church's one Owner. */
+export const OWNER_ROLE = 'owner';
+/** The Access Role of an Admin (Administrador). */
+export const ADMIN_ROLE = 'admin';
+
 const inChurch = ({ churchId }: ChurchScoped) => [{ churchId }];
 
 const inMinistry = ({ churchId, ministryId }: MinistryScoped) => [
@@ -22,20 +27,24 @@ const ownAsMember = ({ churchId, userId }: OwnedByMember) => [
  * Leader, which gives them nothing they don't hold (#1544).
  */
 const grantCoreRoles = ({ churchId }: ChurchScoped) => [
-  { churchId, accessRole: 'admin', isSelf: false },
+  { churchId, accessRole: ADMIN_ROLE, isSelf: false },
   { churchId, accessRole: 'ministry-leader' },
 ];
 
 /** Core's roles a holder may drop; each Module lists its own. */
 const dropOwnCoreRoles = ({ churchId }: OwnedByMember) => [
-  { churchId, isSelf: true, accessRole: { in: ['admin', 'ministry-leader'] } },
+  {
+    churchId,
+    isSelf: true,
+    accessRole: { in: [ADMIN_ROLE, 'ministry-leader'] },
+  },
 ];
 
 /**
  * Core's Church-wide Access Roles given and taken away by `grantAccessRole` and
  * `revokeAccessRole`. The Owner's changes only by transfer.
  */
-export const coreGrantedChurchRoles: readonly string[] = ['admin'];
+export const coreGrantedChurchRoles: readonly string[] = [ADMIN_ROLE];
 
 /**
  * Core's permissions and Access Roles (ADR-0023). The Owner and an Admin hold

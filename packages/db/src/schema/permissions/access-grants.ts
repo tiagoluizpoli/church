@@ -54,5 +54,10 @@ export const accessGrant = pgTable(
     uniqueIndex('access_grant_one_owner_idx')
       .on(table.churchId)
       .where(sql`${table.role} = 'owner'`),
+    // An Owner never holds Admin too, whoever writes it: an accepted admin
+    // invitation gives Admin without the Church lock.
+    uniqueIndex('access_grant_owner_or_admin_idx')
+      .on(table.churchId, table.userId)
+      .where(sql`${table.role} in ('owner', 'admin')`),
   ],
 );

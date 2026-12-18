@@ -133,7 +133,7 @@ export class DbPeopleListManager implements IPeopleListManager {
     const { churchRoles, ...access } = stored;
     const { isOwner, isSelf } = access;
     const about = { churchId, visibleTo, isSelf };
-    // The Owner's Administrador is fixed, as both operations answer.
+    // The Owner is never given Administrador, as both operations answer.
     const isFixed = (role: string) => isOwner && role === ADMIN_ROLE;
     return {
       ...access,
@@ -150,9 +150,8 @@ export class DbPeopleListManager implements IPeopleListManager {
         .map((role) => {
           const asked = { ...about, role };
           const canTakeAway =
-            !isFixed(role) &&
-            (allows({ ...asked, permission: CHANGE }) ||
-              allows({ ...asked, permission: DROP_OWN }));
+            allows({ ...asked, permission: CHANGE }) ||
+            allows({ ...asked, permission: DROP_OWN });
           return { role, canTakeAway };
         }),
       givableRoles: this.grantableRoles.filter(

@@ -209,8 +209,10 @@ export interface AccessRoleChangedDetails {
 }
 
 /**
- * The three `ownership_transfer_*` details. The row's actor is always the Owner
- * who asked for the transfer, its subject the receiver.
+ * The three `ownership_transfer_*` details. The row's subject is the receiver
+ * and its actor the Owner who asked for the transfer, except that a
+ * cancellation `by_owner` names the Owner who cancelled it. One the job makes
+ * (`receiver_left`, `owner_changed`) names who asked.
  */
 export interface OwnershipTransferDetails {
   ownershipTransferId: string;

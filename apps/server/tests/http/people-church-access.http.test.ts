@@ -1197,16 +1197,24 @@ describe('giving, taking away and dropping an Access Role', () => {
       });
     });
 
-    it('fixes the Owner role and Administrador of an Owner who was also given it', async () => {
-      await db.insert(accessGrant).values([
-        { churchId: CHURCH_A, userId: 'olga', role: 'admin' },
-        { churchId: CHURCH_A, userId: 'olga', role: 'finance' },
-      ]);
+    it('never finds an Owner who was also given Administrador: the database refuses the pair', async () => {
+      const refused = db
+        .insert(accessGrant)
+        .values({ churchId: CHURCH_A, userId: 'olga', role: 'admin' });
+
+      await expect(refused).rejects.toMatchObject({
+        cause: { constraint: 'access_grant_owner_or_admin_idx' },
+      });
+    });
+
+    it('fixes the Owner role of an Owner with Financeiro, and offers no Administrador', async () => {
+      await db
+        .insert(accessGrant)
+        .values({ churchId: CHURCH_A, userId: 'olga', role: 'finance' });
       expect(await accessSeen({ as: 'olga', target: 'olga' })).toEqual({
         canGiveRoles: true,
         roles: [
           { role: 'owner', canTakeAway: false },
-          { role: 'admin', canTakeAway: false },
           { role: 'finance', canTakeAway: true },
         ],
         givableRoles: [],

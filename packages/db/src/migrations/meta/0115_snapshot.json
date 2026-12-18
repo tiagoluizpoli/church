@@ -1,5 +1,5 @@
 {
-  "id": "2f2cf828-bfe3-47c8-9b7b-d80446151de3",
+  "id": "2e6706c4-76bf-4d67-8fc7-dd9e20160db7",
   "prevId": "7586a381-0aa8-489f-b98e-af9e5011aceb",
   "version": "7",
   "dialect": "postgresql",
@@ -5062,6 +5062,28 @@
           ],
           "isUnique": true,
           "where": "\"access_grant\".\"role\" = 'owner'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "access_grant_owner_or_admin_idx": {
+          "name": "access_grant_owner_or_admin_idx",
+          "columns": [
+            {
+              "expression": "church_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"access_grant\".\"role\" in ('owner', 'admin')",
           "concurrently": false,
           "method": "btree",
           "with": {}

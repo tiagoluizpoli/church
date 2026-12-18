@@ -109,6 +109,18 @@ describe('Open Cycle confirmation', () => {
     expect(getCycleOpenSummary).toHaveBeenCalledWith('cycle-1');
   });
 
+  it('says only leaders of the Ministries that serve Volunteer Scheduling are told to prepare', async () => {
+    await openConfirmation();
+
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent(
+      'Os líderes dos ministérios que atuam na Escala de voluntários são avisados para preparar.',
+    );
+    expect(m.cycle_open_irreversible({}, { locale: 'en' })).toMatch(
+      / Leaders of the Ministries that serve Volunteer Scheduling are notified to prepare\.$/,
+    );
+  });
+
   it('waits for successful summary counts before enabling Open', async () => {
     let finishSummary: (value: {
       eventCount: number;

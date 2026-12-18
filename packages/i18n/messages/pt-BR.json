@@ -1197,7 +1197,7 @@
   "cycle_open_prefill_zero": "Nenhum ministério será pré-preenchido pela configuração padrão.",
   "cycle_open_prefill_one": "1 ministério será pré-preenchido pela configuração padrão.",
   "cycle_open_prefill_other": "{count} ministérios serão pré-preenchidos pela configuração padrão.",
-  "cycle_open_irreversible": "Não dá para desfazer. Depois de aberto, o nome e as datas do ciclo não mudam mais e não dá para aplicar modelos; os eventos ainda podem ser adicionados, alterados ou cancelados. Cada líder de ministério é avisado para preparar.",
+  "cycle_open_irreversible": "Não dá para desfazer. Depois de aberto, o nome e as datas do ciclo não mudam mais e não dá para aplicar modelos; os eventos ainda podem ser adicionados, alterados ou cancelados. Os líderes dos ministérios que atuam na Escala de voluntários são avisados para preparar.",
   "cycle_open_summary_loading": "Contando os eventos e os ministérios…",
   "cycle_open_summary_error": "Não foi possível carregar os números deste ciclo.",
   "cycle_open_retry": "Tentar novamente",

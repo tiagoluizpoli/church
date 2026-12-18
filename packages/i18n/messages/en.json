@@ -1197,7 +1197,7 @@
   "cycle_open_prefill_zero": "No Ministry will be pre-filled from a Usual setup.",
   "cycle_open_prefill_one": "1 Ministry will be pre-filled from its Usual setup.",
   "cycle_open_prefill_other": "{count} Ministries will be pre-filled from their Usual setup.",
-  "cycle_open_irreversible": "This can't be undone. Once open, the Cycle's name and dates no longer change and templates can't be applied; Events can still be added, changed or cancelled. Every Ministry leader is notified to prepare.",
+  "cycle_open_irreversible": "This can't be undone. Once open, the Cycle's name and dates no longer change and templates can't be applied; Events can still be added, changed or cancelled. Leaders of the Ministries that serve Volunteer Scheduling are notified to prepare.",
   "cycle_open_summary_loading": "Counting Events and Ministries…",
   "cycle_open_summary_error": "Couldn't load this Cycle's numbers.",
   "cycle_open_retry": "Retry",

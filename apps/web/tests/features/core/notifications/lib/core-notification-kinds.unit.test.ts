@@ -74,8 +74,8 @@ describe('the Ownership Transfer Notifications read', () => {
     [
       'started',
       'requester',
-      'Pedro Lima passa a ser Responsável em 21/12/2026 09:00',
-      'Até lá, você pode cancelar na aba Acesso e configurações de Pedro Lima.',
+      'Passagem para Pedro Lima',
+      'Responsável em 21/12/2026 09:00. Até lá, você pode cancelar.',
     ],
     [
       'started',
@@ -105,7 +105,7 @@ describe('the Ownership Transfer Notifications read', () => {
       'cancelled',
       'receiver',
       'Passagem para você cancelada',
-      'Olga Ramos cancelou a passagem.',
+      'Olga Ramos cancelou.',
     ],
   ] as const)('%s, to the %s, in Portuguese', (moment, audience, title, summary) => {
     expect(words({ moment, audience })).toEqual({
@@ -116,30 +116,27 @@ describe('the Ownership Transfer Notifications read', () => {
   });
 
   it.each([
-    [
-      'requester',
-      { cancelledByName: 'Ana Souza' },
-      'Ana Souza cancelou a passagem.',
-    ],
-    [
-      'receiver',
-      { cancelledByName: 'Ana Souza' },
-      'Ana Souza cancelou a passagem.',
-    ],
+    ['requester', { cancelledByName: 'Ana Souza' }, 'Ana Souza cancelou.'],
+    ['receiver', { cancelledByName: 'Ana Souza' }, 'Ana Souza cancelou.'],
     [
       'requester',
       { cancelReason: 'owner_changed' },
-      'Foi cancelada porque você não é mais Responsável.',
+      'Você deixou de ser Responsável.',
     ],
     [
       'receiver',
       { cancelReason: 'owner_changed' },
-      'Foi cancelada porque Olga Ramos não é mais Responsável.',
+      'Olga Ramos deixou de ser Responsável.',
     ],
     [
       'requester',
       { cancelReason: 'receiver_left', receiverMemberId: null },
-      'Foi cancelada porque Pedro Lima saiu da igreja.',
+      'Pedro Lima saiu da igreja.',
+    ],
+    [
+      'receiver',
+      { cancelReason: 'receiver_left', receiverMemberId: null },
+      'Você saiu da igreja.',
     ],
   ] as const)('cancelled, to the %s, says why (%o)', (audience, extra, summary) => {
     expect(words({ moment: 'cancelled', audience, extra }).summary).toBe(
@@ -151,9 +148,8 @@ describe('the Ownership Transfer Notifications read', () => {
     overwriteGetLocale(() => 'en');
 
     expect(words({ moment: 'started', audience: 'requester' })).toEqual({
-      title: 'Pedro Lima becomes Owner on 21/12/2026 09:00',
-      summary:
-        "Until then, you can cancel it on Pedro Lima's Access and settings tab.",
+      title: 'Handing over to Pedro Lima',
+      summary: 'Owner on 21/12/2026 09:00. Until then, you can cancel it.',
       action: undefined,
     });
   });

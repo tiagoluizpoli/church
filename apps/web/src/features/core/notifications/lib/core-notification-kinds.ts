@@ -104,10 +104,9 @@ export const coreNotificationKinds: NotificationKinds<CoreNotificationKind> = {
         ? {
             title: m.notification_ownership_started_requester_title({
               receiverName,
-              effectiveAt,
             }),
             summary: m.notification_ownership_started_requester_body({
-              receiverName,
+              effectiveAt,
             }),
             details: [],
           }
@@ -185,30 +184,35 @@ function receiverAccess({
     : null;
 }
 
-/** Why it was cancelled, and by whom, as its reader would say it. */
+/**
+ * Why it was cancelled, and by whom, as its reader would say it: one short line, as the title
+ * already says it was cancelled (the email keeps the longer `cancelled_*` lines).
+ */
 function cancelledLine(data: OwnershipTransferCancelledData): string {
   const { audience, cancelledByName, requesterName, receiverName } = data;
   const isRequester = audience === 'requester';
   switch (data.cancelReason) {
     case 'by_owner': {
       if (cancelledByName) {
-        return m.notification_ownership_cancelled_by_name({
+        return m.notification_ownership_cancelled_row_by_name({
           name: cancelledByName,
         });
       }
       return isRequester
         ? m.notification_ownership_cancelled_by_you()
-        : m.notification_ownership_cancelled_by_name({ name: requesterName });
+        : m.notification_ownership_cancelled_row_by_name({
+            name: requesterName,
+          });
     }
     case 'owner_changed':
       return isRequester
-        ? m.notification_ownership_cancelled_owner_changed()
+        ? m.notification_ownership_cancelled_row_owner_changed()
         : m.notification_ownership_cancelled_owner_changed_other({
             requesterName,
           });
     case 'receiver_left':
       return isRequester
-        ? m.notification_ownership_cancelled_receiver_left({ receiverName })
+        ? m.notification_ownership_cancelled_row_receiver_left({ receiverName })
         : m.notification_ownership_cancelled_you_left();
   }
 }

@@ -54,7 +54,7 @@ interface AddScheduleInput
   volunteerId: string;
 }
 
-/** A published place in the latest Sent Cycle, asked for, filled and up for a swap. */
+/** A published place in the latest Open Cycle, asked for, filled and up for a swap. */
 async function addSchedule({
   db,
   churchId,
@@ -75,7 +75,7 @@ async function addSchedule({
     .where(
       and(
         eq(cycle.churchId, churchId),
-        eq(cycle.state, 'sent'),
+        eq(cycle.state, 'open'),
         eq(event.status, 'scheduled'),
         eq(eventTimeBlock.status, 'active'),
         gt(eventTimeBlock.startTime, new Date()),
@@ -87,7 +87,8 @@ async function addSchedule({
       asc(eventTimeBlock.id),
     )
     .limit(1);
-  if (!block) throw new Error('The seed has no block to come in a Sent Cycle.');
+  if (!block)
+    throw new Error('The seed has no block to come in an Open Cycle.');
   const participation = await buildMinistryParticipation({
     db,
     churchId,

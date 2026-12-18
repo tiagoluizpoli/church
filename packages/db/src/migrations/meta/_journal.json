@@ -778,6 +778,20 @@
       "when": 1797537729966,
       "tag": "0110_cycle_has_been_opened",
       "breakpoints": true
+    },
+    {
+      "idx": 111,
+      "version": "7",
+      "when": 1797570494739,
+      "tag": "0111_ministry_scheduling_part",
+      "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
+      "when": 1797570495387,
+      "tag": "0112_ministry_scheduling_part_backfill",
+      "breakpoints": true
     }
   ]
 }

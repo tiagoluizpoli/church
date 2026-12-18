@@ -90,12 +90,13 @@ describe('classifyChanges', () => {
     expect(plan.testLayers).toEqual(['test:unit', 'test:integration']);
   });
 
-  it('runs the unit tests of the permission library and its server dependent', () => {
+  it('runs the unit tests of the permission library and both apps that use it', () => {
     const changedPath = 'libs/permissions/src/condition-query.ts';
     const plan = classifyChanges({ changedPaths: [changedPath] });
 
     expect(plan.workspaceNames).toEqual([
       '@church/server',
+      '@church/web',
       '@lunalabs/permissions',
     ]);
     expect(plan.testLayers).toEqual(['test:unit', 'test:integration']);

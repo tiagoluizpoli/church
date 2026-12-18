@@ -15,10 +15,12 @@ import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
 import { CallerCapabilitiesController } from '@/modules/core/api/controllers/caller-capabilities-controller';
 import { InvitationController } from '@/modules/core/api/controllers/invitation-controller';
 import { PeopleController } from '@/modules/core/api/controllers/people-controller';
+import { callerCapabilitiesSchema } from '@/modules/core/api/dtos/caller-capabilities.dto';
 import { DbActiveChurchResolver } from '@/modules/core/application/db-active-church-resolver';
 import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
 import { DbInvitationListManager } from '@/modules/core/application/db-invitation-list-manager';
 import { DbPeopleListManager } from '@/modules/core/application/db-people-list-manager';
+import { corePermissionCatalog } from '@/modules/core/domain/permissions/core-permission-catalog';
 import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleChurchMembershipRepository } from '@/modules/core/infrastructure/auth/drizzle-church-membership-repository';
 import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
@@ -88,6 +90,9 @@ beforeAll(async () => {
       sessionGateway: testSessionGateway(),
       activeChurchResolver,
       authorityGuard,
+      responseSchema: callerCapabilitiesSchema({
+        permissions: corePermissionCatalog.permissions,
+      }),
     }),
     new PeopleController({
       sessionGateway: testSessionGateway(),

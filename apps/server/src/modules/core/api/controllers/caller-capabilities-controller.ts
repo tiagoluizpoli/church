@@ -1,12 +1,8 @@
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
-import { corePermissionCatalog } from '../../domain/permissions/core-permission-catalog';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
-import {
-  type CallerCapabilitiesSchema,
-  callerCapabilitiesSchema,
-} from '../dtos/caller-capabilities.dto';
+import type { CallerCapabilitiesSchema } from '../dtos/caller-capabilities.dto';
 import { requestCaller } from '../utils/request-caller';
 import type { CallerCapabilitiesControllerDependencies } from './caller-capabilities-controller.types';
 import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
@@ -25,10 +21,7 @@ export class CallerCapabilitiesController implements FastifyController {
     activeChurchResolver,
     sessionGateway,
     authorityGuard,
-    // Core's names alone, as an authority manager built without the whole catalog.
-    responseSchema = callerCapabilitiesSchema({
-      permissions: corePermissionCatalog.permissions,
-    }),
+    responseSchema,
   }: CallerCapabilitiesControllerDependencies) {
     this.activeChurchResolver = activeChurchResolver;
     this.sessionGateway = sessionGateway;

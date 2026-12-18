@@ -11,6 +11,9 @@ export interface CallerCapabilitiesControllerDependencies {
   activeChurchResolver: IActiveChurchResolver;
   sessionGateway: SessionGateway;
   authorityGuard: IAuthorityGuard;
-  /** The answer, with every Module's permission names; Core's alone by default. */
-  responseSchema?: CallerCapabilitiesSchema;
+  /**
+   * The answer, with the permission names of the catalog the authority guard's
+   * manager holds: a name the schema lacks fails the answer.
+   */
+  responseSchema: CallerCapabilitiesSchema;
 }

@@ -376,6 +376,7 @@ export function buildManagers({
   const calendarChanges = [
     new SchedulingCalendarChange({
       participationRepository: ministryParticipationRepository,
+      ministrySchedulingSettingsRepository,
       staffingSeeder,
       volunteerRepository,
       notifications: schedulingNotifications,

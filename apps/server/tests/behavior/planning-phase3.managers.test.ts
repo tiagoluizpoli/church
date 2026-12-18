@@ -14,6 +14,7 @@ import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
 import { EventId } from '@/modules/core/domain/branded-ids/event-id';
 import { EventTemplateId } from '@/modules/core/domain/branded-ids/event-template-id';
 import { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import { TemplateTimeBlockId } from '@/modules/core/domain/branded-ids/template-time-block-id';
 import { UserId } from '@/modules/core/domain/branded-ids/user-id';
 import { Church } from '@/modules/core/domain/entities/church';
@@ -79,6 +80,8 @@ function createPlanningDependencies() {
   const usualSetupRepository = createUsualSetupRepositoryFake();
   const ministryRepository = createMinistryRepositoryFake();
   const unitOfWork = createUnitOfWorkFake({ tx });
+  const ministrySchedulingSettingsRepository =
+    createMinistrySchedulingSettingsRepositoryFake();
   const staffingSeeder = new UsualSetupStaffingSeeder({
     profileSeeder: new ProfileSeeder(),
     participationRepository,
@@ -86,8 +89,7 @@ function createPlanningDependencies() {
     shiftRepository,
     usualSetupRepository,
     ministryRepository,
-    ministrySchedulingSettingsRepository:
-      createMinistrySchedulingSettingsRepositoryFake(),
+    ministrySchedulingSettingsRepository,
   });
   const volunteerRepository = createVolunteerRepositoryFake();
   volunteerRepository.listActiveMinistryLeaderships.mockResolvedValue([]);
@@ -100,6 +102,7 @@ function createPlanningDependencies() {
     shiftRepository,
     usualSetupRepository,
     ministryRepository,
+    ministrySchedulingSettingsRepository,
     unitOfWork,
     staffingSeeder,
     volunteerRepository,
@@ -109,6 +112,7 @@ function createPlanningDependencies() {
     calendarChanges: [
       new SchedulingCalendarChange({
         participationRepository,
+        ministrySchedulingSettingsRepository,
         staffingSeeder,
         volunteerRepository,
         notifications,
@@ -407,6 +411,64 @@ describe('DbCycleManager', () => {
       tx,
     });
   });
+  it('reads once which led Ministries serve, and tells each leader of theirs', async () => {
+    const {
+      manager,
+      cycle,
+      cycleRepository,
+      eventRepository,
+      participationRepository,
+      ministrySchedulingSettingsRepository,
+      volunteerRepository,
+      staffingSeeder,
+      notifications,
+    } = createCycleHarness();
+    const [kids, worship, parking] = ['kids', 'worship', 'parking'].map((id) =>
+      MinistryId.from(id),
+    ) as [MinistryId, MinistryId, MinistryId];
+    const [ana, bia, caio] = ['ana', 'bia', 'caio'].map((id) =>
+      UserId.from(id),
+    ) as [UserId, UserId, UserId];
+    cycleRepository.getById.mockResolvedValue(cycle);
+    participationRepository.hasCycleStaffing.mockResolvedValue(false);
+    eventRepository.listCycleEvents.mockResolvedValue([
+      { event: makeEvent(), eventTimeBlocks: [makeBlock()] },
+    ]);
+    vi.spyOn(staffingSeeder, 'loadSetup').mockResolvedValue({
+      entriesByMinistry: new Map(),
+      directionByMinistry: new Map(),
+      globalDefaultAllIn: false,
+      timeZone: 'UTC',
+    });
+    vi.spyOn(staffingSeeder, 'seed').mockResolvedValue(undefined);
+    volunteerRepository.listActiveMinistryLeaderships.mockResolvedValue([
+      { userId: ana, ministryId: kids },
+      { userId: ana, ministryId: worship },
+      { userId: bia, ministryId: kids },
+      { userId: caio, ministryId: parking },
+    ]);
+    const { listServing } = ministrySchedulingSettingsRepository;
+    listServing.mockResolvedValue([worship, parking]);
+
+    await manager.openCycle({ churchId, cycleId });
+
+    expect(listServing).toHaveBeenCalledExactlyOnceWith({
+      churchId,
+      ministryIds: [kids, worship, parking],
+      tx,
+    });
+    const told = (userId: UserId, ministryId: MinistryId) => ({
+      tx,
+      kind: 'cycle_ready_to_prepare',
+      to: [{ userId, churchId }],
+      data: { cycleId, ministryIds: [ministryId] },
+    });
+    expect(notifications.enqueue.mock.calls).toEqual([
+      [told(ana, worship)],
+      [told(caio, parking)],
+    ]);
+  });
+
   it('refuses to open a draft with existing staffing', async () => {
     const {
       manager,

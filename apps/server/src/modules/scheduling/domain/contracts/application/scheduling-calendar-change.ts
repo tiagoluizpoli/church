@@ -24,6 +24,7 @@ import type {
   MinistryParticipationRepository,
   SeededMinistry,
 } from '@/modules/scheduling/domain/contracts/infrastructure/ministry-participation.repository';
+import type { MinistrySchedulingSettingsRepository } from '@/modules/scheduling/domain/contracts/infrastructure/ministry-scheduling-settings.repository';
 import type { ShiftRepository } from '@/modules/scheduling/domain/contracts/infrastructure/shift.repository';
 import type { UnavailableShiftRepository } from '@/modules/scheduling/domain/contracts/infrastructure/unavailable-shift.repository';
 import type { CancellationScopeAssignment } from '@/modules/scheduling/domain/services/scheduling/event-cancellation-staffing.types';
@@ -35,6 +36,7 @@ import type { TransactionContext } from '@/shared/domain/contracts/infrastructur
 
 export interface SchedulingCalendarChangeDependencies {
   participationRepository: MinistryParticipationRepository;
+  ministrySchedulingSettingsRepository: MinistrySchedulingSettingsRepository;
   staffingSeeder: IUsualSetupStaffingSeeder;
   volunteerRepository: VolunteerRepository;
   notifications: IChurchNotifications<SchedulingNotificationRequestSchemas>;

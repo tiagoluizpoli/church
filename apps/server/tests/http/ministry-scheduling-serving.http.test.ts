@@ -7,6 +7,7 @@ import {
   ministry,
   ministryParticipation,
   ministrySchedulingSettings,
+  outboxMessage,
   shift,
 } from '@church/db';
 import {
@@ -409,62 +410,62 @@ async function participatingIn(eventId: string) {
   return rows.map(({ name }) => name);
 }
 
+/** July, draft, with Sunday applied; Kids and Worship usually serve it. */
+async function draftJuly(fixture: Fixture) {
+  const sunday = await buildEventTemplate({
+    db,
+    churchId: CHURCH_ID,
+    name: 'Sunday',
+    recurrence: { kind: 'weekly', weekdays: [0] },
+    blocks: [
+      {
+        label: 'Service',
+        startTime: parseTimeOfDay({ value: '10:00' }),
+        endTime: parseTimeOfDay({ value: '12:00' }),
+      },
+    ],
+  });
+  const [service] = sunday.blocks;
+  if (!service) throw new Error('template block');
+  for (const ministryId of [fixture.kidsId, fixture.worshipId]) {
+    await buildUsualSetup({
+      db,
+      churchId: CHURCH_ID,
+      ministryId,
+      sourceTemplateTimeBlockId: service.id,
+      id: randomUUID(),
+      serves: true,
+      shiftSplit: { kind: 'equal', count: 1 },
+      headcounts: [],
+    });
+  }
+  const july = await buildCycle({
+    db,
+    churchId: CHURCH_ID,
+    name: 'July',
+    startDate: parseCalendarDay({ value: '2026-07-01' }),
+    endDate: parseCalendarDay({ value: '2026-07-31' }),
+    state: 'draft',
+  });
+  const applied = await app.inject({
+    method: 'POST',
+    url: `/api/v1/admin/cycles/${july.id}/apply-templates`,
+    headers: { 'x-user': ADMIN },
+    payload: { templateIds: [sunday.template.id] },
+  });
+  expect(applied.statusCode).toBe(201);
+  return july.id;
+}
+
+function openCycle(cycleId: string) {
+  return app.inject({
+    method: 'POST',
+    url: `/api/v1/admin/cycles/${cycleId}/open`,
+    headers: { 'x-user': ADMIN },
+  });
+}
+
 describe('way in 1: opening a Cycle', () => {
-  /** July, draft, with Sunday applied; Kids and Worship usually serve it. */
-  async function draftJuly(fixture: Fixture) {
-    const sunday = await buildEventTemplate({
-      db,
-      churchId: CHURCH_ID,
-      name: 'Sunday',
-      recurrence: { kind: 'weekly', weekdays: [0] },
-      blocks: [
-        {
-          label: 'Service',
-          startTime: parseTimeOfDay({ value: '10:00' }),
-          endTime: parseTimeOfDay({ value: '12:00' }),
-        },
-      ],
-    });
-    const [service] = sunday.blocks;
-    if (!service) throw new Error('template block');
-    for (const ministryId of [fixture.kidsId, fixture.worshipId]) {
-      await buildUsualSetup({
-        db,
-        churchId: CHURCH_ID,
-        ministryId,
-        sourceTemplateTimeBlockId: service.id,
-        id: randomUUID(),
-        serves: true,
-        shiftSplit: { kind: 'equal', count: 1 },
-        headcounts: [],
-      });
-    }
-    const july = await buildCycle({
-      db,
-      churchId: CHURCH_ID,
-      name: 'July',
-      startDate: parseCalendarDay({ value: '2026-07-01' }),
-      endDate: parseCalendarDay({ value: '2026-07-31' }),
-      state: 'draft',
-    });
-    const applied = await app.inject({
-      method: 'POST',
-      url: `/api/v1/admin/cycles/${july.id}/apply-templates`,
-      headers: { 'x-user': ADMIN },
-      payload: { templateIds: [sunday.template.id] },
-    });
-    expect(applied.statusCode).toBe(201);
-    return july.id;
-  }
-
-  function open(cycleId: string) {
-    return app.inject({
-      method: 'POST',
-      url: `/api/v1/admin/cycles/${cycleId}/open`,
-      headers: { 'x-user': ADMIN },
-    });
-  }
-
   it('gives a Stopping Ministry no actual blocks', async () => {
     const fixture = await seed();
     await serve({
@@ -477,7 +478,7 @@ describe('way in 1: opening a Cycle', () => {
     const julyId = await draftJuly(fixture);
     expect(await stop(fixture.kidsId)).toMatchObject({ state: 'stopping' });
 
-    expect((await open(julyId)).statusCode).toBe(204);
+    expect((await openCycle(julyId)).statusCode).toBe(204);
 
     expect(await servingInCycle(julyId)).toEqual(['Worship']);
   });
@@ -487,7 +488,7 @@ describe('way in 1: opening a Cycle', () => {
     const julyId = await draftJuly(fixture);
     expect(await stop(fixture.kidsId)).toMatchObject({ state: 'stopped' });
 
-    expect((await open(julyId)).statusCode).toBe(204);
+    expect((await openCycle(julyId)).statusCode).toBe(204);
 
     expect(await servingInCycle(julyId)).toEqual(['Worship']);
   });
@@ -507,29 +508,123 @@ describe('way in 1: opening a Cycle', () => {
       (await updateScheduling(fixture.kidsId, { serving: true })).json(),
     ).toMatchObject({ state: 'serving' });
 
-    expect((await open(julyId)).statusCode).toBe(204);
+    expect((await openCycle(julyId)).statusCode).toBe(204);
 
     expect(await servingInCycle(julyId)).toEqual(['Kids', 'Worship']);
   });
 });
 
-describe('way in 2: an Event added to an Open Cycle', () => {
-  function createEvent(cycleId: string, title: string) {
-    const start = '2026-06-20T22:00:00.000Z';
-    const end = '2026-06-20T23:00:00.000Z';
-    return app.inject({
-      method: 'POST',
-      url: `/api/v1/admin/cycles/${cycleId}/events`,
-      headers: { 'x-user': ADMIN },
-      payload: {
-        title,
-        start,
-        end,
-        eventTimeBlocks: [{ label: 'Culto', startTime: start, endTime: end }],
-      },
+describe('"Hora de preparar" when a Cycle opens', () => {
+  const KIDS_AND_WORSHIP_LEADER = 'serving-two-leader';
+
+  /** Who leads Kids and Worship, beside the one who leads only Kids. */
+  async function leaderOfBoth(fixture: Fixture) {
+    const userId = KIDS_AND_WORSHIP_LEADER;
+    const scope = { db, churchId: CHURCH_ID };
+    await buildUser({
+      db,
+      id: userId,
+      name: userId,
+      email: `${userId}@serving.test`,
     });
+    await buildChurchMembership({ ...scope, userId, accessLevel: 'member' });
+    const profile = await buildVolunteer({ ...scope, userId });
+    for (const ministryId of [fixture.kidsId, fixture.worshipId]) {
+      await buildMinistryMembership({
+        ...scope,
+        volunteerId: profile.id,
+        ministryId,
+        ministryAccessLevel: 'leader',
+        roleIds: [],
+      });
+    }
   }
 
+  /** Who was told to prepare, and for which Ministries. */
+  async function toldToPrepare() {
+    const rows = await db
+      .select({ payload: outboxMessage.payload })
+      .from(outboxMessage);
+    const told = rows.map(
+      ({ payload }) =>
+        payload as {
+          kind: string;
+          to: { userId: string };
+          data: { ministryIds: string[] };
+        },
+    );
+    return told
+      .filter(({ kind }) => kind === 'cycle_ready_to_prepare')
+      .map(({ to, data }) => ({
+        userId: to.userId,
+        ministryIds: data.ministryIds.toSorted(),
+      }))
+      .toSorted((left, right) => left.userId.localeCompare(right.userId));
+  }
+
+  it('tells every leader of a serving Ministry', async () => {
+    const fixture = await seed();
+    await leaderOfBoth(fixture);
+    const julyId = await draftJuly(fixture);
+
+    expect((await openCycle(julyId)).statusCode).toBe(204);
+
+    const { kidsId, worshipId } = fixture;
+    expect(await toldToPrepare()).toEqual([
+      { userId: KIDS_LEADER, ministryIds: [kidsId] },
+      {
+        userId: KIDS_AND_WORSHIP_LEADER,
+        ministryIds: [kidsId, worshipId].toSorted(),
+      },
+    ]);
+  });
+
+  it.each([
+    { state: 'stopping', workUnderWay: true },
+    { state: 'stopped', workUnderWay: false },
+  ])('leaves out a $state Ministry, and a leader left with none', async ({
+    state,
+    workUnderWay,
+  }) => {
+    const fixture = await seed();
+    await leaderOfBoth(fixture);
+    if (workUnderWay) {
+      await serve({
+        ministryId: fixture.kidsId,
+        cycleId: fixture.juneCycleId,
+        title: 'Under way',
+        start: at(60),
+        end: at(120),
+      });
+    }
+    const julyId = await draftJuly(fixture);
+    expect(await stop(fixture.kidsId)).toMatchObject({ state });
+
+    expect((await openCycle(julyId)).statusCode).toBe(204);
+
+    expect(await toldToPrepare()).toEqual([
+      { userId: KIDS_AND_WORSHIP_LEADER, ministryIds: [fixture.worshipId] },
+    ]);
+  });
+});
+
+function createEvent(cycleId: string, title: string) {
+  const start = '2026-06-20T22:00:00.000Z';
+  const end = '2026-06-20T23:00:00.000Z';
+  return app.inject({
+    method: 'POST',
+    url: `/api/v1/admin/cycles/${cycleId}/events`,
+    headers: { 'x-user': ADMIN },
+    payload: {
+      title,
+      start,
+      end,
+      eventTimeBlocks: [{ label: 'Culto', startTime: start, endTime: end }],
+    },
+  });
+}
+
+describe('way in 2: an Event added to an Open Cycle', () => {
   it('seeds no participation for a Stopping Ministry', async () => {
     const fixture = await seed();
     await serve({

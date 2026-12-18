@@ -10,8 +10,9 @@ import { ministry } from '../core/core';
 import { defaultDirectionEnum } from './enums';
 
 /**
- * Scheduling's part of a Ministry: every Ministry, archived included, has
- * exactly one row, written when the Ministry is created.
+ * Scheduling's part of a Ministry. The app writes a row for every Ministry,
+ * archived included, when the Ministry is created, but nothing enforces it:
+ * a missing row reads as serving, with Prep and Wrap-up 0.
  */
 export const ministrySchedulingSettings = pgTable(
   'ministry_scheduling_settings',

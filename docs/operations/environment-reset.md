@@ -19,7 +19,7 @@ environment is caught before the backup.
 
 | Kept | Removed |
 | --- | --- |
-| `runtime_configuration` (`email_delivery_mode`) | every other `public` table: Churches, users, accounts, sessions, verifications, invitations, Ministries, schedules and the rest |
+| `runtime_configuration` (`email_delivery_mode`, `ownership_transfer_wait`) | every other `public` table: Churches, users, accounts, sessions, verifications, invitations, Ministries, schedules and the rest |
 | the schema and migration history (`drizzle.__drizzle_migrations`); no migration runs | pending, processing and failed outbox email |
 | Dokploy configuration: `DATABASE_URL`, `CHURCH_ENVIRONMENT`, secrets, domains, backups | every message captured in the environment's Mailpit |
 | the database role and its grants | |

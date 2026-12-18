@@ -20,10 +20,38 @@ const PERSON_EMAIL = 'alice.viana@igreja-semente.test';
 /** Helena Duarte, the Owner of Igreja Semente. */
 const OWNER_EMAIL = 'helena.duarte@igreja-semente.test';
 
+/** Sílvia Tavares, the `churchAdmin` persona: an Admin. */
+const ADMIN_EMAIL = 'silvia.tavares@igreja-semente.test';
+
+/** Otávio Guimarães, the `leader` persona: one of the two Kids leaders. */
+const LEADER_EMAIL = 'otavio.guimaraes@igreja-semente.test';
+
+/** The `financeOnly` persona, built by the matrix: Financeiro and nothing else. */
+const FINANCE_EMAIL = 'finance.only@authorization-matrix.test';
+
+/** Who refuses what on every Access Role row: everyone but the named. */
+const REFUSED_ACCESS_ROLE = {
+  signedOut: denied(401, 'UNAUTHORIZED'),
+  noChurch: denied(403, 'FORBIDDEN'),
+  churchOwner: denied(403, 'FORBIDDEN'),
+  churchAdmin: denied(403, 'FORBIDDEN'),
+  ministryAdmin: denied(403, 'FORBIDDEN'),
+  leader: denied(403, 'FORBIDDEN'),
+  member: denied(403, 'FORBIDDEN'),
+  volunteer: denied(403, 'FORBIDDEN'),
+  secondChurchAdmin: denied(404, 'NOT_FOUND'),
+  staleMembership: denied(403, 'FORBIDDEN'),
+  financeOnly: denied(403, 'FORBIDDEN'),
+} as const;
+
 interface PeopleTargets {
   memberId: string;
   ownerMemberId: string;
+  adminMemberId: string;
+  leaderMemberId: string;
+  financeMemberId: string;
   kidsMembershipId: string;
+  leaderKidsMembershipId: string;
   kidsRoleId: string;
 }
 
@@ -36,6 +64,16 @@ export const peopleRows = defineRowGroup<PeopleTargets>({
     return {
       memberId: await churchMemberIdOf({ email: PERSON_EMAIL, churchId }),
       ownerMemberId: await churchMemberIdOf({ email: OWNER_EMAIL, churchId }),
+      adminMemberId: await churchMemberIdOf({ email: ADMIN_EMAIL, churchId }),
+      leaderMemberId: await churchMemberIdOf({ email: LEADER_EMAIL, churchId }),
+      financeMemberId: await churchMemberIdOf({
+        email: FINANCE_EMAIL,
+        churchId,
+      }),
+      leaderKidsMembershipId: await ministryMembershipIdOf({
+        email: LEADER_EMAIL,
+        ministryId: kidsId,
+      }),
       kidsMembershipId: await ministryMembershipIdOf({
         email: PERSON_EMAIL,
         ministryId: kidsId,
@@ -58,6 +96,7 @@ export const peopleRows = defineRowGroup<PeopleTargets>({
         ministryAdmin: allowed(200),
         leader: allowed(200),
         member: denied(403, 'FORBIDDEN'),
+        financeOnly: denied(403, 'FORBIDDEN'),
         volunteer: denied(403, 'FORBIDDEN'),
         secondChurchAdmin: allowed(200),
         staleMembership: denied(403, 'FORBIDDEN'),
@@ -77,6 +116,7 @@ export const peopleRows = defineRowGroup<PeopleTargets>({
         ministryAdmin: allowed(200),
         leader: allowed(200),
         member: denied(403, 'FORBIDDEN'),
+        financeOnly: denied(403, 'FORBIDDEN'),
         volunteer: denied(403, 'FORBIDDEN'),
         secondChurchAdmin: denied(404, 'NOT_FOUND'),
         staleMembership: denied(403, 'FORBIDDEN'),
@@ -99,6 +139,7 @@ export const peopleRows = defineRowGroup<PeopleTargets>({
         ministryAdmin: denied(403, 'FORBIDDEN'),
         leader: denied(403, 'FORBIDDEN'),
         member: denied(403, 'FORBIDDEN'),
+        financeOnly: denied(403, 'FORBIDDEN'),
         volunteer: denied(403, 'FORBIDDEN'),
         secondChurchAdmin: denied(404, 'NOT_FOUND'),
         staleMembership: denied(403, 'FORBIDDEN'),
@@ -121,9 +162,107 @@ export const peopleRows = defineRowGroup<PeopleTargets>({
         ministryAdmin: denied(403, 'FORBIDDEN'),
         leader: denied(403, 'FORBIDDEN'),
         member: denied(403, 'FORBIDDEN'),
+        financeOnly: denied(403, 'FORBIDDEN'),
         volunteer: denied(403, 'FORBIDDEN'),
         secondChurchAdmin: denied(404, 'NOT_FOUND'),
         staleMembership: denied(403, 'FORBIDDEN'),
+      },
+    },
+    {
+      method: 'POST',
+      route: '/api/v1/people/{memberId}/access-roles',
+      operationId: 'grantAccessRole',
+      target: 'Alice Viana, given Administrador',
+      request: ({ memberId }) => ({
+        params: { memberId },
+        body: { role: 'admin', ministryId: null },
+      }),
+      expected: {
+        ...REFUSED_ACCESS_ROLE,
+        churchOwner: allowed(200),
+        churchAdmin: allowed(200),
+      },
+    },
+    {
+      method: 'POST',
+      route: '/api/v1/people/{memberId}/access-roles',
+      operationId: 'grantAccessRole',
+      target: 'Alice Viana, given Financeiro',
+      request: ({ memberId }) => ({
+        params: { memberId },
+        body: { role: 'finance', ministryId: null },
+      }),
+      expected: { ...REFUSED_ACCESS_ROLE, churchOwner: allowed(200) },
+    },
+    {
+      method: 'POST',
+      route: '/api/v1/people/{memberId}/access-roles',
+      operationId: 'grantAccessRole',
+      target: 'Sílvia Tavares, an Admin, given Administrador again',
+      request: ({ adminMemberId }) => ({
+        params: { memberId: adminMemberId },
+        body: { role: 'admin', ministryId: null },
+      }),
+      // Nobody gives themselves Administrador, even one they hold.
+      expected: { ...REFUSED_ACCESS_ROLE, churchOwner: allowed(200) },
+    },
+    {
+      method: 'POST',
+      route: '/api/v1/people/{memberId}/access-roles',
+      operationId: 'grantAccessRole',
+      target: 'Helena Duarte, the Owner, given Financeiro',
+      request: ({ ownerMemberId }) => ({
+        params: { memberId: ownerMemberId },
+        body: { role: 'finance', ministryId: null },
+      }),
+      // Nobody gives themselves Financeiro, the Owner included.
+      expected: REFUSED_ACCESS_ROLE,
+    },
+    {
+      method: 'DELETE',
+      route: '/api/v1/people/{memberId}/access-roles',
+      operationId: 'revokeAccessRole',
+      target: "Sílvia Tavares's Administrador",
+      request: ({ adminMemberId }) => ({
+        params: { memberId: adminMemberId },
+        body: { role: 'admin', ministryId: null },
+      }),
+      // Sílvia drops her own.
+      expected: {
+        ...REFUSED_ACCESS_ROLE,
+        churchOwner: allowed(200),
+        churchAdmin: allowed(200),
+      },
+    },
+    {
+      method: 'DELETE',
+      route: '/api/v1/people/{memberId}/access-roles',
+      operationId: 'revokeAccessRole',
+      target: "the Finance-only persona's Financeiro",
+      request: ({ financeMemberId }) => ({
+        params: { memberId: financeMemberId },
+        body: { role: 'finance', ministryId: null },
+      }),
+      // The holder drops their own; an Admin never takes Financeiro away.
+      expected: {
+        ...REFUSED_ACCESS_ROLE,
+        churchOwner: allowed(200),
+        financeOnly: allowed(200),
+      },
+    },
+    {
+      method: 'DELETE',
+      route: '/api/v1/people/{memberId}/access-roles',
+      operationId: 'revokeAccessRole',
+      target: "Helena Duarte's Owner role",
+      request: ({ ownerMemberId }) => ({
+        params: { memberId: ownerMemberId },
+        body: { role: 'owner', ministryId: null },
+      }),
+      expected: {
+        ...REFUSED_ACCESS_ROLE,
+        churchOwner: denied(409, 'CHURCH_OWNER_ROLE_FIXED'),
+        churchAdmin: denied(409, 'CHURCH_OWNER_ROLE_FIXED'),
       },
     },
     {
@@ -144,6 +283,7 @@ export const peopleRows = defineRowGroup<PeopleTargets>({
         ministryAdmin: allowed(200),
         leader: allowed(200),
         member: denied(403, 'FORBIDDEN'),
+        financeOnly: denied(403, 'FORBIDDEN'),
         volunteer: denied(403, 'FORBIDDEN'),
         secondChurchAdmin: denied(404, 'NOT_FOUND'),
         staleMembership: denied(403, 'FORBIDDEN'),
@@ -167,9 +307,32 @@ export const peopleRows = defineRowGroup<PeopleTargets>({
         ministryAdmin: denied(403, 'FORBIDDEN'),
         leader: denied(403, 'FORBIDDEN'),
         member: denied(403, 'FORBIDDEN'),
+        financeOnly: denied(403, 'FORBIDDEN'),
         volunteer: denied(403, 'FORBIDDEN'),
         secondChurchAdmin: denied(404, 'NOT_FOUND'),
         staleMembership: denied(403, 'FORBIDDEN'),
+      },
+    },
+    {
+      method: 'PATCH',
+      route:
+        '/api/v1/people/{memberId}/ministry-memberships/{membershipId}/access',
+      operationId: 'changeMinistryAccess',
+      target:
+        "Otávio Guimarães's Kids leadership, stepped down keeping his Roles",
+      request: ({ leaderMemberId, leaderKidsMembershipId }) => ({
+        params: {
+          memberId: leaderMemberId,
+          membershipId: leaderKidsMembershipId,
+        },
+        body: { accessLevel: 'volunteer' },
+      }),
+      // Otávio steps down; Natália, the other Kids leader, may not lower him.
+      expected: {
+        ...REFUSED_ACCESS_ROLE,
+        churchOwner: allowed(200),
+        churchAdmin: allowed(200),
+        leader: allowed(200),
       },
     },
     {
@@ -189,6 +352,7 @@ export const peopleRows = defineRowGroup<PeopleTargets>({
         ministryAdmin: allowed(200),
         leader: allowed(200),
         member: denied(403, 'FORBIDDEN'),
+        financeOnly: denied(403, 'FORBIDDEN'),
         volunteer: denied(403, 'FORBIDDEN'),
         secondChurchAdmin: denied(404, 'NOT_FOUND'),
         staleMembership: denied(403, 'FORBIDDEN'),

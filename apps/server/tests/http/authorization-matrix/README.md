@@ -10,7 +10,7 @@ so it survives the Access Roles switch replacing the inside of
 
 | File | Holds |
 | --- | --- |
-| `personas.ts` | The ten personas and how each signs in |
+| `personas.ts` | The eleven personas and how each signs in |
 | `world.ts` | The seeded graph and the app every group runs against |
 | `rolled-back-case.ts` | The isolation each case runs inside |
 | `matrix.ts` | The row format, `allowed`/`denied` and the runner |
@@ -30,7 +30,9 @@ signed in as the `development` recipe's Users with their Active Church
 selected. `secondChurchAdmin` is Igreja Colheita's ChurchAdmin, calling from
 her own Active Church. `staleMembership` is built by the matrix on top of the
 seed: a ChurchAdmin of Igreja Semente who selected it and then lost the Church
-Membership, so the session still names it. The recipe itself is unchanged.
+Membership, so the session still names it. `financeOnly` is built the same
+way: a plain Church Member of Igreja Semente who holds Financeiro and nothing
+else (spec #1544). The recipe itself is unchanged.
 
 ## Row format
 

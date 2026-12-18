@@ -1,4 +1,4 @@
-import { member } from '@church/db';
+import { grantChurchRole, member } from '@church/db';
 import { env } from '@church/env/server';
 import { hashPassword } from 'better-auth/crypto';
 import { and, eq } from 'drizzle-orm';
@@ -14,7 +14,8 @@ import { testDb } from '@/tests/integration/repositories/setup';
  * Every persona the matrix calls each operation as. The first eight are the
  * comparison harness's (`comparison/inventory/personas.yaml` on
  * `prototype/modules-comparison`), signed in as the `development` recipe's
- * Users; the last two complete the denials the harness does not reach.
+ * Users; the next two complete the denials the harness does not reach, and
+ * the last holds Financeiro and nothing else (#1544).
  */
 export const PERSONA_KEYS = [
   'signedOut',
@@ -27,6 +28,7 @@ export const PERSONA_KEYS = [
   'volunteer',
   'secondChurchAdmin',
   'staleMembership',
+  'financeOnly',
 ] as const;
 
 export type PersonaKey = (typeof PERSONA_KEYS)[number];
@@ -44,7 +46,7 @@ interface SeededPersona {
 
 /** Signed-in personas the recipe already holds. */
 const SEEDED_PERSONAS: Record<
-  Exclude<PersonaKey, 'signedOut' | 'staleMembership'>,
+  Exclude<PersonaKey, 'signedOut' | 'staleMembership' | 'financeOnly'>,
   SeededPersona
 > = {
   // Lúcia Fontes: a User with no Church Membership.
@@ -107,6 +109,16 @@ const STALE_MEMBERSHIP_USER = {
   id: '5eed1648-0000-4000-8000-00000000057a',
   name: 'Matrix Stale Membership',
   email: 'stale.membership@authorization-matrix.test',
+} as const;
+
+/**
+ * Built by the matrix on top of the seed, whose recipe gives nobody Financeiro:
+ * a plain Church Member of Igreja Semente who holds Financeiro and nothing else.
+ */
+const FINANCE_ONLY_USER = {
+  id: '5eed1648-0000-4000-8000-0000000f1a7c',
+  name: 'Matrix Finance Only',
+  email: 'finance.only@authorization-matrix.test',
 } as const;
 
 export interface PersonaSession {
@@ -203,6 +215,32 @@ async function signInStaleMembership({
   };
 }
 
+interface FinanceOnlyInput {
+  app: FastifyTypedInstance;
+  primaryChurchId: string;
+}
+
+async function signInFinanceOnly({
+  app,
+  primaryChurchId,
+}: FinanceOnlyInput): Promise<PersonaSession> {
+  await buildAuthenticatableUser({
+    db: testDb,
+    ...FINANCE_ONLY_USER,
+    passwordHash: await hashPassword(SEED_PERSONA_PASSWORD),
+  });
+  const person = {
+    db: testDb,
+    churchId: primaryChurchId,
+    userId: FINANCE_ONLY_USER.id,
+  };
+  await buildChurchMembership({ ...person, accessLevel: 'member' });
+  await grantChurchRole({ ...person, role: 'finance' });
+  const cookie = await signIn({ app, email: FINANCE_ONLY_USER.email });
+  await selectChurch({ app, cookie, churchId: primaryChurchId });
+  return { key: 'financeOnly', userId: FINANCE_ONLY_USER.id, cookie };
+}
+
 export interface SignInPersonasInput extends ChurchIds {
   app: FastifyTypedInstance;
 }
@@ -241,5 +279,6 @@ export async function signInPersonas({
     primaryChurchId,
     secondChurchId,
   });
+  sessions.financeOnly = await signInFinanceOnly({ app, primaryChurchId });
   return sessions as PersonaSessions;
 }

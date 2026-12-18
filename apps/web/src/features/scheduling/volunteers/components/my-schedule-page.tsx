@@ -444,7 +444,7 @@ function UpcomingTable({
           const item = row.leaf;
           const { assignment } = item;
           const time = assignmentTimeRange({ assignment, timeZone });
-          const arrival = arrivalLabel({ ...assignment, timeZone });
+          const arrival = withArrival({ ...assignment, timeZone });
           const body = (
             <span className="min-w-0 flex-1 space-y-0.5">
               {byDay ? null : (
@@ -461,7 +461,7 @@ function UpcomingTable({
                 {/* With an arrival the times take their own line, so it never runs into the title. */}
                 <span className={cn('tabular-nums', arrival && 'block')}>
                   {time}
-                  {withArrival({ ...assignment, timeZone })}
+                  {arrival}
                 </span>{' '}
                 {assignment.eventTitle}
               </span>

@@ -32,30 +32,30 @@ export interface ReassignAssignmentInput {
   body: ReassignAssignmentBody;
 }
 
+export interface MoveAssignmentBody {
+  shiftRequirementId: string;
+}
+
 export interface MoveMutationInput {
   assignmentId: string;
-  body: { shiftRequirementId: string };
+  body: MoveAssignmentBody;
+}
+
+/** The part of a react-query mutation the board uses. */
+export interface BoardMutation<TInput, TAnswer = unknown> {
+  isPending: boolean;
+  mutateAsync: (input: TInput) => Promise<TAnswer>;
 }
 
 export interface CycleBuilderMutations {
-  moveAssignment?: {
-    isPending: boolean;
-    mutateAsync: (input: MoveMutationInput) => Promise<unknown>;
-  };
-  createAssignment: {
-    isPending: boolean;
-    mutateAsync: (
-      input: CreateAssignmentInput,
-    ) => Promise<CreateAssignmentAnswer>;
-  };
-  deleteAssignment: {
-    isPending: boolean;
-    mutateAsync: (assignmentId: string) => Promise<unknown>;
-  };
-  reassignAssignment: {
-    isPending: boolean;
-    mutateAsync: (input: ReassignAssignmentInput) => Promise<unknown>;
-  };
+  moveAssignment?: BoardMutation<MoveMutationInput>;
+  createAssignment: BoardMutation<
+    CreateAssignmentInput,
+    CreateAssignmentAnswer
+  >;
+  /** Takes the Assignment's id. */
+  deleteAssignment: BoardMutation<string>;
+  reassignAssignment: BoardMutation<ReassignAssignmentInput>;
 }
 
 export interface UnavailableState {

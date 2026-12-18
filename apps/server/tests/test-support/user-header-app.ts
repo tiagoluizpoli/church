@@ -26,9 +26,17 @@ export interface UserHeaderCall {
   payload?: object;
 }
 
+/** The fields a test reads of a log line. */
+export interface UserHeaderLogLine {
+  level: number;
+  msg?: string;
+}
+
 export interface UserHeaderApp {
   app: FastifyTypedInstance;
   root: CompositionRoot;
+  /** Every line the server's logger wrote, as JSON; a test may empty it. */
+  logLines: UserHeaderLogLine[];
   call(
     input: UserHeaderCall,
   ): Promise<Awaited<ReturnType<FastifyTypedInstance['inject']>>>;
@@ -54,9 +62,11 @@ export async function startUserHeaderApp(): Promise<UserHeaderApp> {
     }),
     webShell: { publicOrigin: env.CORS_ORIGIN, readIndexHtml: async () => '' },
   });
+  const logLines: UserHeaderLogLine[] = [];
   const app = await createFastify({
     locale: testLocale,
     errorReporter: testErrorReporter,
+    logStream: { write: (line: string) => logLines.push(JSON.parse(line)) },
   });
   await app.register(
     (instance) =>
@@ -67,6 +77,7 @@ export async function startUserHeaderApp(): Promise<UserHeaderApp> {
   return {
     app,
     root,
+    logLines,
     call: async ({ as, church, method, path, payload }) =>
       app.inject({
         method,

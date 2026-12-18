@@ -10,6 +10,7 @@ import type {
   DescribeOwnershipTransferInput,
   IOwnershipTransferManager,
   MayChangeOwnershipInput,
+  OwnershipTransferWait,
   ReadOwnershipTransferWaitInput,
   StartOwnershipTransferOutcome,
   StartOwnershipTransferRequest,
@@ -39,6 +40,7 @@ export class DbOwnershipTransferManager implements IOwnershipTransferManager {
   private readonly platformSettingsRepository: PlatformSettingsRepository;
   private readonly unitOfWork: UnitOfWork;
   private readonly defaultWaitHours: number;
+  private readonly completionLockWaitMs: number;
 
   constructor({
     authorityManager,
@@ -53,13 +55,16 @@ export class DbOwnershipTransferManager implements IOwnershipTransferManager {
     this.ownershipTransferRepository = ownershipTransferRepository;
     this.platformSettingsRepository = platformSettingsRepository;
     this.unitOfWork = unitOfWork;
-    this.defaultWaitHours = config.ownershipTransfer.defaultWaitHours;
+    const { defaultWaitHours, completionLockWaitMs } = config.ownershipTransfer;
+    this.defaultWaitHours = defaultWaitHours;
+    this.completionLockWaitMs = completionLockWaitMs;
   }
 
   start({
     churchId,
     actorId,
     memberId,
+    logError,
   }: StartOwnershipTransferRequest): Promise<StartOwnershipTransferOutcome> {
     return this.unitOfWork.run(async (tx) => {
       await this.churchAccessRepository.lockChurch({ churchId, tx });
@@ -79,7 +84,13 @@ export class DbOwnershipTransferManager implements IOwnershipTransferManager {
       });
       if (pending) return { kind: 'already-pending' };
 
-      const waitHours = await this.readWaitHours({ tx });
+      const { waitHours, isInvalid } = await this.readWait({ tx });
+      if (isInvalid) {
+        // Never the value: it is free-form operator input.
+        logError(
+          `[OwnershipTransfer] ownership_transfer_wait is not a whole number of hours of at least 1; using ${waitHours}`,
+        );
+      }
       const requestedAt = now();
       const { id, effectiveAt } =
         await this.ownershipTransferRepository.saveStart({
@@ -124,14 +135,21 @@ export class DbOwnershipTransferManager implements IOwnershipTransferManager {
       if (!(await this.mayChange({ churchId, actorId, tx }))) {
         return { kind: 'forbidden' };
       }
-      await this.cancelPending({ transfer, reason: 'by_owner', tx });
+      const reason = 'by_owner';
+      await this.cancelPending({ transfer, actorId, reason, tx });
       return { kind: 'applied' };
     });
   }
 
   complete({ id, churchId }: DueOwnershipTransfer): Promise<void> {
     return this.unitOfWork.run(async (tx) => {
-      await this.churchAccessRepository.lockChurch({ churchId, tx });
+      // A Church whose lock is held for long fails here instead of holding up
+      // every other Church's transfer.
+      await this.churchAccessRepository.lockChurch({
+        churchId,
+        maxWaitMs: this.completionLockWaitMs,
+        tx,
+      });
       const transfer = await this.ownershipTransferRepository.findById({
         churchId,
         transferId: id,
@@ -200,7 +218,10 @@ export class DbOwnershipTransferManager implements IOwnershipTransferManager {
           : null,
       start:
         callerMayTransfer && !isOwner
-          ? { canStart: !transfer, waitHours: await this.readWaitHours({}) }
+          ? {
+              canStart: !transfer,
+              waitHours: (await this.readWait({})).waitHours,
+            }
           : null,
     };
   }
@@ -208,11 +229,13 @@ export class DbOwnershipTransferManager implements IOwnershipTransferManager {
   /** The one way a transfer is cancelled, under the Church lock. */
   private cancelPending({
     transfer,
+    actorId = transfer.requestedById,
     reason,
     tx,
   }: CancelPendingOwnershipTransferInput): Promise<void> {
     return this.ownershipTransferRepository.saveCancellation({
       transfer,
+      actorId,
       reason,
       cancelledAt: now(),
       tx,
@@ -234,18 +257,16 @@ export class DbOwnershipTransferManager implements IOwnershipTransferManager {
   }
 
   /** The operator's wait; a missing or wrong one is the default, never "no wait". */
-  private async readWaitHours({
+  private async readWait({
     tx,
-  }: ReadOwnershipTransferWaitInput): Promise<number> {
+  }: ReadOwnershipTransferWaitInput): Promise<OwnershipTransferWait> {
     const stored =
       await this.platformSettingsRepository.findOwnershipTransferWait({ tx });
-    if (stored === undefined) return this.defaultWaitHours;
     const parsed = waitHoursSchema.safeParse(stored);
-    if (parsed.success) return parsed.data;
-    // Never echo the value: it is free-form operator input.
-    console.error(
-      `[OwnershipTransfer] ownership_transfer_wait is not a whole number of hours of at least 1; using ${this.defaultWaitHours}`,
-    );
-    return this.defaultWaitHours;
+    if (parsed.success) return { waitHours: parsed.data, isInvalid: false };
+    return {
+      waitHours: this.defaultWaitHours,
+      isInvalid: stored !== undefined,
+    };
   }
 }

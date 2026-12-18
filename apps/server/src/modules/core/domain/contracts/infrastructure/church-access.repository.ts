@@ -5,6 +5,11 @@ import type { TransactionContext } from '@/shared/domain/contracts/infrastructur
 
 export interface LockChurchAccessInput {
   churchId: ChurchId;
+  /**
+   * The longest this transaction waits for any lock, this one and those after
+   * it; past it the statement fails. Left out, it waits as long as it takes.
+   */
+  maxWaitMs?: number;
   tx: TransactionContext;
 }
 

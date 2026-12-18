@@ -67,6 +67,8 @@ export interface SaveOwnershipTransferCompletionInput {
 
 export interface SaveOwnershipTransferCancellationInput {
   transfer: OwnershipTransfer;
+  /** The Owner who cancels it, or who asked for it when nobody does. */
+  actorId: UserId;
   reason: OwnershipTransferCancelReason;
   cancelledAt: Instant;
   tx: TransactionContext;
@@ -75,7 +77,7 @@ export interface SaveOwnershipTransferCancellationInput {
 /**
  * Ownership Transfers. Every method that takes a required `tx` runs after
  * `ChurchAccessRepository.lockChurch` in it, and each save writes its one audit
- * row, whose actor is the Owner who asked.
+ * row, whose actor is the Owner who asked, or who cancelled it.
  */
 export interface OwnershipTransferRepository {
   findById(

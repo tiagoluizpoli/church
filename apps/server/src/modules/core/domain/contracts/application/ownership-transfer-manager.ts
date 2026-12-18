@@ -17,7 +17,7 @@ import type { PlatformSettingsRepository } from '@/modules/core/domain/contracts
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
-export interface StartOwnershipTransferRequest {
+interface OwnershipTransferRequest {
   /** Both from the authenticated Active Church context, never the payload. */
   churchId: ChurchId;
   actorId: UserId;
@@ -25,8 +25,14 @@ export interface StartOwnershipTransferRequest {
   memberId: string;
 }
 
+export interface StartOwnershipTransferRequest
+  extends OwnershipTransferRequest {
+  /** The server's logger, told of a wait the operator set wrong. */
+  logError: (message: string) => void;
+}
+
 export interface CancelOwnershipTransferRequest
-  extends StartOwnershipTransferRequest {
+  extends OwnershipTransferRequest {
   transferId: string;
 }
 
@@ -70,8 +76,16 @@ export interface ReadOwnershipTransferWaitInput {
   tx?: TransactionContext;
 }
 
+export interface OwnershipTransferWait {
+  waitHours: number;
+  /** The operator's value is wrong, so this is the default. */
+  isInvalid: boolean;
+}
+
 export interface CancelPendingOwnershipTransferInput {
   transfer: OwnershipTransfer;
+  /** Who cancels it; whoever asked for it when nobody does, as for the job. */
+  actorId?: UserId;
   reason: OwnershipTransferCancelReason;
   tx: TransactionContext;
 }

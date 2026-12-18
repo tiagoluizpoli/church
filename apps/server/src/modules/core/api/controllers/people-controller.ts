@@ -367,6 +367,7 @@ export class PeopleController implements FastifyController {
           churchId,
           actorId,
           memberId,
+          logError: (message) => request.log.error(message),
         });
         if (outcome.kind === 'receiver-invalid') {
           throw new RefusalError({ code: 'OWNERSHIP_RECEIVER_INVALID' });

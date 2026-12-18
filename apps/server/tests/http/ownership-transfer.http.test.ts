@@ -4,10 +4,12 @@ import {
   church,
   grantChurchAdmin,
   identityAudit,
+  invitation,
   member,
   ownershipTransfer,
   runtimeConfiguration,
   timedJob,
+  transferChurchOwner,
 } from '@church/db';
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { m } from '@church/i18n/messages';
@@ -29,12 +31,13 @@ import {
   describe,
   expect,
   it,
-  vi,
 } from 'vitest';
 import { CompleteOwnershipTransfersJob } from '@/modules/core/application/complete-ownership-transfers-job';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { ChurchInvitationId } from '@/modules/core/domain/branded-ids/church-invitation-id';
 import { UserId } from '@/modules/core/domain/branded-ids/user-id';
 import { DrizzleOwnershipTransferRepository } from '@/modules/core/infrastructure/repositories/drizzle-ownership-transfer.repository';
+import { DrizzleRedemptionRepository } from '@/modules/core/infrastructure/repositories/drizzle-redemption.repository';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildMinistry } from '@/seeds/builders/ministry';
@@ -96,6 +99,7 @@ async function person({ key, church = CHURCH, roles = [] }: PersonInput) {
 
 beforeEach(async () => {
   setTestClock({ instant: NOW });
+  server.logLines.length = 0;
   await truncateAll();
   for (const [id, slug] of [
     [CHURCH, 'transfer-a'],
@@ -111,7 +115,6 @@ beforeEach(async () => {
 
 afterEach(() => {
   resetClock();
-  vi.restoreAllMocks();
 });
 
 interface StartInput {
@@ -241,6 +244,17 @@ describe('starting an Ownership Transfer', () => {
   });
 });
 
+/** Makes an Admin the Owner, as only the Platform Operator could, by hand. */
+const reassignByHand = (userId: string) =>
+  db.transaction((tx) =>
+    transferChurchOwner({
+      db: tx,
+      churchId: CHURCH,
+      fromUserId: 'olga',
+      toUserId: userId,
+    }),
+  );
+
 describe('cancelling an Ownership Transfer', () => {
   async function pending(target = 'pat') {
     const res = await start({ target });
@@ -292,6 +306,20 @@ describe('cancelling an Ownership Transfer', () => {
     expect(await audits()).toHaveLength(3);
   });
 
+  it('audits the Owner who cancelled it, not the one who asked', async () => {
+    const id = await pending();
+    await reassignByHand('ada');
+
+    const res = await cancel({ as: 'ada', target: 'pat', id });
+
+    expect(res.statusCode).toBe(204);
+    const rows = await audits();
+    expect(rows.map(({ action, actorId }) => [action, actorId])).toEqual([
+      ['ownership_transfer_started', 'olga'],
+      ['ownership_transfer_cancelled', 'ada'],
+    ]);
+  });
+
   it('is refused to an Admin and to the receiver', async () => {
     const id = await pending('ada');
 
@@ -329,6 +357,14 @@ const setWait = (value: unknown) =>
     .values({ code: 'ownership_transfer_wait', value })
     .onConflictDoUpdate({ target: runtimeConfiguration.code, set: { value } });
 
+/** What Grafana's error rules read: pino's level, not a plain line. */
+const PINO_ERROR = 50;
+
+const waitErrors = () =>
+  server.logLines
+    .filter(({ msg }) => msg?.includes('ownership_transfer_wait'))
+    .map(({ level, msg }) => ({ level, msg }));
+
 describe('the wait, a platform setting', () => {
   it('is the hours of the row', async () => {
     await setWait(48);
@@ -349,22 +385,32 @@ describe('the wait, a platform setting', () => {
     await db.execute(
       sql`insert into runtime_configuration (code, value) values ('ownership_transfer_wait', ${JSON.stringify(value)}::jsonb)`,
     );
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     const res = await start({ target: 'pat' });
 
     expect(res.json().effectiveAt).toBe('2026-11-04T12:00:00.000Z');
-    expect(logged.mock.calls).toEqual([
-      [expect.stringContaining('ownership_transfer_wait')],
+    expect(waitErrors()).toEqual([
+      {
+        level: PINO_ERROR,
+        msg: '[OwnershipTransfer] ownership_transfer_wait is not a whole number of hours of at least 1; using 24',
+      },
     ]);
   });
 
   it('logs nothing with no row', async () => {
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
-
     await start({ target: 'pat' });
 
-    expect(logged).not.toHaveBeenCalled();
+    expect(waitErrors()).toEqual([]);
+  });
+
+  it('logs nothing when a page reads a wrong one, and shows 24 hours', async () => {
+    await setWait(0);
+
+    expect(await ownership('olga', 'pat')).toEqual({
+      pending: null,
+      start: { canStart: true, waitHours: 24 },
+    });
+    expect(waitErrors()).toEqual([]);
   });
 
   it('is fixed at the start: changing it leaves a pending transfer alone', async () => {
@@ -502,6 +548,61 @@ describe('taking effect', () => {
     expect((await start({ as: 'pat', target: 'ada' })).statusCode).toBe(201);
   });
 
+  it('refuses the previous Owner who cancels after it took effect with 403, as any Admin', async () => {
+    const id = await startPending('pat');
+    setTestClock({ instant: after(DAY_MS) });
+    await runTimedWork();
+
+    const late = await cancel({ as: 'olga', target: 'pat', id });
+
+    // One already waiting for the lock is told 409 instead (race 1).
+    expect([late.statusCode, late.json().error]).toEqual([403, 'FORBIDDEN']);
+    expect(await ownersOf()).toEqual(['pat']);
+  });
+
+  it('reads the longest due first, whatever the batch, and ties by id', async () => {
+    const third = '95555555-5555-4555-8555-000000000000';
+    await buildChurch({
+      db,
+      id: third,
+      name: 'transfer-c',
+      slug: 'transfer-c',
+      timezone: 'UTC',
+    });
+    const row = (churchId: string, last: string, hours: number) => ({
+      id: `a1744000-0000-4000-8000-00000000000${last}`,
+      churchId,
+      requestedById: 'olga',
+      receiverId: 'pat',
+      requestedAt: toDate({ instant: NOW }),
+      effectiveAt: toDate({ instant: after(hours * HOUR_MS) }),
+    });
+    await db
+      .insert(ownershipTransfer)
+      .values([
+        row(CHURCH, '2', 2),
+        row(OTHER_CHURCH, '1', 2),
+        row(third, '3', 1),
+      ]);
+    setTestClock({ instant: after(DAY_MS) });
+
+    for (const completionBatchSize of [1, 2, 20]) {
+      const order: string[] = [];
+      await new CompleteOwnershipTransfersJob({
+        ownershipTransferRepository: new DrizzleOwnershipTransferRepository({
+          db,
+        }),
+        ownershipTransferManager: {
+          complete: async ({ id }) => {
+            order.push(id.slice(-1));
+          },
+        },
+        policy: { ...appConfig.ownershipTransfer, completionBatchSize },
+      }).run();
+      expect(order).toEqual(['3', '1', '2']);
+    }
+  });
+
   it('runs at most once a minute', async () => {
     await runTimedWork();
     await startPending('pat');
@@ -543,22 +644,17 @@ describe('taking effect', () => {
 
   it('cancels it when the person who asked is no longer the Owner', async () => {
     await startPending('pat');
-    // No code does this: only a hand edit of the database could.
-    await db
-      .update(accessGrant)
-      .set({ userId: 'ada' })
-      .where(
-        and(eq(accessGrant.churchId, CHURCH), eq(accessGrant.role, 'owner')),
-      );
+    await reassignByHand('ada');
     setTestClock({ instant: after(DAY_MS) });
 
     await runTimedWork();
 
     expect(await ownersOf()).toEqual(['ada']);
     expect((await transfers())[0]?.cancelReason).toBe('owner_changed');
-    expect((await audits()).at(-1)?.action).toBe(
-      'ownership_transfer_cancelled',
-    );
+    expect((await audits()).at(-1)).toMatchObject({
+      actorId: 'olga',
+      action: 'ownership_transfer_cancelled',
+    });
   });
 
   it('shows everyone the old Owner until it commits, and never makes a new admin Owner', async () => {
@@ -698,6 +794,73 @@ describe('a transfer that fails', () => {
       .from(ownershipTransfer)
       .where(isNull(ownershipTransfer.completedAt));
     expect(pending).toHaveLength(failing.length);
+  });
+
+  it('goes past a Church whose lock is held for long, and completes it later', async () => {
+    await person({ key: 'ben', church: OTHER_CHURCH });
+    await startPending('ada');
+    setTestClock({ instant: after(MINUTE_MS) });
+    const elsewhere = await start({
+      as: 'bea',
+      church: OTHER_CHURCH,
+      target: 'ben',
+    });
+    expect(elsewhere.statusCode).toBe(201);
+    setTestClock({ instant: after(DAY_MS + MINUTE_MS) });
+    const holder = await connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query(
+        'SELECT id FROM church WHERE id = $1 FOR NO KEY UPDATE',
+        [CHURCH],
+      );
+      // Nothing but a completion gives up: this one waits as long as it takes.
+      const granting = server
+        .call({
+          as: 'olga',
+          church: CHURCH,
+          method: 'POST',
+          path: `/people/${memberId('pat')}/access-roles`,
+          payload: { role: 'admin', ministryId: null },
+        })
+        .then((res) => res.statusCode);
+      const began = performance.now();
+
+      await runTimedWork();
+
+      // The test pool's own limit is 15 seconds.
+      expect(performance.now() - began).toBeLessThan(10_000);
+      expect(await ownersOf(OTHER_CHURCH)).toEqual(['ben']);
+      expect(await ownersOf()).toEqual(['olga']);
+      expect((await jobRow())?.attempts).toBe(1);
+
+      await holder.query('COMMIT');
+      expect(await granting).toBe(200);
+    } finally {
+      await holder.end();
+    }
+    setTestClock({ instant: after(DAY_MS + 2 * MINUTE_MS) });
+    await runTimedWork();
+
+    expect(await ownersOf()).toEqual(['ada']);
+    expect((await jobRow())?.attempts).toBe(0);
+  });
+
+  it('keeps that limit to its own transaction', async () => {
+    const limits = async () => {
+      // Two at once take both connections of the pool.
+      const read = sql`select current_setting('lock_timeout') as held, pg_sleep(0.1)`;
+      const answers = await Promise.all([db.execute(read), db.execute(read)]);
+      return answers.map(({ rows }) => rows[0]?.held);
+    };
+    const before = await limits();
+    const id = await startPending('pat');
+    setTestClock({ instant: after(DAY_MS) });
+
+    await transferManager.complete({ id, churchId: ChurchId.from(CHURCH) });
+
+    expect(await ownersOf()).toEqual(['pat']);
+    expect(await limits()).toEqual(before);
   });
 
   it('reaches the alert for a job that keeps failing', async () => {
@@ -1192,6 +1355,99 @@ describe('races on one Church', () => {
       expect([cancelled.statusCode, started.statusCode]).toEqual([409, 403]);
       expect(await ownersOf()).toEqual(['pat']);
       expect(await pendingReceivers()).toEqual([]);
+    });
+  });
+
+  describe('8. the receiver accepts an admin invitation while the job completes it', () => {
+    const invitationId = ChurchInvitationId.from('race-8-invitation');
+    const redemption = new DrizzleRedemptionRepository({
+      db,
+      volunteerRepository: {} as never,
+    });
+    const handedToPat = [
+      'ada admin',
+      'ada finance',
+      'olga admin',
+      'olga finance',
+      'pat owner',
+    ];
+
+    /** Written directly: the app refuses such an invitation to a member. */
+    const invitePat = () =>
+      db.insert(invitation).values({
+        id: invitationId,
+        organizationId: CHURCH,
+        email: 'pat@transfer.test',
+        inviterId: 'olga',
+        offeredAccessRole: 'admin',
+        // As Better Auth leaves it, before the app's own half of accepting.
+        status: 'accepted',
+        expiresAt: toDate({ instant: after(7 * DAY_MS) }),
+      });
+
+    /** The acceptance's own write, which takes no Church lock. */
+    const accept = (beforeCommit = async () => {}) =>
+      new DrizzleUnitOfWork({ db }).run(async (tx) => {
+        await redemption.recordChurchInvitationAcceptance({
+          churchInvitationId: invitationId,
+          userId: UserId.from('pat'),
+          acceptedAt: toDate({ instant: after(DAY_MS) }),
+          tx,
+        });
+        await beforeCommit();
+      });
+
+    const waitForGrant = (holder: pg.Client) =>
+      waitForWaiters({ holder, count: 1, query: 'insert into "access_grant"' });
+
+    it('accepted first: that run fails, and the next completes it', async () => {
+      await invitePat();
+      await due('pat');
+      const watcher = await connect();
+      let running: Promise<unknown> = Promise.resolve();
+      try {
+        // Uncommitted, the grant is invisible to the job, which waits for it.
+        await accept(async () => {
+          running = runJob().catch((error: unknown) => error);
+          await waitForGrant(watcher);
+        });
+        expect(await running).toMatchObject({
+          cause: { constraint: 'access_grant_owner_or_admin_idx' },
+        });
+      } finally {
+        await watcher.end();
+      }
+      expect(await grantsOf()).toEqual([...UNCHANGED, 'pat admin']);
+      expect((await transfers())[0]?.completedAt).toBeNull();
+
+      await runJob();
+
+      expect(await grantsOf()).toEqual(handedToPat);
+      expect((await transfers())[0]?.completedAt).not.toBeNull();
+      expect(await shown()).toEqual(shownWith('pat', ['ada', 'olga']));
+    });
+
+    it('completed first: the acceptance gives the Owner nothing', async () => {
+      await invitePat();
+      await due('pat');
+      const holder = await connect();
+      try {
+        // The completion moves the grants, then waits here to write its audit.
+        await holder.query('BEGIN');
+        await holder.query('LOCK TABLE identity_audit IN SHARE MODE');
+        const running = runJob();
+        await waitForWaiters({ holder, count: 1, query: 'identity_audit' });
+        const accepting = accept();
+        await waitForGrant(holder);
+        await holder.query('COMMIT');
+        await Promise.all([running, accepting]);
+      } finally {
+        await holder.end();
+      }
+
+      expect(await grantsOf()).toEqual(handedToPat);
+      expect((await transfers())[0]?.completedAt).not.toBeNull();
+      expect(await shown()).toEqual(shownWith('pat', ['ada', 'olga']));
     });
   });
 });

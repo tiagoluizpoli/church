@@ -195,7 +195,13 @@ export class DrizzleOwnershipTransferRepository
     if (!row) throw new Error('The transfer was not stored.');
     const transfer = toEntity(row);
     const action = 'ownership_transfer_started';
-    await this.writeAudit({ db, transfer, action, at });
+    await this.writeAudit({
+      db,
+      transfer,
+      actorId: requestedById,
+      action,
+      at,
+    });
     return transfer;
   }
 
@@ -221,6 +227,7 @@ export class DrizzleOwnershipTransferRepository
     await this.writeAudit({
       db,
       transfer,
+      actorId: requestedById,
       action: 'ownership_transfer_completed',
       at,
       facts: { receiverLostAdmin: receiverIsAdmin },
@@ -229,6 +236,7 @@ export class DrizzleOwnershipTransferRepository
 
   async saveCancellation({
     transfer,
+    actorId,
     reason,
     cancelledAt,
     tx,
@@ -242,6 +250,7 @@ export class DrizzleOwnershipTransferRepository
     await this.writeAudit({
       db,
       transfer,
+      actorId,
       action: 'ownership_transfer_cancelled',
       at,
       facts: { cancelReason: reason },
@@ -252,14 +261,15 @@ export class DrizzleOwnershipTransferRepository
   private async writeAudit({
     db,
     transfer,
+    actorId,
     action,
     at,
     facts,
   }: WriteOwnershipTransferAuditInput): Promise<void> {
-    const { id, churchId, requestedById, receiverId, effectiveAt } = transfer;
+    const { id, churchId, receiverId, effectiveAt } = transfer;
     await db.insert(identityAudit).values({
       churchId,
-      actorId: requestedById,
+      actorId,
       subjectId: receiverId,
       action,
       details: { ownershipTransferId: id, effectiveAt, ...facts },

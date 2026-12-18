@@ -99,6 +99,11 @@ export const appConfigSchema = z.object({
     completionIntervalMs: positiveInt,
     /** How many due transfers the job reads at a time; a run reads every batch. */
     completionBatchSize: positiveInt,
+    /**
+     * How long a completion waits for a lock. Past it the transfer fails, is
+     * tried again on the next run, and the job goes on to the next one.
+     */
+    completionLockWaitMs: positiveInt,
   }),
   swapRequest: z.object({
     /** The reason (the request's note) needs at least this many trimmed characters. */
@@ -208,6 +213,7 @@ export const appConfig = appConfigSchema.parse({
     defaultWaitHours: 24,
     completionIntervalMs: MINUTE_MS,
     completionBatchSize: 20,
+    completionLockWaitMs: 5 * SECOND_MS,
   },
   swapRequest: { noteMinLength: 10, noteMaxLength: 500 },
   undoWindow: { lengthMs: 10 * SECOND_MS },

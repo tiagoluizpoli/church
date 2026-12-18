@@ -1,4 +1,5 @@
 import type { OwnershipTransferDetails, ownershipTransfer } from '@church/db';
+import type { UserId } from '../../domain/branded-ids/user-id';
 import type { OwnershipTransfer } from '../../domain/entities/ownership-transfer';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
@@ -11,6 +12,7 @@ export type OwnershipTransferRow = typeof ownershipTransfer.$inferSelect;
 export interface WriteOwnershipTransferAuditInput {
   db: AnyDrizzleDb;
   transfer: OwnershipTransfer;
+  actorId: UserId;
   action:
     | 'ownership_transfer_started'
     | 'ownership_transfer_completed'

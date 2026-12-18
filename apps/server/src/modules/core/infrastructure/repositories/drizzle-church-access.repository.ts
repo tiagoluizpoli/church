@@ -7,7 +7,7 @@ import {
   revokeChurchAdmin,
   revokeChurchRole,
 } from '@church/db';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { UserId } from '../../domain/branded-ids/user-id';
 import type {
   ChurchAccessRepository,
@@ -33,10 +33,21 @@ export class DrizzleChurchAccessRepository implements ChurchAccessRepository {
     this.db = db;
   }
 
-  async lockChurch({ churchId, tx }: LockChurchAccessInput): Promise<void> {
+  async lockChurch({
+    churchId,
+    maxWaitMs,
+    tx,
+  }: LockChurchAccessInput): Promise<void> {
+    const db = getClient({ db: this.db, tx });
+    if (maxWaitMs !== undefined) {
+      // `true`: ends with the transaction, so the pooled connection keeps none.
+      await db.execute(
+        sql`select set_config('lock_timeout', ${String(maxWaitMs)}, true)`,
+      );
+    }
     // NO KEY UPDATE serializes access changes without blocking the Church's FK inserts (KEY SHARE).
     // list-order: locks one church by primary key; no rows read
-    await getClient({ db: this.db, tx })
+    await db
       .select({ id: church.id })
       .from(church)
       .where(eq(church.id, churchId))

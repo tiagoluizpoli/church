@@ -450,8 +450,22 @@ describe('GET and PATCH /ministries/:ministryId/scheduling', () => {
       (await updateScheduling(fixture.kidsId, { serving: false }, KIDS_LEADER))
         .statusCode,
     ).toBe(403);
+    const saved = { prepMinutes: 15, wrapUpMinutes: 10 };
+    expect((await updateScheduling(fixture.kidsId, saved)).statusCode).toBe(
+      200,
+    );
+    expect(
+      (
+        await updateScheduling(
+          fixture.kidsId,
+          { prepMinutes: 45, wrapUpMinutes: 30 },
+          KIDS_LEADER,
+        )
+      ).statusCode,
+    ).toBe(403);
     expect((await getScheduling(fixture.kidsId)).json()).toMatchObject({
       state: 'serving',
+      ...saved,
     });
   });
 });

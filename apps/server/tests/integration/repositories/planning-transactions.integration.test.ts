@@ -19,6 +19,7 @@ import {
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
 import { buildDrizzleCalendarChanges } from '@/tests/test-support/calendar-changes';
+import { buildDrizzleServedModules } from '@/tests/test-support/served-modules';
 
 function createManagers() {
   const cycleRepository = new DrizzleCycleRepository({
@@ -48,6 +49,7 @@ function createManagers() {
         db: schedulingTestDb,
       }),
       calendarChanges: buildDrizzleCalendarChanges({ db: schedulingTestDb }),
+      servedModules: buildDrizzleServedModules({ db: schedulingTestDb }),
     }),
     eventManager: new DbPlanningEventManager({
       cycleEventGenerator: new CycleEventGenerator(),

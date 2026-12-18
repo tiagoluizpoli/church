@@ -141,6 +141,13 @@ export interface FindAvailabilityRequestedAtInput {
   tx?: TransactionContext;
 }
 
+export interface HasWorkUnderWayInput {
+  churchId: ChurchId;
+  participationId: MinistryParticipationId;
+  now: Instant;
+  tx?: TransactionContext;
+}
+
 export interface TouchParticipationInput {
   churchId: ChurchId;
   participationId: MinistryParticipationId;
@@ -449,6 +456,11 @@ export interface MinistryParticipationRepository {
     input: ListInclusionsByParticipationsInput,
   ): Promise<ParticipationEventTimeBlockInclusion[]>;
   touch(input: TouchParticipationInput): Promise<void>;
+  /**
+   * Whether the participation's Ministry serves a live block of its Event and
+   * that Event has not ended: the archive rule's work under way, for one Event.
+   */
+  hasWorkUnderWay(input: HasWorkUnderWayInput): Promise<boolean>;
   /** When the Ministry first asked for availability in the Cycle: its earliest Availability Check. Null before any ask. */
   findAvailabilityRequestedAt(
     input: FindAvailabilityRequestedAtInput,

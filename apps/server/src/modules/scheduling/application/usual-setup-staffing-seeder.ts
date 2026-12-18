@@ -62,6 +62,7 @@ export class UsualSetupStaffingSeeder implements IUsualSetupStaffingSeeder {
   async loadSetup({
     churchId,
     timeZone,
+    servingOnly,
     tx,
   }: LoadUsualSetupSeedContextInput): Promise<UsualSetupSeedContext> {
     // Sequential: concurrent queries on one transaction connection warn in pg.
@@ -69,10 +70,21 @@ export class UsualSetupStaffingSeeder implements IUsualSetupStaffingSeeder {
       churchId,
       tx,
     });
-    const ministries = await this.ministryRepository.listByChurch({
+    const active = await this.ministryRepository.listByChurch({
       churchId,
       tx,
     });
+    const ministryIds = active.map(({ id }) => id);
+    const serving = servingOnly
+      ? new Set(
+          await this.ministrySchedulingSettingsRepository.listServing({
+            churchId,
+            ministryIds,
+            tx,
+          }),
+        )
+      : new Set(ministryIds);
+    const ministries = active.filter(({ id }) => serving.has(id));
     const directions =
       await this.ministrySchedulingSettingsRepository.listDirections({
         churchId,

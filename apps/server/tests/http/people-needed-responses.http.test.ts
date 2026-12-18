@@ -170,7 +170,8 @@ describe('people needed on EventTimeBlock responses (#1689)', () => {
     expect(nested.map(({ requirements }) => requirements)).toEqual(
       nested.map(({ id }) => stored.get(id) ?? []),
     );
-    expect(statements).toBe(26);
+    // 27 since #1737: create-on-read reads whether Kids serves Scheduling once.
+    expect(statements).toBe(27);
   });
 
   it('Assign returns every Ministry’s on each block, in order', async () => {

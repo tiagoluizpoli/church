@@ -40,6 +40,7 @@ import {
   createEventTimeBlockRepositoryFake,
   createMinistryParticipationRepositoryFake,
   createMinistryRepositoryFake,
+  createMinistrySchedulingSettingsRepositoryFake,
   createNotificationRepositoryFake,
   createPlanningEventRepositoryFake,
   createRoleRepositoryFake,
@@ -215,6 +216,8 @@ function createHarness() {
   });
   const notifications = createChurchNotificationsSpy();
   const participationModules = buildParticipationModules({
+    ministrySchedulingSettingsRepository:
+      createMinistrySchedulingSettingsRepositoryFake(),
     availabilityCheckRepository: availabilityCheckRepo,
     participationRepository,
     shiftRepository,

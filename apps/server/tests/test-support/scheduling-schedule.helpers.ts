@@ -146,6 +146,8 @@ export function createSchedulingManagers({
     eventTimeBlockRepository: eventTimeBlockRepo,
     volunteerRepository: volunteerRepo,
     ministryRepository: ministryRepo,
+    ministrySchedulingSettingsRepository:
+      new DrizzleMinistrySchedulingSettingsRepository({ db: schedulingTestDb }),
     usualSetupRepository,
     usuallyServesRepository: new DrizzleUsuallyServesRepository({
       db: schedulingTestDb,

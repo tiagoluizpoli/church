@@ -67,6 +67,7 @@ export const SCHEDULING_ERROR_TABLE: Record<SchedulingDomainCode, ErrorEntry> =
     },
     NO_UNSENT_CHANGES: { status: 409, message: m.error_no_unsent_changes },
     SHIFT_STARTED: { status: 409, message: m.error_shift_started },
+    MINISTRY_STOPPING: { status: 409, message: m.error_ministry_stopping },
     SWAP_REQUEST_UNPUBLISHED: {
       status: 409,
       message: m.error_swap_request_unpublished,

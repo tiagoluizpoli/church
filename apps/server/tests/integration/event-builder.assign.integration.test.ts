@@ -34,6 +34,7 @@ import { DrizzleAssignmentAuditRepository } from '@/modules/scheduling/infrastru
 import { DrizzleAssignmentProposalApplicationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-assignment-proposal-application.repository';
 import { DrizzleAvailabilityCheckRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-availability-check.repository';
 import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { DrizzleMinistrySchedulingSettingsRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-scheduling-settings.repository';
 import { DrizzleShiftRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-shift.repository';
 import { DrizzleSwapRequestRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-swap-request.repository';
 import { DrizzleUnavailableShiftRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-unavailable-shift.repository';
@@ -75,6 +76,8 @@ import {
 function createParticipationModules(): ParticipationModules {
   const unitOfWork = new DrizzleUnitOfWork({ db: schedulingTestDb });
   return buildParticipationModules({
+    ministrySchedulingSettingsRepository:
+      new DrizzleMinistrySchedulingSettingsRepository({ db: schedulingTestDb }),
     availabilityCheckRepository: new DrizzleAvailabilityCheckRepository({
       db: schedulingTestDb,
     }),

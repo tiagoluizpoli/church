@@ -7461,6 +7461,160 @@ export type SaveUsualSetupBlock503 = {
   message: string;
 };
 
+export type GetMinistryScheduling200State = typeof GetMinistryScheduling200State[keyof typeof GetMinistryScheduling200State];
+
+
+export const GetMinistryScheduling200State = {
+  serving: 'serving',
+  stopping: 'stopping',
+  stopped: 'stopped',
+} as const;
+
+export type GetMinistryScheduling200 = {
+  state: GetMinistryScheduling200State;
+  stopWouldWait: boolean;
+  /**
+     * @minimum 0
+     * @maximum 240
+     */
+  prepMinutes: number;
+  /**
+     * @minimum 0
+     * @maximum 240
+     */
+  wrapUpMinutes: number;
+};
+
+export type GetMinistryScheduling401 = {
+  error: string;
+  message: string;
+};
+
+export type GetMinistryScheduling403 = {
+  error: string;
+  message: string;
+};
+
+export type GetMinistryScheduling404 = {
+  error: string;
+  message: string;
+};
+
+export type GetMinistryScheduling409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetMinistryScheduling422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetMinistryScheduling503Error = typeof GetMinistryScheduling503Error[keyof typeof GetMinistryScheduling503Error];
+
+
+export const GetMinistryScheduling503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type GetMinistryScheduling503 = {
+  error: GetMinistryScheduling503Error;
+  message: string;
+};
+
+export type UpdateMinistrySchedulingBody = {
+  serving?: boolean;
+  /**
+     * @minimum 0
+     * @maximum 240
+     */
+  prepMinutes?: number;
+  /**
+     * @minimum 0
+     * @maximum 240
+     */
+  wrapUpMinutes?: number;
+};
+
+export type UpdateMinistryScheduling200State = typeof UpdateMinistryScheduling200State[keyof typeof UpdateMinistryScheduling200State];
+
+
+export const UpdateMinistryScheduling200State = {
+  serving: 'serving',
+  stopping: 'stopping',
+  stopped: 'stopped',
+} as const;
+
+export type UpdateMinistryScheduling200 = {
+  state: UpdateMinistryScheduling200State;
+  stopWouldWait: boolean;
+  /**
+     * @minimum 0
+     * @maximum 240
+     */
+  prepMinutes: number;
+  /**
+     * @minimum 0
+     * @maximum 240
+     */
+  wrapUpMinutes: number;
+};
+
+export type UpdateMinistryScheduling401 = {
+  error: string;
+  message: string;
+};
+
+export type UpdateMinistryScheduling403 = {
+  error: string;
+  message: string;
+};
+
+export type UpdateMinistryScheduling404 = {
+  error: string;
+  message: string;
+};
+
+export type UpdateMinistryScheduling409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type UpdateMinistryScheduling422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type UpdateMinistryScheduling503Error = typeof UpdateMinistryScheduling503Error[keyof typeof UpdateMinistryScheduling503Error];
+
+
+export const UpdateMinistryScheduling503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type UpdateMinistryScheduling503 = {
+  error: UpdateMinistryScheduling503Error;
+  message: string;
+};
+
 export type ListSchedulesParams = {
   period?: ListSchedulesPeriod;
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */

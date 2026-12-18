@@ -662,7 +662,12 @@ export class SchedulingCalendarChange implements ICalendarChange {
           endTime: eventTimeBlock.endTime,
         })),
       ),
-      setup: await this.staffingSeeder.loadSetup({ churchId, timeZone, tx }),
+      setup: await this.staffingSeeder.loadSetup({
+        churchId,
+        timeZone,
+        servingOnly: true,
+        tx,
+      }),
       tx,
     };
   }

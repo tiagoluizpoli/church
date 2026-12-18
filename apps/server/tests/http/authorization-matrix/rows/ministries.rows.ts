@@ -21,6 +21,8 @@ const UNDO_KEY = '5eed1649-0000-4000-8000-0000000000d0';
 
 interface MinistryTargets {
   kidsId: string;
+  /** Intercessão: a Ministry the `ministryAdmin` and `leader` personas don't lead. */
+  intercessaoId: string;
   candidateMemberId: string;
   kidsMembershipId: string;
   auxiliarRoleId: string;
@@ -51,6 +53,7 @@ export const ministryRows = defineRowGroup<MinistryTargets>({
     if (!maternal) throw new Error('No Kids Sector Maternal.');
     return {
       kidsId,
+      intercessaoId: await ministryIdOf({ churchId, name: 'Intercessão' }),
       candidateMemberId: await churchMemberIdOf({
         email: CANDIDATE_EMAIL,
         churchId,
@@ -190,6 +193,69 @@ export const ministryRows = defineRowGroup<MinistryTargets>({
       request: ({ kidsId }) => ({
         params: { ministryId: kidsId },
         body: { defaultDirection: 'all_out' },
+      }),
+      expected: {
+        signedOut: denied(401, 'UNAUTHORIZED'),
+        noChurch: denied(403, 'FORBIDDEN'),
+        churchOwner: allowed(200),
+        churchAdmin: allowed(200),
+        ministryAdmin: denied(403, 'FORBIDDEN'),
+        leader: denied(403, 'FORBIDDEN'),
+        member: denied(403, 'FORBIDDEN'),
+        volunteer: denied(403, 'FORBIDDEN'),
+        secondChurchAdmin: denied(404, 'NOT_FOUND'),
+        staleMembership: denied(403, 'FORBIDDEN'),
+      },
+    },
+    {
+      method: 'GET',
+      route: '/api/v1/ministries/{ministryId}/scheduling/',
+      operationId: 'getMinistryScheduling',
+      target: "Kids' Volunteer Scheduling part",
+      request: ({ kidsId }) => ({ params: { ministryId: kidsId } }),
+      expected: {
+        signedOut: denied(401, 'UNAUTHORIZED'),
+        noChurch: denied(403, 'FORBIDDEN'),
+        churchOwner: allowed(200),
+        churchAdmin: allowed(200),
+        ministryAdmin: allowed(200),
+        leader: allowed(200),
+        member: denied(403, 'FORBIDDEN'),
+        volunteer: denied(403, 'FORBIDDEN'),
+        secondChurchAdmin: denied(404, 'NOT_FOUND'),
+        staleMembership: denied(403, 'FORBIDDEN'),
+      },
+    },
+    {
+      method: 'GET',
+      route: '/api/v1/ministries/{ministryId}/scheduling/',
+      operationId: 'getMinistryScheduling',
+      target:
+        "Intercessão's Volunteer Scheduling part, led by neither Kids leader",
+      request: ({ intercessaoId }) => ({
+        params: { ministryId: intercessaoId },
+      }),
+      expected: {
+        signedOut: denied(401, 'UNAUTHORIZED'),
+        noChurch: denied(403, 'FORBIDDEN'),
+        churchOwner: allowed(200),
+        churchAdmin: allowed(200),
+        ministryAdmin: denied(404, 'NOT_FOUND'),
+        leader: denied(404, 'NOT_FOUND'),
+        member: denied(403, 'FORBIDDEN'),
+        volunteer: denied(403, 'FORBIDDEN'),
+        secondChurchAdmin: denied(404, 'NOT_FOUND'),
+        staleMembership: denied(403, 'FORBIDDEN'),
+      },
+    },
+    {
+      method: 'PATCH',
+      route: '/api/v1/ministries/{ministryId}/scheduling/',
+      operationId: 'updateMinistryScheduling',
+      target: 'Kids, switched off',
+      request: ({ kidsId }) => ({
+        params: { ministryId: kidsId },
+        body: { serving: false },
       }),
       expected: {
         signedOut: denied(401, 'UNAUTHORIZED'),

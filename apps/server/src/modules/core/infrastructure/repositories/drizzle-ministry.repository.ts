@@ -19,6 +19,7 @@ import {
   ilike,
   inArray,
   isNull,
+  ne,
   notExists,
   or,
   type SQL,
@@ -353,8 +354,9 @@ export class DrizzleMinistryRepository implements MinistryRepository {
     tx,
   }: ListUnendedParticipationCyclesInput): Promise<ParticipationCycle[]> {
     // Only serving counts (decision 1, #1596): a "Não serve" Ministry serves
-    // no live block (a cancelled Event or block serves nobody). Event end
-    // decides the rest, so a stale-status Event still blocks.
+    // no live block (a cancelled Event or block serves nobody), and a Draft
+    // Cycle is not under way. Event end decides the rest, so a stale-status
+    // Event still blocks. Scheduling's serving read shares this query (#1546).
     const rows = await getClient({ db: this.db, tx })
       .selectDistinct({ cycleId: cycle.id, cycleName: cycle.name })
       .from(actuallyServes)
@@ -369,6 +371,7 @@ export class DrizzleMinistryRepository implements MinistryRepository {
           eq(actuallyServes.ministryId, ministryId),
           withChurchIsolation({ table: actuallyServes, churchId }),
           gt(event.end, toDate({ instant: now })),
+          ne(cycle.state, 'draft'),
           liveEventTimeBlock(),
         ),
       )

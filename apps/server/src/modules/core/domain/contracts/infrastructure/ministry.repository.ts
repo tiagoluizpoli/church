@@ -58,7 +58,11 @@ export interface MinistryRepository {
    */
   lockActive(input: LockActiveMinistryInput): Promise<Ministry>;
 
-  /** Distinct Cycles with an Event the Ministry participates in that ends after `now`. */
+  /**
+   * Distinct Cycles, not Draft, with an Event that ends after `now` where the
+   * Ministry serves a live block: its work under way. Archive and Scheduling's
+   * serving read share it.
+   */
   listUnendedParticipationCycles(
     input: ListUnendedParticipationCyclesInput,
   ): Promise<ParticipationCycle[]>;

@@ -1,5 +1,6 @@
 import { actuallyServes, eventTimeBlock, usuallyServes } from '@church/db';
 import { and, eq, inArray } from 'drizzle-orm';
+import type { MinistryId } from '../../domain/branded-ids/ministry-id';
 import type {
   ActuallyServesBlockInput,
   ActuallyServesRepository,
@@ -25,11 +26,14 @@ export class DrizzleActuallyServesRepository
   async copyUsual({
     churchId,
     eventTimeBlockIds,
+    listServing,
     tx,
   }: CopyUsuallyServesInput): Promise<void> {
     const db = getClient({ db: this.db, tx });
     const active = await lockActiveMinistries({ db, churchId });
     if (active.length === 0 || eventTimeBlockIds.length === 0) return;
+    const serving = await listServing(active.map(({ id }) => id as MinistryId));
+    if (serving.length === 0) return;
 
     await db
       .insert(actuallyServes)
@@ -53,10 +57,7 @@ export class DrizzleActuallyServesRepository
             and(
               withChurchIsolation({ table: usuallyServes, churchId }),
               eq(usuallyServes.serves, true),
-              inArray(
-                usuallyServes.ministryId,
-                active.map(({ id }) => id),
-              ),
+              inArray(usuallyServes.ministryId, serving),
               inArray(eventTimeBlock.id, eventTimeBlockIds),
             ),
           )

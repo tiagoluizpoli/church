@@ -73,6 +73,7 @@ import type { IAssignmentManager } from '@/modules/scheduling/domain/contracts/a
 import type { IAssignmentProposalManager } from '@/modules/scheduling/domain/contracts/application/assignment-proposal-manager';
 import type { IAvailabilityCheckManager } from '@/modules/scheduling/domain/contracts/application/availability-check-manager';
 import type { IEventGroupManager } from '@/modules/scheduling/domain/contracts/application/event-group-manager';
+import type { IMinistrySchedulingManager } from '@/modules/scheduling/domain/contracts/application/ministry-scheduling-manager';
 import type { IPrepareManager } from '@/modules/scheduling/domain/contracts/application/prepare-manager';
 import type { IScheduleBuilderReader } from '@/modules/scheduling/domain/contracts/application/schedule-builder-reader';
 import type { IScheduleExportReader } from '@/modules/scheduling/domain/contracts/application/schedule-export-reader';
@@ -197,6 +198,7 @@ export interface CompositionRootDependencies {
   undoWindows: IUndoWindows;
   prepareManager: IPrepareManager;
   usualSetupManager: IUsualSetupManager;
+  ministrySchedulingManager: IMinistrySchedulingManager;
   schedulingAuthority: ISchedulingAuthority;
   scheduleBuilderReader: IScheduleBuilderReader;
   assignmentProposalManager: IAssignmentProposalManager;

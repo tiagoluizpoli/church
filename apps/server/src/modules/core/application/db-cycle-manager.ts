@@ -25,12 +25,14 @@ import type {
   GetOpenSummaryManagerInput,
   ICycleManager,
   ListCyclesManagerInput,
+  ListServingAtOpenInput,
   LoadOpenableCycleInput,
   OpenableCycle,
   OpenCycleManagerInput,
   SuggestNextCycleInput,
   UpdateCycleManagerInput,
 } from '../domain/contracts/application/cycle-manager';
+import type { IServedModule } from '../domain/contracts/application/served-module';
 import type { ActuallyServesRepository } from '../domain/contracts/infrastructure/actually-serves.repository';
 import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
 import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.repository';
@@ -91,6 +93,7 @@ export class DbCycleManager implements ICycleManager {
   private readonly unitOfWork: UnitOfWork;
   private readonly actuallyServesRepository: ActuallyServesRepository;
   private readonly calendarChanges: ICalendarChange[];
+  private readonly servedModules: IServedModule[];
 
   constructor({
     cycleRepository,
@@ -99,6 +102,7 @@ export class DbCycleManager implements ICycleManager {
     unitOfWork,
     actuallyServesRepository,
     calendarChanges,
+    servedModules,
   }: DbCycleManagerDependencies) {
     this.cycleRepository = cycleRepository;
     this.eventRepository = eventRepository;
@@ -106,6 +110,7 @@ export class DbCycleManager implements ICycleManager {
     this.unitOfWork = unitOfWork;
     this.actuallyServesRepository = actuallyServesRepository;
     this.calendarChanges = calendarChanges;
+    this.servedModules = servedModules;
   }
 
   async createCycle(input: CreateCycleManagerInput): Promise<Cycle> {
@@ -328,6 +333,8 @@ export class DbCycleManager implements ICycleManager {
         eventTimeBlockIds: draftEvents.flatMap(({ eventTimeBlocks }) =>
           eventTimeBlocks.map(({ id }) => id),
         ),
+        listServing: (ministryIds) =>
+          this.listServingAtOpen({ churchId: input.churchId, ministryIds, tx }),
         tx,
       });
 
@@ -508,5 +515,18 @@ export class DbCycleManager implements ICycleManager {
       state: 'past',
       tx,
     });
+  }
+
+  /** The Ministries some served Module lists as serving now, each once. */
+  private async listServingAtOpen(
+    input: ListServingAtOpenInput,
+  ): Promise<MinistryId[]> {
+    const serving = new Set<MinistryId>();
+    // Sequential: concurrent queries on one transaction connection warn in pg.
+    for (const servedModule of this.servedModules) {
+      for (const ministryId of await servedModule.listServingMinistries(input))
+        serving.add(ministryId);
+    }
+    return [...serving];
   }
 }

@@ -82,6 +82,7 @@ import {
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
 import { buildDrizzleCalendarChanges } from '@/tests/test-support/calendar-changes';
+import { buildDrizzleServedModules } from '@/tests/test-support/served-modules';
 
 const db = schedulingTestDb;
 
@@ -372,6 +373,7 @@ describe("Scheduling's answer to a block added to a Draft Event (#1655, kept as 
       unitOfWork: new DrizzleUnitOfWork({ db }),
       actuallyServesRepository: new DrizzleActuallyServesRepository({ db }),
       calendarChanges,
+      servedModules: buildDrizzleServedModules({ db }),
     });
     await expect(
       cycleManager.openCycle({

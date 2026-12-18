@@ -235,13 +235,16 @@ export function createMinistryRepositoryFake() {
 export function createMinistrySchedulingSettingsRepositoryFake() {
   return {
     createPart: vi.fn<MinistrySchedulingSettingsRepository['createPart']>(),
+    // Every Ministry serves Volunteer Scheduling unless a test says otherwise.
     listServing: vi
       .fn<MinistrySchedulingSettingsRepository['listServing']>()
-      .mockResolvedValue([]),
+      .mockImplementation(async ({ ministryIds }) => ministryIds),
     listDirections: vi
       .fn<MinistrySchedulingSettingsRepository['listDirections']>()
       .mockResolvedValue(new Map()),
     saveSettings: vi.fn<MinistrySchedulingSettingsRepository['saveSettings']>(),
+    getPart: vi.fn<MinistrySchedulingSettingsRepository['getPart']>(),
+    savePart: vi.fn<MinistrySchedulingSettingsRepository['savePart']>(),
     setDefaultDirection:
       vi.fn<MinistrySchedulingSettingsRepository['setDefaultDirection']>(),
   } satisfies MinistrySchedulingSettingsRepository;
@@ -287,6 +290,8 @@ export function createMinistryParticipationRepositoryFake() {
         MinistryParticipationRepository['listInclusionsByParticipations']
       >(),
     touch: vi.fn<MinistryParticipationRepository['touch']>(),
+    hasWorkUnderWay:
+      vi.fn<MinistryParticipationRepository['hasWorkUnderWay']>(),
     findAvailabilityRequestedAt:
       vi.fn<MinistryParticipationRepository['findAvailabilityRequestedAt']>(),
     listScheduleSummaries:

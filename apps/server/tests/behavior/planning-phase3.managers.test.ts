@@ -104,6 +104,7 @@ function createPlanningDependencies() {
     staffingSeeder,
     volunteerRepository,
     notifications,
+    servedModules: [],
     actuallyServesRepository: createActuallyServesRepositoryFake(),
     calendarChanges: [
       new SchedulingCalendarChange({

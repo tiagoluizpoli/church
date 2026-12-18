@@ -109,6 +109,7 @@ function createManagers() {
       unitOfWork,
       actuallyServesRepository: new DrizzleActuallyServesRepository({ db }),
       calendarChanges: buildDrizzleCalendarChanges({ db }),
+      servedModules: buildDrizzleServedModules({ db }),
     }),
     planningEventManager: new DbPlanningEventManager({
       cycleEventGenerator: new CycleEventGenerator(),

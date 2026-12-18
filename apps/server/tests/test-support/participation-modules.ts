@@ -58,8 +58,7 @@ export interface ParticipationModuleRepositories {
   eventTimeBlockRepository: EventTimeBlockRepository;
   volunteerRepository: VolunteerRepository;
   ministryRepository: MinistryRepository;
-  /** Only the default-direction route reads it; suites without it leave it out. */
-  ministrySchedulingSettingsRepository?: MinistrySchedulingSettingsRepository;
+  ministrySchedulingSettingsRepository: MinistrySchedulingSettingsRepository;
   usualSetupRepository: UsualSetupRepository;
   usuallyServesRepository: UsuallyServesRepository;
   actuallyServesRepository: ActuallyServesRepository;
@@ -99,6 +98,8 @@ export function buildParticipationModules(
     assignmentRepository: repositories.assignmentRepository,
     availabilityCheckRepository: repositories.availabilityCheckRepository,
     ministryRepository: repositories.ministryRepository,
+    ministrySchedulingSettingsRepository:
+      repositories.ministrySchedulingSettingsRepository,
     participationRepository: repositories.participationRepository,
     roleRepository: repositories.roleRepository,
     sectorRepository: repositories.sectorRepository,
@@ -107,6 +108,8 @@ export function buildParticipationModules(
     volunteerRepository: repositories.volunteerRepository,
   });
   const prepareManager = new DbPrepareManager({
+    ministrySchedulingSettingsRepository:
+      repositories.ministrySchedulingSettingsRepository,
     shiftSplitter: new ShiftSplitter(),
     assignmentRepository: repositories.assignmentRepository,
     churchRepository: repositories.churchRepository,
@@ -126,7 +129,7 @@ export function buildParticipationModules(
     eventTemplateRepository: repositories.eventTemplateRepository,
     ministryRepository: repositories.ministryRepository,
     ministrySchedulingSettingsRepository:
-      repositories.ministrySchedulingSettingsRepository ?? ({} as never),
+      repositories.ministrySchedulingSettingsRepository,
     unitOfWork: repositories.unitOfWork,
     usualSetupRepository: repositories.usualSetupRepository,
     usuallyServesRepository: repositories.usuallyServesRepository,

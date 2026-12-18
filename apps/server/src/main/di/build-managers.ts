@@ -46,6 +46,7 @@ import { DbAssignmentProposalManager } from '@/modules/scheduling/application/db
 import { DbAvailabilityCheckManager } from '@/modules/scheduling/application/db-availability-check-manager';
 import { DbAvailabilityOpener } from '@/modules/scheduling/application/db-availability-opener';
 import { DbEventGroupManager } from '@/modules/scheduling/application/db-event-group-manager';
+import { DbMinistrySchedulingManager } from '@/modules/scheduling/application/db-ministry-scheduling-manager';
 import { DbParticipationReader } from '@/modules/scheduling/application/db-participation-reader';
 import { DbPrepareManager } from '@/modules/scheduling/application/db-prepare-manager';
 import { DbScheduleBuilderReader } from '@/modules/scheduling/application/db-schedule-builder-reader';
@@ -395,6 +396,7 @@ export function buildManagers({
       unitOfWork,
       actuallyServesRepository,
       calendarChanges,
+      servedModules,
     });
   const planningEventManager =
     overrides.planningEventManager ??
@@ -484,6 +486,7 @@ export function buildManagers({
     assignmentRepository,
     availabilityCheckRepository,
     ministryRepository,
+    ministrySchedulingSettingsRepository,
     participationRepository: ministryParticipationRepository,
     roleRepository,
     sectorRepository,
@@ -494,6 +497,7 @@ export function buildManagers({
   const prepareManager =
     overrides.prepareManager ??
     new DbPrepareManager({
+      ministrySchedulingSettingsRepository,
       shiftSplitter: new ShiftSplitter(),
       assignmentRepository,
       churchRepository,
@@ -525,6 +529,13 @@ export function buildManagers({
       usualSetupRepository,
       usuallyServesRepository,
       participationReader,
+    });
+  const ministrySchedulingManager =
+    overrides.ministrySchedulingManager ??
+    new DbMinistrySchedulingManager({
+      ministryRepository,
+      ministrySchedulingSettingsRepository,
+      unitOfWork,
     });
   const scheduleBuilderReader =
     overrides.scheduleBuilderReader ??
@@ -713,6 +724,7 @@ export function buildManagers({
     swapRequestListManager,
     prepareManager,
     usualSetupManager,
+    ministrySchedulingManager,
     schedulingAuthority,
     scheduleBuilderReader,
     assignmentProposalManager,

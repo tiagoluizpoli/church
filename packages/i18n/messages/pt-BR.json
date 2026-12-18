@@ -108,6 +108,7 @@
   "cancellation_confirm_word": "cancelar",
   "builder_shift_started": "{shift} começou às {time} e está somente para leitura.",
   "error_shift_started": "Este Turno já começou e não pode mais ser alterado.",
+  "error_ministry_stopping": "Este ministério está encerrando a Escala de voluntários. Ele termina os eventos em que já atua, mas não entra em eventos novos. Para voltar a escalar aqui, um administrador pode cancelar o encerramento em Configurações › Módulos.",
   "error_shift_published": "Alguns Turnos já foram publicados. Atualize e revise sua resposta.",
   "error_shift_has_responses": "Voluntários já responderam ou estão escalados em um Turno que esta mudança descartaria. Nada foi alterado.",
   "error_upcoming_assignments": "Escalas futuras ainda dependem disso. Altere-as primeiro na montagem da escala.",

@@ -1,0 +1,720 @@
+import { randomUUID } from 'node:crypto';
+import { appConfig } from '@church/app-config';
+import {
+  actuallyServes,
+  event,
+  eventTimeBlock,
+  ministry,
+  ministryParticipation,
+  ministrySchedulingSettings,
+} from '@church/db';
+import {
+  addMinutes,
+  fromDate,
+  type Instant,
+  parseCalendarDay,
+  parseTimeOfDay,
+  resetClock,
+  setTestClock,
+} from '@lunalabs/time';
+import { and, asc, eq } from 'drizzle-orm';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from 'vitest';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
+import { buildUser } from '@/seeds/builders/identity';
+import { buildMinistry } from '@/seeds/builders/ministry';
+import { buildEventTemplate, buildUsualSetup } from '@/seeds/builders/planning';
+import {
+  buildCycle,
+  buildEvent,
+  buildEventTimeBlock,
+  buildMinistryParticipation,
+} from '@/seeds/builders/scheduling';
+import {
+  buildMinistryMembership,
+  buildVolunteer,
+} from '@/seeds/builders/volunteer';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+import { startChurchApp } from '@/tests/test-support/seeded-church-app';
+
+const db = testDb;
+const CHURCH_ID = 'c5000000-0000-4000-8000-000000000001';
+const OTHER_CHURCH_ID = 'c5000000-0000-4000-8000-000000000002';
+const ADMIN = 'serving-admin';
+const KIDS_LEADER = 'serving-kids-leader';
+/** Wednesday 2026-06-10, 09:00 in the Church's America/Sao_Paulo. */
+const NOW = fromDate({ date: new Date('2026-06-10T12:00:00.000Z') });
+const at = (minutes: number) => addMinutes({ instant: NOW, minutes });
+
+let app: FastifyTypedInstance;
+
+beforeAll(async () => {
+  app = await startChurchApp({ churchId: ChurchId.from(CHURCH_ID) });
+});
+
+afterAll(async () => {
+  await app.close();
+});
+
+beforeEach(async () => {
+  setTestClock({ instant: NOW });
+  await truncateAll();
+});
+
+afterEach(() => resetClock());
+
+interface Fixture {
+  kidsId: string;
+  worshipId: string;
+  /** June, open: the Cycle under way. */
+  juneCycleId: string;
+  kidsLeaderVolunteerId: string;
+}
+
+async function seed(): Promise<Fixture> {
+  await buildChurch({
+    db,
+    id: CHURCH_ID,
+    name: 'Serving',
+    slug: 'serving',
+    timezone: 'America/Sao_Paulo',
+  });
+  await buildChurch({
+    db,
+    id: OTHER_CHURCH_ID,
+    name: 'Other',
+    slug: 'serving-other',
+    timezone: 'UTC',
+  });
+  const kids = await buildMinistry({ db, churchId: CHURCH_ID, name: 'Kids' });
+  const worship = await buildMinistry({
+    db,
+    churchId: CHURCH_ID,
+    name: 'Worship',
+  });
+  for (const [id, accessLevel] of [
+    [ADMIN, 'admin'],
+    [KIDS_LEADER, 'member'],
+  ] as const) {
+    await buildUser({ db, id, name: id, email: `${id}@serving.test` });
+    await buildChurchMembership({
+      db,
+      churchId: CHURCH_ID,
+      userId: id,
+      accessLevel,
+    });
+  }
+  const leader = await buildVolunteer({
+    db,
+    churchId: CHURCH_ID,
+    userId: KIDS_LEADER,
+  });
+  await buildMinistryMembership({
+    db,
+    churchId: CHURCH_ID,
+    volunteerId: leader.id,
+    ministryId: kids.id,
+    ministryAccessLevel: 'leader',
+    roleIds: [],
+  });
+  const june = await buildCycle({
+    db,
+    churchId: CHURCH_ID,
+    name: 'June',
+    startDate: parseCalendarDay({ value: '2026-06-01' }),
+    endDate: parseCalendarDay({ value: '2026-06-30' }),
+    state: 'open',
+  });
+  return {
+    kidsId: kids.id,
+    worshipId: worship.id,
+    juneCycleId: june.id,
+    kidsLeaderVolunteerId: leader.id,
+  };
+}
+
+interface EventInput {
+  cycleId: string;
+  title: string;
+  start: Instant;
+  end: Instant;
+}
+
+/** An Event of one block that nobody takes part in yet. */
+async function addEvent({ cycleId, title, start, end }: EventInput) {
+  const eventRow = await buildEvent({
+    db,
+    churchId: CHURCH_ID,
+    cycleId,
+    title,
+    start,
+    end,
+    status: 'scheduled',
+  });
+  const block = await buildEventTimeBlock({
+    db,
+    churchId: CHURCH_ID,
+    eventId: eventRow.id,
+    start,
+    end,
+    label: title,
+  });
+  return { eventId: eventRow.id, eventTimeBlockId: block.id };
+}
+
+interface ServeInput extends EventInput {
+  ministryId: string;
+}
+
+/** An Event whose one block the Ministry serves. */
+async function serve({ ministryId, ...input }: ServeInput) {
+  const added = await addEvent(input);
+  const participation = await buildMinistryParticipation({
+    db,
+    churchId: CHURCH_ID,
+    ministryId,
+    eventId: added.eventId,
+    state: 'preparing',
+    eventTimeBlockIds: [added.eventTimeBlockId],
+  });
+  return { ...added, participationId: participation.id };
+}
+
+function getScheduling(ministryId: string, userId = ADMIN) {
+  return app.inject({
+    method: 'GET',
+    url: `/api/v1/ministries/${ministryId}/scheduling`,
+    headers: { 'x-user': userId },
+  });
+}
+
+function updateScheduling(ministryId: string, body: object, userId = ADMIN) {
+  return app.inject({
+    method: 'PATCH',
+    url: `/api/v1/ministries/${ministryId}/scheduling`,
+    headers: { 'x-user': userId },
+    payload: body,
+  });
+}
+
+async function stop(ministryId: string) {
+  const response = await updateScheduling(ministryId, { serving: false });
+  expect(response.statusCode).toBe(200);
+  return response.json();
+}
+
+describe('GET and PATCH /ministries/:ministryId/scheduling', () => {
+  it('answers a new Ministry serving, with nothing to wait for and no Prep or Wrap-up time', async () => {
+    const fixture = await seed();
+
+    const response = await getScheduling(fixture.kidsId);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      state: 'serving',
+      stopWouldWait: false,
+      prepMinutes: 0,
+      wrapUpMinutes: 0,
+    });
+  });
+
+  it('is Stopping until the last Event under way ends, then stopped', async () => {
+    const fixture = await seed();
+    await serve({
+      ministryId: fixture.kidsId,
+      cycleId: fixture.juneCycleId,
+      title: 'Earlier',
+      start: at(-60),
+      end: at(30),
+    });
+    await serve({
+      ministryId: fixture.kidsId,
+      cycleId: fixture.juneCycleId,
+      title: 'Last',
+      start: at(60),
+      end: at(120),
+    });
+    expect((await getScheduling(fixture.kidsId)).json()).toMatchObject({
+      state: 'serving',
+      stopWouldWait: true,
+    });
+
+    expect(await stop(fixture.kidsId)).toEqual({
+      state: 'stopping',
+      stopWouldWait: true,
+      prepMinutes: 0,
+      wrapUpMinutes: 0,
+    });
+
+    setTestClock({ instant: at(119) });
+    expect((await getScheduling(fixture.kidsId)).json()).toMatchObject({
+      state: 'stopping',
+      stopWouldWait: true,
+    });
+    setTestClock({ instant: at(120) });
+    expect((await getScheduling(fixture.kidsId)).json()).toMatchObject({
+      state: 'stopped',
+      stopWouldWait: false,
+    });
+  });
+
+  it('never counts a Draft Cycle as work under way', async () => {
+    const fixture = await seed();
+    const july = await buildCycle({
+      db,
+      churchId: CHURCH_ID,
+      name: 'July',
+      startDate: parseCalendarDay({ value: '2026-07-01' }),
+      endDate: parseCalendarDay({ value: '2026-07-31' }),
+      state: 'draft',
+    });
+    await serve({
+      ministryId: fixture.kidsId,
+      cycleId: july.id,
+      title: 'Draft',
+      start: at(30 * 24 * 60),
+      end: at(30 * 24 * 60 + 60),
+    });
+
+    expect((await getScheduling(fixture.kidsId)).json()).toMatchObject({
+      stopWouldWait: false,
+    });
+    expect(await stop(fixture.kidsId)).toMatchObject({ state: 'stopped' });
+  });
+
+  it('keeps the first stop asked for, and serving: true serves again', async () => {
+    const fixture = await seed();
+    await stop(fixture.kidsId);
+    const firstStop = await stopRequestedAt(fixture.kidsId);
+    setTestClock({ instant: at(5) });
+    await stop(fixture.kidsId);
+    expect(await stopRequestedAt(fixture.kidsId)).toEqual(firstStop);
+
+    const response = await updateScheduling(fixture.kidsId, { serving: true });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({ state: 'serving' });
+    expect(await stopRequestedAt(fixture.kidsId)).toBeNull();
+  });
+
+  it('saves whole minutes from 0 to 240 and refuses others', async () => {
+    const fixture = await seed();
+
+    const saved = await updateScheduling(fixture.kidsId, {
+      prepMinutes: 240,
+      wrapUpMinutes: 0,
+    });
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json()).toMatchObject({ prepMinutes: 240, wrapUpMinutes: 0 });
+    for (const prepMinutes of [-1, 241, 1.5, '30']) {
+      const refused = await updateScheduling(fixture.kidsId, { prepMinutes });
+      expect(refused.statusCode, String(prepMinutes)).toBe(422);
+    }
+    expect((await getScheduling(fixture.kidsId)).json()).toMatchObject({
+      prepMinutes: 240,
+    });
+  });
+
+  it("lets the Ministry's leader read but not change it", async () => {
+    const fixture = await seed();
+
+    expect((await getScheduling(fixture.kidsId, KIDS_LEADER)).statusCode).toBe(
+      200,
+    );
+    expect(
+      (await getScheduling(fixture.worshipId, KIDS_LEADER)).statusCode,
+    ).toBe(404);
+    expect(
+      (await updateScheduling(fixture.kidsId, { serving: false }, KIDS_LEADER))
+        .statusCode,
+    ).toBe(403);
+    expect((await getScheduling(fixture.kidsId)).json()).toMatchObject({
+      state: 'serving',
+    });
+  });
+});
+
+async function stopRequestedAt(ministryId: string) {
+  const [row] = await db
+    .select({ at: ministrySchedulingSettings.stopRequestedAt })
+    .from(ministrySchedulingSettings)
+    .where(eq(ministrySchedulingSettings.ministryId, ministryId));
+  return row?.at;
+}
+
+/** The Ministries serving a block of the Cycle, by name. */
+async function servingInCycle(cycleId: string) {
+  const rows = await db
+    .selectDistinct({ name: ministry.name })
+    .from(actuallyServes)
+    .innerJoin(ministry, eq(ministry.id, actuallyServes.ministryId))
+    .innerJoin(
+      eventTimeBlock,
+      eq(eventTimeBlock.id, actuallyServes.eventTimeBlockId),
+    )
+    .innerJoin(event, eq(event.id, eventTimeBlock.eventId))
+    .where(eq(event.cycleId, cycleId))
+    .orderBy(asc(ministry.name));
+  return rows.map(({ name }) => name);
+}
+
+/** The Ministries taking part in the Event, by name. */
+async function participatingIn(eventId: string) {
+  const rows = await db
+    .select({ name: ministry.name })
+    .from(ministryParticipation)
+    .innerJoin(ministry, eq(ministry.id, ministryParticipation.ministryId))
+    .where(eq(ministryParticipation.eventId, eventId))
+    .orderBy(asc(ministry.name));
+  return rows.map(({ name }) => name);
+}
+
+describe('way in 1: opening a Cycle', () => {
+  /** July, draft, with Sunday applied; Kids and Worship usually serve it. */
+  async function draftJuly(fixture: Fixture) {
+    const sunday = await buildEventTemplate({
+      db,
+      churchId: CHURCH_ID,
+      name: 'Sunday',
+      recurrence: { kind: 'weekly', weekdays: [0] },
+      blocks: [
+        {
+          label: 'Service',
+          startTime: parseTimeOfDay({ value: '10:00' }),
+          endTime: parseTimeOfDay({ value: '12:00' }),
+        },
+      ],
+    });
+    const [service] = sunday.blocks;
+    if (!service) throw new Error('template block');
+    for (const ministryId of [fixture.kidsId, fixture.worshipId]) {
+      await buildUsualSetup({
+        db,
+        churchId: CHURCH_ID,
+        ministryId,
+        sourceTemplateTimeBlockId: service.id,
+        id: randomUUID(),
+        serves: true,
+        shiftSplit: { kind: 'equal', count: 1 },
+        headcounts: [],
+      });
+    }
+    const july = await buildCycle({
+      db,
+      churchId: CHURCH_ID,
+      name: 'July',
+      startDate: parseCalendarDay({ value: '2026-07-01' }),
+      endDate: parseCalendarDay({ value: '2026-07-31' }),
+      state: 'draft',
+    });
+    const applied = await app.inject({
+      method: 'POST',
+      url: `/api/v1/admin/cycles/${july.id}/apply-templates`,
+      headers: { 'x-user': ADMIN },
+      payload: { templateIds: [sunday.template.id] },
+    });
+    expect(applied.statusCode).toBe(201);
+    return july.id;
+  }
+
+  function open(cycleId: string) {
+    return app.inject({
+      method: 'POST',
+      url: `/api/v1/admin/cycles/${cycleId}/open`,
+      headers: { 'x-user': ADMIN },
+    });
+  }
+
+  it('gives a Stopping Ministry no actual blocks', async () => {
+    const fixture = await seed();
+    await serve({
+      ministryId: fixture.kidsId,
+      cycleId: fixture.juneCycleId,
+      title: 'Under way',
+      start: at(60),
+      end: at(120),
+    });
+    const julyId = await draftJuly(fixture);
+    expect(await stop(fixture.kidsId)).toMatchObject({ state: 'stopping' });
+
+    expect((await open(julyId)).statusCode).toBe(204);
+
+    expect(await servingInCycle(julyId)).toEqual(['Worship']);
+  });
+
+  it('gives a stopped Ministry no actual blocks', async () => {
+    const fixture = await seed();
+    const julyId = await draftJuly(fixture);
+    expect(await stop(fixture.kidsId)).toMatchObject({ state: 'stopped' });
+
+    expect((await open(julyId)).statusCode).toBe(204);
+
+    expect(await servingInCycle(julyId)).toEqual(['Worship']);
+  });
+
+  it('includes a Ministry whose stop was cancelled', async () => {
+    const fixture = await seed();
+    await serve({
+      ministryId: fixture.kidsId,
+      cycleId: fixture.juneCycleId,
+      title: 'Under way',
+      start: at(60),
+      end: at(120),
+    });
+    const julyId = await draftJuly(fixture);
+    await stop(fixture.kidsId);
+    expect(
+      (await updateScheduling(fixture.kidsId, { serving: true })).json(),
+    ).toMatchObject({ state: 'serving' });
+
+    expect((await open(julyId)).statusCode).toBe(204);
+
+    expect(await servingInCycle(julyId)).toEqual(['Kids', 'Worship']);
+  });
+});
+
+describe('way in 2: an Event added to an Open Cycle', () => {
+  function createEvent(cycleId: string, title: string) {
+    const start = '2026-06-20T22:00:00.000Z';
+    const end = '2026-06-20T23:00:00.000Z';
+    return app.inject({
+      method: 'POST',
+      url: `/api/v1/admin/cycles/${cycleId}/events`,
+      headers: { 'x-user': ADMIN },
+      payload: {
+        title,
+        start,
+        end,
+        eventTimeBlocks: [{ label: 'Culto', startTime: start, endTime: end }],
+      },
+    });
+  }
+
+  it('seeds no participation for a Stopping Ministry', async () => {
+    const fixture = await seed();
+    await serve({
+      ministryId: fixture.kidsId,
+      cycleId: fixture.juneCycleId,
+      title: 'Under way',
+      start: at(60),
+      end: at(120),
+    });
+    expect(await stop(fixture.kidsId)).toMatchObject({ state: 'stopping' });
+
+    const created = await createEvent(fixture.juneCycleId, 'Added');
+
+    expect(created.statusCode).toBe(201);
+    expect(await participatingIn(created.json().event.id)).toEqual(['Worship']);
+  });
+
+  it('seeds no participation for a stopped Ministry', async () => {
+    const fixture = await seed();
+    expect(await stop(fixture.kidsId)).toMatchObject({ state: 'stopped' });
+
+    const created = await createEvent(fixture.juneCycleId, 'Added');
+
+    expect(created.statusCode).toBe(201);
+    expect(await participatingIn(created.json().event.id)).toEqual(['Worship']);
+  });
+});
+
+describe('way in 3: create-on-read when a leader opens Prepare', () => {
+  function openPrepare(fixture: Fixture) {
+    return app.inject({
+      method: 'GET',
+      url: `/api/v1/prepare/cycles/${fixture.juneCycleId}/participation?ministryId=${fixture.kidsId}`,
+      headers: { 'x-user': KIDS_LEADER },
+    });
+  }
+
+  async function eventTitles(fixture: Fixture) {
+    const response = await openPrepare(fixture);
+    expect(response.statusCode).toBe(200);
+    const { events } = response.json() as {
+      events: { event: { title: string } }[];
+    };
+    return events.map(({ event: { title } }) => title);
+  }
+
+  it('creates nothing for a new Event while Stopping, keeps the Events it has, and creates it once serving again', async () => {
+    const fixture = await seed();
+    await serve({
+      ministryId: fixture.kidsId,
+      cycleId: fixture.juneCycleId,
+      title: 'Under way',
+      start: at(60),
+      end: at(120),
+    });
+    const fresh = await addEvent({
+      cycleId: fixture.juneCycleId,
+      title: 'New',
+      start: at(24 * 60),
+      end: at(24 * 60 + 60),
+    });
+    expect(await stop(fixture.kidsId)).toMatchObject({ state: 'stopping' });
+
+    expect(await eventTitles(fixture)).toEqual(['Under way']);
+    expect(await participatingIn(fresh.eventId)).toEqual([]);
+
+    await updateScheduling(fixture.kidsId, { serving: true });
+    expect(await eventTitles(fixture)).toEqual(['Under way', 'New']);
+    expect(await participatingIn(fresh.eventId)).toEqual(['Kids']);
+  });
+
+  it('creates nothing for a new Event once stopped', async () => {
+    const fixture = await seed();
+    const fresh = await addEvent({
+      cycleId: fixture.juneCycleId,
+      title: 'New',
+      start: at(24 * 60),
+      end: at(24 * 60 + 60),
+    });
+    expect(await stop(fixture.kidsId)).toMatchObject({ state: 'stopped' });
+
+    expect(await eventTitles(fixture)).toEqual([]);
+    expect(await participatingIn(fresh.eventId)).toEqual([]);
+  });
+});
+
+describe('way in 4: turning a block on by hand', () => {
+  /** Kids serves the first block of "Served" and takes part in "Unserved" serving none. */
+  async function servedAndUnserved(fixture: Fixture) {
+    const served = await serve({
+      ministryId: fixture.kidsId,
+      cycleId: fixture.juneCycleId,
+      title: 'Served',
+      start: at(60),
+      end: at(120),
+    });
+    const secondBlock = await buildEventTimeBlock({
+      db,
+      churchId: CHURCH_ID,
+      eventId: served.eventId,
+      start: at(60),
+      end: at(120),
+      label: 'Second',
+    });
+    const unserved = await addEvent({
+      cycleId: fixture.juneCycleId,
+      title: 'Unserved',
+      start: at(24 * 60),
+      end: at(24 * 60 + 60),
+    });
+    const unservedParticipation = await buildMinistryParticipation({
+      db,
+      churchId: CHURCH_ID,
+      ministryId: fixture.kidsId,
+      eventId: unserved.eventId,
+      state: 'preparing',
+      eventTimeBlockIds: [],
+    });
+    return {
+      served: { ...served, secondBlockId: secondBlock.id },
+      unserved: {
+        participationId: unservedParticipation.id,
+        eventTimeBlockId: unserved.eventTimeBlockId,
+      },
+    };
+  }
+
+  function turnOn(participationId: string, eventTimeBlockId: string) {
+    return app.inject({
+      method: 'PUT',
+      url: `/api/v1/prepare/participations/${participationId}/event-time-blocks/${eventTimeBlockId}/preparation`,
+      headers: { 'x-user': KIDS_LEADER },
+      cookies: { [appConfig.localeCookieName]: 'pt-BR' },
+      payload: { serves: true },
+    });
+  }
+
+  async function kidsServes(fixture: Fixture, eventTimeBlockId: string) {
+    const rows = await db
+      .select({ ministryId: actuallyServes.ministryId })
+      .from(actuallyServes)
+      .where(
+        and(
+          eq(actuallyServes.ministryId, fixture.kidsId),
+          eq(actuallyServes.eventTimeBlockId, eventTimeBlockId),
+        ),
+      );
+    return rows.length > 0;
+  }
+
+  const REFUSAL =
+    'Este ministério está encerrando a Escala de voluntários. Ele termina os eventos em que já atua, mas não entra em eventos novos. Para voltar a escalar aqui, um administrador pode cancelar o encerramento em Configurações › Módulos.';
+
+  it('turns a block on in an Event the Stopping Ministry already serves, and refuses one in an Event it does not', async () => {
+    const fixture = await seed();
+    const { served: inServed, unserved } = await servedAndUnserved(fixture);
+    expect(await stop(fixture.kidsId)).toMatchObject({ state: 'stopping' });
+
+    const allowed = await turnOn(
+      inServed.participationId,
+      inServed.secondBlockId,
+    );
+    expect(allowed.statusCode).toBe(200);
+    expect(await kidsServes(fixture, inServed.secondBlockId)).toBe(true);
+
+    const refused = await turnOn(
+      unserved.participationId,
+      unserved.eventTimeBlockId,
+    );
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({
+      error: 'MINISTRY_STOPPING',
+      message: REFUSAL,
+    });
+    expect(await kidsServes(fixture, unserved.eventTimeBlockId)).toBe(false);
+  });
+
+  it('refuses a block once stopped, in an Event it served that has ended too', async () => {
+    const fixture = await seed();
+    const ended = await serve({
+      ministryId: fixture.kidsId,
+      cycleId: fixture.juneCycleId,
+      title: 'Ended',
+      start: at(-120),
+      end: at(-60),
+    });
+    const endedSecondBlock = await buildEventTimeBlock({
+      db,
+      churchId: CHURCH_ID,
+      eventId: ended.eventId,
+      start: at(-120),
+      end: at(-60),
+      label: 'Second',
+    });
+    const unserved = await addEvent({
+      cycleId: fixture.juneCycleId,
+      title: 'Unserved',
+      start: at(24 * 60),
+      end: at(24 * 60 + 60),
+    });
+    const participation = await buildMinistryParticipation({
+      db,
+      churchId: CHURCH_ID,
+      ministryId: fixture.kidsId,
+      eventId: unserved.eventId,
+      state: 'preparing',
+      eventTimeBlockIds: [],
+    });
+    expect(await stop(fixture.kidsId)).toMatchObject({ state: 'stopped' });
+
+    const refused = await turnOn(participation.id, unserved.eventTimeBlockId);
+
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({ error: 'MINISTRY_STOPPING' });
+    const inEnded = await turnOn(ended.participationId, endedSecondBlock.id);
+    expect(inEnded.statusCode).toBe(409);
+    expect(inEnded.json()).toMatchObject({ error: 'MINISTRY_STOPPING' });
+  });
+});

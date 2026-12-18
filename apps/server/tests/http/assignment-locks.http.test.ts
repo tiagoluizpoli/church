@@ -184,6 +184,7 @@ beforeAll(async () => {
       unitOfWork,
       actuallyServesRepository: {} as never,
       calendarChanges: [],
+      servedModules: [],
     }),
     eventTemplateManager: {} as never,
     usualSetupManager: {} as never,

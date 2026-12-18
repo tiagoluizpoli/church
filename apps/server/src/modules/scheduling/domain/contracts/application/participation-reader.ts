@@ -21,6 +21,7 @@ import type { MinistryAccessLevel } from '@/modules/core/domain/entities/ministr
 import type { AssignmentRepository } from '@/modules/scheduling/domain/contracts/infrastructure/assignment.repository';
 import type { AvailabilityCheckRepository } from '@/modules/scheduling/domain/contracts/infrastructure/availability-check.repository';
 import type { MinistryParticipationRepository } from '@/modules/scheduling/domain/contracts/infrastructure/ministry-participation.repository';
+import type { MinistrySchedulingSettingsRepository } from '@/modules/scheduling/domain/contracts/infrastructure/ministry-scheduling-settings.repository';
 import type { ShiftRepository } from '@/modules/scheduling/domain/contracts/infrastructure/shift.repository';
 import type { UnavailableShiftRepository } from '@/modules/scheduling/domain/contracts/infrastructure/unavailable-shift.repository';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
@@ -109,6 +110,7 @@ export interface DbParticipationReaderDependencies {
   assignmentRepository: AssignmentRepository;
   availabilityCheckRepository: AvailabilityCheckRepository;
   ministryRepository: MinistryRepository;
+  ministrySchedulingSettingsRepository: MinistrySchedulingSettingsRepository;
   participationRepository: MinistryParticipationRepository;
   roleRepository: RoleRepository;
   sectorRepository: SectorRepository;

@@ -1,3 +1,4 @@
+import type { Instant } from '@lunalabs/time';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import type {
@@ -38,6 +39,30 @@ export interface ListServingMinistryIdsInput {
   tx?: TransactionContext;
 }
 
+export interface GetMinistrySchedulingPartInput {
+  churchId: ChurchId;
+  ministryId: MinistryId;
+  tx?: TransactionContext;
+}
+
+/** Scheduling's part of a Ministry, as stored. */
+export interface MinistrySchedulingPart {
+  /** When a stop was asked for; null while serving. */
+  stopRequestedAt: Instant | null;
+  prepMinutes: number;
+  wrapUpMinutes: number;
+}
+
+export interface SaveMinistrySchedulingPartInput {
+  churchId: ChurchId;
+  ministryId: MinistryId;
+  /** False asks for a stop now unless one was asked already; true clears it. */
+  serving?: boolean;
+  prepMinutes?: number;
+  wrapUpMinutes?: number;
+  tx?: TransactionContext;
+}
+
 export interface SetMinistryDefaultDirectionInput {
   churchId: ChurchId;
   ministryId: MinistryId;
@@ -56,6 +81,19 @@ export interface MinistrySchedulingSettingsRepository {
 
   /** The given Ministries whose stop was never asked for, in id order. One statement. */
   listServing(input: ListServingMinistryIdsInput): Promise<MinistryId[]>;
+
+  /** The Ministry's part; undefined when the Ministry is not the Church's. */
+  getPart(
+    input: GetMinistrySchedulingPartInput,
+  ): Promise<MinistrySchedulingPart | undefined>;
+
+  /**
+   * Saves the given values, touching the Ministry row first as `saveSettings`
+   * does. Undefined, saving nothing, when the Ministry is not the Church's.
+   */
+  savePart(
+    input: SaveMinistrySchedulingPartInput,
+  ): Promise<MinistrySchedulingPart | undefined>;
 
   /** The Church's `all_in` Ministries, archived included; any other is `all_out`. */
   listDirections(

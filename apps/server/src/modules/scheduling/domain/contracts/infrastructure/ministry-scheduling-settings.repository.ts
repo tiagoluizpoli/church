@@ -71,25 +71,33 @@ export interface SetMinistryDefaultDirectionInput {
 }
 
 /**
- * Scheduling's part of a Ministry: one row for every Ministry, archived
- * included. The Event group catch-all name is read and saved with the Event
- * groups.
+ * Scheduling's part of a Ministry. The app writes a row for every Ministry,
+ * archived included, but nothing enforces it: a missing row reads as serving,
+ * with Prep and Wrap-up 0. The Event group catch-all name is read and saved
+ * with the Event groups.
  */
 export interface MinistrySchedulingSettingsRepository {
   /** Writes a new Ministry's part, every setting at its default. */
   createPart(input: CreateMinistrySchedulingPartInput): Promise<void>;
 
-  /** The given Ministries whose stop was never asked for, in id order. One statement. */
+  /**
+   * The given Ministries of the Church whose stop was never asked for, a
+   * missing row included, in id order. One statement.
+   */
   listServing(input: ListServingMinistryIdsInput): Promise<MinistryId[]>;
 
-  /** The Ministry's part; undefined when the Ministry is not the Church's. */
+  /**
+   * The Ministry's part; a missing row reads as serving, with Prep and Wrap-up
+   * 0. Undefined when the Ministry is not the Church's.
+   */
   getPart(
     input: GetMinistrySchedulingPartInput,
   ): Promise<MinistrySchedulingPart | undefined>;
 
   /**
    * Saves the given values, touching the Ministry row first as `saveSettings`
-   * does. Undefined, saving nothing, when the Ministry is not the Church's.
+   * does, and writes a missing row. Undefined, saving nothing, when the
+   * Ministry is not the Church's.
    */
   savePart(
     input: SaveMinistrySchedulingPartInput,

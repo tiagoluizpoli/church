@@ -9,16 +9,9 @@ import {
   usualSetup,
 } from '@church/db';
 import { now } from '@lunalabs/time';
-import {
-  and,
-  eq,
-  exists,
-  isNotNull,
-  notExists,
-  type SQL,
-  sql,
-} from 'drizzle-orm';
+import { and, eq, exists, notExists, type SQL, sql } from 'drizzle-orm';
 import type { SchedulingMinistryReviewInput } from './ministry-needs-review.sql.types';
+import { stopAskedFor } from './serving-ministries';
 import type {
   MinistryNeedsReviewInput,
   MinistryReviewAnswer,
@@ -120,9 +113,8 @@ export class SchedulingMinistryReview implements MinistryReviewAnswer {
         .from(ministrySchedulingSettings)
         .where(
           and(
-            eq(ministrySchedulingSettings.ministryId, ministry.id),
+            stopAskedFor({ ministryId: ministry.id }),
             eq(ministrySchedulingSettings.churchId, churchId),
-            isNotNull(ministrySchedulingSettings.stopRequestedAt),
             notExists(hasWorkUnderWay),
           ),
         ),

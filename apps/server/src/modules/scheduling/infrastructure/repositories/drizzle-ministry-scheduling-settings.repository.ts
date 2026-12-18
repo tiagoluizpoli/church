@@ -36,6 +36,13 @@ const partColumns = {
   wrapUpMinutes: ministrySchedulingSettings.wrapUpMinutes,
 };
 
+/** Read through the Ministry: a missing row reads as serving, with Prep and Wrap-up 0. */
+const partThroughMinistryColumns = {
+  stopRequestedAt: ministrySchedulingSettings.stopRequestedAt,
+  prepMinutes: sql<number>`coalesce(${ministrySchedulingSettings.prepMinutes}, 0)`,
+  wrapUpMinutes: sql<number>`coalesce(${ministrySchedulingSettings.wrapUpMinutes}, 0)`,
+};
+
 function toPart({
   stopRequestedAt,
   ...minutes
@@ -107,14 +114,18 @@ export class DrizzleMinistrySchedulingSettingsRepository
   }: GetMinistrySchedulingPartInput): Promise<
     MinistrySchedulingPart | undefined
   > {
-    // list-order: one row, by the primary key
+    // list-order: one row, by the Ministry's primary key
     const [row] = await getClient({ db: this.db, tx })
-      .select(partColumns)
-      .from(ministrySchedulingSettings)
+      .select(partThroughMinistryColumns)
+      .from(ministry)
+      .leftJoin(
+        ministrySchedulingSettings,
+        eq(ministrySchedulingSettings.ministryId, ministry.id),
+      )
       .where(
         and(
-          eq(ministrySchedulingSettings.ministryId, ministryId),
-          withChurchIsolation({ table: ministrySchedulingSettings, churchId }),
+          eq(ministry.id, ministryId),
+          withChurchIsolation({ table: ministry, churchId }),
         ),
       );
     return row && toPart(row);
@@ -144,24 +155,38 @@ export class DrizzleMinistrySchedulingSettingsRepository
       )
       .returning({ id: ministry.id });
     if (!owner) return undefined;
-    const { stopRequestedAt: stopColumn } = ministrySchedulingSettings;
-    const stopRequestedAt =
-      serving === undefined
-        ? undefined
-        : serving
-          ? null
-          : sql`coalesce(${stopColumn}, ${nowAsDate()})`;
     if (
-      stopRequestedAt === undefined &&
+      serving === undefined &&
       prepMinutes === undefined &&
       wrapUpMinutes === undefined
     ) {
       return this.getPart({ churchId, ministryId, tx });
     }
+    const { stopRequestedAt: stopColumn } = ministrySchedulingSettings;
+    const askedAt = nowAsDate();
+    const firstStopKept = sql`coalesce(${stopColumn}, ${askedAt})`;
+    const insertedStop =
+      serving === undefined ? undefined : serving ? null : askedAt;
+    const updatedStop =
+      serving === undefined ? undefined : serving ? null : firstStopKept;
+    // Writes a missing row, the values left out at their defaults.
     const [row] = await client
-      .update(ministrySchedulingSettings)
-      .set({ stopRequestedAt, prepMinutes, wrapUpMinutes })
-      .where(eq(ministrySchedulingSettings.ministryId, ministryId))
+      .insert(ministrySchedulingSettings)
+      .values({
+        ministryId,
+        churchId,
+        stopRequestedAt: insertedStop,
+        prepMinutes,
+        wrapUpMinutes,
+      })
+      .onConflictDoUpdate({
+        target: ministrySchedulingSettings.ministryId,
+        set: {
+          stopRequestedAt: updatedStop,
+          prepMinutes,
+          wrapUpMinutes,
+        },
+      })
       .returning(partColumns);
     return row && toPart(row);
   }

@@ -221,6 +221,13 @@ async function stop(ministryId: string) {
   return response.json();
 }
 
+/** The Ministry loses its settings row, which then reads as serving, Prep 0 and Wrap-up 0. */
+async function dropSettingsRow(ministryId: string) {
+  await db
+    .delete(ministrySchedulingSettings)
+    .where(eq(ministrySchedulingSettings.ministryId, ministryId));
+}
+
 describe('GET and PATCH /ministries/:ministryId/scheduling', () => {
   it('answers a new Ministry serving, with nothing to wait for and no Prep or Wrap-up time', async () => {
     const fixture = await seed();
@@ -234,6 +241,90 @@ describe('GET and PATCH /ministries/:ministryId/scheduling', () => {
       prepMinutes: 0,
       wrapUpMinutes: 0,
     });
+  });
+
+  it('answers a Ministry without its settings row serving, with no Prep or Wrap-up time', async () => {
+    const fixture = await seed();
+    await dropSettingsRow(fixture.kidsId);
+
+    const response = await getScheduling(fixture.kidsId);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      state: 'serving',
+      stopWouldWait: false,
+      prepMinutes: 0,
+      wrapUpMinutes: 0,
+    });
+  });
+
+  it('saves a Ministry without its settings row, writing the row', async () => {
+    const fixture = await seed();
+    await dropSettingsRow(fixture.kidsId);
+    await dropSettingsRow(fixture.worshipId);
+
+    const stopped = await updateScheduling(fixture.kidsId, {
+      serving: false,
+      wrapUpMinutes: 10,
+    });
+    const timed = await updateScheduling(fixture.worshipId, {
+      prepMinutes: 15,
+    });
+
+    expect(stopped.statusCode).toBe(200);
+    expect(stopped.json()).toEqual({
+      state: 'stopped',
+      stopWouldWait: false,
+      prepMinutes: 0,
+      wrapUpMinutes: 10,
+    });
+    expect(timed.statusCode).toBe(200);
+    expect(timed.json()).toEqual({
+      state: 'serving',
+      stopWouldWait: false,
+      prepMinutes: 15,
+      wrapUpMinutes: 0,
+    });
+    expect(await stopRequestedAt(fixture.kidsId)).toEqual(
+      toDate({ instant: NOW }),
+    );
+    expect(await stopRequestedAt(fixture.worshipId)).toBeNull();
+    expect((await getScheduling(fixture.kidsId)).json()).toEqual(
+      stopped.json(),
+    );
+    expect((await getScheduling(fixture.worshipId)).json()).toEqual(
+      timed.json(),
+    );
+  });
+
+  it("answers not found for another Church's Ministry, with or without its settings row, and for an unknown id", async () => {
+    await seed();
+    const foreign = await buildMinistry({
+      db,
+      churchId: OTHER_CHURCH_ID,
+      name: 'Foreign',
+    });
+    const rowless = await buildMinistry({
+      db,
+      churchId: OTHER_CHURCH_ID,
+      name: 'Foreign without a row',
+    });
+    await dropSettingsRow(rowless.id);
+    const unknownId = randomUUID();
+
+    for (const ministryId of [foreign.id, rowless.id, unknownId]) {
+      expect((await getScheduling(ministryId)).statusCode, ministryId).toBe(
+        404,
+      );
+      const patched = await updateScheduling(ministryId, {
+        serving: false,
+        prepMinutes: 15,
+      });
+      expect(patched.statusCode, ministryId).toBe(404);
+    }
+    expect(await stopRequestedAt(foreign.id)).toBeNull();
+    expect(await stopRequestedAt(rowless.id)).toBeUndefined();
+    expect(await stopRequestedAt(unknownId)).toBeUndefined();
   });
 
   it('is Stopping until the last Event under way ends, then stopped', async () => {
@@ -512,6 +603,16 @@ describe('way in 1: opening a Cycle', () => {
 
     expect(await servingInCycle(julyId)).toEqual(['Kids', 'Worship']);
   });
+
+  it('includes a Ministry without its settings row', async () => {
+    const fixture = await seed();
+    const julyId = await draftJuly(fixture);
+    await dropSettingsRow(fixture.kidsId);
+
+    expect((await openCycle(julyId)).statusCode).toBe(204);
+
+    expect(await servingInCycle(julyId)).toEqual(['Kids', 'Worship']);
+  });
 });
 
 describe('the Open summary', () => {
@@ -622,6 +723,10 @@ describe('"Needs review" on the Ministries list', () => {
 
     await updateScheduling(fixture.worshipId, { serving: true });
     expect(await flagged()).toEqual(['Worship']);
+
+    // Without its settings row, Kids serves again.
+    await dropSettingsRow(fixture.kidsId);
+    expect(await flagged()).toEqual(['Kids', 'Worship']);
   });
 });
 
@@ -762,6 +867,19 @@ describe('way in 2: an Event added to an Open Cycle', () => {
     expect(created.statusCode).toBe(201);
     expect(await participatingIn(created.json().event.id)).toEqual(['Worship']);
   });
+
+  it('seeds a participation for a Ministry without its settings row', async () => {
+    const fixture = await seed();
+    await dropSettingsRow(fixture.kidsId);
+
+    const created = await createEvent(fixture.juneCycleId, 'Added');
+
+    expect(created.statusCode).toBe(201);
+    expect(await participatingIn(created.json().event.id)).toEqual([
+      'Kids',
+      'Worship',
+    ]);
+  });
 });
 
 describe('way in 3: create-on-read when a leader opens Prepare', () => {
@@ -819,6 +937,20 @@ describe('way in 3: create-on-read when a leader opens Prepare', () => {
 
     expect(await eventTitles(fixture)).toEqual([]);
     expect(await participatingIn(fresh.eventId)).toEqual([]);
+  });
+
+  it('creates the participation for a new Event of a Ministry without its settings row', async () => {
+    const fixture = await seed();
+    const fresh = await addEvent({
+      cycleId: fixture.juneCycleId,
+      title: 'New',
+      start: at(24 * 60),
+      end: at(24 * 60 + 60),
+    });
+    await dropSettingsRow(fixture.kidsId);
+
+    expect(await eventTitles(fixture)).toEqual(['New']);
+    expect(await participatingIn(fresh.eventId)).toEqual(['Kids']);
   });
 });
 
@@ -918,6 +1050,20 @@ describe('way in 4: turning a block on by hand', () => {
       message: REFUSAL,
     });
     expect(await kidsServes(fixture, unserved.eventTimeBlockId)).toBe(false);
+  });
+
+  it('turns a block on in an Event it does not serve yet, for a Ministry without its settings row', async () => {
+    const fixture = await seed();
+    const { unserved } = await servedAndUnserved(fixture);
+    await dropSettingsRow(fixture.kidsId);
+
+    const saved = await turnOn(
+      unserved.participationId,
+      unserved.eventTimeBlockId,
+    );
+
+    expect(saved.statusCode, saved.body).toBe(200);
+    expect(await kidsServes(fixture, unserved.eventTimeBlockId)).toBe(true);
   });
 
   it('refuses a block once stopped, in an Event it served that has ended too', async () => {
@@ -1199,6 +1345,20 @@ describe('an Event edit that adds a block', () => {
     expect(await shiftsIn(added)).toEqual(['Worship']);
   });
 
+  it('gives a Ministry without its settings row a Shift in an Event it does not serve yet', async () => {
+    const fixture = await seed();
+    const unserved = await unservedEvent(fixture);
+    await dropSettingsRow(fixture.kidsId);
+
+    const added = await addBlockByEdit({
+      fixture,
+      eventId: unserved.eventId,
+      keptBlockId: unserved.eventTimeBlockId,
+    });
+
+    expect(await shiftsIn(added)).toEqual(['Kids', 'Worship']);
+  });
+
   it('gives a Stopping Ministry no Shift when the same edit drops the only block it served', async () => {
     const fixture = await seed();
     const { underWay } = await underWayAndUnserved(fixture);
@@ -1389,6 +1549,20 @@ describe('a stop saved while a way in runs', () => {
 
     expect(opened.statusCode).toBe(204);
     expect(await servingInCycle(julyId)).toEqual(['Worship']);
+  });
+
+  it('leaves Kids out of a Cycle opening while a stop without its settings row is in flight', async () => {
+    const fixture = await seed();
+    const julyId = await draftJuly(fixture);
+    await dropSettingsRow(fixture.kidsId);
+
+    const opened = await stopThen(fixture, () => openCycle(julyId));
+
+    expect(opened.statusCode).toBe(204);
+    expect(await servingInCycle(julyId)).toEqual(['Worship']);
+    expect(await stopRequestedAt(fixture.kidsId)).toEqual(
+      toDate({ instant: NOW }),
+    );
   });
 
   it('counts the Cycle that opens first as work under way', async () => {

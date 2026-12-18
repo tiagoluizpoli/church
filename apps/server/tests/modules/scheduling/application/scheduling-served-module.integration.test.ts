@@ -1,3 +1,5 @@
+import { ministrySchedulingSettings } from '@church/db';
+import { inArray } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
@@ -103,5 +105,37 @@ describe('SchedulingServedModule.listServingMinistries', () => {
     expect(shortAnswer).toEqual({ result: servingOf(small), statements: 1 });
     expect(longAnswer).toEqual({ result: servingOf(large), statements: 1 });
     expect(servingOf(large)).toHaveLength(8);
+  });
+
+  it("answers a Ministry without its settings row as serving, never another Church's or an unknown id", async () => {
+    const { churchAId, churchBId } = await seedSchedulingPhase3Base();
+    const own = await buildMinistries({
+      churchId: churchAId,
+      count: 3,
+      first: 20,
+    });
+    const foreign = await buildMinistries({
+      churchId: churchBId,
+      count: 2,
+      first: 30,
+    });
+    const ownIds = own.map(({ id }) => id);
+    const foreignIds = foreign.map(({ id }) => id);
+    await schedulingTestDb
+      .delete(ministrySchedulingSettings)
+      .where(
+        inArray(ministrySchedulingSettings.ministryId, [
+          ...ownIds,
+          ...foreignIds,
+        ]),
+      );
+    const unknownId = MinistryId.from('44444444-4444-4444-8444-0000000000ff');
+
+    const answer = await countListServing({
+      churchId: ChurchId.from(churchAId),
+      ministryIds: [...ownIds, ...foreignIds, unknownId],
+    });
+
+    expect(answer).toEqual({ result: ownIds, statements: 1 });
   });
 });

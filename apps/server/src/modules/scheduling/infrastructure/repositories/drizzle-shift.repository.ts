@@ -25,6 +25,7 @@ import {
   max,
   min,
   ne,
+  notExists,
   or,
   sql,
 } from 'drizzle-orm';
@@ -72,6 +73,7 @@ import {
   actuallyServesOfParticipation,
   eventTimeBlockServedByParticipation,
 } from './participation-actually-serves';
+import { stopAskedFor } from './serving-ministries';
 import { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
 import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import {
@@ -169,7 +171,6 @@ export class DrizzleShiftRepository implements ShiftRepository {
         shift,
         ministryId: ministry.id,
         ministryName: ministry.name,
-        // A Ministry without its settings row has Wrap-up 0.
         wrapUpMinutes: sql<number>`coalesce(${ministrySchedulingSettings.wrapUpMinutes}, 0)`,
         lastInBlock: sql<boolean>`${shift.endTime} = (${blockEnd})`,
       })
@@ -179,7 +180,8 @@ export class DrizzleShiftRepository implements ShiftRepository {
         eq(ministryParticipation.id, shift.participationId),
       )
       .innerJoin(ministry, eq(ministry.id, ministryParticipation.ministryId))
-      // Nothing keeps one settings row per Ministry, so a missing one hides no Shift.
+      // Nothing enforces a settings row for every Ministry: a missing one reads
+      // as serving, with Prep and Wrap-up 0, and hides no Shift.
       .leftJoin(
         ministrySchedulingSettings,
         eq(ministrySchedulingSettings.ministryId, ministry.id),
@@ -246,19 +248,11 @@ export class DrizzleShiftRepository implements ShiftRepository {
     tx,
   }: CreateEventTimeBlockShiftsInput): Promise<void> {
     const db = getClient({ db: this.db, tx });
-    const servesScheduling = exists(
+    const servesScheduling = notExists(
       db
         .select({ ministryId: ministrySchedulingSettings.ministryId })
         .from(ministrySchedulingSettings)
-        .where(
-          and(
-            eq(
-              ministrySchedulingSettings.ministryId,
-              ministryParticipation.ministryId,
-            ),
-            isNull(ministrySchedulingSettings.stopRequestedAt),
-          ),
-        ),
+        .where(stopAskedFor({ ministryId: ministryParticipation.ministryId })),
     );
     const servesEvent = exists(
       db
@@ -431,7 +425,6 @@ export class DrizzleShiftRepository implements ShiftRepository {
     const rows = await db
       .select({
         shift,
-        // A Ministry without its settings row has Prep 0.
         prepMinutes: sql<number>`coalesce(${ministrySchedulingSettings.prepMinutes}, 0)`,
         firstInBlock: sql<boolean>`${shift.startTime} = (${blockStart})`,
       })
@@ -440,7 +433,8 @@ export class DrizzleShiftRepository implements ShiftRepository {
         ministryParticipation,
         eq(ministryParticipation.id, shift.participationId),
       )
-      // Nothing keeps one settings row per Ministry, so a missing one hides no Shift.
+      // Nothing enforces a settings row for every Ministry: a missing one reads
+      // as serving, with Prep and Wrap-up 0, and hides no Shift.
       .leftJoin(
         ministrySchedulingSettings,
         eq(

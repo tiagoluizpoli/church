@@ -8,6 +8,7 @@ import type {
   ArchiveBlockerListProps,
   ArchiveErrorInput,
   BlockerItemProps,
+  UseArchiveDialogClassInput,
 } from '@/features/core/ministries/components/archive-blockers.types';
 import { ModuleTurnOnHint } from '@/shared/components/module-turn-on-hint';
 import { useModuleOff } from '@/shared/hooks/use-module-off';
@@ -102,6 +103,16 @@ function ArchiveBlockedWhileOff({
       <ModuleTurnOnHint />
     </div>
   );
+}
+
+/** The refusal while Scheduling is off is several lines of text: a wider dialog stays wider than tall. */
+export function useArchiveDialogClass({
+  blockers = [],
+}: UseArchiveDialogClassInput): string | undefined {
+  const schedulingOff = useModuleOff({ module: 'scheduling' });
+  return schedulingOff && blockers.length > 0
+    ? 'data-[size=default]:sm:max-w-2xl'
+    : undefined;
 }
 
 /** Where current planning still uses an item, derived from IDs only. */

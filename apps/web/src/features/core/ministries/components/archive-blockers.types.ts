@@ -35,3 +35,7 @@ export interface ArchiveBlockedWhileOffProps {
 export interface ArchiveBlockerListProps extends ArchiveBlockedWhileOffProps {
   heading: string;
 }
+
+export interface UseArchiveDialogClassInput {
+  blockers?: ArchiveBlocker[];
+}

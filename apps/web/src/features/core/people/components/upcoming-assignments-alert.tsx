@@ -38,9 +38,12 @@ function BlockingEventsAlert({ assignments, title }: BlockingEventsAlertProps) {
             </li>
           ))}
         </ul>
-        <UnendedEventsWaysOut />
-        <p>{m.people_blocking_events_turn_on()}</p>
-        <ModuleTurnOnHint />
+        {/* What to do next isn't an error. */}
+        <div className="space-y-2 text-foreground">
+          <UnendedEventsWaysOut />
+          <p>{m.people_blocking_events_turn_on()}</p>
+          <ModuleTurnOnHint />
+        </div>
       </AlertDescription>
     </Alert>
   );

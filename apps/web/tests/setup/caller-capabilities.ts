@@ -27,6 +27,8 @@ interface CallerCapabilitiesFixtureInput {
 const ADMIN_HELD: HeldPermission[] = [
   'core:church-settings.view',
   'core:church-settings.change',
+  'core:modules.view',
+  'core:modules.change',
   'core:calendar.view',
   'core:calendar.change',
   'core:event-templates.view',

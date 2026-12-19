@@ -13,7 +13,7 @@ export interface HomeCapacities {
   cycles: boolean;
   /** Schedules I lead: `scheduling:schedules.view` held anywhere. */
   leadership: boolean;
-  /** My serving: `core:own-dashboard.view`. */
+  /** My serving: `core:own-dashboard.view`, while Scheduling is on. */
   serving: boolean;
   /** Schedules of the whole Church: `scheduling:schedules.view` with no Ministry. */
   churchWide: boolean;

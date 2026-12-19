@@ -4,6 +4,7 @@ import type {
   HomeCapacityState,
   HomeSectionPermission,
 } from '@/shared/hooks/use-home-capacities.types';
+import { isModuleOff } from '@/shared/utils/module-state';
 
 /**
  * Additive Home capacities from the caller-capabilities boundary. `ready`
@@ -16,7 +17,8 @@ export function useHomeCapacities(): HomeCapacityState {
   if (capabilities.isError) {
     return { status: 'error', retry: capabilities.retry };
   }
-  const { access, rulesKey } = capabilities;
+  const { access, rulesKey, modulesOn } = capabilities;
+  const schedulingOn = !isModuleOff({ module: 'scheduling', modulesOn });
   // Each section is a place on Home: held anywhere opens it, never one record.
   const holds = (permission: HomeSectionPermission) =>
     access.heldAnywhere({ permission }) !== null;
@@ -26,7 +28,8 @@ export function useHomeCapacities(): HomeCapacityState {
       church: holds('core:church-settings.view'),
       cycles: holds('core:calendar.view'),
       leadership: holds('scheduling:schedules.view'),
-      serving: holds('core:own-dashboard.view'),
+      // Core's permission, but the section is Scheduling's.
+      serving: schedulingOn && holds('core:own-dashboard.view'),
       churchWide: access.can({
         permission: 'scheduling:schedules.view',
         record: { churchId: scope?.churchId ?? '', ministryId: null },

@@ -238,6 +238,8 @@
   "shell_error_details": "Error details",
   "shell_not_found_title": "This page doesn't exist",
   "shell_not_found_description": "The link may be wrong or out of date.",
+  "scheduling_off_title": "Volunteer Scheduling is turned off in this church",
+  "scheduling_off_ask_admin": "If you need it, ask a church admin to turn Volunteer Scheduling on.",
   "breadcrumb_notifications": "Notifications",
   "breadcrumb_new": "New",
   "breadcrumb_assign": "Assign",

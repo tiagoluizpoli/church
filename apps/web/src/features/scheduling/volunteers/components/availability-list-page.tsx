@@ -297,6 +297,7 @@ function AvailabilityListContent({
 export function AvailabilityListPage(props: AvailabilityListPageProps) {
   return (
     <CapabilityGate
+      module="scheduling"
       allow={(access) =>
         access.heldAnywhere({ permission: 'scheduling:own-availability.view' })
       }

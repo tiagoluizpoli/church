@@ -238,6 +238,8 @@
   "shell_error_details": "Detalhes do erro",
   "shell_not_found_title": "Esta página não existe",
   "shell_not_found_description": "O link pode estar errado ou desatualizado.",
+  "scheduling_off_title": "A Escala de voluntários está desligada nesta igreja",
+  "scheduling_off_ask_admin": "Se precisar, peça a um administrador da igreja para ligar a Escala de voluntários.",
   "breadcrumb_notifications": "Notificações",
   "breadcrumb_new": "Novo",
   "breadcrumb_assign": "Montar escala",

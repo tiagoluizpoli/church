@@ -29,6 +29,8 @@ interface RenderRouteOptions {
   churchTimezone?: string;
   /** Replaces the hard navigation to /login when a request answers 401. */
   onSessionExpired?: () => void;
+  /** The app's own client, for a test whose requests go through `apiClient`; clear it afterwards. */
+  queryClient?: QueryClient;
 }
 
 interface RenderRouteResult extends RenderResult {
@@ -72,13 +74,12 @@ export function renderRoute({
   initialPath,
   churchTimezone,
   onSessionExpired,
+  // The app's own retry and error policy, so tests exercise it.
+  queryClient = createQueryClient({ onSessionExpired }),
 }: RenderRouteOptions): RenderRouteResult {
   if (churchTimezone !== undefined) {
     seedResolvedActiveChurch({ churchTimezone });
   }
-
-  // The app's own retry and error policy, so tests exercise it.
-  const queryClient = createQueryClient({ onSessionExpired });
 
   const router = createRouter({
     routeTree,

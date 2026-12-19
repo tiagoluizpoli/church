@@ -8,6 +8,7 @@ import type {
   CoreEmailPayload,
   EmailDuration,
   MinistryInvitationEmail,
+  MinistryLeaderLevelChangedEmail,
   OwnershipTransferCancelledEmail,
   OwnershipTransferStartedEmail,
   TransferDigestEmail,
@@ -332,6 +333,62 @@ describe('prepareEmail — member Ministry Invitation (N1)', () => {
         `${memberInvitation.churchName}\n\n${m.email_greeting_transactional({}, ptBR)}`,
       ),
     ).toBe(true);
+  });
+});
+
+describe('prepareEmail — leader level changed', () => {
+  const toLeader: MinistryLeaderLevelChangedEmail = {
+    kind: 'ministry.leader-level-changed',
+    to: 'member@example.com',
+    churchName: 'Igreja',
+    churchLogoUrl: null,
+    churchAccent: null,
+    recipientFirstName: 'Maria',
+    ministryName: 'Louvor',
+    ministryAccessLevel: 'leader',
+    actionUrl: 'https://app.church.test/app',
+  };
+  const SCHEDULES = {
+    'pt-BR': 'Você agora cuida das escalas e das pessoas deste ministério.',
+    en: 'You now look after the schedules and people of this Ministry.',
+  };
+  const PEOPLE_ONLY = {
+    'pt-BR': 'Você agora cuida das pessoas deste ministério.',
+    en: 'You now look after the people of this Ministry.',
+  };
+  const VOLUNTEER = {
+    'pt-BR': 'Você continua servindo, mas não cuida mais do ministério.',
+    en: 'You still serve, but you no longer look after the Ministry.',
+  };
+
+  it.each(
+    (['pt-BR', 'en'] as const).flatMap((locale) => [
+      { locale, told: 'a new leader', stored: {}, says: SCHEDULES },
+      {
+        locale,
+        told: 'a new leader while Scheduling was off',
+        stored: { peopleOnly: true },
+        says: PEOPLE_ONLY,
+      },
+      {
+        locale,
+        told: 'a new volunteer',
+        stored: { ministryAccessLevel: 'volunteer' as const },
+        says: VOLUNTEER,
+      },
+    ]),
+  )('tells $told in $locale', ({ locale, stored, says }) => {
+    const { request } = prepareEmail({
+      payload: { ...toLeader, ...stored },
+      from,
+      locale,
+      appName,
+    });
+    const said = [SCHEDULES, PEOPLE_ONLY, VOLUNTEER].filter((text) =>
+      request.text.includes(text[locale]),
+    );
+    expect(said).toEqual([says]);
+    expect(request.html).toContain(says[locale]);
   });
 });
 

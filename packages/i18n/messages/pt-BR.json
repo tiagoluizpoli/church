@@ -322,6 +322,7 @@
   "notification_ministry_removed_action": "Ir para o início",
   "notification_ministry_leader_level_leader_title": "Agora você é líder de {ministryName}",
   "notification_ministry_leader_level_leader_body": "Você agora cuida das escalas e das pessoas deste ministério.",
+  "notification_ministry_leader_level_leader_body_scheduling_off": "Você agora cuida das pessoas deste ministério.",
   "notification_ministry_leader_level_volunteer_title": "Você agora é voluntário em {ministryName}",
   "notification_ministry_leader_level_volunteer_body": "Você continua servindo, mas não cuida mais do ministério.",
   "notification_ministry_leader_level_changed_action": "Ir para o início",

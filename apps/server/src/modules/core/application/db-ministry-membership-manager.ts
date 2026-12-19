@@ -32,7 +32,10 @@ import type {
 } from '../domain/contracts/application/ministry-membership-manager';
 import type { IUndoWindows } from '../domain/contracts/application/undo-window';
 import type { ChurchAccessRepository } from '../domain/contracts/infrastructure/church-access.repository';
-import type { ChurchModuleRepository } from '../domain/contracts/infrastructure/church-module.repository';
+import type {
+  ChurchModuleRepository,
+  ListChurchModulesInput,
+} from '../domain/contracts/infrastructure/church-module.repository';
 import type { MinistryMembershipRepository } from '../domain/contracts/infrastructure/ministry-membership.repository';
 import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
 import { AlreadyMinistryMemberError } from '../domain/errors/already-ministry-member';
@@ -510,6 +513,9 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
         accessLevel !== target.ministryAccessLevel &&
         target.subjectUserId !== actorId
       ) {
+        const peopleOnly =
+          accessLevel === 'leader' &&
+          (await this.leadsPeopleOnly({ churchId, tx }));
         await this.notifications.enqueue({
           tx,
           kind: 'ministry_leader_level_changed',
@@ -518,6 +524,7 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
             membershipId,
             ministryId: target.ministryId,
             ministryAccessLevel: accessLevel,
+            ...(peopleOnly && { peopleOnly }),
           },
         });
       }
@@ -658,6 +665,16 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
       };
     }
     return facts;
+  }
+
+  /** No Module on now has work for a leader, so only the people are theirs. */
+  private async leadsPeopleOnly(
+    input: ListChurchModulesInput,
+  ): Promise<boolean> {
+    const modulesOn = await this.churchModuleRepository.listOn(input);
+    return !this.membershipChanges.some(({ module }) =>
+      isModuleOn({ module, modulesOn }),
+    );
   }
 
   private async undoStart(

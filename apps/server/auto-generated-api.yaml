@@ -26908,6 +26908,8 @@ paths:
                                   enum:
                                     - leader
                                     - volunteer
+                                peopleOnly:
+                                  type: boolean
                               required:
                                 - membershipId
                                 - ministryId
@@ -35385,6 +35387,8 @@ paths:
                                   enum:
                                     - leader
                                     - volunteer
+                                peopleOnly:
+                                  type: boolean
                               required:
                                 - membershipId
                                 - ministryId

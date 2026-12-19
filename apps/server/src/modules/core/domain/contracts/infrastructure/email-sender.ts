@@ -212,6 +212,8 @@ export interface MinistryLeaderLevelChangedEmail {
   ministryName: string;
   /** The new level. */
   ministryAccessLevel: MinistryAccessLevel;
+  /** A new leader's work was only the people as the level changed. */
+  peopleOnly?: boolean;
   /** Início. */
   actionUrl: string;
 }

@@ -322,6 +322,7 @@
   "notification_ministry_removed_action": "Go to Home",
   "notification_ministry_leader_level_leader_title": "You are now a leader of {ministryName}",
   "notification_ministry_leader_level_leader_body": "You now look after the schedules and people of this Ministry.",
+  "notification_ministry_leader_level_leader_body_scheduling_off": "You now look after the people of this Ministry.",
   "notification_ministry_leader_level_volunteer_title": "You are now a volunteer in {ministryName}",
   "notification_ministry_leader_level_volunteer_body": "You still serve, but you no longer look after the Ministry.",
   "notification_ministry_leader_level_changed_action": "Go to Home",

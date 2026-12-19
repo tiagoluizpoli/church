@@ -103,6 +103,8 @@ export const ministryLeaderLevelChangedNotificationDataSchema = z.object({
   ministryId: z.uuid(),
   ministryName: z.string(),
   ministryAccessLevel: z.enum(MINISTRY_ACCESS_LEVEL_OPTIONS),
+  /** A new leader's work was only the people as the level changed; absent otherwise. */
+  peopleOnly: z.boolean().optional(),
 });
 
 /** Who reads an Ownership Transfer notice: the Owner who asked, or the receiver. */
@@ -385,6 +387,7 @@ const notificationEnqueueDataSchemas = {
     membershipId: z.uuid(),
     ministryId: z.uuid(),
     ministryAccessLevel: z.enum(MINISTRY_ACCESS_LEVEL_OPTIONS),
+    peopleOnly: z.boolean().optional(),
   }),
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   ownership_transfer_started: ownershipTransferNoticeRequestSchema,

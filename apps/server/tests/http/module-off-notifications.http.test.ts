@@ -54,6 +54,7 @@ afterAll(async () => {
 beforeEach(async () => {
   setTestClock({ instant: NOW });
   server.emailSender.sent.length = 0;
+  server.emailSender.delivered.length = 0;
   await truncateAll();
   await buildModuleChurches();
 });
@@ -94,6 +95,11 @@ const inboxKinds = async (as: string, church: string) => {
 };
 
 const emailedKinds = () => server.emailSender.sent.map(({ kind }) => kind);
+
+const LEVEL_BODY = {
+  schedules: 'Você agora cuida das escalas e das pessoas deste ministério.',
+  peopleOnly: 'Você agora cuida das pessoas deste ministério.',
+};
 
 const SKIPPED = { email: 'skipped', inbox: 'skipped' };
 const DELIVERED = { email: 'delivered', inbox: 'delivered' };
@@ -196,5 +202,122 @@ describe('a Scheduling Notification while the Module is off', () => {
       'ministry.added',
       'schedule.published',
     ]);
+  });
+});
+
+describe('the Notification of a new Ministry leader', () => {
+  const changeLevel = async (
+    membershipId: string,
+    accessLevel: 'leader' | 'volunteer',
+  ) => {
+    const res = await server.call({
+      as: 'olga',
+      church: CHURCH,
+      method: 'PATCH',
+      path: `/people/m-pat/ministry-memberships/${membershipId}/access`,
+      payload: { accessLevel },
+    });
+    expect(res.statusCode).toBe(200);
+  };
+
+  /** Pat, a volunteer already told of it, and nothing left to send. */
+  const addPat = async () => {
+    const { ministryId, roleId } = await schedule();
+    const added = await server.call({
+      as: 'olga',
+      church: CHURCH,
+      method: 'POST',
+      path: `/ministries/${ministryId}/members`,
+      payload: {
+        memberId: 'm-pat',
+        ministryAccessLevel: 'volunteer',
+        roleIds: [roleId],
+      },
+    });
+    expect(added.statusCode).toBe(201);
+    return added.json().membershipId as string;
+  };
+
+  /** What the bell stored and the email said, per level change told. */
+  const told = async () => {
+    const res = await server.call({
+      as: 'pat',
+      church: CHURCH,
+      method: 'GET',
+      path: '/notifications',
+    });
+    return {
+      bell: res
+        .json()
+        .items.filter(
+          ({ kind }: { kind: string }) =>
+            kind === 'ministry_leader_level_changed',
+        )
+        .map(({ data }: { data: object }) => data),
+      emails: server.emailSender.delivered
+        .filter(
+          ({ payload }) => payload.kind === 'ministry.leader-level-changed',
+        )
+        .map(({ request: { text } }) =>
+          Object.values(LEVEL_BODY).filter((body) => text.includes(body)),
+        ),
+    };
+  };
+
+  it('speaks of schedules while Scheduling is on, storing nothing new', async () => {
+    const membershipId = await addPat();
+    await changeLevel(membershipId, 'leader');
+    setTestClock({ instant: after(5 * MINUTE_MS) });
+    await drain();
+
+    const { bell, emails } = await told();
+    expect(bell).toHaveLength(1);
+    expect(bell[0]).not.toHaveProperty('peopleOnly');
+    expect(emails).toEqual([[LEVEL_BODY.schedules]]);
+  });
+
+  it('says only people when it was off as the level changed, in the bell and the email, even once it is on again', async () => {
+    const membershipId = await addPat();
+    await switchTo(false);
+    await changeLevel(membershipId, 'leader');
+    // On again before the delivery: what was stored decides, not the state now.
+    await switchTo(true);
+    setTestClock({ instant: after(5 * MINUTE_MS) });
+    await drain();
+
+    const { bell, emails } = await told();
+    expect(bell).toEqual([
+      expect.objectContaining({
+        ministryAccessLevel: 'leader',
+        peopleOnly: true,
+      }),
+    ]);
+    expect(emails).toEqual([[LEVEL_BODY.peopleOnly]]);
+  });
+
+  it('keeps what it said of schedules when it goes off before the delivery', async () => {
+    const membershipId = await addPat();
+    await changeLevel(membershipId, 'leader');
+    await switchTo(false);
+    setTestClock({ instant: after(5 * MINUTE_MS) });
+    await drain();
+
+    const { bell, emails } = await told();
+    expect(bell).toHaveLength(1);
+    expect(bell[0]).not.toHaveProperty('peopleOnly');
+    expect(emails).toEqual([[LEVEL_BODY.schedules]]);
+  });
+
+  it('leaves a new volunteer their own text while it is off', async () => {
+    const membershipId = await addPat();
+    await changeLevel(membershipId, 'leader');
+    await switchTo(false);
+    await changeLevel(membershipId, 'volunteer');
+    setTestClock({ instant: after(5 * MINUTE_MS) });
+    await drain();
+
+    const { bell } = await told();
+    expect(bell).toHaveLength(2);
+    for (const data of bell) expect(data).not.toHaveProperty('peopleOnly');
   });
 });

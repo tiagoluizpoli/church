@@ -210,13 +210,16 @@ function ministryLeaderLevelChangedContent({
   const title = leader
     ? m.notification_ministry_leader_level_leader_title(names, options)
     : m.notification_ministry_leader_level_volunteer_title(names, options);
+  const leaderBody = payload.peopleOnly
+    ? m.notification_ministry_leader_level_leader_body_scheduling_off
+    : m.notification_ministry_leader_level_leader_body;
   return {
     subject: title,
     greeting: greetingOf({ recipientFirstName, locale }),
     heading: title,
     facts: [
       leader
-        ? m.notification_ministry_leader_level_leader_body({}, options)
+        ? leaderBody({}, options)
         : m.notification_ministry_leader_level_volunteer_body({}, options),
     ],
     action: {

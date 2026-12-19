@@ -83,12 +83,16 @@ export const coreNotificationKinds: NotificationKinds<CoreNotificationKind> = {
     words({ data }) {
       const names = { ministryName: data.ministryName };
       const leader = data.ministryAccessLevel === 'leader';
+      // What the notice stored, never the Church's state now.
+      const leaderBody = data.peopleOnly
+        ? m.notification_ministry_leader_level_leader_body_scheduling_off
+        : m.notification_ministry_leader_level_leader_body;
       return {
         title: leader
           ? m.notification_ministry_leader_level_leader_title(names)
           : m.notification_ministry_leader_level_volunteer_title(names),
         summary: leader
-          ? m.notification_ministry_leader_level_leader_body()
+          ? leaderBody()
           : m.notification_ministry_leader_level_volunteer_body(),
         details: [],
       };

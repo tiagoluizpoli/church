@@ -127,6 +127,11 @@ describe('Leader level changed kind', () => {
       ...identity,
       actionUrl: 'https://app.church.test/app',
     });
+    // Optional, so every notice stored before it still reads.
+    const whileOff = { ...stored, peopleOnly: true };
+    expect(
+      notificationKindDataSchemas.ministry_leader_level_changed.parse(whileOff),
+    ).toEqual(whileOff);
     const { ministryName: _name, ...withoutName } = stored;
     expect(() =>
       notificationKindDataSchemas.ministry_leader_level_changed.parse(

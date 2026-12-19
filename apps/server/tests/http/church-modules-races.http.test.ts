@@ -243,6 +243,52 @@ describe('2. the job applies it while an Admin cancels', () => {
   });
 });
 
+describe('2b. two servers apply the same turn-off at once', () => {
+  let other: UserHeaderApp;
+
+  beforeAll(async () => {
+    other = await startUserHeaderApp();
+  });
+
+  afterAll(async () => {
+    await other.app.close();
+  });
+
+  /** One server's run of Timed work, answering the errors it logged. */
+  const runOn = (app: () => UserHeaderApp) => async () => {
+    const errors: string[] = [];
+    await app().root.timedWork.runner.runDue({
+      logError: (line) => errors.push(line),
+    });
+    return errors;
+  };
+
+  it.each([
+    ['this', 'the other'],
+    ['the other', 'this'],
+  ])('%s server first: one change, one audit row', async (first) => {
+    await due();
+    const thisRun = runOn(() => server);
+    const otherRun = runOn(() => other);
+    const [firstRun, secondRun] =
+      first === 'this' ? [thisRun, otherRun] : [otherRun, thisRun];
+
+    // The first run holds at the lock past its run limit, so the second
+    // server takes the stale claim and runs too.
+    const errors = await race(firstRun, async () => {
+      setTestClock({ instant: after(51 * MINUTE_MS) });
+      return secondRun();
+    });
+
+    expect(errors).toEqual([[], []]);
+    expect(await stateOf()).toMatchObject({
+      isOn: false,
+      offRequestedAt: null,
+    });
+    expect(await actionsOf()).toEqual([ASKED, ['module_turned_off', 'ada']]);
+  });
+});
+
 describe('3. two Admins confirm the same change', () => {
   it.each([
     ['ada', 'abe'],

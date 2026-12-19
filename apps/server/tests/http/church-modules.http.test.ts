@@ -324,6 +324,7 @@ describe('what counts as a running time block', () => {
   it.each([
     ['one of a Draft Cycle', { cycleState: 'draft' }, 'waits'],
     ['a hidden one', { isHidden: true }, 'waits'],
+    ['one of a draft Event', { eventStatus: 'draft' }, 'waits'],
     ['a cancelled one', { blockStatus: 'cancelled' }, 'off'],
     ['one of a cancelled Event', { eventStatus: 'cancelled' }, 'off'],
     ['one of another Church', { churchId: OTHER_CHURCH }, 'off'],

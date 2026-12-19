@@ -43,13 +43,13 @@ const queryBuilder = new QueryBuilder();
  * record means off.
  */
 function modulesOnIn({ churchId }: ModulesOnInput): SQL<string[]> {
+  // list-order: the module is the primary key within one Church, and the order is total.
   const on = queryBuilder
     .select({ module: churchModule.module })
     .from(churchModule)
     .where(
       and(eq(churchModule.churchId, churchId), eq(churchModule.isOn, true)),
     )
-    // list-order: the primary key within one Church.
     .orderBy(asc(churchModule.module));
   return sql<string[]>`array${on}`;
 }

@@ -180,7 +180,10 @@ export class DbAuthorityManager<
       catalog: this.sentCatalog,
       actor,
     });
-    const modulesOn = actor.churchMembership?.modulesOn ?? [];
+    // A stale or missing Church Membership tells nothing about this Church.
+    const { churchMembership } = actor;
+    const modulesOn =
+      churchMembership?.churchId === churchId ? churchMembership.modulesOn : [];
     return {
       churchId,
       modulesOn,

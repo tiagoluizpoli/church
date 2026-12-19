@@ -10,6 +10,8 @@ import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
 
+/** Volunteer Scheduling on, as in every new Church. */
+const SCHEDULING_ON = ['scheduling'];
 const churchId = 'chu_home' as ChurchId;
 const otherChurchId = 'chu_other' as ChurchId;
 const ministryId = 'min_worship' as MinistryId;
@@ -475,7 +477,7 @@ describe('DbAuthorityManager', () => {
       churchId,
       userId,
     });
-    expect(capabilities).toEqual({ churchId });
+    expect(capabilities).toEqual({ churchId, modulesOn: SCHEDULING_ON });
     expect(namesIn(rules)).toEqual({
       held: [ADMIN_STATED, ...CORE_GRANTS],
       own: [...MEMBER_OWN, 'core:own-dashboard.view'],
@@ -542,7 +544,9 @@ describe('DbAuthorityManager', () => {
       qualifiedRoleIds: [],
       ...overrides,
     });
-    const cases: Array<[string, Partial<AuthorityActor>, RuleNames]> = [
+    const cases: Array<
+      [string, Partial<AuthorityActor>, RuleNames, readonly string[]]
+    > = [
       [
         'admin who serves (no leadership) keeps serving',
         {
@@ -558,6 +562,7 @@ describe('DbAuthorityManager', () => {
           held: [ADMIN_STATED, ...CORE_GRANTS],
           own: [...MEMBER_OWN, 'core:own-dashboard.view'],
         },
+        SCHEDULING_ON,
       ],
       [
         'leader with Roles',
@@ -574,16 +579,19 @@ describe('DbAuthorityManager', () => {
           held: LEADER_GRANTS,
           own: [...MEMBER_OWN, 'core:own-dashboard.view'],
         },
+        SCHEDULING_ON,
       ],
       [
         'Volunteer only',
         { volunteerId, ministryMemberships: [membership()] },
         { held: [], own: [...MEMBER_OWN, 'core:own-dashboard.view'] },
+        SCHEDULING_ON,
       ],
       [
         'orphan Volunteer profile (no active Ministry Membership)',
         { volunteerId, ministryMemberships: [] },
         { held: [], own: MEMBER_OWN },
+        SCHEDULING_ON,
       ],
       [
         'Ministry Membership from another Church is excluded',
@@ -594,6 +602,7 @@ describe('DbAuthorityManager', () => {
           ],
         },
         { held: [], own: MEMBER_OWN },
+        SCHEDULING_ON,
       ],
       [
         'missing Church Membership grants nothing',
@@ -603,6 +612,7 @@ describe('DbAuthorityManager', () => {
           ministryMemberships: [membership({ accessLevel: 'leader' })],
         },
         NOTHING,
+        [],
       ],
       [
         'stale Church Membership grants nothing',
@@ -616,10 +626,11 @@ describe('DbAuthorityManager', () => {
           ministryMemberships: [membership({ accessLevel: 'leader' })],
         },
         NOTHING,
+        [],
       ],
     ];
 
-    it.each(cases)('%s', async (_name, actor, ruleNames) => {
+    it.each(cases)('%s', async (_name, actor, ruleNames, modulesOn) => {
       actorRepository.resolveActor.mockResolvedValue({
         ...memberActor(),
         ...actor,
@@ -627,7 +638,7 @@ describe('DbAuthorityManager', () => {
       ministryRepository.getById.mockResolvedValue({ name: 'Worship' });
       const { rules, ...capabilities } =
         await createManager().resolveCallerCapabilities({ churchId, userId });
-      expect(capabilities).toEqual({ churchId });
+      expect(capabilities).toEqual({ churchId, modulesOn });
       expect(namesIn(rules)).toEqual(ruleNames);
       expect(rules.scopeId).toBe(churchId);
     });

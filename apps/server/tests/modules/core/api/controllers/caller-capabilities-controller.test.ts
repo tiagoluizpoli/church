@@ -74,6 +74,7 @@ describe('Caller capabilities controller', () => {
   it('returns all Active-Church capacities for an admin without a Volunteer profile', async () => {
     authorityGuard.resolveCallerCapabilities.mockResolvedValue({
       churchId: '11111111-1111-4111-8111-111111111111',
+      modulesOn: ['scheduling'],
       rules: {
         version: 1,
         scopeId: '11111111-1111-4111-8111-111111111111',
@@ -95,6 +96,7 @@ describe('Caller capabilities controller', () => {
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({
       churchId: '11111111-1111-4111-8111-111111111111',
+      modulesOn: ['scheduling'],
       rules: {
         version: 1,
         scopeId: '11111111-1111-4111-8111-111111111111',
@@ -116,6 +118,7 @@ describe('Caller capabilities controller', () => {
   it('returns empty capacities for a plain Church Member', async () => {
     authorityGuard.resolveCallerCapabilities.mockResolvedValue({
       churchId: '11111111-1111-4111-8111-111111111111',
+      modulesOn: ['scheduling'],
       rules: {
         version: 1,
         scopeId: '11111111-1111-4111-8111-111111111111',
@@ -132,6 +135,7 @@ describe('Caller capabilities controller', () => {
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({
       churchId: '11111111-1111-4111-8111-111111111111',
+      modulesOn: ['scheduling'],
       rules: {
         version: 1,
         scopeId: '11111111-1111-4111-8111-111111111111',
@@ -144,6 +148,7 @@ describe('Caller capabilities controller', () => {
   it('retains actual leadership alongside serving capacity', async () => {
     authorityGuard.resolveCallerCapabilities.mockResolvedValue({
       churchId: '11111111-1111-4111-8111-111111111111',
+      modulesOn: ['scheduling'],
       rules: {
         version: 1,
         scopeId: '11111111-1111-4111-8111-111111111111',
@@ -170,6 +175,7 @@ describe('Caller capabilities controller', () => {
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({
       churchId: '11111111-1111-4111-8111-111111111111',
+      modulesOn: ['scheduling'],
       rules: {
         version: 1,
         scopeId: '11111111-1111-4111-8111-111111111111',

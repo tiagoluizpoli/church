@@ -63,7 +63,7 @@ const NEVER_CHURCH_WIDE: ReadonlySet<string> = new Set([
 /** Modules that are always on, by the prefix of their permissions: they have no record. */
 const ALWAYS_ON_MODULES: ReadonlySet<string> = new Set(['core', 'billing']);
 
-/** A permission's Module is the prefix of its name: `scheduling:schedules.view`. */
+/** A permission's Module is the prefix of its name: `<module>:<thing>.<action>`. */
 const MODULE_SEPARATOR = ':';
 
 /**

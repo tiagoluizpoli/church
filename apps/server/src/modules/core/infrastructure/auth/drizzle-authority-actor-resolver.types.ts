@@ -3,6 +3,10 @@ import type { UserId } from '../../domain/branded-ids/user-id';
 import type { VolunteerId } from '../../domain/branded-ids/volunteer-id';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
+export interface ModulesOnInput {
+  churchId: ChurchId;
+}
+
 export interface ChurchScopedLookupInput {
   db: AnyDrizzleDb;
   churchId: ChurchId;

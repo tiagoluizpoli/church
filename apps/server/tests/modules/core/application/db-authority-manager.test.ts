@@ -20,7 +20,11 @@ function adminActor(): AuthorityActor {
     userId,
     volunteerId: null,
     activeChurchId: churchId,
-    churchMembership: { churchId, accessRoles: ['admin'] },
+    churchMembership: {
+      churchId,
+      accessRoles: ['admin'],
+      modulesOn: ['scheduling'],
+    },
     ministryMemberships: [],
   };
 }
@@ -30,7 +34,7 @@ function memberActor(): AuthorityActor {
     userId,
     volunteerId: null,
     activeChurchId: churchId,
-    churchMembership: { churchId, accessRoles: [] },
+    churchMembership: { churchId, accessRoles: [], modulesOn: ['scheduling'] },
     ministryMemberships: [],
   };
 }
@@ -40,7 +44,7 @@ function ministryLeaderActor(): AuthorityActor {
     userId,
     volunteerId: 'vol_1' as never,
     activeChurchId: churchId,
-    churchMembership: { churchId, accessRoles: [] },
+    churchMembership: { churchId, accessRoles: [], modulesOn: ['scheduling'] },
     ministryMemberships: [
       {
         churchId,
@@ -358,7 +362,11 @@ describe('DbAuthorityManager', () => {
       const access = await manager.resolveAccess({ churchId, userId });
       return access.conditionsFor({ permission: 'core:people.view' });
     };
-    const stale = { churchId: otherChurchId, accessRoles: ['admin'] };
+    const stale = {
+      churchId: otherChurchId,
+      accessRoles: ['admin'],
+      modulesOn: ['scheduling'],
+    };
 
     expect(await heldBy(adminActor())).toEqual([{ churchId }]);
     expect(await heldBy(ministryLeaderActor())).toEqual([
@@ -446,7 +454,11 @@ describe('DbAuthorityManager', () => {
     const leader = ministryLeaderActor();
     actorRepository.resolveActor.mockResolvedValue({
       ...leader,
-      churchMembership: { churchId, accessRoles: ['admin'] },
+      churchMembership: {
+        churchId,
+        accessRoles: ['admin'],
+        modulesOn: ['scheduling'],
+      },
       ministryMemberships: [
         ...leader.ministryMemberships,
         ...leader.ministryMemberships,
@@ -534,7 +546,11 @@ describe('DbAuthorityManager', () => {
       [
         'admin who serves (no leadership) keeps serving',
         {
-          churchMembership: { churchId, accessRoles: ['admin'] },
+          churchMembership: {
+            churchId,
+            accessRoles: ['admin'],
+            modulesOn: ['scheduling'],
+          },
           volunteerId,
           ministryMemberships: [membership({ ministryId: servedId })],
         },
@@ -591,7 +607,11 @@ describe('DbAuthorityManager', () => {
       [
         'stale Church Membership grants nothing',
         {
-          churchMembership: { churchId: otherChurchId, accessRoles: ['admin'] },
+          churchMembership: {
+            churchId: otherChurchId,
+            accessRoles: ['admin'],
+            modulesOn: ['scheduling'],
+          },
           volunteerId,
           ministryMemberships: [membership({ accessLevel: 'leader' })],
         },
@@ -645,7 +665,11 @@ describe('DbAuthorityManager', () => {
     actorRepository.resolveActor.mockResolvedValueOnce({
       ...ministryLeaderActor(),
       activeChurchId: otherChurchId,
-      churchMembership: { churchId: otherChurchId, accessRoles: [] },
+      churchMembership: {
+        churchId: otherChurchId,
+        accessRoles: [],
+        modulesOn: ['scheduling'],
+      },
     });
     await expect(
       manager.decidePermission({

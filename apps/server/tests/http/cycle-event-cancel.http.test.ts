@@ -205,6 +205,7 @@ function signIn({ sunday: { seed }, persona = 'admin' }: SignInInput) {
     churchMembership: {
       churchId,
       accessRoles: persona === 'admin' ? ['admin'] : [],
+      modulesOn: ['scheduling'],
     },
     ministryMemberships: isLeader
       ? [

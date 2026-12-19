@@ -176,8 +176,10 @@ export class DbAuthorityManager<
   ): Promise<CallerCapabilitiesProjection> {
     const { churchId } = input;
     const actor = await this.resolveActor(input);
-    const heldRoles = AuthorityService.heldRoles({ actor });
-    const access = this.sentCatalog.accessFor({ heldRoles });
+    const access = AuthorityService.sentAccessOf({
+      catalog: this.sentCatalog,
+      actor,
+    });
     return {
       churchId,
       rules: access.toRules({ scopeId: churchId }),

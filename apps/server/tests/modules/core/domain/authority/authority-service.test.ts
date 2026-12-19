@@ -42,6 +42,7 @@ function churchMembership({
   return {
     churchId: membershipChurchId,
     accessRoles: accessLevel === 'admin' ? ['admin'] : [],
+    modulesOn: ['scheduling'],
   };
 }
 

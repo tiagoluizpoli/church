@@ -32,7 +32,7 @@ export function servingActor({
     userId,
     volunteerId,
     activeChurchId: churchId,
-    churchMembership: { churchId, accessRoles: [] },
+    churchMembership: { churchId, accessRoles: [], modulesOn: ['scheduling'] },
     ministryMemberships: [
       {
         churchId,

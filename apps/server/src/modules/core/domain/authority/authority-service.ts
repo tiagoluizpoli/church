@@ -1,4 +1,7 @@
-import { PermissionNotHeldError } from '@lunalabs/permissions';
+import {
+  type KeepPermission,
+  PermissionNotHeldError,
+} from '@lunalabs/permissions';
 import type { MinistryId } from '../branded-ids/ministry-id';
 import type {
   CallerHeldRole,
@@ -8,6 +11,7 @@ import type {
   AskedAccess,
   AskedQuestion,
   AskedRecord,
+  SentAccess,
 } from '../permissions/permission-question';
 import type {
   AccessOfInput,
@@ -18,8 +22,10 @@ import type {
   DecidePermissionInput,
   HeldRolesInput,
   IsChurchAdminInput,
+  IsPermissionOnInput,
   MinistryMembershipFact,
   PermissionScope,
+  SentAccessOfInput,
 } from './types';
 
 interface DenyInput {
@@ -31,10 +37,14 @@ interface FindMinistryMembershipInput {
   ministryId: MinistryId;
 }
 
-interface FindScopeMismatchInput {
+interface FindRecordMismatchInput {
   actor: AuthorityActor;
-  /** Left out when no record is asked about. */
-  record?: AskedRecord;
+  record: AskedRecord;
+}
+
+interface FindRefusalBeforeAskingInput {
+  actor: AuthorityActor;
+  permission: string;
 }
 
 interface RefusalReasonInput {
@@ -49,6 +59,27 @@ const NEVER_CHURCH_WIDE: ReadonlySet<string> = new Set([
   'volunteer',
   'member',
 ]);
+
+/** Modules that are always on, by the prefix of their permissions: they have no record. */
+const ALWAYS_ON_MODULES: ReadonlySet<string> = new Set(['core', 'billing']);
+
+/** A permission's Module is the prefix of its name: `scheduling:schedules.view`. */
+const MODULE_SEPARATOR = ':';
+
+/**
+ * Is the Module of this permission on in the caller's Active Church? It reads
+ * the state the caller's Church Membership carries: no record means off.
+ */
+function isPermissionOn({ actor, permission }: IsPermissionOnInput): boolean {
+  const [module = ''] = permission.split(MODULE_SEPARATOR);
+  if (ALWAYS_ON_MODULES.has(module)) return true;
+  return actor.churchMembership?.modulesOn.includes(module) ?? false;
+}
+
+/** The catalog's condition: only the permissions of a Module that is on. */
+function keepModulesOn({ actor }: HeldRolesInput): KeepPermission {
+  return ({ name: permission }) => isPermissionOn({ actor, permission });
+}
 
 /** `admin` is the Church Access Level of the Owner and of an Admin. */
 function isChurchAdmin(input: IsChurchAdminInput): boolean {
@@ -106,27 +137,51 @@ function heldRoles({ actor }: HeldRolesInput): CallerHeldRole[] {
 
 /**
  * Everything this caller may do, for questions about several records and for a
- * list's filter. Facts that don't fit the Active Church give nothing.
+ * list's filter. Facts that don't fit the Active Church give nothing, and a
+ * Module that is off gives none of its permissions.
  */
 function accessOf<TQuestion extends AskedQuestion>({
   catalog,
   actor,
 }: AccessOfInput<TQuestion>): AskedAccess<TQuestion> {
   const roles = heldRoles({ actor });
-  return catalog.accessFor({ heldRoles: roles });
+  const keep = keepModulesOn({ actor });
+  return catalog.accessFor({ heldRoles: roles, keep });
 }
 
-/** Facts that don't fit the Active Church refuse before any permission is asked. */
-function findScopeMismatch({
+/** The same access, as the rules sent to the browser. */
+function sentAccessOf<TQuestion extends AskedQuestion>({
+  catalog,
   actor,
-  record,
-}: FindScopeMismatchInput): AuthorityDenyReason | null {
+}: SentAccessOfInput<TQuestion>): SentAccess<TQuestion> {
+  const roles = heldRoles({ actor });
+  const keep = keepModulesOn({ actor });
+  return catalog.accessFor({ heldRoles: roles, keep });
+}
+
+/**
+ * What refuses before any permission or record is looked at: a caller who is
+ * no member of the Active Church (as when every Module is on), then a member
+ * asking a permission of a Module that is off there.
+ */
+function findRefusalBeforeAsking({
+  actor,
+  permission,
+}: FindRefusalBeforeAskingInput): AuthorityDenyReason | null {
   const { activeChurchId, churchMembership } = actor;
   if (!churchMembership) return 'NO_CHURCH_MEMBERSHIP';
   if (churchMembership.churchId !== activeChurchId) {
     return 'STALE_CHURCH_MEMBERSHIP';
   }
-  if (!record) return null;
+  return isPermissionOn({ actor, permission }) ? null : 'MODULE_OFF';
+}
+
+/** A record that doesn't fit the Active Church refuses before the permission is asked. */
+function findRecordMismatch({
+  actor,
+  record,
+}: FindRecordMismatchInput): AuthorityDenyReason | null {
+  const { activeChurchId } = actor;
   if (record.churchId !== activeChurchId) return 'CROSS_CHURCH_RESOURCE';
   const { ministryId } = record;
   const membership =
@@ -155,8 +210,8 @@ function refusalReason({
 }
 
 export const AuthorityService = {
-  heldRoles,
   accessOf,
+  sentAccessOf,
 
   /** May this caller do this to this very record? */
   decide<TQuestion extends AskedQuestion>({
@@ -165,8 +220,10 @@ export const AuthorityService = {
     question,
     scope = 'function',
   }: DecidePermissionInput<TQuestion>): AuthorityDecision {
-    const { record } = question;
-    const mismatch = findScopeMismatch({ actor, record });
+    const { permission, record } = question;
+    const mismatch =
+      findRefusalBeforeAsking({ actor, permission }) ??
+      findRecordMismatch({ actor, record });
     if (mismatch) return deny({ reason: mismatch });
     const access = accessOf({ catalog, actor });
     if (access.can(question)) return allow();
@@ -183,7 +240,7 @@ export const AuthorityService = {
     actor,
     permission,
   }: DecidePermissionAnywhereInput<TQuestion>): AuthorityDecision {
-    const mismatch = findScopeMismatch({ actor });
+    const mismatch = findRefusalBeforeAsking({ actor, permission });
     if (mismatch) return deny({ reason: mismatch });
     const access = accessOf({ catalog, actor });
     try {

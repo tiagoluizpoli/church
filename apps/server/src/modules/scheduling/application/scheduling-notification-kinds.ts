@@ -7,6 +7,7 @@ import type {
   SchedulingActionUrlInput,
   SchedulingNotificationKindsDependencies,
 } from '../domain/contracts/application/scheduling-notification-kinds';
+import { SCHEDULING_MODULE } from '../domain/scheduling-module';
 import {
   type AvailabilityDeliveryFacts,
   availabilityNotificationDataSchema,
@@ -38,6 +39,8 @@ import {
 } from '@/modules/core/application/queued-church-identity';
 import type { ChurchRecipient } from '@/modules/core/domain/contracts/application/church-notifications';
 import type { NotificationKindHandler } from '@/modules/core/domain/contracts/application/notification-kind-registry';
+import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
+import { isModuleOn } from '@/modules/core/domain/module-state';
 import { webLink } from '@/modules/core/domain/services/notifications/web-link';
 
 /**
@@ -47,18 +50,38 @@ import { webLink } from '@/modules/core/domain/services/notifications/web-link';
 export class SchedulingNotificationKinds
   implements ISchedulingNotificationKinds
 {
+  private readonly churchModuleRepository: ChurchModuleRepository;
   private readonly schedulingFacts: ISchedulingNotificationFacts;
   private readonly webBaseUrl: string;
 
   constructor({
+    churchModuleRepository,
     schedulingFacts,
     webBaseUrl,
   }: SchedulingNotificationKindsDependencies) {
+    this.churchModuleRepository = churchModuleRepository;
     this.schedulingFacts = schedulingFacts;
     this.webBaseUrl = webBaseUrl;
   }
 
+  /**
+   * Every kind, each answering "is this still wanted?" with the state the
+   * message's own Church has at that attempt. Added here, over them all, so no
+   * kind can be written without it.
+   */
   notificationKinds(): NotificationKindHandler<ChurchRecipient>[] {
+    return this.handlers().map((handler) => ({
+      ...handler,
+      isStillWanted: async ({ to }) => {
+        const modulesOn = await this.churchModuleRepository.listOn({
+          churchId: to.churchId,
+        });
+        return isModuleOn({ module: SCHEDULING_MODULE, modulesOn });
+      },
+    }));
+  }
+
+  private handlers(): NotificationKindHandler<ChurchRecipient>[] {
     const cycleReadyToPrepare: NotificationKindHandler<
       ChurchRecipient,
       SchedulingNotificationRequestDataOf<'cycle_ready_to_prepare'>,

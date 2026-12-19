@@ -267,6 +267,7 @@ export async function buildBlock({
 }
 
 export interface BuildServingMinistryInput {
+  churchId?: string;
   name: string;
   blockId: string;
   prepMinutes: number;
@@ -275,6 +276,7 @@ export interface BuildServingMinistryInput {
 
 /** A Ministry that serves this block, with its Prep and Wrap-up. */
 export async function buildServingMinistry({
+  churchId = CHURCH,
   name,
   blockId,
   prepMinutes,
@@ -282,7 +284,7 @@ export async function buildServingMinistry({
 }: BuildServingMinistryInput) {
   const { id: ministryId } = await buildMinistry({
     db,
-    churchId: CHURCH,
+    churchId,
     name,
   });
   await db
@@ -291,7 +293,7 @@ export async function buildServingMinistry({
     .where(eq(ministrySchedulingSettings.ministryId, ministryId));
   await db
     .insert(actuallyServes)
-    .values({ churchId: CHURCH, ministryId, eventTimeBlockId: blockId });
+    .values({ churchId, ministryId, eventTimeBlockId: blockId });
   return ministryId;
 }
 

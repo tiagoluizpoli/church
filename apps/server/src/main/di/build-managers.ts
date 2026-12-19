@@ -334,6 +334,7 @@ export function buildManagers({
     config,
     invitationRepository: ministryInvitationRepository,
     churchRepository,
+    churchModuleRepository,
     ministryRepository,
     roleRepository,
     membershipRepository: ministryMembershipRepository,

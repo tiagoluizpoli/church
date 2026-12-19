@@ -27,6 +27,11 @@ export type PreparedMessageEmail<TEmail extends DeliverableEmail> =
   | { status: 'prepared'; email: TEmail }
   | KindRefusal;
 
+export interface IsStillWantedInput<TRecipient> {
+  /** The recipient, which carries the scope the row was queued in. */
+  to: TRecipient;
+}
+
 export interface LoadKindFactsInput<TRecipient, TData> {
   /** The recipient, which carries the scope the row was queued in. */
   to: TRecipient;
@@ -48,6 +53,12 @@ export interface NotificationKindDelivery<
   dataSchema: z.ZodType<TData>;
   /** What frozen facts must hold to render; frozen facts that fail it are skipped. */
   factsSchema: z.ZodType;
+  /**
+   * Is this still wanted for this recipient? Asked on every delivery attempt,
+   * before anything is read or sent: a "no" skips the row for good, and what a
+   * channel already delivered stays. Absent: always wanted.
+   */
+  isStillWanted?(input: IsStillWantedInput<TRecipient>): Promise<boolean>;
   /** The display facts, read at first delivery and frozen on the row. */
   loadFacts(
     input: LoadKindFactsInput<TRecipient, TData>,

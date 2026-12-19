@@ -9,6 +9,7 @@ import type {
 import type { IServedModule } from '../domain/contracts/application/served-module';
 import type { ChurchModuleRepository } from '../domain/contracts/infrastructure/church-module.repository';
 import type { RunningTimeBlockRepository } from '../domain/contracts/infrastructure/running-time-block.repository';
+import { isModuleOn } from '../domain/module-state';
 import {
   isTimeBlockRunning,
   widestMinutes,
@@ -55,17 +56,17 @@ export class RunningTimeBlockReader implements IRunningTimeBlockReader {
     churchId,
     tx,
   }: ReadWorkingMinutesInput): Promise<WorkingMinutesByMinistry> {
-    const states = await this.churchModuleRepository.list({ churchId, tx });
-    const on = new Set(
-      states.filter(({ isOn }) => isOn).map(({ module }) => module),
-    );
+    const modulesOn = await this.churchModuleRepository.listOn({
+      churchId,
+      tx,
+    });
     const ministryIds = await this.runningTimeBlockRepository.listMinistryIds({
       churchId,
       tx,
     });
     const minutesOf: WorkingMinutesByMinistry = new Map();
     for (const served of this.servedModules) {
-      if (!on.has(served.module)) continue;
+      if (!isModuleOn({ module: served.module, modulesOn })) continue;
       const answers = await served.listWorkingMinutes({
         churchId,
         ministryIds,

@@ -52,6 +52,8 @@ export interface SaveModuleTurnOffRequestInput extends SaveChurchModuleInput {
 export interface ChurchModuleRepository {
   /** The Church's records, by Module; a Module with none is off. */
   list(input: ListChurchModulesInput): Promise<ChurchModule[]>;
+  /** The names of the Modules on in the Church, as stored now. */
+  listOn(input: ListChurchModulesInput): Promise<string[]>;
   /** Churches with a turn-off waiting, each once, in the order they fall due. */
   listTurningOff(
     input: ListChurchesTurningOffInput,

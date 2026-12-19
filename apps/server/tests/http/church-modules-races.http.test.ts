@@ -1,10 +1,10 @@
 import {
   accessGrant,
-  event,
   ministryParticipation,
+  notification,
   outboxMessage,
 } from '@church/db';
-import { fromDate, resetClock, setTestClock } from '@lunalabs/time';
+import { resetClock, setTestClock } from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
 import type pg from 'pg';
 import {
@@ -16,14 +16,6 @@ import {
   expect,
   it,
 } from 'vitest';
-import { buildRole, buildSector } from '@/seeds/builders/ministry';
-import {
-  buildAssignment,
-  buildMinistryParticipation,
-  buildShift,
-  buildShiftRequirement,
-} from '@/seeds/builders/scheduling';
-import { buildVolunteerWithMembership } from '@/seeds/builders/volunteer';
 import {
   testDb as db,
   truncateAll,
@@ -33,7 +25,6 @@ import {
   after,
   buildBlock,
   buildModuleChurches,
-  buildServingMinistry,
   CHURCH,
   connect,
   DAY_MS,
@@ -44,10 +35,13 @@ import {
   NOW,
   stateOf,
 } from '@/tests/test-support/church-modules';
+import { buildReadySchedule } from '@/tests/test-support/ready-schedule';
 import {
   startUserHeaderApp,
   type UserHeaderApp,
 } from '@/tests/test-support/user-header-app';
+
+const OUTBOX_BATCH = 20;
 
 let server: UserHeaderApp;
 const { turn, cancel } = moduleCalls(() => server);
@@ -62,6 +56,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   setTestClock({ instant: NOW });
+  server.emailSender.sent.length = 0;
   await truncateAll();
   await buildModuleChurches();
 });
@@ -342,73 +337,12 @@ describe('3. two Admins confirm the same change', () => {
 });
 
 describe('4. a Schedule is published while the Module goes off', () => {
-  /** A Schedule ready to publish, in a Cycle whose one block is days away. */
-  async function buildSchedule() {
-    const start = after(6 * DAY_MS);
-    const block = await buildBlock({
-      start: 6 * DAY_MS,
-      end: 6 * DAY_MS + 60 * MINUTE_MS,
+  const buildSchedule = async () => {
+    const { publish, participationId } = await buildReadySchedule({
+      server: () => server,
     });
-    const ministryId = await buildServingMinistry({
-      name: 'Louvor',
-      blockId: block.id,
-      prepMinutes: 0,
-      wrapUpMinutes: 0,
-    });
-    const inMinistry = { db, churchId: CHURCH, ministryId };
-    const role = await buildRole({ ...inMinistry, name: 'Voz' });
-    const { volunteer } = await buildVolunteerWithMembership({
-      ...inMinistry,
-      name: 'Vera',
-      email: 'vera@modules.test',
-      roleIds: [role.id],
-    });
-    const participation = await buildMinistryParticipation({
-      ...inMinistry,
-      eventId: block.eventId,
-      state: 'assigning',
-      // Already served, by the Ministry's own builder.
-      eventTimeBlockIds: [],
-    });
-    const inSchedule = {
-      db,
-      churchId: CHURCH,
-      participationId: participation.id,
-    };
-    const shift = await buildShift({
-      ...inSchedule,
-      eventTimeBlockId: block.id,
-      start,
-      end: fromDate({ date: block.endTime }),
-      label: 'Manhã',
-    });
-    const sector = await buildSector({ ...inMinistry, name: 'Palco' });
-    const inShift = { ...inSchedule, shiftId: shift.id, roleId: role.id };
-    const requirement = await buildShiftRequirement({
-      ...inShift,
-      sectorId: sector.id,
-      peopleNeeded: 1,
-    });
-    await buildAssignment({
-      ...inShift,
-      shiftRequirementId: requirement.id,
-      volunteerId: volunteer.id,
-      status: 'pending',
-    });
-    const [inCycle] = await db
-      .select({ cycleId: event.cycleId })
-      .from(event)
-      .where(eq(event.id, block.eventId));
-    const publish = () =>
-      server.call({
-        as: 'olga',
-        church: CHURCH,
-        method: 'POST',
-        path: `/assign/cycles/${inCycle?.cycleId}/publish?ministryId=${ministryId}`,
-        payload: { confirmBelowFull: true },
-      });
-    return { publish, participationId: participation.id };
-  }
+    return { publish, participationId };
+  };
 
   async function participationState(id: string) {
     const [row] = await db
@@ -419,6 +353,35 @@ describe('4. a Schedule is published while the Module goes off', () => {
   }
 
   const queuedMessages = () => db.select().from(outboxMessage);
+
+  const drain = () =>
+    server.root.outboxDrainer.drainOnce({ limit: OUTBOX_BATCH });
+
+  /**
+   * The publish queued its one message and the Module is off: the next attempt
+   * skips it, and turning on again sends nothing.
+   */
+  async function expectItsMessageNeverSent() {
+    expect(await queuedMessages()).toMatchObject([
+      { status: 'pending', channelOutcomes: {} },
+    ]);
+
+    await drain();
+    const skipped = [
+      {
+        status: 'sent',
+        channelOutcomes: { email: 'skipped', inbox: 'skipped' },
+      },
+    ];
+    expect(await queuedMessages()).toMatchObject(skipped);
+
+    expect((await turn({ isOn: true })).statusCode).toBe(200);
+    setTestClock({ instant: after(DAY_MS) });
+    expect(await drain()).toEqual({ claimed: 0, sent: 0, failed: 0 });
+    expect(await queuedMessages()).toMatchObject(skipped);
+    expect(server.emailSender.sent).toEqual([]);
+    expect(await db.select().from(notification)).toEqual([]);
+  }
 
   it('past its check when the Module goes off: it is saved', async () => {
     const { publish, participationId } = await buildSchedule();
@@ -450,6 +413,7 @@ describe('4. a Schedule is published while the Module goes off', () => {
     expect(await participationState(participationId)).toBe('published');
     expect((await stateOf())?.isOn).toBe(false);
     expect(await actionsOf()).toEqual([['module_turned_off', 'ada']]);
+    await expectItsMessageNeverSent();
   });
 
   it('checked before the turn-off commits: it is saved, and the Module goes off', async () => {
@@ -471,6 +435,7 @@ describe('4. a Schedule is published while the Module goes off', () => {
     }
     expect(await participationState(participationId)).toBe('published');
     expect((await stateOf())?.isOn).toBe(false);
+    await expectItsMessageNeverSent();
   });
 
   it('started once it is off: MODULE_OFF, and nothing is written', async () => {

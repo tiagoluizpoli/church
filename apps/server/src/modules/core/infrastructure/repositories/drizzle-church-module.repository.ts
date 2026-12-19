@@ -71,6 +71,11 @@ export class DrizzleChurchModuleRepository implements ChurchModuleRepository {
     return rows.map(toEntity);
   }
 
+  async listOn(input: ListChurchModulesInput): Promise<string[]> {
+    const states = await this.list(input);
+    return states.filter(({ isOn }) => isOn).map(({ module }) => module);
+  }
+
   async listTurningOff({
     limit,
     after,

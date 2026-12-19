@@ -3,6 +3,7 @@ import {
   PermissionNotHeldError,
 } from '@lunalabs/permissions';
 import type { MinistryId } from '../branded-ids/ministry-id';
+import { isModuleOn } from '../module-state';
 import type {
   CallerHeldRole,
   CorePermissionQuestion,
@@ -60,9 +61,6 @@ const NEVER_CHURCH_WIDE: ReadonlySet<string> = new Set([
   'member',
 ]);
 
-/** Modules that are always on, by the prefix of their permissions: they have no record. */
-const ALWAYS_ON_MODULES: ReadonlySet<string> = new Set(['core', 'billing']);
-
 /** A permission's Module is the prefix of its name: `<module>:<thing>.<action>`. */
 const MODULE_SEPARATOR = ':';
 
@@ -72,8 +70,10 @@ const MODULE_SEPARATOR = ':';
  */
 function isPermissionOn({ actor, permission }: IsPermissionOnInput): boolean {
   const [module = ''] = permission.split(MODULE_SEPARATOR);
-  if (ALWAYS_ON_MODULES.has(module)) return true;
-  return actor.churchMembership?.modulesOn.includes(module) ?? false;
+  return isModuleOn({
+    module,
+    modulesOn: actor.churchMembership?.modulesOn ?? [],
+  });
 }
 
 /** The catalog's condition: only the permissions of a Module that is on. */

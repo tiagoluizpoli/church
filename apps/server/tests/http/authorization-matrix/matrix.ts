@@ -8,6 +8,11 @@ import {
 } from './asked-permissions';
 import { PERSONA_KEYS, type PersonaKey } from './personas';
 import { runRolledBack } from './rolled-back-case';
+import {
+  expectedWithSchedulingOff,
+  isSchedulingOperation,
+  turnSchedulingOff,
+} from './scheduling-off';
 import { buildMatrixWorld, type MatrixWorld } from './world';
 import { multipartFile } from '@/tests/test-support/multipart';
 
@@ -153,6 +158,7 @@ interface RecordObservedInput<Targets> {
   operation: MatrixOperation<Targets>;
   persona: PersonaKey;
   observed: Expectation;
+  schedulingOff: boolean;
 }
 
 /**
@@ -164,13 +170,14 @@ function recordObserved<Targets>({
   operation,
   persona,
   observed,
+  schedulingOff,
 }: RecordObservedInput<Targets>): void {
   const file = process.env.AUTHORIZATION_MATRIX_RECORD;
   if (!file) return;
   const { method, route, operationId, variant } = operation;
   appendFileSync(
     file,
-    `${JSON.stringify({ group: group.name, method, route, operationId, variant, persona, observed })}\n`,
+    `${JSON.stringify({ group: group.name, method, route, operationId, variant, persona, schedulingOff, observed })}\n`,
   );
 }
 
@@ -185,7 +192,9 @@ function operationName<Targets>({
 /**
  * Registers one test per (operation, persona) of a row group, in random
  * order, each inside a transaction rolled back afterwards. Each also checks
- * that the request asked the permission its operation declares.
+ * that the request asked the permission its operation declares. Every case
+ * runs a second time with Igreja Semente's Volunteer Scheduling off
+ * (`scheduling-off.ts`).
  */
 export function describeRowGroup<Targets>(group: RowGroup<Targets>): void {
   describe(`authorization matrix: ${group.name}`, { shuffle: true }, () => {
@@ -203,28 +212,56 @@ export function describeRowGroup<Targets>(group: RowGroup<Targets>): void {
       await world?.app.close();
     });
 
+    interface RunCaseInput {
+      operation: MatrixOperation<Targets>;
+      persona: PersonaKey;
+      schedulingOff: boolean;
+    }
+
+    const runCase = async ({
+      operation,
+      persona,
+      schedulingOff,
+    }: RunCaseInput) => {
+      askedPermissions.take();
+      const observed = await runRolledBack({
+        pool: world.appPool,
+        run: async () => {
+          if (schedulingOff) {
+            await turnSchedulingOff({ churchId: world.seeded.church.id });
+          }
+          await operation.arrange?.(targets);
+          return call({ world, targets, operation, persona });
+        },
+      });
+      const { method, route, operationId } = operation;
+      const rowExpected = operation.expected[persona];
+      const expected = schedulingOff
+        ? expectedWithSchedulingOff({
+            operationId,
+            persona,
+            expected: rowExpected,
+          })
+        : rowExpected;
+      recordObserved({ group, operation, persona, observed, schedulingOff });
+      expect(observed).toEqual(expected);
+      // A Module that is off refuses before its permission is asked.
+      if (schedulingOff && isSchedulingOperation({ operationId })) return;
+      expect(
+        findFalseDeclaration({
+          operation: operationId ?? `${method} ${route}`,
+          persona,
+          asked: askedPermissions.take(),
+        }),
+      ).toBeNull();
+    };
+
     for (const operation of group.operations) {
       for (const persona of PERSONA_KEYS) {
-        it(`${operationName(operation)} as ${persona}`, async () => {
-          askedPermissions.take();
-          const observed = await runRolledBack({
-            pool: world.appPool,
-            run: async () => {
-              await operation.arrange?.(targets);
-              return call({ world, targets, operation, persona });
-            },
-          });
-          recordObserved({ group, operation, persona, observed });
-          expect(observed).toEqual(operation.expected[persona]);
-          const { method, route, operationId } = operation;
-          expect(
-            findFalseDeclaration({
-              operation: operationId ?? `${method} ${route}`,
-              persona,
-              asked: askedPermissions.take(),
-            }),
-          ).toBeNull();
-        });
+        it(`${operationName(operation)} as ${persona}`, () =>
+          runCase({ operation, persona, schedulingOff: false }));
+        it(`${operationName(operation)} as ${persona}, Scheduling off`, () =>
+          runCase({ operation, persona, schedulingOff: true }));
       }
     }
   });

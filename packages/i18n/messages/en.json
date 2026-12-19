@@ -131,6 +131,7 @@
   "error_validation_duplicate_event_time_block_id": "The same Time block was sent twice. Reload the Event and try again.",
   "error_unauthorized": "Authentication required.",
   "error_forbidden": "You do not have permission to do that.",
+  "error_module_off": "This module is turned off in this church.",
   "error_active_church_selection_required": "Select an active Church to continue.",
   "error_rate_limited": "Too many attempts. Try again in a moment.",
   "error_invitation_unavailable": "This invitation is not available.",

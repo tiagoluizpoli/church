@@ -180,8 +180,10 @@ export class DbAuthorityManager<
       catalog: this.sentCatalog,
       actor,
     });
+    const modulesOn = actor.churchMembership?.modulesOn ?? [];
     return {
       churchId,
+      modulesOn,
       rules: access.toRules({ scopeId: churchId }),
     };
   }

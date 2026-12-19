@@ -25,6 +25,7 @@ import {
   setupProgressMapper,
   setupProgressResponseSchema,
 } from '../dtos/setup-progress.dto';
+import { requestModulesOn } from '../utils/request-caller';
 import type { CycleAdminControllerDependencies } from './cycle-admin-controller.types';
 import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
 import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
@@ -230,6 +231,7 @@ export class CycleAdminController implements FastifyController {
         const { cycleId } = request.params;
         const summary = await this.cycleManager.getOpenSummary({
           churchId: request.churchId,
+          modulesOn: requestModulesOn({ request }),
           cycleId,
         });
         return reply.send(summary);

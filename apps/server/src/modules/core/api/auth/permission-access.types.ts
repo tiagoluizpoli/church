@@ -1,4 +1,5 @@
 import type { FastifyRequest } from 'fastify';
+import type { AuthorityDecision } from '../../domain/authority/types';
 import type { MinistryId } from '../../domain/branded-ids/ministry-id';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IMinistryManager } from '../../domain/contracts/application/ministry-manager';
@@ -9,6 +10,13 @@ import type {
   ReachPermission,
   VolunteerPermission,
 } from '../../domain/permissions/permission-question';
+import type { RefusalCode } from '@/shared/api/utils/error-table.types';
+
+/** A refused decision, and what it answers unless its Module is off. */
+export interface RefusalOfInput {
+  decision: AuthorityDecision;
+  otherwise: RefusalCode;
+}
 
 /** Who asks, through a gatekeeper that knows the Module's permissions. */
 export interface PermissionAccessInput<

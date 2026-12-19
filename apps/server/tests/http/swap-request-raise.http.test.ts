@@ -411,6 +411,41 @@ describe('Raise a swap request', () => {
     expect(await alertsFor(churchId)).toHaveLength(0);
   });
 
+  it('is 403 MODULE_OFF and stores nothing when Volunteer Scheduling goes off while the raise waits', async () => {
+    const { mine, churchId } = await seedGraph();
+    // Holds the Assignment row, so the raise passes its guard with Scheduling on and waits.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let locked!: () => void;
+    const lockTaken = new Promise<void>((resolve) => {
+      locked = resolve;
+    });
+    const holder = db.transaction(async (tx) => {
+      await tx
+        .select({ id: assignment.id })
+        .from(assignment)
+        .where(eq(assignment.id, mine.id))
+        .for('update');
+      locked();
+      await held;
+    });
+    await lockTaken;
+    const pending = raise(mine.id);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await db
+      .update(schema.churchModule)
+      .set({ isOn: false })
+      .where(eq(schema.churchModule.churchId, churchId));
+    release();
+    await holder;
+    const response = await pending;
+    expect(response.statusCode).toBe(403);
+    expect(response.json().error).toBe('MODULE_OFF');
+    expect(await db.select().from(swapRequest)).toHaveLength(0);
+  });
+
   it('is 409 SWAP_REQUEST_UNPUBLISHED when the Schedule is not published', async () => {
     const { mine, graph } = await seedGraph();
     await db

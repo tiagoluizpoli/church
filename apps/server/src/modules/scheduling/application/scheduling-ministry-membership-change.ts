@@ -9,6 +9,7 @@ import type {
   ReopenedCheck,
 } from '../domain/contracts/infrastructure/membership-scheduling.repository';
 import { UpcomingAssignmentsError } from '../domain/errors/upcoming-assignments';
+import { SCHEDULING_MODULE } from '../domain/scheduling-module';
 import type { SchedulingNotificationRequestSchemas } from '../domain/scheduling-notification-kinds';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
 import type {
@@ -32,6 +33,7 @@ import type {
 export class SchedulingMinistryMembershipChange
   implements IMinistryMembershipChange
 {
+  readonly module = SCHEDULING_MODULE;
   private readonly availabilityOpener: IAvailabilityOpener;
   private readonly notifications: IChurchNotifications<SchedulingNotificationRequestSchemas>;
   private readonly repository: MembershipSchedulingRepository;

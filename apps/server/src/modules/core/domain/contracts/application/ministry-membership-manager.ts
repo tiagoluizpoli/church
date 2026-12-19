@@ -18,6 +18,7 @@ import type {
   UndoWindow,
 } from '@/modules/core/domain/contracts/application/undo-window';
 import type { ChurchAccessRepository } from '@/modules/core/domain/contracts/infrastructure/church-access.repository';
+import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 import type {
   MembershipTarget,
   MinistryMembershipRepository,
@@ -180,6 +181,8 @@ export interface DbMinistryMembershipManagerDependencies {
   churchAccessRepository: ChurchAccessRepository;
   membershipRepository: MinistryMembershipRepository;
   roleRepository: RoleRepository;
+  /** Which Modules are on: an answer's facts are told only while its own is. */
+  churchModuleRepository: ChurchModuleRepository;
   /** Every Module's answer to a membership change, asked in this order. */
   membershipChanges: IMinistryMembershipChange[];
   notifications: IChurchNotifications<CoreNotificationRequestSchemas>;

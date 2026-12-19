@@ -374,10 +374,20 @@ describe('the wait, a platform setting', () => {
     expect(res.json().effectiveAt).toBe('2026-11-05T12:00:00.000Z');
   });
 
+  it('is the hours of the row up to a year, 8760', async () => {
+    await setWait(8760);
+
+    const res = await start({ target: 'pat' });
+
+    expect(res.json().effectiveAt).toBe('2027-11-03T12:00:00.000Z');
+    expect(waitErrors()).toEqual([]);
+  });
+
   it.each([
     0,
     -1,
     1.5,
+    8761,
     '48',
     'soon',
     null,
@@ -392,7 +402,7 @@ describe('the wait, a platform setting', () => {
     expect(waitErrors()).toEqual([
       {
         level: PINO_ERROR,
-        msg: '[OwnershipTransfer] ownership_transfer_wait is not a whole number of hours of at least 1; using 24',
+        msg: '[OwnershipTransfer] ownership_transfer_wait is not a whole number of hours from 1 to 8760; using 24',
       },
     ]);
   });

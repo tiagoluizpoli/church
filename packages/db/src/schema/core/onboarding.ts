@@ -290,11 +290,20 @@ export interface MinistryMembershipAddUndoneDetails {
   restoredAvailabilityCheckIds?: string[];
 }
 
+/** Details of the four `module_*` actions. */
+export interface ChurchModuleChangedDetails {
+  /** The prefix its permissions carry. */
+  module: string;
+  /** The latest time a turn-off applies (ISO); only where it was asked for. */
+  latestAt?: string;
+}
+
 /** Structured per-action facts; null on rows whose action records none. */
 export type IdentityAuditDetails =
   | ChurchAccessChangedDetails
   | AccessRoleChangedDetails
   | OwnershipTransferDetails
+  | ChurchModuleChangedDetails
   | MinistryRolesChangedDetails
   | MinistryMembershipEndedDetails
   | MinistryAccessChangedDetails

@@ -8,6 +8,7 @@ import type {
   MinistryListCounts,
   MinistryListStatus,
 } from '../../entities/ministry';
+import type { ModulesOn } from '../../module-state.types';
 import type { ListAccess } from '../../permissions/permission-question';
 import type { NotificationMinistryOption } from '@/modules/core/domain/contracts/application/notification-manager';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
@@ -92,11 +93,15 @@ export interface ListVisibleMinistriesInput {
 
 export interface ListMinistriesNeedingReviewInput {
   churchId: ChurchId;
+  /** Only these Modules' answers flag a Ministry. */
+  modulesOn: ModulesOn;
   ministryIds: MinistryId[];
 }
 
 export interface ListMinistryPageInput {
   churchId: ChurchId;
+  /** Only these Modules' answers flag a Ministry. */
+  modulesOn: ModulesOn;
   visibleTo: ListAccess;
   /** Case-insensitive literal substring of the name. */
   search?: string;

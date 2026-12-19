@@ -13,6 +13,7 @@ const CLOCK_COLUMNS = new Set([
   'assigned_at',
   'expires_at',
   'joined_at',
+  'changed_at',
 ]);
 
 export async function publicTables(): Promise<string[]> {

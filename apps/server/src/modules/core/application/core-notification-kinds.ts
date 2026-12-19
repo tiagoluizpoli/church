@@ -259,6 +259,7 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
         recipientFirstName: address.firstName,
         ministryName: data.ministryName,
         ministryAccessLevel: data.ministryAccessLevel,
+        peopleOnly: data.peopleOnly,
         actionUrl: data.actionUrl,
       }),
       inbox: ({ data }) => ({
@@ -692,6 +693,7 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
         ministryId: ministry.id,
         ministryName: ministry.name,
         ministryAccessLevel: data.ministryAccessLevel,
+        peopleOnly: data.peopleOnly,
         churchName: church.name,
         actionUrl: webLink({ baseUrl: this.webBaseUrl, path: '/app' }),
       };

@@ -31,12 +31,14 @@ export function useUsualSetup({ ministryId }: UseUsualSetupInput) {
 /** Labels `/app/ministries/$ministryId/usual-setup/$blockId` with its template and block. */
 export function useUsualSetupBlockBreadcrumb({
   churchId,
+  schedulingReads = true,
 }: UseUsualSetupBlockBreadcrumbInput): BreadcrumbSegmentOverride | null {
   const { ministryId, blockId } = useParams({ strict: false });
   const setup = useQuery({
     queryKey: usualSetupQueryKey({ churchId, ministryId: ministryId ?? '' }),
     queryFn: () => adminApi.listUsualSetup(ministryId ?? ''),
-    enabled: ministryId !== undefined && blockId !== undefined,
+    enabled:
+      schedulingReads && ministryId !== undefined && blockId !== undefined,
   });
   const block = setup.data?.blocks.find(
     (candidate) => candidate.sourceTemplateTimeBlockId === blockId,

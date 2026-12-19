@@ -11,6 +11,7 @@ import { buildServices } from './build-services';
 import type { CompositionRoot } from './composition-root.types';
 import type { CompositionRootDependencies } from './dependencies.types';
 import { buildServerConfig } from './server-config';
+import { ApplyModuleTurnOffsJob } from '@/modules/core/application/apply-module-turn-offs-job';
 import { CompleteOwnershipTransfersJob } from '@/modules/core/application/complete-ownership-transfers-job';
 
 export type { CompositionRootDependencies } from './dependencies.types';
@@ -43,15 +44,25 @@ export function createCompositionRoot(
     auth,
   });
 
-  // Every job Timed work runs: adding one is one entry here.
-  const { outboxRepository, timedJobRepository, ownershipTransferRepository } =
-    repositories;
+  // Every job Timed work runs: adding one is one entry here. These are Core's
+  // and a Supporting Module's, so none skips a Church by which Modules it has on.
+  const {
+    outboxRepository,
+    timedJobRepository,
+    ownershipTransferRepository,
+    churchModuleRepository,
+  } = repositories;
   const timedJobs: TimedJob[] = [
     new PruneSentOutboxJob({ outboxRepository, policy: config.outbox }),
     new CompleteOwnershipTransfersJob({
       ownershipTransferRepository,
       ownershipTransferManager: managers.ownershipTransferManager,
       policy: config.ownershipTransfer,
+    }),
+    new ApplyModuleTurnOffsJob({
+      churchModuleRepository,
+      churchModuleManager: managers.churchModuleManager,
+      policy: config.moduleTurnOff,
     }),
   ];
   const { pollIntervalMs, runLimitMs, backoffCapMinutes, reportAfterFailures } =

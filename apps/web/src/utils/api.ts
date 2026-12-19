@@ -4,9 +4,11 @@ import { isAxiosError } from 'axios';
 import { isOutageError } from '@/shared/utils/outage';
 import { toastRequestError } from '@/shared/utils/toast-request-error';
 import type { CreateQueryClientInput, RetryInput } from '@/utils/api.types';
+import { isKnownOff, isModuleOffError } from '@/utils/module-off';
 
 export const SERVER_ERROR_RETRIES = 3;
 const QUERY_ERROR_TOAST_ID = 'query-error';
+const MODULE_OFF_TOAST_ID = 'module-off';
 const QUIET_STATUSES = new Set([404, 409, 410]);
 
 /** Hard navigation: the session is gone, so every cached answer is stale. */
@@ -64,6 +66,14 @@ export function createQueryClient({
           expireSession();
           return;
         }
+        if (isModuleOffError({ error })) {
+          // The page or section is going; else the access could not be read
+          // again, and the server's own sentence says why.
+          if (!isKnownOff({ queryClient: client })) {
+            toastRequestError({ error, id: MODULE_OFF_TOAST_ID });
+          }
+          return;
+        }
         // The page renders its own error and retry, so a toast would repeat it.
         if (query.meta?.showsOwnError) return;
         failed.add(query.queryHash);
@@ -92,6 +102,12 @@ export function createQueryClient({
         // The page is leaving for sign-in: hold the save pending, so its screen
         // shows no "could not save" (the cache's onError runs first, awaited).
         return new Promise<never>(() => {});
+      },
+      // After the screen's own message, so the server's sentence is the one in
+      // front. A save refused for a Module known to be off never gets here.
+      onSettled: (_data, error) => {
+        if (!isModuleOffError({ error })) return;
+        toastRequestError({ error, id: MODULE_OFF_TOAST_ID });
       },
     }),
     defaultOptions: {

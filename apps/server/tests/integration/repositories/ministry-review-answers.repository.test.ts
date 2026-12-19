@@ -26,6 +26,7 @@ const visibleTo = {
 /** A Module answer flagging the Ministries with these names. */
 function flagging(...names: string[]): MinistryReviewAnswer {
   return {
+    module: 'scheduling',
     needsReview: () =>
       inArray(ministry.name, names) as SQL as unknown as MinistryRowCondition,
   };
@@ -68,6 +69,7 @@ describe('DrizzleMinistryRepository with review answers', () => {
     });
 
     const all = await repository.listPage({
+      modulesOn: ['scheduling'],
       churchId: CHURCH,
       visibleTo,
       status: 'any',
@@ -76,6 +78,7 @@ describe('DrizzleMinistryRepository with review answers', () => {
     expect(all.counts).toEqual({ total: 4, review: 2, noSectors: 4 });
 
     const review = await repository.listPage({
+      modulesOn: ['scheduling'],
       churchId: CHURCH,
       visibleTo,
       status: 'review',
@@ -84,6 +87,7 @@ describe('DrizzleMinistryRepository with review answers', () => {
     expect(names(review.ministries)).toEqual(['Beta']);
     expect(review.nextCursor).toBeDefined();
     const next = await repository.listPage({
+      modulesOn: ['scheduling'],
       churchId: CHURCH,
       visibleTo,
       status: 'review',
@@ -93,6 +97,7 @@ describe('DrizzleMinistryRepository with review answers', () => {
     expect(names(next.ministries)).toEqual(['Delta']);
 
     const flagged = await repository.listNeedingReviewIds({
+      modulesOn: ['scheduling'],
       churchId: CHURCH,
       ministryIds: [...ids.values()],
     });
@@ -101,11 +106,15 @@ describe('DrizzleMinistryRepository with review answers', () => {
     );
   });
 
-  it('flags nothing when no Module answers', async () => {
+  it.each([
+    ['no Module answers', []],
+    ['the Module that answers is off', [flagging('Beta')]],
+  ])('flags nothing when %s', async (_, reviewAnswers) => {
     const ids = await seedMinistries();
-    const repository = new DrizzleMinistryRepository({ db, reviewAnswers: [] });
+    const repository = new DrizzleMinistryRepository({ db, reviewAnswers });
 
     const all = await repository.listPage({
+      modulesOn: [],
       churchId: CHURCH,
       visibleTo,
       status: 'any',
@@ -113,6 +122,7 @@ describe('DrizzleMinistryRepository with review answers', () => {
     });
     expect(all.counts.review).toBe(0);
     const review = await repository.listPage({
+      modulesOn: [],
       churchId: CHURCH,
       visibleTo,
       status: 'review',
@@ -121,6 +131,7 @@ describe('DrizzleMinistryRepository with review answers', () => {
     expect(review.ministries).toEqual([]);
     expect(
       await repository.listNeedingReviewIds({
+        modulesOn: [],
         churchId: CHURCH,
         ministryIds: [...ids.values()],
       }),

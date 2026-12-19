@@ -2,6 +2,7 @@ import { NotificationKindRegistry } from '@/modules/core/application/notificatio
 import type { IInboxPageRewording } from '@/modules/core/domain/contracts/application/notification-kind-registry';
 import type { NotificationOwner } from '@/modules/core/domain/entities/notification';
 import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
 import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
 import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzlePlanningEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-planning-event.repository';
@@ -36,6 +37,7 @@ export function schedulingInboxPage({
   });
   return new NotificationKindRegistry({
     notificationKinds: new SchedulingNotificationKinds({
+      churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
       schedulingFacts,
       webBaseUrl: 'https://app.test',
     }).notificationKinds(),

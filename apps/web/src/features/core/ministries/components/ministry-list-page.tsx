@@ -44,6 +44,7 @@ import { cn } from '@/lib/utils';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
+import { useModuleOff } from '@/shared/hooks/use-module-off';
 import { useMinistryDirectory } from '@/shared/queries/ministry-queries';
 import type { MinistryDirectoryFilters } from '@/shared/queries/ministry-queries.types';
 import { pluralMessage } from '@/shared/utils/plural';
@@ -115,7 +116,7 @@ function statusLabel(status: StatusFilter) {
 }
 
 /** Search commits 300 ms after typing stops (or on submit); status commits at once. */
-function FilterBar({ filters, onChange }: FilterBarProps) {
+function FilterBar({ filters, showsReview, onChange }: FilterBarProps) {
   const committed = filters.search ?? '';
   const { search, setSearch, commitNow } = useDebouncedSearch({
     committed,
@@ -161,9 +162,11 @@ function FilterBar({ filters, onChange }: FilterBarProps) {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="any">{m.ministries_filter_all()}</SelectItem>
-            <SelectItem value="review">
-              {m.ministries_filter_review()}
-            </SelectItem>
+            {showsReview ? (
+              <SelectItem value="review">
+                {m.ministries_filter_review()}
+              </SelectItem>
+            ) : null}
             <SelectItem value="no-sectors">
               {m.ministries_filter_no_sectors()}
             </SelectItem>
@@ -176,9 +179,15 @@ function FilterBar({ filters, onChange }: FilterBarProps) {
 
 /** The caller's active Ministries, filtered, counted and paged by the server; never auto-opens a single row. */
 export function MinistryListPage({
-  filters,
+  filters: askedFilters,
   onFiltersChange,
 }: MinistryListPageProps) {
+  // "Needs review" is Scheduling's: a saved link asking for it shows every Ministry while off.
+  const showsReview = !useModuleOff({ module: 'scheduling' });
+  const filters =
+    !showsReview && askedFilters.status === 'review'
+      ? { ...askedFilters, status: undefined }
+      : askedFilters;
   const { access } = useCallerCapabilities();
   const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
   const changesMinistries = access.can({
@@ -206,7 +215,11 @@ export function MinistryListPage({
     <WorkspacePage>
       <WorkspaceIntroPanel
         title={m.nav_ministries()}
-        description={m.ministries_description()}
+        description={
+          showsReview
+            ? m.ministries_description()
+            : m.ministries_description_scheduling_off()
+        }
         autoFocusTitle
         aside={
           counts ? (
@@ -216,11 +229,13 @@ export function MinistryListPage({
                 label={m.nav_ministries()}
                 value={counts.total}
               />
-              <HeaderStatChip
-                testId="ministries-review-chip"
-                label={m.ministries_filter_review()}
-                value={counts.review}
-              />
+              {showsReview ? (
+                <HeaderStatChip
+                  testId="ministries-review-chip"
+                  label={m.ministries_filter_review()}
+                  value={counts.review}
+                />
+              ) : null}
               <HeaderStatChip
                 testId="ministries-no-sectors-chip"
                 label={m.ministries_filter_no_sectors()}
@@ -233,7 +248,11 @@ export function MinistryListPage({
       <FilterToolbar
         action={changesMinistries ? <CreateMinistryDialog /> : null}
       >
-        <FilterBar filters={filters} onChange={change} />
+        <FilterBar
+          filters={filters}
+          showsReview={showsReview}
+          onChange={change}
+        />
       </FilterToolbar>
       {query.isError && !query.isFetchNextPageError ? (
         <Alert variant="destructive">

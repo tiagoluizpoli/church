@@ -25,6 +25,7 @@ import type {
   HomeSectionProps,
 } from '@/shared/components/home-section-props.types';
 import { HomeWidget } from '@/shared/components/home-widget';
+import { useModuleOff } from '@/shared/hooks/use-module-off';
 import { NO_MINISTRY } from '@/shared/people/people-query-keys';
 import { homeSectionQueryKey } from '@/shared/utils/home-query-keys';
 import { adminApi, invitationsApi, peopleApi } from '@/utils/api-instances';
@@ -110,6 +111,7 @@ export function usePeopleCounts({
 }
 
 export function AdminSummary({ churchId, userId }: HomeSectionProps) {
+  const schedulingOff = useModuleOff({ module: 'scheduling' });
   const people = usePeopleCounts({ churchId, userId });
   const invitations = useQuery({
     queryKey: homeSectionQueryKey({
@@ -164,15 +166,19 @@ export function AdminSummary({ churchId, userId }: HomeSectionProps) {
             }),
             Icon: MailX,
           },
-          {
-            label: m.home_ministries_review(),
-            count: ministries.data.counts.review,
-            link: linkOptions({
-              to: '/app/ministries',
-              search: { status: 'review' },
-            }),
-            Icon: ClipboardCheck,
-          },
+          ...(schedulingOff
+            ? []
+            : [
+                {
+                  label: m.home_ministries_review(),
+                  count: ministries.data.counts.review,
+                  link: linkOptions({
+                    to: '/app/ministries',
+                    search: { status: 'review' },
+                  }),
+                  Icon: ClipboardCheck,
+                },
+              ]),
           {
             label: m.home_ministries_no_sectors(),
             count: ministries.data.counts.noSectors,

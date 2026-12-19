@@ -23,7 +23,6 @@ import {
   type SQL,
   sql,
 } from 'drizzle-orm';
-import type { ChurchId } from '../../domain/branded-ids/church-id';
 import type { CycleId } from '../../domain/branded-ids/cycle-id';
 import type { MinistryId } from '../../domain/branded-ids/ministry-id';
 import type {
@@ -52,9 +51,11 @@ import {
   decodeMinistryListCursor,
   encodeMinistryListCursor,
 } from '../../domain/ministry-list-cursor';
+import { isModuleOn } from '../../domain/module-state';
 import { mapMinistry } from '../mappers/ministry.mapper';
 import type {
   DrizzleMinistryRepositoryInput,
+  NeedsReviewInput,
   RefuseNameInUseInput,
 } from './drizzle-ministry.repository.types';
 import {
@@ -112,12 +113,14 @@ export class DrizzleMinistryRepository implements MinistryRepository {
   private readonly db: AnyDrizzleDb;
   private readonly reviewAnswers: MinistryReviewAnswer[];
 
-  /** Whether any Module's answer flags the outer query's `ministry` row. */
-  private needsReview(churchId: ChurchId): SQL {
-    const conditions = this.reviewAnswers.map(
-      // The domain brands the condition opaque; infrastructure built it as SQL.
-      (answer) => answer.needsReview({ churchId }) as unknown as SQL,
-    );
+  /** Whether the answer of any Module that is on flags the outer query's `ministry` row. */
+  private needsReview({ churchId, modulesOn }: NeedsReviewInput): SQL {
+    const conditions = this.reviewAnswers
+      .filter(({ module }) => isModuleOn({ module, modulesOn }))
+      .map(
+        // The domain brands the condition opaque; infrastructure built it as SQL.
+        (answer) => answer.needsReview({ churchId }) as unknown as SQL,
+      );
     return or(...conditions) ?? sql`false`;
   }
 
@@ -199,6 +202,7 @@ export class DrizzleMinistryRepository implements MinistryRepository {
 
   async listPage({
     churchId,
+    modulesOn,
     visibleTo,
     search,
     status,
@@ -207,7 +211,7 @@ export class DrizzleMinistryRepository implements MinistryRepository {
   }: ListMinistryPageInput): Promise<MinistryPageRecord> {
     const client = getClient({ db: this.db });
     const inScope = activeAndVisible({ churchId, visibleTo });
-    const needsReview = this.needsReview(churchId);
+    const needsReview = this.needsReview({ churchId, modulesOn });
     const withoutSectors = notExists(
       client
         .select({ id: sector.id })
@@ -260,6 +264,7 @@ export class DrizzleMinistryRepository implements MinistryRepository {
 
   async listNeedingReviewIds({
     churchId,
+    modulesOn,
     ministryIds,
   }: ListMinistriesNeedingReviewInput): Promise<MinistryId[]> {
     if (ministryIds.length === 0) return [];
@@ -271,7 +276,7 @@ export class DrizzleMinistryRepository implements MinistryRepository {
         and(
           withChurchIsolation({ table: ministry, churchId }),
           inArray(ministry.id, ministryIds),
-          this.needsReview(churchId),
+          this.needsReview({ churchId, modulesOn }),
         ),
       )
       .orderBy(asc(ministry.id));

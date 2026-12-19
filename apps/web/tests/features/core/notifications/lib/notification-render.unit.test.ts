@@ -1060,6 +1060,38 @@ describe('leader level changed in a Ministry', () => {
   });
 });
 
+describe('a new leader told while the Church had Scheduling off', () => {
+  // Nothing else in the app's data says it: only what the notice stored.
+  const item = {
+    ...base,
+    kind: 'ministry_leader_level_changed',
+    data: {
+      membershipId: ID,
+      ministryId: ID,
+      ministryName: 'Louvor',
+      ministryAccessLevel: 'leader',
+      peopleOnly: true,
+    },
+  } as GetNotifications200ItemsItem;
+
+  it.each([
+    [
+      'pt-BR',
+      'Agora você é líder de Louvor',
+      'Você agora cuida das pessoas deste ministério.',
+    ],
+    [
+      'en',
+      'You are now a leader of Louvor',
+      'You now look after the people of this Ministry.',
+    ],
+  ] as const)('says nothing of schedules in %s', (locale, title, summary) => {
+    overwriteGetLocale(() => locale);
+
+    expect(renderNotification(item)).toEqual({ title, summary, details: [] });
+  });
+});
+
 describe('added to a Ministry', () => {
   const added = (
     ministryAccessLevel: 'leader' | 'volunteer',

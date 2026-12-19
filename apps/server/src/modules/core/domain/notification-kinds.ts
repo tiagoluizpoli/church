@@ -103,6 +103,8 @@ export const ministryLeaderLevelChangedNotificationDataSchema = z.object({
   ministryId: z.uuid(),
   ministryName: z.string(),
   ministryAccessLevel: z.enum(MINISTRY_ACCESS_LEVEL_OPTIONS),
+  /** A new leader's work was only the people as the level changed; absent otherwise. */
+  peopleOnly: z.boolean().optional(),
 });
 
 /** Who reads an Ownership Transfer notice: the Owner who asked, or the receiver. */
@@ -325,13 +327,14 @@ const withdrawnAssignmentLineSchema = z.object({
 /**
  * One Volunteer Transfer digest for one affected Ministry: the retired source
  * profile, the transfer's correlation id and the Assignments it withdrew
- * there, worked out by Scheduling at transfer time (ordered by Shift start).
+ * there, worked out by Scheduling at transfer time (ordered by Shift start);
+ * absent when it was off in that Church.
  */
 const transferDigestRequestDataSchema = z.object({
   ministryId: z.uuid().transform((id) => MinistryId.from(id)),
   volunteerId: z.uuid().transform((id) => VolunteerId.from(id)),
   transferCorrelationId: z.string().min(1),
-  withdrawnAssignments: z.array(withdrawnAssignmentLineSchema),
+  withdrawnAssignments: z.array(withdrawnAssignmentLineSchema).optional(),
 });
 
 /** One notice of an Ownership Transfer, to one of its two people. */
@@ -384,6 +387,7 @@ const notificationEnqueueDataSchemas = {
     membershipId: z.uuid(),
     ministryId: z.uuid(),
     ministryAccessLevel: z.enum(MINISTRY_ACCESS_LEVEL_OPTIONS),
+    peopleOnly: z.boolean().optional(),
   }),
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   ownership_transfer_started: ownershipTransferNoticeRequestSchema,
@@ -579,7 +583,8 @@ export interface TransferDigestDeliveryFacts {
   recipientFirstName: string;
   ministryName: string;
   volunteerName: string;
-  withdrawnAssignments: WithdrawnAssignmentEmailLine[];
+  /** Absent: nothing was said of them when queued, so the email says nothing. */
+  withdrawnAssignments?: WithdrawnAssignmentEmailLine[];
   /** Absolute `/schedules` link. */
   actionUrl: string;
 }
@@ -600,7 +605,7 @@ const transferDigestDeliveryFactsSchema = z.object({
   recipientFirstName: z.string(),
   ministryName: z.string(),
   volunteerName: z.string(),
-  withdrawnAssignments: z.array(withdrawnAssignmentLineSchema),
+  withdrawnAssignments: z.array(withdrawnAssignmentLineSchema).optional(),
   actionUrl: z.string(),
 });
 

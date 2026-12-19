@@ -39,6 +39,8 @@ export function callerCapabilitiesSchema({
 }: CallerCapabilitiesSchemaInput) {
   return z.object({
     churchId: idSchema,
+    /** The Church's Modules that are on; Core and Billing are always on and never listed. */
+    modulesOn: z.array(z.string()).readonly(),
     rules: z.object({
       version: z.literal(1),
       scopeId: idSchema,

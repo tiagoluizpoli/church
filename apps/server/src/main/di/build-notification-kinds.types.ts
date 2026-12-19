@@ -1,5 +1,6 @@
 import type { AppConfig } from '@church/app-config';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 import type { EmailPreparer } from '@/modules/core/domain/contracts/infrastructure/email-sender';
 import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
 import type { MinistryInvitationRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-invitation.repository';
@@ -13,6 +14,7 @@ export interface BuildNotificationKindsInput {
   config: AppConfig;
   invitationRepository: MinistryInvitationRepository;
   churchRepository: ChurchRepository;
+  churchModuleRepository: ChurchModuleRepository;
   ministryRepository: MinistryRepository;
   roleRepository: RoleRepository;
   membershipRepository: MinistryMembershipRepository;

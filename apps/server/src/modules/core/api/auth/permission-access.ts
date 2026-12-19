@@ -1,9 +1,11 @@
 /**
  * The permission guards every Module's controllers share. Each one is an assertion: it
  * returns when the caller may go on and throws a `RefusalError` the global error
- * handler answers. The order is fixed here: 403 when the caller holds the
- * permission nowhere, then 404 for an object they may not reach,
- * indistinguishable from a missing one.
+ * handler answers. The order is fixed here: 403 `MODULE_OFF` to any member
+ * when the permission's Module is off in the Active Church, before the
+ * permission and the record are looked at, also where the route would answer
+ * 404; then 403 when the caller holds the permission nowhere, then 404 for an
+ * object they may not reach, indistinguishable from a missing one.
  */
 import type { MinistryId } from '../../domain/branded-ids/ministry-id';
 import type { VolunteerId } from '../../domain/branded-ids/volunteer-id';
@@ -21,10 +23,20 @@ import type {
   AssertPermissionInput,
   CreateRoutePermissionHookInput,
   PermissionHook,
+  RefusalOfInput,
   RequireListAccessInput,
   ResolvePermittedMinistryInput,
 } from './permission-access.types';
 import { RefusalError } from '@/shared/api/utils/refusal-error';
+
+/** What a refused decision answers: `MODULE_OFF` whatever the route would say. */
+export function refusalOf({
+  decision,
+  otherwise,
+}: RefusalOfInput): RefusalError {
+  const moduleOff = !decision.allowed && decision.reason === 'MODULE_OFF';
+  return new RefusalError({ code: moduleOff ? 'MODULE_OFF' : otherwise });
+}
 
 /** 403 for a caller who may not do this to this record. */
 export async function assertPermission<TQuestion extends AskedQuestion>({
@@ -36,7 +48,7 @@ export async function assertPermission<TQuestion extends AskedQuestion>({
     ...requestCaller({ request }),
     question,
   });
-  if (!decision.allowed) throw new RefusalError({ code: 'FORBIDDEN' });
+  if (!decision.allowed) throw refusalOf({ decision, otherwise: 'FORBIDDEN' });
 }
 
 /** 403 for a caller who could do this to no record; the record is still to be asked. */
@@ -49,7 +61,7 @@ export async function assertPermissionHeld<TQuestion extends AskedQuestion>({
     ...requestCaller({ request }),
     permission,
   });
-  if (!decision.allowed) throw new RefusalError({ code: 'FORBIDDEN' });
+  if (!decision.allowed) throw refusalOf({ decision, otherwise: 'FORBIDDEN' });
 }
 
 /** The function check (403), then 404 for a Ministry out of reach or missing. */
@@ -66,7 +78,7 @@ export async function assertMinistryPermission<
     permission,
     ministryId,
   });
-  if (!decision.allowed) throw new RefusalError({ code: 'NOT_FOUND' });
+  if (!decision.allowed) throw refusalOf({ decision, otherwise: 'NOT_FOUND' });
 }
 
 /**
@@ -79,10 +91,10 @@ export async function assertPermittedMinistry<TQuestion extends AskedQuestion>(
   const { authorityGuard, request, permission, ministryId } = access;
   const asked = { ...requestCaller({ request }), permission };
   const held = await authorityGuard.decidePermissionAnywhere(asked);
-  const { allowed } = held.allowed
+  const decision = held.allowed
     ? await authorityGuard.decideMinistryPermission({ ...asked, ministryId })
     : held;
-  if (!allowed) throw new RefusalError({ code: 'NOT_FOUND' });
+  if (!decision.allowed) throw refusalOf({ decision, otherwise: 'NOT_FOUND' });
 }
 
 /**
@@ -132,8 +144,13 @@ export async function requireListAccess<
   // hold nothing, so they get the 403 too.
   const access = await authorityGuard.resolveAccess(caller);
   const heldIn = access.conditionsFor({ permission });
-  if (heldIn.length === 0) throw new RefusalError({ code: 'FORBIDDEN' });
-  return { access, permission };
+  if (heldIn.length > 0) return { access, permission };
+  // Only to say why: the caller is the request's own, so nothing is read again.
+  const decision = await authorityGuard.decidePermissionAnywhere({
+    ...caller,
+    permission,
+  });
+  throw refusalOf({ decision, otherwise: 'FORBIDDEN' });
 }
 
 /**

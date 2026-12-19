@@ -25,7 +25,9 @@ import type {
   PlaceChoiceProps,
   RoleOption,
   RoleOptionCardProps,
+  RoleOptionsInput,
 } from '@/features/core/people/components/person-access-tab.types';
+import { useModuleOff } from '@/shared/hooks/use-module-off';
 import {
   readMembershipRefusal,
   useMembershipChange,
@@ -71,7 +73,10 @@ function leaderReason({ person }: PersonAccessPanelProps): string | undefined {
 }
 
 /** Every role somebody can give, the ones this viewer can't with the reason; Responsável is never listed. */
-function roleOptions(panel: PersonAccessPanelProps): RoleOption[] {
+function roleOptions({
+  schedulingOff,
+  ...panel
+}: RoleOptionsInput): RoleOption[] {
   const churchWide = Object.keys(CHURCH_ROLES)
     .filter(isChurchRole)
     .map((id) => ({
@@ -87,7 +92,9 @@ function roleOptions(panel: PersonAccessPanelProps): RoleOption[] {
       id: 'leader',
       name: m.ministry_access_level_leader(),
       module: m.access_role_module_core(),
-      allows: m.access_role_leader_allows(),
+      allows: schedulingOff
+        ? m.access_role_leader_allows_scheduling_off()
+        : m.access_role_leader_allows(),
       reason: leaderReason(panel),
     },
   ];
@@ -218,7 +225,8 @@ export function GiveRoleDialog({
   const [failure, setFailure] = useState<string>();
   const close = () => onOpenChange(false);
 
-  const options = roleOptions({ person, access });
+  const schedulingOff = useModuleOff({ module: 'scheduling' });
+  const options = roleOptions({ person, access, schedulingOff });
   // A refresh behind the open dialog can close off what was picked.
   const option = options.find(({ id, reason }) => id === picked && !reason);
   const volunteersIn = ministries.filter(

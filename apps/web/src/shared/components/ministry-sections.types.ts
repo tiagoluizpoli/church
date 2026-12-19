@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import type { SwitchableModule } from '@/shared/utils/module-state.types';
 
 export type MinistryTabPath =
   | '/app/ministries/$ministryId/operational'
@@ -26,9 +27,7 @@ export interface MinistryModuleRowProps {
 
 /** A Module's row in the Ministry's Módulos card, shown while the Module is on. */
 export interface MinistryModuleRow {
-  moduleId: string;
-  /** shortcut: always on until Module toggles (#1300) supply the real value, like the menu's. */
-  isOn: () => boolean;
+  module: SwitchableModule;
   Row: ComponentType<MinistryModuleRowProps>;
 }
 

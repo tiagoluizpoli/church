@@ -3,7 +3,8 @@ import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import type { ChildrenProps } from '@/tests/setup/children-props';
 import { renderRoute } from '@/tests/setup/render-route';
 
@@ -16,6 +17,7 @@ const deleteCycle = vi.fn();
 const getCycleOpenSummary = vi.fn();
 const openCycle = vi.fn();
 const updateCycle = vi.fn();
+const church = { schedulingOff: false };
 const getSession = vi.fn().mockResolvedValue({ data: { user: { id: 'u1' } } });
 
 vi.mock('@/utils/api-instances', async () => ({
@@ -40,6 +42,10 @@ vi.mock('@/utils/api-instances', async () => ({
   },
   activeChurchApi: (await import('@/tests/setup/active-church'))
     .activeChurchApiMock,
+  callerCapabilitiesApi: {
+    getCallerCapabilities: async () =>
+      callerCapabilitiesFixture({ isChurchAdmin: true, ...church }),
+  },
 }));
 
 vi.mock('@/lib/auth-client', () => ({
@@ -119,6 +125,32 @@ describe('Cycles routes step-sequence gating (T038, T056)', () => {
       screen.queryByTestId('open-template-library-button'),
     ).not.toBeInTheDocument();
     expect(screen.queryByText('Event templates')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [false, / quando estiver pronto para a escala\.$/],
+    [true, / para os ministérios quando estiver pronto\.$/],
+  ])('speaks of the schedule on the review page only while Scheduling is on (off: %s)', async (schedulingOff, ending) => {
+    church.schedulingOff = schedulingOff;
+    onTestFinished(() => {
+      church.schedulingOff = false;
+    });
+    const cycle = {
+      id: 'cycle-1',
+      name: 'August 2026',
+      startDate: '2026-08-01T00:00:00.000Z',
+      endDate: '2026-08-31T00:00:00.000Z',
+      state: 'draft',
+    };
+    listCycles.mockResolvedValue({ cycles: [cycle] });
+    getCycle.mockResolvedValue({
+      cycle,
+      events: [],
+      counts: { eventCount: 0, eventTimeBlockCount: 0 },
+    });
+    renderCycles('/app/cycles/cycle-1');
+
+    expect(await screen.findByText(ending)).toBeVisible();
   });
 
   it('is read-only when the selected cycle is open: no apply/manual-event controls', async () => {

@@ -35,8 +35,9 @@ const target = {
   roleIds: [ROLE_A, ROLE_B],
 };
 
-function harness() {
+function harness({ modulesOn = ['scheduling'] } = {}) {
   const answer = {
+    module: 'scheduling',
     lock: vi.fn().mockResolvedValue(undefined),
     guard: vi.fn().mockResolvedValue(undefined),
     apply: vi.fn().mockResolvedValue({ audit: {}, notice: {} }),
@@ -84,6 +85,7 @@ function harness() {
         .fn()
         .mockImplementation(async ({ roleIds }) => roleIds),
     } as never,
+    churchModuleRepository: { listOn: async () => modulesOn },
     membershipChanges: [answer],
     notifications,
     undoWindows: {
@@ -169,6 +171,36 @@ describe('DbMinistryMembershipManager with a Ministry Membership change answer',
           ministryId: MINISTRY_ID,
           actorId: ACTOR_ID,
           ...notice,
+        },
+      }),
+    );
+  });
+
+  it("keeps an add's audit facts and leaves its notice facts out while the Module is off", async () => {
+    const { answer, membershipRepository, notifications, manager } = harness({
+      modulesOn: [],
+    });
+    const audit = { opaque: [{ anything: 'kept as given' }] };
+    answer.apply.mockResolvedValue({ audit, notice: { openChecks: [{}] } });
+
+    await manager.addToMinistry({
+      churchId: CHURCH_ID,
+      actorId: ACTOR_ID,
+      memberId: 'member',
+      ministryId: MINISTRY_ID,
+      accessLevel: 'volunteer',
+      roleIds: [ROLE_A],
+    });
+
+    expect(membershipRepository.saveAdd).toHaveBeenCalledWith(
+      expect.objectContaining({ facts: audit }),
+    );
+    expect(notifications.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          membershipId: MEMBERSHIP_ID,
+          ministryId: MINISTRY_ID,
+          actorId: ACTOR_ID,
         },
       }),
     );

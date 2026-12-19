@@ -24,6 +24,7 @@ function MyMinistryScheduleRoute() {
   );
   return (
     <CapabilityGate
+      module="scheduling"
       allow={(access) =>
         access.heldAnywhere({ permission: 'scheduling:own-schedule.view' })
       }

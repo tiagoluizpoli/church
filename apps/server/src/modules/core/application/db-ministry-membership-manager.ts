@@ -32,6 +32,10 @@ import type {
 } from '../domain/contracts/application/ministry-membership-manager';
 import type { IUndoWindows } from '../domain/contracts/application/undo-window';
 import type { ChurchAccessRepository } from '../domain/contracts/infrastructure/church-access.repository';
+import type {
+  ChurchModuleRepository,
+  ListChurchModulesInput,
+} from '../domain/contracts/infrastructure/church-module.repository';
 import type { MinistryMembershipRepository } from '../domain/contracts/infrastructure/ministry-membership.repository';
 import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
 import { AlreadyMinistryMemberError } from '../domain/errors/already-ministry-member';
@@ -41,6 +45,7 @@ import { MinistryRoleRequiredError } from '../domain/errors/ministry-role-requir
 import { UndoWindowClosedError } from '../domain/errors/undo-window-closed';
 import { VolunteersInAnotherChurchError } from '../domain/errors/volunteers-in-another-church';
 import type { MembershipAuditFacts } from '../domain/membership-change-facts';
+import { isModuleOn } from '../domain/module-state';
 import type { CoreNotificationRequestSchemas } from '../domain/notification-kinds';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
@@ -77,6 +82,7 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
   private readonly churchAccessRepository: ChurchAccessRepository;
   private readonly membershipRepository: MinistryMembershipRepository;
   private readonly roleRepository: RoleRepository;
+  private readonly churchModuleRepository: ChurchModuleRepository;
   private readonly membershipChanges: IMinistryMembershipChange[];
   private readonly notifications: IChurchNotifications<CoreNotificationRequestSchemas>;
   private readonly undoWindows: IUndoWindows;
@@ -87,6 +93,7 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
     churchAccessRepository,
     membershipRepository,
     roleRepository,
+    churchModuleRepository,
     membershipChanges,
     notifications,
     undoWindows,
@@ -96,6 +103,7 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
     this.churchAccessRepository = churchAccessRepository;
     this.membershipRepository = membershipRepository;
     this.roleRepository = roleRepository;
+    this.churchModuleRepository = churchModuleRepository;
     this.membershipChanges = membershipChanges;
     this.notifications = notifications;
     this.undoWindows = undoWindows;
@@ -505,6 +513,9 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
         accessLevel !== target.ministryAccessLevel &&
         target.subjectUserId !== actorId
       ) {
+        const peopleOnly =
+          accessLevel === 'leader' &&
+          (await this.leadsPeopleOnly({ churchId, tx }));
         await this.notifications.enqueue({
           tx,
           kind: 'ministry_leader_level_changed',
@@ -513,6 +524,7 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
             membershipId,
             ministryId: target.ministryId,
             ministryAccessLevel: accessLevel,
+            ...(peopleOnly && { peopleOnly }),
           },
         });
       }
@@ -634,19 +646,35 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
     }
   }
 
-  /** Every answer's facts, merged unread. */
+  /** Every answer's facts, merged unread; the notice, only of the Modules on now. */
   private async applyChange(
     input: ApplyMembershipChangeInput,
   ): Promise<MembershipChangeFacts> {
+    const { churchId, tx } = input;
+    const modulesOn = await this.churchModuleRepository.listOn({
+      churchId,
+      tx,
+    });
     let facts: MembershipChangeFacts = { audit: {}, notice: {} };
     for (const answer of this.membershipChanges) {
       const { audit, notice } = await answer.apply(input);
+      const isOn = isModuleOn({ module: answer.module, modulesOn });
       facts = {
         audit: { ...facts.audit, ...audit },
-        notice: { ...facts.notice, ...notice },
+        notice: isOn ? { ...facts.notice, ...notice } : facts.notice,
       };
     }
     return facts;
+  }
+
+  /** No Module on now has work for a leader, so only the people are theirs. */
+  private async leadsPeopleOnly(
+    input: ListChurchModulesInput,
+  ): Promise<boolean> {
+    const modulesOn = await this.churchModuleRepository.listOn(input);
+    return !this.membershipChanges.some(({ module }) =>
+      isModuleOn({ module, modulesOn }),
+    );
   }
 
   private async undoStart(

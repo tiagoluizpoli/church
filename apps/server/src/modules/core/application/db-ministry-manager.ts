@@ -52,13 +52,18 @@ export class DbMinistryManager implements IMinistryManager {
 
   async summarize({
     churchId,
+    modulesOn,
     ministries,
   }: SummarizeMinistriesInput): Promise<Map<MinistryId, MinistrySummary>> {
     const ministryIds = ministries.map((ministry) => ministry.id);
     const [sectorCounts, roleCounts, needingReview] = await Promise.all([
       this.sectorRepo.countActiveByMinistry({ churchId, ministryIds }),
       this.roleRepo.countActiveByMinistry({ churchId, ministryIds }),
-      this.ministryRepo.listNeedingReviewIds({ churchId, ministryIds }),
+      this.ministryRepo.listNeedingReviewIds({
+        churchId,
+        modulesOn,
+        ministryIds,
+      }),
     ]);
     const reviewIds = new Set(needingReview);
     return new Map(
@@ -75,6 +80,7 @@ export class DbMinistryManager implements IMinistryManager {
 
   async listPage({
     churchId,
+    modulesOn,
     visibleTo,
     search,
     status,
@@ -83,6 +89,7 @@ export class DbMinistryManager implements IMinistryManager {
   }: ListMinistryPageRequest): Promise<MinistryPage> {
     const page = await this.ministryRepo.listPage({
       churchId,
+      modulesOn,
       visibleTo,
       search,
       status,
@@ -91,6 +98,7 @@ export class DbMinistryManager implements IMinistryManager {
     });
     const summaries = await this.summarize({
       churchId,
+      modulesOn,
       ministries: page.ministries,
     });
     return { ...page, summaries };

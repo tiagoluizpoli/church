@@ -210,6 +210,7 @@ function createHarness({
       failureLog: { record: vi.fn() },
       membershipChanges: [
         {
+          module: 'scheduling',
           lock: vi.fn().mockResolvedValue(undefined),
           guard: vi.fn().mockResolvedValue(undefined),
           apply: vi.fn().mockResolvedValue({ audit: {}, notice: {} }),

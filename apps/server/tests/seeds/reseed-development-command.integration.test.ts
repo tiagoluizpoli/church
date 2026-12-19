@@ -69,6 +69,7 @@ const TIME_DERIVED_OR_AUDIT_COLUMNS = new Set([
   'updated_at',
   'expires_at',
   'joined_at',
+  'changed_at',
 ]);
 
 const integrationDatabaseUrl = getIntegrationDatabaseUrl();

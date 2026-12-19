@@ -10,6 +10,7 @@ import {
   isChurchAdmin,
   leadsMinistry,
 } from '../repositories/access-conditions';
+import { modulesOnIn } from './drizzle-authority-actor-resolver';
 import type { DrizzleSchedulingScopeResolverInput } from './drizzle-scheduling-scope-resolver.types';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
@@ -48,6 +49,7 @@ export class DrizzleSchedulingScopeResolver
         churchId: member.organizationId,
         isAdmin: isChurchAdmin(person),
         leadsMinistry: exists(ledMinistries).mapWith(Boolean),
+        modulesOn: modulesOnIn({ churchId: member.organizationId }),
       })
       .from(member)
       .where(
@@ -61,6 +63,7 @@ export class DrizzleSchedulingScopeResolver
       churchId: row.churchId as ChurchId,
       churchAccessLevel: row.isAdmin ? 'admin' : 'member',
       leadsMinistry: row.leadsMinistry,
+      modulesOn: row.modulesOn,
     }));
   }
 }

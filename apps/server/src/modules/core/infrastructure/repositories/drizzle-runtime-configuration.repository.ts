@@ -2,15 +2,19 @@ import { runtimeConfiguration } from '@church/db';
 import type { RuntimeConfigurationRepository } from '@lunalabs/email';
 import { eq, sql } from 'drizzle-orm';
 import type {
-  FindOwnershipTransferWaitInput,
+  FindPlatformSettingInput,
   PlatformSettingsRepository,
 } from '../../domain/contracts/infrastructure/platform-settings.repository';
-import type { DrizzleRuntimeConfigurationRepositoryInput } from './drizzle-runtime-configuration.repository.types';
+import type {
+  DrizzleRuntimeConfigurationRepositoryInput,
+  FindRawSettingInput,
+} from './drizzle-runtime-configuration.repository.types';
 import { getClient } from './helpers';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 const EMAIL_DELIVERY_MODE_CODE = 'email_delivery_mode';
 const OWNERSHIP_TRANSFER_WAIT_CODE = 'ownership_transfer_wait';
+const MODULE_TURN_OFF_MAX_WAIT_CODE = 'module_turn_off_max_wait';
 
 /** Freezes the current mode into an outbox insert, in that same statement. */
 export const currentEmailDeliveryMode = sql`(SELECT ${runtimeConfiguration.value} FROM ${runtimeConfiguration} WHERE ${runtimeConfiguration.code} = ${EMAIL_DELIVERY_MODE_CODE})`;
@@ -33,15 +37,21 @@ export class DrizzleRuntimeConfigurationRepository
     return row?.value;
   }
 
-  async findOwnershipTransferWait({
-    tx,
-  }: FindOwnershipTransferWaitInput): Promise<unknown> {
+  findOwnershipTransferWait(input: FindPlatformSettingInput): Promise<unknown> {
+    return this.findRaw({ ...input, code: OWNERSHIP_TRANSFER_WAIT_CODE });
+  }
+
+  findModuleTurnOffMaxWait(input: FindPlatformSettingInput): Promise<unknown> {
+    return this.findRaw({ ...input, code: MODULE_TURN_OFF_MAX_WAIT_CODE });
+  }
+
+  private async findRaw({ code, tx }: FindRawSettingInput): Promise<unknown> {
     // Raw: drizzle parses a JSON text once more, so `"48"` would read as 48.
     // list-order: one value per configuration code (primary key)
     const [row] = await getClient({ db: this.db, tx })
       .select({ value: sql<unknown>`${runtimeConfiguration.value}` })
       .from(runtimeConfiguration)
-      .where(eq(runtimeConfiguration.code, OWNERSHIP_TRANSFER_WAIT_CODE));
+      .where(eq(runtimeConfiguration.code, code));
     return row?.value;
   }
 }

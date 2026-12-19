@@ -24,7 +24,7 @@ export interface PermissionCatalogOptions {
 }
 
 /** One permission of a role, and where the role holds it. */
-interface BundledPermission {
+export interface BundledPermission {
   permission: string;
   source: RoleSource;
   conditionsFor: AnyConditionsFor;
@@ -63,6 +63,17 @@ export type HeldRole<TRoles> = {
   [TRole in keyof TRoles & string]: { role: TRole; facts: TRoles[TRole] };
 }[keyof TRoles & string];
 
+/** One permission as a condition on access sees it. */
+export interface KeptPermission {
+  name: string;
+  declaration: PermissionDeclaration;
+}
+
+/** Whether access includes this permission; the app's to say. */
+export type KeepPermission = (permission: KeptPermission) => boolean;
+
 export interface AccessForInput<THeldRole> {
   heldRoles: readonly THeldRole[];
+  /** Leaves out every permission it says no to. With none, all are kept. */
+  keep?: KeepPermission;
 }

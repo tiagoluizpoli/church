@@ -2,6 +2,7 @@ export * from './core/actually-serves';
 export * from './core/auth';
 export * from './core/calendar';
 export * from './core/church';
+export * from './core/church-modules';
 export * from './core/core';
 export * from './core/enums';
 export * from './core/event-templates';

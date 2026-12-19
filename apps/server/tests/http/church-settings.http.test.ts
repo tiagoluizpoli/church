@@ -164,6 +164,7 @@ function signIn({ persona = 'admin', churchId = CHURCH_A }: SignInInput = {}) {
     churchMembership: {
       churchId: ChurchId.from(churchId),
       accessRoles: persona === 'admin' ? ['admin'] : [],
+      modulesOn: ['scheduling'],
     },
     ministryMemberships: [],
   });

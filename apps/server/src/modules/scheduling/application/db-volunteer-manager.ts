@@ -80,6 +80,7 @@ import type { RoleRepository } from '@/modules/core/domain/contracts/infrastruct
 import type { VolunteerRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer.repository';
 import { IllegalStateTransitionError } from '@/modules/core/domain/errors/illegal-state-transition';
 import { IsolationBreachError } from '@/modules/core/domain/errors/isolation-breach-error';
+import { ModuleOffError } from '@/modules/core/domain/errors/module-off';
 import { isEventTimeBlockCancelled } from '@/modules/core/domain/event-time-block-cancellation';
 import type { SchedulingPermissionQuestion } from '@/modules/scheduling/domain/permissions/scheduling-access';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
@@ -713,6 +714,7 @@ export class DbVolunteerManager implements IVolunteerManager {
       scope: 'object',
     });
     if (!decision.allowed) {
+      if (decision.reason === 'MODULE_OFF') throw new ModuleOffError();
       throw new AssignmentAccessDeniedError();
     }
     const shiftId = assignment?.shiftId ?? coveredSpot?.shiftId;

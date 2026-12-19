@@ -88,6 +88,24 @@ export const appConfigSchema = z.object({
     /** The failure in a row that sends the one error report. */
     reportAfterFailures: positiveInt,
   }),
+  /** A Module turned off while a time block runs (spec #1549). */
+  moduleTurnOff: z.object({
+    /**
+     * The longest a turn-off waits for a running time block when the Platform
+     * Operator set none: the row `module_turn_off_max_wait` in
+     * `runtime_configuration` overrides it.
+     */
+    defaultMaxWaitHours: positiveInt,
+    /** How often the `modules.apply-turn-offs` timed job looks at the waiting ones. */
+    applyIntervalMs: positiveInt,
+    /** How many Churches the job reads at a time; a run reads every batch. */
+    applyBatchSize: positiveInt,
+    /**
+     * How long the job waits for a lock. Past it that Church fails, is tried
+     * again on the next run, and the job goes on to the next one.
+     */
+    applyLockWaitMs: positiveInt,
+  }),
   /** The Owner handing the Church on (spec #1544). */
   ownershipTransfer: z.object({
     /**
@@ -208,6 +226,12 @@ export const appConfig = appConfigSchema.parse({
     runLimitMs: 10 * MINUTE_MS,
     backoffCapMinutes: 60,
     reportAfterFailures: 5,
+  },
+  moduleTurnOff: {
+    defaultMaxWaitHours: 24,
+    applyIntervalMs: MINUTE_MS,
+    applyBatchSize: 20,
+    applyLockWaitMs: 5 * SECOND_MS,
   },
   ownershipTransfer: {
     defaultWaitHours: 24,

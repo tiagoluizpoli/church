@@ -26,11 +26,14 @@ const membership = (
   qualifiedRoleIds: [],
 });
 
+/** Volunteer Scheduling on, as in every new Church. */
+const SCHEDULING_ON = ['scheduling'];
+
 const actorOf = (facts: Partial<AuthorityActor>): AuthorityActor => ({
   userId: UserId.from('ana-user'),
   volunteerId: ana,
   activeChurchId: churchId,
-  churchMembership: { churchId, accessRoles: [] },
+  churchMembership: { churchId, accessRoles: [], modulesOn: SCHEDULING_ON },
   ministryMemberships: [],
   ...facts,
 });
@@ -38,7 +41,11 @@ const actorOf = (facts: Partial<AuthorityActor>): AuthorityActor => ({
 const CALLERS = {
   admin: actorOf({
     volunteerId: null,
-    churchMembership: { churchId, accessRoles: ['admin'] },
+    churchMembership: {
+      churchId,
+      accessRoles: ['admin'],
+      modulesOn: SCHEDULING_ON,
+    },
   }),
   leader: actorOf({ ministryMemberships: [membership('leader')] }),
   volunteer: actorOf({ ministryMemberships: [membership('volunteer')] }),
@@ -145,4 +152,109 @@ it('only an admin sets a Ministry’s default direction', () => {
     expect(lack({ caller, permission })).toBe(FORBIDDEN);
     expect(refusal({ caller, question })).toBe(HIDDEN);
   }
+});
+
+describe('while Volunteer Scheduling is off', () => {
+  const OFF = 'MODULE_OFF';
+  const otherChurchId = ChurchId.from('other');
+  const offFor = (caller: Caller): AuthorityActor => {
+    const actor = CALLERS[caller];
+    const { churchMembership } = actor;
+    if (!churchMembership) throw new Error(`${caller} has no membership`);
+    return {
+      ...actor,
+      churchMembership: { ...churchMembership, modulesOn: [] },
+    };
+  };
+  const CALLER_NAMES = Object.keys(CALLERS) as Caller[];
+
+  it.each(
+    CALLER_NAMES,
+  )('refuses %s every Scheduling permission, before the record is looked at', (caller) => {
+    const actor = offFor(caller);
+    for (const permission of [...LED, ...OWN]) {
+      expect(
+        AuthorityService.decideAnywhere({
+          catalog: permissionCatalog,
+          actor,
+          permission,
+        }),
+      ).toEqual({ allowed: false, reason: OFF });
+      for (const record of [
+        { churchId, ministryId: worship, volunteerId: ana },
+        { churchId: otherChurchId, ministryId: kids, volunteerId: bia },
+      ]) {
+        const question = { permission, record } as SchedulingPermissionQuestion;
+        expect(
+          AuthorityService.decide({
+            catalog: permissionCatalog,
+            actor,
+            question,
+            scope: 'object',
+          }),
+        ).toEqual({ allowed: false, reason: OFF });
+      }
+    }
+  });
+
+  it.each(
+    CALLER_NAMES,
+  )('leaves %s no Scheduling permission in their access, and Core and Billing as with it on', (caller) => {
+    const on = AuthorityService.accessOf({
+      catalog: permissionCatalog,
+      actor: CALLERS[caller],
+    });
+    const off = AuthorityService.accessOf({
+      catalog: permissionCatalog,
+      actor: offFor(caller),
+    });
+    for (const permission of [...LED, ...OWN]) {
+      expect(off.conditionsFor({ permission })).toEqual([]);
+    }
+    const permissions = [...permissionCatalog.permissions.keys()] as Array<
+      SchedulingPermissionQuestion['permission']
+    >;
+    for (const permission of permissions) {
+      if (permission.startsWith('scheduling:')) continue;
+      expect(off.conditionsFor({ permission })).toEqual(
+        on.conditionsFor({ permission }),
+      );
+    }
+  });
+
+  it('still lets an admin do what Core lets them', () => {
+    expect(
+      AuthorityService.decide({
+        catalog: permissionCatalog,
+        actor: offFor('admin'),
+        question: {
+          permission: 'core:calendar.change',
+          record: { churchId },
+        },
+      }),
+    ).toEqual({ allowed: true });
+  });
+
+  it('answers no Church Membership and a stale one as with it on', () => {
+    const permission = 'scheduling:schedules.view';
+    const noMembership = { ...offFor('admin'), churchMembership: null };
+    const stale = {
+      ...offFor('admin'),
+      activeChurchId: otherChurchId,
+    };
+    const reasonOf = (actor: AuthorityActor) =>
+      AuthorityService.decideAnywhere({
+        catalog: permissionCatalog,
+        actor,
+        permission,
+      });
+    expect(reasonOf(noMembership)).toEqual({
+      allowed: false,
+      reason: 'NO_CHURCH_MEMBERSHIP',
+    });
+    expect(reasonOf(stale)).toEqual({
+      allowed: false,
+      reason: 'STALE_CHURCH_MEMBERSHIP',
+    });
+  });
 });

@@ -1,6 +1,7 @@
 import type { ChurchAccessLevel } from '../../authority/types';
 import type { ChurchId } from '../../branded-ids/church-id';
 import type { UserId } from '../../branded-ids/user-id';
+import type { ModulesOn } from '../../module-state.types';
 
 export interface ListSchedulingScopesInput {
   userId: UserId;
@@ -13,6 +14,8 @@ export interface SchedulingScope {
   churchAccessLevel: ChurchAccessLevel;
   /** Their active Volunteer profile leads a Ministry there that is not archived. */
   leadsMinistry: boolean;
+  /** The Modules on in that Church. */
+  modulesOn: ModulesOn;
 }
 
 /**

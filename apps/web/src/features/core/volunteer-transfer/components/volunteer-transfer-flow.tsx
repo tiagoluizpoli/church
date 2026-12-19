@@ -21,6 +21,7 @@ import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { randomId } from '@/shared/utils/id';
+import { isModuleOff } from '@/shared/utils/module-state';
 import { requestErrorMessage } from '@/shared/utils/request-error-message';
 import { redemptionApi } from '@/utils/api-instances';
 
@@ -147,6 +148,12 @@ function TransferReview({
     );
   }
 
+  // The former Church's Assignments, so its own Modules decide, not the Active Church's.
+  const schedulingOff = isModuleOff({
+    module: 'scheduling',
+    modulesOn: preview.sourceModulesOn,
+  });
+
   return (
     <div className="space-y-4">
       <h1 className="text-balance font-semibold text-2xl tracking-tight">
@@ -159,10 +166,12 @@ function TransferReview({
         })}
       </p>
       <AffectedMembershipsList memberships={preview.endedMemberships} />
-      <WithdrawnAssignmentsList
-        assignments={preview.withdrawnAssignments}
-        timeZone={preview.sourceChurchTimezone}
-      />
+      {schedulingOff ? null : (
+        <WithdrawnAssignmentsList
+          assignments={preview.withdrawnAssignments}
+          timeZone={preview.sourceChurchTimezone}
+        />
+      )}
       <div className="flex items-start gap-2 text-sm">
         <Checkbox
           id="transfer-acknowledge"
@@ -173,7 +182,9 @@ function TransferReview({
           htmlFor="transfer-acknowledge"
           className="font-normal leading-snug"
         >
-          {m.volunteer_transfer_acknowledge()}
+          {schedulingOff
+            ? m.volunteer_transfer_acknowledge_scheduling_off()
+            : m.volunteer_transfer_acknowledge()}
         </Label>
       </div>
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

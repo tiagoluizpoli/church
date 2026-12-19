@@ -19,6 +19,7 @@ import type { ActiveChurchContentsProps } from '@/routes/app/-active-church.type
 import { AccessReadsProvider } from '@/shared/components/access-reads';
 import { ActiveChurchProviders } from '@/shared/components/active-church-providers';
 import { ShellErrorFallback } from '@/shared/components/route-fallbacks';
+import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { requireChurchTimezone } from '@/shared/utils/active-church-timezone';
 import {
   extractRequestedChurchId,
@@ -30,6 +31,7 @@ import {
   invalidateActiveChurchStatus,
 } from '@/shared/utils/entry-gate-cache';
 import { leaveHomeNotice } from '@/shared/utils/home-notice';
+import { isModuleOff } from '@/shared/utils/module-state';
 import { activeChurchApi } from '@/utils/api-instances';
 
 /** Every Module's reads that follow a person's access, refreshed or dropped by Core. */
@@ -135,19 +137,13 @@ export const Route = createFileRoute('/app/_active-church')({
 function ActiveChurchLayout() {
   const { churchId, churchTimezone, session } = Route.useRouteContext();
   const cycleBreadcrumb = useCycleBreadcrumb();
-  const scheduleCycleBreadcrumb = useScheduleCycleBreadcrumb();
-  const ministryBreadcrumb = useMinistryBreadcrumb();
   const templateBreadcrumb = useTemplateBreadcrumb();
-  const usualSetupBlockBreadcrumb = useUsualSetupBlockBreadcrumb({ churchId });
   const personBreadcrumb = usePersonBreadcrumb({ churchId });
   const cycleEventBreadcrumbs = useCycleEventBreadcrumbs();
   const invitationBreadcrumbs = useInvitationBreadcrumbs({ churchId });
   const overrides = [
     cycleBreadcrumb,
-    scheduleCycleBreadcrumb,
-    ministryBreadcrumb,
     templateBreadcrumb,
-    usualSetupBlockBreadcrumb,
     personBreadcrumb,
     ...cycleEventBreadcrumbs,
     ...invitationBreadcrumbs,
@@ -161,16 +157,31 @@ function ActiveChurchLayout() {
       userId={session?.data?.user.id ?? null}
     >
       <AccessReadsProvider reads={accessReads}>
-        <ActiveChurchContents breadcrumbOverrides={breadcrumbOverrides} />
+        <ActiveChurchContents
+          churchId={churchId}
+          breadcrumbOverrides={breadcrumbOverrides}
+        />
       </AccessReadsProvider>
     </ActiveChurchProviders>
   );
 }
 
 function ActiveChurchContents({
+  churchId,
   breadcrumbOverrides = [],
 }: ActiveChurchContentsProps) {
-  const preparationBreadcrumbs = usePreparationBlockBreadcrumbs();
+  // A crumb never asks Scheduling before it is known to be on.
+  const { isResolving, modulesOn } = useCallerCapabilities();
+  const schedulingReads =
+    !isResolving && !isModuleOff({ module: 'scheduling', modulesOn });
+  const schedulingBreadcrumbs = [
+    useScheduleCycleBreadcrumb({ schedulingReads }),
+    useMinistryBreadcrumb({ schedulingReads }),
+    useUsualSetupBlockBreadcrumb({ churchId, schedulingReads }),
+  ].filter((override) => override !== null);
+  const preparationBreadcrumbs = usePreparationBlockBreadcrumbs({
+    schedulingReads,
+  });
   const checkBreadcrumb = useAvailabilityCheckBreadcrumb();
   const checkBreadcrumbs = checkBreadcrumb ? [checkBreadcrumb] : [];
   const myScheduleBreadcrumbs = useMyMinistryScheduleBreadcrumb();
@@ -182,6 +193,7 @@ function ActiveChurchContents({
     <AppShell
       breadcrumbOverrides={[
         ...breadcrumbOverrides,
+        ...schedulingBreadcrumbs,
         ...preparationBreadcrumbs,
         ...checkBreadcrumbs,
         ...myScheduleBreadcrumbs,

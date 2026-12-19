@@ -42,6 +42,7 @@ import { RoleId } from '@/modules/core/domain/branded-ids/role-id';
 import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
+import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
 import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
 import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleMinistryMembershipRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-membership.repository';
@@ -155,6 +156,7 @@ beforeAll(async () => {
     }),
     ownershipTransferManager: {} as never,
     ministryMembershipManager: new DbMinistryMembershipManager({
+      churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
       authorityManager,
       churchAccessRepository,
       membershipRepository: new DrizzleMinistryMembershipRepository({ db }),

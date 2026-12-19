@@ -210,13 +210,16 @@ function ministryLeaderLevelChangedContent({
   const title = leader
     ? m.notification_ministry_leader_level_leader_title(names, options)
     : m.notification_ministry_leader_level_volunteer_title(names, options);
+  const leaderBody = payload.peopleOnly
+    ? m.notification_ministry_leader_level_leader_body_scheduling_off
+    : m.notification_ministry_leader_level_leader_body;
   return {
     subject: title,
     greeting: greetingOf({ recipientFirstName, locale }),
     heading: title,
     facts: [
       leader
-        ? m.notification_ministry_leader_level_leader_body({}, options)
+        ? leaderBody({}, options)
         : m.notification_ministry_leader_level_volunteer_body({}, options),
     ],
     action: {
@@ -385,9 +388,13 @@ function transferDigestContent({
     { volunteerName, ministryName },
     options,
   );
-  const list = payload.withdrawnAssignments.map((line) =>
+  const { withdrawnAssignments } = payload;
+  const list = (withdrawnAssignments ?? []).map((line) =>
     formatShiftLine({ ...line, churchTimezone, locale }),
   );
+  const noShifts = withdrawnAssignments
+    ? m.email_transfer_digest_no_assignments({}, options)
+    : m.email_transfer_digest_moved({}, options);
   const withdrawals: [string] | [string, string] =
     list.length > 0
       ? [
@@ -397,7 +404,7 @@ function transferDigestContent({
             options,
           ),
         ]
-      : [m.email_transfer_digest_no_assignments({}, options)];
+      : [noShifts];
   return {
     subject,
     greeting: m.email_greeting_notification(
@@ -413,10 +420,13 @@ function transferDigestContent({
           ]
         : withdrawals,
     list,
-    action: {
-      label: m.email_transfer_digest_action({}, options),
-      url: payload.actionUrl,
-    },
+    // Nothing said of shifts, so no way to them either: that page is off.
+    ...(withdrawnAssignments && {
+      action: {
+        label: m.email_transfer_digest_action({}, options),
+        url: payload.actionUrl,
+      },
+    }),
     footer: m.email_footer_membership({ churchName }, options),
   };
 }

@@ -68,9 +68,16 @@ export interface LevelChoiceProps {
   onChange: (level: MinistryPlaceLevel) => void;
 }
 
+export interface LevelHintInput {
+  level: MinistryPlaceLevel;
+  /** Scheduling is off in the Church: no word on schedules. */
+  schedulingOff: boolean;
+}
+
 export interface RoleFieldProps {
   ministryId: string;
   roles: MinistryPlaceRolesField;
+  legend: string;
   /** Roles may be empty: a Ministry leader. */
   optional: boolean;
 }

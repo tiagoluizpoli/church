@@ -5,6 +5,7 @@ import type {
   AuthorityDecision,
 } from '../domain/authority/types';
 import type { ChurchId } from '../domain/branded-ids/church-id';
+import { SCHEDULING_AREA } from '../domain/contracts/application/active-church-selection-manager';
 import type {
   AuthorityCaller,
   CallerCapabilitiesProjection,
@@ -28,6 +29,7 @@ import type {
 import type { AuthorityActorRepository } from '../domain/contracts/infrastructure/authority-actor.repository';
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { SchedulingScopeRepository } from '../domain/contracts/infrastructure/scheduling-scope.repository';
+import { isModuleOn } from '../domain/module-state';
 import type { CorePermissionQuestion } from '../domain/permissions/core-access';
 import { corePermissionCatalog } from '../domain/permissions/core-permission-catalog';
 import type {
@@ -176,10 +178,17 @@ export class DbAuthorityManager<
   ): Promise<CallerCapabilitiesProjection> {
     const { churchId } = input;
     const actor = await this.resolveActor(input);
-    const heldRoles = AuthorityService.heldRoles({ actor });
-    const access = this.sentCatalog.accessFor({ heldRoles });
+    const access = AuthorityService.sentAccessOf({
+      catalog: this.sentCatalog,
+      actor,
+    });
+    // A stale or missing Church Membership tells nothing about this Church.
+    const { churchMembership } = actor;
+    const modulesOn =
+      churchMembership?.churchId === churchId ? churchMembership.modulesOn : [];
     return {
       churchId,
+      modulesOn,
       rules: access.toRules({ scopeId: churchId }),
     };
   }
@@ -190,9 +199,10 @@ export class DbAuthorityManager<
     const scopes = await this.scopeRepository.listSchedulingScopes(input);
     return scopes
       .filter(
-        ({ churchAccessLevel, leadsMinistry }) =>
-          AuthorityService.isChurchAdmin({ accessLevel: churchAccessLevel }) ||
-          leadsMinistry,
+        ({ churchAccessLevel, leadsMinistry, modulesOn }) =>
+          isModuleOn({ module: SCHEDULING_AREA, modulesOn }) &&
+          (AuthorityService.isChurchAdmin({ accessLevel: churchAccessLevel }) ||
+            leadsMinistry),
       )
       .map(({ churchId }) => churchId);
   }

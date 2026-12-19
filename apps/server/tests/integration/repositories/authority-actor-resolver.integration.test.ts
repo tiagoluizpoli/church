@@ -6,6 +6,8 @@ import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { permissionCatalog } from '@/main/di/permission-catalog';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
 import { AuthorityService } from '@/modules/core/domain/authority/authority-service';
 import type {
   AuthorityActor,
@@ -27,6 +29,10 @@ import {
   buildMinistryMembership,
   buildVolunteer,
 } from '@/seeds/builders/volunteer';
+import {
+  asTxContext,
+  DrizzleTransactionContext,
+} from '@/shared/infrastructure/repositories/drizzle-transaction-context';
 
 const DATABASE_URL = getIntegrationDatabaseUrl();
 const pool = new pg.Pool({ connectionString: DATABASE_URL, max: 2 });
@@ -225,6 +231,7 @@ describe('DrizzleAuthorityActorResolver + AuthorityService (integration)', () =>
     expect(actor.churchMembership).toEqual({
       churchId,
       accessRoles: ['owner'],
+      modulesOn: ['scheduling'],
     });
     expect(actor.ministryMemberships).toEqual([]);
 
@@ -239,6 +246,67 @@ describe('DrizzleAuthorityActorResolver + AuthorityService (integration)', () =>
       allowed: false,
       reason: 'INSUFFICIENT_ACCESS_LEVEL',
     });
+  });
+
+  it('reads the Modules that are on with the Church Membership: no record means off', async () => {
+    const resolver = new DrizzleAuthorityActorResolver({ db: testDb });
+    const modulesOn = async () =>
+      (
+        await resolver.resolveActor({
+          userId: adminUserId,
+          activeChurchId: churchId,
+        })
+      ).churchMembership?.modulesOn;
+
+    expect(await modulesOn()).toEqual(['scheduling']);
+    await testDb
+      .update(schema.churchModule)
+      .set({ isOn: false })
+      .where(eq(schema.churchModule.churchId, churchId));
+    expect(await modulesOn()).toEqual([]);
+    await testDb
+      .delete(schema.churchModule)
+      .where(eq(schema.churchModule.churchId, churchId));
+    expect(await modulesOn()).toEqual([]);
+  });
+
+  it('decides inside a transaction from the current state, after a change made since the request began', async () => {
+    const actorRepository = new DrizzleAuthorityActorResolver({ db: testDb });
+    const manager = new DbAuthorityManager({
+      permissionCatalog,
+      actorRepository,
+      scopeRepository: {} as never,
+      ministryRepository: {} as never,
+    });
+    // The caller as the request resolved it, while Scheduling was still on.
+    const actor = await actorRepository.resolveActor({
+      userId: adminUserId,
+      activeChurchId: churchId,
+    });
+    await testDb
+      .update(schema.churchModule)
+      .set({ isOn: false })
+      .where(eq(schema.churchModule.churchId, churchId));
+    const request = {
+      churchId,
+      userId: adminUserId,
+      actor,
+      question: {
+        permission: 'scheduling:schedules.change',
+        record: { churchId, ministryId },
+      },
+    } as const;
+
+    const outside = await manager.decidePermission(request);
+    const inside = await testDb.transaction((tx) =>
+      manager.decidePermission({
+        ...request,
+        tx: asTxContext(new DrizzleTransactionContext({ tx })),
+      }),
+    );
+
+    expect(outside).toEqual({ allowed: true });
+    expect(inside).toEqual({ allowed: false, reason: 'MODULE_OFF' });
   });
 
   it('resolves a Ministry leader with zero Roles, allowed to manage their Ministry', async () => {
@@ -342,7 +410,11 @@ describe('DrizzleAuthorityActorResolver + AuthorityService (integration)', () =>
     });
 
     expect(actor.volunteerId).toBeNull();
-    expect(actor.churchMembership).toEqual({ churchId, accessRoles: [] });
+    expect(actor.churchMembership).toEqual({
+      churchId,
+      accessRoles: [],
+      modulesOn: ['scheduling'],
+    });
     expect(actor.ministryMemberships).toEqual([]);
 
     const decision = ask({

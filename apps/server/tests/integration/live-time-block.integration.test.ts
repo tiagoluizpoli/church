@@ -828,6 +828,7 @@ describe('Volunteer views', () => {
       volunteerId,
     });
     const dashboard = await volunteerHomeManager.getDashboard({
+      modulesOn: ['scheduling'],
       churchId,
       volunteerId,
       userId: UserId.from(seeded.ana.user.id),

@@ -5,6 +5,15 @@ import type { CoreErrorCode, ErrorEntry } from './error-table.types';
 export const CORE_ERROR_TABLE: Record<CoreErrorCode, ErrorEntry> = {
   UNAUTHORIZED: { status: 401, message: m.error_unauthorized },
   FORBIDDEN: { status: 403, message: m.error_forbidden },
+  MODULE_OFF: { status: 403, message: m.error_module_off },
+  MODULE_NOT_SWITCHABLE: {
+    status: 422,
+    message: m.error_module_not_switchable,
+  },
+  MODULE_TURN_OFF_NOT_PENDING: {
+    status: 409,
+    message: m.error_module_turn_off_not_pending,
+  },
   NOT_FOUND: { status: 404, message: m.error_not_found },
   ACTIVE_CHURCH_SELECTION_REQUIRED: {
     status: 409,

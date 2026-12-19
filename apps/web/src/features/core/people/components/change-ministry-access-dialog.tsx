@@ -15,6 +15,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import type { ChangeMinistryAccessDialogProps } from '@/features/core/people/components/membership-dialog.types';
 import { UpcomingAssignmentsAlert } from '@/features/core/people/components/upcoming-assignments-alert';
+import { useModuleOff } from '@/shared/hooks/use-module-off';
 import { MinistryPlaceFields } from '@/shared/ministry-membership/ministry-place-fields';
 import {
   readMembershipRefusal,
@@ -36,6 +37,7 @@ export function ChangeMinistryAccessDialog({
   const { refresh, afterSelfReduction, closeIfStale } = useMembershipChange({
     memberId,
   });
+  const schedulingOff = useModuleOff({ module: 'scheduling' });
   const closeDialog = () => onOpenChange(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
@@ -45,6 +47,15 @@ export function ChangeMinistryAccessDialog({
   const [shownOpen, setShownOpen] = useState(false);
   const promoting = card.ministryAccessLevel === 'volunteer';
   const names = { name: personName, ministry: card.ministryName };
+  const levelDescriptions = schedulingOff
+    ? {
+        leader: m.people_make_leader_description_scheduling_off,
+        volunteer: m.people_make_volunteer_description_scheduling_off,
+      }
+    : {
+        leader: m.people_make_leader_description,
+        volunteer: m.people_make_volunteer_description,
+      };
   const heldArchived = card.roles.filter((role) => role.archived);
   const archivedIds = new Set(heldArchived.map((role) => role.id));
   const needsRoles =
@@ -146,14 +157,14 @@ export function ChangeMinistryAccessDialog({
             </DialogTitle>
             <DialogDescription>
               {promoting
-                ? m.people_make_leader_description(names)
+                ? levelDescriptions.leader(names)
                 : dropping
                   ? dropping.canTakeBack
                     ? m.person_access_drop_leader_reversible_description(names)
                     : m.person_access_drop_leader_description(names)
                   : selfDemotion
                     ? m.people_make_volunteer_own_description(names)
-                    : m.people_make_volunteer_description(names)}
+                    : levelDescriptions.volunteer(names)}
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="space-y-4">

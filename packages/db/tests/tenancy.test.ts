@@ -26,6 +26,27 @@ describe('tenancy primitives', () => {
     await clearDatabase();
   });
 
+  it('writes Volunteer Scheduling on for a new Church, and no row for Core or Billing', async () => {
+    const created = await createChurch({
+      db: testDb,
+      id: FIRST_CHURCH_ID,
+      name: 'First Church',
+      slug: 'first-church',
+    });
+
+    const rows = await testDb
+      .select({
+        churchId: schema.churchModule.churchId,
+        module: schema.churchModule.module,
+        isOn: schema.churchModule.isOn,
+      })
+      .from(schema.churchModule)
+      .orderBy(asc(schema.churchModule.module));
+    expect(rows).toEqual([
+      { churchId: created.id, module: 'scheduling', isOn: true },
+    ]);
+  });
+
   it('refuses a reserved Church Slug', async () => {
     await expect(
       createChurch({ db: testDb, name: 'Admin Church', slug: 'admin' }),

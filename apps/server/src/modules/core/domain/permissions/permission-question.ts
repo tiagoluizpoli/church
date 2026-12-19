@@ -1,5 +1,6 @@
 import type {
   HeldCondition,
+  KeepPermission,
   PermissionRules,
   ToRulesInput,
 } from '@lunalabs/permissions';
@@ -89,6 +90,8 @@ export type RecordQuestionInput<TQuestion> =
 
 export interface AccessForCallerInput {
   heldRoles: readonly CallerHeldRole[];
+  /** Leaves out the permissions of a Module that is off; `AuthorityService` always says. */
+  keep?: KeepPermission;
 }
 
 export interface AskAnywhereInput<TPermission> {

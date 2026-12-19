@@ -10,8 +10,10 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { MinistrySelect } from '@/shared/components/ministry-select';
+import { useModuleOff } from '@/shared/hooks/use-module-off';
 import type {
   LevelChoiceProps,
+  LevelHintInput,
   MinistryFieldProps,
   MinistryPlaceFieldsProps,
   MinistryPlaceLevel,
@@ -27,7 +29,12 @@ function levelLabel(level: MinistryPlaceLevel): string {
     : m.ministry_access_level_volunteer();
 }
 
-function levelHint(level: MinistryPlaceLevel): string {
+function levelHint({ level, schedulingOff }: LevelHintInput): string {
+  if (schedulingOff) {
+    return level === 'leader'
+      ? m.ministry_add_member_leader_hint_scheduling_off()
+      : m.ministry_add_member_volunteer_hint_scheduling_off();
+  }
   return level === 'leader'
     ? m.ministry_add_member_leader_hint()
     : m.ministry_add_member_volunteer_hint();
@@ -67,6 +74,7 @@ function MinistryField({ ministryId, ministry }: MinistryFieldProps) {
 /** Level as two described options, so "Líder do ministério" never reads as a Role called "Líder". */
 function LevelChoice({ value, onChange }: LevelChoiceProps) {
   const id = useId();
+  const schedulingOff = useModuleOff({ module: 'scheduling' });
   return (
     <fieldset className="place-levels space-y-2">
       <legend className="mb-2 font-medium text-sm">
@@ -99,7 +107,7 @@ function LevelChoice({ value, onChange }: LevelChoiceProps) {
                 id={`${id}-${level}-hint`}
                 className="block text-muted-foreground text-xs leading-snug"
               >
-                {levelHint(level)}
+                {levelHint({ level, schedulingOff })}
               </span>
             </span>
           </Label>
@@ -110,7 +118,7 @@ function LevelChoice({ value, onChange }: LevelChoiceProps) {
 }
 
 /** The Ministry's active Roles, plus any archived one still held, as checkable chips with one rule line. */
-function RoleField({ ministryId, roles, optional }: RoleFieldProps) {
+function RoleField({ ministryId, roles, legend, optional }: RoleFieldProps) {
   const id = useId();
   const rolesQuery = useMinistryRoles({ ministryId });
   const active = rolesQuery.data?.roles ?? [];
@@ -145,7 +153,7 @@ function RoleField({ ministryId, roles, optional }: RoleFieldProps) {
     >
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
         <span id={`${id}-legend`} className="font-medium text-sm">
-          {m.ministry_add_member_roles_legend()}
+          {legend}
           {optional ? (
             <span className="font-normal text-muted-foreground">
               {' '}
@@ -246,6 +254,10 @@ export function MinistryPlaceFields({
   roles,
   children,
 }: MinistryPlaceFieldsProps) {
+  const schedulingOff = useModuleOff({ module: 'scheduling' });
+  const legend = schedulingOff
+    ? m.ministry_add_member_roles_legend_scheduling_off()
+    : m.ministry_add_member_roles_legend();
   const placement =
     ministry || level.mode !== 'held' ? (
       <div className="place-fields-placement space-y-5">
@@ -272,12 +284,13 @@ export function MinistryPlaceFields({
           <RoleField
             ministryId={ministryId}
             roles={roles}
+            legend={legend}
             optional={level.value === 'leader'}
           />
         ) : (
           <fieldset className="space-y-2">
             <legend className="place-field-head mb-2 flex items-center font-medium text-sm">
-              {m.ministry_add_member_roles_legend()}
+              {legend}
             </legend>
             <p className="rounded-lg border border-dashed p-4 text-center text-muted-foreground text-sm">
               {m.people_add_to_ministry_pick_ministry()}

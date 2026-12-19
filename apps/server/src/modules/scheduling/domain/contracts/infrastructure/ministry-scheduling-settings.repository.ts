@@ -5,6 +5,7 @@ import type {
   DefaultDirection,
   Ministry,
 } from '@/modules/core/domain/entities/ministry';
+import type { MinistryWorkingMinutes } from '@/modules/core/domain/services/planning/running-time-block.types';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 /** The Scheduling settings a save changes; a value left out keeps its saved one. */
@@ -34,6 +35,12 @@ export interface CreateMinistrySchedulingPartInput {
 }
 
 export interface ListServingMinistryIdsInput {
+  churchId: ChurchId;
+  ministryIds: MinistryId[];
+  tx?: TransactionContext;
+}
+
+export interface ListMinistryWorkingMinutesInput {
   churchId: ChurchId;
   ministryIds: MinistryId[];
   tx?: TransactionContext;
@@ -85,6 +92,14 @@ export interface MinistrySchedulingSettingsRepository {
    * missing row included, in id order. One statement.
    */
   listServing(input: ListServingMinistryIdsInput): Promise<MinistryId[]>;
+
+  /**
+   * The Prep and Wrap-up of the given Ministries of the Church that have a row,
+   * in id order. One statement.
+   */
+  listWorkingMinutes(
+    input: ListMinistryWorkingMinutesInput,
+  ): Promise<MinistryWorkingMinutes[]>;
 
   /**
    * The Ministry's part; a missing row reads as serving, with Prep and Wrap-up

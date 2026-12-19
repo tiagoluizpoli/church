@@ -286,6 +286,34 @@ describe('Notifications page', () => {
     );
   });
 
+  it('keeps an old Scheduling notice while the Module is off, and opens the off screen from it', async () => {
+    callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+      callerCapabilitiesFixture({
+        hasVolunteerMembership: true,
+        schedulingOff: true,
+      }),
+    );
+    getNotifications.mockResolvedValue(page([updated]));
+    const { router } = renderPage();
+
+    await userEvent.click(
+      within(await desktopRow('Escala de Louvor atualizada')).getByRole(
+        'button',
+        {
+          name: m.row_actions_view_label({
+            name: 'Escala de Louvor atualizada',
+          }),
+        },
+      ),
+    );
+
+    expect(markNotificationRead).toHaveBeenCalledWith('updated');
+    expect(
+      await screen.findByRole('heading', { name: m.scheduling_off_title() }),
+    ).toHaveFocus();
+    expect(router.state.location.pathname).toBe('/app/my-schedule');
+  });
+
   it('expands the labelled lines in place and marks the row read', async () => {
     getNotifications.mockResolvedValue(page([updated, added]));
     renderPage();

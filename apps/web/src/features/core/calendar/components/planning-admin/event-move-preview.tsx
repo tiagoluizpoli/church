@@ -25,6 +25,7 @@ import {
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useCalendarChangeReads } from '@/shared/components/calendar-change-reads';
+import { useModuleOff } from '@/shared/hooks/use-module-off';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatInstantRangeOf } from '@/shared/utils/church-time';
 import { pluralMessage } from '@/shared/utils/plural';
@@ -64,6 +65,8 @@ export function EventMovePreview({
   const [target, setTarget] = useState<Instant>(start);
   const queryClient = useQueryClient();
   const { openEventChanged } = useCalendarChangeReads();
+  // While off nobody looked for clashes, so "none" isn't known.
+  const schedulingOff = useModuleOff({ module: 'scheduling' });
   const preview = useMutation({
     mutationFn: (value: Instant) =>
       eventTimeBlockId
@@ -163,7 +166,9 @@ export function EventMovePreview({
                   {m.event_move_done({ range: movedRange ?? '' })}
                 </p>
                 {moved.withdrawn.length === 0 ? (
-                  <p>{m.event_move_withdrawn_none()}</p>
+                  schedulingOff ? null : (
+                    <p>{m.event_move_withdrawn_none()}</p>
+                  )
                 ) : (
                   <div>
                     <h4 className="font-medium text-destructive">
@@ -212,9 +217,11 @@ export function EventMovePreview({
                   </ul>
                 </div>
                 {result.clashes.length === 0 ? (
-                  <p data-testid="move-preview-no-clashes">
-                    {m.event_move_preview_no_clashes()}
-                  </p>
+                  schedulingOff ? null : (
+                    <p data-testid="move-preview-no-clashes">
+                      {m.event_move_preview_no_clashes()}
+                    </p>
+                  )
                 ) : (
                   <div data-testid="move-preview-clashes">
                     <h4 className="font-medium text-destructive">
@@ -230,7 +237,7 @@ export function EventMovePreview({
                     <ClashList clashes={result.clashes} range={range} />
                   </div>
                 )}
-                {canConfirm ? (
+                {canConfirm && !schedulingOff ? (
                   <p className="text-muted-foreground text-xs">
                     {m.event_move_confirm_hint()}
                   </p>

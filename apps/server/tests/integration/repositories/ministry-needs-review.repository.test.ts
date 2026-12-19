@@ -123,6 +123,7 @@ describe('DrizzleMinistryRepository.listNeedingReviewIds', () => {
     expect(expected.length).toBeLessThan(seeded.length);
 
     const ids = await repository.listNeedingReviewIds({
+      modulesOn: ['scheduling'],
       churchId: CHURCH,
       ministryIds: seeded.map(({ ministryId }) => ministryId),
     });
@@ -147,18 +148,21 @@ describe('DrizzleMinistryRepository.listNeedingReviewIds', () => {
 
     expect(
       await repository.listNeedingReviewIds({
+        modulesOn: ['scheduling'],
         churchId: CHURCH,
         ministryIds: [first],
       }),
     ).toEqual([first]);
     expect(
       await repository.listNeedingReviewIds({
+        modulesOn: ['scheduling'],
         churchId: OTHER_CHURCH,
         ministryIds: [first, second],
       }),
     ).toEqual([]);
     expect(
       await repository.listNeedingReviewIds({
+        modulesOn: ['scheduling'],
         churchId: CHURCH,
         ministryIds: [],
       }),

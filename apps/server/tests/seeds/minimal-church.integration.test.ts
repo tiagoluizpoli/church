@@ -23,6 +23,7 @@ import {
   minimalChurchRecipe,
 } from '@/seeds/recipes/minimal-church';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+import { churchesWithoutSchedulingOn } from '@/tests/test-support/churches-without-scheduling-on';
 import { storedChurchRole } from '@/tests/test-support/stored-church-role';
 import { storedMinistryLevel } from '@/tests/test-support/stored-ministry-level';
 
@@ -105,6 +106,10 @@ describe('minimal Church seed recipe', () => {
       offeredAccessRole: 'admin',
       status: 'accepted',
     });
+  });
+
+  it('leaves Volunteer Scheduling on', async () => {
+    expect(await churchesWithoutSchedulingOn()).toEqual([]);
   });
 
   it('gives the ChurchAdmin and the Volunteer authenticatable accounts', async () => {

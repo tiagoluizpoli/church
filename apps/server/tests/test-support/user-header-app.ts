@@ -20,7 +20,7 @@ export interface UserHeaderCall {
   as: string;
   /** Their Active Church. */
   church: string;
-  method: 'GET' | 'POST' | 'DELETE';
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   /** Below `/api/v1`. */
   path: string;
   payload?: object;
@@ -86,7 +86,12 @@ export async function startUserHeaderApp(): Promise<UserHeaderApp> {
       app.inject({
         method,
         url: `/api/v1${path}`,
-        headers: { [USER_HEADER]: as, [CHURCH_HEADER]: church },
+        headers: {
+          [USER_HEADER]: as,
+          [CHURCH_HEADER]: church,
+          // Redemption forwards a cookie and refuses a request without one.
+          cookie: 'session=test',
+        },
         ...(payload ? { payload } : {}),
       }),
   };

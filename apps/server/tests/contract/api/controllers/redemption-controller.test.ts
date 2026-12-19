@@ -758,6 +758,7 @@ describe('decline endpoints', () => {
       kind: 'reviewable',
       sourceChurchName: 'Riverside Fellowship',
       sourceChurchTimezone: 'America/Sao_Paulo',
+      sourceModulesOn: ['scheduling'],
       destinationChurchName: 'Northgate Community Church',
       endedMemberships: [{ ministryName: 'Hospitality' }],
       withdrawnAssignments: [
@@ -780,6 +781,7 @@ describe('decline endpoints', () => {
       kind: 'reviewable',
       sourceChurchName: 'Riverside Fellowship',
       sourceChurchTimezone: 'America/Sao_Paulo',
+      sourceModulesOn: ['scheduling'],
       destinationChurchName: 'Northgate Community Church',
       endedMemberships: [{ ministryName: 'Hospitality' }],
       withdrawnAssignments: [

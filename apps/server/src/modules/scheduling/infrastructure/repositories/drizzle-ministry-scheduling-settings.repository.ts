@@ -1,11 +1,12 @@
 import { ministry, ministrySchedulingSettings } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { fromDate, nowAsDate } from '@lunalabs/time';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type {
   CreateMinistrySchedulingPartInput,
   GetMinistrySchedulingPartInput,
   ListMinistryDirectionsInput,
+  ListMinistryWorkingMinutesInput,
   ListServingMinistryIdsInput,
   MinistrySchedulingPart,
   MinistrySchedulingSettingsRepository,
@@ -23,6 +24,7 @@ import type {
   DefaultDirection,
   Ministry,
 } from '@/modules/core/domain/entities/ministry';
+import type { MinistryWorkingMinutes } from '@/modules/core/domain/services/planning/running-time-block.types';
 import { mapMinistry } from '@/modules/core/infrastructure/mappers/ministry.mapper';
 import {
   getClient,
@@ -198,6 +200,31 @@ export class DrizzleMinistrySchedulingSettingsRepository
   }: ListServingMinistryIdsInput): Promise<MinistryId[]> {
     const db = getClient({ db: this.db, tx });
     return selectServingMinistryIds({ db, churchId, ministryIds });
+  }
+
+  async listWorkingMinutes({
+    churchId,
+    ministryIds,
+    tx,
+  }: ListMinistryWorkingMinutesInput): Promise<MinistryWorkingMinutes[]> {
+    if (ministryIds.length === 0) return [];
+    const { ministryId, prepMinutes, wrapUpMinutes } =
+      ministrySchedulingSettings;
+    // list-order: the Ministry is the table's primary key
+    const rows = await getClient({ db: this.db, tx })
+      .select({ ministryId, prepMinutes, wrapUpMinutes })
+      .from(ministrySchedulingSettings)
+      .where(
+        and(
+          withChurchIsolation({ table: ministrySchedulingSettings, churchId }),
+          inArray(ministryId, ministryIds),
+        ),
+      )
+      .orderBy(asc(ministryId));
+    return rows.map((row) => ({
+      ...row,
+      ministryId: row.ministryId as MinistryId,
+    }));
   }
 
   async listDirections({

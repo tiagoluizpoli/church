@@ -194,22 +194,26 @@ async function signIn({ persona = 'admin' }: SignInInput = {}) {
     user: { id: seed.adminUserId },
     session: { activeOrganizationId: null },
   } as never);
-  activeChurchResolver.resolve.mockResolvedValue({
-    status: 'resolved',
-    churchId: seed.churchAId,
-    volunteerId: null,
-    autoSelected: false,
-  });
-  actorRepository.resolveActor.mockResolvedValue({
+  // As in production, the request carries the caller the resolution read.
+  const actor = {
     userId: UserId.from(seed.adminUserId),
     activeChurchId: churchId,
     volunteerId: null,
     churchMembership: {
       churchId,
       accessRoles: persona === 'admin' ? ['admin'] : [],
+      modulesOn: ['scheduling'],
     },
     ministryMemberships: [],
+  };
+  activeChurchResolver.resolve.mockResolvedValue({
+    status: 'resolved',
+    churchId: seed.churchAId,
+    volunteerId: null,
+    autoSelected: false,
+    actor,
   });
+  actorRepository.resolveActor.mockResolvedValue(actor);
   return seed;
 }
 
@@ -528,15 +532,23 @@ describe('GET /admin/cycles/:cycleId/open-summary', () => {
     expect((await getSummary({ cycleId: target.id })).statusCode).toBe(403);
     expect((await open({ cycleId: target.id })).statusCode).toBe(403);
 
-    actorRepository.resolveActor.mockResolvedValue({
+    const admin = {
       userId: UserId.from(seed.adminUserId),
       activeChurchId: ChurchId.from(seed.churchAId),
       volunteerId: null,
       churchMembership: {
         churchId: ChurchId.from(seed.churchAId),
         accessRoles: ['admin'],
+        modulesOn: ['scheduling'],
       },
       ministryMemberships: [],
+    };
+    activeChurchResolver.resolve.mockResolvedValue({
+      status: 'resolved',
+      churchId: seed.churchAId,
+      volunteerId: null,
+      autoSelected: false,
+      actor: admin,
     });
     const missing = await getSummary({ cycleId: crypto.randomUUID() });
     const foreignSummary = await getSummary({ cycleId: foreign.id });

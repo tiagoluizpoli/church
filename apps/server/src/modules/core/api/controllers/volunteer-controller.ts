@@ -9,6 +9,7 @@ import {
   type VolunteerDashboardSchemas,
   volunteerDashboardSchemas,
 } from '../dtos/volunteer.dto';
+import { requestModulesOn } from '../utils/request-caller';
 import type { VolunteerControllerDependencies } from './volunteer-controller.types';
 import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
 import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
@@ -77,6 +78,7 @@ export class VolunteerController implements FastifyController {
           userId: request.userId,
           volunteerId: request.volunteerId as VolunteerId,
           churchId: request.churchId,
+          modulesOn: requestModulesOn({ request }),
         });
         return reply.send(volunteerMapper.dashboardToResponse(dashboard));
       },

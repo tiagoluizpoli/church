@@ -1,5 +1,4 @@
 import { addMilliseconds, compareInstants, now } from '@lunalabs/time';
-import { z } from 'zod';
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
 import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
 import type {
@@ -12,7 +11,6 @@ import type {
   IOwnershipTransferManager,
   MayChangeOwnershipInput,
   OwnershipTransferRecipients,
-  OwnershipTransferWait,
   ReadOwnershipTransferWaitInput,
   StartOwnershipTransferOutcome,
   StartOwnershipTransferRequest,
@@ -29,10 +27,13 @@ import type {
   PersonOwnershipTransfer,
 } from '../domain/entities/ownership-transfer';
 import type { CoreNotificationRequestSchemas } from '../domain/notification-kinds';
+import {
+  HOUR_MS,
+  MAX_WAIT_HOURS,
+  parseWaitHours,
+} from '../domain/services/settings/wait-hours';
+import type { WaitHours } from '../domain/services/settings/wait-hours.types';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
-
-const HOUR_MS = 60 * 60 * 1000;
-const waitHoursSchema = z.number().int().min(1);
 
 /**
  * The Owner hands the Church to another Church Member (#1544). Every change
@@ -98,7 +99,7 @@ export class DbOwnershipTransferManager implements IOwnershipTransferManager {
       if (isInvalid) {
         // Never the value: it is free-form operator input.
         logError(
-          `[OwnershipTransfer] ownership_transfer_wait is not a whole number of hours of at least 1; using ${waitHours}`,
+          `[OwnershipTransfer] ownership_transfer_wait is not a whole number of hours from 1 to ${MAX_WAIT_HOURS}; using ${waitHours}`,
         );
       }
       const requestedAt = now();
@@ -301,18 +302,12 @@ export class DbOwnershipTransferManager implements IOwnershipTransferManager {
     return decision.allowed;
   }
 
-  /** The operator's wait; a missing or wrong one is the default, never "no wait". */
   private async readWait({
     tx,
-  }: ReadOwnershipTransferWaitInput): Promise<OwnershipTransferWait> {
+  }: ReadOwnershipTransferWaitInput): Promise<WaitHours> {
     const stored =
       await this.platformSettingsRepository.findOwnershipTransferWait({ tx });
-    const parsed = waitHoursSchema.safeParse(stored);
-    if (parsed.success) return { waitHours: parsed.data, isInvalid: false };
-    return {
-      waitHours: this.defaultWaitHours,
-      isInvalid: stored !== undefined,
-    };
+    return parseWaitHours({ stored, defaultHours: this.defaultWaitHours });
   }
 }
 

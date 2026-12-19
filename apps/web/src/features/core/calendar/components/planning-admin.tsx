@@ -34,6 +34,7 @@ import {
   WorkspaceIntroPanel,
   WorkspacePage,
 } from '@/components/workspace-page';
+import { useModuleOff } from '@/shared/hooks/use-module-off';
 
 const CYCLES_PATH = '/app/cycles';
 
@@ -58,6 +59,7 @@ function isReviewingCyclePath({ pathname }: PathnameInput): boolean {
 function describePlanningIntro({
   pathname,
   selectedCycleName,
+  schedulingOff,
 }: DescribePlanningIntroInput): PlanningIntroContent {
   if (isTemplatesPath({ pathname })) {
     return {
@@ -69,7 +71,9 @@ function describePlanningIntro({
   if (isReviewingCyclePath({ pathname }) && selectedCycleName) {
     return {
       title: selectedCycleName,
-      description: m.cycle_review_description(),
+      description: schedulingOff
+        ? m.cycle_review_description_scheduling_off()
+        : m.cycle_review_description(),
     };
   }
 
@@ -89,6 +93,7 @@ export function PlanningAdmin() {
 
 function PlanningAdminLayout() {
   const isAccessDenied = useIsPlanningAccessDenied();
+  const schedulingOff = useModuleOff({ module: 'scheduling' });
   const location = useLocation();
 
   if (isAccessDenied) {
@@ -114,6 +119,7 @@ function PlanningAdminLayout() {
   const intro = describePlanningIntro({
     pathname,
     selectedCycleName: nameAndStatus?.name ?? null,
+    schedulingOff,
   });
 
   return (

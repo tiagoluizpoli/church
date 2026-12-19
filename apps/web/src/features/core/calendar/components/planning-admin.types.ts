@@ -5,6 +5,7 @@ export interface PathnameInput {
 export interface DescribePlanningIntroInput {
   pathname: string;
   selectedCycleName: string | null;
+  schedulingOff: boolean;
 }
 
 export interface PlanningIntroContent {

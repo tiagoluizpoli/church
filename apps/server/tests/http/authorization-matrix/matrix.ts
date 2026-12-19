@@ -235,14 +235,13 @@ export function describeRowGroup<Targets>(group: RowGroup<Targets>): void {
         },
       });
       const { method, route, operationId } = operation;
-      const rowExpected = operation.expected[persona];
       const expected = schedulingOff
         ? expectedWithSchedulingOff({
             operationId,
             persona,
-            expected: rowExpected,
+            expected: operation.expected,
           })
-        : rowExpected;
+        : operation.expected[persona];
       recordObserved({ group, operation, persona, observed, schedulingOff });
       expect(observed).toEqual(expected);
       // A Module that is off refuses before its permission is asked.

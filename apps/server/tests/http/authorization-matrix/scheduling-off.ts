@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { churchModule, db } from '@church/db';
 import { and, eq } from 'drizzle-orm';
 import { denied, type Expectation } from './matrix';
@@ -38,8 +39,16 @@ export function isSchedulingOperation({
 
 export interface ExpectedWithSchedulingOffInput extends SchedulingOffInput {
   persona: PersonaKey;
-  /** The row's answer with it on. */
-  expected: Expectation;
+  /** The row's answers with it on. */
+  expected: Record<PersonaKey, Expectation>;
+}
+
+/** Fastify's own answer for a route nobody registered, such as a parked one. */
+const UNSERVED = denied(404, 'Not Found');
+
+/** A parked route is not served: it answers even the signed out with Fastify's own 404. */
+function isServed({ signedOut }: Record<PersonaKey, Expectation>): boolean {
+  return !isDeepStrictEqual(signedOut, UNSERVED);
 }
 
 /** What a persona gets while Igreja Semente has Volunteer Scheduling off. */
@@ -50,8 +59,9 @@ export function expectedWithSchedulingOff({
 }: ExpectedWithSchedulingOffInput): Expectation {
   const refused =
     isSchedulingOperation({ operationId }) &&
+    isServed(expected) &&
     MEMBERS_OF_THE_OFF_CHURCH.has(persona);
-  return refused ? denied(403, 'MODULE_OFF') : expected;
+  return refused ? denied(403, 'MODULE_OFF') : expected[persona];
 }
 
 export interface TurnSchedulingOffInput {

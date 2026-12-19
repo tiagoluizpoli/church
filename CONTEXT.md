@@ -79,7 +79,7 @@ The Owner's request to hand the Owner role to another Church Member. It needs no
 _Avoid_: Ownership handover, transfer request, acceptance
 
 **Module** (pt-BR: Módulo):
-A part of the product that is turned on or off per Church as a whole, such as Volunteer Scheduling or Kids. A Module is either included, and so always on, or paid, and so on only while its Church pays for it. A Module that is off keeps its data, hidden, for a retention period the Platform Operator sets (12 months by default), and turning it on again in that time brings everything back; once the period ends, that Module's own data is deleted, with warnings to the Owner and Finance beforehand. Core data is never deleted this way. A Module turned off while one of its time blocks is running stays on until that block ends, for at most a day.
+A part of the product that is turned on or off per Church as a whole, such as Volunteer Scheduling or Kids. A Module is either included, and so always on, or paid, and so on only while its Church pays for it. A Module that is off keeps its data, hidden, for a retention period the Platform Operator sets (12 months by default), and turning it on again in that time brings everything back; once the period ends, that Module's own data is deleted, with warnings to the Owner and Finance beforehand. Core data is never deleted this way. A Module with no record for a Church is off there. A Module turned off while one of its time blocks is running stays on until that block ends, for at most a day.
 _Avoid_: Feature, plan, add-on, package
 
 **Core** (pt-BR: Base):

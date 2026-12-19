@@ -42,6 +42,8 @@ type PersonaAnswers = Record<string, boolean>;
 let world: MatrixWorld;
 let ministries: Labelled[];
 const answers = new Map<PersonaKey, PersonaAnswers>();
+/** Each persona's answer, read before any case turned anything off. */
+const firstRead = new Map<PersonaKey, CallerAnswer | null>();
 
 async function readCapabilities(key: PersonaKey): Promise<CallerAnswer | null> {
   const { cookie } = world.personas[key];
@@ -90,7 +92,9 @@ beforeAll(async () => {
     label: `${slug}/${name}`,
   }));
   for (const key of PERSONA_KEYS) {
-    answers.set(key, askAll(key, await readCapabilities(key)));
+    const answer = await readCapabilities(key);
+    firstRead.set(key, answer);
+    answers.set(key, askAll(key, answer));
   }
 }, 120_000);
 
@@ -181,7 +185,6 @@ describe('the rules in the capabilities answer', () => {
   it.each(
     PERSONA_KEYS,
   )('%s: turned off and on again, gets the same answer: grants are untouched', async (key) => {
-    const before = await readCapabilities(key);
     const after = await runRolledBack({
       pool: world.appPool,
       run: async () => {
@@ -194,7 +197,8 @@ describe('the rules in the capabilities answer', () => {
         return { off, on: await readCapabilities(key) };
       },
     });
-    expect(after.on).toEqual(before);
+    expect(after.on).toEqual(firstRead.get(key));
+    expect(await readCapabilities(key)).toEqual(firstRead.get(key));
   });
 
   it('sends the own permissions by name, with no condition', async () => {

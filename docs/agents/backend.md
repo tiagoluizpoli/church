@@ -144,6 +144,32 @@ A new Module also joins `main/di/permission-catalog.ts` and its `.types.ts`, and
 its operations join the two lists in `tests/http/authorization-matrix/`
 (`declared-operations.test.ts`, `asked-permissions.ts`).
 
+**A Module that is off.** Each Church's paid Modules are on or off in
+`church_module`, one row per Church and Module, keyed by the prefix its
+permissions carry (`scheduling`). A Module with no row is off; Core (`core`)
+and Billing (`billing`) are always on and have no row. `createChurch` in
+`packages/db/src/tenancy.ts` writes Scheduling on in its own transaction, so
+provisioning, init-system, the seeds and the fixtures all get it: never write a
+Church another way. A test that builds a caller by hand says which Modules are
+on (`churchMembership.modulesOn`).
+
+- The state is a fact of the caller, read in the Church Membership query
+  (`DrizzleAuthorityActorResolver`): one request reads it once, with no query
+  of its own. A check inside a transaction reads the caller again, so it sees
+  the current state.
+- `AuthorityService` is the only gate. It builds access without the
+  permissions of a Module that is off (the catalog's generic `keep`
+  condition; `@lunalabs/permissions` names no Module), for decisions, list
+  filters and the rules in the capabilities answer, and refuses `MODULE_OFF`
+  after the Church Membership checks and before the permission and the record.
+  Roles and grants are never touched.
+- Every guard in `api/auth/permission-access.ts` answers 403 `MODULE_OFF`
+  through `refusalOf`, also where it would answer 404. An application class
+  that turns a refusal into an error of its own passes `MODULE_OFF` on as
+  `ModuleOffError`.
+- The capabilities answer lists the Modules that are on (`modulesOn`), so the
+  browser can tell "off" from "not yours".
+
 **Reading access in SQL.** Use the conditions in
 `modules/core/infrastructure/repositories/access-conditions.ts`
 (`isChurchAdmin`, `isChurchOwner`, `leadsMinistry`), never the grant table. They

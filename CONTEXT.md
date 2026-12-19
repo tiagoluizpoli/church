@@ -79,7 +79,7 @@ The Owner's request to hand the Owner role to another Church Member. It needs no
 _Avoid_: Ownership handover, transfer request, acceptance
 
 **Module** (pt-BR: Módulo):
-A part of the product that is turned on or off per Church as a whole, such as Volunteer Scheduling or Kids. A Module is either included, and so always on, or paid, and so on only while its Church pays for it. A Module that is off keeps its data, hidden, for a retention period the Platform Operator sets (12 months by default), and turning it on again in that time brings everything back; once the period ends, that Module's own data is deleted, with warnings to the Owner and Finance beforehand. Core data is never deleted this way. A Module with no record for a Church is off there. A Module turned off while one of its time blocks is running stays on until that block ends, for at most a day.
+A part of the product that is turned on or off per Church as a whole, such as Volunteer Scheduling or Kids. A Module is either included, and so always on, or paid, and so on only while its Church pays for it. A Module that is off keeps its data, hidden, for a retention period the Platform Operator sets (12 months by default), and turning it on again in that time brings everything back; once the period ends, that Module's own data is deleted, with warnings to the Owner and Finance beforehand. Core data is never deleted this way. A Module with no record for a Church is off there. A Module turned off during a Running time block, any one of the Church and not only one of that Module's, stays on until none is running, for at most a day unless the Platform Operator sets another limit; until then the turn-off can be cancelled.
 _Avoid_: Feature, plan, add-on, package
 
 **Core** (pt-BR: Base):
@@ -131,7 +131,7 @@ A record of one change the Platform Operator made to a Church, such as provision
 _Avoid_: Admin log, operator note
 
 **Billing Lock** (pt-BR: Bloqueio por inadimplência):
-The state of a Church whose Bill is still unpaid after the Grace Period: its paid Modules become read-only, Core keeps working, no data is deleted, and it ends as soon as every overdue Bill is paid. An unpaid Bill stays owed until it is paid or the Platform Operator waives it; turning Modules off does not cancel it, and no paid Module can be turned on while it lasts. Read-only means nothing new is started or changed, while what is already there can be seen and exported and a child already checked in can always go home. It never starts in the middle of a running time block: it waits until the block ends, for at most a day.
+The state of a Church whose Bill is still unpaid after the Grace Period: its paid Modules become read-only, Core keeps working, no data is deleted, and it ends as soon as every overdue Bill is paid. An unpaid Bill stays owed until it is paid or the Platform Operator waives it; turning Modules off does not cancel it, and no paid Module can be turned on while it lasts. Read-only means nothing new is started or changed, while what is already there can be seen and exported and a child already checked in can always go home. It never starts during a Running time block: it waits until none is running, for at most a day unless the Platform Operator sets another limit.
 _Avoid_: Suspension, block, cancellation
 
 **Module Setup** (pt-BR: Configuração do módulo):
@@ -153,6 +153,10 @@ _Avoid_: lead time, buffer, setup time
 **Wrap-up time** (pt-BR: Tempo de encerramento):
 How long after a block, or after the Ministry's last Shift in it, a Ministry keeps working in one Module, such as checking children out or turning gear off. Kept like Prep time, per Module and Ministry, 0 by default. It extends the Ministry's last Shift only for clash warnings: it warns and never blocks.
 _Avoid_: buffer, teardown
+
+**Running time block** (pt-BR: Horário em andamento):
+An EventTimeBlock that isn't cancelled, nor its Event, from the earliest Prep time to the latest Wrap-up time of the Ministries serving it, or from its own start to its own end when none does. Any block of the Church counts, whichever Module it matters to, hidden ones and those of a Draft Cycle included. Prep and Wrap-up time come only from Modules that are on.
+_Avoid_: live block, active block, current service
 
 **Church Membership**:
 The Scoped Membership that makes a Person a Church Member. It says that they belong to the Church, not what they manage there, which comes from the Access Roles they hold, and it is independent of whether the Person is a Volunteer. Only a ChurchAdmin makes a Church Member a ChurchAdmin or takes that away again. Nobody can do either to the Owner, so a Church always has somebody who manages it.

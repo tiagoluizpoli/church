@@ -169,6 +169,18 @@ on (`churchMembership.modulesOn`).
   `ModuleOffError`.
 - The capabilities answer lists the Modules that are on (`modulesOn`), so the
   browser can tell "off" from "not yours".
+- `DbChurchModuleManager` is the only writer after `createChurch`. Every change
+  takes the Church lock first (`ChurchAccessRepository.lockChurch`) and decides
+  from what it reads after it: the state, the caller's permission and the time.
+  Each writes its one `identity_audit` row in the same transaction. A cancel
+  never writes `is_on`, and asking for `on` never cancels a turn-off that waits.
+- A turn-off waits while a time block of the Church is running, at most
+  [the platform's longest wait](../operations/module-turn-off.md); the timed job
+  `modules.apply-turn-offs` applies it.
+- `RunningTimeBlockReader` (`IRunningTimeBlockReader`) answers whether any block
+  of a Church runs at an instant, for whoever asks. A Module that Ministries
+  serve names itself on `IServedModule.module` and answers their Prep and
+  Wrap-up minutes in `listWorkingMinutes`; Core asks only the Modules that are on.
 
 **Reading access in SQL.** Use the conditions in
 `modules/core/infrastructure/repositories/access-conditions.ts`
@@ -253,8 +265,10 @@ doc comment has them in general words):
   next one starts.
 - **Small batches.** Ten minutes is the limit for every job. A job that can
   grow with the number of Churches works in small batches and leaves the rest
-  for its next run. One exception: completing due Ownership Transfers reads
-  batch after batch in one run. A transfer whose time has come may not wait for
+  for its next run. Two exceptions read batch after batch in one run. Applying
+  Modules' turn-offs: one that still waits for a running block stays in the
+  list, and must not hide those behind it. And completing due Ownership
+  Transfers. A transfer whose time has come may not wait for
   a later run, and each has its own transaction, because "a failing one never
   blocks another Church's" (spec
   [#1544](https://github.com/tiagoluizpoli/church/issues/1544)). Without a

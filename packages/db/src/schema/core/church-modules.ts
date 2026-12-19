@@ -47,7 +47,7 @@ export const churchModule = pgTable(
   },
   (table) => [
     primaryKey({ columns: [table.churchId, table.module] }),
-    // The waiting turn-offs, the one due first first.
+    // The waiting turn-offs, in the order they fall due.
     index('church_module_off_waiting_idx')
       .on(table.offLatestAt, table.churchId, table.module)
       .where(sql`${table.offRequestedAt} is not null`),

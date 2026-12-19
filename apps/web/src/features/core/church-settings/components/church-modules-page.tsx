@@ -1,0 +1,420 @@
+import { m } from '@church/i18n/messages';
+import { Check } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
+import { toast } from 'sonner';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Pending } from '@/components/ui/pending';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Spinner } from '@/components/ui/spinner';
+import { Switch } from '@/components/ui/switch';
+import {
+  WorkspaceIntroPanel,
+  WorkspacePage,
+} from '@/components/workspace-page';
+import {
+  useAccessFollowsModules,
+  useCancelModuleTurnOff,
+  useChurchModules,
+  useSaveChurchModules,
+} from '@/features/core/church-settings/church-modules-queries';
+import type {
+  ChurchModule,
+  IsUnsavedInput,
+  ModuleNotice,
+  ModuleRowProps,
+  ModulesDraft,
+  ModulesListProps,
+  TurnOffMeaningProps,
+} from '@/features/core/church-settings/components/church-modules-page.types';
+import { LeaveGuard } from '@/shared/components/leave-guard';
+import { RetryAlert } from '@/shared/components/retry-alert';
+import { useTimezone } from '@/shared/hooks/use-timezone';
+import {
+  formatCalendarDateOnly,
+  formatInstantOf,
+} from '@/shared/utils/church-time';
+import type { SwitchableModule } from '@/shared/utils/module-state.types';
+
+/** Each Module's own words; one the app doesn't know yet has no row. */
+const MODULE_TEXTS = {
+  scheduling: {
+    name: m.church_modules_scheduling_name,
+    description: m.church_modules_scheduling_description,
+    turnOnPoints: [
+      m.church_modules_scheduling_turn_on_everyone,
+      m.church_modules_scheduling_turn_on_kept,
+    ],
+    waiting: m.church_modules_scheduling_waiting,
+    offKept: m.church_modules_scheduling_off_kept,
+    cancelled: m.church_modules_scheduling_turn_off_cancelled,
+    cancelTooLate: m.church_modules_scheduling_cancel_too_late,
+  },
+} satisfies Record<SwitchableModule, object>;
+
+const INCLUDED = [
+  m.church_modules_included_people,
+  m.church_modules_included_ministries,
+  m.church_modules_included_events,
+  m.church_modules_included_identity,
+  m.church_modules_included_notifications,
+];
+
+const isKnown = (module: string): module is SwitchableModule =>
+  module in MODULE_TEXTS;
+
+function isUnsaved({ item, draft }: IsUnsavedInput): boolean {
+  const { module, isOn, turningOff } = item;
+  const wanted = draft[module];
+  return wanted !== undefined && wanted !== isOn && !turningOff;
+}
+
+function confirmLabel(count: number): string {
+  if (count === 0) return m.church_modules_confirm();
+  return count === 1
+    ? m.church_modules_confirm_one()
+    : m.church_modules_confirm_many({ count });
+}
+
+/** What goes and what stays, with the Open Cycles whose Schedules people stop seeing. */
+function TurnOffMeaning({ openCycles }: TurnOffMeaningProps) {
+  return (
+    <ul className="list-disc space-y-1 ps-5">
+      <li>{m.church_modules_scheduling_turn_off_everyone()}</li>
+      <li>{m.church_modules_scheduling_turn_off_kept()}</li>
+      {openCycles.length > 0 ? (
+        <li>
+          {openCycles.length === 1
+            ? m.church_modules_scheduling_turn_off_cycle_one()
+            : m.church_modules_scheduling_turn_off_cycles()}
+          <ul className="mt-1 space-y-1">
+            {openCycles.map(({ name, endDate }) => (
+              <li key={`${name}-${endDate}`} className="break-words">
+                {m.church_modules_cycle({
+                  name,
+                  date: formatCalendarDateOnly({ value: endDate }),
+                })}
+              </li>
+            ))}
+          </ul>
+        </li>
+      ) : null}
+    </ul>
+  );
+}
+
+function ModuleRow({
+  item,
+  openCycles,
+  isUnsaved: unsaved,
+  isSaving,
+  notice,
+  onFlip,
+  onNotice,
+}: ModuleRowProps) {
+  const { module, isOn, turningOff } = item;
+  const texts = MODULE_TEXTS[module];
+  const { churchTimezone } = useTimezone();
+  const cancel = useCancelModuleTurnOff();
+  const switchRef = useRef<HTMLElement>(null);
+  const id = useId();
+
+  const cancelTurnOff = () => {
+    if (cancel.isPending) return;
+    // This button leaves with the wait; the switch stays.
+    switchRef.current?.focus();
+    onNotice(undefined);
+    cancel.mutate(
+      { module },
+      {
+        onSuccess: ({ isOn: staysOn }) => {
+          if (staysOn) toast.success(texts.cancelled());
+          else onNotice('cancel-too-late');
+        },
+      },
+    );
+  };
+
+  return (
+    <li
+      aria-labelledby={`${id}-name`}
+      className="flex items-start gap-4 py-4 first:pt-0 last:pb-0"
+    >
+      <Switch
+        ref={switchRef}
+        id={`${id}-switch`}
+        aria-describedby={`${id}-description ${id}-state`}
+        checked={unsaved ? !isOn : isOn}
+        // Not disabled, so it keeps the focus; while a turn-off waits only Cancelar cancels it.
+        readOnly={isSaving || cancel.isPending || turningOff !== null}
+        onCheckedChange={onFlip}
+        className="data-readonly:cursor-not-allowed data-readonly:opacity-50"
+      />
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex min-h-6 flex-wrap items-center gap-2">
+          <Label
+            id={`${id}-name`}
+            htmlFor={`${id}-switch`}
+            className="font-semibold text-base"
+          >
+            {texts.name()}
+          </Label>
+          <span
+            id={`${id}-state`}
+            aria-live="polite"
+            className="inline-flex empty:hidden"
+          >
+            {unsaved ? (
+              <Badge variant="secondary">{m.church_modules_unsaved()}</Badge>
+            ) : turningOff ? (
+              <Badge
+                variant="outline"
+                className="border-amber-600/40 bg-amber-500/8 text-amber-700 dark:text-amber-300"
+              >
+                {m.church_modules_turning_off()}
+              </Badge>
+            ) : isOn ? null : (
+              <Badge variant="outline">{m.church_modules_off()}</Badge>
+            )}
+          </span>
+        </div>
+        <p
+          id={`${id}-description`}
+          className="text-pretty text-muted-foreground text-sm"
+        >
+          {texts.description()}
+        </p>
+        <div
+          aria-live="polite"
+          className="max-w-[72ch] space-y-1 text-pretty pt-1 text-sm empty:hidden"
+        >
+          {notice ? (
+            <p className="font-medium">
+              {notice === 'cancel-too-late'
+                ? texts.cancelTooLate()
+                : m.church_modules_already_changed()}
+            </p>
+          ) : null}
+          {unsaved && isOn ? <TurnOffMeaning openCycles={openCycles} /> : null}
+          {unsaved && !isOn ? (
+            <ul className="list-disc space-y-1 ps-5">
+              {texts.turnOnPoints.map((point) => (
+                <li key={point()}>{point()}</li>
+              ))}
+            </ul>
+          ) : null}
+          {turningOff ? (
+            <p>
+              {texts.waiting({
+                time: formatInstantOf({
+                  value: turningOff.latestAt,
+                  timeZone: churchTimezone,
+                }),
+              })}
+            </p>
+          ) : null}
+          {!isOn && !unsaved ? <p>{texts.offKept()}</p> : null}
+        </div>
+        {turningOff ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-2 max-md:min-h-11"
+            disabled={cancel.isPending}
+            onClick={cancelTurnOff}
+          >
+            {cancel.isPending ? <Spinner /> : null}
+            {m.church_modules_cancel_turn_off()}
+          </Button>
+        ) : null}
+        {cancel.isError && turningOff ? (
+          <p role="alert" className="text-destructive text-sm">
+            {m.church_modules_cancel_failed()}
+          </p>
+        ) : null}
+      </div>
+    </li>
+  );
+}
+
+/** A flipped switch is a draft; one button confirms them all, and the server's answer is what shows. */
+function ModulesList({ modules, openCycles }: ModulesListProps) {
+  const save = useSaveChurchModules();
+  const [draft, setDraft] = useState<ModulesDraft>({});
+  const [notices, setNotices] = useState<
+    Partial<Record<SwitchableModule, ModuleNotice>>
+  >({});
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  const unsaved = modules.filter((item) => isUnsaved({ item, draft }));
+  const count = unsaved.length;
+
+  const overtaken = modules.filter(
+    ({ module }) =>
+      draft[module] !== undefined &&
+      !unsaved.some((item) => item.module === module),
+  );
+  if (overtaken.length > 0 && !save.isPending) {
+    // Made elsewhere meanwhile: the draft goes, and the row says so.
+    const kept = { ...draft };
+    const said = { ...notices };
+    for (const { module } of overtaken) {
+      delete kept[module];
+      said[module] = 'already-changed';
+    }
+    setDraft(kept);
+    setNotices(said);
+  }
+
+  const flip = ({ module, isOn }: ChurchModule) => {
+    save.reset();
+    setNotices({});
+    const { [module]: flipped, ...others } = draft;
+    setDraft(
+      flipped === undefined ? { ...others, [module]: !isOn } : { ...others },
+    );
+  };
+
+  const confirm = () => {
+    if (count === 0 || save.isPending) return;
+    setNotices({});
+    save.mutate(
+      unsaved.map(({ module, isOn }) => ({ module, isOn: !isOn })),
+      {
+        onSuccess: (answer) => {
+          setDraft({});
+          // A turn-off that waits isn't done: its row says so.
+          if (!answer.modules.some(({ turningOff }) => turningOff)) {
+            toast.success(m.church_modules_saved_toast());
+          }
+        },
+      },
+    );
+  };
+
+  return (
+    <>
+      <ul className="divide-y divide-border">
+        {modules.map((item) => (
+          <ModuleRow
+            key={item.module}
+            item={item}
+            openCycles={openCycles}
+            isUnsaved={unsaved.includes(item)}
+            isSaving={save.isPending}
+            notice={notices[item.module]}
+            onFlip={() => flip(item)}
+            onNotice={(notice) =>
+              setNotices({ ...notices, [item.module]: notice })
+            }
+          />
+        ))}
+      </ul>
+      <div className="space-y-2 border-t pt-4">
+        {save.isError && count > 0 ? (
+          <p role="alert" className="text-destructive text-sm">
+            {m.church_modules_save_failed()}
+          </p>
+        ) : null}
+        <div className="flex flex-wrap gap-2">
+          <Button
+            ref={confirmRef}
+            type="button"
+            // Not disabled, so it keeps the focus after a save.
+            aria-disabled={count === 0 || save.isPending}
+            className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50 max-md:min-h-11"
+            onClick={confirm}
+          >
+            {save.isPending ? <Spinner /> : null}
+            {save.isPending ? m.church_modules_saving() : confirmLabel(count)}
+          </Button>
+          {count > 0 && !save.isPending ? (
+            <Button
+              type="button"
+              variant="ghost"
+              className="max-md:min-h-11"
+              onClick={() => {
+                confirmRef.current?.focus();
+                save.reset();
+                setDraft({});
+              }}
+            >
+              {m.church_modules_undo()}
+            </Button>
+          ) : null}
+        </div>
+      </div>
+      <LeaveGuard
+        shouldBlock={() => count > 0 || save.isPending}
+        description={m.church_modules_leave_description()}
+      />
+    </>
+  );
+}
+
+/** What the whole Church has on (spec #1549): the Owner and Admins only. */
+export function ChurchModulesPage() {
+  const modulesQuery = useChurchModules();
+  const { data } = modulesQuery;
+  useAccessFollowsModules(data?.modules);
+  const listTitleId = useId();
+  const includedTitleId = useId();
+  const modules = data?.modules.flatMap(({ module, ...state }) =>
+    isKnown(module) ? [{ ...state, module }] : [],
+  );
+
+  return (
+    <WorkspacePage>
+      <WorkspaceIntroPanel
+        title={m.nav_modules()}
+        description={m.church_modules_description()}
+        autoFocusTitle
+      />
+      <section
+        aria-labelledby={listTitleId}
+        className="surface-panel max-w-3xl space-y-4 p-4"
+      >
+        <h2 id={listTitleId} className="font-semibold text-lg">
+          {m.church_modules_list_title()}
+        </h2>
+        {data && modules ? (
+          <ModulesList modules={modules} openCycles={data.openCycles} />
+        ) : modulesQuery.isError ? (
+          <RetryAlert
+            testId="church-modules-error"
+            message={m.church_modules_load_failed()}
+            onRetry={() => modulesQuery.refetch()}
+          />
+        ) : (
+          <Pending label={m.church_modules_loading()}>
+            <Skeleton className="h-28 w-full" />
+          </Pending>
+        )}
+      </section>
+      <section
+        aria-labelledby={includedTitleId}
+        className="surface-panel max-w-3xl space-y-3 p-4"
+      >
+        <div className="space-y-1">
+          <h2 id={includedTitleId} className="font-semibold text-lg">
+            {m.church_modules_included_title()}
+          </h2>
+          <p className="text-muted-foreground text-sm">
+            {m.church_modules_included_description()}
+          </p>
+        </div>
+        <ul className="grid gap-2 text-sm sm:grid-cols-2">
+          {INCLUDED.map((label) => (
+            <li key={label()} className="flex items-start gap-2">
+              <Check
+                aria-hidden
+                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+              />
+              {label()}
+            </li>
+          ))}
+        </ul>
+      </section>
+    </WorkspacePage>
+  );
+}

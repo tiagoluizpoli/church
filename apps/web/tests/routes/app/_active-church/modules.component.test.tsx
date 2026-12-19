@@ -1,0 +1,493 @@
+import { m } from '@church/i18n/messages';
+import { focusManager } from '@tanstack/react-query';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type {
+  GetChurchModules200,
+  UpdateChurchModulesBody,
+} from '@/infrastructure/api/churchAPI.schemas';
+import { resolvedActiveChurchStatus } from '@/tests/setup/active-church';
+import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
+import type { ChildrenProps } from '@/tests/setup/children-props';
+import { mswServer } from '@/tests/setup/msw';
+import { renderRoute } from '@/tests/setup/render-route';
+import { queryClient } from '@/utils/api';
+
+vi.mock('@/lib/auth-client', () => ({
+  authClient: {
+    getSession: vi
+      .fn()
+      .mockResolvedValue({ data: { user: { id: 'u1' }, session: {} } }),
+    useSession: () => ({ data: { user: { name: 'Any Caller' } } }),
+  },
+}));
+vi.mock('@/components/app-shell', () => ({
+  AppShell: ({ children }: ChildrenProps) => children,
+}));
+vi.mock('@/components/theme-provider', () => ({
+  ThemeProvider: ({ children }: ChildrenProps) => children,
+}));
+vi.mock('@/components/ui/sonner', async () => ({
+  Toaster: (await import('sonner')).Toaster,
+}));
+
+const API = 'http://localhost:3000/api/v1';
+const MODULES = `${API}/church-settings/modules`;
+const MINUTE_MS = 60_000;
+const WAITING = {
+  requestedAt: '2026-12-19T22:00:00.000Z',
+  latestAt: '2026-12-20T22:00:00.000Z',
+};
+const OPEN_CYCLES = [
+  { name: 'Dezembro 2026', endDate: '2026-12-31' },
+  { name: 'Novembro 2026', endDate: '2026-11-30' },
+];
+const NAME = 'Escala de voluntários';
+
+type Stored = Omit<GetChurchModules200['modules'][number], 'module'>;
+
+/** The server: one Church's stored state, and what each change does to it. */
+let stored: Stored;
+let openCycles: GetChurchModules200['openCycles'];
+/** A time block is running: a turn-off waits. */
+let running: boolean;
+let caller: Parameters<typeof callerCapabilitiesFixture>[0];
+let saved: UpdateChurchModulesBody[];
+let reads: number;
+let cancels: number;
+
+const answer = (): GetChurchModules200 => ({
+  modules: [{ module: 'scheduling', ...stored }],
+  openCycles,
+});
+
+beforeEach(() => {
+  stored = { isOn: true, turningOff: null };
+  openCycles = OPEN_CYCLES;
+  running = false;
+  caller = { isChurchAdmin: true, hasVolunteerMembership: true };
+  saved = [];
+  reads = 0;
+  cancels = 0;
+  mswServer.use(
+    http.get(`${API}/active-church/status`, () =>
+      HttpResponse.json(
+        resolvedActiveChurchStatus({ timezone: 'America/Sao_Paulo' }),
+      ),
+    ),
+    http.get(`${API}/active-church/options`, () =>
+      HttpResponse.json({ churches: [] }),
+    ),
+    http.get(`${API}/notifications`, () =>
+      HttpResponse.json({ items: [], unreadCount: 0, nextCursor: null }),
+    ),
+    http.get(`${API}/caller-capabilities`, () =>
+      HttpResponse.json(
+        callerCapabilitiesFixture({ ...caller, schedulingOff: !stored.isOn }),
+      ),
+    ),
+    http.get(MODULES, () => {
+      reads += 1;
+      return HttpResponse.json(answer());
+    }),
+    http.patch(MODULES, async ({ request }) => {
+      const body = (await request.json()) as UpdateChurchModulesBody;
+      saved.push(body);
+      const isOn = body.changes[0]?.isOn;
+      if (isOn) stored.isOn = true;
+      else if (running) stored.turningOff ??= WAITING;
+      else stored.isOn = false;
+      return HttpResponse.json(answer());
+    }),
+    http.delete(`${MODULES}/scheduling/turn-off`, () => {
+      cancels += 1;
+      if (!stored.turningOff) {
+        return HttpResponse.json(
+          { error: 'MODULE_TURN_OFF_NOT_PENDING', message: 'do servidor' },
+          { status: 409 },
+        );
+      }
+      stored.turningOff = null;
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+});
+
+afterEach(() => {
+  queryClient.clear();
+  focusManager.setFocused(undefined);
+  vi.useRealTimers();
+});
+
+const open = () => renderRoute({ initialPath: '/app/modules', queryClient });
+const theSwitch = () => screen.findByRole('switch', { name: NAME });
+const button = (name: string) => screen.getByRole('button', { name });
+const flip = async () => userEvent.click(await theSwitch());
+const returnToTab = () => {
+  act(() => focusManager.setFocused(false));
+  act(() => focusManager.setFocused(true));
+};
+const UNSAVED = 'Mudança não salva';
+const CONFIRM_ONE = 'Confirmar 1 mudança';
+
+describe('who opens Módulos', () => {
+  it.each([
+    ['a Church Member', {}],
+    ['a Volunteer', { hasVolunteerMembership: true }],
+    ['a Ministry leader', { ledMinistries: 1 }],
+  ])('tells %s they have no access, and asks for nothing', async (_, who) => {
+    caller = who;
+    open();
+
+    expect(await screen.findByText(m.shell_no_access())).toBeVisible();
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(reads).toBe(0);
+  });
+
+  it('shows an Admin the Modules and what is always included, with no price', async () => {
+    open();
+
+    expect(await theSwitch()).toBeChecked();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Módulos' }),
+    ).toHaveFocus();
+    expect(
+      screen.getByRole('region', { name: 'Sempre incluído, sem custo' }),
+    ).toHaveTextContent('Eventos, ciclos e modelos de evento');
+    expect(document.body).not.toHaveTextContent('R$');
+  });
+
+  it('offers to try again when the Modules cannot be read', async () => {
+    let failing = true;
+    mswServer.use(
+      http.get(MODULES, () =>
+        failing
+          ? HttpResponse.json({ error: 'BOOM', message: 'x' }, { status: 422 })
+          : HttpResponse.json(answer()),
+      ),
+    );
+    open();
+    await screen.findByText('Não foi possível carregar os módulos.');
+    failing = false;
+    await userEvent.click(button(m.common_retry()));
+
+    expect(await theSwitch()).toBeChecked();
+  });
+});
+
+describe('an unsaved change', () => {
+  it('turning off applies nothing, says what it means and names each Open Cycle', async () => {
+    open();
+    await flip();
+
+    expect(await theSwitch()).not.toBeChecked();
+    const row = screen.getByRole('listitem', { name: NAME });
+    expect(within(row).getByText(UNSAVED)).toBeVisible();
+    expect(row).toHaveTextContent(
+      'Nada é apagado. Os eventos, os ciclos e as datas continuam; só deixa de aparecer quem serve, onde e quando.',
+    );
+    expect(row).toHaveTextContent(
+      'As pessoas deixam de ver as escalas destes ciclos, que continuam abertos:',
+    );
+    expect(row).toHaveTextContent('Dezembro 2026, com datas até 31/12/2026');
+    expect(row).toHaveTextContent('Novembro 2026, com datas até 30/11/2026');
+    expect(button(CONFIRM_ONE)).toBeEnabled();
+    expect(saved).toEqual([]);
+  });
+
+  it('turning on says what comes back, and names no Cycle', async () => {
+    stored.isOn = false;
+    open();
+    await flip();
+
+    const row = screen.getByRole('listitem', { name: NAME });
+    expect(within(row).getByText(UNSAVED)).toBeVisible();
+    expect(row).toHaveTextContent(
+      'Se a igreja já usava, volta o que estava guardado.',
+    );
+    expect(row).not.toHaveTextContent('Dezembro 2026');
+  });
+
+  it('is gone with Desfazer, and by flipping back', async () => {
+    open();
+    await flip();
+    await userEvent.click(button('Desfazer'));
+    expect(await theSwitch()).toBeChecked();
+    expect(screen.queryByText(UNSAVED)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Desfazer' })).toBeNull();
+    expect(button('Confirmar mudanças')).toHaveFocus();
+
+    await flip();
+    await flip();
+    expect(screen.queryByText(UNSAVED)).toBeNull();
+    await userEvent.click(button('Confirmar mudanças'));
+    expect(saved).toEqual([]);
+  });
+
+  it('asks before leaving the page, and not once undone', async () => {
+    const { router } = open();
+    await flip();
+    void router.navigate({ to: '/app/notifications' });
+    const question = await screen.findByRole('alertdialog', {
+      name: 'Sair sem salvar?',
+    });
+    expect(question).toHaveTextContent(
+      'As mudanças nos módulos que você ainda não confirmou serão perdidas.',
+    );
+    await userEvent.click(button('Continuar editando'));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(screen.getByText(UNSAVED)).toBeVisible();
+
+    await userEvent.click(button('Desfazer'));
+    await act(() => router.navigate({ to: '/app/notifications' }));
+    expect(router.state.location.pathname).toBe('/app/notifications');
+  });
+
+  it('survives a check that changes nothing', async () => {
+    open();
+    await flip();
+    returnToTab();
+    await waitFor(() => expect(reads).toBe(2));
+
+    expect(await theSwitch()).not.toBeChecked();
+    expect(screen.getByText(UNSAVED)).toBeVisible();
+  });
+
+  it('gives way, saying so, when another Admin already made it, and never comes back', async () => {
+    open();
+    await flip();
+    stored.isOn = false;
+    returnToTab();
+
+    expect(
+      await screen.findByText(
+        'Essa mudança já tinha sido feita. É assim que está agora.',
+      ),
+    ).toBeVisible();
+    expect(await theSwitch()).not.toBeChecked();
+    expect(screen.queryByText(UNSAVED)).toBeNull();
+
+    stored.isOn = true;
+    returnToTab();
+    await waitFor(async () => expect(await theSwitch()).toBeChecked());
+    expect(screen.queryByText(UNSAVED)).toBeNull();
+  });
+});
+
+describe('confirming', () => {
+  it("turns off at once, and the person's own pages follow with no reload", async () => {
+    const { router } = open();
+    await flip();
+    await userEvent.click(button(CONFIRM_ONE));
+
+    expect(await screen.findByText('Desligada')).toBeVisible();
+    expect(saved).toEqual([
+      { changes: [{ module: 'scheduling', isOn: false }] },
+    ]);
+    expect(await theSwitch()).not.toBeChecked();
+    expect(screen.queryByText(UNSAVED)).toBeNull();
+    expect(await screen.findByText('Mudanças salvas')).toBeVisible();
+
+    await act(() => router.navigate({ to: '/app/availability' }));
+    expect(
+      await screen.findByRole('heading', { name: m.scheduling_off_title() }),
+    ).toBeVisible();
+    await userEvent.click(screen.getByRole('link', { name: 'Abrir Módulos' }));
+
+    await flip();
+    await userEvent.click(button(CONFIRM_ONE));
+    await waitFor(() => expect(screen.queryByText('Desligada')).toBeNull());
+    expect(await theSwitch()).toBeChecked();
+    await act(() => router.navigate({ to: '/app/availability' }));
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: m.nav_availability(),
+      }),
+    ).toBeVisible();
+  });
+
+  it("shows the server's answer, not the draft", async () => {
+    open();
+    await flip();
+    mswServer.use(http.patch(MODULES, () => HttpResponse.json(answer())));
+    await userEvent.click(button(CONFIRM_ONE));
+
+    await waitFor(() => expect(screen.queryByText(UNSAVED)).toBeNull());
+    expect(await theSwitch()).toBeChecked();
+  });
+
+  it('gives no error when another Admin already turned it off', async () => {
+    open();
+    await flip();
+    stored.isOn = false;
+    await userEvent.click(button(CONFIRM_ONE));
+
+    expect(await screen.findByText('Desligada')).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('keeps the draft and says so when the save fails', async () => {
+    open();
+    await flip();
+    mswServer.use(
+      http.patch(MODULES, () =>
+        HttpResponse.json({ error: 'BOOM', message: 'x' }, { status: 500 }),
+      ),
+    );
+    await userEvent.click(button(CONFIRM_ONE));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível salvar. Tente novamente.',
+    );
+    expect(screen.getByText(UNSAVED)).toBeVisible();
+    expect(button(CONFIRM_ONE)).toHaveFocus();
+  });
+
+  it('is not undone by a check that left before the save', async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    open();
+    await flip();
+    const before = answer();
+    mswServer.use(
+      http.get(
+        MODULES,
+        async () => {
+          await held;
+          return HttpResponse.json(before);
+        },
+        { once: true },
+      ),
+    );
+    returnToTab();
+    await userEvent.click(button(CONFIRM_ONE));
+    expect(await screen.findByText('Desligada')).toBeVisible();
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(await theSwitch()).not.toBeChecked();
+    expect(screen.queryByText(UNSAVED)).toBeNull();
+  });
+});
+
+describe('a turn-off that waits', () => {
+  beforeEach(() => {
+    running = true;
+  });
+
+  it('says the latest time in the Church time zone, and only Cancelar cancels it', async () => {
+    open();
+    await flip();
+    await userEvent.click(button(CONFIRM_ONE));
+
+    const row = screen.getByRole('listitem', { name: NAME });
+    expect(await within(row).findByText('Desligando')).toBeVisible();
+    expect(row).toHaveTextContent(
+      'o mais tardar em 20/12/2026 19:00, no horário da igreja',
+    );
+    expect(await theSwitch()).toBeChecked();
+    await flip();
+    expect(await theSwitch()).toBeChecked();
+    expect(screen.queryByText(UNSAVED)).toBeNull();
+    expect(cancels).toBe(0);
+
+    await userEvent.click(button('Cancelar desligamento'));
+    expect(
+      await screen.findByText(
+        'Desligamento cancelado. A Escala de voluntários continua ligada.',
+      ),
+    ).toBeVisible();
+    expect(cancels).toBe(1);
+    expect(screen.queryByText('Desligando')).toBeNull();
+    expect(await theSwitch()).toBeChecked();
+    expect(await theSwitch()).toHaveFocus();
+    expect(saved).toHaveLength(1);
+  });
+
+  it('a cancel that comes too late says it is already off, shows it off and never turns it on', async () => {
+    stored.turningOff = WAITING;
+    open();
+    await screen.findByText('Desligando');
+    stored = { isOn: false, turningOff: null };
+    await userEvent.click(button('Cancelar desligamento'));
+
+    expect(
+      await screen.findByText(
+        'Não deu tempo de cancelar: a Escala de voluntários já está desligada.',
+      ),
+    ).toBeVisible();
+    expect(await theSwitch()).not.toBeChecked();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(saved).toEqual([]);
+  });
+
+  it('a cancel another Admin already made gives no error', async () => {
+    stored.turningOff = WAITING;
+    open();
+    await screen.findByText('Desligando');
+    stored.turningOff = null;
+    await userEvent.click(button('Cancelar desligamento'));
+
+    expect(
+      await screen.findByText(
+        'Desligamento cancelado. A Escala de voluntários continua ligada.',
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(await theSwitch()).toBeChecked();
+  });
+
+  it('keeps waiting and says so when the cancel fails', async () => {
+    stored.turningOff = WAITING;
+    mswServer.use(
+      http.delete(`${MODULES}/scheduling/turn-off`, () =>
+        HttpResponse.json({ error: 'BOOM', message: 'x' }, { status: 500 }),
+      ),
+    );
+    open();
+    await screen.findByText('Desligando');
+    await userEvent.click(button('Cancelar desligamento'));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível cancelar. Tente novamente.',
+    );
+    expect(screen.getByText('Desligando')).toBeVisible();
+  });
+
+  it('checks again every minute until it applies, then the pages follow and the checks stop', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    stored.turningOff = WAITING;
+    const { router } = open();
+    await screen.findByText('Desligando');
+    expect(reads).toBe(1);
+
+    await act(() => vi.advanceTimersByTimeAsync(MINUTE_MS + 1000));
+    await waitFor(() => expect(reads).toBe(2));
+    expect(screen.getByText('Desligando')).toBeVisible();
+
+    stored = { isOn: false, turningOff: null };
+    await act(() => vi.advanceTimersByTimeAsync(MINUTE_MS + 1000));
+    expect(await screen.findByText('Desligada')).toBeVisible();
+    const last = reads;
+    await act(() => vi.advanceTimersByTimeAsync(3 * MINUTE_MS));
+    expect(reads).toBe(last);
+
+    await act(() => router.navigate({ to: '/app/availability' }));
+    expect(
+      await screen.findByRole('heading', { name: m.scheduling_off_title() }),
+    ).toBeVisible();
+  });
+
+  it('asks nothing every minute while nothing waits', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    open();
+    await theSwitch();
+    await act(() => vi.advanceTimersByTimeAsync(3 * MINUTE_MS));
+    expect(reads).toBe(1);
+  });
+});

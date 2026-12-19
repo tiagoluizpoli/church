@@ -201,6 +201,8 @@ const MANAGEMENT = m.nav_group_management();
 const SERVING = [m.nav_my_schedule(), m.nav_availability()];
 const CHURCH_LEADER = [m.nav_ministries(), m.nav_people()];
 const CHURCH_ADMIN = [m.nav_church_identity(), ...CHURCH_LEADER];
+// The Owner and Admins only, and last in Igreja.
+const MODULES = m.nav_modules();
 const ADMIN_MANAGE = [
   m.nav_event_templates(),
   m.nav_cycles(),
@@ -286,7 +288,7 @@ const PERSONAS: {
     persona: { isChurchAdmin: true },
     outline: [
       HOME,
-      ...under([CHURCH], CHURCH_ADMIN),
+      ...under([CHURCH], [...CHURCH_ADMIN, MODULES]),
       ...under([MODULE], ADMIN_MANAGE),
     ],
     headings: [CHURCH, MODULE],
@@ -296,7 +298,7 @@ const PERSONAS: {
     persona: { isChurchAdmin: true, hasVolunteerMembership: true },
     outline: [
       HOME,
-      ...under([CHURCH], CHURCH_ADMIN),
+      ...under([CHURCH], [...CHURCH_ADMIN, MODULES]),
       ...under([MODULE], SERVING),
       ...under([MODULE, MANAGEMENT], ADMIN_MANAGE),
     ],
@@ -331,7 +333,7 @@ const SCHEDULING_OFF_PERSONAS: {
       HOME,
       ...under(
         [CHURCH],
-        [...CHURCH_ADMIN, m.nav_event_templates(), m.nav_cycles()],
+        [...CHURCH_ADMIN, m.nav_event_templates(), m.nav_cycles(), MODULES],
       ),
     ],
     headings: [CHURCH],
@@ -1106,6 +1108,7 @@ describe('AppShell group folding (#1432)', () => {
     expect(linkNames(sidebar)).toEqual([
       HOME,
       ...CHURCH_ADMIN,
+      MODULES,
       ...SERVING,
       ...ADMIN_MANAGE.map((item) => `${MANAGEMENT}: ${item}`),
     ]);

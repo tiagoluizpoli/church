@@ -4,6 +4,7 @@ import { useIsFetching, useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { motion } from 'framer-motion';
 import {
+  Blocks,
   CalendarCheck,
   CalendarRange,
   ChevronDown,
@@ -114,6 +115,15 @@ const CHURCH_ENTRIES: NavEntry[] = [
   },
 ];
 
+// Last in Igreja, whatever else is there.
+const MODULES_ENTRY: NavEntry = {
+  label: () => m.nav_modules(),
+  to: '/app/modules',
+  icon: Blocks,
+  isVisible: (access) =>
+    access.heldAnywhere({ permission: 'core:modules.view' }),
+};
+
 // The Church's Events: under Scheduling's Gerenciar, or Igreja while that Module is off.
 const EVENT_ENTRIES: NavEntry[] = [
   {
@@ -188,6 +198,7 @@ function buildNavTree({ access, modulesOn }: BuildNavTreeInput): NavNode[] {
       children: visible([
         ...CHURCH_ENTRIES,
         ...(schedulingOff ? EVENT_ENTRIES : []),
+        MODULES_ENTRY,
       ]),
     }),
     ...NAV_MODULES.filter(
@@ -292,6 +303,7 @@ const BREADCRUMB_SEGMENT_LABELS: Record<string, () => string> = {
   volunteer: () => m.breadcrumb_volunteer(),
   'my-schedule': () => m.nav_my_schedule(),
   ministries: () => m.nav_ministries(),
+  modules: () => m.nav_modules(),
   people: () => m.nav_people(),
   invitations: () => m.nav_invitations(),
   'church-identity': () => m.nav_church_identity(),

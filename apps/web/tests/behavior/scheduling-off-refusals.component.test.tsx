@@ -2,7 +2,7 @@ import { m } from '@church/i18n/messages';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CycleOpenAction } from '@/features/core/calendar/components/planning-admin/cycle-open-dialog';
 import { MinistryArchive } from '@/features/core/ministries/components/ministry-archive';
@@ -50,6 +50,9 @@ vi.mock('@/shared/hooks/use-caller-capabilities', async (importOriginal) => ({
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-router')>()),
   useNavigate: () => vi.fn(),
+  Link: ({ to, children }: { to: string; children: ReactNode }) => (
+    <a href={to}>{children}</a>
+  ),
 }));
 
 const ADMIN: Persona = { isChurchAdmin: true, schedulingOff: true };
@@ -77,15 +80,21 @@ const click = async (user: ReturnType<typeof userEvent.setup>, name: string) =>
 /** The refusal's lines, as read. */
 async function refusalLines() {
   const alert = await screen.findByRole('alert');
-  // No way into Scheduling while it is off.
-  expect(within(alert).queryByRole('link')).toBeNull();
+  // No way into Scheduling while it is off: at most the one to Módulos.
+  for (const link of within(alert).queryAllByRole('link')) {
+    expect(link).toHaveAttribute('href', '/app/modules');
+    expect(link).toHaveAccessibleName('Abrir Módulos');
+  }
   return [...alert.querySelectorAll('[data-slot="alert-title"], p, li')].map(
     (line) => line.textContent,
   );
 }
 
-const TURN_ON =
+const ASK_ADMIN =
   'Se precisar, peça a um administrador da igreja para ligar a Escala de voluntários.';
+/** Its last words are the link. */
+const TURN_ON =
+  'Se precisar, você pode ligar a Escala de voluntários. Abrir Módulos';
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -246,7 +255,7 @@ describe('a person future Events still count on', () => {
       EVENT,
       LEADER_WAYS,
       SWAP,
-      TURN_ON,
+      ASK_ADMIN,
     ]);
   });
 });
@@ -299,8 +308,8 @@ describe('archiving something in use', () => {
     },
   ];
   const CASES = ITEMS.flatMap((item) => [
-    { ...item, who: 'an Admin', persona: ADMIN },
-    { ...item, who: 'its leader', persona: LEADER },
+    { ...item, who: 'an Admin', persona: ADMIN, hint: TURN_ON },
+    { ...item, who: 'its leader', persona: LEADER, hint: ASK_ADMIN },
   ]);
 
   async function archive({
@@ -336,7 +345,7 @@ describe('archiving something in use', () => {
       'Novembro',
       'Dezembro',
       'Espere esses eventos terminarem e arquive depois. Com a Escala de voluntários ligada, dá para mudar isso antes.',
-      TURN_ON,
+      given.hint,
     ]);
   });
 
@@ -354,7 +363,7 @@ describe('archiving something in use', () => {
     await archive(given);
 
     const lines = await refusalLines();
-    expect(lines).toEqual([given.inUsualSetup, TURN_ON]);
+    expect(lines).toEqual([given.inUsualSetup, given.hint]);
     expect(lines.join(' ')).not.toMatch(WAITING);
   });
 

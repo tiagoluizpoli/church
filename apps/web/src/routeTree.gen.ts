@@ -23,6 +23,7 @@ import { Route as AppActiveChurchIndexRouteImport } from './routes/app/_active-c
 import { Route as InvitationsChurchInvitationIdRouteImport } from './routes/invitations/church/$invitationId'
 import { Route as AppActiveChurchSchedulesRouteImport } from './routes/app/_active-church/schedules'
 import { Route as AppActiveChurchNotificationsRouteImport } from './routes/app/_active-church/notifications'
+import { Route as AppActiveChurchModulesRouteImport } from './routes/app/_active-church/modules'
 import { Route as AppActiveChurchDashboardRouteImport } from './routes/app/_active-church/dashboard'
 import { Route as AppActiveChurchChurchIdentityRouteImport } from './routes/app/_active-church/church-identity'
 import { Route as AppActiveChurchAvailabilityRouteImport } from './routes/app/_active-church/availability'
@@ -135,6 +136,11 @@ const AppActiveChurchNotificationsRoute =
     path: '/notifications',
     getParentRoute: () => AppActiveChurchRoute,
   } as any)
+const AppActiveChurchModulesRoute = AppActiveChurchModulesRouteImport.update({
+  id: '/modules',
+  path: '/modules',
+  getParentRoute: () => AppActiveChurchRoute,
+} as any)
 const AppActiveChurchDashboardRoute =
   AppActiveChurchDashboardRouteImport.update({
     id: '/dashboard',
@@ -385,6 +391,7 @@ export interface FileRoutesByFullPath {
   '/app/availability': typeof AppActiveChurchAvailabilityRoute
   '/app/church-identity': typeof AppActiveChurchChurchIdentityRoute
   '/app/dashboard': typeof AppActiveChurchDashboardRoute
+  '/app/modules': typeof AppActiveChurchModulesRoute
   '/app/notifications': typeof AppActiveChurchNotificationsRoute
   '/app/schedules': typeof AppActiveChurchSchedulesRouteWithChildren
   '/invitations/church/$invitationId': typeof InvitationsChurchInvitationIdRoute
@@ -438,6 +445,7 @@ export interface FileRoutesByTo {
   '/app/availability': typeof AppActiveChurchAvailabilityRoute
   '/app/church-identity': typeof AppActiveChurchChurchIdentityRoute
   '/app/dashboard': typeof AppActiveChurchDashboardRoute
+  '/app/modules': typeof AppActiveChurchModulesRoute
   '/app/notifications': typeof AppActiveChurchNotificationsRoute
   '/invitations/church/$invitationId': typeof InvitationsChurchInvitationIdRoute
   '/app/event-templates': typeof AppActiveChurchPlanningAdminEventTemplatesRouteRouteWithChildren
@@ -489,6 +497,7 @@ export interface FileRoutesById {
   '/app/_active-church/availability': typeof AppActiveChurchAvailabilityRoute
   '/app/_active-church/church-identity': typeof AppActiveChurchChurchIdentityRoute
   '/app/_active-church/dashboard': typeof AppActiveChurchDashboardRoute
+  '/app/_active-church/modules': typeof AppActiveChurchModulesRoute
   '/app/_active-church/notifications': typeof AppActiveChurchNotificationsRoute
   '/app/_active-church/schedules': typeof AppActiveChurchSchedulesRouteWithChildren
   '/invitations/church/$invitationId': typeof InvitationsChurchInvitationIdRoute
@@ -544,6 +553,7 @@ export interface FileRouteTypes {
     | '/app/availability'
     | '/app/church-identity'
     | '/app/dashboard'
+    | '/app/modules'
     | '/app/notifications'
     | '/app/schedules'
     | '/invitations/church/$invitationId'
@@ -597,6 +607,7 @@ export interface FileRouteTypes {
     | '/app/availability'
     | '/app/church-identity'
     | '/app/dashboard'
+    | '/app/modules'
     | '/app/notifications'
     | '/invitations/church/$invitationId'
     | '/app/event-templates'
@@ -647,6 +658,7 @@ export interface FileRouteTypes {
     | '/app/_active-church/availability'
     | '/app/_active-church/church-identity'
     | '/app/_active-church/dashboard'
+    | '/app/_active-church/modules'
     | '/app/_active-church/notifications'
     | '/app/_active-church/schedules'
     | '/invitations/church/$invitationId'
@@ -796,6 +808,13 @@ declare module '@tanstack/react-router' {
       path: '/notifications'
       fullPath: '/app/notifications'
       preLoaderRoute: typeof AppActiveChurchNotificationsRouteImport
+      parentRoute: typeof AppActiveChurchRoute
+    }
+    '/app/_active-church/modules': {
+      id: '/app/_active-church/modules'
+      path: '/modules'
+      fullPath: '/app/modules'
+      preLoaderRoute: typeof AppActiveChurchModulesRouteImport
       parentRoute: typeof AppActiveChurchRoute
     }
     '/app/_active-church/dashboard': {
@@ -1219,6 +1238,7 @@ interface AppActiveChurchRouteChildren {
   AppActiveChurchAvailabilityRoute: typeof AppActiveChurchAvailabilityRoute
   AppActiveChurchChurchIdentityRoute: typeof AppActiveChurchChurchIdentityRoute
   AppActiveChurchDashboardRoute: typeof AppActiveChurchDashboardRoute
+  AppActiveChurchModulesRoute: typeof AppActiveChurchModulesRoute
   AppActiveChurchNotificationsRoute: typeof AppActiveChurchNotificationsRoute
   AppActiveChurchSchedulesRoute: typeof AppActiveChurchSchedulesRouteWithChildren
   AppActiveChurchIndexRoute: typeof AppActiveChurchIndexRoute
@@ -1240,6 +1260,7 @@ const AppActiveChurchRouteChildren: AppActiveChurchRouteChildren = {
   AppActiveChurchAvailabilityRoute: AppActiveChurchAvailabilityRoute,
   AppActiveChurchChurchIdentityRoute: AppActiveChurchChurchIdentityRoute,
   AppActiveChurchDashboardRoute: AppActiveChurchDashboardRoute,
+  AppActiveChurchModulesRoute: AppActiveChurchModulesRoute,
   AppActiveChurchNotificationsRoute: AppActiveChurchNotificationsRoute,
   AppActiveChurchSchedulesRoute: AppActiveChurchSchedulesRouteWithChildren,
   AppActiveChurchIndexRoute: AppActiveChurchIndexRoute,

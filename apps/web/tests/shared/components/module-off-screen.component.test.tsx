@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { focusManager, onlineManager } from '@tanstack/react-query';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -198,6 +198,31 @@ describe('Scheduling pages while the Module is off', () => {
       screen.getByRole('link', { name: m.shell_error_go_home() }),
     ).toHaveAttribute('href', '/app');
     expect(schedulingRequests).toEqual([]);
+  });
+
+  it('gives an Admin the way to Módulos, and nobody to ask', async () => {
+    turnOff();
+    server.caller = { isChurchAdmin: true };
+    open('/app/availability');
+
+    await findOffScreen();
+    const panel = screen.getByRole('region', {
+      name: m.scheduling_off_title(),
+    });
+    expect(
+      within(panel).getByRole('link', { name: 'Abrir Módulos' }),
+    ).toHaveAttribute('href', '/app/modules');
+    expect(panel).not.toHaveTextContent(m.scheduling_off_ask_admin());
+  });
+
+  it('gives a leader no link to Módulos', async () => {
+    turnOff();
+    server.caller = { ledMinistries: 1 };
+    open('/app/schedules');
+
+    await findOffScreen();
+    expect(screen.queryByRole('link', { name: 'Abrir Módulos' })).toBeNull();
+    expect(screen.getByText(m.scheduling_off_ask_admin())).toBeVisible();
   });
 
   it.each(

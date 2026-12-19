@@ -151,13 +151,21 @@ export async function stateOf(churchId = CHURCH) {
   return row;
 }
 
-/** The Church's audit rows as they were written: a fixed clock ties their times. */
+/**
+ * The Church's audit rows as they were written: a fixed clock ties their times.
+ * By the transaction that wrote the row, then its command: a change gets its
+ * transaction id once it holds the Church lock. Never by `ctid`, a place in the
+ * table, which a vacuum hands from a deleted row to a later one.
+ */
 export const auditsOf = (churchId = CHURCH) =>
   db
     .select()
     .from(identityAudit)
     .where(eq(identityAudit.churchId, churchId))
-    .orderBy(asc(sql`${identityAudit}.ctid`));
+    .orderBy(
+      asc(sql`${identityAudit}.xmin::text::bigint`),
+      asc(sql`${identityAudit}.cmin::text::bigint`),
+    );
 
 export const actionsOf = async (churchId = CHURCH) =>
   (await auditsOf(churchId)).map(({ action, actorId }) => [action, actorId]);

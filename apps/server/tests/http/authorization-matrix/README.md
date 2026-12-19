@@ -78,6 +78,21 @@ a savepoint of their own (`rolled-back-case.ts`). Each case calls from its own
 client address, so per-IP rate limits never carry over. Cases run in random
 order (`describe` with `shuffle: true`), so a leak between cases fails the run.
 
+## Scheduling off
+
+Every case runs a second time with Igreja Semente's Volunteer Scheduling off
+(spec #1549), written in the case's own rolled-back transaction
+(`scheduling-off.ts`); the rows themselves are not repeated. A Scheduling
+operation (one `scheduling-operations.ts` declares) then answers 403
+`MODULE_OFF` to the seven members of Igreja Semente, whatever their role:
+`churchOwner`, `churchAdmin`, `ministryAdmin`, `leader`, `member`, `volunteer`
+and `financeOnly`. `signedOut`, `noChurch`, `staleMembership` and
+`secondChurchAdmin`, whose Church has it on, answer as the row says, and so
+does every Core row for everyone. A parked route, which answers even the
+signed out with Fastify's own 404, is not served and answers as its row. A
+Module that is off refuses before its permission is asked, so those cases skip
+the declared-permission check.
+
 ## Coverage
 
 `coverage.test.ts` builds the OpenAPI document as `export:openapi` does

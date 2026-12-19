@@ -7,6 +7,7 @@ import type { CoreNotificationRequestSchemas } from '../../notification-kinds';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
 import type { IMinistryMembershipChange } from '@/modules/core/domain/contracts/application/ministry-membership-change';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 import type { MinistryInvitationRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-invitation.repository';
 import type { RedemptionIdentityGateway } from '@/modules/core/domain/contracts/infrastructure/redemption-identity-gateway';
 import type { SecurityLogRepository } from '@/modules/core/domain/contracts/infrastructure/security-log.repository';
@@ -39,6 +40,8 @@ export interface ReviewableTransferPreview {
   sourceChurchName: string;
   /** The former Church's IANA zone, for showing the withdrawn Shifts' times. */
   sourceChurchTimezone: string;
+  /** The former Church's Modules that are on: tells one that is off from nothing withdrawn. */
+  sourceModulesOn: string[];
   destinationChurchName: string;
   endedMemberships: TransferPreviewMembership[];
   withdrawnAssignments: TransferPreviewAssignment[];
@@ -93,6 +96,8 @@ export interface DbVolunteerTransferManagerDependencies {
   unitOfWork: UnitOfWork;
   volunteerRepository: VolunteerRepository;
   volunteerTransferRepository: VolunteerTransferRepository;
+  /** Which Modules are on: an answer's facts are told only while its own is. */
+  churchModuleRepository: ChurchModuleRepository;
   /** The membership change answers (ADR-0022), as `main/di` injects them. */
   membershipChanges: IMinistryMembershipChange[];
 }

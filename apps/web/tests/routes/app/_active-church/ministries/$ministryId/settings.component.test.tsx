@@ -2,7 +2,6 @@ import { m } from '@church/i18n/messages';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { schedulingMinistryModule } from '@/features/scheduling/utils/ministry-sections';
 import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import type { ChildrenProps } from '@/tests/setup/children-props';
 import { renderRoute } from '@/tests/setup/render-route';
@@ -264,9 +263,9 @@ describe('the Módulos card in Configurações', () => {
   });
 
   it('leaves the card out while no Module is on', async () => {
-    const isOn = vi
-      .spyOn(schedulingMinistryModule, 'isOn')
-      .mockReturnValue(false);
+    getCallerCapabilities.mockResolvedValue(
+      callerCapabilitiesFixture({ isChurchAdmin: true, schedulingOff: true }),
+    );
     renderRoute({
       initialPath: `/app/ministries/${MINISTRY_ID}/settings`,
       churchTimezone: 'UTC',
@@ -278,7 +277,6 @@ describe('the Módulos card in Configurações', () => {
     expect(
       screen.queryByRole('heading', { name: m.ministry_modules_title() }),
     ).toBeNull();
-    isOn.mockRestore();
   });
 
   it('says a change could not be saved and keeps the saved state', async () => {

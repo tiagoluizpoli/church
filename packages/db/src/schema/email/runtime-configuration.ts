@@ -3,7 +3,8 @@ import { jsonb, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 /**
  * Operator-edited runtime configuration, one row per `code`. Edited directly
  * in the environment database; read when needed, never cached. The codes
- * are `email_delivery_mode` and `ownership_transfer_wait`.
+ * are `email_delivery_mode`, `ownership_transfer_wait` and
+ * `module_turn_off_max_wait`.
  */
 export const runtimeConfiguration = pgTable('runtime_configuration', {
   code: text('code').primaryKey(),

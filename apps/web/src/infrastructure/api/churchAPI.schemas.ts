@@ -2325,6 +2325,7 @@ export type PreviewPlanningEventCancellation200 = {
      * @maximum 9007199254740991
      */
   openSwapRequestCount: number;
+  peopleAssignedNotTold: boolean;
 };
 
 export type PreviewPlanningEventCancellation401 = {
@@ -2442,6 +2443,7 @@ export type CancelPlanningEvent200 = {
      * @maximum 9007199254740991
      */
   openSwapRequestCount: number;
+  peopleAssignedNotTold: boolean;
 };
 
 export type CancelPlanningEvent401 = {
@@ -3780,6 +3782,7 @@ export type PreviewPlanningEventTimeBlockCancellation200 = {
      * @maximum 9007199254740991
      */
   openSwapRequestCount: number;
+  peopleAssignedNotTold: boolean;
 };
 
 export type PreviewPlanningEventTimeBlockCancellation401 = {
@@ -3902,6 +3905,7 @@ export type CancelPlanningEventTimeBlock200 = {
      * @maximum 9007199254740991
      */
   openSwapRequestCount: number;
+  peopleAssignedNotTold: boolean;
 };
 
 export type CancelPlanningEventTimeBlock401 = {
@@ -5618,6 +5622,187 @@ export const RestoreChurchLogo503Error = {
 
 export type RestoreChurchLogo503 = {
   error: RestoreChurchLogo503Error;
+  message: string;
+};
+
+/**
+ * @nullable
+ */
+export type GetChurchModules200ModulesItemTurningOff = {
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  requestedAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  latestAt: string;
+} | null;
+
+export type GetChurchModules200ModulesItem = {
+  module: string;
+  isOn: boolean;
+  /** @nullable */
+  turningOff: GetChurchModules200ModulesItemTurningOff;
+};
+
+export type GetChurchModules200OpenCyclesItem = {
+  name: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  endDate: string;
+};
+
+export type GetChurchModules200 = {
+  modules: GetChurchModules200ModulesItem[];
+  openCycles: GetChurchModules200OpenCyclesItem[];
+};
+
+export type GetChurchModules401 = {
+  error: string;
+  message: string;
+};
+
+export type GetChurchModules403 = {
+  error: string;
+  message: string;
+};
+
+export type GetChurchModules409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+};
+
+export type GetChurchModules503Error = typeof GetChurchModules503Error[keyof typeof GetChurchModules503Error];
+
+
+export const GetChurchModules503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type GetChurchModules503 = {
+  error: GetChurchModules503Error;
+  message: string;
+};
+
+export type UpdateChurchModulesBodyChangesItem = {
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  module: string;
+  isOn: boolean;
+};
+
+export type UpdateChurchModulesBody = {
+  /**
+     * @minItems 1
+     * @maxItems 20
+     */
+  changes: UpdateChurchModulesBodyChangesItem[];
+};
+
+/**
+ * @nullable
+ */
+export type UpdateChurchModules200ModulesItemTurningOff = {
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  requestedAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  latestAt: string;
+} | null;
+
+export type UpdateChurchModules200ModulesItem = {
+  module: string;
+  isOn: boolean;
+  /** @nullable */
+  turningOff: UpdateChurchModules200ModulesItemTurningOff;
+};
+
+export type UpdateChurchModules200OpenCyclesItem = {
+  name: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  endDate: string;
+};
+
+export type UpdateChurchModules200 = {
+  modules: UpdateChurchModules200ModulesItem[];
+  openCycles: UpdateChurchModules200OpenCyclesItem[];
+};
+
+export type UpdateChurchModules401 = {
+  error: string;
+  message: string;
+};
+
+export type UpdateChurchModules403 = {
+  error: string;
+  message: string;
+};
+
+export type UpdateChurchModules409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+};
+
+export type UpdateChurchModules422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+};
+
+export type UpdateChurchModules503Error = typeof UpdateChurchModules503Error[keyof typeof UpdateChurchModules503Error];
+
+
+export const UpdateChurchModules503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type UpdateChurchModules503 = {
+  error: UpdateChurchModules503Error;
+  message: string;
+};
+
+export type CancelModuleTurnOff401 = {
+  error: string;
+  message: string;
+};
+
+export type CancelModuleTurnOff403 = {
+  error: string;
+  message: string;
+};
+
+export type CancelModuleTurnOff409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+};
+
+export type CancelModuleTurnOff422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+};
+
+export type CancelModuleTurnOff503Error = typeof CancelModuleTurnOff503Error[keyof typeof CancelModuleTurnOff503Error];
+
+
+export const CancelModuleTurnOff503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type CancelModuleTurnOff503 = {
+  error: CancelModuleTurnOff503Error;
   message: string;
 };
 
@@ -10672,6 +10857,8 @@ export type GetCallerCapabilities200RulesHeldItemPermission = typeof GetCallerCa
 export const GetCallerCapabilities200RulesHeldItemPermission = {
   'core:church-settingsview': 'core:church-settings.view',
   'core:church-settingschange': 'core:church-settings.change',
+  'core:modulesview': 'core:modules.view',
+  'core:moduleschange': 'core:modules.change',
   'core:calendarview': 'core:calendar.view',
   'core:calendarchange': 'core:calendar.change',
   'core:event-templatesview': 'core:event-templates.view',
@@ -10736,6 +10923,7 @@ export type GetCallerCapabilities200Rules = {
 export type GetCallerCapabilities200 = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   churchId: string;
+  readonly modulesOn: readonly string[];
   rules: GetCallerCapabilities200Rules;
 };
 
@@ -13616,6 +13804,7 @@ export type GetVolunteerTransferPreview200 = {
   kind: 'reviewable';
   sourceChurchName: string;
   sourceChurchTimezone: string;
+  sourceModulesOn: string[];
   destinationChurchName: string;
   endedMemberships: {
   ministryName: string;

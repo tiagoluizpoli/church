@@ -38,3 +38,4 @@ the capabilities answer.
 - Five migrations, run together, turn each `admin` into an Admin grant and each `leader` into a Ministry Leader grant, make each Church's earliest admin its Owner, and drop `ministry_access_level`. Admin and leader counts are checked before and after.
 - A conditional permission is always checked against the actual record (`subject('Type', row)`), never against a bare type: CASL answers "at least one" for a bare type. A guard enforces this on write paths.
 - Owner is expanded to the management permissions of the Modules that are on, never to CASL's `manage all`.
+- `AuthorityService` reads each Module's state as a fact of the caller, read with the Church Membership, and a Module with no record for the Church is off: its permissions leave everyone's access, and its operations answer 403 `MODULE_OFF` ([#1549](https://github.com/tiagoluizpoli/church/issues/1549)).

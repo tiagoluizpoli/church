@@ -7,14 +7,16 @@ import type {
   CallerRecords,
   OwnPermission,
 } from '@/shared/hooks/caller-access.types';
-import type { CallerCapabilitiesState } from '@/shared/hooks/use-caller-capabilities.types';
+import type {
+  CallerCapabilitiesState,
+  UseCallerCapabilitiesInput,
+} from '@/shared/hooks/use-caller-capabilities.types';
+import { CALLER_CAPABILITIES_QUERY_KEY } from '@/shared/utils/caller-capabilities-query-key';
 import { callerCapabilitiesApi } from '@/utils/api-instances';
 
 // Importers keep their path; the type lives beside this file.
 export type { CallerCapabilitiesState } from '@/shared/hooks/use-caller-capabilities.types';
-
-/** Root of every caller-capabilities read; reset it when the caller's own authority changes. */
-export const CALLER_CAPABILITIES_QUERY_KEY = ['caller-capabilities'] as const;
+export { CALLER_CAPABILITIES_QUERY_KEY } from '@/shared/utils/caller-capabilities-query-key';
 
 /** No rules, so every question answers no. */
 const NO_ACCESS: CallerAccess = new RulesAccess<CallerRecords, OwnPermission>({
@@ -28,7 +30,9 @@ const NO_ACCESS: CallerAccess = new RulesAccess<CallerRecords, OwnPermission>({
  * all read as no capability: a failed read never becomes an implicit grant.
  * `isError` tells a failed read apart from a successful no-capacity result.
  */
-export function useCallerCapabilities(): CallerCapabilitiesState {
+export function useCallerCapabilities({
+  refetchInterval,
+}: UseCallerCapabilitiesInput = {}): CallerCapabilitiesState {
   const scope = useCallerCapabilitiesScope();
   const callerCapabilitiesQuery = useQuery({
     queryKey: [
@@ -39,6 +43,8 @@ export function useCallerCapabilities(): CallerCapabilitiesState {
     queryFn: () => callerCapabilitiesApi.getCallerCapabilities(),
     meta: { showsOwnError: true },
     enabled: Boolean(scope?.userId && scope.churchId),
+    refetchInterval,
+    refetchOnMount: refetchInterval === undefined,
   });
 
   const retry = () => {
@@ -93,5 +99,6 @@ export function useCallerCapabilities(): CallerCapabilitiesState {
     retry,
     access,
     rulesKey,
+    modulesOn: capabilities.modulesOn,
   };
 }

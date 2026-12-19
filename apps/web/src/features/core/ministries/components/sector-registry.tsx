@@ -31,6 +31,7 @@ import { Spinner } from '@/components/ui/spinner';
 import {
   ArchiveBlockerList,
   archiveBlockersOf,
+  useArchiveDialogClass,
 } from '@/features/core/ministries/components/archive-blockers';
 import { MinistryNameForm } from '@/features/core/ministries/components/ministry-name-form';
 import type { ArchiveSector409 } from '@/infrastructure/api/churchAPI.schemas';
@@ -259,6 +260,7 @@ function ArchiveSectorDialog({
   const queryClient = useQueryClient();
   const [pending, setPending] = useState(false);
   const [refused, setRefused] = useState<Refusal>();
+  const className = useArchiveDialogClass({ blockers: refused?.blockers });
 
   const archive = async () => {
     setPending(true);
@@ -292,7 +294,7 @@ function ArchiveSectorDialog({
         if (!open) onClose();
       }}
     >
-      <AlertDialogContent>
+      <AlertDialogContent className={className}>
         <AlertDialogHeader>
           <AlertDialogTitle>
             {m.sectors_archive_title({ name: sector.name })}
@@ -306,6 +308,7 @@ function ArchiveSectorDialog({
         {refused ? (
           refused.blockers.length > 0 ? (
             <ArchiveBlockerList
+              item="sector"
               heading={refused.message}
               blockers={refused.blockers}
             />

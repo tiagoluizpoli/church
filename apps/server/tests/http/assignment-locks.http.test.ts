@@ -52,6 +52,7 @@ import { DrizzleChurchMembershipRepository } from '@/modules/core/infrastructure
 import { DrizzleSchedulingScopeResolver } from '@/modules/core/infrastructure/auth/drizzle-scheduling-scope-resolver';
 import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
+import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
 import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
 import { DrizzleEventTemplateRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-template.repository';
 import { DrizzleEventTimeBlockRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-time-block.repository';
@@ -143,6 +144,7 @@ beforeAll(async () => {
   });
   // Ends memberships and removes Roles while Apply races them.
   membershipManager = new DbMinistryMembershipManager({
+    churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
     authorityManager,
     churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
     membershipRepository: new DrizzleMinistryMembershipRepository({ db }),

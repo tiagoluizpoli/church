@@ -111,6 +111,65 @@ describe('VolunteerTransferFlow review', () => {
   });
 });
 
+describe('VolunteerTransferFlow review by Module state', () => {
+  async function review(answer: object) {
+    api.getVolunteerTransferPreview.mockResolvedValue({
+      kind: 'reviewable',
+      sourceChurchName: 'Old',
+      sourceChurchTimezone: 'America/Sao_Paulo',
+      destinationChurchName: 'New',
+      endedMemberships: [{ ministryName: 'Kids' }],
+      withdrawnAssignments: [],
+      ...answer,
+    });
+    renderWithProviders(
+      <VolunteerTransferFlow
+        invitationId="inv-1"
+        sourceChurchName="Old"
+        destinationChurchName="New"
+        onContinueAsMember={vi.fn()}
+        onTransferred={vi.fn()}
+      />,
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: m.volunteer_transfer_move_action() }),
+    );
+    await screen.findByText('Kids');
+  }
+
+  it('says nothing about Assignments while the former Church has Scheduling off, and still asks to acknowledge', async () => {
+    await review({ sourceModulesOn: [] });
+
+    expect(document.body).not.toHaveTextContent(/escala/i);
+    const next = screen.getByRole('button', {
+      name: m.volunteer_transfer_continue(),
+    });
+    expect(next).toBeDisabled();
+    await userEvent.click(
+      screen.getByRole('checkbox', {
+        name: 'Entendo que essas participações terminam.',
+      }),
+    );
+    expect(next).toBeEnabled();
+  });
+
+  it.each([
+    ['on', { sourceModulesOn: ['scheduling'] }],
+    ['not told, by an older server', {}],
+  ])('says that no Assignment is cancelled while it is %s', async (_, answer) => {
+    await review(answer);
+
+    expect(
+      screen.getByText(m.volunteer_transfer_no_assignments()),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('checkbox', {
+        name: m.volunteer_transfer_acknowledge(),
+      }),
+    ).toBeVisible();
+  });
+});
+
 describe('VolunteerTransferFlow confirm', () => {
   it('reports a rate-limited confirm as "try again", not as a wrong password', async () => {
     const user = userEvent.setup();

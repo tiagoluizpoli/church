@@ -14,7 +14,6 @@ import { alias } from 'drizzle-orm/pg-core';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { permissionCatalog } from '@/main/di/permission-catalog';
 import type {
-  ChurchHeldRole,
   ChurchPermissionQuestion,
   ChurchRecords,
 } from '@/main/di/permission-catalog.types';
@@ -145,15 +144,11 @@ const resolveActor = (userId: string, churchId: string) =>
     activeChurchId: ChurchId.from(churchId),
   });
 const accessOf = (actor: AuthorityActor): Access =>
-  catalog.accessFor({
-    heldRoles: AuthorityService.heldRoles({ actor }),
-  });
+  AuthorityService.accessOf({ catalog, actor });
 const rulesOf = (actor: AuthorityActor) =>
-  permissionCatalog
-    .accessFor({
-      heldRoles: AuthorityService.heldRoles({ actor }) as ChurchHeldRole[],
-    })
-    .toRules({ scopeId: actor.activeChurchId });
+  AuthorityService.sentAccessOf({ catalog: permissionCatalog, actor }).toRules({
+    scopeId: actor.activeChurchId,
+  });
 const recordOf = ({ churchId, ministryId }: StoredRow) => ({
   churchId: ChurchId.from(churchId),
   ministryId: ministryId === null ? null : MinistryId.from(ministryId),

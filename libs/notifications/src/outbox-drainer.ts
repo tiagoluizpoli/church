@@ -236,6 +236,11 @@ export class OutboxDrainer<
       });
       return 'failed';
     }
+    const isWanted = (await handler.isStillWanted?.({ to })) ?? true;
+    if (!isWanted) {
+      await this.skipDelivery({ message, why: 'it is no longer wanted' });
+      return 'sent';
+    }
     const request = handler.dataSchema.safeParse(data);
     if (!request.success) {
       await this.failTerminally({
@@ -354,7 +359,7 @@ export class OutboxDrainer<
     return 'sent';
   }
 
-  /** Settles every unsettled sink as skipped: nothing can be rendered. */
+  /** Settles every unsettled sink as skipped: nothing can be rendered, or nobody wants it. */
   private async skipDelivery({
     message,
     why,

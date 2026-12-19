@@ -205,7 +205,14 @@ describe('a Church whose only admin is its Owner', () => {
     const scopes = new DrizzleSchedulingScopeResolver({ db: testDb });
     expect(
       await scopes.listSchedulingScopes({ ...input, churchIds: [churchId] }),
-    ).toEqual([{ churchId, churchAccessLevel: 'admin', leadsMinistry: false }]);
+    ).toEqual([
+      {
+        churchId,
+        churchAccessLevel: 'admin',
+        leadsMinistry: false,
+        modulesOn: ['scheduling'],
+      },
+    ]);
   });
 });
 

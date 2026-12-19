@@ -144,6 +144,58 @@ A new Module also joins `main/di/permission-catalog.ts` and its `.types.ts`, and
 its operations join the two lists in `tests/http/authorization-matrix/`
 (`declared-operations.test.ts`, `asked-permissions.ts`).
 
+**A Module that is off.** Each Church's paid Modules are on or off in
+`church_module`, one row per Church and Module, keyed by the prefix its
+permissions carry (`scheduling`). A Module with no row is off; Core (`core`)
+and Billing (`billing`) are always on and have no row. `createChurch` in
+`packages/db/src/tenancy.ts` writes Scheduling on in its own transaction, so
+provisioning, init-system, the seeds and the fixtures all get it: never write a
+Church another way. A test that builds a caller by hand says which Modules are
+on (`churchMembership.modulesOn`).
+
+- The state is a fact of the caller, read in the Church Membership query
+  (`DrizzleAuthorityActorResolver`): one request reads it once, with no query
+  of its own. A check inside a transaction reads the caller again, so it sees
+  the current state.
+- `AuthorityService` is the only gate. It builds access without the
+  permissions of a Module that is off (the catalog's generic `keep`
+  condition; `@lunalabs/permissions` names no Module), for decisions, list
+  filters and the rules in the capabilities answer, and refuses `MODULE_OFF`
+  after the Church Membership checks and before the permission and the record.
+  Roles and grants are never touched.
+- Every guard in `api/auth/permission-access.ts` answers 403 `MODULE_OFF`
+  through `refusalOf`, also where it would answer 404. An application class
+  that turns a refusal into an error of its own passes `MODULE_OFF` on as
+  `ModuleOffError`.
+- The capabilities answer lists the Modules that are on (`modulesOn`), so the
+  browser can tell "off" from "not yours".
+- `DbChurchModuleManager` is the only writer after `createChurch`. Every change
+  takes the Church lock first (`ChurchAccessRepository.lockChurch`) and decides
+  from what it reads after it: the state, the caller's permission and the time.
+  Each writes its one `identity_audit` row in the same transaction. A cancel
+  never writes `is_on`, and asking for `on` never cancels a turn-off that waits.
+- A turn-off waits while a time block of the Church is running, at most
+  [the platform's longest wait](../operations/module-turn-off.md); the timed job
+  `modules.apply-turn-offs` applies it.
+- `RunningTimeBlockReader` (`IRunningTimeBlockReader`) answers whether any block
+  of a Church runs at an instant, for whoever asks. A Module that Ministries
+  serve names itself on `IServedModule.module` and answers their Prep and
+  Wrap-up minutes in `listWorkingMinutes`; Core asks only the Modules that are on.
+- Every answer a Module gives Core names its Module in `module`: the calendar,
+  Ministry Membership, Home and Ministry review extension points. Core hides by
+  it, with `isModuleOn({ module, modulesOn })`, and never names Scheduling.
+  Home and the review are only display, so a Module that is off isn't asked.
+  The calendar and membership changes keep applying whatever the state, and only
+  what they would show is left out
+  ([ADR-0022](../adr/0022-modules-depend-one-way.md)). A request passes the
+  state it already has (`requestModulesOn`); a transfer reads the former
+  Church's.
+- A Module's Notifications are dropped while it is off: each of its kinds
+  answers the outbox's `isStillWanted`, asked at every delivery attempt, for the
+  Church the message belongs to. "No" settles the message as skipped for good.
+  `SchedulingNotificationKinds` gives every Scheduling kind the answer in one
+  place. A Core Notification is still sent, without the Module's facts.
+
 **Reading access in SQL.** Use the conditions in
 `modules/core/infrastructure/repositories/access-conditions.ts`
 (`isChurchAdmin`, `isChurchOwner`, `leadsMinistry`), never the grant table. They
@@ -227,8 +279,10 @@ doc comment has them in general words):
   next one starts.
 - **Small batches.** Ten minutes is the limit for every job. A job that can
   grow with the number of Churches works in small batches and leaves the rest
-  for its next run. One exception: completing due Ownership Transfers reads
-  batch after batch in one run. A transfer whose time has come may not wait for
+  for its next run. Two exceptions read batch after batch in one run. Applying
+  Modules' turn-offs: one that still waits for a running block stays in the
+  list, and must not hide those behind it. And completing due Ownership
+  Transfers. A transfer whose time has come may not wait for
   a later run, and each has its own transaction, because "a failing one never
   blocks another Church's" (spec
   [#1544](https://github.com/tiagoluizpoli/church/issues/1544)). Without a

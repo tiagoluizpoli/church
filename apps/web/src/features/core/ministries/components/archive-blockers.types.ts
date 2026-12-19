@@ -26,7 +26,16 @@ export interface BlockerItemProps {
   blocker: ArchiveBlocker;
 }
 
-export interface ArchiveBlockerListProps {
-  heading: string;
+export interface ArchiveBlockedWhileOffProps {
+  /** What the archive was asked for. */
+  item: 'role' | 'sector';
   blockers: ArchiveBlocker[];
+}
+
+export interface ArchiveBlockerListProps extends ArchiveBlockedWhileOffProps {
+  heading: string;
+}
+
+export interface UseArchiveDialogClassInput {
+  blockers?: ArchiveBlocker[];
 }

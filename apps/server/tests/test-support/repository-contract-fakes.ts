@@ -244,6 +244,9 @@ export function createMinistrySchedulingSettingsRepositoryFake() {
       .fn<MinistrySchedulingSettingsRepository['listDirections']>()
       .mockResolvedValue(new Map()),
     saveSettings: vi.fn<MinistrySchedulingSettingsRepository['saveSettings']>(),
+    listWorkingMinutes: vi
+      .fn<MinistrySchedulingSettingsRepository['listWorkingMinutes']>()
+      .mockResolvedValue([]),
     getPart: vi.fn<MinistrySchedulingSettingsRepository['getPart']>(),
     savePart: vi.fn<MinistrySchedulingSettingsRepository['savePart']>(),
     setDefaultDirection:

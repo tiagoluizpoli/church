@@ -137,6 +137,9 @@ export function RemoveFromMinistryDialog({
           {failure?.kind === 'blocked' ? (
             <UpcomingAssignmentsAlert
               title={m.people_remove_blocked_title({ name: personName })}
+              offTitle={m.people_remove_blocked_title_scheduling_off({
+                name: personName,
+              })}
               assignments={failure.assignments}
             />
           ) : null}

@@ -23,7 +23,6 @@ import {
 import * as React from 'react';
 import { toast } from 'sonner';
 import { useCallerCapabilitiesScope } from '../shared/components/caller-capabilities-scope';
-import type { CallerAccess } from '../shared/hooks/caller-access.types';
 import { useCallerCapabilities } from '../shared/hooks/use-caller-capabilities';
 import { ActiveChurchTabSyncGuard } from './active-church-tab-sync-guard';
 import { ChurchLogoTile } from './church-logo-tile';
@@ -37,6 +36,7 @@ import { readNavMemory, writeNavMemory } from './app-shell-nav-memory';
 import type {
   AppShellProps,
   BreadcrumbItemModel,
+  BuildNavTreeInput,
   ChurchNameProps,
   FoldedOffPathInput,
   GetSelectChurchDestinationInput,
@@ -75,6 +75,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { releaseBootOpening } from '@/shared/utils/church-opening';
+import { isModuleOff } from '@/shared/utils/module-state';
 import { activeChurchApi } from '@/utils/api-instances';
 
 export type { BreadcrumbSegmentOverride } from '@/components/app-shell.types';
@@ -113,12 +114,30 @@ const CHURCH_ENTRIES: NavEntry[] = [
   },
 ];
 
+// The Church's Events: under Scheduling's Gerenciar, or Igreja while that Module is off.
+const EVENT_ENTRIES: NavEntry[] = [
+  {
+    label: () => m.nav_event_templates(),
+    to: '/app/event-templates',
+    icon: LayoutTemplate,
+    isVisible: (access) =>
+      access.heldAnywhere({ permission: 'core:event-templates.view' }),
+  },
+  {
+    label: () => m.nav_cycles(),
+    to: '/app/cycles',
+    icon: CalendarRange,
+    isVisible: (access) =>
+      access.heldAnywhere({ permission: 'core:calendar.view' }),
+  },
+];
+
 // One per Module, in render order; manage items in the order the work happens.
 const NAV_MODULES: NavModule[] = [
   {
     id: 'volunteer-scheduling',
     label: () => m.nav_group_volunteer_scheduling(),
-    isOn: () => true,
+    module: 'scheduling',
     mine: [
       {
         label: () => m.nav_my_schedule(),
@@ -138,20 +157,7 @@ const NAV_MODULES: NavModule[] = [
       },
     ],
     manage: [
-      {
-        label: () => m.nav_event_templates(),
-        to: '/app/event-templates',
-        icon: LayoutTemplate,
-        isVisible: (access) =>
-          access.heldAnywhere({ permission: 'core:event-templates.view' }),
-      },
-      {
-        label: () => m.nav_cycles(),
-        to: '/app/cycles',
-        icon: CalendarRange,
-        isVisible: (access) =>
-          access.heldAnywhere({ permission: 'core:calendar.view' }),
-      },
+      ...EVENT_ENTRIES,
       {
         label: () => m.nav_schedules(),
         to: '/app/schedules',
@@ -169,7 +175,8 @@ function groupOf(group: NavGroupNode): NavGroupNode[] {
 }
 
 // The one nav tree: Início, the Core, then one group per Module that is on.
-function buildNavTree(access: CallerAccess): NavNode[] {
+function buildNavTree({ access, modulesOn }: BuildNavTreeInput): NavNode[] {
+  const schedulingOff = isModuleOff({ module: 'scheduling', modulesOn });
   const visible = (entries: NavEntry[]) =>
     entries.filter((entry) => entry.isVisible(access));
   return [
@@ -178,9 +185,14 @@ function buildNavTree(access: CallerAccess): NavNode[] {
       id: 'church',
       label: () => m.nav_group_church(),
       level: 1,
-      children: visible(CHURCH_ENTRIES),
+      children: visible([
+        ...CHURCH_ENTRIES,
+        ...(schedulingOff ? EVENT_ENTRIES : []),
+      ]),
     }),
-    ...NAV_MODULES.filter((module) => module.isOn()).flatMap((module) => {
+    ...NAV_MODULES.filter(
+      ({ module }) => !isModuleOff({ module, modulesOn }),
+    ).flatMap((module) => {
       const mine = visible(module.mine);
       const manage = visible(module.manage);
       // With one side only there is nothing to tell apart: no sub-heading.
@@ -605,8 +617,8 @@ export function AppShell({
   const [isPaletteOpen, setIsPaletteOpen] = React.useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const { access } = useCallerCapabilities();
-  const navTree = buildNavTree(access);
+  const { access, modulesOn } = useCallerCapabilities();
+  const navTree = buildNavTree({ access, modulesOn });
   const mobileSubtitle =
     flattenEntries(navTree)
       .find((entry) => isEntryActive({ pathname: location.pathname, entry }))

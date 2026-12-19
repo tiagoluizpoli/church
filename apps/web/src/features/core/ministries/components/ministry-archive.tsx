@@ -24,12 +24,65 @@ import type {
 } from '@/features/core/ministries/components/ministry-archive.types';
 import type { ArchiveMinistry409 } from '@/infrastructure/api/churchAPI.schemas';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
+import { ModuleTurnOnHint } from '@/shared/components/module-turn-on-hint';
+import { UnendedEventsWaysOut } from '@/shared/components/unended-events-ways-out';
+import { useModuleOff } from '@/shared/hooks/use-module-off';
 import { INVITATIONS_QUERY_KEY } from '@/shared/invitations/invitations-query-key';
 import { invalidateMinistryReads } from '@/shared/queries/ministry-queries';
 import { adminApi } from '@/utils/api-instances';
 
 const isCycleBlocker = (blocker: ArchiveBlocker): blocker is CycleBlocker =>
   blocker.kind === 'cycle';
+
+/** The Cycles with Events the Ministry still serves; while Scheduling is off, with no link into it. */
+function MinistryInUse({ blockers }: ArchiveRefusal) {
+  const schedulingOff = useModuleOff({ module: 'scheduling' });
+  if (schedulingOff) {
+    return (
+      <div role="alert" className="space-y-2 text-sm">
+        <p className="text-destructive">{m.ministry_in_use_scheduling_off()}</p>
+        <ul
+          aria-label={m.ministry_archive_blockers_label()}
+          className="list-disc space-y-1 ps-5"
+        >
+          {blockers.map(({ cycleId, cycleName }) => (
+            <li key={cycleId}>{cycleName}</li>
+          ))}
+        </ul>
+        <UnendedEventsWaysOut />
+        <p>{m.ministry_in_use_turn_on()}</p>
+        <ModuleTurnOnHint />
+      </div>
+    );
+  }
+  return (
+    <div role="alert" className="space-y-2 text-sm">
+      <p className="text-destructive">{m.error_ministry_in_use()}</p>
+      <ul
+        aria-label={m.ministry_archive_blockers_label()}
+        className="list-disc space-y-1 ps-5"
+      >
+        {blockers.map((blocker) => (
+          <li key={blocker.cycleId}>
+            <Link
+              to="/app/schedules/$ministryId/$cycleId"
+              params={{
+                ministryId: blocker.ministryId,
+                cycleId: blocker.cycleId,
+              }}
+              target="_blank"
+              rel="noreferrer"
+              className="underline underline-offset-3"
+            >
+              {blocker.cycleName}
+              <span className="sr-only"> {m.sectors_opens_new_tab()}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 /** Archive + confirmation; a 409 lists the blocking Cycles to resolve first. */
 export function MinistryArchive({ ministryId, name }: MinistryArchiveProps) {
@@ -80,31 +133,7 @@ export function MinistryArchive({ ministryId, name }: MinistryArchiveProps) {
         </p>
       ) : null}
       {refusal && refusal !== 'failed' ? (
-        <div role="alert" className="space-y-2 text-sm">
-          <p className="text-destructive">{m.error_ministry_in_use()}</p>
-          <ul
-            aria-label={m.ministry_archive_blockers_label()}
-            className="list-disc space-y-1 ps-5"
-          >
-            {refusal.blockers.map((blocker) => (
-              <li key={blocker.cycleId}>
-                <Link
-                  to="/app/schedules/$ministryId/$cycleId"
-                  params={{
-                    ministryId: blocker.ministryId,
-                    cycleId: blocker.cycleId,
-                  }}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="underline underline-offset-3"
-                >
-                  {blocker.cycleName}
-                  <span className="sr-only"> {m.sectors_opens_new_tab()}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <MinistryInUse blockers={refusal.blockers} />
       ) : null}
       <Button variant="destructive" onClick={() => setOpen(true)}>
         {m.ministry_archive_open()}

@@ -439,8 +439,10 @@ describe('POST /ministries', () => {
   it('creates no Ministry when a served Module fails after Scheduling wrote its part', async () => {
     signIn('admin');
     const failing: IServedModule = {
+      module: 'failing',
       onMinistryCreated: () => Promise.reject(new Error('Part not written')),
       listServingMinistries: () => Promise.resolve([]),
+      listWorkingMinutes: () => Promise.resolve([]),
     };
     servedModules.push(failing);
 

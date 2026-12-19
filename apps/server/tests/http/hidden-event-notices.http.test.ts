@@ -169,6 +169,7 @@ interface CancelInput {
 /** Cancels Sunday (09:00–12:00) or its Service block (10:00–12:00). */
 async function cancel({ sunday, scope, hidden }: CancelInput) {
   await planningEventManager.confirmCancellation({
+    modulesOn: ['scheduling'],
     churchId: ChurchId.from(sunday.churchId),
     cycleId: CycleId.from(sunday.cycleId),
     eventId: EventId.from(sunday.eventId),
@@ -232,6 +233,7 @@ async function bell({ sunday, userId }: BellInput) {
     churchMembership: {
       churchId: ChurchId.from(sunday.churchId),
       accessRoles: [],
+      modulesOn: ['scheduling'],
     },
     ministryMemberships: [],
   });

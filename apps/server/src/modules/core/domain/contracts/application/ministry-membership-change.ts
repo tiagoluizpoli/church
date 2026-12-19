@@ -97,11 +97,14 @@ export interface PreviewTransferredEndInput {
 /**
  * The Ministry Membership change extension point (ADR-0022): every
  * membership change asks each Module that keeps data about memberships.
- * Integrity: it applies whatever the Module's state. Every part runs in the
+ * Integrity: it applies whatever the Module's state, but what it lets Core
+ * show or tell hides while the Module is off. Every part runs in the
  * caller's transaction, after the caller's locks, where the caller does that
  * work.
  */
 export interface IMinistryMembershipChange {
+  /** The Module that answers: what it lets Core show hides while this is off. */
+  readonly module: string;
   /** The Module's locks on the Ministry, taken before any membership lock. An archived Ministry throws `NotFoundError`. */
   lock(input: LockMembershipChangeInput): Promise<void>;
   /** May the membership end, or lose these Roles? The refusal to throw, or undefined. */

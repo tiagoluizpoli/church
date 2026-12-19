@@ -185,6 +185,7 @@ async function signIn({ persona = 'admin' }: SignInInput = {}) {
     churchMembership: {
       churchId,
       accessRoles: persona === 'admin' ? ['admin'] : [],
+      modulesOn: ['scheduling'],
     },
     ministryMemberships: isLeader
       ? [

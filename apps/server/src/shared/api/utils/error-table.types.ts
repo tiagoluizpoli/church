@@ -19,6 +19,9 @@ export interface ErrorEntry {
 export type RefusalCode =
   | 'UNAUTHORIZED'
   | 'FORBIDDEN'
+  | 'MODULE_OFF'
+  | 'MODULE_NOT_SWITCHABLE'
+  | 'MODULE_TURN_OFF_NOT_PENDING'
   | 'NOT_FOUND'
   | 'ACTIVE_CHURCH_SELECTION_REQUIRED'
   | 'RATE_LIMITED'

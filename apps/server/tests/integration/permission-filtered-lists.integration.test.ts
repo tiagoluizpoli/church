@@ -332,7 +332,12 @@ describe('somebody who holds nothing, at the list itself', () => {
     return {
       listMinistries: () => ministryManager.listVisible(ministries),
       listMinistryDirectory: () =>
-        ministryManager.listPage({ ...ministries, status: 'any', limit: ALL }),
+        ministryManager.listPage({
+          modulesOn: ['scheduling'],
+          ...ministries,
+          status: 'any',
+          limit: ALL,
+        }),
       listSchedules: () =>
         scheduleReadModel.listSchedules({
           ...schedules,

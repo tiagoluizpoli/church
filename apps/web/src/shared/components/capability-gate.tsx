@@ -4,14 +4,29 @@ import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ModuleOffScreen } from '@/shared/components/module-off-screen';
 import type { CallerAccess } from '@/shared/hooks/caller-access.types';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
+import { isModuleOff } from '@/shared/utils/module-state';
+import type { SwitchableModule } from '@/shared/utils/module-state.types';
 
 interface CapabilityGateProps {
+  /** The Module the page belongs to: while it is off, the off screen shows whatever the caller holds. */
+  module?: SwitchableModule;
   /** Asks the rules about the page: held anywhere, or for the Church itself. */
   allow: (access: CallerAccess) => HeldAnywhere | boolean;
   refusal: 'no-access' | 'not-serving';
   children?: ReactNode;
+}
+
+/** A page waiting to know what the caller may open. */
+export function AccessPending() {
+  return (
+    <Pending className="space-y-3" label={m.shell_route_loading()}>
+      <Skeleton className="h-8 w-48" />
+      <Skeleton className="h-4 w-72" />
+    </Pending>
+  );
 }
 
 /**
@@ -19,6 +34,7 @@ interface CapabilityGateProps {
  * closed — the refusal shows once capabilities are known, never while they load.
  */
 export function CapabilityGate({
+  module,
   allow,
   refusal,
   children,
@@ -26,12 +42,11 @@ export function CapabilityGate({
   const capabilities = useCallerCapabilities();
 
   if (capabilities.isResolving) {
-    return (
-      <Pending className="space-y-3" label={m.shell_route_loading()}>
-        <Skeleton className="h-8 w-48" />
-        <Skeleton className="h-4 w-72" />
-      </Pending>
-    );
+    return <AccessPending />;
+  }
+
+  if (module && isModuleOff({ module, modulesOn: capabilities.modulesOn })) {
+    return <ModuleOffScreen module={module} />;
   }
 
   // A failed read is not a refusal: say so and offer to try again.

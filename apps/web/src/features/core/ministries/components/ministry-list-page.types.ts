@@ -12,6 +12,8 @@ export type StatusFilter = NonNullable<MinistryDirectoryFilters['status']>;
 
 export interface FilterBarProps {
   filters: MinistryDirectoryFilters;
+  /** Offers "needs review", which is Scheduling's. */
+  showsReview: boolean;
   onChange: (filters: MinistryDirectoryFilters) => void;
 }
 

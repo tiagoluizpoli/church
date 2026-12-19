@@ -1,0 +1,160 @@
+import { z } from 'zod';
+import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
+import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
+import type { IChurchModuleManager } from '../../domain/contracts/application/church-module-manager';
+import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
+import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
+import { createRoutePermissionHook } from '../auth/permission-access';
+import {
+  churchModuleParamsSchema,
+  churchModulesResponseSchema,
+  updateChurchModulesBodySchema,
+} from '../dtos/church-modules.dto';
+import { requestCaller } from '../utils/request-caller';
+import type { ChurchModulesControllerDependencies } from './church-modules-controller.types';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import {
+  authErrorResponses,
+  errorResponseSchema,
+} from '@/shared/api/dtos/error-response.dto';
+import { RefusalError } from '@/shared/api/utils/refusal-error';
+
+/** Which Modules the Active Church has on: the Owner and Admins only. */
+export class ChurchModulesController implements FastifyController {
+  readonly prefix = '/church-settings/modules';
+
+  private readonly churchModuleManager: IChurchModuleManager;
+  private readonly activeChurchResolver: IActiveChurchResolver;
+  private readonly sessionGateway: SessionGateway;
+  private readonly authorityGuard: IAuthorityGuard;
+
+  constructor({
+    churchModuleManager,
+    activeChurchResolver,
+    sessionGateway,
+    authorityGuard,
+  }: ChurchModulesControllerDependencies) {
+    this.churchModuleManager = churchModuleManager;
+    this.activeChurchResolver = activeChurchResolver;
+    this.sessionGateway = sessionGateway;
+    this.authorityGuard = authorityGuard;
+  }
+
+  // named-parameters-ignore: Fastify plugin signature (instance, opts); registered through app.register
+  registerRoutes(
+    app: FastifyTypedInstance,
+    _opts: Record<string, unknown>,
+  ): void {
+    registerActiveChurchPreValidation({
+      app,
+      resolver: this.activeChurchResolver,
+      sessionGateway: this.sessionGateway,
+    });
+    app.addHook(
+      'preValidation',
+      createRoutePermissionHook({ authorityGuard: this.authorityGuard }),
+    );
+
+    app.get(
+      '',
+      {
+        config: { permission: 'core:modules.view' },
+        schema: {
+          tags: ['church-settings'],
+          operationId: 'getChurchModules',
+          summary: "Get the Active Church's Modules",
+          description:
+            "Each Module the Active Church can turn on or off: whether it is on, and the turn-off that waits for a running time block, if any, with the latest time it applies. With them, the Open Cycles that haven't ended in the Church's own day. Only the Owner and Admins.",
+          response: {
+            200: churchModulesResponseSchema,
+            ...authErrorResponses,
+            409: errorResponseSchema,
+          },
+        },
+      },
+      async (request, reply) => {
+        const { churchId } = request;
+        const view = await this.churchModuleManager.getModules({ churchId });
+        return reply.send(view);
+      },
+    );
+
+    app.patch(
+      '',
+      {
+        config: { permission: 'core:modules.change' },
+        schema: {
+          tags: ['church-settings'],
+          operationId: 'updateChurchModules',
+          summary: 'Turn Modules on or off in the Active Church',
+          description:
+            "Applies every change or none, and answers as the read does. A turn-off applies at once unless a time block of the Church is running: then it waits until none is, or until its latest time, whichever comes first. Asking for what already is changes nothing, and asking for `on` doesn't cancel a turn-off that waits. A Module that doesn't exist or is always on is refused as not switchable. Only the Owner and Admins.",
+          body: updateChurchModulesBodySchema,
+          response: {
+            200: churchModulesResponseSchema,
+            ...authErrorResponses,
+            409: errorResponseSchema,
+            422: errorResponseSchema,
+          },
+        },
+      },
+      async (request, reply) => {
+        const { churchId, userId: actorId } = requestCaller({ request });
+        const outcome = await this.churchModuleManager.update({
+          churchId,
+          actorId,
+          changes: request.body.changes,
+          logError: (message) => request.log.error(message),
+        });
+        if (outcome.kind === 'forbidden') {
+          throw new RefusalError({ code: 'FORBIDDEN' });
+        }
+        if (outcome.kind === 'not-switchable') {
+          throw new RefusalError({ code: 'MODULE_NOT_SWITCHABLE' });
+        }
+        return reply.send(outcome.view);
+      },
+    );
+
+    app.delete(
+      '/:module/turn-off',
+      {
+        config: { permission: 'core:modules.change' },
+        schema: {
+          tags: ['church-settings'],
+          operationId: 'cancelModuleTurnOff',
+          summary: 'Cancel the turn-off of a Module',
+          description:
+            "Cancels a turn-off that waits for a running time block, at any moment before it applies: the Module stays on. With nothing waiting it is refused as not pending, and it never turns a Module on. A Module that doesn't exist or is always on is refused as not switchable. Only the Owner and Admins.",
+          params: churchModuleParamsSchema,
+          response: {
+            204: z.null(),
+            ...authErrorResponses,
+            409: errorResponseSchema,
+            422: errorResponseSchema,
+          },
+        },
+      },
+      async (request, reply) => {
+        const { churchId, userId: actorId } = requestCaller({ request });
+        const { module } = request.params;
+        const outcome = await this.churchModuleManager.cancelTurnOff({
+          churchId,
+          actorId,
+          module,
+        });
+        if (outcome.kind === 'forbidden') {
+          throw new RefusalError({ code: 'FORBIDDEN' });
+        }
+        if (outcome.kind === 'not-switchable') {
+          throw new RefusalError({ code: 'MODULE_NOT_SWITCHABLE' });
+        }
+        if (outcome.kind === 'not-pending') {
+          throw new RefusalError({ code: 'MODULE_TURN_OFF_NOT_PENDING' });
+        }
+        return reply.status(204).send(null);
+      },
+    );
+  }
+}

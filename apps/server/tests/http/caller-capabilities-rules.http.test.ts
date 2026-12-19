@@ -1,4 +1,11 @@
-import { ministry, organization, user, volunteer } from '@church/db';
+import {
+  churchModule,
+  db,
+  ministry,
+  organization,
+  user,
+  volunteer,
+} from '@church/db';
 import { RulesAccess } from '@lunalabs/permissions';
 import { asc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -6,6 +13,8 @@ import {
   PERSONA_KEYS,
   type PersonaKey,
 } from '@/tests/http/authorization-matrix/personas';
+import { runRolledBack } from '@/tests/http/authorization-matrix/rolled-back-case';
+import { turnSchedulingOff } from '@/tests/http/authorization-matrix/scheduling-off';
 import {
   buildMatrixWorld,
   type MatrixWorld,
@@ -33,6 +42,8 @@ type PersonaAnswers = Record<string, boolean>;
 let world: MatrixWorld;
 let ministries: Labelled[];
 const answers = new Map<PersonaKey, PersonaAnswers>();
+/** Each persona's answer, read before any case turned anything off. */
+const firstRead = new Map<PersonaKey, CallerAnswer | null>();
 
 async function readCapabilities(key: PersonaKey): Promise<CallerAnswer | null> {
   const { cookie } = world.personas[key];
@@ -81,7 +92,9 @@ beforeAll(async () => {
     label: `${slug}/${name}`,
   }));
   for (const key of PERSONA_KEYS) {
-    answers.set(key, askAll(key, await readCapabilities(key)));
+    const answer = await readCapabilities(key);
+    firstRead.set(key, answer);
+    answers.set(key, askAll(key, answer));
   }
 }, 120_000);
 
@@ -132,6 +145,60 @@ describe('the rules in the capabilities answer', () => {
       expect(body).not.toContain(email);
     }
     for (const { id } of volunteers) expect(body).not.toContain(id);
+  });
+
+  it("names the Modules that are on in the caller's Active Church", async () => {
+    const admin = await readCapabilities('churchAdmin');
+    const secondAdmin = await readCapabilities('secondChurchAdmin');
+    expect(admin?.modulesOn).toEqual(['scheduling']);
+    expect(secondAdmin?.modulesOn).toEqual(['scheduling']);
+  });
+
+  it.each(
+    PERSONA_KEYS.filter((key) => key !== 'signedOut' && key !== 'noChurch'),
+  )('%s: with Scheduling off, names it nowhere and keeps every other permission', async (key) => {
+    const on = await readCapabilities(key);
+    const off = await runRolledBack({
+      pool: world.appPool,
+      run: async () => {
+        await turnSchedulingOff({ churchId: world.seeded.church.id });
+        return readCapabilities(key);
+      },
+    });
+    const names = (answer: CallerAnswer | null) =>
+      [
+        ...(answer?.rules.held ?? []).map(({ permission }) => permission),
+        ...(answer?.rules.own ?? []),
+      ].sort();
+    const outsideScheduling = (answer: CallerAnswer | null) =>
+      names(answer).filter((name) => !name.startsWith('scheduling:'));
+    // Calls from a Church that has it on, or from one they left: as with it on.
+    if (key === 'secondChurchAdmin' || key === 'staleMembership') {
+      expect(off).toEqual(on);
+      return;
+    }
+    expect(on?.modulesOn).toEqual(['scheduling']);
+    expect(off?.modulesOn).toEqual([]);
+    expect(names(off)).toEqual(outsideScheduling(on));
+  });
+
+  it.each(
+    PERSONA_KEYS,
+  )('%s: turned off and on again, gets the same answer: grants are untouched', async (key) => {
+    const after = await runRolledBack({
+      pool: world.appPool,
+      run: async () => {
+        await turnSchedulingOff({ churchId: world.seeded.church.id });
+        const off = await readCapabilities(key);
+        await db
+          .update(churchModule)
+          .set({ isOn: true, changedAt: new Date() })
+          .where(eq(churchModule.churchId, world.seeded.church.id));
+        return { off, on: await readCapabilities(key) };
+      },
+    });
+    expect(after.on).toEqual(firstRead.get(key));
+    expect(await readCapabilities(key)).toEqual(firstRead.get(key));
   });
 
   it('sends the own permissions by name, with no condition', async () => {

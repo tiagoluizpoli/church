@@ -1,6 +1,6 @@
 import { BaseChurchSlugSchema } from '@church/domain-rules/church-slug';
 import type { ExtractTablesWithRelations, SQL } from 'drizzle-orm';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type {
   NodePgDatabase,
   NodePgQueryResultHKT,
@@ -165,6 +165,15 @@ async function createChurchInTransaction(
   if (!church) {
     throw new Error(`Failed to create church extension row: ${input.slug}`);
   }
+
+  // A Church with no row for a Module has it off: every new Church starts with
+  // Volunteer Scheduling on (spec #1549).
+  await input.db.insert(schema.churchModule).values({
+    churchId: church.id,
+    module: 'scheduling',
+    isOn: true,
+    changedAt: sql`now()`,
+  });
 
   return {
     id: ChurchIdSchema.parse(organization.id),

@@ -12,6 +12,7 @@ import type {
   IMinistryMembershipChange,
 } from '@/modules/core/domain/contracts/application/ministry-membership-change';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { ListChurchModulesInput } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 import type { MinistryInvitationRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-invitation.repository';
 import type { RedemptionIdentityGateway } from '@/modules/core/domain/contracts/infrastructure/redemption-identity-gateway';
 import type { SecurityLogRepository } from '@/modules/core/domain/contracts/infrastructure/security-log.repository';
@@ -85,6 +86,10 @@ interface HarnessOverrides {
   executeOutcome?: ExecuteVolunteerTransferOutcome;
   invitation?: MinistryInvitation | null;
   completedTransfer?: VolunteerTransferResult | null;
+  /** By Church; one left out has Volunteer Scheduling on. */
+  modulesOn?: Record<string, string[]>;
+  /** A second Module that answers too, in no Church's `modulesOn`. */
+  alsoAnswers?: string;
 }
 
 function createHarness(overrides: HarnessOverrides = {}) {
@@ -117,6 +122,8 @@ function createHarness(overrides: HarnessOverrides = {}) {
     },
     invitation = pendingInvitation(),
     completedTransfer = null,
+    modulesOn = {},
+    alsoAnswers,
   } = overrides;
 
   const invitationRepository = {
@@ -201,6 +208,7 @@ function createHarness(overrides: HarnessOverrides = {}) {
 
   // Scheduling's answer, faked: it withdrew one Assignment in the ended Ministry.
   const membershipChange = {
+    module: 'scheduling',
     lock: vi.fn().mockResolvedValue(undefined),
     guard: vi.fn().mockResolvedValue(undefined),
     apply: vi.fn(async ({ change }: ApplyMembershipChangeInput) => ({
@@ -247,7 +255,14 @@ function createHarness(overrides: HarnessOverrides = {}) {
     unitOfWork,
     volunteerRepository,
     volunteerTransferRepository,
-    membershipChanges: [membershipChange],
+    churchModuleRepository: {
+      listOn: async ({ churchId }: ListChurchModulesInput) =>
+        modulesOn[churchId] ?? ['scheduling'],
+    } as never,
+    membershipChanges: [
+      membershipChange,
+      ...(alsoAnswers ? [{ ...membershipChange, module: alsoAnswers }] : []),
+    ],
   });
 
   return {
@@ -284,6 +299,7 @@ describe('DbVolunteerTransferManager', () => {
         kind: 'reviewable',
         sourceChurchName: 'Riverside Fellowship',
         sourceChurchTimezone: 'America/Sao_Paulo',
+        sourceModulesOn: ['scheduling'],
         destinationChurchName: DESTINATION_CHURCH_NAME,
         endedMemberships: [{ ministryName: 'Hospitality' }],
         withdrawnAssignments: [
@@ -306,6 +322,34 @@ describe('DbVolunteerTransferManager', () => {
           now: NOW,
         }),
       ).resolves.toEqual({ kind: 'no-transfer-needed' });
+    });
+  });
+
+  describe('getTransferPreview by Module state', () => {
+    const preview = {
+      ministryInvitationId: MINISTRY_INVITATION_ID,
+      userId: USER_ID,
+      now: NOW,
+    };
+
+    it.each([
+      ['the former Church', SOURCE_CHURCH_ID, 0, []],
+      ['the new Church', DESTINATION_CHURCH_ID, 1, ['scheduling']],
+    ])('off in %s', async (_, churchId, shown, sourceModulesOn) => {
+      const { manager } = createHarness({ modulesOn: { [churchId]: [] } });
+
+      const reviewed = await manager.getTransferPreview(preview);
+
+      expect(reviewed).toMatchObject({
+        kind: 'reviewable',
+        sourceModulesOn,
+        endedMemberships: [{ ministryName: 'Hospitality' }],
+      });
+      const { withdrawnAssignments } = reviewed as Extract<
+        typeof reviewed,
+        { kind: 'reviewable' }
+      >;
+      expect(withdrawnAssignments).toHaveLength(shown);
     });
   });
 
@@ -386,6 +430,49 @@ describe('DbVolunteerTransferManager', () => {
           withdrawnAssignments: [WITHDRAWN_SHIFT],
         },
       });
+    });
+
+    it('says nothing of shifts in the digest when the former Church has the Module off', async () => {
+      const { manager, membershipChange, notifications } = createHarness({
+        modulesOn: { [SOURCE_CHURCH_ID]: [] },
+      });
+
+      await manager.confirmTransfer(confirmInput);
+
+      expect(notifications.enqueue).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          data: {
+            ministryId: AFFECTED_MINISTRY_ID,
+            volunteerId: SOURCE_VOLUNTEER_ID,
+            transferCorrelationId: IDEMPOTENCY_KEY,
+          },
+        }),
+      );
+      // The answer still ran on both Churches' memberships.
+      expect(membershipChange.apply).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      [
+        'only the new Church has it off',
+        { modulesOn: { [DESTINATION_CHURCH_ID]: [] } },
+      ],
+      [
+        'another Module that is off answers too, without its own',
+        { alsoAnswers: 'finance' },
+      ],
+    ])('keeps them when %s', async (_, overrides) => {
+      const { manager, notifications } = createHarness(overrides);
+
+      await manager.confirmTransfer(confirmInput);
+
+      expect(notifications.enqueue).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            withdrawnAssignments: [WITHDRAWN_SHIFT],
+          }),
+        }),
+      );
     });
 
     it('ends the source membership as transferred, then starts the destination one, through the answers', async () => {

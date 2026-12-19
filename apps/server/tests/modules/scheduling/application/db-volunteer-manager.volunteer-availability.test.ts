@@ -467,6 +467,7 @@ describe('volunteer dashboard', () => {
       f.notificationRepo.countUnread.mockResolvedValue(2);
       f.notificationRepo.list.mockResolvedValue({ items: [notification] });
       const dashboard = await f.homeManager.getDashboard({
+        modulesOn: ['scheduling'],
         churchId,
         volunteerId,
         userId,

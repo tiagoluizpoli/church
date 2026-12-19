@@ -3,8 +3,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Ban } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import type { EventCancelDialogProps } from './event-cancel-dialog.types';
+import type {
+  DoneMessageInput,
+  EventCancelDialogProps,
+} from './event-cancel-dialog.types';
 import { refreshPlanning } from './refresh-planning';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -22,6 +26,7 @@ import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { useCalendarChangeReads } from '@/shared/components/calendar-change-reads';
+import { useModuleOff } from '@/shared/hooks/use-module-off';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatInstantRangeOf } from '@/shared/utils/church-time';
 import { pluralMessage } from '@/shared/utils/plural';
@@ -40,6 +45,18 @@ const REFRESHING_REFUSALS = new Set([
   'ADMIN_CANCELLATION_WINDOW_CLOSED',
   'ILLEGAL_STATE_TRANSITION',
 ]);
+
+/** Who was told; while Scheduling is off, only that nobody was, and only when people were assigned. */
+function doneMessage({ done, schedulingOff }: DoneMessageInput) {
+  if (done.peopleAssignedNotTold) return m.event_cancel_done_nobody_told();
+  if (schedulingOff) return m.event_cancel_done();
+  if (done.volunteerCount === 0) return m.event_cancel_done_none();
+  return pluralMessage({
+    count: done.volunteerCount,
+    one: () => m.event_cancel_done_one(),
+    other: () => m.event_cancel_done_other({ count: done.volunteerCount }),
+  });
+}
 
 /**
  * Irreversibly cancels a future scheduled Event of an Open Cycle. Opening the
@@ -67,6 +84,7 @@ export function EventCancelDialog({
   const [hide, setHide] = useState(false);
   const queryClient = useQueryClient();
   const { openEventCancelled } = useCalendarChangeReads();
+  const schedulingOff = useModuleOff({ module: 'scheduling' });
   const refreshCancelled = () =>
     refreshPlanning({
       queryClient,
@@ -109,6 +127,8 @@ export function EventCancelDialog({
   });
   const impact = preview.data;
   const done = cancel.data;
+  // While off the answer names nobody, so "nobody is scheduled" isn't known.
+  const tellsNothing = impact?.peopleAssignedNotTold || schedulingOff;
   const word = m.cancellation_confirm_word();
   // The server's rule: trimmed, any letter case, nothing else.
   const typedMatches = typed.trim().toLowerCase() === word.toLowerCase();
@@ -173,56 +193,58 @@ export function EventCancelDialog({
           ) : null}
           {done ? (
             <p className="font-medium text-sm" data-testid="event-cancel-done">
-              {done.volunteerCount === 0
-                ? m.event_cancel_done_none()
-                : pluralMessage({
-                    count: done.volunteerCount,
-                    one: () => m.event_cancel_done_one(),
-                    other: () =>
-                      m.event_cancel_done_other({ count: done.volunteerCount }),
-                  })}
+              {doneMessage({ done, schedulingOff })}
             </p>
           ) : impact ? (
             <div
               className="space-y-3 text-sm"
               data-testid="event-cancel-impact"
             >
-              <ul className="space-y-1">
-                <li>
-                  {impact.volunteerCount === 0
-                    ? m.event_cancel_volunteers_none()
-                    : pluralMessage({
-                        count: impact.volunteerCount,
-                        one: () => m.event_cancel_volunteers_one(),
+              {impact.peopleAssignedNotTold ? (
+                <Alert role="status">
+                  <AlertDescription>
+                    {m.event_cancel_nobody_told()}
+                  </AlertDescription>
+                </Alert>
+              ) : null}
+              {tellsNothing ? null : (
+                <ul className="space-y-1">
+                  <li>
+                    {impact.volunteerCount === 0
+                      ? m.event_cancel_volunteers_none()
+                      : pluralMessage({
+                          count: impact.volunteerCount,
+                          one: () => m.event_cancel_volunteers_one(),
+                          other: () =>
+                            m.event_cancel_volunteers_other({
+                              count: impact.volunteerCount,
+                            }),
+                        })}
+                    {impact.volunteerCount > 0
+                      ? ` ${pluralMessage({
+                          count: impact.ministryCount,
+                          one: () => m.event_cancel_ministries_one(),
+                          other: () =>
+                            m.event_cancel_ministries_other({
+                              count: impact.ministryCount,
+                            }),
+                        })}`
+                      : null}
+                  </li>
+                  {impact.openSwapRequestCount > 0 ? (
+                    <li>
+                      {pluralMessage({
+                        count: impact.openSwapRequestCount,
+                        one: () => m.event_cancel_swap_requests_one(),
                         other: () =>
-                          m.event_cancel_volunteers_other({
-                            count: impact.volunteerCount,
+                          m.event_cancel_swap_requests_other({
+                            count: impact.openSwapRequestCount,
                           }),
                       })}
-                  {impact.volunteerCount > 0
-                    ? ` ${pluralMessage({
-                        count: impact.ministryCount,
-                        one: () => m.event_cancel_ministries_one(),
-                        other: () =>
-                          m.event_cancel_ministries_other({
-                            count: impact.ministryCount,
-                          }),
-                      })}`
-                    : null}
-                </li>
-                {impact.openSwapRequestCount > 0 ? (
-                  <li>
-                    {pluralMessage({
-                      count: impact.openSwapRequestCount,
-                      one: () => m.event_cancel_swap_requests_one(),
-                      other: () =>
-                        m.event_cancel_swap_requests_other({
-                          count: impact.openSwapRequestCount,
-                        }),
-                    })}
-                  </li>
-                ) : null}
-              </ul>
+                    </li>
+                  ) : null}
+                </ul>
+              )}
               <p className="font-medium text-destructive">
                 {m.event_cancel_warning()}
               </p>
@@ -249,7 +271,14 @@ export function EventCancelDialog({
               </div>
             </div>
           ) : preview.isPending ? (
-            <Pending label={m.event_cancel_loading()} className="space-y-2">
+            <Pending
+              label={
+                schedulingOff
+                  ? m.event_editor_loading()
+                  : m.event_cancel_loading()
+              }
+              className="space-y-2"
+            >
               <Skeleton className="h-4 w-full" />
               <Skeleton className="h-4 w-2/3" />
             </Pending>

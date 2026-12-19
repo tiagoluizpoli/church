@@ -44,6 +44,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useCalendarChangeReads } from '@/shared/components/calendar-change-reads';
+import { useModuleOff } from '@/shared/hooks/use-module-off';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import {
   dayOf,
@@ -160,6 +161,8 @@ export function EventEditPreview({
   const resultRef = useRef<HTMLElement>(null);
   const queryClient = useQueryClient();
   const { openEventChanged } = useCalendarChangeReads();
+  // While off nobody looked for clashes, so "none" isn't known.
+  const schedulingOff = useModuleOff({ module: 'scheduling' });
   const preview = useMutation({
     mutationFn: (body: EditBody) =>
       adminApi.previewPlanningEventEdit(cycleId, eventId, body),
@@ -419,7 +422,9 @@ export function EventEditPreview({
                     {m.event_edit_done({ range: range(edited.event) })}
                   </StatusLine>
                   {edited.withdrawn.length === 0 ? (
-                    <p>{m.event_move_withdrawn_none()}</p>
+                    schedulingOff ? null : (
+                      <p>{m.event_move_withdrawn_none()}</p>
+                    )
                   ) : (
                     <div>
                       <StatusLine tone="destructive" heading>
@@ -471,11 +476,13 @@ export function EventEditPreview({
                         })}
                       </dl>
                       {result.clashes.length === 0 ? (
-                        <div data-testid="move-preview-no-clashes">
-                          <StatusLine tone="success">
-                            {m.event_move_preview_no_clashes()}
-                          </StatusLine>
-                        </div>
+                        schedulingOff ? null : (
+                          <div data-testid="move-preview-no-clashes">
+                            <StatusLine tone="success">
+                              {m.event_move_preview_no_clashes()}
+                            </StatusLine>
+                          </div>
+                        )
                       ) : (
                         <div data-testid="move-preview-clashes">
                           <StatusLine tone="destructive" heading>
@@ -492,7 +499,7 @@ export function EventEditPreview({
                           <ClashList clashes={result.clashes} range={range} />
                         </div>
                       )}
-                      {canConfirm ? (
+                      {canConfirm && !schedulingOff ? (
                         <p className="text-muted-foreground text-xs">
                           {m.event_edit_confirm_hint()}
                         </p>

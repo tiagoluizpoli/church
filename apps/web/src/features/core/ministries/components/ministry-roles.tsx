@@ -30,6 +30,7 @@ import {
   type ArchiveBlocker,
   ArchiveBlockerList,
   archiveBlockersOf,
+  useArchiveDialogClass,
 } from '@/features/core/ministries/components/archive-blockers';
 import { MinistryNameForm } from '@/features/core/ministries/components/ministry-name-form';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
@@ -217,6 +218,7 @@ function ArchiveRoleDialog({
 }: ArchiveRoleDialogProps) {
   const [pending, setPending] = useState(false);
   const [blockers, setBlockers] = useState<ArchiveBlocker[]>();
+  const className = useArchiveDialogClass({ blockers });
   const [failed, setFailed] = useState(false);
 
   const confirm = async () => {
@@ -243,7 +245,7 @@ function ArchiveRoleDialog({
         if (!open && !pending) onClose();
       }}
     >
-      <AlertDialogContent>
+      <AlertDialogContent className={className}>
         <AlertDialogHeader>
           <AlertDialogTitle>
             {m.ministry_roles_archive_title({ name: role.name })}
@@ -254,6 +256,7 @@ function ArchiveRoleDialog({
         </AlertDialogHeader>
         {blockers ? (
           <ArchiveBlockerList
+            item="role"
             heading={m.ministry_roles_archive_blocked()}
             blockers={blockers}
           />

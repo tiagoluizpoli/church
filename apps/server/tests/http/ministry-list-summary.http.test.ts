@@ -17,6 +17,8 @@ import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
 import { MinistryController } from '@/modules/core/api/controllers/ministry-controller';
 import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
 import { DbMinistryManager } from '@/modules/core/application/db-ministry-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
 import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
@@ -234,16 +236,7 @@ async function seed() {
 describe('GET /api/v1/ministries list summary', () => {
   it('counts only active Sectors and Roles and flags only the Ministry whose setup needs review', async () => {
     const ids = await seed();
-    mockGetSession.mockResolvedValue({
-      user: { id: 'sum-admin' },
-      session: { activeOrganizationId: null },
-    } as never);
-    activeChurchResolver.resolve.mockResolvedValue({
-      status: 'resolved',
-      churchId: CHURCH_A,
-      volunteerId: null,
-      autoSelected: false,
-    });
+    signIn({ userId: 'sum-admin' });
 
     const res = await app.inject({ method: 'GET', url: '/api/v1/ministries' });
 
@@ -273,12 +266,18 @@ function signIn({ userId }: SignInInput) {
     user: { id: userId },
     session: { activeOrganizationId: null },
   } as never);
-  activeChurchResolver.resolve.mockResolvedValue({
+  // As in production, the request carries the caller the resolution read.
+  const actors = new DrizzleAuthorityActorResolver({ db: schedulingTestDb });
+  activeChurchResolver.resolve.mockImplementation(async () => ({
     status: 'resolved',
     churchId: CHURCH_A,
     volunteerId: null,
     autoSelected: false,
-  });
+    actor: await actors.resolveActor({
+      userId: UserId.from(userId),
+      activeChurchId: ChurchId.from(CHURCH_A),
+    }),
+  }));
 }
 
 interface DirectoryInput {

@@ -166,6 +166,68 @@ describe('PermissionCatalog with several modules', () => {
   });
 });
 
+describe('PermissionCatalog with a condition on each permission', () => {
+  const both = new PermissionCatalog<
+    ShopAndPayrollAccess['records'],
+    HeldRole<ShopAndPayrollAccess['roles']>
+  >({
+    modules: [payrollModule, shopModule],
+  });
+  const north = { shopId: 'shop-1', branchId: 'north' };
+  const record = { shopId: 'shop-1' };
+  const heldRoles = [
+    { role: 'clerk', facts: north },
+    { role: 'accountant', facts: record },
+  ] as const;
+
+  it('gives only the permissions the condition keeps, by name', () => {
+    const access = both.accessFor({
+      heldRoles,
+      keep: ({ name }) => !name.startsWith('payroll:'),
+    });
+
+    expect(access.can({ permission: 'payroll:payslip.view', record })).toBe(
+      false,
+    );
+    expect(
+      access.conditionsFor({ permission: 'payroll:payslip.view' }),
+    ).toEqual([]);
+    expect(access.can({ permission: 'orders:order.view', record: north })).toBe(
+      true,
+    );
+    expect(
+      access
+        .toRules({ scopeId: 'shop-1' })
+        .held.map(({ permission }) => permission),
+    ).not.toContain('payroll:payslip.view');
+  });
+
+  it('tells the condition each permission with its declaration', () => {
+    const access = both.accessFor({
+      heldRoles,
+      keep: ({ declaration }) => declaration.kind === 'read',
+    });
+
+    expect(access.can({ permission: 'orders:order.view', record: north })).toBe(
+      true,
+    );
+    expect(
+      access.can({
+        permission: 'orders:order.change',
+        record: { ...north, status: 'open' },
+      }),
+    ).toBe(false);
+  });
+
+  it('gives every held permission with no condition', () => {
+    const access = both.accessFor({ heldRoles });
+
+    expect(access.can({ permission: 'payroll:payslip.view', record })).toBe(
+      true,
+    );
+  });
+});
+
 describe('PermissionCatalog refuses a declaration', () => {
   const shopWith = (
     holds: PermissionModule<ShopAccess>['holds'],

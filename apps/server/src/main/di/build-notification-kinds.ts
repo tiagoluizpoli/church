@@ -6,12 +6,14 @@ import { SchedulingNotificationKinds } from '@/modules/scheduling/application/sc
 
 /** Every Module registers its own notification kinds; the drainer and the sinks only look them up. */
 export function buildNotificationKinds({
+  churchModuleRepository,
   schedulingFacts,
   webBaseUrl,
   ...coreDependencies
 }: BuildNotificationKindsInput): OutboxKindRegistry {
   const core = new CoreNotificationKinds({ ...coreDependencies, webBaseUrl });
   const scheduling = new SchedulingNotificationKinds({
+    churchModuleRepository,
     schedulingFacts,
     webBaseUrl,
   });

@@ -57,6 +57,8 @@ export interface InvitationOfferRecord extends MinistryReach {
 export interface CallerRecords {
   'core:church-settings.view': ChurchScoped;
   'core:church-settings.change': ChurchScoped;
+  'core:modules.view': ChurchScoped;
+  'core:modules.change': ChurchScoped;
   'core:calendar.view': ChurchScoped;
   'core:calendar.change': ChurchScoped;
   'core:event-templates.view': ChurchScoped;

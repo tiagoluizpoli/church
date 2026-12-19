@@ -25,6 +25,7 @@ import {
   invitationsApi,
   notificationsApi,
   peopleApi,
+  volunteerApi,
 } from '@/utils/api-instances';
 
 // Home greets the signed-in person; the real session store's cleanup timer would outlive the test environment.
@@ -285,6 +286,69 @@ describe('HomePage', () => {
     expect(Boolean(leadershipSection())).toBe(leadership);
     expect(Boolean(servingSection())).toBe(serving);
     expect(screen.queryByText(/Nothing needs you/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['plain member', {}],
+    ['leader', { ledMinistries: 1 }],
+    ['Volunteer', { hasVolunteerMembership: true }],
+    [
+      'leader and Volunteer',
+      { ledMinistries: 1, hasVolunteerMembership: true },
+    ],
+  ])('welcomes a %s with the Notificações line while Scheduling is off', async (_name, input) => {
+    givenCapabilities({ ...input, schedulingOff: true });
+    renderHomePage();
+
+    expect(
+      await screen.findByText(m.home_welcome({ churchName: 'St. Peter' })),
+    ).toBeVisible();
+    expect(
+      await screen.findByRole('link', { name: /Notificações · 0 não lidas/ }),
+    ).toBeVisible();
+    expect(churchSection()).not.toBeInTheDocument();
+    expect(leadershipSection()).not.toBeInTheDocument();
+    expect(servingSection()).not.toBeInTheDocument();
+    expect(volunteerApi.listAvailabilityChecks).not.toHaveBeenCalled();
+    expect(volunteerApi.getVolunteerDashboard).not.toHaveBeenCalled();
+    expect(adminApi.getScheduleInsights).not.toHaveBeenCalled();
+  });
+
+  it('keeps the Igreja section alone for an Owner or Admin who serves while Scheduling is off', async () => {
+    givenCapabilities({
+      isChurchAdmin: true,
+      hasVolunteerMembership: true,
+      schedulingOff: true,
+    });
+    renderHomePage();
+
+    expect(
+      await screen.findByRole('heading', { name: m.home_people_group() }),
+    ).toBeVisible();
+    expect(
+      await screen.findByRole('link', { name: /Notificações · 0 não lidas/ }),
+    ).toBeVisible();
+    expect(leadershipSection()).not.toBeInTheDocument();
+    expect(servingSection()).not.toBeInTheDocument();
+    expect(volunteerApi.listAvailabilityChecks).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['waiting', 3],
+    ['up to date', 0],
+  ])('leaves "ministérios para revisar" out of Precisa de atenção while Scheduling is off (%s)', async (_, review) => {
+    vi.mocked(adminApi.listMinistryDirectory).mockResolvedValueOnce({
+      counts: { review, noSectors: 1 },
+    } as never);
+    givenCapabilities({ isChurchAdmin: true, schedulingOff: true });
+    renderHomePage();
+
+    expect(
+      await screen.findByText(m.home_ministries_no_sectors()),
+    ).toBeVisible();
+    expect(
+      screen.queryByText(new RegExp(m.home_ministries_review(), 'i')),
+    ).toBeNull();
   });
 
   it('groups Home by role, in its own order, each Priority in its own section', async () => {

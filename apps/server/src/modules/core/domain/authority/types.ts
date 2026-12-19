@@ -8,6 +8,7 @@ import type { CorePermissionQuestion } from '../permissions/core-access';
 import type {
   AskedCatalog,
   AskedQuestion,
+  SentCatalog,
 } from '../permissions/permission-question';
 
 export const CHURCH_ACCESS_LEVEL_OPTIONS = ['member', 'admin'] as const;
@@ -17,6 +18,12 @@ export interface ChurchMembershipFact {
   churchId: ChurchId;
   /** The Access Roles granted for the whole Church, by name, of any Module. */
   accessRoles: readonly string[];
+  /**
+   * The Church's Modules that are on, by the prefix of their permissions
+   * (`scheduling`). A Module with no record is off; Core and Billing are always
+   * on and never listed (ADR-0023).
+   */
+  modulesOn: readonly string[];
 }
 
 /** The one fact the Church-admin question reads: the caller's Church Access Level. */
@@ -58,7 +65,9 @@ export type AuthorityDenyReason =
   | 'STALE_CHURCH_MEMBERSHIP'
   | 'CROSS_CHURCH_RESOURCE'
   | 'CONFLICTING_SCOPE'
-  | 'INSUFFICIENT_ACCESS_LEVEL';
+  | 'INSUFFICIENT_ACCESS_LEVEL'
+  /** The permission's Module is off in the Active Church. */
+  | 'MODULE_OFF';
 
 export type AuthorityDecision =
   | { allowed: true }
@@ -74,6 +83,16 @@ export type PermissionScope = 'function' | 'object' | 'withinMinistry';
 
 export interface HeldRolesInput {
   actor: AuthorityActor;
+}
+
+export interface IsPermissionOnInput {
+  actor: AuthorityActor;
+  permission: string;
+}
+
+export interface SentAccessOfInput<TQuestion extends AskedQuestion>
+  extends HeldRolesInput {
+  catalog: SentCatalog<TQuestion>;
 }
 
 export interface AccessOfInput<

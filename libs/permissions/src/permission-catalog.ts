@@ -6,7 +6,9 @@ import type {
   AnyRoleDeclaration,
   BuildBundleInput,
   Bundle,
+  BundledPermission,
   FindDeclaredInput,
+  KeepPermission,
   MayHoldInput,
   MergeDeclarationsInput,
   PermissionCatalogOptions,
@@ -35,6 +37,8 @@ function findDeclared<TDeclaration>({
   }
   return declaration;
 }
+
+const keepEvery: KeepPermission = () => true;
 
 const mayHold = ({ role, source, permission }: MayHoldInput): boolean =>
   permission.source === source && !permission.withheldFrom?.includes(role);
@@ -70,20 +74,28 @@ export class PermissionCatalog<TRecords, THeldRole extends AnyHeldRole> {
 
   /**
    * What a person holding these roles may do. Their permissions add up; no
-   * role, or one no module declares, gives nothing.
+   * role, or one no module declares, gives nothing. `keep`, when given, leaves
+   * out each permission it says no to.
    */
   accessFor({
     heldRoles,
+    keep = keepEvery,
   }: AccessForInput<THeldRole>): PermissionAccess<TRecords> {
+    const { permissions } = this;
+    const kept = ({ permission: name }: BundledPermission): boolean => {
+      const declaration = findDeclared({ declared: permissions, name });
+      return keep({ name, declaration });
+    };
     const granted = heldRoles.flatMap(({ role, facts }) =>
-      (this.bundles.get(role) ?? []).flatMap(
-        ({ permission, source, conditionsFor }) =>
+      (this.bundles.get(role) ?? [])
+        .filter(kept)
+        .flatMap(({ permission, source, conditionsFor }) =>
           conditionsFor(facts as never).map((condition) => ({
             permission,
             source,
             condition,
           })),
-      ),
+        ),
     );
     return new CaslPermissionAccess({ granted });
   }

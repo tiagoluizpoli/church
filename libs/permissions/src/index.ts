@@ -21,6 +21,8 @@ export type {
   AnyHeldRole,
   AnyPermissionModule,
   HeldRole,
+  KeepPermission,
+  KeptPermission,
   PermissionCatalogOptions,
 } from './permission-catalog.types';
 export type {

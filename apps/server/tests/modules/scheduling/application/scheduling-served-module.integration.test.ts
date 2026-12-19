@@ -139,3 +139,54 @@ describe('SchedulingServedModule.listServingMinistries', () => {
     expect(answer).toEqual({ result: ownIds, statements: 1 });
   });
 });
+
+describe('SchedulingServedModule.listWorkingMinutes', () => {
+  beforeEach(async () => {
+    await resetSchedulingPhase3Db();
+  });
+
+  it("answers each given Ministry's Prep and Wrap-up in one statement, and nothing for one without a row or of another Church", async () => {
+    if (!scheduling) throw new Error('Scheduling is a served Module');
+    const { churchAId, churchBId } = await seedSchedulingPhase3Base();
+    const own = await buildMinistries({
+      churchId: churchAId,
+      count: 3,
+      first: 20,
+    });
+    const [foreign] = await buildMinistries({
+      churchId: churchBId,
+      count: 1,
+      first: 30,
+    });
+    const [first, second, withoutRow] = own.map(({ id }) => id);
+    if (!first || !second || !withoutRow || !foreign) {
+      throw new Error('Four Ministries');
+    }
+    await schedulingTestDb
+      .update(ministrySchedulingSettings)
+      .set({ prepMinutes: 45, wrapUpMinutes: 10 })
+      .where(inArray(ministrySchedulingSettings.ministryId, [first]));
+    await schedulingTestDb
+      .delete(ministrySchedulingSettings)
+      .where(inArray(ministrySchedulingSettings.ministryId, [withoutRow]));
+
+    const answer = await unitOfWork.run((tx) =>
+      countStatementsOf({
+        work: () =>
+          scheduling.listWorkingMinutes({
+            churchId: ChurchId.from(churchAId),
+            ministryIds: [withoutRow, second, first, foreign.id],
+            tx,
+          }),
+      }),
+    );
+
+    expect(answer).toEqual({
+      result: [
+        { ministryId: first, prepMinutes: 45, wrapUpMinutes: 10 },
+        { ministryId: second, prepMinutes: 0, wrapUpMinutes: 0 },
+      ],
+      statements: 1,
+    });
+  });
+});

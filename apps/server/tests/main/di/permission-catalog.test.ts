@@ -66,6 +66,8 @@ const TABLE: {
     who: ADMIN,
     record: inChurch,
   },
+  'core:modules.view': { kind: 'read', who: ADMIN, record: inChurch },
+  'core:modules.change': { kind: 'change', who: ADMIN, record: inChurch },
   'core:calendar.view': { kind: 'read', who: ADMIN, record: inChurch },
   'core:calendar.change': { kind: 'change', who: ADMIN, record: inChurch },
   'core:event-templates.view': { kind: 'read', who: ADMIN, record: inChurch },
@@ -210,8 +212,8 @@ const TABLE: {
 const PERMISSIONS = Object.keys(TABLE) as Permission[];
 
 describe('who holds what', () => {
-  it('declares the 36 permissions of the specs and no other', () => {
-    expect(PERMISSIONS).toHaveLength(36);
+  it('declares the 38 permissions of the specs and no other', () => {
+    expect(PERMISSIONS).toHaveLength(38);
     expect([...permissionCatalog.permissions.keys()].toSorted()).toEqual(
       PERMISSIONS.toSorted(),
     );

@@ -869,6 +869,7 @@ describe('repository list ordering', () => {
         reviewAnswers: [new SchedulingMinistryReview({ db })],
       });
       const ids = await repo.listNeedingReviewIds({
+        modulesOn: ['scheduling'],
         churchId: base.churchId,
         ministryIds: [2, 3, 1].map((n) => MinistryId.from(uuid(n))),
       });

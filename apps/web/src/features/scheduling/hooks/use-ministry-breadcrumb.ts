@@ -1,4 +1,5 @@
 import { useLocation, useParams } from '@tanstack/react-router';
+import type { SchedulingBreadcrumbInput } from '@/features/scheduling/hooks/scheduling-breadcrumb.types';
 import { useSchedule } from '@/features/scheduling/hooks/use-schedule';
 import type { BreadcrumbSegmentOverride } from '@/shared/components/breadcrumb-segment-override.types';
 import { useMinistryList } from '@/shared/queries/ministry-queries';
@@ -8,7 +9,9 @@ import { useMinistryList } from '@/shared/queries/ministry-queries';
  * `/app/schedules/$ministryId/...`), mirroring
  * `useCycleBreadcrumb`'s pattern for `$cycleId`.
  */
-export function useMinistryBreadcrumb(): BreadcrumbSegmentOverride | null {
+export function useMinistryBreadcrumb({
+  schedulingReads = true,
+}: SchedulingBreadcrumbInput = {}): BreadcrumbSegmentOverride | null {
   const { ministryId, cycleId, timeSlotId } = useParams({ strict: false });
   const ministriesQuery = useMinistryList({
     enabled: ministryId !== undefined && cycleId === undefined,
@@ -19,7 +22,7 @@ export function useMinistryBreadcrumb(): BreadcrumbSegmentOverride | null {
   const schedules = useSchedule({
     ministryId,
     cycleId,
-    enabled: onSchedulePage && timeSlotId === undefined,
+    enabled: schedulingReads && onSchedulePage && timeSlotId === undefined,
   });
   if (cycleId !== undefined) {
     const schedule = schedules.data;

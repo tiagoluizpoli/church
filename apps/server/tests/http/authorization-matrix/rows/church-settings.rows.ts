@@ -1,5 +1,5 @@
-import { church, churchAddress } from '@church/db';
-import { asc, eq } from 'drizzle-orm';
+import { church, churchAddress, churchModule, db } from '@church/db';
+import { and, asc, eq } from 'drizzle-orm';
 import sharp from 'sharp';
 import {
   allowed,
@@ -9,6 +9,7 @@ import {
 import { testDb } from '@/tests/integration/repositories/setup';
 
 interface ChurchSettingsTargets {
+  churchId: string;
   /** Igreja Semente's settings as they stand, to save back unchanged. */
   settings: unknown;
   addressId: string;
@@ -22,6 +23,25 @@ async function logoKeyOf(churchId: string): Promise<string | null> {
     .from(church)
     .where(eq(church.id, churchId));
   return row?.logoKey ?? null;
+}
+
+/**
+ * A turn-off waiting in Igreja Semente. Only a Module that is on can have one,
+ * so the row's second run, with Scheduling off, has it on again for this call.
+ */
+async function waitForTurnOff({
+  churchId,
+}: ChurchSettingsTargets): Promise<void> {
+  const asked = new Date();
+  await db
+    .update(churchModule)
+    .set({ isOn: true, offRequestedAt: asked, offLatestAt: asked })
+    .where(
+      and(
+        eq(churchModule.churchId, churchId),
+        eq(churchModule.module, 'scheduling'),
+      ),
+    );
 }
 
 /**
@@ -51,6 +71,7 @@ export const churchSettingsRows = defineRowGroup<ChurchSettingsTargets>({
       throw new Error('Igreja Semente needs an address and a logo.');
     }
     return {
+      churchId,
       settings: {
         name: current.name,
         website: current.website,
@@ -230,6 +251,69 @@ export const churchSettingsRows = defineRowGroup<ChurchSettingsTargets>({
         financeOnly: denied(403, 'FORBIDDEN'),
         volunteer: denied(403, 'FORBIDDEN'),
         secondChurchAdmin: denied(422, 'LOGO_KEY_INVALID'),
+        staleMembership: denied(403, 'FORBIDDEN'),
+      },
+    },
+    {
+      method: 'GET',
+      route: '/api/v1/church-settings/modules',
+      operationId: 'getChurchModules',
+      target: "the caller's Active Church",
+      request: () => ({}),
+      expected: {
+        signedOut: denied(401, 'UNAUTHORIZED'),
+        noChurch: denied(403, 'FORBIDDEN'),
+        churchOwner: allowed(200),
+        churchAdmin: allowed(200),
+        ministryAdmin: denied(403, 'FORBIDDEN'),
+        leader: denied(403, 'FORBIDDEN'),
+        member: denied(403, 'FORBIDDEN'),
+        financeOnly: denied(403, 'FORBIDDEN'),
+        volunteer: denied(403, 'FORBIDDEN'),
+        secondChurchAdmin: allowed(200),
+        staleMembership: denied(403, 'FORBIDDEN'),
+      },
+    },
+    {
+      method: 'PATCH',
+      route: '/api/v1/church-settings/modules',
+      operationId: 'updateChurchModules',
+      target: 'Volunteer Scheduling, turned off in the Active Church',
+      request: () => ({
+        body: { changes: [{ module: 'scheduling', isOn: false }] },
+      }),
+      expected: {
+        signedOut: denied(401, 'UNAUTHORIZED'),
+        noChurch: denied(403, 'FORBIDDEN'),
+        churchOwner: allowed(200),
+        churchAdmin: allowed(200),
+        ministryAdmin: denied(403, 'FORBIDDEN'),
+        leader: denied(403, 'FORBIDDEN'),
+        member: denied(403, 'FORBIDDEN'),
+        financeOnly: denied(403, 'FORBIDDEN'),
+        volunteer: denied(403, 'FORBIDDEN'),
+        secondChurchAdmin: allowed(200),
+        staleMembership: denied(403, 'FORBIDDEN'),
+      },
+    },
+    {
+      method: 'DELETE',
+      route: '/api/v1/church-settings/modules/{module}/turn-off',
+      operationId: 'cancelModuleTurnOff',
+      target: "Igreja Semente's waiting turn-off of Volunteer Scheduling",
+      arrange: waitForTurnOff,
+      request: () => ({ params: { module: 'scheduling' } }),
+      expected: {
+        signedOut: denied(401, 'UNAUTHORIZED'),
+        noChurch: denied(403, 'FORBIDDEN'),
+        churchOwner: allowed(204),
+        churchAdmin: allowed(204),
+        ministryAdmin: denied(403, 'FORBIDDEN'),
+        leader: denied(403, 'FORBIDDEN'),
+        member: denied(403, 'FORBIDDEN'),
+        financeOnly: denied(403, 'FORBIDDEN'),
+        volunteer: denied(403, 'FORBIDDEN'),
+        secondChurchAdmin: denied(409, 'MODULE_TURN_OFF_NOT_PENDING'),
         staleMembership: denied(403, 'FORBIDDEN'),
       },
     },

@@ -373,6 +373,19 @@ describe('prepareEmail — Volunteer Transfer digests (N11–12)', () => {
       appName,
     });
 
+  it('says nothing of shifts, and links to none, when nothing was said of them at queue time', () => {
+    const { request } = prepare({
+      ...digest,
+      withdrawnAssignments: undefined,
+    });
+
+    expect(request.text).toContain('Mudou para outra igreja.');
+    for (const body of [request.text, request.html]) {
+      expect(body).not.toMatch(/turno|escala/i);
+      expect(body).not.toContain(actionUrl);
+    }
+  });
+
   it('lists each actual Shift line in the Church Timezone, with the See schedules action and membership footer', () => {
     const { locale, request } = prepare();
     const subject = m.email_transfer_digest_subject(

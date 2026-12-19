@@ -5,6 +5,7 @@ import type {
 import type { ISchedulingNotificationFacts } from './scheduling-notification-facts';
 import type { ChurchRecipient } from '@/modules/core/domain/contracts/application/church-notifications';
 import type { NotificationKindHandler } from '@/modules/core/domain/contracts/application/notification-kind-registry';
+import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 
 /** Scheduling's 11 kinds: availability, Cycles, Schedules, Events and Swap requests. */
 export interface ISchedulingNotificationKinds {
@@ -12,6 +13,8 @@ export interface ISchedulingNotificationKinds {
 }
 
 export interface SchedulingNotificationKindsDependencies {
+  /** Is the Module on in the Church a message belongs to? */
+  churchModuleRepository: ChurchModuleRepository;
   schedulingFacts: ISchedulingNotificationFacts;
   /** Base URL of the web app, for deep links in emails. */
   webBaseUrl: string;

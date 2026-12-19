@@ -255,6 +255,42 @@ describe('/app/ministries', () => {
     ).toBeNull();
   });
 
+  it('leaves "needs review" out while Scheduling is off, also from a saved link to that filter', async () => {
+    listMinistryDirectory.mockResolvedValue({
+      ...page({ ministries: [ministry('m-kids', 'kids')] }),
+      counts: { total: 1, review: 0, noSectors: 0 },
+    });
+    signInAs(
+      callerCapabilitiesFixture({ isChurchAdmin: true, schedulingOff: true }),
+    );
+    renderList('/app/ministries?status=review');
+
+    expect(await rowNames()).toEqual(['kids']);
+    expect(listMinistryDirectory).not.toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'review' }),
+    );
+    expect(screen.getByTestId('ministries-total-chip')).toBeVisible();
+    expect(screen.queryByTestId('ministries-review-chip')).toBeNull();
+    expect(
+      screen.getByText(m.ministries_description_scheduling_off()),
+    ).toBeVisible();
+    const status = screen.getByRole('combobox', {
+      name: m.ministries_filter_status(),
+    });
+    expect(status).toHaveTextContent(m.ministries_filter_all());
+
+    await userEvent.click(status);
+    expect(
+      await screen.findByRole('option', {
+        name: m.ministries_filter_no_sectors(),
+      }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('option', { name: m.ministries_filter_review() }),
+    ).toBeNull();
+    expect(screen.queryByText(m.ministries_filter_review())).toBeNull();
+  });
+
   it('sends search and status to the server, keeps them in the URL and shows the server counts', async () => {
     signInAs(callerCapabilitiesFixture({ isChurchAdmin: true }));
     const alpha = ministry('a', 'Alpha', { needsReview: true });

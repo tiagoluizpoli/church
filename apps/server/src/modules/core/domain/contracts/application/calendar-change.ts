@@ -178,6 +178,8 @@ export interface EventCancelledResult {
 /** A Module's answer to one cancellation, read after the caller's locks. */
 export interface EventCancellationAnswer {
   impact: EventCancellationImpact;
+  /** Anyone assigned in the scope, told now or not. */
+  hasPeopleAssigned: boolean;
   /** Confirm, before Core marks the scope cancelled: tells people, ends this Module's data. */
   cancel(input: EventCancelledInput): Promise<EventCancelledResult>;
 }
@@ -185,11 +187,14 @@ export interface EventCancellationAnswer {
 /**
  * The calendar change extension point (ADR-0022, spec #1541): Core changes
  * Cycles, Events and blocks and asks each Module that keeps data about them.
- * Integrity: it applies whatever the Module's state. Every part runs in the
+ * Integrity: it applies whatever the Module's state, but what it lets Core
+ * show hides while the Module is off. Every part runs in the
  * caller's transaction, after the caller's locks, where the caller does that
  * work; a throw rolls the whole change back.
  */
 export interface ICalendarChange {
+  /** The Module that answers: what it lets Core show hides while this is off. */
+  readonly module: string;
   /** Before Open writes anything: the refusal to throw, or undefined. */
   guardOpen(input: CycleOpenInput): Promise<DomainError | undefined>;
   /** The Open summary (read only): the Ministries this Module would pre-fill. */

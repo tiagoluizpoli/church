@@ -1,0 +1,120 @@
+import type { AppConfig } from '@church/app-config';
+import type { CalendarDay, Instant } from '@lunalabs/time';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { UserId } from '../../branded-ids/user-id';
+import type { ChurchModule, ModuleTurnOff } from '../../entities/church-module';
+import type { IAuthorityManager } from './authority-manager';
+import type { IRunningTimeBlockReader } from './running-time-block-reader';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { ChurchAccessRepository } from '@/modules/core/domain/contracts/infrastructure/church-access.repository';
+import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
+import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
+import type { PlatformSettingsRepository } from '@/modules/core/domain/contracts/infrastructure/platform-settings.repository';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
+
+export interface GetChurchModulesInput {
+  churchId: ChurchId;
+}
+
+/** One Module as its Church's Admins read it. */
+export interface ChurchModuleView
+  extends Pick<ChurchModule, 'module' | 'isOn'> {
+  turningOff: Pick<ModuleTurnOff, 'requestedAt' | 'latestAt'> | null;
+}
+
+export interface OpenCycleView {
+  name: string;
+  endDate: CalendarDay;
+}
+
+export interface ChurchModulesView {
+  /** Every Module a Church can turn on or off, in the app's fixed order. */
+  modules: ChurchModuleView[];
+  /** Open Cycles that haven't ended in the Church's own day, newest first. */
+  openCycles: OpenCycleView[];
+}
+
+export interface ModuleChange {
+  module: string;
+  isOn: boolean;
+}
+
+interface ChurchModuleRequest {
+  /** Both from the authenticated Active Church context, never the payload. */
+  churchId: ChurchId;
+  actorId: UserId;
+}
+
+export interface UpdateChurchModulesRequest extends ChurchModuleRequest {
+  /** At most one for each Module. */
+  changes: ModuleChange[];
+  /** The server's logger, told of a wait the operator set wrong. */
+  logError: (message: string) => void;
+}
+
+export type UpdateChurchModulesOutcome =
+  | { kind: 'forbidden' }
+  | { kind: 'not-switchable' }
+  | { kind: 'applied'; view: ChurchModulesView };
+
+export interface CancelModuleTurnOffRequest extends ChurchModuleRequest {
+  module: string;
+}
+
+export type CancelModuleTurnOffOutcome =
+  | { kind: 'forbidden' }
+  | { kind: 'not-switchable' }
+  | { kind: 'not-pending' }
+  | { kind: 'applied' };
+
+export interface ApplyModuleTurnOffsInput {
+  churchId: ChurchId;
+}
+
+export interface ReadChurchModulesInput extends GetChurchModulesInput {
+  /** Omitted for a read outside any change. */
+  tx?: TransactionContext;
+}
+
+export interface FindLatestTurnOffInput
+  extends Pick<UpdateChurchModulesRequest, 'churchId' | 'logError'> {
+  at: Instant;
+  tx: TransactionContext;
+}
+
+export interface MayChangeModulesInput extends ChurchModuleRequest {
+  tx: TransactionContext;
+}
+
+export interface IChurchModuleManager {
+  getModules(input: GetChurchModulesInput): Promise<ChurchModulesView>;
+  /** All of the changes or none. Asking for what already is changes nothing. */
+  update(
+    input: UpdateChurchModulesRequest,
+  ): Promise<UpdateChurchModulesOutcome>;
+  /** Cancels a turn-off that waits. It never turns a Module on. */
+  cancelTurnOff(
+    input: CancelModuleTurnOffRequest,
+  ): Promise<CancelModuleTurnOffOutcome>;
+  /**
+   * Applies the Church's waiting turn-offs, in one transaction: each one whose
+   * latest time has passed, and all of them when no time block is running. Does
+   * nothing with none waiting.
+   */
+  applyTurnOffs(input: ApplyModuleTurnOffsInput): Promise<void>;
+}
+
+export interface DbChurchModuleManagerDependencies {
+  authorityManager: IAuthorityManager;
+  churchAccessRepository: ChurchAccessRepository;
+  churchModuleRepository: ChurchModuleRepository;
+  churchRepository: ChurchRepository;
+  cycleRepository: CycleRepository;
+  platformSettingsRepository: PlatformSettingsRepository;
+  runningTimeBlockReader: IRunningTimeBlockReader;
+  unitOfWork: UnitOfWork;
+  /** The Modules a Church turns on or off; the others are always on. */
+  switchableModules: readonly string[];
+  config: Pick<AppConfig, 'moduleTurnOff'>;
+}

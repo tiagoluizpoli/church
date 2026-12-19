@@ -276,6 +276,7 @@ describe('DbPlanningEventManager cancellation', () => {
     const before = await snapshot();
 
     const impact = await manager.previewCancellation({
+      modulesOn: ['scheduling'],
       churchId,
       cycleId,
       eventId,
@@ -303,6 +304,7 @@ describe('DbPlanningEventManager cancellation', () => {
         },
       ],
       openSwapRequestCount: 1,
+      peopleAssignedNotTold: false,
     });
     expect(await snapshot()).toEqual(before);
   });
@@ -314,6 +316,7 @@ describe('DbPlanningEventManager cancellation', () => {
     const anaAssignmentId = sunday.anaWelcome.assignment.id;
 
     const impact = await manager.confirmCancellation({
+      modulesOn: ['scheduling'],
       churchId,
       cycleId,
       eventId,
@@ -368,6 +371,7 @@ describe('DbPlanningEventManager cancellation', () => {
 
     await expect(
       manager.confirmCancellation({
+        modulesOn: ['scheduling'],
         churchId,
         cycleId,
         eventId,
@@ -382,6 +386,7 @@ describe('DbPlanningEventManager cancellation', () => {
     const { churchId, cycleId, eventId } = sunday;
     const input = {
       churchId,
+      modulesOn: ['scheduling'],
       cycleId,
       eventId,
       scope: { kind: 'event' as const },
@@ -415,7 +420,14 @@ describe('DbPlanningEventManager cancellation', () => {
     const { churchId, cycleId, eventId, welcomeId, serviceId } = sunday;
     const preview = (
       scope: Parameters<typeof manager.previewCancellation>[0]['scope'],
-    ) => manager.previewCancellation({ churchId, cycleId, eventId, scope });
+    ) =>
+      manager.previewCancellation({
+        modulesOn: ['scheduling'],
+        churchId,
+        cycleId,
+        eventId,
+        scope,
+      });
 
     setTestClock({ instant: at('09:30') });
     await expect(preview({ kind: 'event' })).rejects.toBeInstanceOf(
@@ -531,6 +543,7 @@ describe('a SwapRequest raised while confirm runs', () => {
       note: 'Vou viajar nesse domingo',
     };
     const confirm = {
+      modulesOn: ['scheduling'],
       churchId: sunday.churchId,
       cycleId: sunday.cycleId,
       eventId: sunday.eventId,

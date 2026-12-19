@@ -12,6 +12,7 @@ function AssignmentRoute() {
   const { assignmentId } = Route.useParams();
   return (
     <CapabilityGate
+      module="scheduling"
       allow={(access) =>
         access.heldAnywhere({ permission: 'scheduling:own-schedule.view' })
       }

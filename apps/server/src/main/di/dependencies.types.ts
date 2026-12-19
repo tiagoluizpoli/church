@@ -10,6 +10,7 @@ import type { IActiveChurchSelectionManager } from '@/modules/core/domain/contra
 import type { IAuthorityGuard } from '@/modules/core/domain/contracts/application/authority-guard';
 import type { IAuthorityManager } from '@/modules/core/domain/contracts/application/authority-manager';
 import type { IChurchAccessManager } from '@/modules/core/domain/contracts/application/church-access-manager';
+import type { IChurchModuleManager } from '@/modules/core/domain/contracts/application/church-module-manager';
 import type { IChurchSettingsManager } from '@/modules/core/domain/contracts/application/church-settings-manager';
 import type { ICycleManager } from '@/modules/core/domain/contracts/application/cycle-manager';
 import type { IElapsedCycleResolver } from '@/modules/core/domain/contracts/application/elapsed-cycle-resolver';
@@ -39,6 +40,7 @@ import type { AuthorityActorRepository } from '@/modules/core/domain/contracts/i
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
 import type { ChurchAccessRepository } from '@/modules/core/domain/contracts/infrastructure/church-access.repository';
 import type { ChurchMembershipRepository } from '@/modules/core/domain/contracts/infrastructure/church-membership.repository';
+import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 import type { ChurchProgrammeRepository } from '@/modules/core/domain/contracts/infrastructure/church-programme.repository';
 import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
 import type { EmailSender } from '@/modules/core/domain/contracts/infrastructure/email-sender';
@@ -61,6 +63,7 @@ import type { PublicEventRepository } from '@/modules/core/domain/contracts/infr
 import type { RedemptionRepository } from '@/modules/core/domain/contracts/infrastructure/redemption.repository';
 import type { RedemptionIdentityGateway } from '@/modules/core/domain/contracts/infrastructure/redemption-identity-gateway';
 import type { RoleRepository } from '@/modules/core/domain/contracts/infrastructure/role.repository';
+import type { RunningTimeBlockRepository } from '@/modules/core/domain/contracts/infrastructure/running-time-block.repository';
 import type { SchedulingScopeRepository } from '@/modules/core/domain/contracts/infrastructure/scheduling-scope.repository';
 import type { SectorRepository } from '@/modules/core/domain/contracts/infrastructure/sector.repository';
 import type { SecurityLogRepository } from '@/modules/core/domain/contracts/infrastructure/security-log.repository';
@@ -151,6 +154,8 @@ export interface CompositionRootDependencies {
   ministryMembersRepository: MinistryMembersRepository;
   setupProgressRepository: SetupProgressRepository;
   churchAccessRepository: ChurchAccessRepository;
+  churchModuleRepository: ChurchModuleRepository;
+  runningTimeBlockRepository: RunningTimeBlockRepository;
   ownershipTransferRepository: OwnershipTransferRepository;
   platformSettingsRepository: PlatformSettingsRepository;
   ministryMembershipRepository: MinistryMembershipRepository;
@@ -218,6 +223,7 @@ export interface CompositionRootDependencies {
   ministryMembersListManager: IMinistryMembersListManager;
   setupProgressManager: ISetupProgressManager;
   churchAccessManager: IChurchAccessManager;
+  churchModuleManager: IChurchModuleManager;
   ownershipTransferManager: IOwnershipTransferManager;
   churchSettingsManager: IChurchSettingsManager;
   publicChurchProfileManager: IPublicChurchProfileManager;

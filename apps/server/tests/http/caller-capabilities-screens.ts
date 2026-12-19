@@ -43,6 +43,8 @@ export type CallerAccess = RulesAccess<ChurchHeldRecords, OwnPermission>;
 /** `getCallerCapabilities`' answer. */
 export interface CallerAnswer {
   churchId: string;
+  /** The Church's Modules that are on, by name. */
+  modulesOn: string[];
   rules: PermissionRules;
 }
 

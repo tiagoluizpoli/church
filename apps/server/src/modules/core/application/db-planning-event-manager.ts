@@ -11,7 +11,7 @@ import type { EventId } from '../domain/branded-ids/event-id';
 import type { EventTemplateId } from '../domain/branded-ids/event-template-id';
 import type { EventTimeBlockId } from '../domain/branded-ids/event-time-block-id';
 import type {
-  EventCancellationAnswer,
+  EventChangeClash,
   EventChangeLockInput,
   EventEditAnswer,
   EventMoveAnswer,
@@ -19,6 +19,7 @@ import type {
   ICalendarChange,
 } from '../domain/contracts/application/calendar-change';
 import type {
+  AskedCancellationAnswer,
   AssertBlockGraphInput,
   ChangedPublicFieldsInput,
   ComputeCancellationInput,
@@ -75,6 +76,7 @@ import { LastRemainingEventTimeBlockError } from '../domain/errors/last-remainin
 import { MoveUnchangedError } from '../domain/errors/move-unchanged';
 import { PublicInfoLockedError } from '../domain/errors/public-info-locked';
 import { TimeInPastError } from '../domain/errors/time-in-past';
+import { isModuleOn } from '../domain/module-state';
 import { eventTimeBlockEnvelope } from '../domain/services/planning/cycle-event-generator';
 import type {
   ExistingGeneratedEventTimeBlockFingerprint,
@@ -1027,7 +1029,7 @@ export class DbPlanningEventManager implements IPlanningEventManager {
     church,
     tx,
   }: ComputeMoveInput): Promise<ComputedMove> {
-    const { churchId, eventId, scope, start } = input;
+    const { churchId, eventId, scope, start, modulesOn } = input;
     const stored = await this.cycleRepository.getById({ ...input, tx });
     const cycle = await this.ensureCycleWritable({
       cycle: stored,
@@ -1071,21 +1073,24 @@ export class DbPlanningEventManager implements IPlanningEventManager {
     });
 
     const answers: EventMoveAnswer[] = [];
+    const clashes: EventChangeClash[] = [];
     for (const calendarChange of this.calendarChanges) {
-      answers.push(
-        await calendarChange.answerEventMove({
-          churchId,
-          church,
-          cycle,
-          event,
-          proposal,
-          tx,
-        }),
-      );
+      const answer = await calendarChange.answerEventMove({
+        churchId,
+        church,
+        cycle,
+        event,
+        proposal,
+        tx,
+      });
+      answers.push(answer);
+      if (isModuleOn({ module: calendarChange.module, modulesOn })) {
+        clashes.push(...answer.clashes);
+      }
     }
     return {
       proposal,
-      clashes: answers.flatMap(({ clashes }) => clashes),
+      clashes,
       answers,
     };
   }
@@ -1239,7 +1244,7 @@ export class DbPlanningEventManager implements IPlanningEventManager {
     church,
     tx,
   }: ComputeEditInput): Promise<ComputedEdit> {
-    const { churchId, eventId } = input;
+    const { churchId, eventId, modulesOn } = input;
     const cycle = await this.ensureCycleWritable({
       cycle: await this.cycleRepository.getById({ ...input, tx }),
       churchTimeZone: church.timezone,
@@ -1281,24 +1286,27 @@ export class DbPlanningEventManager implements IPlanningEventManager {
     });
 
     const answers: EventEditAnswer[] = [];
+    const clashes: EventChangeClash[] = [];
     for (const calendarChange of this.calendarChanges) {
-      answers.push(
-        await calendarChange.answerEventEdit({
-          churchId,
-          church,
-          cycle,
-          event,
-          eventTimeBlocks,
-          proposal,
-          now: editNow,
-          tx,
-        }),
-      );
+      const answer = await calendarChange.answerEventEdit({
+        churchId,
+        church,
+        cycle,
+        event,
+        eventTimeBlocks,
+        proposal,
+        now: editNow,
+        tx,
+      });
+      answers.push(answer);
+      if (isModuleOn({ module: calendarChange.module, modulesOn })) {
+        clashes.push(...answer.clashes);
+      }
     }
     return {
       eventTimeBlocks,
       proposal,
-      clashes: answers.flatMap(({ clashes }) => clashes),
+      clashes,
       answers,
     };
   }
@@ -1334,9 +1342,9 @@ export class DbPlanningEventManager implements IPlanningEventManager {
         tx,
       });
       let openSwapRequestCount = 0;
-      for (const answer of answers) {
+      for (const { answer, isOn } of answers) {
         const cancelled = await answer.cancel({ actingUserId, hidden });
-        openSwapRequestCount += cancelled.openSwapRequestCount;
+        if (isOn) openSwapRequestCount += cancelled.openSwapRequestCount;
       }
       if (scope.kind === 'event') {
         await this.eventRepository.updateEvent({
@@ -1411,7 +1419,7 @@ export class DbPlanningEventManager implements IPlanningEventManager {
     church,
     tx,
   }: ComputeCancellationInput): Promise<ComputedCancellation> {
-    const { churchId, eventId, scope } = input;
+    const { churchId, eventId, scope, modulesOn } = input;
     const stored = await this.cycleRepository.getById({ ...input, tx });
     const cycle = await this.ensureCycleWritable({
       cycle: stored,
@@ -1449,8 +1457,9 @@ export class DbPlanningEventManager implements IPlanningEventManager {
       ministryCount: 0,
       ministries: [],
       openSwapRequestCount: 0,
+      peopleAssignedNotTold: false,
     };
-    const answers: EventCancellationAnswer[] = [];
+    const answers: AskedCancellationAnswer[] = [];
     for (const calendarChange of this.calendarChanges) {
       const answer = await calendarChange.answerEventCancellation({
         churchId,
@@ -1461,13 +1470,19 @@ export class DbPlanningEventManager implements IPlanningEventManager {
         resolved,
         tx,
       });
-      // Each Module adds the people and Ministries it tells.
+      const isOn = isModuleOn({ module: calendarChange.module, modulesOn });
+      answers.push({ answer, isOn });
+      if (!isOn) {
+        // Its people are still withdrawn, but nobody hears of it.
+        impact.peopleAssignedNotTold ||= answer.hasPeopleAssigned;
+        continue;
+      }
+      // Each Module that is on adds the people and Ministries it tells.
       const { impact: part } = answer;
       impact.volunteerCount += part.volunteerCount;
       impact.ministryCount += part.ministryCount;
       impact.ministries.push(...part.ministries);
       impact.openSwapRequestCount += part.openSwapRequestCount;
-      answers.push(answer);
     }
     return { impact, answers };
   }

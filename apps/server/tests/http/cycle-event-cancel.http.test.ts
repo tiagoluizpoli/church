@@ -192,19 +192,15 @@ function signIn({ sunday: { seed }, persona = 'admin' }: SignInInput) {
     user: { id: seed.adminUserId },
     session: { activeOrganizationId: null },
   } as never);
-  activeChurchResolver.resolve.mockResolvedValue({
-    status: 'resolved',
-    churchId: seed.churchAId,
-    volunteerId: null,
-    autoSelected: false,
-  });
-  actorRepository.resolveActor.mockResolvedValue({
+  // As in production, the request carries the caller the resolution read.
+  const actor = {
     userId: UserId.from(seed.adminUserId),
     activeChurchId: churchId,
     volunteerId: isLeader ? VolunteerId.from(seed.adminVolunteerId) : null,
     churchMembership: {
       churchId,
       accessRoles: persona === 'admin' ? ['admin'] : [],
+      modulesOn: ['scheduling'],
     },
     ministryMemberships: isLeader
       ? [
@@ -216,7 +212,15 @@ function signIn({ sunday: { seed }, persona = 'admin' }: SignInInput) {
           },
         ]
       : [],
+  };
+  activeChurchResolver.resolve.mockResolvedValue({
+    status: 'resolved',
+    churchId: seed.churchAId,
+    volunteerId: null,
+    autoSelected: false,
+    actor,
   });
+  actorRepository.resolveActor.mockResolvedValue(actor);
 }
 
 interface CancelInput {
@@ -328,6 +332,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/cancel/preview', () => {
         },
       ],
       openSwapRequestCount: 1,
+      peopleAssignedNotTold: false,
     });
     expect(await writeSnapshot()).toEqual(before);
   });

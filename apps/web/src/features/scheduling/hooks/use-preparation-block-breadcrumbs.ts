@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
+import type { SchedulingBreadcrumbInput } from '@/features/scheduling/hooks/scheduling-breadcrumb.types';
 import { useSchedule } from '@/features/scheduling/hooks/use-schedule';
 import type { BreadcrumbSegmentOverride } from '@/shared/components/breadcrumb-segment-override.types';
 import { useTimezone } from '@/shared/hooks/use-timezone';
@@ -7,13 +8,16 @@ import { formatInstantRangeOf } from '@/shared/utils/church-time';
 import { adminApi } from '@/utils/api-instances';
 
 /** Direct-id preparation uses only the caller-scoped Schedule and prepare reads. */
-export function usePreparationBlockBreadcrumbs(): BreadcrumbSegmentOverride[] {
+export function usePreparationBlockBreadcrumbs({
+  schedulingReads = true,
+}: SchedulingBreadcrumbInput = {}): BreadcrumbSegmentOverride[] {
   const { ministryId, cycleId, timeSlotId } = useParams({ strict: false });
   const { churchTimezone } = useTimezone();
-  const enabled =
+  const onBlockPage =
     ministryId !== undefined &&
     cycleId !== undefined &&
     timeSlotId !== undefined;
+  const enabled = schedulingReads && onBlockPage;
   const schedules = useSchedule({ ministryId, cycleId, enabled });
   const participation = useQuery({
     queryKey: ['prepare-cycle-participation', ministryId, cycleId],
@@ -23,7 +27,7 @@ export function usePreparationBlockBreadcrumbs(): BreadcrumbSegmentOverride[] {
       }),
     enabled,
   });
-  if (!enabled) return [];
+  if (!onBlockPage) return [];
   // "slots" has no page of its own: hide it even while the block loads, fails or is unknown.
   const hiddenSlots = { segment: 'slots', label: null };
   if (schedules.isError || participation.isError) return [hiddenSlots];

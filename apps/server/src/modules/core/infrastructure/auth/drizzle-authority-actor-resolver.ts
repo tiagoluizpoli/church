@@ -1,11 +1,13 @@
 import {
+  churchModule,
   member,
   ministry,
   ministryMembership,
   ministryMembershipRole,
   volunteer,
 } from '@church/db';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, type SQL, sql } from 'drizzle-orm';
+import { QueryBuilder } from 'drizzle-orm/pg-core';
 import type {
   AuthorityActor,
   ChurchMembershipFact,
@@ -28,9 +30,29 @@ import type {
   ChurchScopedLookupInput,
   DrizzleAuthorityActorResolverInput,
   MembershipRoleRow,
+  ModulesOnInput,
   ResolveMembershipFactsInput,
 } from './drizzle-authority-actor-resolver.types';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
+
+const queryBuilder = new QueryBuilder();
+
+/**
+ * The Church's Modules that are on, by name: a complete `array(select …)`, so
+ * a read of Church Memberships carries the state with no query of its own. No
+ * record means off.
+ */
+export function modulesOnIn({ churchId }: ModulesOnInput): SQL<string[]> {
+  // list-order: the module is the primary key within one Church, and the order is total.
+  const on = queryBuilder
+    .select({ module: churchModule.module })
+    .from(churchModule)
+    .where(
+      and(eq(churchModule.churchId, churchId), eq(churchModule.isOn, true)),
+    )
+    .orderBy(asc(churchModule.module));
+  return sql<string[]>`array${on}`;
+}
 
 /** Collect junction-table rows into a `membershipId -> row` lookup. */
 function groupByMembership<TRow extends { membershipId: string }>(
@@ -103,13 +125,18 @@ export class DrizzleAuthorityActorResolver implements AuthorityActorRepository {
   ): Promise<ChurchMembershipFact | null> {
     const { db, churchId, userId } = input;
     const [row] = await db
-      .select({ accessRoles: churchRolesHeld({ userId, churchId }) })
+      .select({
+        accessRoles: churchRolesHeld({ userId, churchId }),
+        modulesOn: modulesOnIn({ churchId }),
+      })
       .from(member)
       .where(
         and(eq(member.organizationId, churchId), eq(member.userId, userId)),
       )
       .limit(1);
-    return row ? { churchId, accessRoles: row.accessRoles } : null;
+    if (!row) return null;
+    const { accessRoles, modulesOn } = row;
+    return { churchId, accessRoles, modulesOn };
   }
 
   private async findOwnVolunteerId(

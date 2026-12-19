@@ -81,12 +81,6 @@ export interface ReadOwnershipTransferWaitInput {
   tx?: TransactionContext;
 }
 
-export interface OwnershipTransferWait {
-  waitHours: number;
-  /** The operator's value is wrong, so this is the default. */
-  isInvalid: boolean;
-}
-
 export interface CancelPendingOwnershipTransferInput {
   transfer: OwnershipTransfer;
   /** Who cancels it; whoever asked for it when nobody does, as for the job. */

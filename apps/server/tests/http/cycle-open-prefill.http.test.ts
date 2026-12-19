@@ -35,6 +35,8 @@ import { DbCycleManager } from '@/modules/core/application/db-cycle-manager';
 import { DbEventTemplateManager } from '@/modules/core/application/db-event-template-manager';
 import { DbMinistryManager } from '@/modules/core/application/db-ministry-manager';
 import { DbPlanningEventManager } from '@/modules/core/application/db-planning-event-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
 import { CycleEventGenerator } from '@/modules/core/domain/services/planning/cycle-event-generator';
 import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleActuallyServesRepository } from '@/modules/core/infrastructure/repositories/drizzle-actually-serves.repository';
@@ -217,6 +219,11 @@ async function seed() {
     churchId,
     volunteerId: base.adminVolunteerId,
     autoSelected: false,
+    // As in production, the request carries the caller the resolution read.
+    actor: await new DrizzleAuthorityActorResolver({ db }).resolveActor({
+      userId: UserId.from(base.adminUserId),
+      activeChurchId: ChurchId.from(churchId),
+    }),
   });
   const worship = await buildMinistry({ db, churchId, name: 'Worship' });
   // Deliberate dormant all_in fallback coverage; the product default is all_out.

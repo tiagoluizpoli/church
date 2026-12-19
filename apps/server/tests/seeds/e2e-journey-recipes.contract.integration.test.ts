@@ -17,6 +17,7 @@ import {
 import { E2E_JOURNEY_RECIPES } from '@/seeds/e2e/journey-recipes';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
 import { churchesWithoutOneOwner } from '@/tests/test-support/churches-without-one-owner';
+import { churchesWithoutSchedulingOn } from '@/tests/test-support/churches-without-scheduling-on';
 
 const ANCHOR: CalendarDay = parseCalendarDay({ value: '2026-03-15' });
 const RECIPE_NAMES = Object.keys(E2E_JOURNEY_RECIPES) as E2eJourneyRecipeName[];
@@ -65,6 +66,7 @@ describe.each(RECIPE_NAMES)('journey recipe contract: %s', (recipeName) => {
     await loadJourney({ recipeName, journeyKey: 'alpha' });
     await expectAssignmentRequirementsToAgree();
     expect(await churchesWithoutOneOwner()).toEqual([]);
+    expect(await churchesWithoutSchedulingOn()).toEqual([]);
     const first = await snapshotAllRows();
 
     await loadJourney({ recipeName, journeyKey: 'alpha' });

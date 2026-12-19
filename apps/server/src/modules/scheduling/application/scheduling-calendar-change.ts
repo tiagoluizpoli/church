@@ -18,6 +18,7 @@ import type { MinistrySchedulingSettingsRepository } from '../domain/contracts/i
 import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.repository';
 import type { UnavailableShiftRepository } from '../domain/contracts/infrastructure/unavailable-shift.repository';
 import { DraftStaffingReconciliationRequiredError } from '../domain/errors/draft-staffing-reconciliation-required';
+import { SCHEDULING_MODULE } from '../domain/scheduling-module';
 import type { SchedulingNotificationRequestSchemas } from '../domain/scheduling-notification-kinds';
 import { summarizeCancellationImpact } from '../domain/services/scheduling/event-cancellation-staffing';
 import type { CancellationScopeAssignment } from '../domain/services/scheduling/event-cancellation-staffing.types';
@@ -49,6 +50,7 @@ import type { VolunteerRepository } from '@/modules/core/domain/contracts/infras
 
 /** Scheduling's answer to calendar changes: its staffing and notices. */
 export class SchedulingCalendarChange implements ICalendarChange {
+  readonly module = SCHEDULING_MODULE;
   private readonly participationRepository: MinistryParticipationRepository;
   private readonly ministrySchedulingSettingsRepository: MinistrySchedulingSettingsRepository;
   private readonly staffingSeeder: IUsualSetupStaffingSeeder;
@@ -369,6 +371,7 @@ export class SchedulingCalendarChange implements ICalendarChange {
 
     return {
       impact,
+      hasPeopleAssigned: scopeAssignments.length > 0,
       cancel: async ({ actingUserId, hidden }) => {
         // Frozen before any write: the Shifts and counts the rows carry are
         // exactly what the writes below cancel.

@@ -64,6 +64,7 @@ function createDrainer(): OutboxDrainer {
       config: appConfig,
       invitationRepository: invitationRepository as never,
       churchRepository: churchRepository as never,
+      churchModuleRepository: {} as never,
       ministryRepository: ministryRepository as never,
       roleRepository: roleRepository as never,
       membershipRepository: {} as never,

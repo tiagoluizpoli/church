@@ -53,6 +53,7 @@ import { EventOutsideCycleError } from '../domain/errors/event-outside-cycle';
 import { IllegalStateTransitionError } from '../domain/errors/illegal-state-transition';
 import { InvalidCycleEventsError } from '../domain/errors/invalid-cycle-events';
 import { OverlappingCycleError } from '../domain/errors/overlapping-cycle';
+import { isModuleOn } from '../domain/module-state';
 import { assertEventGraph } from '../domain/services/planning/event-graph';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
@@ -256,7 +257,8 @@ export class DbCycleManager implements ICycleManager {
   async getOpenSummary(
     input: GetOpenSummaryManagerInput,
   ): Promise<CycleOpenSummary> {
-    const church = await this.churchRepository.getById({ id: input.churchId });
+    const { churchId, cycleId, modulesOn } = input;
+    const church = await this.churchRepository.getById({ id: churchId });
 
     // Read-only and unlocked: advisory facts that Open recomputes under the lock.
     return this.unitOfWork.run(async (tx) => {
@@ -268,8 +270,11 @@ export class DbCycleManager implements ICycleManager {
       const prefilled = new Set<MinistryId>();
       // Sequential: concurrent queries on one transaction connection warn in pg.
       for (const calendarChange of this.calendarChanges) {
+        const { module } = calendarChange;
+        if (!isModuleOn({ module, modulesOn })) continue;
         const ministryIds = await calendarChange.previewOpen({
-          ...input,
+          churchId,
+          cycleId,
           draftEvents,
           timeZone: church.timezone,
           tx,

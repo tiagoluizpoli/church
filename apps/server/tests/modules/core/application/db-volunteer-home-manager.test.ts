@@ -29,6 +29,7 @@ const schedulingPart = {
 
 function harness(part: Awaited<ReturnType<IVolunteerHomeAnswer['answer']>>) {
   const answer = {
+    module: 'scheduling',
     answer: vi.fn().mockResolvedValue(part),
   } satisfies IVolunteerHomeAnswer;
   const preview = [{ id: 'notice-1' }];
@@ -53,11 +54,12 @@ function harness(part: Awaited<ReturnType<IVolunteerHomeAnswer['answer']>>) {
   return { manager, answer, preview };
 }
 
-const input = {
+const caller = {
   userId: USER_ID,
   volunteerId: VOLUNTEER_ID,
   churchId: CHURCH_ID,
 };
+const input = { ...caller, modulesOn: ['scheduling'] };
 
 describe("Core's Home manager with a Home answer", () => {
   it("passes the answer's fields through beside Core's own", async () => {
@@ -76,7 +78,7 @@ describe("Core's Home manager with a Home answer", () => {
       defaultMinistryId: KIDS,
     });
     expect(answer.answer).toHaveBeenCalledWith({
-      ...input,
+      ...caller,
       ministries: [
         { id: LOUVOR, name: 'Louvor' },
         { id: KIDS, name: 'Kids' },
@@ -96,17 +98,36 @@ describe("Core's Home manager with a Home answer", () => {
     expect(dashboard.defaultMinistryId).toBe(LOUVOR);
   });
 
+  const empty = {
+    nextAssignment: null,
+    upcomingAssignments: [],
+    servingHistory: [],
+    scheduledByMonth: [],
+    defaultMinistryId: LOUVOR,
+  };
+
   it('reads empty Scheduling fields when no Module answers', async () => {
     const { manager } = harness({});
 
     const dashboard = await manager.getDashboard(input);
 
-    expect(dashboard).toMatchObject({
-      nextAssignment: null,
-      upcomingAssignments: [],
-      servingHistory: [],
-      scheduledByMonth: [],
-      defaultMinistryId: LOUVOR,
+    expect(dashboard).toMatchObject(empty);
+  });
+
+  it("never asks a Module that is off, and keeps Core's own fields", async () => {
+    const { manager, answer, preview } = harness(schedulingPart);
+
+    const dashboard = await manager.getDashboard({ ...caller, modulesOn: [] });
+
+    expect(answer.answer).not.toHaveBeenCalled();
+    expect(dashboard).toEqual({
+      ...empty,
+      unreadNotificationCount: 4,
+      notificationPreview: preview,
+      ministryOptions: [
+        { id: LOUVOR, name: 'Louvor' },
+        { id: KIDS, name: 'Kids' },
+      ],
     });
   });
 });

@@ -20,6 +20,7 @@ import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilit
 import type { MinistryWorkspaceProps } from '@/shared/components/ministry-sections.types';
 import { useActiveTabInView } from '@/shared/hooks/use-active-tab-in-view';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
+import { useModuleOff } from '@/shared/hooks/use-module-off';
 import { useMinistrySummary } from '@/shared/queries/ministry-members-queries';
 import { useMinistry, useSectorList } from '@/shared/queries/ministry-queries';
 import { useMinistryRoles } from '@/shared/queries/role-queries';
@@ -31,6 +32,7 @@ export function MinistryWorkspace({
   guideSteps,
 }: MinistryWorkspaceProps) {
   const { access } = useCallerCapabilities();
+  const schedulingOff = useModuleOff({ module: 'scheduling' });
   const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
   // The Settings tab is for who may change the Church's Ministries.
   const changesMinistries = access.can({
@@ -117,7 +119,11 @@ export function MinistryWorkspace({
     <WorkspacePage>
       <WorkspaceIntroPanel
         title={ministryQuery.data?.name ?? ''}
-        description={m.ministry_workspace_description()}
+        description={
+          schedulingOff
+            ? m.ministry_workspace_description_scheduling_off()
+            : m.ministry_workspace_description()
+        }
         aside={
           counts ? (
             <ul

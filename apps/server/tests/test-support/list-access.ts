@@ -19,7 +19,11 @@ const accessOf = (
       userId: UserId.from('list-caller'),
       volunteerId: VolunteerId.from('44444444-4444-4444-8444-4444444444aa'),
       activeChurchId,
-      churchMembership: { churchId: activeChurchId, accessRoles },
+      churchMembership: {
+        churchId: activeChurchId,
+        accessRoles,
+        modulesOn: ['scheduling'],
+      },
       ministryMemberships,
     },
   });

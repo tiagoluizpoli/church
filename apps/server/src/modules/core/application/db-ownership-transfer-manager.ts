@@ -98,7 +98,7 @@ export class DbOwnershipTransferManager implements IOwnershipTransferManager {
       if (isInvalid) {
         // Never the value: it is free-form operator input.
         logError(
-          `[OwnershipTransfer] ownership_transfer_wait is not a whole number of hours of at least 1; using ${waitHours}`,
+          `[OwnershipTransfer] ownership_transfer_wait is not a whole number of hours from 1 to 8760; using ${waitHours}`,
         );
       }
       const requestedAt = now();

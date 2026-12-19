@@ -7,12 +7,12 @@ change it.
 ## The wait
 
 - It is the row `ownership_transfer_wait` in `runtime_configuration`: a JSON
-  number, in whole hours, at least 1.
-- With no row it is 24 hours. Any other value (0, a negative or broken number,
-  text, `null`) also means 24, never "no wait". Each transfer that starts with
-  one logs `[OwnershipTransfer] ownership_transfer_wait is not a whole number
-  ...` at error level, with the server's other errors (the value itself is never
-  logged). Opening a page that shows the wait logs nothing.
+  number, a whole number of hours from 1 to 8760.
+- With no row it is 24 hours. Any other value (0, more than 8760, a negative or
+  broken number, text, `null`) also means 24, never "no wait". Each transfer
+  that starts with one logs `[OwnershipTransfer] ownership_transfer_wait is not
+  a whole number ...` at error level, with the server's other errors (the value
+  itself is never logged). Opening a page that shows the wait logs nothing.
 - It is read when a transfer starts and fixed into that transfer's
   `effective_at`. Changing it leaves a pending transfer alone.
 - There is no settings page, cache or restart: the next transfer reads the row.

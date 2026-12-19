@@ -88,7 +88,7 @@ export const appConfigSchema = z.object({
     /** The failure in a row that sends the one error report. */
     reportAfterFailures: positiveInt,
   }),
-  /** The Owner handing the Church on (spec #1544). */
+  /** A Module turned off while a time block runs (spec #1549). */
   moduleTurnOff: z.object({
     /**
      * The longest a turn-off waits for a running time block when the Platform
@@ -106,6 +106,7 @@ export const appConfigSchema = z.object({
      */
     applyLockWaitMs: positiveInt,
   }),
+  /** The Owner handing the Church on (spec #1544). */
   ownershipTransfer: z.object({
     /**
      * The wait when the Platform Operator set none: the row

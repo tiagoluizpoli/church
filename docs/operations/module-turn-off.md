@@ -8,9 +8,9 @@ platform: no Church can change it.
 ## The longest wait
 
 - It is the row `module_turn_off_max_wait` in `runtime_configuration`: a JSON
-  number, in whole hours, at least 1.
-- With no row it is 24 hours. Any other value (0, a negative or broken number,
-  text, `null`) also means 24. Each turn-off that has to wait with one logs
+  number, a whole number of hours from 1 to 8760.
+- With no row it is 24 hours. Any other value (0, more than 8760, a negative or
+  broken number, text, `null`) also means 24. Each turn-off that has to wait with one logs
   `[ChurchModules] module_turn_off_max_wait is not a whole number ...` at error
   level, with the server's other errors (the value itself is never logged).
 - It is read when a turn-off starts to wait and fixed into that row's
@@ -38,9 +38,8 @@ minute, each Church in its own transaction. One that fails leaves its Church as
 it was, doesn't stop the others in that run, and is tried again on the next one.
 So does one whose Church is locked by something else for more than 5 seconds. The
 run counts as failed, so the [Timed work alert](alerting.md#logs-grafana) fires
-at the 5th in a row. As for every timed job, each failure in a row doubles the
-wait before the next run, up to an hour, for every Church. This names the
-turn-offs that are late:
+at the 5th in a row. A failed run is tried again after about a minute, the
+job's own interval, never later. This names the turn-offs that are late:
 
 ```sql
 SELECT church_id, module, off_requested_at, off_latest_at

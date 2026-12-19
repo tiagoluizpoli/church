@@ -2,7 +2,8 @@ import { z } from 'zod';
 import type { ParseWaitHoursInput, WaitHours } from './wait-hours.types';
 
 export const HOUR_MS = 60 * 60 * 1000;
-const waitHoursSchema = z.number().int().min(1);
+// At most a year.
+const waitHoursSchema = z.number().int().min(1).max(8760);
 
 /** The operator's wait in whole hours; a missing or wrong one is the default, never "no wait". */
 export function parseWaitHours({

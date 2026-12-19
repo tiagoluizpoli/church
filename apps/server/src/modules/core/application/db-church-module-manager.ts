@@ -198,7 +198,7 @@ export class DbChurchModuleManager implements IChurchModuleManager {
     if (isInvalid) {
       // Never the value: it is free-form operator input.
       logError(
-        `[ChurchModules] module_turn_off_max_wait is not a whole number of hours of at least 1; using ${waitHours}`,
+        `[ChurchModules] module_turn_off_max_wait is not a whole number of hours from 1 to 8760; using ${waitHours}`,
       );
     }
     return addMilliseconds({ instant: at, milliseconds: waitHours * HOUR_MS });

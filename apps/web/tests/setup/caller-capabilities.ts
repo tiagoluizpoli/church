@@ -21,6 +21,8 @@ interface CallerCapabilitiesFixtureInput {
   churchId?: string;
   /** The rules as sent; by default, what the server's catalog gives the flags above. */
   rules?: GetCallerCapabilities200['rules'];
+  /** Volunteer Scheduling is off in the Church: not listed, and none of its permissions sent. */
+  schedulingOff?: boolean;
 }
 
 /** What an Admin holds for the whole Church: every management permission but bills. */
@@ -147,6 +149,21 @@ function fixtureRules({
   };
 }
 
+/** The server leaves out every permission of a Module that is off. */
+function withoutScheduling(
+  rules: GetCallerCapabilities200['rules'],
+): GetCallerCapabilities200['rules'] {
+  return {
+    ...rules,
+    held: rules.held.filter(
+      ({ permission }) => !permission.startsWith('scheduling:'),
+    ),
+    own: rules.own.filter(
+      (permission) => !permission.startsWith('scheduling:'),
+    ),
+  };
+}
+
 /** A `getCallerCapabilities` response for one persona, defaulting to a plain Church Member. */
 export function callerCapabilitiesFixture({
   isChurchAdmin = false,
@@ -154,22 +171,24 @@ export function callerCapabilitiesFixture({
   hasVolunteerMembership = false,
   churchId = DEFAULT_CHURCH_ID,
   rules,
+  schedulingOff = false,
 }: CallerCapabilitiesFixtureInput = {}): GetCallerCapabilities200 {
   const ministryIds = Array.from(
     { length: ledMinistries },
     (_, index) => `ministry-${index + 1}`,
   );
+  const sent =
+    rules ??
+    fixtureRules({
+      churchId,
+      isChurchAdmin,
+      ministryIds,
+      hasVolunteerMembership,
+    });
   return {
     churchId,
-    modulesOn: ['scheduling'],
-    rules:
-      rules ??
-      fixtureRules({
-        churchId,
-        isChurchAdmin,
-        ministryIds,
-        hasVolunteerMembership,
-      }),
+    modulesOn: schedulingOff ? [] : ['scheduling'],
+    rules: schedulingOff ? withoutScheduling(sent) : sent,
   };
 }
 
@@ -186,6 +205,7 @@ interface CallerCapabilitiesStateInput {
   leadsMinistries?: boolean;
   hasVolunteerMembership?: boolean;
   isResolving?: boolean;
+  schedulingOff?: boolean;
 }
 
 /**
@@ -197,11 +217,13 @@ export function callerCapabilitiesState({
   leadsMinistries = false,
   hasVolunteerMembership = false,
   isResolving = false,
+  schedulingOff = false,
 }: CallerCapabilitiesStateInput = {}): CallerCapabilitiesState {
   const answer = callerCapabilitiesFixture({
     isChurchAdmin,
     ledMinistries: leadsMinistries ? 1 : 0,
     hasVolunteerMembership,
+    schedulingOff,
   });
   return {
     isResolving,
@@ -212,5 +234,6 @@ export function callerCapabilitiesState({
       scopeId: DEFAULT_CHURCH_ID,
     }),
     rulesKey: isResolving ? '' : JSON.stringify(answer.rules),
+    modulesOn: isResolving ? undefined : answer.modulesOn,
   };
 }

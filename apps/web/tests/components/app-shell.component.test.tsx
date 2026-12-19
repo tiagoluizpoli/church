@@ -173,6 +173,7 @@ interface PersonaInput {
   leadsMinistries?: boolean;
   hasVolunteerMembership?: boolean;
   isResolving?: boolean;
+  schedulingOff?: boolean;
 }
 
 function asPersona({
@@ -180,6 +181,7 @@ function asPersona({
   leadsMinistries = false,
   hasVolunteerMembership = false,
   isResolving = false,
+  schedulingOff = false,
 }: PersonaInput = {}) {
   mockedUseCallerCapabilities.mockReturnValue(
     callerCapabilitiesState({
@@ -187,6 +189,7 @@ function asPersona({
       leadsMinistries,
       hasVolunteerMembership,
       isResolving,
+      schedulingOff,
     }),
   );
 }
@@ -301,6 +304,40 @@ const PERSONAS: {
   },
 ];
 
+// While Volunteer Scheduling is off its group goes, and the Church's Events stay reachable under Igreja.
+const SCHEDULING_OFF_PERSONAS: {
+  name: string;
+  persona: PersonaInput;
+  outline: string[];
+  headings: string[];
+}[] = [
+  { name: 'plain member', persona: {}, outline: [HOME], headings: [] },
+  {
+    name: 'Volunteer',
+    persona: { hasVolunteerMembership: true },
+    outline: [HOME],
+    headings: [],
+  },
+  {
+    name: 'leader who serves',
+    persona: { leadsMinistries: true, hasVolunteerMembership: true },
+    outline: [HOME, ...under([CHURCH], CHURCH_LEADER)],
+    headings: [CHURCH],
+  },
+  {
+    name: 'Owner or Admin who serves',
+    persona: { isChurchAdmin: true, hasVolunteerMembership: true },
+    outline: [
+      HOME,
+      ...under(
+        [CHURCH],
+        [...CHURCH_ADMIN, m.nav_event_templates(), m.nav_cycles()],
+      ),
+    ],
+    headings: [CHURCH],
+  },
+];
+
 describe('AppShell Module nav per persona (#1431)', () => {
   afterEach(() => {
     vi.clearAllMocks();
@@ -347,6 +384,28 @@ describe('AppShell Module nav per persona (#1431)', () => {
     await userEvent.setup().click(screen.getByTestId('mobile-drawer-trigger'));
     const drawer = await findDrawerNav();
     // The drawer opens only the current page's path (#1432).
+    await unfoldAll(drawer);
+    expect(navOutline(drawer)).toEqual(outline);
+    expect(navHeadings(drawer)).toEqual(headings);
+  });
+
+  it.each(
+    SCHEDULING_OFF_PERSONAS,
+  )('drops the Scheduling group while it is off for $name, same in sidebar and drawer', async ({
+    persona,
+    outline,
+    headings,
+  }) => {
+    asPersona({ ...persona, schedulingOff: true });
+
+    renderShell();
+
+    const sidebar = screen.getByTestId('sidebar');
+    expect(navOutline(sidebar)).toEqual(outline);
+    expect(navHeadings(sidebar)).toEqual(headings);
+
+    await userEvent.setup().click(screen.getByTestId('mobile-drawer-trigger'));
+    const drawer = await findDrawerNav();
     await unfoldAll(drawer);
     expect(navOutline(drawer)).toEqual(outline);
     expect(navHeadings(drawer)).toEqual(headings);

@@ -2,6 +2,8 @@ import type { HeldAnywhere } from '@lunalabs/permissions';
 import type * as React from 'react';
 import type { BreadcrumbSegmentOverride } from '@/shared/components/breadcrumb-segment-override.types';
 import type { CallerAccess } from '@/shared/hooks/caller-access.types';
+import type { CallerCapabilitiesState } from '@/shared/hooks/use-caller-capabilities.types';
+import type { SwitchableModule } from '@/shared/utils/module-state.types';
 
 export type { BreadcrumbSegmentOverride } from '@/shared/components/breadcrumb-segment-override.types';
 
@@ -32,12 +34,16 @@ export interface NavGroupNode {
 
 export type NavNode = NavEntry | NavGroupNode;
 
+export type BuildNavTreeInput = Pick<
+  CallerCapabilitiesState,
+  'access' | 'modulesOn'
+>;
+
 /** A Module: the caller's own items ("mine") and the managing items ("manage"). */
 export interface NavModule {
   id: string;
   label: () => string;
-  /** shortcut: always on until Module toggles (#1300) supply the real value. */
-  isOn: () => boolean;
+  module: SwitchableModule;
   mine: NavEntry[];
   manage: NavEntry[];
 }

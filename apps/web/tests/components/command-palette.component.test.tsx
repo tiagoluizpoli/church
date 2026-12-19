@@ -142,6 +142,34 @@ describe('CommandPalette (#219, right-sized from search.spec.ts)', () => {
     expect(Boolean(scheduling)).toBe(listed);
   });
 
+  it.each([
+    [
+      'an Owner or Admin',
+      { isChurchAdmin: true, hasVolunteerMembership: true },
+    ],
+    ['a Ministry leader', { leadsMinistries: true }],
+    ['a Volunteer', { hasVolunteerMembership: true }],
+    ['a plain Church Member', {}],
+  ])('lists Início alone while Scheduling is off: %s', (_who, persona) => {
+    mockedUseCallerCapabilities.mockReturnValue(
+      callerCapabilitiesState({ ...persona, schedulingOff: true }),
+    );
+    render(<CommandPalette open onOpenChange={vi.fn()} />);
+
+    expect(
+      screen.getAllByRole('link').map((link) => link.getAttribute('href')),
+    ).toEqual(['/app']);
+  });
+
+  it('keeps Disponibilidade for a plain Church Member while Scheduling is on', () => {
+    mockedUseCallerCapabilities.mockReturnValue(callerCapabilitiesState());
+    render(<CommandPalette open onOpenChange={vi.fn()} />);
+
+    expect(
+      screen.getAllByRole('link').map((link) => link.getAttribute('href')),
+    ).toEqual(['/app', '/app/availability']);
+  });
+
   it('renders nothing when closed', () => {
     mockedUseCallerCapabilities.mockReturnValue(callerCapabilitiesState());
     const { container } = render(

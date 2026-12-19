@@ -70,6 +70,23 @@ describe('active Church route policy', () => {
     ).toBe('/app');
   });
 
+  it.each([
+    '/app/my-schedule',
+    '/app/my-schedule/check-1',
+    '/app/availability',
+    '/app/schedules',
+    '/app/schedules/ministry-1/cycle-1',
+    '/app/schedules/ministry-1/cycle-1/assign',
+  ])('lands %s on Início when the target Church has Scheduling off', (destination) => {
+    // The server answers no scheduling area for a Church with the Module off.
+    expect(
+      getActiveChurchDestination({
+        availableAreas: ['dashboard'],
+        destination,
+      }),
+    ).toBe('/app');
+  });
+
   it('preserves /dashboard with its query and hash when the target has the dashboard area', () => {
     expect(
       getActiveChurchDestination({

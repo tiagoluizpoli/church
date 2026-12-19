@@ -88,6 +88,7 @@ describe('useCallerCapabilities', () => {
       retry: expect.any(Function),
       access: expect.any(RulesAccess),
       rulesKey: expect.any(String),
+      modulesOn: ['scheduling'],
     });
   });
 

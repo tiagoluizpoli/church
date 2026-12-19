@@ -89,6 +89,8 @@ const ADMIN_STATED = 'core:access-roles.change';
 const CORE_GRANTS = [
   'core:church-settings.view',
   'core:church-settings.change',
+  'core:modules.view',
+  'core:modules.change',
   'core:calendar.view',
   'core:calendar.change',
   'core:event-templates.view',

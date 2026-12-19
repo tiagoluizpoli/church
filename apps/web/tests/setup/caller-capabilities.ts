@@ -159,6 +159,7 @@ export function callerCapabilitiesFixture({
   );
   return {
     churchId,
+    modulesOn: ['scheduling'],
     rules:
       rules ??
       fixtureRules({

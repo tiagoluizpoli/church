@@ -24,6 +24,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
+import { useModuleOff } from '@/shared/hooks/use-module-off';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { INVITATIONS_QUERY_KEY } from '@/shared/invitations/invitations-query-key';
 import { MinistryPlaceFields } from '@/shared/ministry-membership/ministry-place-fields';
@@ -90,9 +91,19 @@ const INVITE_AS_HINTS: Record<InviteAs, () => string> = {
   admin: m.invitations_invite_as_admin_hint,
 };
 
+/** While Scheduling is off in the Church: no word on schedules. */
+const INVITE_AS_HINTS_SCHEDULING_OFF: typeof INVITE_AS_HINTS = {
+  ...INVITE_AS_HINTS,
+  volunteer: m.ministry_add_member_volunteer_hint_scheduling_off,
+  leader: m.invitations_invite_as_leader_hint_scheduling_off,
+};
+
 /** "Entra como": each way into the Church as a described option, like the Ministry place's level. */
 function InviteAsChoice({ options, value, onChange }: InviteAsChoiceProps) {
   const id = useId();
+  const hints = useModuleOff({ module: 'scheduling' })
+    ? INVITE_AS_HINTS_SCHEDULING_OFF
+    : INVITE_AS_HINTS;
   return (
     <fieldset className="place-levels space-y-2">
       <legend id={`${id}-legend`} className="mb-2 font-medium text-sm">
@@ -126,7 +137,7 @@ function InviteAsChoice({ options, value, onChange }: InviteAsChoiceProps) {
                 id={`${id}-${option}-hint`}
                 className="block text-muted-foreground text-xs leading-snug"
               >
-                {INVITE_AS_HINTS[option]()}
+                {hints[option]()}
               </span>
             </span>
           </Label>

@@ -105,6 +105,11 @@ export interface GiveRoleDialogProps extends PersonAccessPanelProps {
   onLead: (card: GetPerson200MinistriesItem) => void;
 }
 
+export interface RoleOptionsInput extends PersonAccessPanelProps {
+  /** Scheduling is off in the Church: no word on schedules. */
+  schedulingOff: boolean;
+}
+
 /** A role the dialog lists; `reason` says why it can't be given, and disables it. */
 export interface RoleOption {
   id: ChurchRole | 'leader';

@@ -17,6 +17,7 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
+import { useModuleOff } from '@/shared/hooks/use-module-off';
 import { adminApi } from '@/utils/api-instances';
 
 export type { EventDetailsFormProps } from './event-details-form.types';
@@ -38,6 +39,7 @@ export function EventDetailsForm({ cycleId, graph }: EventDetailsFormProps) {
   const [location, setLocation] = useState(savedLocation ?? '');
   const [blocks, setBlocks] = useState(() => editEventForm({ graph }).blocks);
   const { access } = useCallerCapabilities();
+  const schedulingOff = useModuleOff({ module: 'scheduling' });
   const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
   // Público and place are sent only by who may change the Church's Events.
   const changesEvents = access.can({
@@ -103,7 +105,9 @@ export function EventDetailsForm({ cycleId, graph }: EventDetailsFormProps) {
       }}
     >
       <p className="text-muted-foreground text-sm">
-        {m.event_details_description()}
+        {schedulingOff
+          ? m.event_details_description_scheduling_off()
+          : m.event_details_description()}
       </p>
       <div className="space-y-1">
         <Label htmlFor="event-title">{m.event_editor_title_label()}</Label>

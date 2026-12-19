@@ -21,6 +21,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { useCalendarChangeReads } from '@/shared/components/calendar-change-reads';
 import { RetryAlert } from '@/shared/components/retry-alert';
+import { useModuleOff } from '@/shared/hooks/use-module-off';
 import { invalidateEventGroupsReads } from '@/shared/queries/ministry-queries';
 import { pluralMessage } from '@/shared/utils/plural';
 import { adminApi } from '@/utils/api-instances';
@@ -42,6 +43,7 @@ export function TemplateDeleteDialog({
   onDeleted,
 }: TemplateDeleteDialogProps) {
   const queryClient = useQueryClient();
+  const schedulingOff = useModuleOff({ module: 'scheduling' });
   const { templateChanged } = useCalendarChangeReads();
   const usage = useQuery({
     queryKey: templateUsageQueryKey({ templateId }),
@@ -89,7 +91,9 @@ export function TemplateDeleteDialog({
             {m.event_templates_delete_title()}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {m.event_templates_delete_description()}
+            {schedulingOff
+              ? m.event_templates_delete_description_scheduling_off()
+              : m.event_templates_delete_description()}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {publicBlockCount > 0 ? (

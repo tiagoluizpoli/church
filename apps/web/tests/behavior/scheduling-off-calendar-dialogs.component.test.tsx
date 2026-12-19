@@ -327,7 +327,7 @@ describe('cancelling an Event', () => {
   });
 });
 
-describe('the template dialogs read the same while Scheduling is off and on', () => {
+describe('the template dialogs read the same while Scheduling is off and on, but for the schedules of existing Events', () => {
   async function textOf({ schedulingOff, ui }: TextOfInput) {
     church.schedulingOff = schedulingOff;
     const { unmount } = renderWithProviders(ui);
@@ -349,6 +349,10 @@ describe('the template dialogs read the same while Scheduling is off and on', ()
         onDeleted={vi.fn()}
       />,
       'A configuração padrão de 2 ministérios será removida.',
+      {
+        on: 'Os eventos existentes e suas escalas continuam como estão.',
+        off: 'Os eventos existentes continuam como estão.',
+      },
     ],
     [
       'removing a block',
@@ -361,13 +365,15 @@ describe('the template dialogs read the same while Scheduling is off and on', ()
         onCancel={vi.fn()}
       />,
       'Vigília: a configuração padrão de 2 ministérios será removida',
+      { on: '', off: '' },
     ],
-  ])('%s', async (_, ui, count) => {
+  ])('%s', async (_, ui, count, sentence) => {
     const off = await textOf({ schedulingOff: true, ui });
     const on = await textOf({ schedulingOff: false, ui });
 
     expect(off).toContain(count);
-    expect(off).toBe(on);
+    expect(on).toContain(sentence.on);
+    expect(off).toBe(on?.replace(sentence.on, sentence.off));
   });
 });
 

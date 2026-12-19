@@ -45,6 +45,7 @@ const OPEN_CYCLES = [
   { name: 'Novembro 2026', endDate: '2026-11-30' },
 ];
 const NAME = 'Escala de voluntários';
+const CHURCH_OPTIONS_KEY = ['active-church', 'options'];
 
 type Stored = Omit<GetChurchModules200['modules'][number], 'module'>;
 
@@ -57,6 +58,8 @@ let caller: Parameters<typeof callerCapabilitiesFixture>[0];
 let saved: UpdateChurchModulesBody[];
 let reads: number;
 let cancels: number;
+/** What the person's menu and pages go by: whether their last access read had Scheduling on. */
+let accessHasScheduling: boolean | undefined;
 
 const answer = (): GetChurchModules200 => ({
   modules: [{ module: 'scheduling', ...stored }],
@@ -71,6 +74,7 @@ beforeEach(() => {
   saved = [];
   reads = 0;
   cancels = 0;
+  accessHasScheduling = undefined;
   mswServer.use(
     http.get(`${API}/active-church/status`, () =>
       HttpResponse.json(
@@ -83,11 +87,12 @@ beforeEach(() => {
     http.get(`${API}/notifications`, () =>
       HttpResponse.json({ items: [], unreadCount: 0, nextCursor: null }),
     ),
-    http.get(`${API}/caller-capabilities`, () =>
-      HttpResponse.json(
+    http.get(`${API}/caller-capabilities`, () => {
+      accessHasScheduling = stored.isOn;
+      return HttpResponse.json(
         callerCapabilitiesFixture({ ...caller, schedulingOff: !stored.isOn }),
-      ),
-    ),
+      );
+    }),
     http.get(MODULES, () => {
       reads += 1;
       return HttpResponse.json(answer());
@@ -278,11 +283,18 @@ describe('an unsaved change', () => {
 
 describe('confirming', () => {
   it("turns off at once, and the person's own pages follow with no reload", async () => {
+    queryClient.setQueryData(CHURCH_OPTIONS_KEY, { churches: [] });
     const { router } = open();
     await flip();
+    expect(accessHasScheduling).toBe(true);
     await userEvent.click(button(CONFIRM_ONE));
 
     expect(await screen.findByText('Desligada')).toBeVisible();
+    // Before going anywhere: opening another page would read it again by itself.
+    await waitFor(() => expect(accessHasScheduling).toBe(false));
+    expect(queryClient.getQueryState(CHURCH_OPTIONS_KEY)?.isInvalidated).toBe(
+      true,
+    );
     expect(saved).toEqual([
       { changes: [{ module: 'scheduling', isOn: false }] },
     ]);
@@ -300,6 +312,7 @@ describe('confirming', () => {
     await userEvent.click(button(CONFIRM_ONE));
     await waitFor(() => expect(screen.queryByText('Desligada')).toBeNull());
     expect(await theSwitch()).toBeChecked();
+    await waitFor(() => expect(accessHasScheduling).toBe(true));
     await act(() => router.navigate({ to: '/app/availability' }));
     expect(
       await screen.findByRole('heading', {
@@ -391,9 +404,11 @@ describe('a turn-off that waits', () => {
       'o mais tardar em 20/12/2026 19:00, no horário da igreja',
     );
     expect(await theSwitch()).toBeChecked();
+    expect(screen.queryByText('Mudanças salvas')).toBeNull();
     await flip();
     expect(await theSwitch()).toBeChecked();
     expect(screen.queryByText(UNSAVED)).toBeNull();
+    expect(screen.queryByText(/já tinha sido feita/)).toBeNull();
     expect(cancels).toBe(0);
 
     await userEvent.click(button('Cancelar desligamento'));
@@ -473,6 +488,7 @@ describe('a turn-off that waits', () => {
     stored = { isOn: false, turningOff: null };
     await act(() => vi.advanceTimersByTimeAsync(MINUTE_MS + 1000));
     expect(await screen.findByText('Desligada')).toBeVisible();
+    await waitFor(() => expect(accessHasScheduling).toBe(false));
     const last = reads;
     await act(() => vi.advanceTimersByTimeAsync(3 * MINUTE_MS));
     expect(reads).toBe(last);

@@ -28,7 +28,7 @@ export function ModuleTurnOnHint() {
       {m.scheduling_off_turn_on()}{' '}
       <Link
         to="/app/modules"
-        className="font-medium text-foreground underline underline-offset-4 max-md:inline-flex max-md:min-h-11 max-md:items-center"
+        className="font-medium text-foreground underline underline-offset-4 max-md:py-4"
       >
         {m.scheduling_off_open_modules()}
       </Link>

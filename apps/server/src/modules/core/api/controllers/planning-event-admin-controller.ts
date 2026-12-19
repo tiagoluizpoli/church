@@ -34,6 +34,7 @@ import {
   updatePlanningEventDetailsBodySchema,
 } from '../dtos/planning-event.dto';
 import { assertCancelConfirmation } from '../utils/cancel-confirmation';
+import { requestModulesOn } from '../utils/request-caller';
 import type { PlanningEventAdminControllerDependencies } from './planning-event-admin-controller.types';
 import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
 import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
@@ -256,6 +257,7 @@ export class PlanningEventAdminController implements FastifyController {
         const { cycleId, eventId } = request.params;
         const impact = await this.planningEventManager.previewCancellation({
           churchId: request.churchId,
+          modulesOn: requestModulesOn({ request }),
           cycleId,
           eventId,
           scope: { kind: 'event' },
@@ -290,6 +292,7 @@ export class PlanningEventAdminController implements FastifyController {
         const impact = await this.planningEventManager.confirmCancellation({
           hidden,
           churchId: request.churchId,
+          modulesOn: requestModulesOn({ request }),
           cycleId,
           eventId,
           scope: { kind: 'event' },
@@ -394,6 +397,7 @@ export class PlanningEventAdminController implements FastifyController {
         const body = request.body;
         const move = {
           churchId: request.churchId,
+          modulesOn: requestModulesOn({ request }),
           cycleId,
           eventId,
           scope: { kind: 'event' } as const,
@@ -429,6 +433,7 @@ export class PlanningEventAdminController implements FastifyController {
         const body = request.body;
         const move = {
           churchId: request.churchId,
+          modulesOn: requestModulesOn({ request }),
           cycleId,
           eventId,
           scope: { kind: 'event' } as const,
@@ -465,6 +470,7 @@ export class PlanningEventAdminController implements FastifyController {
         const { cycleId, eventId } = request.params;
         const preview = await this.planningEventManager.previewEdit({
           churchId: request.churchId,
+          modulesOn: requestModulesOn({ request }),
           cycleId,
           eventId,
           ...planningEventBodyMapper.edit(request.body),
@@ -497,6 +503,7 @@ export class PlanningEventAdminController implements FastifyController {
         const { cycleId, eventId } = request.params;
         const result = await this.planningEventManager.confirmEdit({
           churchId: request.churchId,
+          modulesOn: requestModulesOn({ request }),
           cycleId,
           eventId,
           ...planningEventBodyMapper.edit(request.body),

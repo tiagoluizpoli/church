@@ -19,6 +19,7 @@ import type {
   Assignment,
   AssignmentStatus,
 } from '../domain/entities/assignment';
+import { SCHEDULING_MODULE } from '../domain/scheduling-module';
 import { arrivalTime } from '../domain/services/scheduling/arrival-time';
 import type {
   IVolunteerHomeAnswer,
@@ -53,6 +54,7 @@ function isPublishedStatus(status: AssignmentStatus): status is 'pending' {
 
 /** Scheduling's part of the Volunteer's Home: their Shifts ahead and served. */
 export class SchedulingVolunteerHomeAnswer implements IVolunteerHomeAnswer {
+  readonly module = SCHEDULING_MODULE;
   private readonly assignmentRepo: AssignmentRepository;
   private readonly swapRequestRepo: SwapRequestRepository;
   private readonly eventRepo: EventRepository;

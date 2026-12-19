@@ -324,6 +324,7 @@ export function buildManagers({
       unitOfWork,
       volunteerRepository,
       volunteerTransferRepository,
+      churchModuleRepository,
       membershipChanges,
     });
   const elapsedCycleResolver = new DbElapsedCycleResolver({
@@ -749,6 +750,7 @@ export function buildManagers({
       churchAccessRepository,
       membershipRepository: ministryMembershipRepository,
       roleRepository,
+      churchModuleRepository,
       membershipChanges,
       notifications: coreNotifications,
       undoWindows,

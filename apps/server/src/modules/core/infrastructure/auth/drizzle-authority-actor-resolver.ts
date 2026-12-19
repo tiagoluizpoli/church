@@ -39,10 +39,10 @@ const queryBuilder = new QueryBuilder();
 
 /**
  * The Church's Modules that are on, by name: a complete `array(select …)`, so
- * the Church Membership read carries the state with no query of its own. No
+ * a read of Church Memberships carries the state with no query of its own. No
  * record means off.
  */
-function modulesOnIn({ churchId }: ModulesOnInput): SQL<string[]> {
+export function modulesOnIn({ churchId }: ModulesOnInput): SQL<string[]> {
   // list-order: the module is the primary key within one Church, and the order is total.
   const on = queryBuilder
     .select({ module: churchModule.module })

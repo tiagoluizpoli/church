@@ -36,6 +36,7 @@ import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
 import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import { RoleId } from '@/modules/core/domain/branded-ids/role-id';
 import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
 import { DrizzleInvitationVerificationCodeRepository } from '@/modules/core/infrastructure/repositories/drizzle-invitation-verification-code.repository';
 import { DrizzleRedemptionRepository } from '@/modules/core/infrastructure/repositories/drizzle-redemption.repository';
 import { DrizzleSecurityLogRepository } from '@/modules/core/infrastructure/repositories/drizzle-security-log.repository';
@@ -142,6 +143,7 @@ beforeEach(async () => {
     membershipChanges: buildDrizzleMembershipChanges({ db: testDb }),
   });
   const volunteerTransferManager = new DbVolunteerTransferManager({
+    churchModuleRepository: new DrizzleChurchModuleRepository({ db: testDb }),
     churchRepository,
     identityGateway,
     invitationRepository: ministryInvitationRepository,

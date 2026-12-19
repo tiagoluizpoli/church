@@ -14,6 +14,7 @@ import type {
   TransferPreview,
 } from '../domain/contracts/application/volunteer-transfer-manager';
 import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
+import type { ChurchModuleRepository } from '../domain/contracts/infrastructure/church-module.repository';
 import type { MinistryInvitationRepository } from '../domain/contracts/infrastructure/ministry-invitation.repository';
 import type { RedemptionIdentityGateway } from '../domain/contracts/infrastructure/redemption-identity-gateway';
 import type { SecurityLogRepository } from '../domain/contracts/infrastructure/security-log.repository';
@@ -23,6 +24,7 @@ import type {
   TransferredEndPreviewAssignment,
   WithdrawnMinistryAssignments,
 } from '../domain/membership-change-facts';
+import { isModuleOn } from '../domain/module-state';
 import type { CoreNotificationRequestSchemas } from '../domain/notification-kinds';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
@@ -49,6 +51,7 @@ export class DbVolunteerTransferManager implements IVolunteerTransferManager {
   private readonly unitOfWork: UnitOfWork;
   private readonly volunteerRepository: VolunteerRepository;
   private readonly volunteerTransferRepository: VolunteerTransferRepository;
+  private readonly churchModuleRepository: ChurchModuleRepository;
   private readonly membershipChanges: IMinistryMembershipChange[];
 
   constructor({
@@ -60,6 +63,7 @@ export class DbVolunteerTransferManager implements IVolunteerTransferManager {
     unitOfWork,
     volunteerRepository,
     volunteerTransferRepository,
+    churchModuleRepository,
     membershipChanges,
   }: DbVolunteerTransferManagerDependencies) {
     this.churchRepository = churchRepository;
@@ -70,6 +74,7 @@ export class DbVolunteerTransferManager implements IVolunteerTransferManager {
     this.unitOfWork = unitOfWork;
     this.volunteerRepository = volunteerRepository;
     this.volunteerTransferRepository = volunteerTransferRepository;
+    this.churchModuleRepository = churchModuleRepository;
     this.membershipChanges = membershipChanges;
   }
 
@@ -98,7 +103,11 @@ export class DbVolunteerTransferManager implements IVolunteerTransferManager {
     const withdrawnAssignments: TransferredEndPreviewAssignment[] = [];
     if (impact.sourceVolunteerId) {
       const at = fromDate({ date: now });
+      const modulesOn = await this.churchModuleRepository.listOn({
+        churchId: resolved.sourceChurchId,
+      });
       for (const answer of this.membershipChanges) {
+        if (!isModuleOn({ module: answer.module, modulesOn })) continue;
         const previewed = await answer.previewTransferredEnd({
           volunteerId: impact.sourceVolunteerId,
           at,
@@ -201,6 +210,15 @@ export class DbVolunteerTransferManager implements IVolunteerTransferManager {
         if (!(error instanceof NotFoundError)) throw error;
       }
       const withdrawn: WithdrawnMinistryAssignments[] = [];
+      // The former Church's state decides what its leaders are told.
+      const modulesOn = await this.churchModuleRepository.listOn({
+        churchId: sourceChurchId,
+        tx,
+      });
+      const anyModuleTells = this.membershipChanges.some(({ module }) =>
+        isModuleOn({ module, modulesOn }),
+      );
+      const told: WithdrawnMinistryAssignments[] = [];
       const executed = await this.volunteerTransferRepository.executeTransfer({
         userId,
         ministryInvitationId,
@@ -230,7 +248,11 @@ export class DbVolunteerTransferManager implements IVolunteerTransferManager {
                 at: confirmedAt,
                 tx,
               });
-              withdrawn.push(...(facts.withdrawn ?? []));
+              const ended = facts.withdrawn ?? [];
+              withdrawn.push(...ended);
+              if (isModuleOn({ module: answer.module, modulesOn })) {
+                told.push(...ended);
+              }
             }
           }
           return withdrawn;
@@ -268,9 +290,11 @@ export class DbVolunteerTransferManager implements IVolunteerTransferManager {
             volunteerId: executed.result.sourceVolunteerId,
             transferCorrelationId: idempotencyKey,
             // Saved now: the digest's details never read Scheduling.
-            withdrawnAssignments: withdrawn
-              .filter(({ ministryId }) => ministryId === digest.ministryId)
-              .flatMap(({ assignments }) => assignments),
+            ...(anyModuleTells && {
+              withdrawnAssignments: told
+                .filter(({ ministryId }) => ministryId === digest.ministryId)
+                .flatMap(({ assignments }) => assignments),
+            }),
           },
         });
       }

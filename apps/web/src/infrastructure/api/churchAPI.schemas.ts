@@ -2325,6 +2325,7 @@ export type PreviewPlanningEventCancellation200 = {
      * @maximum 9007199254740991
      */
   openSwapRequestCount: number;
+  peopleAssignedNotTold: boolean;
 };
 
 export type PreviewPlanningEventCancellation401 = {
@@ -2442,6 +2443,7 @@ export type CancelPlanningEvent200 = {
      * @maximum 9007199254740991
      */
   openSwapRequestCount: number;
+  peopleAssignedNotTold: boolean;
 };
 
 export type CancelPlanningEvent401 = {
@@ -3780,6 +3782,7 @@ export type PreviewPlanningEventTimeBlockCancellation200 = {
      * @maximum 9007199254740991
      */
   openSwapRequestCount: number;
+  peopleAssignedNotTold: boolean;
 };
 
 export type PreviewPlanningEventTimeBlockCancellation401 = {
@@ -3902,6 +3905,7 @@ export type CancelPlanningEventTimeBlock200 = {
      * @maximum 9007199254740991
      */
   openSwapRequestCount: number;
+  peopleAssignedNotTold: boolean;
 };
 
 export type CancelPlanningEventTimeBlock401 = {

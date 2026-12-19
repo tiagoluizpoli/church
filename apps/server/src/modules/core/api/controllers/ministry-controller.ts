@@ -30,7 +30,7 @@ import {
   mintMinistryInvitationConflictSchema,
   mintMinistryInvitationUnprocessableSchema,
 } from '../dtos/ministry-invitation.dto';
-import { requestCaller } from '../utils/request-caller';
+import { requestCaller, requestModulesOn } from '../utils/request-caller';
 import type { MinistryControllerDependencies } from './ministry-controller.types';
 import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
 import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
@@ -110,6 +110,7 @@ export class MinistryController implements FastifyController {
         });
         const summaries = await this.ministryManager.summarize({
           churchId,
+          modulesOn: requestModulesOn({ request }),
           ministries,
         });
         return reply.send(
@@ -147,6 +148,7 @@ export class MinistryController implements FastifyController {
         const page = await this.ministryManager.listPage({
           ...request.query,
           churchId: request.churchId,
+          modulesOn: requestModulesOn({ request }),
           visibleTo,
         });
         return reply.send(ministryMapper.toPageResponse(page));

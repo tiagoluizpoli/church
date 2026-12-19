@@ -6,6 +6,7 @@ import type {
   MinistryListCounts,
   MinistryListStatus,
 } from '../../entities/ministry';
+import type { ModulesOn } from '../../module-state.types';
 import type { ListAccess } from '../../permissions/permission-question';
 import type { IServedModule } from './served-module';
 import type {
@@ -51,11 +52,13 @@ export interface MinistrySummary {
 
 export interface SummarizeMinistriesInput {
   churchId: ChurchId;
+  modulesOn: ModulesOn;
   ministries: Ministry[];
 }
 
 export interface ListMinistryPageRequest {
   churchId: ChurchId;
+  modulesOn: ModulesOn;
   visibleTo: ListAccess;
   search?: string;
   status: MinistryListStatus;

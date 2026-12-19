@@ -24,6 +24,7 @@ import { RoleId } from '@/modules/core/domain/branded-ids/role-id';
 import { UserId } from '@/modules/core/domain/branded-ids/user-id';
 import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
+import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
 import { DrizzleMinistryMembershipRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-membership.repository';
 import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzleRedemptionRepository } from '@/modules/core/infrastructure/repositories/drizzle-redemption.repository';
@@ -58,6 +59,7 @@ const { churchRepository, ministryInvitationRepository, notifications } =
 const volunteerRepository = new DrizzleVolunteerRepository({ db });
 const membershipChanges = buildDrizzleMembershipChanges({ db });
 const memberships = new DbMinistryMembershipManager({
+  churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
   authorityManager: new DbAuthorityManager({
     actorRepository: new DrizzleAuthorityActorResolver({ db }),
     scopeRepository: {} as never,
@@ -90,6 +92,7 @@ const redemptions = new DbRedemptionManager({
   membershipChanges,
 });
 const transfers = new DbVolunteerTransferManager({
+  churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
   churchRepository,
   // The password is not under test here.
   identityGateway: { verifyPassword: async () => true } as never,

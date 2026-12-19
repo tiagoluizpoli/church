@@ -9,6 +9,7 @@ import type { Cycle } from '../../entities/cycle';
 import type { Event } from '../../entities/event';
 import type { EventTemplate } from '../../entities/event-template';
 import type { EventTimeBlock } from '../../entities/event-time-block';
+import type { ModulesOn } from '../../module-state.types';
 import type { ICycleEventGenerator } from '../../services/planning/cycle-event-generator.types';
 import type {
   CancellationImpact,
@@ -157,6 +158,8 @@ export interface DeletePlanningEventTimeBlockManagerInput {
  */
 export interface PlanningMoveManagerInput {
   churchId: ChurchId;
+  /** The caller's: the answer shows only what these Modules say. */
+  modulesOn: ModulesOn;
   cycleId: CycleId;
   eventId: EventId;
   scope: MoveScope;
@@ -195,6 +198,8 @@ export interface PlanningEditTimeBlock {
 /** The complete proposed bounds and blocks of a scheduled Event of an Open Cycle. */
 export interface PreviewPlanningEditManagerInput {
   churchId: ChurchId;
+  /** The caller's: the answer shows only what these Modules say. */
+  modulesOn: ModulesOn;
   cycleId: CycleId;
   eventId: EventId;
   start: Date;
@@ -222,11 +227,14 @@ export interface PlanningCancellationManagerInput {
   scope: CancellationScope;
 }
 
-export type PreviewPlanningCancellationManagerInput =
-  PlanningCancellationManagerInput;
+export interface PreviewPlanningCancellationManagerInput
+  extends PlanningCancellationManagerInput {
+  /** The caller's: the answer shows only what these Modules say. */
+  modulesOn: ModulesOn;
+}
 
 export interface ConfirmPlanningCancellationManagerInput
-  extends PlanningCancellationManagerInput {
+  extends PreviewPlanningCancellationManagerInput {
   /** The session's ChurchAdmin: audits the Assignments, closes the requests. */
   actingUserId: UserId;
   /** Hide the cancelled scope in the same transaction; absent: shown. */
@@ -333,15 +341,21 @@ export interface ComputedEdit extends PlanningEditPreview {
 }
 
 export interface ComputeCancellationInput {
-  input: PlanningCancellationManagerInput;
+  input: PreviewPlanningCancellationManagerInput;
   church: Church;
   tx: TransactionContext;
+}
+
+/** One Module's answer, and whether what it says shows: off, it only cancels. */
+export interface AskedCancellationAnswer {
+  answer: EventCancellationAnswer;
+  isOn: boolean;
 }
 
 /** The cancellation computation: the impact and every answer that confirm asks to cancel. */
 export interface ComputedCancellation {
   impact: CancellationImpact;
-  answers: EventCancellationAnswer[];
+  answers: AskedCancellationAnswer[];
 }
 
 export interface EnsureCycleWritableInput {

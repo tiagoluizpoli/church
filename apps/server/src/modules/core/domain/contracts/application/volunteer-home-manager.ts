@@ -6,6 +6,7 @@ import type {
   Notification,
   NotificationOwner,
 } from '../../entities/notification';
+import type { ModulesOn } from '../../module-state.types';
 import type { IInboxPageRewording } from './notification-kind-registry';
 import type { IVolunteerHomeAnswer } from './volunteer-home-answer';
 import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
@@ -91,6 +92,7 @@ export interface GetDashboardInput {
   userId: UserId;
   volunteerId: VolunteerId;
   churchId: ChurchId;
+  modulesOn: ModulesOn;
 }
 
 export interface IVolunteerHomeManager {

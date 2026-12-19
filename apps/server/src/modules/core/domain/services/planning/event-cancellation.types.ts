@@ -51,6 +51,8 @@ export interface CancellationImpact {
   /** One row per participating Ministry, the N10 lines. */
   ministries: CancellationMinistryImpact[];
   openSwapRequestCount: number;
+  /** People were assigned through a Module that is off, so nobody is told; always false while it is on. */
+  peopleAssignedNotTold: boolean;
 }
 
 /** A Module's part of what a cancellation affects: who it tells and closes. */

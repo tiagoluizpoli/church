@@ -86,8 +86,9 @@ import { buildDrizzleServedModules } from '@/tests/test-support/served-modules';
 
 const db = schedulingTestDb;
 
-function fakeAnswer() {
+function fakeAnswer({ module = 'scheduling' } = {}) {
   return {
+    module,
     guardOpen: vi
       .fn<ICalendarChange['guardOpen']>()
       .mockResolvedValue(undefined),
@@ -123,9 +124,10 @@ const NO_IMPACT: EventCancellationImpact = {
   openSwapRequestCount: 0,
 };
 
-function cancellationAnswer(impact = NO_IMPACT) {
+function cancellationAnswer(impact = NO_IMPACT, hasPeopleAssigned = false) {
   return {
     impact,
+    hasPeopleAssigned,
     cancel: vi
       .fn<EventCancellationAnswer['cancel']>()
       .mockResolvedValue({ openSwapRequestCount: 0 }),
@@ -506,6 +508,7 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
     const before = await writeSnapshot();
 
     const preview = await managerAsking([first, second]).previewMove({
+      modulesOn: ['scheduling'],
       churchId: fixture.churchId,
       cycleId: fixture.cycleId,
       eventId: fixture.eventId,
@@ -552,6 +555,7 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
     });
 
     const result = await managerAsking([answer]).confirmMove({
+      modulesOn: ['scheduling'],
       churchId: fixture.churchId,
       cycleId: fixture.cycleId,
       eventId: fixture.eventId,
@@ -584,6 +588,63 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
     expect(result.withdrawn).toEqual(fresh.clashes);
   });
 
+  it('withdraws the clashes of a Module that is off, and shows only the others’', async () => {
+    const fixture = await seedOpenSunday();
+    const shown = aClash(fixture);
+    const on = fakeAnswer();
+    const off = fakeAnswer({ module: 'kids' });
+    const onMove = moveAnswer([shown]);
+    const offMove = moveAnswer([{ ...shown, volunteerName: 'Kids row' }]);
+    const onEdit = editAnswer([shown]);
+    const offEdit = editAnswer([{ ...shown, volunteerName: 'Kids row' }]);
+    on.answerEventMove.mockResolvedValue(onMove);
+    off.answerEventMove.mockResolvedValue(offMove);
+    on.answerEventEdit.mockResolvedValue(onEdit);
+    off.answerEventEdit.mockResolvedValue(offEdit);
+    const manager = managerAsking([on, off]);
+    const inCycle = {
+      churchId: fixture.churchId,
+      modulesOn: ['scheduling'],
+      cycleId: fixture.cycleId,
+      eventId: fixture.eventId,
+    };
+    const move = {
+      ...inCycle,
+      scope: { kind: 'event' as const },
+      start: toDate({ instant: inst('13:30') }),
+    };
+    const edit = {
+      ...inCycle,
+      start: toDate({ instant: inst('14:00') }),
+      end: toDate({ instant: inst('16:00') }),
+      eventTimeBlocks: [
+        {
+          id: fixture.serviceId,
+          label: 'Service',
+          startTime: toDate({ instant: inst('14:00') }),
+          endTime: toDate({ instant: inst('15:30') }),
+        },
+      ],
+    };
+    const { actingUserId } = fixture;
+
+    expect((await manager.previewMove(move)).clashes).toEqual([shown]);
+    const moved = await manager.confirmMove({ ...move, actingUserId });
+    expect(moved.withdrawn).toEqual([shown]);
+    for (const { withdraw, applyMove } of [onMove, offMove]) {
+      expect(withdraw).toHaveBeenCalledTimes(1);
+      expect(applyMove).toHaveBeenCalledTimes(1);
+    }
+
+    expect((await manager.previewEdit(edit)).clashes).toEqual([shown]);
+    const edited = await manager.confirmEdit({ ...edit, actingUserId });
+    expect(edited.withdrawn).toEqual([shown]);
+    for (const { withdraw, applyEdit } of [onEdit, offEdit]) {
+      expect(withdraw).toHaveBeenCalledTimes(1);
+      expect(applyEdit).toHaveBeenCalledTimes(1);
+    }
+  });
+
   it('tells a block move with the moved block’s bounds', async () => {
     const fixture = await seedOpenSunday();
     const answer = fakeAnswer();
@@ -591,6 +652,7 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
     answer.answerEventMove.mockResolvedValue(fresh);
 
     await managerAsking([answer]).confirmMove({
+      modulesOn: ['scheduling'],
       churchId: fixture.churchId,
       cycleId: fixture.cycleId,
       eventId: fixture.eventId,
@@ -617,6 +679,7 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
 
     await expect(
       managerAsking([answer]).confirmMove({
+        modulesOn: ['scheduling'],
         churchId: fixture.churchId,
         cycleId: fixture.cycleId,
         eventId: fixture.eventId,
@@ -661,7 +724,10 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
     answer.answerEventEdit.mockResolvedValue(previewed);
     const before = await writeSnapshot();
 
-    const preview = await managerAsking([answer]).previewEdit(editOf(fixture));
+    const preview = await managerAsking([answer]).previewEdit({
+      ...editOf(fixture),
+      modulesOn: ['scheduling'],
+    });
 
     expect(preview.clashes).toEqual([clash]);
     expect(answer.lockEventChange).not.toHaveBeenCalled();
@@ -692,6 +758,7 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
 
     await expect(
       managerAsking([answer]).confirmEdit({
+        modulesOn: ['scheduling'],
         ...editOf(fixture),
         actingUserId: fixture.actingUserId,
       }),
@@ -722,6 +789,7 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
     });
 
     const result = await managerAsking([answer]).confirmEdit({
+      modulesOn: ['scheduling'],
       ...editOf(fixture),
       actingUserId: fixture.actingUserId,
     });
@@ -775,6 +843,7 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
     });
 
     await managerAsking([answer]).confirmEdit({
+      modulesOn: ['scheduling'],
       ...editOf(fixture),
       actingUserId: fixture.actingUserId,
     });
@@ -789,6 +858,7 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
     answer.answerEventEdit.mockResolvedValue(fresh);
 
     await managerAsking([answer]).confirmEdit({
+      modulesOn: ['scheduling'],
       churchId: fixture.churchId,
       cycleId: fixture.cycleId,
       eventId: fixture.eventId,
@@ -828,6 +898,7 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
 
     await expect(
       managerAsking([answer]).confirmEdit({
+        modulesOn: ['scheduling'],
         ...editOf(fixture),
         actingUserId: fixture.actingUserId,
       }),
@@ -864,11 +935,12 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
     const fixture = await seedOpenSunday();
     const first = fakeAnswer();
     const second = fakeAnswer();
-    const previewed = cancellationAnswer(partOf(fixture));
+    const previewed = cancellationAnswer(partOf(fixture), true);
     first.answerEventCancellation.mockResolvedValue(previewed);
     const before = await cancelSnapshot();
 
     const impact = await managerAsking([first, second]).previewCancellation({
+      modulesOn: ['scheduling'],
       churchId: fixture.churchId,
       cycleId: fixture.cycleId,
       eventId: fixture.eventId,
@@ -882,6 +954,7 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
       start: inst('13:00'),
       end: inst('15:00'),
       ...partOf(fixture),
+      peopleAssignedNotTold: false,
     });
     for (const answer of [first, second]) {
       expect(answer.lockEventChange).not.toHaveBeenCalled();
@@ -901,6 +974,37 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
     }
     expect(previewed.cancel).not.toHaveBeenCalled();
     expect(await cancelSnapshot()).toEqual(before);
+  });
+
+  it.each([
+    ['with people assigned', true],
+    ['with nobody assigned', false],
+  ])('a Module that is off, %s: it still cancels, adds nobody, and says nobody is told', async (_, hasPeople) => {
+    const fixture = await seedOpenSunday();
+    const answer = fakeAnswer();
+    const fresh = cancellationAnswer(partOf(fixture), hasPeople);
+    fresh.cancel.mockResolvedValue({ openSwapRequestCount: 3 });
+    answer.answerEventCancellation.mockResolvedValue(fresh);
+    const manager = managerAsking([answer]);
+    const cancellation = {
+      churchId: fixture.churchId,
+      modulesOn: [],
+      cycleId: fixture.cycleId,
+      eventId: fixture.eventId,
+      scope: { kind: 'event' as const },
+    };
+    const hidden = { ...NO_IMPACT, peopleAssignedNotTold: hasPeople };
+
+    const preview = await manager.previewCancellation(cancellation);
+    const { actingUserId } = fixture;
+    const confirmed = await manager.confirmCancellation({
+      ...cancellation,
+      actingUserId,
+    });
+
+    expect(preview).toMatchObject(hidden);
+    expect(confirmed).toEqual(preview);
+    expect(fresh.cancel).toHaveBeenCalledTimes(1);
   });
 
   it('confirms under the locks: asks again, the answer cancels before Core marks the block cancelled', async () => {
@@ -929,6 +1033,7 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
     };
 
     const impact = await managerAsking([answer]).confirmCancellation({
+      modulesOn: ['scheduling'],
       churchId: fixture.churchId,
       cycleId: fixture.cycleId,
       eventId: fixture.eventId,
@@ -960,6 +1065,7 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
       end: inst('15:00'),
       ...partOf(fixture),
       openSwapRequestCount: 3,
+      peopleAssignedNotTold: false,
     });
     const blocks = await db
       .select({
@@ -985,6 +1091,7 @@ describe('DbPlanningEventManager asks every calendar change answer when an Event
 
     await expect(
       managerAsking([answer]).confirmCancellation({
+        modulesOn: ['scheduling'],
         churchId: fixture.churchId,
         cycleId: fixture.cycleId,
         eventId: fixture.eventId,
@@ -1144,6 +1251,7 @@ describe("Scheduling's answer failing after it withdrew an Assignment", () => {
     const { failing, withdrawnInTx } = schedulingFailingAfterItsWork();
     const move = {
       churchId: fixture.churchId,
+      modulesOn: ['scheduling'],
       cycleId: fixture.cycleId,
       eventId: fixture.eventId,
       scope: { kind: 'event' as const },
@@ -1173,6 +1281,7 @@ describe("Scheduling's answer failing after it withdrew an Assignment", () => {
     // Service 14–15:30 meets Ana's Other Shift; Welcome dropped; Closing added.
     const edit = {
       churchId: fixture.churchId,
+      modulesOn: ['scheduling'],
       cycleId: fixture.cycleId,
       eventId: fixture.eventId,
       start: toDate({ instant: inst('14:00') }),
@@ -1235,6 +1344,7 @@ describe("Scheduling's answer failing after it withdrew an Assignment", () => {
     const manager = managerAsking([failing]);
     const cancellation = {
       churchId,
+      modulesOn: ['scheduling'],
       cycleId,
       eventId: fixture.eventId,
       scope: { kind: 'event' as const },

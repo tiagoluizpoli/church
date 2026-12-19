@@ -14,6 +14,8 @@ import type {
 /** An application surface the caller may reach once that Church is Active — mirrors the nav-visibility signal `useCallerRoles` derives client-side, computed here per candidate Church instead of only the current one. */
 export const APPLICATION_AREA_OPTIONS = ['dashboard', 'scheduling'] as const;
 export type ApplicationArea = (typeof APPLICATION_AREA_OPTIONS)[number];
+/** The area a Module serves has its name, and is available only while it is on. */
+export const SCHEDULING_AREA = 'scheduling' satisfies ApplicationArea;
 
 /** One Church Membership as the compare-access selector needs to present it (spec.md §1.5). */
 export interface ChurchSelectionOption {

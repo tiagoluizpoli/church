@@ -181,6 +181,20 @@ on (`churchMembership.modulesOn`).
   of a Church runs at an instant, for whoever asks. A Module that Ministries
   serve names itself on `IServedModule.module` and answers their Prep and
   Wrap-up minutes in `listWorkingMinutes`; Core asks only the Modules that are on.
+- Every answer a Module gives Core names its Module in `module`: the calendar,
+  Ministry Membership, Home and Ministry review extension points. Core hides by
+  it, with `isModuleOn({ module, modulesOn })`, and never names Scheduling.
+  Home and the review are only display, so a Module that is off isn't asked.
+  The calendar and membership changes keep applying whatever the state, and only
+  what they would show is left out
+  ([ADR-0022](../adr/0022-modules-depend-one-way.md)). A request passes the
+  state it already has (`requestModulesOn`); a transfer reads the former
+  Church's.
+- A Module's Notifications are dropped while it is off: each of its kinds
+  answers the outbox's `isStillWanted`, asked at every delivery attempt, for the
+  Church the message belongs to. "No" settles the message as skipped for good.
+  `SchedulingNotificationKinds` gives every Scheduling kind the answer in one
+  place. A Core Notification is still sent, without the Module's facts.
 
 **Reading access in SQL.** Use the conditions in
 `modules/core/infrastructure/repositories/access-conditions.ts`

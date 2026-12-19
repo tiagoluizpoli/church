@@ -1493,6 +1493,7 @@ describe('scheduling Notifications through enqueue and the drainer', () => {
     const planning = buildPlanningManager();
 
     const moved = await planning.confirmMove({
+      modulesOn: ['scheduling'],
       churchId: ChurchId.from(ids.churchId),
       cycleId: CycleId.from(cycleId),
       eventId: EventId.from(eventId),
@@ -1727,6 +1728,7 @@ describe('scheduling Notifications through enqueue and the drainer', () => {
     // 02:30–04:00 → 02:30–05:00 at 03:00: the rest of the block, 03:00–04:00,
     // becomes 03:00–05:00, so each upcoming Shift keeps its share of it.
     const edited = await buildPlanningManager().confirmEdit({
+      modulesOn: ['scheduling'],
       churchId: ChurchId.from(ids.churchId),
       cycleId: CycleId.from(cycleId),
       eventId: EventId.from(eventId),
@@ -2056,6 +2058,7 @@ describe('scheduling Notifications through enqueue and the drainer', () => {
     });
 
     await buildPlanningManager().confirmCancellation({
+      modulesOn: ['scheduling'],
       churchId: ChurchId.from(ids.churchId),
       cycleId: CycleId.from(cycleId),
       eventId: EventId.from(eventId),
@@ -2529,6 +2532,7 @@ describe('scheduling Notifications through enqueue and the drainer', () => {
     await book(sibling.id, carla.volunteer.id, 5);
 
     await buildPlanningManager().confirmCancellation({
+      modulesOn: ['scheduling'],
       churchId: ChurchId.from(ids.churchId),
       cycleId: CycleId.from(cycleId),
       eventId: EventId.from(eventId),
@@ -2634,6 +2638,7 @@ describe('scheduling Notifications through enqueue and the drainer', () => {
     await book(sibling.id, carla.volunteer.id, 5);
 
     await buildPlanningManager().confirmCancellation({
+      modulesOn: ['scheduling'],
       churchId: ChurchId.from(ids.churchId),
       cycleId: CycleId.from(cycleId),
       eventId: EventId.from(eventId),

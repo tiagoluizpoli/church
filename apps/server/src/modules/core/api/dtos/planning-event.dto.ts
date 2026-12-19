@@ -356,4 +356,6 @@ export const cancellationImpactResponseSchema = z.object({
     }),
   ),
   openSwapRequestCount: z.number().int().nonnegative(),
+  /** People were assigned and nobody is told: Volunteer Scheduling is off. */
+  peopleAssignedNotTold: z.boolean(),
 });

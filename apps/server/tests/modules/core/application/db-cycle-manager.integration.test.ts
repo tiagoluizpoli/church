@@ -36,8 +36,9 @@ class SchedulingRefusal extends DomainError {
   readonly code = 'SCHEDULING_REFUSAL';
 }
 
-function fakeAnswer() {
+function fakeAnswer({ module = 'scheduling' } = {}) {
   return {
+    module,
     guardOpen: vi
       .fn<ICalendarChange['guardOpen']>()
       .mockResolvedValue(undefined),
@@ -181,9 +182,10 @@ describe('DbCycleManager asks every calendar change answer at Open', () => {
       fixture.ministryBId,
     ]);
 
-    const summary = await managerAsking([first, second]).getOpenSummary(
-      fixture,
-    );
+    const summary = await managerAsking([first, second]).getOpenSummary({
+      ...fixture,
+      modulesOn: ['scheduling'],
+    });
 
     expect(summary).toEqual({ eventCount: 1, prefilledMinistryCount: 2 });
     for (const answer of [first, second]) {
@@ -207,6 +209,22 @@ describe('DbCycleManager asks every calendar change answer at Open', () => {
       events: ['draft'],
       serves: [],
     });
+  });
+
+  it('never asks a Module that is off for the Open summary', async () => {
+    const fixture = await seed();
+    const on = fakeAnswer();
+    const off = fakeAnswer({ module: 'kids' });
+    on.previewOpen.mockResolvedValue([fixture.ministryAId]);
+    off.previewOpen.mockResolvedValue([fixture.ministryBId]);
+
+    const summary = await managerAsking([on, off]).getOpenSummary({
+      ...fixture,
+      modulesOn: ['scheduling'],
+    });
+
+    expect(summary).toEqual({ eventCount: 1, prefilledMinistryCount: 1 });
+    expect(off.previewOpen).not.toHaveBeenCalled();
   });
 
   it('guards before writing, then answers once the Cycle is opened and the usual serves are copied', async () => {

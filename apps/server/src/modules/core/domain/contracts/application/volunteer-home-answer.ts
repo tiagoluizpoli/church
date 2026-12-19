@@ -27,8 +27,10 @@ export type VolunteerHomeAnswerPart = Partial<
 
 /**
  * The Home extension point (ADR-0022): Core's Home manager asks each Module
- * for its part of the Volunteer dashboard. No on/off check yet (B1 adds it).
+ * that is on for its part of the Volunteer dashboard.
  */
 export interface IVolunteerHomeAnswer {
+  /** The Module that answers; off, it is never asked. */
+  readonly module: string;
   answer(input: VolunteerHomeAnswerInput): Promise<VolunteerHomeAnswerPart>;
 }

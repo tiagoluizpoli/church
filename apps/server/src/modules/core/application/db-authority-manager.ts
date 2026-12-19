@@ -5,6 +5,7 @@ import type {
   AuthorityDecision,
 } from '../domain/authority/types';
 import type { ChurchId } from '../domain/branded-ids/church-id';
+import { SCHEDULING_AREA } from '../domain/contracts/application/active-church-selection-manager';
 import type {
   AuthorityCaller,
   CallerCapabilitiesProjection,
@@ -28,6 +29,7 @@ import type {
 import type { AuthorityActorRepository } from '../domain/contracts/infrastructure/authority-actor.repository';
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { SchedulingScopeRepository } from '../domain/contracts/infrastructure/scheduling-scope.repository';
+import { isModuleOn } from '../domain/module-state';
 import type { CorePermissionQuestion } from '../domain/permissions/core-access';
 import { corePermissionCatalog } from '../domain/permissions/core-permission-catalog';
 import type {
@@ -197,9 +199,10 @@ export class DbAuthorityManager<
     const scopes = await this.scopeRepository.listSchedulingScopes(input);
     return scopes
       .filter(
-        ({ churchAccessLevel, leadsMinistry }) =>
-          AuthorityService.isChurchAdmin({ accessLevel: churchAccessLevel }) ||
-          leadsMinistry,
+        ({ churchAccessLevel, leadsMinistry, modulesOn }) =>
+          isModuleOn({ module: SCHEDULING_AREA, modulesOn }) &&
+          (AuthorityService.isChurchAdmin({ accessLevel: churchAccessLevel }) ||
+            leadsMinistry),
       )
       .map(({ churchId }) => churchId);
   }

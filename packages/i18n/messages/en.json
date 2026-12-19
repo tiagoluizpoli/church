@@ -335,6 +335,7 @@
   "email_transfer_digest_subject": "{volunteerName} left the {ministryName} ministry",
   "email_transfer_digest_body": "They moved to another church, so these shifts were taken off them:",
   "email_transfer_digest_no_assignments": "They moved to another church. No upcoming shifts were taken off them.",
+  "email_transfer_digest_moved": "They moved to another church.",
   "email_transfer_leaderless_body": "The {ministryName} ministry now has no leader.",
   "email_transfer_digest_timezone": "Times are in {timeZone}.",
   "email_transfer_digest_action": "See schedules",

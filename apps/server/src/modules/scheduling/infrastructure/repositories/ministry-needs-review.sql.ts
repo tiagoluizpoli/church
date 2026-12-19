@@ -10,6 +10,7 @@ import {
 } from '@church/db';
 import { now } from '@lunalabs/time';
 import { and, eq, exists, notExists, type SQL, sql } from 'drizzle-orm';
+import { SCHEDULING_MODULE } from '../../domain/scheduling-module';
 import type { SchedulingMinistryReviewInput } from './ministry-needs-review.sql.types';
 import { stopAskedFor } from './serving-ministries';
 import type {
@@ -63,6 +64,7 @@ function splitOverflowsBlock(): SQL {
  * Scheduling has no setup to review (#1546).
  */
 export class SchedulingMinistryReview implements MinistryReviewAnswer {
+  readonly module = SCHEDULING_MODULE;
   constructor({ db }: SchedulingMinistryReviewInput) {
     this.db = db;
   }

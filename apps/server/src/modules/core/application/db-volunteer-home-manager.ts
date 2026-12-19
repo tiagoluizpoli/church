@@ -14,6 +14,7 @@ import type { MinistryRepository } from '../domain/contracts/infrastructure/mini
 import type { NotificationRepository } from '../domain/contracts/infrastructure/notification.repository';
 import type { VolunteerRepository } from '../domain/contracts/infrastructure/volunteer.repository';
 import type { NotificationOwner } from '../domain/entities/notification';
+import { isModuleOn } from '../domain/module-state';
 
 const NOTIFICATION_PREVIEW_LIMIT = 3;
 
@@ -40,7 +41,7 @@ export class DbVolunteerHomeManager implements IVolunteerHomeManager {
   }
 
   async getDashboard(input: GetDashboardInput): Promise<VolunteerDashboard> {
-    const { userId, volunteerId, churchId } = input;
+    const { userId, volunteerId, churchId, modulesOn } = input;
 
     const memberMinistryIds = await this.volunteerRepo.listMemberMinistryIds({
       churchId,
@@ -51,8 +52,11 @@ export class DbVolunteerHomeManager implements IVolunteerHomeManager {
       .filter((m) => memberMinistryIds.includes(m.id as MinistryId))
       .map((m) => ({ id: m.id as string, name: m.name }));
 
+    const askedAnswers = this.homeAnswers.filter(({ module }) =>
+      isModuleOn({ module, modulesOn }),
+    );
     const parts = await Promise.all(
-      this.homeAnswers.map((homeAnswer) =>
+      askedAnswers.map((homeAnswer) =>
         homeAnswer.answer({ userId, volunteerId, churchId, ministries }),
       ),
     );

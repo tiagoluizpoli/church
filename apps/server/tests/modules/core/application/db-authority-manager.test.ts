@@ -139,9 +139,24 @@ describe('DbAuthorityManager', () => {
     const memberOf = 'chu_member_of' as ChurchId;
     const churchIds = [adminOf, leaderIn, memberOf];
     scopeRepository.listSchedulingScopes.mockResolvedValueOnce([
-      { churchId: adminOf, churchAccessLevel: 'admin', leadsMinistry: false },
-      { churchId: leaderIn, churchAccessLevel: 'member', leadsMinistry: true },
-      { churchId: memberOf, churchAccessLevel: 'member', leadsMinistry: false },
+      {
+        churchId: adminOf,
+        churchAccessLevel: 'admin',
+        leadsMinistry: false,
+        modulesOn: ['scheduling'],
+      },
+      {
+        churchId: leaderIn,
+        churchAccessLevel: 'member',
+        leadsMinistry: true,
+        modulesOn: ['scheduling'],
+      },
+      {
+        churchId: memberOf,
+        churchAccessLevel: 'member',
+        leadsMinistry: false,
+        modulesOn: ['scheduling'],
+      },
     ]);
 
     await expect(
@@ -162,16 +177,19 @@ describe('DbAuthorityManager', () => {
         churchId: plainFirst,
         churchAccessLevel: 'member',
         leadsMinistry: false,
+        modulesOn: ['scheduling'],
       },
       {
         churchId: adminAndLeader,
         churchAccessLevel: 'admin',
         leadsMinistry: true,
+        modulesOn: ['scheduling'],
       },
       {
         churchId: leaderLast,
         churchAccessLevel: 'member',
         leadsMinistry: true,
+        modulesOn: ['scheduling'],
       },
     ]);
 
@@ -179,6 +197,21 @@ describe('DbAuthorityManager', () => {
       createManager().listSchedulingChurchIds({ userId, churchIds }),
     ).resolves.toEqual([adminAndLeader, leaderLast]);
     expect(actorRepository.resolveActor).not.toHaveBeenCalled();
+  });
+
+  it('leaves out a Church that has Volunteer Scheduling off, whatever the role', async () => {
+    const on = 'chu_on' as ChurchId;
+    const off = 'chu_off' as ChurchId;
+    const churchIds = [off, on];
+    const role = { churchAccessLevel: 'admin', leadsMinistry: true };
+    scopeRepository.listSchedulingScopes.mockResolvedValueOnce([
+      { churchId: off, ...role, modulesOn: ['kids'] },
+      { churchId: on, ...role, modulesOn: ['scheduling'] },
+    ]);
+
+    await expect(
+      createManager().listSchedulingChurchIds({ userId, churchIds }),
+    ).resolves.toEqual([on]);
   });
 
   it('lists no scheduling Church when the scope read returns none', async () => {

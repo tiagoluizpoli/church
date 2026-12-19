@@ -335,6 +335,7 @@
   "email_transfer_digest_subject": "{volunteerName} saiu do ministério {ministryName}",
   "email_transfer_digest_body": "Mudou para outra igreja, por isso saiu destes turnos:",
   "email_transfer_digest_no_assignments": "Mudou para outra igreja. Não havia turnos futuros para retirar.",
+  "email_transfer_digest_moved": "Mudou para outra igreja.",
   "email_transfer_leaderless_body": "O ministério {ministryName} agora está sem líder.",
   "email_transfer_digest_timezone": "Horários no fuso {timeZone}.",
   "email_transfer_digest_action": "Ver escalas",

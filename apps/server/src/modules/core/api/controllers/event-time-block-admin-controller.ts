@@ -23,6 +23,7 @@ import {
   movePlanningEventBodySchema,
 } from '../dtos/planning-event.dto';
 import { assertCancelConfirmation } from '../utils/cancel-confirmation';
+import { requestModulesOn } from '../utils/request-caller';
 import type { EventTimeBlockAdminControllerDependencies } from './event-time-block-admin-controller.types';
 import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
 import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
@@ -136,6 +137,7 @@ export class EventTimeBlockAdminController implements FastifyController {
         const body = request.body;
         const move = {
           churchId: request.churchId,
+          modulesOn: requestModulesOn({ request }),
           cycleId,
           eventId,
           scope: {
@@ -175,6 +177,7 @@ export class EventTimeBlockAdminController implements FastifyController {
         const body = request.body;
         const move = {
           churchId: request.churchId,
+          modulesOn: requestModulesOn({ request }),
           cycleId,
           eventId,
           scope: {
@@ -213,6 +216,7 @@ export class EventTimeBlockAdminController implements FastifyController {
         const { cycleId, eventId, eventTimeBlockId } = request.params;
         const impact = await this.planningEventManager.previewCancellation({
           churchId: request.churchId,
+          modulesOn: requestModulesOn({ request }),
           cycleId,
           eventId,
           scope: {
@@ -250,6 +254,7 @@ export class EventTimeBlockAdminController implements FastifyController {
         assertCancelConfirmation({ confirmation, locale: request.locale });
         const impact = await this.planningEventManager.confirmCancellation({
           churchId: request.churchId,
+          modulesOn: requestModulesOn({ request }),
           cycleId,
           eventId,
           scope: {

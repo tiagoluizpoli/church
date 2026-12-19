@@ -9,6 +9,7 @@ import type {
   CycleState,
 } from '../../entities/cycle';
 import type { EventWithEventTimeBlocks } from '../../entities/event';
+import type { ModulesOn } from '../../module-state.types';
 import type { ICalendarChange } from '@/modules/core/domain/contracts/application/calendar-change';
 import type { IServedModule } from '@/modules/core/domain/contracts/application/served-module';
 import type { ActuallyServesRepository } from '@/modules/core/domain/contracts/infrastructure/actually-serves.repository';
@@ -50,6 +51,7 @@ export interface OpenCycleManagerInput {
 
 export interface GetOpenSummaryManagerInput {
   churchId: ChurchId;
+  modulesOn: ModulesOn;
   cycleId: CycleId;
 }
 

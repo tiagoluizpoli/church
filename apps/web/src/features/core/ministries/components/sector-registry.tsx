@@ -306,6 +306,7 @@ function ArchiveSectorDialog({
         {refused ? (
           refused.blockers.length > 0 ? (
             <ArchiveBlockerList
+              item="sector"
               heading={refused.message}
               blockers={refused.blockers}
             />

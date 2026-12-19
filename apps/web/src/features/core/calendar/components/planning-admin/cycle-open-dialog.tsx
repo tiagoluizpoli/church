@@ -10,6 +10,7 @@ import type {
   CycleOpenDialogProps,
   RefusalBody,
   RefusalInput,
+  RefusalMessageInput,
 } from './cycle-open-dialog.types';
 import {
   AlertDialog,
@@ -30,7 +31,10 @@ import { useCalendarChangeReads } from '@/shared/components/calendar-change-read
 import { RetryAlert } from '@/shared/components/retry-alert';
 import { useModuleOff } from '@/shared/hooks/use-module-off';
 import { pluralMessage } from '@/shared/utils/plural';
-import { requestErrorMessage } from '@/shared/utils/request-error-message';
+import {
+  requestErrorCode,
+  requestErrorMessage,
+} from '@/shared/utils/request-error-message';
 import { adminApi } from '@/utils/api-instances';
 
 /** Open Cycle, disabled with its reason while the Draft is empty. */
@@ -99,7 +103,13 @@ function isRecoverableSummaryError({ error }: RefusalInput) {
   );
 }
 
-function refusalMessage({ error }: RefusalInput) {
+/** Turning Scheduling on doesn't open such a Draft either, so this never offers it. */
+const STAFFED_DRAFT = 'DRAFT_STAFFING_RECONCILIATION_REQUIRED';
+
+function refusalMessage({ error, schedulingOff }: RefusalMessageInput) {
+  if (schedulingOff && requestErrorCode({ error }) === STAFFED_DRAFT) {
+    return m.cycle_open_old_preparation();
+  }
   return isAxiosError(error) && error.response
     ? requestErrorMessage(error)
     : m.cycle_open_failed();
@@ -233,7 +243,12 @@ export function CycleOpenDialog({
               role="alert"
               data-testid="cycle-open-error"
             >
-              <p>{refusalMessage({ error: opening.error ?? summary.error })}</p>
+              <p>
+                {refusalMessage({
+                  error: opening.error ?? summary.error,
+                  schedulingOff,
+                })}
+              </p>
               {invalidEvents.length > 0 ? (
                 <ul className="list-disc ps-5 md:columns-2 md:gap-8">
                   {invalidEvents.map((invalid) => (

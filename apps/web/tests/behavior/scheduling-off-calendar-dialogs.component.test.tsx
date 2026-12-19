@@ -2,6 +2,7 @@ import { m } from '@church/i18n/messages';
 import type { Instant } from '@lunalabs/time';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { AxiosError, type AxiosResponse } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CycleOpenAction } from '@/features/core/calendar/components/planning-admin/cycle-open-dialog';
 import { EventCancelDialog } from '@/features/core/calendar/components/planning-admin/event-cancel-dialog';
@@ -204,6 +205,46 @@ describe('editing an Event while Scheduling is off', () => {
     );
     expect(dialog).not.toHaveTextContent(SCHEDULING_WORDS);
     expect(api.editPlanningEvent).toHaveBeenCalledOnce();
+  });
+});
+
+describe('an edit that drops a block with people assigned', () => {
+  it.each([
+    true,
+    false,
+  ])("shows today's text, the server's (off: %s)", async (schedulingOff) => {
+    church.schedulingOff = schedulingOff;
+    api.previewPlanningEventEdit.mockRejectedValue(
+      new AxiosError('refused', '409', undefined, undefined, {
+        status: 409,
+        data: {
+          error: 'STAFFED_EVENT_TIME_BLOCK_DROP',
+          message: m.error_staffed_event_time_block_drop(),
+        },
+      } as AxiosResponse),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(
+      <EventEditPreview
+        cycleId="c-1"
+        eventId="event-1"
+        title="Domingo"
+        start={START}
+        end={END}
+        eventTimeBlocks={BLOCKS}
+      />,
+    );
+    await user.click(
+      button(m.event_edit_preview_action_label({ title: 'Domingo' })),
+    );
+    await waitForDialogFocus();
+    await user.click(button(m.event_edit_preview_run()));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
+      'Este horário tem voluntários escalados. Cancele-o em vez de removê-lo na edição.',
+    );
+    expect(within(alert).queryByRole('link')).toBeNull();
   });
 });
 

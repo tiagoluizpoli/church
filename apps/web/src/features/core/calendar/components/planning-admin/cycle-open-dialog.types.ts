@@ -23,3 +23,7 @@ export interface RefusalBody {
 export interface RefusalInput {
   error: unknown;
 }
+
+export interface RefusalMessageInput extends RefusalInput {
+  schedulingOff: boolean;
+}

@@ -254,6 +254,7 @@ function ArchiveRoleDialog({
         </AlertDialogHeader>
         {blockers ? (
           <ArchiveBlockerList
+            item="role"
             heading={m.ministry_roles_archive_blocked()}
             blockers={blockers}
           />

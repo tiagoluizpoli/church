@@ -3,11 +3,14 @@ import { Link } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import type {
   ArchiveBlockedBody,
+  ArchiveBlockedWhileOffProps,
   ArchiveBlocker,
   ArchiveBlockerListProps,
   ArchiveErrorInput,
   BlockerItemProps,
 } from '@/features/core/ministries/components/archive-blockers.types';
+import { ModuleTurnOnHint } from '@/shared/components/module-turn-on-hint';
+import { useModuleOff } from '@/shared/hooks/use-module-off';
 
 export type { ArchiveBlocker } from '@/features/core/ministries/components/archive-blockers.types';
 
@@ -51,11 +54,66 @@ function BlockerItem({ blocker }: BlockerItemProps) {
   );
 }
 
+const OFF_TEXTS = {
+  role: {
+    usualSetup: () => m.ministry_role_in_usual_setup_scheduling_off(),
+    events: () => m.ministry_role_in_events_scheduling_off(),
+  },
+  sector: {
+    usualSetup: () => m.ministry_sector_in_usual_setup_scheduling_off(),
+    events: () => m.ministry_sector_in_events_scheduling_off(),
+  },
+};
+
+/**
+ * The refusal while Scheduling is off. A Configuração padrão doesn't end by
+ * itself, so it never offers waiting, also when an Event blocks too.
+ * Cancelling the Event is no way out: a cancelled one still blocks here.
+ */
+function ArchiveBlockedWhileOff({
+  item,
+  blockers,
+}: ArchiveBlockedWhileOffProps) {
+  const texts = OFF_TEXTS[item];
+  if (blockers.some(({ kind }) => kind === 'usual_setup')) {
+    return (
+      <div className="space-y-2 text-sm" role="alert">
+        <p>{texts.usualSetup()}</p>
+        <ModuleTurnOnHint />
+      </div>
+    );
+  }
+  const cycles = new Map(
+    blockers.flatMap((blocker) =>
+      blocker.kind === 'usual_setup'
+        ? []
+        : [[blocker.cycleId, blocker.cycleName] as const],
+    ),
+  );
+  return (
+    <div className="space-y-2 text-sm" role="alert">
+      <p>{texts.events()}</p>
+      <ul className="list-disc space-y-1 pl-5">
+        {[...cycles].map(([cycleId, cycleName]) => (
+          <li key={cycleId}>{cycleName}</li>
+        ))}
+      </ul>
+      <p>{m.ministry_item_in_events_ways_out_scheduling_off()}</p>
+      <ModuleTurnOnHint />
+    </div>
+  );
+}
+
 /** Where current planning still uses an item, derived from IDs only. */
 export function ArchiveBlockerList({
+  item,
   heading,
   blockers,
 }: ArchiveBlockerListProps) {
+  const schedulingOff = useModuleOff({ module: 'scheduling' });
+  if (schedulingOff) {
+    return <ArchiveBlockedWhileOff item={item} blockers={blockers} />;
+  }
   return (
     <div className="space-y-2 text-sm" role="alert">
       <p>{heading}</p>

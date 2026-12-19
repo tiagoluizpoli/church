@@ -9,4 +9,11 @@ export interface UpcomingAssignmentsAlertProps {
   assignments: UpcomingAssignment[];
   /** Defaults to the removed-Role wording. */
   title?: string;
+  /** The title while Scheduling is off, which names Events instead. */
+  offTitle?: string;
+}
+
+export interface BlockingEventsAlertProps {
+  assignments: UpcomingAssignment[];
+  title: string;
 }

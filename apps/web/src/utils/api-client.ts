@@ -1,8 +1,15 @@
 import { env } from '@church/env/web';
 import { now } from '@lunalabs/time';
 import type { AxiosRequestConfig } from 'axios';
-import axios from 'axios';
+import axios, { isAxiosError } from 'axios';
 import { recordServerDate } from '@/shared/utils/server-clock';
+import { queryClient } from '@/utils/api';
+import {
+  isKnownOff,
+  isModuleOffError,
+  rereadAccess,
+  unpackRefusedFile,
+} from '@/utils/module-off';
 
 const instance = axios.create({
   baseURL: env.VITE_SERVER_URL,
@@ -39,6 +46,22 @@ instance.interceptors.response.use((response) => {
     receivedAt: now(),
   });
   return response;
+});
+
+const SAFE_METHOD = 'get';
+
+// A Module that went off under an open page: the access is read again before the
+// refusal reaches the screen, so the page is gone before it could show an error.
+instance.interceptors.response.use(undefined, async (error: unknown) => {
+  await unpackRefusedFile({ error });
+  if (!isModuleOffError({ error })) throw error;
+  await rereadAccess({ queryClient });
+  const isSave =
+    isAxiosError(error) && error.config?.method?.toLowerCase() !== SAFE_METHOD;
+  // Nobody is left to hear about a save: its callbacks would still show an error.
+  if (isSave && isKnownOff({ queryClient }))
+    return new Promise<never>(() => {});
+  throw error;
 });
 
 export const apiClient = <T>(config: AxiosRequestConfig): Promise<T> => {

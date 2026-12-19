@@ -17,6 +17,7 @@ import type {
   UseScheduleExportFilesInput,
 } from '@/features/scheduling/hooks/use-schedule-export-files.types';
 import { exportApi } from '@/utils/api-instances';
+import { isModuleOffError } from '@/utils/module-off';
 
 /** Each format's MIME type; the share sheet takes the PDF as a document. */
 export const EXPORT_FILE_TYPE = {
@@ -85,6 +86,7 @@ export function exportFilesQueryOptions(settings: ScheduleExportSettings) {
       try {
         return await readExportFiles(settings);
       } catch (error) {
+        if (isModuleOffError({ error })) throw error;
         const message = await refusalMessage(error);
         throw new Error(message ?? m.export_download_failed());
       }

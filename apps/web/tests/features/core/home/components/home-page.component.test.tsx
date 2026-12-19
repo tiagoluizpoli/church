@@ -333,6 +333,24 @@ describe('HomePage', () => {
     expect(volunteerApi.listAvailabilityChecks).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['waiting', 3],
+    ['up to date', 0],
+  ])('leaves "ministérios para revisar" out of Precisa de atenção while Scheduling is off (%s)', async (_, review) => {
+    vi.mocked(adminApi.listMinistryDirectory).mockResolvedValueOnce({
+      counts: { review, noSectors: 1 },
+    } as never);
+    givenCapabilities({ isChurchAdmin: true, schedulingOff: true });
+    renderHomePage();
+
+    expect(
+      await screen.findByText(m.home_ministries_no_sectors()),
+    ).toBeVisible();
+    expect(
+      screen.queryByText(new RegExp(m.home_ministries_review(), 'i')),
+    ).toBeNull();
+  });
+
   it('groups Home by role, in its own order, each Priority in its own section', async () => {
     givenCapabilities({ isChurchAdmin: true, hasVolunteerMembership: true });
     renderHomePage();

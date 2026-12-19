@@ -11,10 +11,12 @@ import type {
 } from '@/features/core/ministries/components/ministry-settings.types';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { CapabilityGate } from '@/shared/components/capability-gate';
+import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import {
   invalidateMinistryReads,
   useMinistry,
 } from '@/shared/queries/ministry-queries';
+import { isModuleOff } from '@/shared/utils/module-state';
 import { adminApi } from '@/utils/api-instances';
 
 /** For who may change the Church's Ministries. Renaming keeps the identity, so every view shows the new name. */
@@ -26,7 +28,10 @@ export function MinistrySettings({
   const ministry = useMinistry({ ministryId }).data;
   const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
 
-  const modulesOn = modules.filter((module) => module.isOn());
+  const { modulesOn } = useCallerCapabilities();
+  const shownModules = modules.filter(
+    ({ module }) => !isModuleOff({ module, modulesOn }),
+  );
 
   const rename = async ({ name }: SaveInput) => {
     await adminApi.renameMinistry(ministryId, { name });
@@ -66,14 +71,14 @@ export function MinistrySettings({
               />
             </div>
           </section>
-          {modulesOn.length > 0 ? (
+          {shownModules.length > 0 ? (
             <section className="surface-panel max-w-xl space-y-4 p-4">
               <h2 className="font-semibold text-lg">
                 {m.ministry_modules_title()}
               </h2>
               <ul className="divide-y divide-border">
-                {modulesOn.map(({ moduleId, Row }) => (
-                  <li key={moduleId} className="py-4 first:pt-0 last:pb-0">
+                {shownModules.map(({ module, Row }) => (
+                  <li key={module} className="py-4 first:pt-0 last:pb-0">
                     {/* Keyed by Ministry: another Ministry's settings start clean. */}
                     <Row key={ministry.id} ministryId={ministry.id} />
                   </li>

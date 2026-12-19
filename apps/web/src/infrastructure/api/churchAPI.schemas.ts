@@ -13804,6 +13804,7 @@ export type GetVolunteerTransferPreview200 = {
   kind: 'reviewable';
   sourceChurchName: string;
   sourceChurchTimezone: string;
+  sourceModulesOn: string[];
   destinationChurchName: string;
   endedMemberships: {
   ministryName: string;

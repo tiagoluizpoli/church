@@ -11,7 +11,7 @@ import type {
 } from '@/shared/components/ministry-sections.types';
 
 interface MinistrySectionsInput {
-  /** False only for a Ministry that stopped serving Scheduling. */
+  /** False for a Ministry that stopped serving Scheduling, and while the Church has it off. */
   showsScheduling: boolean;
 }
 

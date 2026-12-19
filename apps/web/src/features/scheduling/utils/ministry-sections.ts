@@ -25,7 +25,6 @@ export const schedulingMinistryGuideSteps: MinistryGuideStep[] = [
 
 /** Scheduling's row in the Módulos card. */
 export const schedulingMinistryModule: MinistryModuleRow = {
-  moduleId: 'volunteer-scheduling',
-  isOn: () => true,
+  module: 'scheduling',
   Row: MinistrySchedulingRow,
 };

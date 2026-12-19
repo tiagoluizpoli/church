@@ -40,6 +40,8 @@ export interface ReviewableTransferPreview {
   sourceChurchName: string;
   /** The former Church's IANA zone, for showing the withdrawn Shifts' times. */
   sourceChurchTimezone: string;
+  /** The former Church's Modules that are on: tells one that is off from nothing withdrawn. */
+  sourceModulesOn: string[];
   destinationChurchName: string;
   endedMemberships: TransferPreviewMembership[];
   withdrawnAssignments: TransferPreviewAssignment[];

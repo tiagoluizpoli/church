@@ -28,6 +28,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { useCalendarChangeReads } from '@/shared/components/calendar-change-reads';
 import { RetryAlert } from '@/shared/components/retry-alert';
+import { useModuleOff } from '@/shared/hooks/use-module-off';
 import { pluralMessage } from '@/shared/utils/plural';
 import { requestErrorMessage } from '@/shared/utils/request-error-message';
 import { adminApi } from '@/utils/api-instances';
@@ -125,6 +126,7 @@ export function CycleOpenDialog({
 }: CycleOpenDialogProps) {
   const queryClient = useQueryClient();
   const { cycleOpened } = useCalendarChangeReads();
+  const schedulingOff = useModuleOff({ module: 'scheduling' });
   const summary = useQuery({
     queryKey: ['cycle-open-summary', cycleId],
     queryFn: () => adminApi.getCycleOpenSummary(cycleId),
@@ -183,13 +185,19 @@ export function CycleOpenDialog({
             {m.cycle_open_title({ cycleName })}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {m.cycle_open_irreversible()}
+            {schedulingOff
+              ? m.cycle_open_irreversible_scheduling_off()
+              : m.cycle_open_irreversible()}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogBody className="dialog-list-fade grid gap-4 md:max-h-96">
           {summary.isPending ? (
             <Pending
-              label={m.cycle_open_summary_loading()}
+              label={
+                schedulingOff
+                  ? m.cycle_open_summary_loading_scheduling_off()
+                  : m.cycle_open_summary_loading()
+              }
               className="space-y-2"
             >
               <Skeleton className="h-4 w-full" />
@@ -214,7 +222,9 @@ export function CycleOpenDialog({
                     }),
                 })}
               </li>
-              <li>{prefillMessage(summary.data.prefilledMinistryCount)}</li>
+              {schedulingOff ? null : (
+                <li>{prefillMessage(summary.data.prefilledMinistryCount)}</li>
+              )}
             </ul>
           ) : null}
           {opening.isError || (summary.isError && !canRetrySummary) ? (

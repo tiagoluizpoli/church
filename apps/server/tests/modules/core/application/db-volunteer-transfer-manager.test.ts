@@ -299,6 +299,7 @@ describe('DbVolunteerTransferManager', () => {
         kind: 'reviewable',
         sourceChurchName: 'Riverside Fellowship',
         sourceChurchTimezone: 'America/Sao_Paulo',
+        sourceModulesOn: ['scheduling'],
         destinationChurchName: DESTINATION_CHURCH_NAME,
         endedMemberships: [{ ministryName: 'Hospitality' }],
         withdrawnAssignments: [
@@ -332,15 +333,16 @@ describe('DbVolunteerTransferManager', () => {
     };
 
     it.each([
-      ['the former Church', SOURCE_CHURCH_ID, 0],
-      ['the new Church', DESTINATION_CHURCH_ID, 1],
-    ])('off in %s', async (_, churchId, shown) => {
+      ['the former Church', SOURCE_CHURCH_ID, 0, []],
+      ['the new Church', DESTINATION_CHURCH_ID, 1, ['scheduling']],
+    ])('off in %s', async (_, churchId, shown, sourceModulesOn) => {
       const { manager } = createHarness({ modulesOn: { [churchId]: [] } });
 
       const reviewed = await manager.getTransferPreview(preview);
 
       expect(reviewed).toMatchObject({
         kind: 'reviewable',
+        sourceModulesOn,
         endedMemberships: [{ ministryName: 'Hospitality' }],
       });
       const { withdrawnAssignments } = reviewed as Extract<

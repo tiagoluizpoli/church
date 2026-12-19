@@ -14,10 +14,16 @@ const OFF_TITLE: Record<SwitchableModule, () => string> = {
 const RECHECK_INTERVAL_MS = 120_000;
 
 /** Returning to the tab and reconnecting already read the access again (React Query's defaults). */
-export function ModuleOffScreen({ module }: ModuleOffScreenProps) {
+export function ModuleOffScreen({
+  module,
+  placement = 'page',
+}: ModuleOffScreenProps) {
   useCallerCapabilities({ refetchInterval: RECHECK_INTERVAL_MS });
   return (
-    <FallbackPanel title={OFF_TITLE[module]()}>
+    <FallbackPanel
+      title={OFF_TITLE[module]()}
+      headingLevel={placement === 'section' ? 2 : 1}
+    >
       <ModuleTurnOnHint />
       <Link to="/app" className={buttonVariants({ className: 'min-h-11' })}>
         {m.shell_error_go_home()}

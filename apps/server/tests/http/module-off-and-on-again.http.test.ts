@@ -312,9 +312,9 @@ describe("Core's answers while it is off", () => {
   });
 
   it.each([
-    ['the Church they leave', CHURCH, 'ada', 0],
-    ['the Church they go to', OTHER_CHURCH, 'bea', 1],
-  ])("a transfer's preview, with it off in %s", async (_, church, as, listed) => {
+    ['the Church they leave', CHURCH, 'ada', 0, []],
+    ['the Church they go to', OTHER_CHURCH, 'bea', 1, ['scheduling']],
+  ])("a transfer's preview, with it off in %s", async (_, church, as, listed, sourceModulesOn) => {
     const invitation = await buildMinistryInvitation({
       db,
       churchId: OTHER_CHURCH,
@@ -334,6 +334,7 @@ describe("Core's answers while it is off", () => {
     const on = await preview();
     expect(on).toMatchObject({
       kind: 'reviewable',
+      sourceModulesOn: ['scheduling'],
       withdrawnAssignments: [{ eventName: 'Culto' }],
     });
 
@@ -341,6 +342,7 @@ describe("Core's answers while it is off", () => {
 
     expect(await preview()).toEqual({
       ...on,
+      sourceModulesOn,
       withdrawnAssignments: on.withdrawnAssignments.slice(0, listed),
     });
   });

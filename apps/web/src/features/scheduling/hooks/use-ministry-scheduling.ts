@@ -5,6 +5,7 @@ import type {
   UseMinistrySchedulingInput,
 } from '@/features/scheduling/hooks/use-ministry-scheduling.types';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
+import { useModuleOff } from '@/shared/hooks/use-module-off';
 import { MINISTRIES_QUERY_KEY } from '@/shared/queries/ministry-queries';
 import { homeSectionQueryPrefix } from '@/shared/utils/home-query-keys';
 import { adminApi } from '@/utils/api-instances';
@@ -14,11 +15,13 @@ function useMinistrySchedulingKey({ ministryId }: UseMinistrySchedulingInput) {
   return [...MINISTRIES_QUERY_KEY, churchId, 'scheduling', ministryId] as const;
 }
 
-/** Whether the Ministry serves Scheduling, is Stopping or stopped. */
+/** Whether the Ministry serves Scheduling, is Stopping or stopped; asks nothing while the Church has the Module off. */
 export function useMinistryScheduling({
   ministryId,
 }: UseMinistrySchedulingInput) {
+  const schedulingOff = useModuleOff({ module: 'scheduling' });
   return useQuery({
+    enabled: !schedulingOff,
     queryKey: useMinistrySchedulingKey({ ministryId }),
     queryFn: () => adminApi.getMinistryScheduling(ministryId),
     // The Módulos card says so; the tabs stay as they are.

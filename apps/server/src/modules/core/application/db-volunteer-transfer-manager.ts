@@ -100,12 +100,12 @@ export class DbVolunteerTransferManager implements IVolunteerTransferManager {
       userId,
       sourceChurchId: resolved.sourceChurchId,
     });
+    const modulesOn = await this.churchModuleRepository.listOn({
+      churchId: resolved.sourceChurchId,
+    });
     const withdrawnAssignments: TransferredEndPreviewAssignment[] = [];
     if (impact.sourceVolunteerId) {
       const at = fromDate({ date: now });
-      const modulesOn = await this.churchModuleRepository.listOn({
-        churchId: resolved.sourceChurchId,
-      });
       for (const answer of this.membershipChanges) {
         if (!isModuleOn({ module: answer.module, modulesOn })) continue;
         const previewed = await answer.previewTransferredEnd({
@@ -122,6 +122,7 @@ export class DbVolunteerTransferManager implements IVolunteerTransferManager {
       kind: 'reviewable',
       sourceChurchName: sourceChurch.name,
       sourceChurchTimezone: sourceChurch.timezone,
+      sourceModulesOn: modulesOn,
       destinationChurchName: resolved.destinationChurchName,
       endedMemberships: impact.endedMemberships.map(({ ministryName }) => ({
         ministryName,

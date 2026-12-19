@@ -32659,6 +32659,10 @@ paths:
                         type: string
                       sourceChurchTimezone:
                         type: string
+                      sourceModulesOn:
+                        type: array
+                        items:
+                          type: string
                       destinationChurchName:
                         type: string
                       endedMemberships:
@@ -32693,6 +32697,7 @@ paths:
                       - kind
                       - sourceChurchName
                       - sourceChurchTimezone
+                      - sourceModulesOn
                       - destinationChurchName
                       - endedMemberships
                       - withdrawnAssignments

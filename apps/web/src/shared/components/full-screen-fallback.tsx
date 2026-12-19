@@ -5,6 +5,8 @@ interface FallbackPanelProps {
   description?: string;
   /** Live-region role: `alert` for a failure, `status` for a recoverable wait. */
   role?: 'alert' | 'status';
+  /** 2 inside a page that keeps its own title. */
+  headingLevel?: 1 | 2;
   children?: ReactNode;
 }
 
@@ -13,8 +15,10 @@ export function FallbackPanel({
   title,
   description,
   role,
+  headingLevel = 1,
   children,
 }: FallbackPanelProps) {
+  const Heading = headingLevel === 2 ? 'h2' : 'h1';
   const headingId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -28,14 +32,14 @@ export function FallbackPanel({
       aria-labelledby={headingId}
       className="mx-auto flex w-full max-w-md flex-col items-center gap-4 px-4 py-16 text-center"
     >
-      <h1
+      <Heading
         id={headingId}
         ref={headingRef}
         tabIndex={-1}
         className="font-semibold text-2xl tracking-tight outline-none"
       >
         {title}
-      </h1>
+      </Heading>
       {description ? (
         <p className="text-muted-foreground">{description}</p>
       ) : null}

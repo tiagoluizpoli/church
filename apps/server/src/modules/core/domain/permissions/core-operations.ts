@@ -16,6 +16,11 @@ export const coreOperations: OperationDeclarations<CorePermission> = {
   restoreChurchLogo: { permission: 'core:church-settings.change' },
   removeChurchLogo: { permission: 'core:church-settings.change' },
 
+  getChurchModules: { permission: 'core:modules.view' },
+
+  updateChurchModules: { permission: 'core:modules.change' },
+  cancelModuleTurnOff: { permission: 'core:modules.change' },
+
   listCycles: { permission: 'core:calendar.view' },
   getCycle: { permission: 'core:calendar.view' },
   getCycleAnchors: { permission: 'core:calendar.view' },

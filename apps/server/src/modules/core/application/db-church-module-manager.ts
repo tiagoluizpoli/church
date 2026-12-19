@@ -1,0 +1,254 @@
+import {
+  addMilliseconds,
+  compareInstants,
+  type Instant,
+  now,
+  toDateColumn,
+  today,
+} from '@lunalabs/time';
+import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
+import type {
+  ApplyModuleTurnOffsInput,
+  CancelModuleTurnOffOutcome,
+  CancelModuleTurnOffRequest,
+  ChurchModulesView,
+  DbChurchModuleManagerDependencies,
+  FindLatestTurnOffInput,
+  GetChurchModulesInput,
+  IChurchModuleManager,
+  MayChangeModulesInput,
+  ReadChurchModulesInput,
+  UpdateChurchModulesOutcome,
+  UpdateChurchModulesRequest,
+} from '../domain/contracts/application/church-module-manager';
+import type { IRunningTimeBlockReader } from '../domain/contracts/application/running-time-block-reader';
+import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
+import type { ChurchAccessRepository } from '../domain/contracts/infrastructure/church-access.repository';
+import type { ChurchModuleRepository } from '../domain/contracts/infrastructure/church-module.repository';
+import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.repository';
+import type { PlatformSettingsRepository } from '../domain/contracts/infrastructure/platform-settings.repository';
+import {
+  HOUR_MS,
+  parseWaitHours,
+} from '../domain/services/settings/wait-hours';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
+
+/**
+ * A Church's Modules, turned on and off by its Owner and Admins (spec #1549).
+ * Every change takes the Church lock first and decides from the state, the
+ * caller's access and the time it reads under it, so two changes run one at a
+ * time and nobody's earlier read decides anything.
+ */
+export class DbChurchModuleManager implements IChurchModuleManager {
+  private readonly authorityManager: IAuthorityManager;
+  private readonly churchAccessRepository: ChurchAccessRepository;
+  private readonly churchModuleRepository: ChurchModuleRepository;
+  private readonly churchRepository: ChurchRepository;
+  private readonly cycleRepository: CycleRepository;
+  private readonly platformSettingsRepository: PlatformSettingsRepository;
+  private readonly runningTimeBlockReader: IRunningTimeBlockReader;
+  private readonly unitOfWork: UnitOfWork;
+  private readonly switchableModules: readonly string[];
+  private readonly defaultMaxWaitHours: number;
+  private readonly applyLockWaitMs: number;
+
+  constructor({
+    authorityManager,
+    churchAccessRepository,
+    churchModuleRepository,
+    churchRepository,
+    cycleRepository,
+    platformSettingsRepository,
+    runningTimeBlockReader,
+    unitOfWork,
+    switchableModules,
+    config,
+  }: DbChurchModuleManagerDependencies) {
+    this.authorityManager = authorityManager;
+    this.churchAccessRepository = churchAccessRepository;
+    this.churchModuleRepository = churchModuleRepository;
+    this.churchRepository = churchRepository;
+    this.cycleRepository = cycleRepository;
+    this.unitOfWork = unitOfWork;
+    this.platformSettingsRepository = platformSettingsRepository;
+    this.runningTimeBlockReader = runningTimeBlockReader;
+    this.switchableModules = switchableModules;
+    const { defaultMaxWaitHours, applyLockWaitMs } = config.moduleTurnOff;
+    this.defaultMaxWaitHours = defaultMaxWaitHours;
+    this.applyLockWaitMs = applyLockWaitMs;
+  }
+
+  getModules(input: GetChurchModulesInput): Promise<ChurchModulesView> {
+    return this.readView(input);
+  }
+
+  async update({
+    churchId,
+    actorId,
+    changes,
+    logError,
+  }: UpdateChurchModulesRequest): Promise<UpdateChurchModulesOutcome> {
+    const { switchableModules } = this;
+    if (!changes.every(({ module }) => switchableModules.includes(module))) {
+      return { kind: 'not-switchable' };
+    }
+    return this.unitOfWork.run(async (tx) => {
+      await this.churchAccessRepository.lockChurch({ churchId, tx });
+      if (!(await this.mayChange({ churchId, actorId, tx }))) {
+        return { kind: 'forbidden' };
+      }
+      const repository = this.churchModuleRepository;
+      const stored = await repository.list({ churchId, tx });
+      const stateOf = (module: string) =>
+        stored.find((state) => state.module === module);
+      // A turn-off that already waits is neither asked for again nor cancelled.
+      const needed = changes.filter(({ module, isOn }) => {
+        const state = stateOf(module);
+        return isOn ? !state?.isOn : state?.isOn && !state.turningOff;
+      });
+      const at = now();
+      const latestAt = needed.some(({ isOn }) => !isOn)
+        ? await this.findLatestTurnOff({ churchId, at, logError, tx })
+        : null;
+      const correlationId = crypto.randomUUID();
+      for (const { module, isOn } of needed) {
+        const change = { churchId, module, actorId, correlationId, at, tx };
+        if (isOn) await repository.saveOn(change);
+        else if (latestAt) {
+          await repository.saveTurnOffRequest({ ...change, latestAt });
+        } else await repository.saveOff(change);
+      }
+      const view = await this.readView({ churchId, tx });
+      return { kind: 'applied', view };
+    });
+  }
+
+  async cancelTurnOff({
+    churchId,
+    actorId,
+    module,
+  }: CancelModuleTurnOffRequest): Promise<CancelModuleTurnOffOutcome> {
+    if (!this.switchableModules.includes(module)) {
+      return { kind: 'not-switchable' };
+    }
+    return this.unitOfWork.run(async (tx) => {
+      await this.churchAccessRepository.lockChurch({ churchId, tx });
+      if (!(await this.mayChange({ churchId, actorId, tx }))) {
+        return { kind: 'forbidden' };
+      }
+      const stored = await this.churchModuleRepository.list({ churchId, tx });
+      const state = stored.find((row) => row.module === module);
+      if (!state?.turningOff) return { kind: 'not-pending' };
+      await this.churchModuleRepository.saveTurnOffCancellation({
+        churchId,
+        module,
+        actorId,
+        correlationId: crypto.randomUUID(),
+        at: now(),
+        tx,
+      });
+      return { kind: 'applied' };
+    });
+  }
+
+  applyTurnOffs({ churchId }: ApplyModuleTurnOffsInput): Promise<void> {
+    return this.unitOfWork.run(async (tx) => {
+      // A Church whose lock is held for long fails here instead of holding up
+      // every other Church's turn-off.
+      await this.churchAccessRepository.lockChurch({
+        churchId,
+        maxWaitMs: this.applyLockWaitMs,
+        tx,
+      });
+      const stored = await this.churchModuleRepository.list({ churchId, tx });
+      if (!stored.some(({ turningOff }) => turningOff)) return;
+      const at = now();
+      const isRunning = await this.runningTimeBlockReader.isAnyRunning({
+        churchId,
+        at,
+        tx,
+      });
+      const correlationId = crypto.randomUUID();
+      for (const { module, turningOff } of stored) {
+        if (!turningOff) continue;
+        const { latestAt, requestedById: actorId } = turningOff;
+        const isDue = compareInstants({ left: latestAt, right: at }) <= 0;
+        if (isRunning && !isDue) continue;
+        const change = { churchId, module, actorId, correlationId, at, tx };
+        await this.churchModuleRepository.saveOff(change);
+      }
+    });
+  }
+
+  /** When a turn-off asked for now applies at the latest; null when it applies at once. */
+  private async findLatestTurnOff({
+    churchId,
+    at,
+    logError,
+    tx,
+  }: FindLatestTurnOffInput): Promise<Instant | null> {
+    const reader = this.runningTimeBlockReader;
+    if (!(await reader.isAnyRunning({ churchId, at, tx }))) return null;
+    const stored =
+      await this.platformSettingsRepository.findModuleTurnOffMaxWait({ tx });
+    const { waitHours, isInvalid } = parseWaitHours({
+      stored,
+      defaultHours: this.defaultMaxWaitHours,
+    });
+    if (isInvalid) {
+      // Never the value: it is free-form operator input.
+      logError(
+        `[ChurchModules] module_turn_off_max_wait is not a whole number of hours of at least 1; using ${waitHours}`,
+      );
+    }
+    return addMilliseconds({ instant: at, milliseconds: waitHours * HOUR_MS });
+  }
+
+  private async readView({
+    churchId,
+    tx,
+  }: ReadChurchModulesInput): Promise<ChurchModulesView> {
+    const stored = await this.churchModuleRepository.list({ churchId, tx });
+    const { timezone: timeZone } = await this.churchRepository.getById({
+      id: churchId,
+      tx,
+    });
+    const churchToday = today({ instant: now(), timeZone });
+    const openCycles = await this.cycleRepository.list({
+      churchId,
+      states: ['open'],
+      from: toDateColumn({ day: churchToday }),
+      tx,
+    });
+    return {
+      modules: this.switchableModules.map((module) => {
+        // No record means off.
+        const state = stored.find((row) => row.module === module);
+        const { isOn = false, turningOff = null } = state ?? {};
+        return {
+          module,
+          isOn,
+          turningOff: turningOff && {
+            requestedAt: turningOff.requestedAt,
+            latestAt: turningOff.latestAt,
+          },
+        };
+      }),
+      openCycles: openCycles.map(({ name, endDate }) => ({ name, endDate })),
+    };
+  }
+
+  private async mayChange({
+    churchId,
+    actorId,
+    tx,
+  }: MayChangeModulesInput): Promise<boolean> {
+    const decision = await this.authorityManager.decidePermission({
+      churchId,
+      userId: actorId,
+      question: { permission: 'core:modules.change', record: { churchId } },
+      tx,
+    });
+    return decision.allowed;
+  }
+}

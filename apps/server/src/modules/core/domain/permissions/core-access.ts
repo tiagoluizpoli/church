@@ -72,6 +72,8 @@ export interface InvitationChangeRecord extends InvitationRecord {
 export interface CorePermissionRecords {
   'core:church-settings.view': ChurchScoped;
   'core:church-settings.change': ChurchScoped;
+  'core:modules.view': ChurchScoped;
+  'core:modules.change': ChurchScoped;
   'core:calendar.view': ChurchScoped;
   'core:calendar.change': ChurchScoped;
   'core:event-templates.view': ChurchScoped;

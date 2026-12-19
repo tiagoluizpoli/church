@@ -13,6 +13,7 @@ import { ChurchRecipients } from '@/modules/core/application/church-recipients';
 import { DbActiveChurchSelectionManager } from '@/modules/core/application/db-active-church-selection-manager';
 import { DbChurchAccessManager } from '@/modules/core/application/db-church-access-manager';
 import { DbChurchIdentitySnapshotter } from '@/modules/core/application/db-church-identity-snapshotter';
+import { DbChurchModuleManager } from '@/modules/core/application/db-church-module-manager';
 import { DbChurchSettingsManager } from '@/modules/core/application/db-church-settings-manager';
 import { DbCycleManager } from '@/modules/core/application/db-cycle-manager';
 import { DbElapsedCycleResolver } from '@/modules/core/application/db-elapsed-cycle-resolver';
@@ -35,6 +36,7 @@ import { DbSetupProgressManager } from '@/modules/core/application/db-setup-prog
 import { DbVolunteerHomeManager } from '@/modules/core/application/db-volunteer-home-manager';
 import { DbVolunteerTransferManager } from '@/modules/core/application/db-volunteer-transfer-manager';
 import { InvitationVerificationCodeManager } from '@/modules/core/application/invitation-verification-code-manager';
+import { RunningTimeBlockReader } from '@/modules/core/application/running-time-block-reader';
 import { UndoWindows } from '@/modules/core/application/undo-windows';
 import { coreNotificationRequestDataSchemas } from '@/modules/core/domain/notification-kinds';
 import { coreGrantedChurchRoles } from '@/modules/core/domain/permissions/core-permissions';
@@ -71,6 +73,7 @@ import { SchedulingServedModule } from '@/modules/scheduling/application/schedul
 import { SchedulingVolunteerHomeAnswer } from '@/modules/scheduling/application/scheduling-volunteer-home-answer';
 import { SwapRequestCoverNotices } from '@/modules/scheduling/application/swap-request-cover-notices';
 import { UsualSetupStaffingSeeder } from '@/modules/scheduling/application/usual-setup-staffing-seeder';
+import { SCHEDULING_MODULE } from '@/modules/scheduling/domain/scheduling-module';
 import { schedulingNotificationRequestDataSchemas } from '@/modules/scheduling/domain/scheduling-notification-kinds';
 import { ProfileSeeder } from '@/modules/scheduling/domain/services/church-identity/profile-seeder';
 import { ShiftSplitter } from '@/modules/scheduling/domain/services/scheduling/shift-splitter';
@@ -120,6 +123,8 @@ export function buildManagers({
     ministryMembersRepository,
     setupProgressRepository,
     churchAccessRepository,
+    churchModuleRepository,
+    runningTimeBlockRepository,
     ownershipTransferRepository,
     platformSettingsRepository,
     ministryMembershipRepository,
@@ -669,6 +674,26 @@ export function buildManagers({
       notifications: coreNotifications,
       config,
     });
+  // The Modules a Church turns on or off; Core and Billing are always on.
+  const switchableModules = [SCHEDULING_MODULE];
+  const churchModuleManager =
+    overrides.churchModuleManager ??
+    new DbChurchModuleManager({
+      authorityManager,
+      churchAccessRepository,
+      churchModuleRepository,
+      churchRepository,
+      cycleRepository,
+      platformSettingsRepository,
+      runningTimeBlockReader: new RunningTimeBlockReader({
+        churchModuleRepository,
+        runningTimeBlockRepository,
+        servedModules,
+      }),
+      unitOfWork,
+      switchableModules,
+      config,
+    });
   const peopleListManager =
     overrides.peopleListManager ??
     new DbPeopleListManager({
@@ -770,6 +795,7 @@ export function buildManagers({
     publicEventManager,
     churchAccessManager,
     ownershipTransferManager,
+    churchModuleManager,
     ministryMembershipManager,
   };
 }

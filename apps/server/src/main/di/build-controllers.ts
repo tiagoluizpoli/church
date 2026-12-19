@@ -4,6 +4,7 @@ import { permissionCatalog } from './permission-catalog';
 import { ActiveChurchController } from '@/modules/core/api/controllers/active-church-controller';
 import { CallerCapabilitiesController } from '@/modules/core/api/controllers/caller-capabilities-controller';
 import { ChurchInvitationRedemptionController } from '@/modules/core/api/controllers/church-invitation-redemption-controller';
+import { ChurchModulesController } from '@/modules/core/api/controllers/church-modules-controller';
 import { ChurchSettingsController } from '@/modules/core/api/controllers/church-settings-controller';
 import { CycleAdminController } from '@/modules/core/api/controllers/cycle-admin-controller';
 import { EventTemplateAdminController } from '@/modules/core/api/controllers/event-template-admin-controller';
@@ -80,6 +81,7 @@ export function buildControllers({
     publicEventManager,
     churchAccessManager,
     ownershipTransferManager,
+    churchModuleManager,
     ministryMembershipManager,
   },
   services: { webShell, sessionGateway },
@@ -125,6 +127,12 @@ export function buildControllers({
     }),
     new ChurchSettingsController({
       churchSettingsManager,
+      activeChurchResolver,
+      sessionGateway,
+      authorityGuard,
+    }),
+    new ChurchModulesController({
+      churchModuleManager,
       activeChurchResolver,
       sessionGateway,
       authorityGuard,

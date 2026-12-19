@@ -132,6 +132,8 @@
   "error_unauthorized": "Autenticação necessária.",
   "error_forbidden": "Você não tem permissão para fazer isso.",
   "error_module_off": "Este módulo está desligado nesta igreja.",
+  "error_module_not_switchable": "Este módulo não pode ser ligado nem desligado.",
+  "error_module_turn_off_not_pending": "Este módulo não está mais esperando para ser desligado.",
   "error_active_church_selection_required": "Escolha uma Igreja ativa para continuar.",
   "error_rate_limited": "Muitas tentativas. Tente novamente em instantes.",
   "error_invitation_unavailable": "Este convite não está disponível.",

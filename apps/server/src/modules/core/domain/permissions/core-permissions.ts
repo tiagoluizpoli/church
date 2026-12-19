@@ -57,6 +57,8 @@ export const corePermissions: PermissionModule<CoreAccess> = {
   permissions: {
     'core:church-settings.view': { kind: 'read', source: 'grant' },
     'core:church-settings.change': { kind: 'change', source: 'grant' },
+    'core:modules.view': { kind: 'read', source: 'grant' },
+    'core:modules.change': { kind: 'change', source: 'grant' },
     'core:calendar.view': { kind: 'read', source: 'grant' },
     'core:calendar.change': { kind: 'change', source: 'grant' },
     'core:event-templates.view': { kind: 'read', source: 'grant' },

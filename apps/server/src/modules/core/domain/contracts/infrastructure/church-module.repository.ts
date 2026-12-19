@@ -1,0 +1,67 @@
+import type { Instant } from '@lunalabs/time';
+import type { ChurchId } from '../../branded-ids/church-id';
+import type { UserId } from '../../branded-ids/user-id';
+import type { ChurchModule } from '../../entities/church-module';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+
+export interface ListChurchModulesInput {
+  churchId: ChurchId;
+  /** Omitted for a read outside any change. */
+  tx?: TransactionContext;
+}
+
+/** A Church where a turn-off waits, and its place among them. */
+export interface ChurchTurningOff {
+  churchId: ChurchId;
+  /** When its first one applies at the latest, exactly as the database keeps it. */
+  firstLatestAt: string;
+}
+
+export interface ListChurchesTurningOffInput {
+  limit: number;
+  /** The last one of the batch before; omitted for the first batch. */
+  after?: ChurchTurningOff;
+}
+
+export interface SaveChurchModuleInput {
+  churchId: ChurchId;
+  module: string;
+  /** Who the audit names. */
+  actorId: UserId;
+  /** Ties together the audit rows of one request or one run. */
+  correlationId: string;
+  at: Instant;
+  tx: TransactionContext;
+}
+
+/** Nobody is named when the User who asked for a waiting turn-off is gone. */
+export interface SaveModuleOffInput
+  extends Omit<SaveChurchModuleInput, 'actorId'> {
+  actorId: UserId | null;
+}
+
+export interface SaveModuleTurnOffRequestInput extends SaveChurchModuleInput {
+  latestAt: Instant;
+}
+
+/**
+ * Each Church's Modules, as stored. Every save runs after
+ * `ChurchAccessRepository.lockChurch` in its `tx`, on a state read after that
+ * lock, and writes its one audit row.
+ */
+export interface ChurchModuleRepository {
+  /** The Church's records, by Module; a Module with none is off. */
+  list(input: ListChurchModulesInput): Promise<ChurchModule[]>;
+  /** Churches with a turn-off waiting, each once, the first to fall due first. */
+  listTurningOff(
+    input: ListChurchesTurningOffInput,
+  ): Promise<ChurchTurningOff[]>;
+  /** Writes the record when there is none. */
+  saveOn(input: SaveChurchModuleInput): Promise<void>;
+  /** Writes no audit row when it names nobody. */
+  saveOff(input: SaveModuleOffInput): Promise<void>;
+  /** The turn-off waits from `at` until `latestAt` at the latest; the Module stays on. */
+  saveTurnOffRequest(input: SaveModuleTurnOffRequestInput): Promise<void>;
+  /** Nothing waits any more. Whether the Module is on isn't written. */
+  saveTurnOffCancellation(input: SaveChurchModuleInput): Promise<void>;
+}

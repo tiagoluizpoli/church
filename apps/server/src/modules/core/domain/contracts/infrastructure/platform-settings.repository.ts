@@ -1,6 +1,6 @@
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
-export interface FindOwnershipTransferWaitInput {
+export interface FindPlatformSettingInput {
   /** Omitted for a read outside any change. */
   tx?: TransactionContext;
 }
@@ -11,7 +11,7 @@ export interface PlatformSettingsRepository {
    * The raw `ownership_transfer_wait` value, or undefined when unset.
    * Untrusted: the caller validates it.
    */
-  findOwnershipTransferWait(
-    input: FindOwnershipTransferWaitInput,
-  ): Promise<unknown>;
+  findOwnershipTransferWait(input: FindPlatformSettingInput): Promise<unknown>;
+  /** The raw `module_turn_off_max_wait` value, in the same way. */
+  findModuleTurnOffMaxWait(input: FindPlatformSettingInput): Promise<unknown>;
 }

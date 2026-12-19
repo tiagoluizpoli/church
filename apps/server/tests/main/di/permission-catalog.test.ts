@@ -66,6 +66,8 @@ const TABLE: {
     who: ADMIN,
     record: inChurch,
   },
+  'core:modules.view': { kind: 'read', who: ADMIN, record: inChurch },
+  'core:modules.change': { kind: 'change', who: ADMIN, record: inChurch },
   'core:calendar.view': { kind: 'read', who: ADMIN, record: inChurch },
   'core:calendar.change': { kind: 'change', who: ADMIN, record: inChurch },
   'core:event-templates.view': { kind: 'read', who: ADMIN, record: inChurch },

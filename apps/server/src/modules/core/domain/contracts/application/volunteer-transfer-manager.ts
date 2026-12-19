@@ -3,6 +3,7 @@ import type { MinistryInvitationId } from '../../branded-ids/ministry-invitation
 import type { UserId } from '../../branded-ids/user-id';
 import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import type { MinistryInvitation } from '../../entities/ministry-invitation';
+import type { ModulesOn } from '../../module-state.types';
 import type { CoreNotificationRequestSchemas } from '../../notification-kinds';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
 import type { IMinistryMembershipChange } from '@/modules/core/domain/contracts/application/ministry-membership-change';
@@ -41,7 +42,7 @@ export interface ReviewableTransferPreview {
   /** The former Church's IANA zone, for showing the withdrawn Shifts' times. */
   sourceChurchTimezone: string;
   /** The former Church's Modules that are on: tells one that is off from nothing withdrawn. */
-  sourceModulesOn: string[];
+  sourceModulesOn: ModulesOn;
   destinationChurchName: string;
   endedMemberships: TransferPreviewMembership[];
   withdrawnAssignments: TransferPreviewAssignment[];

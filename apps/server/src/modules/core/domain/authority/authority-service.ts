@@ -43,11 +43,6 @@ interface FindRecordMismatchInput {
   record: AskedRecord;
 }
 
-interface FindRefusalBeforeAskingInput {
-  actor: AuthorityActor;
-  permission: string;
-}
-
 interface RefusalReasonInput {
   access: AskedAccess<CorePermissionQuestion>;
   record: AskedRecord;
@@ -167,7 +162,7 @@ function sentAccessOf<TQuestion extends AskedQuestion>({
 function findRefusalBeforeAsking({
   actor,
   permission,
-}: FindRefusalBeforeAskingInput): AuthorityDenyReason | null {
+}: IsPermissionOnInput): AuthorityDenyReason | null {
   const { activeChurchId, churchMembership } = actor;
   if (!churchMembership) return 'NO_CHURCH_MEMBERSHIP';
   if (churchMembership.churchId !== activeChurchId) {

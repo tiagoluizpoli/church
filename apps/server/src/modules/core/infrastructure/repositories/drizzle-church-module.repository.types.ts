@@ -15,6 +15,8 @@ export interface DrizzleChurchModuleRepositoryInput {
 
 export type ChurchModuleRow = typeof churchModule.$inferSelect;
 
+export type ModuleOnRow = Pick<ChurchModuleRow, 'module'>;
+
 export interface WriteChurchModuleInput {
   change: SaveModuleOffInput;
   values: Partial<ChurchModuleRow>;

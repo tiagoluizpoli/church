@@ -1,7 +1,9 @@
 import type { CallerAccess } from '@/shared/hooks/caller-access.types';
 
 export interface UseCallerCapabilitiesInput {
-  /** Only watches an access already read: reads it again this often while the page is in front. */
+  /** The access was just read: mounting doesn't read it again. */
+  onlyWatches?: boolean;
+  /** Reads it again this often while the page is in front. */
   refetchInterval?: number;
 }
 

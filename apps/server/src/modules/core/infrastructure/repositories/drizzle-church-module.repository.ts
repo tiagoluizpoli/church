@@ -13,9 +13,11 @@ import type {
   SaveModuleTurnOffRequestInput,
 } from '../../domain/contracts/infrastructure/church-module.repository';
 import type { ChurchModule } from '../../domain/entities/church-module';
+import { selectModulesOn } from '../auth/drizzle-authority-actor-resolver';
 import type {
   ChurchModuleRow,
   DrizzleChurchModuleRepositoryInput,
+  ModuleOnRow,
   WriteChurchModuleAuditInput,
   WriteChurchModuleInput,
 } from './drizzle-church-module.repository.types';
@@ -50,7 +52,10 @@ function toEntity({
   return { module, isOn, turningOff };
 }
 
-/** Each Church's Modules, every change audited in `identity_audit`. */
+/**
+ * Each Church's Modules, every change audited in `identity_audit` but a
+ * turn-off the job applies for an asker whose User is gone.
+ */
 export class DrizzleChurchModuleRepository implements ChurchModuleRepository {
   private readonly db: AnyDrizzleDb;
 
@@ -71,9 +76,11 @@ export class DrizzleChurchModuleRepository implements ChurchModuleRepository {
     return rows.map(toEntity);
   }
 
-  async listOn(input: ListChurchModulesInput): Promise<string[]> {
-    const states = await this.list(input);
-    return states.filter(({ isOn }) => isOn).map(({ module }) => module);
+  async listOn({ churchId, tx }: ListChurchModulesInput): Promise<string[]> {
+    const { rows } = await getClient({ db: this.db, tx }).execute<ModuleOnRow>(
+      selectModulesOn({ churchId }),
+    );
+    return rows.map(({ module }) => module);
   }
 
   async listTurningOff({

@@ -24,6 +24,16 @@ Load for frontend or UI work.
     Its answer can't be passed where a record answer is expected.
   - Missing or unreadable rules answer no: a control hides while loading, after a
     failed read and for another Church's answer, and never shows.
+- A Module the Church has off hides its screens through one gate
+  ([the server's side](backend.md#permissions)):
+  - A page behind `CapabilityGate` passes `module`; a Module's pages with no gate
+    of their own sit inside `ModuleGate`. Both show the off screen, before the
+    permission is looked at.
+  - A Core screen asks `useModuleOff({ module })` and drops only the Module's part.
+  - Unknown counts as not off: while the access loads, or after a failed read,
+    nothing hides and no text changes. Never read `modulesOn` yourself.
+  - A text that differs while the Module is off has a key of its own, ending in
+    `_scheduling_off`. The key used while it is on stays as it is.
 - Select the applicable UI/design skill after identifying the task and targets.
 - The web has no DI: read `appConfig` by direct import from `@church/app-config`.
 - Gate parked UI at the mount point (do not render it), not with CSS.

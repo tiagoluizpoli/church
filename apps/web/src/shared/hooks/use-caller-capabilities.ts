@@ -31,6 +31,7 @@ const NO_ACCESS: CallerAccess = new RulesAccess<CallerRecords, OwnPermission>({
  * `isError` tells a failed read apart from a successful no-capacity result.
  */
 export function useCallerCapabilities({
+  onlyWatches = false,
   refetchInterval,
 }: UseCallerCapabilitiesInput = {}): CallerCapabilitiesState {
   const scope = useCallerCapabilitiesScope();
@@ -44,7 +45,7 @@ export function useCallerCapabilities({
     meta: { showsOwnError: true },
     enabled: Boolean(scope?.userId && scope.churchId),
     refetchInterval,
-    refetchOnMount: refetchInterval === undefined,
+    refetchOnMount: !onlyWatches,
   });
 
   const retry = () => {

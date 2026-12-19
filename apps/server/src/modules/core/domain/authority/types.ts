@@ -4,6 +4,7 @@ import type { RoleId } from '../branded-ids/role-id';
 import type { UserId } from '../branded-ids/user-id';
 import type { VolunteerId } from '../branded-ids/volunteer-id';
 import type { MinistryAccessLevel } from '../entities/ministry-membership';
+import type { ModulesOn } from '../module-state.types';
 import type { CorePermissionQuestion } from '../permissions/core-access';
 import type {
   AskedCatalog,
@@ -23,7 +24,7 @@ export interface ChurchMembershipFact {
    * (`scheduling`). A Module with no record is off; Core and Billing are always
    * on and never listed (ADR-0023).
    */
-  modulesOn: readonly string[];
+  modulesOn: ModulesOn;
 }
 
 /** The one fact the Church-admin question reads: the caller's Church Access Level. */

@@ -9,6 +9,7 @@ import type { ChurchId } from '../../branded-ids/church-id';
 import type { MinistryId } from '../../branded-ids/ministry-id';
 import type { UserId } from '../../branded-ids/user-id';
 import type { MinistryAccessLevel } from '../../entities/ministry-membership';
+import type { ModulesOn } from '../../module-state.types';
 import type {
   CorePermissionQuestion,
   InvitationChangeRecord,
@@ -122,7 +123,7 @@ export interface CallerCapabilitiesProjection {
    * The Church's Modules that are on, by name, so the browser can tell "off"
    * from "not yours". Core and Billing are always on and never listed.
    */
-  modulesOn: readonly string[];
+  modulesOn: ModulesOn;
   /** What the caller may do in this Church, finished, for the browser to ask. */
   rules: PermissionRules;
 }

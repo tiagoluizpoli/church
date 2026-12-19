@@ -18,7 +18,10 @@ export function ModuleOffScreen({
   module,
   placement = 'page',
 }: ModuleOffScreenProps) {
-  useCallerCapabilities({ refetchInterval: RECHECK_INTERVAL_MS });
+  useCallerCapabilities({
+    onlyWatches: true,
+    refetchInterval: RECHECK_INTERVAL_MS,
+  });
   return (
     <FallbackPanel
       title={OFF_TITLE[module]()}

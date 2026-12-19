@@ -3,14 +3,10 @@ import { Link } from '@tanstack/react-router';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 
-/** The access was just read to know the Module is off: never read it again for this line. */
-const ONLY_WATCHES = 0;
-
 /** The one place that says how a Module that is off gets turned on: the way there for those who may, whom to ask for the others. */
 export function ModuleTurnOnHint() {
-  const { access } = useCallerCapabilities({
-    refetchInterval: ONLY_WATCHES,
-  });
+  // Knowing the Module is off already took a read.
+  const { access } = useCallerCapabilities({ onlyWatches: true });
   const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
   const canTurnOn = access.can({
     permission: 'core:modules.change',

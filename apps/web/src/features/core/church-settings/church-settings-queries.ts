@@ -21,8 +21,8 @@ const HTTP_UNPROCESSABLE = 422;
 const HTTP_CLIENT_ERROR = 400;
 const HTTP_SERVER_ERROR = 500;
 
-/** The shell and select-church read the Church's name and logo from here. */
-const ACTIVE_CHURCH_OPTIONS_KEY = ['active-church', 'options'] as const;
+/** Each Church of the person: its name and logo, and the areas they reach there. */
+export const ACTIVE_CHURCH_OPTIONS_KEY = ['active-church', 'options'] as const;
 
 /** Saves the whole set; on success the read is replaced by the server's normalised answer. */
 export function useSaveChurchSettings() {

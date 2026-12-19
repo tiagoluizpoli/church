@@ -37,21 +37,24 @@ import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-
 
 const queryBuilder = new QueryBuilder();
 
-/**
- * The Church's Modules that are on, by name: a complete `array(select …)`, so
- * a read of Church Memberships carries the state with no query of its own. No
- * record means off.
- */
-export function modulesOnIn({ churchId }: ModulesOnInput): SQL<string[]> {
+/** The Church's Modules that are on, by name. No record means off. */
+export function selectModulesOn({ churchId }: ModulesOnInput) {
   // list-order: the module is the primary key within one Church, and the order is total.
-  const on = queryBuilder
+  return queryBuilder
     .select({ module: churchModule.module })
     .from(churchModule)
     .where(
       and(eq(churchModule.churchId, churchId), eq(churchModule.isOn, true)),
     )
     .orderBy(asc(churchModule.module));
-  return sql<string[]>`array${on}`;
+}
+
+/**
+ * `selectModulesOn` as a complete `array(select …)`, so a read of Church
+ * Memberships carries the state with no query of its own.
+ */
+export function modulesOnIn(input: ModulesOnInput): SQL<string[]> {
+  return sql<string[]>`array${selectModulesOn(input)}`;
 }
 
 /** Collect junction-table rows into a `membershipId -> row` lookup. */

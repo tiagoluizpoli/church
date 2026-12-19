@@ -4,6 +4,7 @@ import type {
   CancelTurnOffInput,
   CancelTurnOffOutcome,
 } from '@/features/core/church-settings/church-modules-queries.types';
+import { ACTIVE_CHURCH_OPTIONS_KEY } from '@/features/core/church-settings/church-settings-queries';
 import type {
   GetChurchModules200,
   UpdateChurchModulesBodyChangesItem,
@@ -18,8 +19,6 @@ import { churchSettingsApi } from '@/utils/api-instances';
 
 const WAITING_CHECK_INTERVAL_MS = 60_000;
 const NOT_PENDING = 'MODULE_TURN_OFF_NOT_PENDING';
-/** Says which areas of each Church the person reaches. */
-const ACTIVE_CHURCH_OPTIONS_KEY = ['active-church', 'options'] as const;
 
 function useChurchModulesKey() {
   const churchId = useCallerCapabilitiesScope()?.churchId;

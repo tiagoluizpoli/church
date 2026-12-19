@@ -47,7 +47,7 @@ export interface SaveModuleTurnOffRequestInput extends SaveChurchModuleInput {
 /**
  * Each Church's Modules, as stored. Every save runs after
  * `ChurchAccessRepository.lockChurch` in its `tx`, on a state read after that
- * lock, and writes its one audit row.
+ * lock, and writes its one audit row, except a turn-off that names nobody.
  */
 export interface ChurchModuleRepository {
   /** The Church's records, by Module; a Module with none is off. */
@@ -60,7 +60,7 @@ export interface ChurchModuleRepository {
   ): Promise<ChurchTurningOff[]>;
   /** Writes the record when there is none. */
   saveOn(input: SaveChurchModuleInput): Promise<void>;
-  /** Writes no audit row when it names nobody. */
+  /** Writes no audit row when it names nobody: the User who asked for it is gone. */
   saveOff(input: SaveModuleOffInput): Promise<void>;
   /** The turn-off waits from `at` until `latestAt` at the latest; the Module stays on. */
   saveTurnOffRequest(input: SaveModuleTurnOffRequestInput): Promise<void>;

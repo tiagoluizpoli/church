@@ -393,7 +393,7 @@ export const redemptionMapper = {
       kind: preview.kind,
       sourceChurchName: preview.sourceChurchName,
       sourceChurchTimezone: preview.sourceChurchTimezone,
-      sourceModulesOn: preview.sourceModulesOn,
+      sourceModulesOn: [...preview.sourceModulesOn],
       destinationChurchName: preview.destinationChurchName,
       endedMemberships: preview.endedMemberships,
       withdrawnAssignments: preview.withdrawnAssignments.map((assignment) => ({

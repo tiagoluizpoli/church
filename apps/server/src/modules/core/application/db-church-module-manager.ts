@@ -29,6 +29,7 @@ import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.r
 import type { PlatformSettingsRepository } from '../domain/contracts/infrastructure/platform-settings.repository';
 import {
   HOUR_MS,
+  MAX_WAIT_HOURS,
   parseWaitHours,
 } from '../domain/services/settings/wait-hours';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
@@ -198,7 +199,7 @@ export class DbChurchModuleManager implements IChurchModuleManager {
     if (isInvalid) {
       // Never the value: it is free-form operator input.
       logError(
-        `[ChurchModules] module_turn_off_max_wait is not a whole number of hours from 1 to 8760; using ${waitHours}`,
+        `[ChurchModules] module_turn_off_max_wait is not a whole number of hours from 1 to ${MAX_WAIT_HOURS}; using ${waitHours}`,
       );
     }
     return addMilliseconds({ instant: at, milliseconds: waitHours * HOUR_MS });

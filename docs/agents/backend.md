@@ -172,8 +172,10 @@ on (`churchMembership.modulesOn`).
 - `DbChurchModuleManager` is the only writer after `createChurch`. Every change
   takes the Church lock first (`ChurchAccessRepository.lockChurch`) and decides
   from what it reads after it: the state, the caller's permission and the time.
-  Each writes its one `identity_audit` row in the same transaction. A cancel
-  never writes `is_on`, and asking for `on` never cancels a turn-off that waits.
+  Each writes its one `identity_audit` row in the same transaction, except a
+  turn-off the job applies after the User who asked for it is gone: it writes
+  none. A cancel never writes `is_on`, and asking for `on` never cancels a
+  turn-off that waits.
 - A turn-off waits while a time block of the Church is running, at most
   [the platform's longest wait](../operations/module-turn-off.md); the timed job
   `modules.apply-turn-offs` applies it.
@@ -183,13 +185,15 @@ on (`churchMembership.modulesOn`).
   Wrap-up minutes in `listWorkingMinutes`; Core asks only the Modules that are on.
 - Every answer a Module gives Core names its Module in `module`: the calendar,
   Ministry Membership, Home and Ministry review extension points. Core hides by
-  it, with `isModuleOn({ module, modulesOn })`, and never names Scheduling.
+  it, with `isModuleOn({ module, modulesOn })`, and never names Scheduling, with
+  one exception: the Church picker's area (`SCHEDULING_AREA`) has the Module's
+  name.
   Home and the review are only display, so a Module that is off isn't asked.
   The calendar and membership changes keep applying whatever the state, and only
   what they would show is left out
   ([ADR-0022](../adr/0022-modules-depend-one-way.md)). A request passes the
-  state it already has (`requestModulesOn`); a transfer reads the former
-  Church's.
+  state it already has (`requestModulesOn`); a membership change reads the state
+  again in its own transaction, as a transfer does the former Church's.
 - A Module's Notifications are dropped while it is off: each of its kinds
   answers the outbox's `isStillWanted`, asked at every delivery attempt, for the
   Church the message belongs to. "No" settles the message as skipped for good.

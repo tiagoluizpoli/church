@@ -29,6 +29,7 @@ import type {
 import type { CoreNotificationRequestSchemas } from '../domain/notification-kinds';
 import {
   HOUR_MS,
+  MAX_WAIT_HOURS,
   parseWaitHours,
 } from '../domain/services/settings/wait-hours';
 import type { WaitHours } from '../domain/services/settings/wait-hours.types';
@@ -98,7 +99,7 @@ export class DbOwnershipTransferManager implements IOwnershipTransferManager {
       if (isInvalid) {
         // Never the value: it is free-form operator input.
         logError(
-          `[OwnershipTransfer] ownership_transfer_wait is not a whole number of hours from 1 to 8760; using ${waitHours}`,
+          `[OwnershipTransfer] ownership_transfer_wait is not a whole number of hours from 1 to ${MAX_WAIT_HOURS}; using ${waitHours}`,
         );
       }
       const requestedAt = now();

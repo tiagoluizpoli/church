@@ -322,6 +322,15 @@ Tables live in one folder per Module under `packages/db/src/schema/`: `core/`,
 boundary guard reads a table's Module from its folder. `schema/index.ts`
 re-exports every file, so `@church/db` imports never name the folder.
 
+Every new table needs its Account deletion marks (spec
+[#1545](https://github.com/tiagoluizpoli/church/issues/1545)): `delete`,
+`anonymise`, `log` or `stays`, in its Module's declaration in
+`src/modules/<module>/domain/person-data/` (a Supporting Module's in Core's
+`supporting-modules-person-data.ts`), listed in `main/di/person-data.ts`. Test 1
+(`tests/integration/person-data-marks.integration.test.ts`) fails on a table,
+link to a Person, JSON column or text column beside such a link that nobody
+marks, and on a link marked `anonymise` or `log` that still cascades.
+
 A hand edit is a last resort, for SQL drizzle cannot produce or run. Before
 making one, exhaust the drizzle path: split the change across releases, reorder
 the schema change, or make it a custom migration. If none works, stop and ask

@@ -41,7 +41,7 @@ export const ministryInvitation = pgTable(
       .notNull()
       .references(() => ministry.id, { onDelete: 'cascade' }),
     inviteeUserId: text('invitee_user_id').references(() => user.id, {
-      onDelete: 'cascade',
+      onDelete: 'restrict',
     }),
     churchInvitationId: text('church_invitation_id').references(
       () => churchInvitation.id,
@@ -53,7 +53,7 @@ export const ministryInvitation = pgTable(
     status: ministryInvitationStatusEnum('status').default('pending').notNull(),
     inviterId: text('inviter_id')
       .notNull()
-      .references(() => user.id, { onDelete: 'cascade' }),
+      .references(() => user.id, { onDelete: 'restrict' }),
     expiresAt: timestamp('expires_at', {
       withTimezone: true,
       mode: 'date',
@@ -321,11 +321,11 @@ export const identityAudit = pgTable('identity_audit', {
   ),
   actorId: text('actor_id')
     .notNull()
-    .references(() => user.id, { onDelete: 'cascade' }),
+    .references(() => user.id, { onDelete: 'restrict' }),
   action: identityAuditActionEnum('action').notNull(),
   /** The User the act was done to, when not the actor; null on older actions. */
   subjectId: text('subject_id').references(() => user.id, {
-    onDelete: 'cascade',
+    onDelete: 'restrict',
   }),
   details: jsonb('details').$type<IdentityAuditDetails>(),
   reason: text('reason'),
@@ -352,7 +352,7 @@ export const securityLog = pgTable('security_log', {
     { onDelete: 'cascade' },
   ),
   actorId: text('actor_id').references(() => user.id, {
-    onDelete: 'cascade',
+    onDelete: 'restrict',
   }),
   event: securityLogEventEnum('event').notNull(),
   correlationId: text('correlation_id').notNull(),

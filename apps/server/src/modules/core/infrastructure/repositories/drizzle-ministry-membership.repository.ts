@@ -46,6 +46,7 @@ import {
   leadsMinistry,
 } from './access-conditions';
 import type {
+  DeleteFreshVolunteerInput,
   DrizzleMinistryMembershipRepositoryInput,
   HoldsAnyMembershipInput,
   InsertAddedVolunteerInput,
@@ -56,7 +57,7 @@ import {
   insertMinistryMembership,
   saveMinistryLevel,
 } from './ministry-grant';
-import { isUniqueViolation } from './unique-violation';
+import { isRestrictViolation, isUniqueViolation } from './unique-violation';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 /** The one-active-Volunteer-profile partial unique index: the backstop of a cross-Church race. */
@@ -640,17 +641,15 @@ export class DrizzleMinistryMembershipRepository
     // A later add may have placed the same new profile in another Ministry.
     const removeVolunteer =
       target.undo?.removesVolunteer === true &&
-      !(await this.holdsAnyMembership({ db, volunteerId: target.volunteerId }));
-    if (removeVolunteer) {
-      await db
-        .delete(volunteer)
-        .where(
-          and(
-            eq(volunteer.id, target.volunteerId),
-            withChurchIsolation({ table: volunteer, churchId }),
-          ),
-        );
-    }
+      !(await this.holdsAnyMembership({
+        db,
+        volunteerId: target.volunteerId,
+      })) &&
+      (await this.deleteFreshVolunteer({
+        db,
+        churchId,
+        volunteerId: target.volunteerId,
+      }));
     await db.insert(identityAudit).values({
       churchId,
       actorId,
@@ -686,6 +685,34 @@ export class DrizzleMinistryMembershipRepository
       )
       .limit(1);
     return (added?.details ?? {}) as MembershipAuditFacts;
+  }
+
+  /**
+   * Deletes the profile the add created, unless a link refuses it: an
+   * Assignment already points at it (spec #1545, section 3). In a savepoint,
+   * so a refusal leaves the undo's transaction usable and the profile kept.
+   */
+  private async deleteFreshVolunteer({
+    db,
+    churchId,
+    volunteerId,
+  }: DeleteFreshVolunteerInput): Promise<boolean> {
+    try {
+      await db.transaction(async (savepoint) => {
+        await savepoint
+          .delete(volunteer)
+          .where(
+            and(
+              eq(volunteer.id, volunteerId),
+              withChurchIsolation({ table: volunteer, churchId }),
+            ),
+          );
+      });
+      return true;
+    } catch (error) {
+      if (isRestrictViolation({ error })) return false;
+      throw error;
+    }
   }
 
   private async holdsAnyMembership({

@@ -16,3 +16,7 @@ export interface IsConstraintViolationInput extends IsUniqueViolationInput {
 export interface IsChurchSlugConflictInput {
   error: unknown;
 }
+
+export interface IsRestrictViolationInput {
+  error: unknown;
+}

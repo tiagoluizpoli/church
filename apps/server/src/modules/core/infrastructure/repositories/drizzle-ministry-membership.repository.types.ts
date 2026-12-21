@@ -10,6 +10,12 @@ export interface InsertAddedVolunteerInput {
   userId: string;
 }
 
+export interface DeleteFreshVolunteerInput {
+  db: AnyDrizzleDb;
+  churchId: string;
+  volunteerId: string;
+}
+
 export interface HoldsAnyMembershipInput {
   db: AnyDrizzleDb;
   volunteerId: string;

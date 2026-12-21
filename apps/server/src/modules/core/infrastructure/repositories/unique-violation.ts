@@ -1,6 +1,7 @@
 import type {
   IsChurchSlugConflictInput,
   IsConstraintViolationInput,
+  IsRestrictViolationInput,
   IsUniqueViolationInput,
   PostgresErrorFields,
 } from './unique-violation.types';
@@ -9,6 +10,8 @@ import type {
 export const PG_UNIQUE_VIOLATION = '23505';
 /** PostgreSQL `exclusion_violation` SQLSTATE. */
 export const PG_EXCLUSION_VIOLATION = '23P01';
+/** PostgreSQL `restrict_violation` SQLSTATE: an `ON DELETE RESTRICT` link refused. */
+export const PG_RESTRICT_VIOLATION = '23001';
 
 function hasPostgresErrorFields(value: unknown): value is PostgresErrorFields {
   return typeof value === 'object' && value !== null;
@@ -28,6 +31,17 @@ export function isConstraintViolation({
   return (
     (error.code === code && error.constraint === constraint) ||
     isConstraintViolation({ error: error.cause, code, constraint })
+  );
+}
+
+/** True when a link refused the delete, whichever link it was. */
+export function isRestrictViolation({
+  error,
+}: IsRestrictViolationInput): boolean {
+  if (!hasPostgresErrorFields(error)) return false;
+  return (
+    error.code === PG_RESTRICT_VIOLATION ||
+    isRestrictViolation({ error: error.cause })
   );
 }
 

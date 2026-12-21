@@ -1,5 +1,6 @@
 import { appConfig } from '@church/app-config';
 import {
+  assignment,
   availabilityAsk,
   availabilityCheck,
   identityAudit,
@@ -380,6 +381,81 @@ const audits = () =>
     .from(identityAudit)
     .orderBy(asc(identityAudit.timestamp), asc(identityAudit.id));
 
+interface AssignInWorshipInput {
+  volunteerId: string;
+  status: 'draft' | 'pending' | 'cancelled';
+}
+
+/** An Assignment of the Volunteer in a Worship Shift on 2026-11-15, after NOW. */
+async function assignInWorship({ volunteerId, status }: AssignInWorshipInput) {
+  const at = (value: string) => parseInstant({ value });
+  const cycle = await buildCycle({
+    db,
+    churchId: CHURCH,
+    name: 'Novembro',
+    startDate: '2026-11-01' as never,
+    endDate: '2026-11-30' as never,
+    state: 'open',
+  });
+  const event = await buildEvent({
+    db,
+    churchId: CHURCH,
+    cycleId: cycle.id,
+    title: 'Culto',
+    start: at('2026-11-15T10:00:00.000Z'),
+    end: at('2026-11-15T12:00:00.000Z'),
+    status: 'scheduled',
+  });
+  const block = await buildEventTimeBlock({
+    db,
+    churchId: CHURCH,
+    eventId: event.id,
+    start: at('2026-11-15T10:00:00.000Z'),
+    end: at('2026-11-15T12:00:00.000Z'),
+  });
+  const participation = await buildMinistryParticipation({
+    db,
+    churchId: CHURCH,
+    ministryId: f.worship,
+    eventId: event.id,
+    state: 'published',
+    eventTimeBlockIds: [block.id],
+  });
+  const shift = await buildShift({
+    db,
+    churchId: CHURCH,
+    participationId: participation.id,
+    eventTimeBlockId: block.id,
+    start: at('2026-11-15T10:00:00.000Z'),
+    end: at('2026-11-15T12:00:00.000Z'),
+  });
+  const sector = await buildSector({
+    db,
+    churchId: CHURCH,
+    ministryId: f.worship,
+    name: 'Stage',
+  });
+  const requirement = await buildShiftRequirement({
+    db,
+    churchId: CHURCH,
+    participationId: participation.id,
+    shiftId: shift.id,
+    roleId: f.vocals,
+    sectorId: sector.id,
+    peopleNeeded: 1,
+  });
+  return buildAssignment({
+    db,
+    churchId: CHURCH,
+    participationId: participation.id,
+    shiftId: shift.id,
+    volunteerId,
+    roleId: f.vocals,
+    shiftRequirementId: requirement.id,
+    status,
+  });
+}
+
 describe('POST /ministries/:ministryId/members (undo window)', () => {
   it('holds the "added" Notification for the shared undo window and answers when Desfazer stops being offered', async () => {
     const res = await add({ as: 'ada', member: 'pat' });
@@ -499,6 +575,40 @@ describe('POST /ministries/:ministryId/members/:membershipId/undo', () => {
     // Only the Kids add is still on its way.
     const rows = await outbox();
     expect(rows.map((row) => row.undoKey)).toEqual([kids.undoWindow.undoKey]);
+  });
+
+  it('keeps the profile the add created while an Assignment points at it, and still removes the membership', async () => {
+    const { membershipId, undoWindow } = await added({
+      as: 'ada',
+      member: 'pat',
+    });
+    const [profile] = await profiles('pat');
+    const withdrawn = await assignInWorship({
+      volunteerId: profile?.id ?? '',
+      status: 'cancelled',
+    });
+
+    const res = await undo({
+      as: 'ada',
+      membershipId,
+      undoKey: undoWindow.undoKey,
+    });
+
+    expect(res.statusCode).toBe(204);
+    expect(await membershipById(membershipId)).toBeUndefined();
+    expect(await profiles('pat')).toEqual([{ id: profile?.id }]);
+    expect(
+      await db
+        .select({ volunteerId: assignment.volunteerId })
+        .from(assignment)
+        .where(eq(assignment.id, withdrawn.id)),
+    ).toEqual([{ volunteerId: profile?.id }]);
+    const rows = await audits();
+    expect(rows[1]).toMatchObject({
+      action: 'ministry_membership_add_undone',
+      details: { removedVolunteerProfile: false },
+    });
+    expect(await outbox()).toEqual([]);
   });
 
   it('keeps both the add and the undo in the identity audit', async () => {
@@ -664,72 +774,7 @@ describe('POST /ministries/:ministryId/members/:membershipId/undo', () => {
       member: 'pat',
     });
     const [profile] = await profiles('pat');
-    const at = (value: string) => parseInstant({ value });
-    const cycle = await buildCycle({
-      db,
-      churchId: CHURCH,
-      name: 'Novembro',
-      startDate: '2026-11-01' as never,
-      endDate: '2026-11-30' as never,
-      state: 'open',
-    });
-    const event = await buildEvent({
-      db,
-      churchId: CHURCH,
-      cycleId: cycle.id,
-      title: 'Culto',
-      start: at('2026-11-15T10:00:00.000Z'),
-      end: at('2026-11-15T12:00:00.000Z'),
-      status: 'scheduled',
-    });
-    const block = await buildEventTimeBlock({
-      db,
-      churchId: CHURCH,
-      eventId: event.id,
-      start: at('2026-11-15T10:00:00.000Z'),
-      end: at('2026-11-15T12:00:00.000Z'),
-    });
-    const participation = await buildMinistryParticipation({
-      db,
-      churchId: CHURCH,
-      ministryId: f.worship,
-      eventId: event.id,
-      state: 'published',
-      eventTimeBlockIds: [block.id],
-    });
-    const shift = await buildShift({
-      db,
-      churchId: CHURCH,
-      participationId: participation.id,
-      eventTimeBlockId: block.id,
-      start: at('2026-11-15T10:00:00.000Z'),
-      end: at('2026-11-15T12:00:00.000Z'),
-    });
-    const sector = await buildSector({
-      db,
-      churchId: CHURCH,
-      ministryId: f.worship,
-      name: 'Stage',
-    });
-    const requirement = await buildShiftRequirement({
-      db,
-      churchId: CHURCH,
-      participationId: participation.id,
-      shiftId: shift.id,
-      roleId: f.vocals,
-      sectorId: sector.id,
-      peopleNeeded: 1,
-    });
-    await buildAssignment({
-      db,
-      churchId: CHURCH,
-      participationId: participation.id,
-      shiftId: shift.id,
-      volunteerId: profile?.id ?? '',
-      roleId: f.vocals,
-      shiftRequirementId: requirement.id,
-      status: 'draft',
-    });
+    await assignInWorship({ volunteerId: profile?.id ?? '', status: 'draft' });
 
     const res = await undo({
       as: 'ada',

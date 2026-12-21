@@ -603,11 +603,10 @@ describe('POST /ministries/:ministryId/members/:membershipId/undo', () => {
         .from(assignment)
         .where(eq(assignment.id, withdrawn.id)),
     ).toEqual([{ volunteerId: profile?.id }]);
-    const rows = await audits();
-    expect(rows[1]).toMatchObject({
-      action: 'ministry_membership_add_undone',
-      details: { removedVolunteerProfile: false },
-    });
+    const undone = (await audits()).find(
+      ({ action }) => action === 'ministry_membership_add_undone',
+    );
+    expect(undone?.details).toMatchObject({ removedVolunteerProfile: false });
     expect(await outbox()).toEqual([]);
   });
 

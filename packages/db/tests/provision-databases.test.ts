@@ -472,6 +472,64 @@ describe('provisionDatabases', () => {
     }
   });
 
+  it('keeps the template closed to new sessions while cloning it, then reopens it', async () => {
+    await provisionDatabases({
+      databaseUrls: [databaseUrlFor({ database: INT_DATABASE })],
+    });
+    const occupant = new pg.Client({
+      connectionString: databaseUrlFor({ database: INT_DATABASE }),
+    });
+    await occupant.connect();
+    const observer = new pg.Client({
+      connectionString: databaseUrlFor({ database: 'postgres' }),
+    });
+    await observer.connect();
+    const allowsConnections = async () => {
+      const { rows } = await observer.query<{ datallowconn: boolean }>(
+        'select datallowconn from pg_database where datname = $1',
+        [INT_DATABASE],
+      );
+      return rows[0]?.datallowconn;
+    };
+    try {
+      const cloning = cloneDatabasesFromTemplate({
+        templateUrl: databaseUrlFor({ database: INT_DATABASE }),
+        databaseNames: [WORKER_DATABASE],
+      });
+      // The occupant holds the attempt in PostgreSQL's wait for sessions to leave.
+      await until({ read: () => workerCreateStart({ observer }) });
+
+      // A preloaded TimescaleDB restarts a scheduler only on a template that takes connections.
+      expect(await allowsConnections()).toBe(false);
+      await occupant.end();
+      await expect(cloning).resolves.toEqual([
+        { database: WORKER_DATABASE, replaced: false },
+      ]);
+      expect(await allowsConnections()).toBe(true);
+    } finally {
+      await observer.end();
+    }
+  });
+
+  it('reopens a template that a killed clone left closed', async () => {
+    await provisionDatabases({
+      databaseUrls: [databaseUrlFor({ database: INT_DATABASE })],
+    });
+    await adminPool.query(
+      `alter database "${INT_DATABASE}" allow_connections false`,
+    );
+
+    const results = await cloneDatabasesFromTemplate({
+      templateUrl: databaseUrlFor({ database: INT_DATABASE }),
+      databaseNames: [WORKER_DATABASE],
+    });
+
+    expect(results).toEqual([{ database: WORKER_DATABASE, replaced: false }]);
+    expect(await appliedMigrations({ database: INT_DATABASE })).toBe(
+      journal.entries.length,
+    );
+  });
+
   it('names the template and what to stop when it is in use', async () => {
     await provisionDatabases({
       databaseUrls: [databaseUrlFor({ database: INT_DATABASE })],

@@ -168,6 +168,28 @@ export async function write(db) {
     expect(check({ path, source })).toEqual([]);
   });
 
+  it('lets the Account deletion marks name the grant table, and nothing more', () => {
+    const path =
+      'apps/server/src/modules/core/domain/person-data/supporting-modules-person-data.ts';
+    expect(
+      check({ path, source: "const marks = [{ table: 'access_grant' }];" }),
+    ).toEqual([]);
+    expect(
+      check({ path, source: "db.execute('select role from access_grant');" }),
+    ).toEqual([
+      expect.stringMatching(
+        /:1: .+ uses access_grant; only the shared conditions/,
+      ),
+    ]);
+    expect(
+      check({ path, source: "import { accessGrant } from '@church/db';" }),
+    ).toEqual([
+      expect.stringMatching(
+        /:1: .+ uses access_grant; only the shared conditions/,
+      ),
+    ]);
+  });
+
   it('refuses a condition inside a locking select', () => {
     const source = (
       select: string,

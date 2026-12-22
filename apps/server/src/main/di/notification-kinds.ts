@@ -6,6 +6,11 @@ import type {
   NotificationMinistryIdReaders,
 } from './notification-kinds.types';
 import {
+  billingNotificationKindCategories,
+  billingNotificationKindDataSchemas,
+  billingNotificationMinistryIdReaders,
+} from '@/modules/billing/domain/billing-notification-kinds';
+import {
   coreNotificationKindCategories,
   coreNotificationKindDataSchemas,
   coreNotificationMinistryIdReaders,
@@ -23,11 +28,12 @@ import {
 
 const core = coreNotificationKindDataSchemas;
 const scheduling = schedulingNotificationKindDataSchemas;
+const billing = billingNotificationKindDataSchemas;
 
 /**
  * Every Module's inbox kinds, in the order the API publishes them: the
- * Ministry invitation, Scheduling's 11, Core's other three, then Core's three
- * Ownership Transfer notices. A kind a
+ * Ministry invitation, Scheduling's 11, Core's other three, Core's three
+ * Ownership Transfer notices, then Billing's two. A kind a
  * Module registers but this order leaves out fails type-checking.
  */
 export const notificationKindDataSchemas = {
@@ -67,8 +73,12 @@ export const notificationKindDataSchemas = {
   ownership_transfer_completed: core.ownership_transfer_completed,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   ownership_transfer_cancelled: core.ownership_transfer_cancelled,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  trial_ending: billing.trial_ending,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  module_turned_off: billing.module_turned_off,
 } as const satisfies Record<
-  keyof typeof core | keyof typeof scheduling,
+  keyof typeof core | keyof typeof scheduling | keyof typeof billing,
   z.ZodType
 >;
 
@@ -77,9 +87,9 @@ export const NOTIFICATION_KIND_OPTIONS = Object.keys(
 ) as [NotificationKind, ...NotificationKind[]];
 
 /**
- * The six groups the inbox files its kinds under, in the order the API
- * publishes them: Scheduling's first three, Core's Ministries, Scheduling's
- * Events, then Core's Church (Igreja).
+ * The groups the inbox files its kinds under, in the order the API publishes
+ * them: Scheduling's first three, Core's Ministries, Scheduling's Events,
+ * Core's Church (Igreja), then Billing's Faturamento.
  */
 export const NOTIFICATION_CATEGORY_OPTIONS = [
   'schedules',
@@ -88,17 +98,20 @@ export const NOTIFICATION_CATEGORY_OPTIONS = [
   'ministries',
   'events',
   'church',
+  'billing',
 ] as const satisfies readonly NotificationCategory[];
 
 /** Each inbox kind's category (spec #1425); derived when read, never stored. */
 export const notificationKindCategories: NotificationKindCategories = {
   ...coreNotificationKindCategories,
   ...schedulingNotificationKindCategories,
+  ...billingNotificationKindCategories,
 };
 
 export const notificationMinistryIdReaders: NotificationMinistryIdReaders = {
   ...coreNotificationMinistryIdReaders,
   ...schedulingNotificationMinistryIdReaders,
+  ...billingNotificationMinistryIdReaders,
 };
 
 export function notificationCategoryOf({

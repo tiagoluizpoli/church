@@ -12,6 +12,7 @@ import type { CompositionRoot } from './composition-root.types';
 import type { CompositionRootDependencies } from './dependencies.types';
 import { buildServerConfig } from './server-config';
 import { CountMembersJob } from '@/modules/billing/application/count-members-job';
+import { NotifyTrialEndingJob } from '@/modules/billing/application/notify-trial-ending-job';
 import { ApplyModuleTurnOffsJob } from '@/modules/core/application/apply-module-turn-offs-job';
 import { CompleteOwnershipTransfersJob } from '@/modules/core/application/complete-ownership-transfers-job';
 
@@ -53,6 +54,9 @@ export function createCompositionRoot(
     ownershipTransferRepository,
     churchModuleRepository,
     memberCountRepository,
+    moduleTrialRepository,
+    billingAudienceRepository,
+    unitOfWork,
   } = repositories;
   const timedJobs: TimedJob[] = [
     new PruneSentOutboxJob({ outboxRepository, policy: config.outbox }),
@@ -67,6 +71,14 @@ export function createCompositionRoot(
       policy: config.moduleTurnOff,
     }),
     new CountMembersJob({ memberCountRepository, policy: config.billing }),
+    new NotifyTrialEndingJob({
+      moduleTrialRepository,
+      billingAudienceRepository,
+      listPrices: managers.moduleSwitchBilling,
+      notifications: managers.billingNotifications,
+      unitOfWork,
+      policy: config.billing,
+    }),
   ];
   const { pollIntervalMs, runLimitMs, backoffCapMinutes, reportAfterFailures } =
     config.timedWork;

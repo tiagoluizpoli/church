@@ -332,4 +332,33 @@ export const notificationKindCases: Record<
     category: 'church',
     ministryIds: [],
   },
+  // A billing notice names no Ministry either (spec #1550).
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  trial_ending: {
+    payload: {
+      kind: 'trial_ending',
+      data: {
+        module: 'scheduling',
+        lastDay: parseCalendarDay({ value: '2026-11-30' }),
+        daysBefore: 7,
+        priceReais: 69,
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  module_turned_off: {
+    payload: {
+      kind: 'module_turned_off',
+      data: {
+        module: 'scheduling',
+        appliedAt: parseInstant({ value: '2027-01-01T03:00:00.000Z' }),
+        churchTimezone: TIMEZONE,
+        audience: 'manager',
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
 };

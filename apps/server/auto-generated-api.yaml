@@ -25873,6 +25873,7 @@ paths:
               - ministries
               - events
               - church
+              - billing
           in: query
           name: category
           required: false
@@ -25935,6 +25936,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -26022,6 +26024,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -26102,6 +26105,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -26182,6 +26186,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -26268,6 +26273,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -26459,6 +26465,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -26538,6 +26545,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -26744,6 +26752,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -26846,6 +26855,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -26936,6 +26946,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -27021,6 +27032,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -27106,6 +27118,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -27188,6 +27201,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -27289,6 +27303,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -27346,6 +27361,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -27406,6 +27422,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -27475,6 +27492,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -27544,6 +27562,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -27588,6 +27607,154 @@ paths:
                                 - churchTimezone
                                 - cancelReason
                               additionalProperties: false
+                            createdAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            readAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          required:
+                            - id
+                            - kind
+                            - category
+                            - data
+                            - createdAt
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            kind:
+                              type: string
+                              enum:
+                                - trial_ending
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
+                                - church
+                                - billing
+                            data:
+                              type: object
+                              properties:
+                                module:
+                                  type: string
+                                  minLength: 1
+                                lastDay:
+                                  type: string
+                                  format: date
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                                daysBefore:
+                                  type: integer
+                                  minimum: 0
+                                  exclusiveMinimum: true
+                                  maximum: 9007199254740991
+                                priceReais:
+                                  nullable: true
+                                  type: integer
+                                  minimum: 0
+                                  maximum: 9007199254740991
+                              required:
+                                - module
+                                - lastDay
+                                - daysBefore
+                                - priceReais
+                              additionalProperties: false
+                            createdAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            readAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          required:
+                            - id
+                            - kind
+                            - category
+                            - data
+                            - createdAt
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            kind:
+                              type: string
+                              enum:
+                                - module_turned_off
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
+                                - church
+                                - billing
+                            data:
+                              oneOf:
+                                - type: object
+                                  properties:
+                                    module:
+                                      type: string
+                                      minLength: 1
+                                    appliedAt:
+                                      type: string
+                                      format: date-time
+                                      pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                    churchTimezone:
+                                      type: string
+                                      minLength: 1
+                                    audience:
+                                      type: string
+                                      enum:
+                                        - billing
+                                    priceReais:
+                                      nullable: true
+                                      type: integer
+                                      minimum: 0
+                                      maximum: 9007199254740991
+                                  required:
+                                    - module
+                                    - appliedAt
+                                    - churchTimezone
+                                    - audience
+                                    - priceReais
+                                  additionalProperties: false
+                                - type: object
+                                  properties:
+                                    module:
+                                      type: string
+                                      minLength: 1
+                                    appliedAt:
+                                      type: string
+                                      format: date-time
+                                      pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                    churchTimezone:
+                                      type: string
+                                      minLength: 1
+                                    audience:
+                                      type: string
+                                      enum:
+                                        - manager
+                                  required:
+                                    - module
+                                    - appliedAt
+                                    - churchTimezone
+                                    - audience
+                                  additionalProperties: false
                             createdAt:
                               type: string
                               format: date-time
@@ -34414,6 +34581,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -34501,6 +34669,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -34581,6 +34750,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -34661,6 +34831,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -34747,6 +34918,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -34938,6 +35110,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -35017,6 +35190,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -35223,6 +35397,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -35325,6 +35500,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -35415,6 +35591,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -35500,6 +35677,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -35585,6 +35763,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -35667,6 +35846,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -35768,6 +35948,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -35825,6 +36006,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -35885,6 +36067,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -35954,6 +36137,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -36023,6 +36207,7 @@ paths:
                                 - ministries
                                 - events
                                 - church
+                                - billing
                             data:
                               type: object
                               properties:
@@ -36067,6 +36252,154 @@ paths:
                                 - churchTimezone
                                 - cancelReason
                               additionalProperties: false
+                            createdAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            readAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          required:
+                            - id
+                            - kind
+                            - category
+                            - data
+                            - createdAt
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            kind:
+                              type: string
+                              enum:
+                                - trial_ending
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
+                                - church
+                                - billing
+                            data:
+                              type: object
+                              properties:
+                                module:
+                                  type: string
+                                  minLength: 1
+                                lastDay:
+                                  type: string
+                                  format: date
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                                daysBefore:
+                                  type: integer
+                                  minimum: 0
+                                  exclusiveMinimum: true
+                                  maximum: 9007199254740991
+                                priceReais:
+                                  nullable: true
+                                  type: integer
+                                  minimum: 0
+                                  maximum: 9007199254740991
+                              required:
+                                - module
+                                - lastDay
+                                - daysBefore
+                                - priceReais
+                              additionalProperties: false
+                            createdAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            readAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          required:
+                            - id
+                            - kind
+                            - category
+                            - data
+                            - createdAt
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            kind:
+                              type: string
+                              enum:
+                                - module_turned_off
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
+                                - church
+                                - billing
+                            data:
+                              oneOf:
+                                - type: object
+                                  properties:
+                                    module:
+                                      type: string
+                                      minLength: 1
+                                    appliedAt:
+                                      type: string
+                                      format: date-time
+                                      pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                    churchTimezone:
+                                      type: string
+                                      minLength: 1
+                                    audience:
+                                      type: string
+                                      enum:
+                                        - billing
+                                    priceReais:
+                                      nullable: true
+                                      type: integer
+                                      minimum: 0
+                                      maximum: 9007199254740991
+                                  required:
+                                    - module
+                                    - appliedAt
+                                    - churchTimezone
+                                    - audience
+                                    - priceReais
+                                  additionalProperties: false
+                                - type: object
+                                  properties:
+                                    module:
+                                      type: string
+                                      minLength: 1
+                                    appliedAt:
+                                      type: string
+                                      format: date-time
+                                      pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                    churchTimezone:
+                                      type: string
+                                      minLength: 1
+                                    audience:
+                                      type: string
+                                      enum:
+                                        - manager
+                                  required:
+                                    - module
+                                    - appliedAt
+                                    - churchTimezone
+                                    - audience
+                                  additionalProperties: false
                             createdAt:
                               type: string
                               format: date-time

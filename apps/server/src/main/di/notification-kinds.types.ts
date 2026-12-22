@@ -1,4 +1,5 @@
 import type { notificationKindDataSchemas } from './notification-kinds';
+import type { BillingNotificationCategory } from '@/modules/billing/domain/billing-notification-kinds';
 import type {
   CoreNotificationCategory,
   InboxKindCategories,
@@ -12,7 +13,8 @@ export type NotificationKind = keyof typeof notificationKindDataSchemas;
 /** Every inbox group, of every Module. */
 export type NotificationCategory =
   | CoreNotificationCategory
-  | SchedulingNotificationCategory;
+  | SchedulingNotificationCategory
+  | BillingNotificationCategory;
 
 /** Every inbox kind with its category: a kind left out fails type-checking. */
 export type NotificationKindCategories = InboxKindCategories<

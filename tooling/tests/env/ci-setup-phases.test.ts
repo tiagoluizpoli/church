@@ -277,13 +277,16 @@ describe('CI setup phase bounds and reporting', () => {
 
 describe('pull request triggers and bases (#1558)', () => {
   const DEVELOP_BASES =
-    "(github.base_ref == 'develop' || github.base_ref == 'develop-modules')";
+    "(github.base_ref == 'develop' || github.base_ref == 'develop-modules' || startsWith(github.base_ref, 'spec/'))";
 
-  it('runs on pull requests into master, develop and develop-modules', () => {
+  // A ticket's draft PR into its spec branch runs the Develop Gate as the
+  // ticket's full check (retro 2026-12-22, point 4).
+  it('runs on pull requests into master, develop, develop-modules and spec branches', () => {
     expect(workflow.on.pull_request?.branches).toEqual([
       'master',
       'develop',
       'develop-modules',
+      'spec/**',
     ]);
   });
 
@@ -292,7 +295,7 @@ describe('pull request triggers and bases (#1558)', () => {
     expect(workflow.on.push?.branches).toEqual(['develop', 'develop-modules']);
   });
 
-  it('runs the develop jobs for a develop or develop-modules base', () => {
+  it('runs the develop jobs for a develop, develop-modules or spec base', () => {
     for (const worker of DEVELOP_WORKERS) {
       expect(workflow.jobs[worker]?.if).toBe(
         `github.event_name == 'pull_request' && ${DEVELOP_BASES}`,

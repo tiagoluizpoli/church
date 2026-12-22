@@ -93,9 +93,10 @@ which run they reuse, so committing exactly the content a green
 `validate:affected` checked, dirty or not, lets `git push` skip the hook's
 validation. Any other edit or untracked file, a commit or amend with different
 content, or a moved merge-base validates again; the seed-impact check still
-runs before a pass is reused. Runs with `--base`, `--e2e`,
-`--only-e2e`, `--skip-e2e`, `--daily-gate`, `--dry-run` or under CI neither
-reuse nor record a pass.
+runs before a pass is reused. A `validate:affected --skip-e2e` pass records
+`no-docker`, since it ran every step that tier runs but no E2E. Runs with
+`--base`, `--e2e`, `--only-e2e`, `--daily-gate`, `--dry-run` or under CI
+neither reuse nor record a pass.
 
 `validate:affected` runs lint, its guards and typecheck first and stops on a
 failure; then unit tests run concurrently with integration tests, then E2E

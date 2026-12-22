@@ -200,6 +200,9 @@ describe('a Ministry page while Scheduling is off', () => {
     const toggle = await screen.findByRole('switch', {
       name: m.ministry_module_volunteer_scheduling_name(),
     });
+    // The page reads the Module twice; a slow second read lands after the PATCH.
+    const READ = `GET /api/v1/ministries/${MINISTRY_ID}/scheduling`;
+    await waitFor(() => expect(schedulingRequests).toEqual([READ, READ]));
     isOff = true;
 
     await userEvent.click(toggle);
@@ -209,7 +212,11 @@ describe('a Ministry page while Scheduling is off', () => {
         screen.queryByRole('heading', { name: m.ministry_modules_title() }),
       ).toBeNull(),
     );
-    expect(schedulingRequests.at(-1)).toMatch(/^PATCH /);
+    expect(schedulingRequests).toEqual([
+      READ,
+      READ,
+      `PATCH /api/v1/ministries/${MINISTRY_ID}/scheduling`,
+    ]);
     expect(
       screen.getByRole('heading', { name: m.ministry_archive_title() }),
     ).toBeVisible();

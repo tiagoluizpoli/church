@@ -64,6 +64,19 @@ export function rangeText({ from, upTo }: MemberRangeView): string {
       });
 }
 
+/** A Member Range's bounds alone, for a label that already says "Faixa": "151 a 500 membros". */
+export function rangeValue({ from, upTo }: MemberRangeView): string {
+  if (upTo === null) {
+    return m.church_modules_range_value_last({ above: formatCount(from - 1) });
+  }
+  return from === 0
+    ? m.church_modules_range_value_first({ upTo: formatCount(upTo) })
+    : m.church_modules_range_value_between({
+        from: formatCount(from),
+        upTo: formatCount(upTo),
+      });
+}
+
 const totalText = (centavos: number) =>
   centavos === 0 ? m.next_bill_nothing() : formatCentavos(centavos);
 

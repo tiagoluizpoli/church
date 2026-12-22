@@ -431,7 +431,6 @@ describe('builder read', () => {
       roleId: role.id,
       peopleNeeded: 2,
     });
-    const placed = [];
     for (const name of ['Ana', 'Bruno']) {
       const person = await buildVolunteerWithMembership({
         db,
@@ -442,22 +441,23 @@ describe('builder read', () => {
         roleIds: [role.id],
         ministryAccessLevel: 'volunteer',
       });
-      placed.push(
-        await buildAssignment({
-          db,
-          churchId: seed.churchAId,
-          participationId: graph.participation.id,
-          shiftId: shift.id,
-          volunteerId: person.volunteer.id,
-          roleId: role.id,
-          shiftRequirementId: requirement.id,
-          status: 'pending',
-        }),
-      );
+      await buildAssignment({
+        db,
+        churchId: seed.churchAId,
+        participationId: graph.participation.id,
+        shiftId: shift.id,
+        volunteerId: person.volunteer.id,
+        roleId: role.id,
+        shiftRequirementId: requirement.id,
+        status: 'pending',
+      });
     }
     const url = `/api/v1/assign/cycles/${cycle.id}/builder?ministryId=${seed.ministryAId}`;
     const before = (await app.inject({ method: 'GET', url })).json();
-    const gone = placed[0]?.id as string;
+    const assignmentsOf = (board: typeof before) =>
+      board.events[0].eventTimeBlocks[0].shifts[0].assignments;
+    // The board orders a Shift's places by ID: empty the one it shows first.
+    const gone = assignmentsOf(before)[0].id as string;
 
     await db
       .update(assignment)
@@ -465,8 +465,6 @@ describe('builder read', () => {
       .where(eq(assignment.id, gone));
     const after = (await app.inject({ method: 'GET', url })).json();
 
-    const assignmentsOf = (board: typeof before) =>
-      board.events[0].eventTimeBlocks[0].shifts[0].assignments;
     expect(assignmentsOf(before)).toHaveLength(2);
     // The same board, with that one place unnamed: every count and order kept.
     expect(after).toEqual({

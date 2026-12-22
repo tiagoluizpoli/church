@@ -728,8 +728,9 @@ describe('Volunteer reads of a place whose Person deleted their account', () => 
     await emptyTheirLink();
     const after = await app.inject({ method: 'GET', url });
 
-    expect(before.statusCode).toBe(403);
-    expect(after.statusCode).toBe(403);
+    // Anyone else's Assignment is hidden as not found, and stays so once unnamed.
+    expect(before.statusCode).toBe(404);
+    expect(after.statusCode).toBe(404);
     expect(after.json().error).toBe(before.json().error);
   });
 });

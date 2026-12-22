@@ -172,7 +172,7 @@ export function CycleBuilderDateStrip({
             if (event.key === 'Escape') clear();
           }}
           className={cn(
-            'flex h-10 w-24 shrink-0 items-center justify-center gap-1 rounded-lg border px-2 font-semibold text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+            'flex h-10 w-24 shrink-0 items-center justify-center gap-1 rounded-lg border px-2 font-semibold text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
             count === 0
               ? 'cursor-default border-border border-dashed bg-card text-muted-foreground'
               : 'border-primary bg-primary/10 text-primary hover:bg-primary/15',
@@ -253,7 +253,7 @@ export function CycleBuilderDateStrip({
                         }
                         onKeyDown={(event) => onChipKeyDown({ event, date })}
                         className={cn(
-                          'relative flex h-10 shrink-0 items-center gap-1.5 overflow-hidden rounded-lg border border-border bg-card pr-2.5 pl-2 text-sm outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                          'relative flex h-10 shrink-0 items-center gap-1.5 overflow-hidden rounded-lg border border-border bg-card pr-2.5 pl-2 text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50',
                           'aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:hover:bg-primary/15',
                           isTouch && 'h-11',
                         )}

@@ -276,7 +276,9 @@ describe('/app/ministries/$ministryId/operational (roles panel)', () => {
       }),
     );
 
-    expect(archiveMinistryRole).toHaveBeenCalledWith(MINISTRY_ID, SINGER_ID);
+    expect(archiveMinistryRole).toHaveBeenCalledWith(MINISTRY_ID, SINGER_ID, {
+      confirmRemoval: false,
+    });
     await waitFor(async () => expect(await roleRows()).toEqual(['drums']));
   });
 

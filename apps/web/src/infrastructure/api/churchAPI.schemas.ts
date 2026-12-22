@@ -6777,6 +6777,13 @@ export type RenameMinistryRole503 = {
   message: string;
 };
 
+/**
+ * @nullable
+ */
+export type ArchiveMinistryRoleBody = {
+  confirmRemoval?: boolean;
+} | null;
+
 export type ArchiveMinistryRole401 = {
   error: string;
   message: string;
@@ -6818,6 +6825,10 @@ export type ArchiveMinistryRole409 = {
   ministryName: string;
   templateTimeBlockId: string;
 })[];
+  removable?: {
+  ministryId: string;
+  ministryName: string;
+}[];
 };
 
 export type ArchiveMinistryRole422 = {
@@ -7438,6 +7449,13 @@ export type RenameSector503 = {
   message: string;
 };
 
+/**
+ * @nullable
+ */
+export type ArchiveSectorBody = {
+  confirmRemoval?: boolean;
+} | null;
+
 export type ArchiveSector401 = {
   error: string;
   message: string;
@@ -7479,6 +7497,10 @@ export type ArchiveSector409 = {
   ministryName: string;
   templateTimeBlockId: string;
 })[];
+  removable?: {
+  ministryId: string;
+  ministryName: string;
+}[];
 };
 
 export type ArchiveSector422 = {

@@ -1,4 +1,5 @@
 import { m } from '@church/i18n/messages';
+import { getLocale } from '@church/i18n/runtime';
 import { Link } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import type {
@@ -7,13 +8,18 @@ import type {
   ArchiveBlocker,
   ArchiveBlockerListProps,
   ArchiveErrorInput,
+  ArchiveRemovableWarningProps,
   BlockerItemProps,
+  RemovableArchiveUse,
   UseArchiveDialogClassInput,
 } from '@/features/core/ministries/components/archive-blockers.types';
 import { ModuleTurnOnHint } from '@/shared/components/module-turn-on-hint';
 import { useModuleOff } from '@/shared/hooks/use-module-off';
 
-export type { ArchiveBlocker } from '@/features/core/ministries/components/archive-blockers.types';
+export type {
+  ArchiveBlocker,
+  RemovableArchiveUse,
+} from '@/features/core/ministries/components/archive-blockers.types';
 
 /** The typed locations of a refused archive, or undefined for any other failure. */
 export function archiveBlockersOf({
@@ -22,6 +28,39 @@ export function archiveBlockersOf({
   if (!isAxiosError<ArchiveBlockedBody>(error)) return undefined;
   if (error.response?.status !== 409) return undefined;
   return error.response.data?.blockers;
+}
+
+/**
+ * The Ministries whose Configuração padrão a confirmed archive changes: given
+ * only while Scheduling is off and nothing else blocks.
+ */
+export function archiveRemovableOf({
+  error,
+}: ArchiveErrorInput): RemovableArchiveUse[] | undefined {
+  if (!isAxiosError<ArchiveBlockedBody>(error)) return undefined;
+  if (error.response?.status !== 409) return undefined;
+  const removable = error.response.data?.removable;
+  return removable && removable.length > 0 ? removable : undefined;
+}
+
+const REMOVABLE_TEXTS = {
+  role: m.ministry_role_in_usual_setup_removable,
+  sector: m.ministry_sector_in_usual_setup_removable,
+};
+
+/** The warning before an archive takes the item out of these Configurações padrão. */
+export function ArchiveRemovableWarning({
+  item,
+  removable,
+}: ArchiveRemovableWarningProps) {
+  const ministries = new Intl.ListFormat(getLocale(), {
+    type: 'conjunction',
+  }).format(removable.map(({ ministryName }) => ministryName));
+  return (
+    <p className="text-sm" role="alert">
+      {REMOVABLE_TEXTS[item]({ ministries })}
+    </p>
+  );
 }
 
 /** Each location opens in a new tab, keeping this page's context. */
@@ -67,8 +106,10 @@ const OFF_TEXTS = {
 };
 
 /**
- * The refusal while Scheduling is off. A Configuração padrão doesn't end by
- * itself, so it never offers waiting, also when an Event blocks too.
+ * The refusal while Scheduling is off. A future Shift's text wins: removing
+ * the Configuração padrão lines alone wouldn't let the archive through. A
+ * Configuração padrão alone is removable while off, so its refusal comes
+ * only from a server that has Scheduling on again, and never offers waiting.
  * Cancelling the Event is no way out: a cancelled one still blocks here.
  */
 function ArchiveBlockedWhileOff({
@@ -76,7 +117,7 @@ function ArchiveBlockedWhileOff({
   blockers,
 }: ArchiveBlockedWhileOffProps) {
   const texts = OFF_TEXTS[item];
-  if (blockers.some(({ kind }) => kind === 'usual_setup')) {
+  if (blockers.every(({ kind }) => kind === 'usual_setup')) {
     return (
       <div className="space-y-2 text-sm" role="alert">
         <p>{texts.usualSetup()}</p>
@@ -105,12 +146,13 @@ function ArchiveBlockedWhileOff({
   );
 }
 
-/** The refusal while Scheduling is off is several lines of text: a wider dialog stays wider than tall. */
+/** The refusal or warning while Scheduling is off is several lines of text: a wider dialog stays wider than tall. */
 export function useArchiveDialogClass({
   blockers = [],
+  removable = [],
 }: UseArchiveDialogClassInput): string | undefined {
   const schedulingOff = useModuleOff({ module: 'scheduling' });
-  return schedulingOff && blockers.length > 0
+  return (schedulingOff && blockers.length > 0) || removable.length > 0
     ? 'data-[size=default]:sm:max-w-2xl'
     : undefined;
 }

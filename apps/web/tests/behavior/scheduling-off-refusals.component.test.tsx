@@ -350,21 +350,29 @@ describe('archiving something in use', () => {
   });
 
   it.each(
-    CASES.flatMap((given) => [
-      { ...given, also: 'alone', blockers: [usualSetup] },
-      {
-        ...given,
-        also: 'and a future Shift',
-        blockers: [requirement('b-1'), usualSetup],
-      },
-    ]),
-  )('never offers $who to wait for a $item in a Configuração padrão, $also', async (given) => {
-    given.refuse(given.blockers);
+    CASES,
+  )('never offers $who to wait for a $item in a Configuração padrão alone', async (given) => {
+    given.refuse([usualSetup]);
     await archive(given);
 
     const lines = await refusalLines();
     expect(lines).toEqual([given.inUsualSetup, given.hint]);
     expect(lines.join(' ')).not.toMatch(WAITING);
+  });
+
+  // Spec #1550 section 14: removing the Configuração padrão lines alone wouldn't let it through.
+  it.each(
+    CASES,
+  )('offers $who the future-Shift text for a $item in a Configuração padrão and a future Shift', async (given) => {
+    given.refuse([requirement('b-1'), usualSetup]);
+    await archive(given);
+
+    expect(await refusalLines()).toEqual([
+      given.inEvents,
+      'Novembro',
+      'Espere esses eventos terminarem e arquive depois. Com a Escala de voluntários ligada, dá para mudar isso antes.',
+      given.hint,
+    ]);
   });
 
   it('names the Cycles and the ways out for a Ministry', async () => {
@@ -394,5 +402,95 @@ describe('archiving something in use', () => {
       'Com a Escala de voluntários ligada, também dá para tirar o ministério deles.',
       TURN_ON,
     ]);
+  });
+});
+
+describe('archiving something only a Configuração padrão uses, while Scheduling is off', () => {
+  const removable = [
+    { ministryId: 'ministry-1', ministryName: 'Louvor' },
+    { ministryId: 'ministry-2', ministryName: 'Recepção' },
+  ];
+  const ITEMS = [
+    {
+      item: 'Role',
+      record: 'Baixo',
+      call: admin.archiveMinistryRole,
+      code: 'ROLE_IN_USE',
+      ids: ['ministry-1', 'r-1'],
+      ui: <MinistryRoles key="role" ministryId="ministry-1" />,
+      action: () => m.ministry_roles_archive(),
+      confirm: () => m.ministry_roles_archive_confirm(),
+      warning:
+        'Esta função está na Configuração padrão de: Louvor e Recepção. Ao arquivar, ela sai dessas configurações. Isso não pode ser desfeito.',
+    },
+    {
+      item: 'Sector',
+      record: 'Palco',
+      call: admin.archiveSector,
+      code: 'SECTOR_IN_USE',
+      ids: ['ministry-1', 's-1'],
+      ui: <SectorRegistry key="sector" ministryId="ministry-1" />,
+      action: () => m.sectors_archive(),
+      confirm: () => m.sectors_archive_confirm(),
+      warning:
+        'Este setor está na Configuração padrão de: Louvor e Recepção. Ao arquivar, ele sai dessas configurações. Isso não pode ser desfeito.',
+    },
+  ];
+
+  async function askToArchive(given: (typeof ITEMS)[number]) {
+    given.call.mockRejectedValueOnce(
+      refusal({ error: given.code, blockers: [], removable }),
+    );
+    const user = render(given.ui);
+    await screen.findAllByText(given.record);
+    await chooseRowAction({
+      user,
+      record: given.record,
+      action: given.action(),
+    });
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(
+      within(dialog).getByRole('button', { name: given.confirm() }),
+    );
+    return { user, dialog };
+  }
+
+  it.each(
+    ITEMS,
+  )('warns which Ministries lose the $item, then removes and archives', async (given) => {
+    const { user, dialog } = await askToArchive(given);
+    given.call.mockResolvedValueOnce(undefined);
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      given.warning,
+    );
+    expect(given.call).toHaveBeenLastCalledWith(...given.ids, {
+      confirmRemoval: false,
+    });
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Remover e arquivar' }),
+    );
+
+    expect(given.call).toHaveBeenCalledTimes(2);
+    expect(given.call).toHaveBeenLastCalledWith(...given.ids, {
+      confirmRemoval: true,
+    });
+  });
+
+  it.each(
+    ITEMS,
+  )('changes nothing when the $item warning is cancelled', async (given) => {
+    const { user, dialog } = await askToArchive(given);
+    await within(dialog).findByRole('alert');
+
+    await user.click(
+      within(dialog).getByRole('button', { name: m.ministries_cancel() }),
+    );
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(given.call).toHaveBeenCalledOnce();
+    expect(given.call).not.toHaveBeenCalledWith(...given.ids, {
+      confirmRemoval: true,
+    });
   });
 });

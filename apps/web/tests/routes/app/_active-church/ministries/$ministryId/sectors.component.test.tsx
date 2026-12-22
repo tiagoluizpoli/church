@@ -224,7 +224,9 @@ describe('/app/ministries/$ministryId/operational (sectors panel)', () => {
       within(dialog).getByRole('button', { name: m.sectors_archive_confirm() }),
     );
 
-    expect(archiveSector).toHaveBeenCalledWith(MINISTRY_ID, STAGE.id);
+    expect(archiveSector).toHaveBeenCalledWith(MINISTRY_ID, STAGE.id, {
+      confirmRemoval: false,
+    });
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
   });
 
@@ -354,7 +356,9 @@ describe('/app/ministries/$ministryId/operational (sectors panel)', () => {
       }),
     );
 
-    expect(archiveSector).toHaveBeenCalledWith(MINISTRY_ID, STAGE.id);
+    expect(archiveSector).toHaveBeenCalledWith(MINISTRY_ID, STAGE.id, {
+      confirmRemoval: false,
+    });
     const add = await screen.findByRole('dialog');
     expect(
       within(add).getByRole('heading', { name: m.sectors_add() }),

@@ -29,7 +29,10 @@ import { Spinner } from '@/components/ui/spinner';
 import {
   type ArchiveBlocker,
   ArchiveBlockerList,
+  ArchiveRemovableWarning,
   archiveBlockersOf,
+  archiveRemovableOf,
+  type RemovableArchiveUse,
   useArchiveDialogClass,
 } from '@/features/core/ministries/components/archive-blockers';
 import { MinistryNameForm } from '@/features/core/ministries/components/ministry-name-form';
@@ -218,21 +221,27 @@ function ArchiveRoleDialog({
 }: ArchiveRoleDialogProps) {
   const [pending, setPending] = useState(false);
   const [blockers, setBlockers] = useState<ArchiveBlocker[]>();
-  const className = useArchiveDialogClass({ blockers });
+  const [removable, setRemovable] = useState<RemovableArchiveUse[]>();
+  const className = useArchiveDialogClass({ blockers, removable });
   const [failed, setFailed] = useState(false);
 
   const confirm = async () => {
     setPending(true);
     setFailed(false);
     try {
-      await adminApi.archiveMinistryRole(ministryId, role.id);
+      // Sent only once the warning named what it removes.
+      await adminApi.archiveMinistryRole(ministryId, role.id, {
+        confirmRemoval: removable !== undefined,
+      });
       toast.success(m.ministry_roles_archived_toast());
       await onArchived();
       onClose();
     } catch (error) {
-      const found = archiveBlockersOf({ error });
+      const toRemove = archiveRemovableOf({ error });
+      const found = toRemove ? undefined : archiveBlockersOf({ error });
+      setRemovable(toRemove);
       setBlockers(found);
-      setFailed(!found);
+      setFailed(!toRemove && !found);
     } finally {
       setPending(false);
     }
@@ -254,6 +263,9 @@ function ArchiveRoleDialog({
             {m.ministry_roles_archive_description()}
           </AlertDialogDescription>
         </AlertDialogHeader>
+        {removable ? (
+          <ArchiveRemovableWarning item="role" removable={removable} />
+        ) : null}
         {blockers ? (
           <ArchiveBlockerList
             item="role"
@@ -279,7 +291,9 @@ function ArchiveRoleDialog({
             {pending ? <Spinner /> : null}
             {pending
               ? m.ministry_roles_archiving()
-              : m.ministry_roles_archive_confirm()}
+              : removable
+                ? m.ministry_item_remove_and_archive()
+                : m.ministry_roles_archive_confirm()}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

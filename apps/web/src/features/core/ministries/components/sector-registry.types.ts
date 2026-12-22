@@ -1,4 +1,7 @@
-import type { ArchiveBlocker } from '@/features/core/ministries/components/archive-blockers';
+import type {
+  ArchiveBlocker,
+  RemovableArchiveUse,
+} from '@/features/core/ministries/components/archive-blockers';
 import type { ListSectors200SectorsItem } from '@/infrastructure/api/churchAPI.schemas';
 
 export type Sector = ListSectors200SectorsItem;
@@ -37,4 +40,6 @@ export interface Refusal {
   blockers: ArchiveBlocker[];
   /** A failure, not a rule refusal: the dialog keeps its confirm button to try again. */
   retryable: boolean;
+  /** While Scheduling is off: confirming again removes the Sector from these Configurações padrão. */
+  removable?: RemovableArchiveUse[];
 }

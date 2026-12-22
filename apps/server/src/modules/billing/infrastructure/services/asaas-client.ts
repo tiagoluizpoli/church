@@ -279,7 +279,7 @@ export class AsaasClient implements AsaasApi {
     headers.set('access_token', this.apiKey);
     if (body !== undefined) headers.set('content-type', 'application/json');
     const response = await this.http(
-      new Request(url, {
+      new Request(url.toString(), {
         method,
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),

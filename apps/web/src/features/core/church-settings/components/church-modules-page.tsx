@@ -614,10 +614,17 @@ export function ChurchModulesPage() {
           </p>
         ) : null}
       </WorkspaceIntroPanel>
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,48rem)_minmax(18rem,24rem)]">
+      {/* Placed by order: the list and the Bill side by side, what is always included below the list. */}
+      <div
+        className={
+          seesBills
+            ? 'grid items-start gap-4 lg:grid-cols-[minmax(0,48rem)_minmax(18rem,24rem)]'
+            : 'grid gap-4'
+        }
+      >
         <section
           aria-labelledby={listTitleId}
-          className="surface-panel max-w-3xl space-y-4 p-4 lg:col-start-1"
+          className="surface-panel max-w-3xl space-y-4 p-4"
         >
           <h2 id={listTitleId} className="font-semibold text-lg">
             {m.church_modules_list_title()}
@@ -645,14 +652,10 @@ export function ChurchModulesPage() {
             </Pending>
           )}
         </section>
-        {seesBills ? (
-          <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
-            <NextBillPanel changes={changes} nameOf={nameOf} />
-          </div>
-        ) : null}
+        {seesBills ? <NextBillPanel changes={changes} nameOf={nameOf} /> : null}
         <section
           aria-labelledby={includedTitleId}
-          className="surface-panel max-w-3xl space-y-3 p-4 lg:col-start-1"
+          className="surface-panel max-w-3xl space-y-3 p-4"
         >
           <div className="space-y-1">
             <h2 id={includedTitleId} className="font-semibold text-lg">

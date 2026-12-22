@@ -85,7 +85,7 @@ export function NextBillPanel({ changes, nameOf }: NextBillPanelProps) {
     <section
       aria-labelledby={titleId}
       aria-busy={query.isFetching}
-      className="surface-panel space-y-4 p-4 lg:sticky lg:top-20"
+      className="surface-panel space-y-4 p-4"
     >
       <div className="space-y-1">
         <div className="flex flex-wrap items-center gap-2">

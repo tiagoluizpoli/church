@@ -155,11 +155,12 @@ describe('who opens Faturamento', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Faturamento' }),
     ).toHaveFocus();
-    expect(
-      await screen.findByText(
-        'Maior número de membros este mês: 212 · faixa de 151 a 500 membros',
-      ),
-    ).toBeVisible();
+    expect(await screen.findByTestId('billing-range-chip')).toHaveTextContent(
+      'Faixa151 a 500 membros',
+    );
+    expect(screen.getByTestId('billing-count-chip')).toHaveTextContent(
+      'Maior número de membros neste mês212',
+    );
   });
 });
 

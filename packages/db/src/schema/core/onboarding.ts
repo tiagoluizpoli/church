@@ -298,12 +298,18 @@ export interface ChurchModuleChangedDetails {
   latestAt?: string;
 }
 
+/** `terms_accepted` details: the Terms of Use version the Owner accepted. */
+export interface TermsAcceptedDetails {
+  version: string;
+}
+
 /** Structured per-action facts; null on rows whose action records none. */
 export type IdentityAuditDetails =
   | ChurchAccessChangedDetails
   | AccessRoleChangedDetails
   | OwnershipTransferDetails
   | ChurchModuleChangedDetails
+  | TermsAcceptedDetails
   | MinistryRolesChangedDetails
   | MinistryMembershipEndedDetails
   | MinistryAccessChangedDetails

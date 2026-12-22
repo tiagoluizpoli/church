@@ -147,6 +147,7 @@ export type GetSetupProgress200 = {
   hasInvitedLeader: boolean;
   hasEventTemplate: boolean;
   hasEverOpenedCycle: boolean;
+  hasPaidModuleOn: boolean;
 };
 
 export type GetSetupProgress401 = {
@@ -5685,6 +5686,15 @@ export type GetChurchModules200OpenCyclesItem = {
   endDate: string;
 };
 
+/**
+ * @nullable
+ */
+export type GetChurchModules200Terms = {
+  version: string;
+  isAccepted: boolean;
+  mayAccept: boolean;
+} | null;
+
 export type GetChurchModules200 = {
   /**
      * @minimum -9007199254740991
@@ -5694,6 +5704,8 @@ export type GetChurchModules200 = {
   memberRange: GetChurchModules200MemberRange;
   modules: GetChurchModules200ModulesItem[];
   openCycles: GetChurchModules200OpenCyclesItem[];
+  /** @nullable */
+  terms: GetChurchModules200Terms;
 };
 
 export type GetChurchModules401 = {
@@ -5741,6 +5753,11 @@ export type UpdateChurchModulesBody = {
      * @maxItems 20
      */
   changes: UpdateChurchModulesBodyChangesItem[];
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  acceptedTermsVersion?: string;
 };
 
 export type UpdateChurchModules200MemberRange = {
@@ -5803,6 +5820,15 @@ export type UpdateChurchModules200OpenCyclesItem = {
   endDate: string;
 };
 
+/**
+ * @nullable
+ */
+export type UpdateChurchModules200Terms = {
+  version: string;
+  isAccepted: boolean;
+  mayAccept: boolean;
+} | null;
+
 export type UpdateChurchModules200 = {
   /**
      * @minimum -9007199254740991
@@ -5812,6 +5838,8 @@ export type UpdateChurchModules200 = {
   memberRange: UpdateChurchModules200MemberRange;
   modules: UpdateChurchModules200ModulesItem[];
   openCycles: UpdateChurchModules200OpenCyclesItem[];
+  /** @nullable */
+  terms: UpdateChurchModules200Terms;
 };
 
 export type UpdateChurchModules401 = {

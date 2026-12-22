@@ -3,32 +3,38 @@ import type { BillingModuleSwitchDependencies } from '../domain/contracts/applic
 import type { MemberCountRepository } from '../domain/contracts/infrastructure/member-count.repository';
 import type { ModuleTrialRepository } from '../domain/contracts/infrastructure/module-trial.repository';
 import type { PriceTableRepository } from '../domain/contracts/infrastructure/price-table.repository';
+import type { TermsRepository } from '../domain/contracts/infrastructure/terms.repository';
 import { memberRangeOf } from '../domain/services/pricing/member-range';
 import {
   chargeableFromOnTurnOn,
   trialDaysOf,
 } from '../domain/services/trial/trial-days';
 import type {
+  AcceptTermsInput,
+  ChurchTermsView,
   FindListPricesInput,
+  FindTermsInput,
   FindTrialsInput,
   IModuleSwitchBilling,
   ListPrices,
   MayTurnOnAnswer,
+  MayTurnOnInput,
   ModuleSwitchBillingInput,
   ModuleTrialView,
 } from '@/modules/core/domain/contracts/application/module-switch-billing';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
 
 /**
- * Billing's answers to the Module switch. A paid Module turns on only with a
- * price in effect for the Church's Member Range: it fails closed. Its first
- * turn-on starts its Trial.
+ * Billing's answers to the Module switch. A paid Module turns on only with the
+ * Terms in effect accepted and a price in effect for the Church's Member Range:
+ * it fails closed. Its first turn-on starts its Trial.
  */
 export class BillingModuleSwitch implements IModuleSwitchBilling {
   private readonly churchRepository: ChurchRepository;
   private readonly memberCountRepository: MemberCountRepository;
   private readonly moduleTrialRepository: ModuleTrialRepository;
   private readonly priceTableRepository: PriceTableRepository;
+  private readonly termsRepository: TermsRepository;
   private readonly trialDays: number;
 
   constructor({
@@ -36,12 +42,14 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
     memberCountRepository,
     moduleTrialRepository,
     priceTableRepository,
+    termsRepository,
     config,
   }: BillingModuleSwitchDependencies) {
     this.churchRepository = churchRepository;
     this.memberCountRepository = memberCountRepository;
     this.moduleTrialRepository = moduleTrialRepository;
     this.priceTableRepository = priceTableRepository;
+    this.termsRepository = termsRepository;
     this.trialDays = config.billing.trialDays;
   }
 
@@ -69,13 +77,34 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
     return { memberCount, memberRange: { from, upTo }, modules: prices };
   }
 
-  /** Asked under the Church lock, so the count and the price can't change before the turn-on. */
+  async findTerms({
+    churchId,
+    at,
+    tx,
+  }: FindTermsInput): Promise<ChurchTermsView | null> {
+    const repository = this.termsRepository;
+    const version = await repository.findVersionInEffect({ at, tx });
+    if (version === null) return null;
+    const isAccepted = await repository.isAccepted({ churchId, version, tx });
+    return { version, isAccepted };
+  }
+
+  /**
+   * Asked under the Church lock, so the Terms, the count and the price can't
+   * change before the turn-on.
+   */
   async mayTurnOn({
     churchId,
     module,
     at,
+    acceptedTermsVersion,
     tx,
-  }: ModuleSwitchBillingInput): Promise<MayTurnOnAnswer> {
+  }: MayTurnOnInput): Promise<MayTurnOnAnswer> {
+    const terms = await this.findTerms({ churchId, at, tx });
+    const isAccepting = acceptedTermsVersion === terms?.version;
+    if (!terms || !(terms.isAccepted || isAccepting)) {
+      return { allowed: false, reason: 'TERMS_NOT_ACCEPTED' };
+    }
     const {
       modules: [price],
     } = await this.findListPrices({ churchId, modules: [module], at, tx });
@@ -83,6 +112,16 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
       return { allowed: false, reason: 'MODULE_PRICE_MISSING' };
     }
     return { allowed: true };
+  }
+
+  async acceptTerms({
+    version,
+    ...acceptance
+  }: AcceptTermsInput): Promise<void> {
+    const { at, tx } = acceptance;
+    const inEffect = await this.termsRepository.findVersionInEffect({ at, tx });
+    if (version !== inEffect) return;
+    await this.termsRepository.saveAcceptance({ version, ...acceptance });
   }
 
   findEarliestTurnOff({ at }: ModuleSwitchBillingInput): Promise<Instant> {

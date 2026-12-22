@@ -134,6 +134,7 @@ export function buildManagers({
     priceTableRepository,
     memberCountRepository,
     moduleTrialRepository,
+    termsRepository,
     unitOfWork,
   },
   services: {
@@ -701,6 +702,7 @@ export function buildManagers({
         memberCountRepository,
         moduleTrialRepository,
         priceTableRepository,
+        termsRepository,
         config,
       }),
       switchableModules,

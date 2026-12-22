@@ -5,6 +5,7 @@ import type { UserId } from '../../branded-ids/user-id';
 import type { ChurchModule, ModuleTurnOff } from '../../entities/church-module';
 import type { IAuthorityManager } from './authority-manager';
 import type {
+  ChurchTermsView,
   IModuleSwitchBilling,
   MemberRangeView,
   ModuleListPrice,
@@ -22,6 +23,8 @@ import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-o
 
 export interface GetChurchModulesInput {
   churchId: ChurchId;
+  /** Who reads: the Terms say whether they may accept them. */
+  actorId: UserId;
 }
 
 /** One Module as its Church's Admins read it. */
@@ -37,6 +40,12 @@ export interface OpenCycleView {
   endDate: CalendarDay;
 }
 
+/** The Terms of Use in effect, as the reader sees them. */
+export interface ChurchModulesTermsView extends ChurchTermsView {
+  /** Only the Owner accepts them. */
+  mayAccept: boolean;
+}
+
 export interface ChurchModulesView {
   /** The Church's members, counted live, and the Member Range they fall in. */
   memberCount: number;
@@ -45,6 +54,8 @@ export interface ChurchModulesView {
   modules: ChurchModuleView[];
   /** Open Cycles that haven't ended in the Church's own day, newest first. */
   openCycles: OpenCycleView[];
+  /** Null with no version in effect: then no paid Module turns on. */
+  terms: ChurchModulesTermsView | null;
 }
 
 export interface ModuleChange {
@@ -61,6 +72,8 @@ interface ChurchModuleRequest {
 export interface UpdateChurchModulesRequest extends ChurchModuleRequest {
   /** At most one for each Module. */
   changes: ModuleChange[];
+  /** The Terms version accepted with the changes, honoured only from the Owner. */
+  acceptedTermsVersion?: string;
   /** The server's logger, told of a wait the operator set wrong. */
   logError: (message: string) => void;
 }
@@ -98,6 +111,11 @@ export interface FindMaxTurnOffWaitInput
 
 export interface MayChangeModulesInput extends ChurchModuleRequest {
   tx: TransactionContext;
+}
+
+export interface IsOwnerInput extends ChurchModuleRequest {
+  /** Omitted for a read outside any change. */
+  tx?: TransactionContext;
 }
 
 export interface IChurchModuleManager {

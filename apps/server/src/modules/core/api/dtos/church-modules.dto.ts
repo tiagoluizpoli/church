@@ -4,6 +4,7 @@ import { z } from 'zod';
 /** Any name: one a Church can't turn on or off is refused, not invalid. */
 const MODULE_NAME_MAX_LENGTH = 64;
 const MODULE_CHANGES_MAX = 20;
+const TERMS_VERSION_MAX_LENGTH = 32;
 
 const moduleNameSchema = z.string().min(1).max(MODULE_NAME_MAX_LENGTH);
 
@@ -50,6 +51,16 @@ export const churchModulesResponseSchema = z.object({
   openCycles: z.array(
     z.object({ name: z.string(), endDate: calendarDaySchema }),
   ),
+  /** The Terms of Use in effect; null with none, and then no paid Module turns on. */
+  terms: z
+    .object({
+      /** Its text is the Terms page of this version. */
+      version: z.string(),
+      isAccepted: z.boolean(),
+      /** Whether the caller may accept them: only the Owner. */
+      mayAccept: z.boolean(),
+    })
+    .nullable(),
 });
 
 export const churchModuleParamsSchema = z.object({ module: moduleNameSchema });
@@ -64,4 +75,10 @@ export const updateChurchModulesBodySchema = z.object({
         new Set(changes.map(({ module }) => module)).size === changes.length,
       { message: 'One change for each Module' },
     ),
+  /** The Terms version the Owner accepts with the changes. */
+  acceptedTermsVersion: z
+    .string()
+    .min(1)
+    .max(TERMS_VERSION_MAX_LENGTH)
+    .optional(),
 });

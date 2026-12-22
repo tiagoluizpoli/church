@@ -1,5 +1,6 @@
 import {
   invitation as churchInvitation,
+  churchModule,
   ministry,
   role,
   sector,
@@ -70,6 +71,7 @@ const NOTHING_SET_UP = {
   hasInvitedLeader: false,
   hasEventTemplate: false,
   hasEverOpenedCycle: false,
+  hasPaidModuleOn: false,
 };
 
 let app: FastifyTypedInstance;
@@ -143,6 +145,8 @@ beforeEach(async () => {
     userId: ADMIN,
     accessLevel: 'admin',
   });
+  // A new Church has no paid Module on (spec #1550); Church B keeps Scheduling on.
+  await db.delete(churchModule).where(eq(churchModule.churchId, CHURCH_A));
 });
 
 type Persona = 'admin' | 'member';
@@ -396,6 +400,26 @@ describe('GET /api/v1/admin/setup-progress', () => {
     expect(response.json()).toEqual({
       ...NOTHING_SET_UP,
       hasEverOpenedCycle: opened,
+    });
+  });
+
+  it.each([
+    ['on', true],
+    ['turned off', false],
+  ] as const)('reports a paid Module %s: %s', async (_name, isOn) => {
+    signIn();
+    await db.insert(churchModule).values({
+      churchId: CHURCH_A,
+      module: 'scheduling',
+      isOn,
+      changedAt: new Date('2026-11-01T10:00:00.000Z'),
+    });
+
+    const response = await getSetupProgress();
+
+    expect(response.json()).toEqual({
+      ...NOTHING_SET_UP,
+      hasPaidModuleOn: isOn,
     });
   });
 

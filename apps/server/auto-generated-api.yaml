@@ -377,6 +377,8 @@ paths:
                     type: boolean
                   hasEverOpenedCycle:
                     type: boolean
+                  hasPaidModuleOn:
+                    type: boolean
                 required:
                   - churchId
                   - hasMinistry
@@ -384,6 +386,7 @@ paths:
                   - hasInvitedLeader
                   - hasEventTemplate
                   - hasEverOpenedCycle
+                  - hasPaidModuleOn
                 additionalProperties: false
         "401":
           description: Default Response
@@ -12228,8 +12231,10 @@ paths:
         on, the turn-off that waits for a running time block, if any, with the
         latest time it applies, and its list price per month for the Church's
         Member Range, null with no price in effect. With them, the Church's
-        member count and Member Range, and the Open Cycles that haven't ended in
-        the Church's own day. Only the Owner and Admins."
+        member count and Member Range, the Open Cycles that haven't ended in the
+        Church's own day, and the Terms of Use in effect: their version, whether
+        the Church accepted them and whether the caller may (only the Owner).
+        Only the Owner and Admins."
       responses:
         "200":
           description: Default Response
@@ -12332,11 +12337,27 @@ paths:
                         - name
                         - endDate
                       additionalProperties: false
+                  terms:
+                    nullable: true
+                    type: object
+                    properties:
+                      version:
+                        type: string
+                      isAccepted:
+                        type: boolean
+                      mayAccept:
+                        type: boolean
+                    required:
+                      - version
+                      - isAccepted
+                      - mayAccept
+                    additionalProperties: false
                 required:
                   - memberCount
                   - memberRange
                   - modules
                   - openCycles
+                  - terms
                 additionalProperties: false
         "401":
           description: Default Response
@@ -12423,9 +12444,13 @@ paths:
         then it waits until none is, or until its latest time, whichever comes
         first. Asking for what already is changes nothing, and asking for `on`
         doesn't cancel a turn-off that waits. A Module that doesn't exist or is
-        always on is refused as not switchable, and turning on a Module with no
-        price in effect for the Church's Member Range is refused as
-        `MODULE_PRICE_MISSING`. Only the Owner and Admins."
+        always on is refused as not switchable, turning on a paid Module before
+        the Terms of Use in effect are accepted is refused as
+        `TERMS_NOT_ACCEPTED`, and turning on a Module with no price in effect
+        for the Church's Member Range is refused as `MODULE_PRICE_MISSING`.
+        `acceptedTermsVersion` accepts the Terms with the changes, all or none,
+        and only from the Owner: anyone else's is ignored, as is a version not
+        in effect. Only the Owner and Admins."
       requestBody:
         required: true
         content:
@@ -12449,6 +12474,10 @@ paths:
                     required:
                       - module
                       - isOn
+                acceptedTermsVersion:
+                  type: string
+                  minLength: 1
+                  maxLength: 32
               required:
                 - changes
       responses:
@@ -12553,11 +12582,27 @@ paths:
                         - name
                         - endDate
                       additionalProperties: false
+                  terms:
+                    nullable: true
+                    type: object
+                    properties:
+                      version:
+                        type: string
+                      isAccepted:
+                        type: boolean
+                      mayAccept:
+                        type: boolean
+                    required:
+                      - version
+                      - isAccepted
+                      - mayAccept
+                    additionalProperties: false
                 required:
                   - memberCount
                   - memberRange
                   - modules
                   - openCycles
+                  - terms
                 additionalProperties: false
         "401":
           description: Default Response

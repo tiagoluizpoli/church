@@ -8,6 +8,7 @@ import type { ChurchPermissionQuestion } from './permission-catalog.types';
 import type { MemberCountRepository } from '@/modules/billing/domain/contracts/infrastructure/member-count.repository';
 import type { ModuleTrialRepository } from '@/modules/billing/domain/contracts/infrastructure/module-trial.repository';
 import type { PriceTableRepository } from '@/modules/billing/domain/contracts/infrastructure/price-table.repository';
+import type { TermsRepository } from '@/modules/billing/domain/contracts/infrastructure/terms.repository';
 import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
 import type { IActiveChurchSelectionManager } from '@/modules/core/domain/contracts/application/active-church-selection-manager';
 import type { IAuthorityGuard } from '@/modules/core/domain/contracts/application/authority-guard';
@@ -166,6 +167,7 @@ export interface CompositionRootDependencies {
   schedulingMinistryRepository: SchedulingMinistryRepository;
   priceTableRepository: PriceTableRepository;
   moduleTrialRepository: ModuleTrialRepository;
+  termsRepository: TermsRepository;
   memberCountRepository: MemberCountRepository;
   unitOfWork: UnitOfWork;
   // Services

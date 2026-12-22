@@ -16,6 +16,7 @@ import type {
   FindMaxTurnOffWaitInput,
   GetChurchModulesInput,
   IChurchModuleManager,
+  IsOwnerInput,
   MayChangeModulesInput,
   ReadChurchModulesInput,
   UpdateChurchModulesOutcome,
@@ -91,6 +92,7 @@ export class DbChurchModuleManager implements IChurchModuleManager {
     churchId,
     actorId,
     changes,
+    acceptedTermsVersion,
     logError,
   }: UpdateChurchModulesRequest): Promise<UpdateChurchModulesOutcome> {
     const { switchableModules } = this;
@@ -102,6 +104,12 @@ export class DbChurchModuleManager implements IChurchModuleManager {
       if (!(await this.mayChange({ churchId, actorId, tx }))) {
         return { kind: 'forbidden' };
       }
+      // Anyone else's accepted version is ignored.
+      const accepted =
+        acceptedTermsVersion !== undefined &&
+        (await this.isOwner({ churchId, actorId, tx }))
+          ? acceptedTermsVersion
+          : undefined;
       const repository = this.churchModuleRepository;
       const stored = await repository.list({ churchId, tx });
       const stateOf = (module: string) =>
@@ -116,7 +124,10 @@ export class DbChurchModuleManager implements IChurchModuleManager {
       const asked = (module: string) => ({ churchId, module, at, tx });
       for (const { module, isOn } of needed) {
         if (!isOn) continue;
-        const answer = await billing.mayTurnOn(asked(module));
+        const answer = await billing.mayTurnOn({
+          ...asked(module),
+          acceptedTermsVersion: accepted,
+        });
         if (!answer.allowed) {
           return { kind: 'refused', module, reason: answer.reason };
         }
@@ -136,6 +147,10 @@ export class DbChurchModuleManager implements IChurchModuleManager {
         ? await this.findMaxTurnOffWaitMs({ logError, tx })
         : 0;
       const correlationId = crypto.randomUUID();
+      if (accepted !== undefined) {
+        const acceptance = { churchId, actorId, correlationId, at, tx };
+        await billing.acceptTerms({ ...acceptance, version: accepted });
+      }
       for (const { module, isOn } of needed) {
         const change = { churchId, module, actorId, correlationId, at, tx };
         const earliest = earliestOf.get(module);
@@ -150,7 +165,7 @@ export class DbChurchModuleManager implements IChurchModuleManager {
           await repository.saveTurnOffRequest({ ...change, latestAt });
         } else await repository.saveOff(change);
       }
-      const view = await this.readView({ churchId, tx });
+      const view = await this.readView({ churchId, actorId, tx });
       return { kind: 'applied', view };
     });
   }
@@ -243,6 +258,7 @@ export class DbChurchModuleManager implements IChurchModuleManager {
 
   private async readView({
     churchId,
+    actorId,
     tx,
   }: ReadChurchModulesInput): Promise<ChurchModulesView> {
     const stored = await this.churchModuleRepository.list({ churchId, tx });
@@ -264,6 +280,8 @@ export class DbChurchModuleManager implements IChurchModuleManager {
       modules: prices,
     } = await this.billing.findListPrices({ churchId, modules, at: now(), tx });
     const trials = await this.billing.findTrials({ churchId, modules, tx });
+    const terms = await this.billing.findTerms({ churchId, at: now(), tx });
+    const mayAccept = await this.isOwner({ churchId, actorId, tx });
     return {
       memberCount,
       memberRange,
@@ -284,7 +302,23 @@ export class DbChurchModuleManager implements IChurchModuleManager {
         };
       }),
       openCycles: openCycles.map(({ name, endDate }) => ({ name, endDate })),
+      terms: terms && { ...terms, mayAccept },
     };
+  }
+
+  /** Only the Owner holds `core:ownership.change`: Admins are withheld it. */
+  private async isOwner({
+    churchId,
+    actorId,
+    tx,
+  }: IsOwnerInput): Promise<boolean> {
+    const decision = await this.authorityManager.decidePermission({
+      churchId,
+      userId: actorId,
+      question: { permission: 'core:ownership.change', record: { churchId } },
+      tx,
+    });
+    return decision.allowed;
   }
 
   private async mayChange({

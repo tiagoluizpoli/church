@@ -1,5 +1,6 @@
 import type { CalendarDay, Instant } from '@lunalabs/time';
 import type { ChurchId } from '../../branded-ids/church-id';
+import type { UserId } from '../../branded-ids/user-id';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 /** Asked inside the change's transaction, after the Church lock is taken. */
@@ -11,11 +12,16 @@ export interface ModuleSwitchBillingInput {
   tx: TransactionContext;
 }
 
+export interface MayTurnOnInput extends ModuleSwitchBillingInput {
+  /** The Terms version the Owner accepts with the change; never another's. */
+  acceptedTermsVersion?: string;
+}
+
 /**
  * Why a Module may not be turned on now; it is the refusal's code. Billing
- * adds `TERMS_NOT_ACCEPTED` and, later, overdue.
+ * adds overdue later.
  */
-export type TurnOnRefusalReason = 'MODULE_PRICE_MISSING';
+export type TurnOnRefusalReason = 'TERMS_NOT_ACCEPTED' | 'MODULE_PRICE_MISSING';
 
 export type MayTurnOnAnswer =
   | { allowed: true }
@@ -66,6 +72,30 @@ export interface ModuleTrialView {
   chargeableFrom: CalendarDay | null;
 }
 
+/** Asked for the Modules screen, inside a change's transaction or outside any. */
+export interface FindTermsInput {
+  churchId: ChurchId;
+  at: Instant;
+  tx?: TransactionContext;
+}
+
+/** The Terms of Use in effect, and whether the Church accepted them. */
+export interface ChurchTermsView {
+  version: string;
+  isAccepted: boolean;
+}
+
+/** Asked under the Church lock, once every change may apply. */
+export interface AcceptTermsInput {
+  churchId: ChurchId;
+  /** Only the Owner's. */
+  actorId: UserId;
+  version: string;
+  correlationId: string;
+  at: Instant;
+  tx: TransactionContext;
+}
+
 /**
  * The Module switch's billing extension point (ADR-0022): what Core's switch
  * asks Billing, which implements it, so Core imports nothing from Billing.
@@ -75,8 +105,18 @@ export interface IModuleSwitchBilling {
   findListPrices(input: FindListPricesInput): Promise<ListPrices>;
   /** Each Module's Trial and the day it costs money from, in the same order. */
   findTrials(input: FindTrialsInput): Promise<ModuleTrialView[]>;
-  /** Whether this Church may turn this Module on now. */
-  mayTurnOn(input: ModuleSwitchBillingInput): Promise<MayTurnOnAnswer>;
+  /** The Terms in effect and whether the Church accepted them; null with none. */
+  findTerms(input: FindTermsInput): Promise<ChurchTermsView | null>;
+  /**
+   * Whether this Church may turn this Module on now: only with the Terms in
+   * effect accepted, before or with this change.
+   */
+  mayTurnOn(input: MayTurnOnInput): Promise<MayTurnOnAnswer>;
+  /**
+   * The Owner accepts the Terms, in the change's transaction. A version that
+   * isn't the one in effect, or one already accepted, changes nothing.
+   */
+  acceptTerms(input: AcceptTermsInput): Promise<void>;
   /** The earliest a turn-off asked for at `at` may apply. */
   findEarliestTurnOff(input: ModuleSwitchBillingInput): Promise<Instant>;
   /**

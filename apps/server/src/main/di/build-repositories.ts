@@ -6,6 +6,7 @@ import { inboxKinds } from './notification-kinds';
 import { DrizzleMemberCountRepository } from '@/modules/billing/infrastructure/repositories/drizzle-member-count.repository';
 import { DrizzleModuleTrialRepository } from '@/modules/billing/infrastructure/repositories/drizzle-module-trial.repository';
 import { DrizzlePriceTableRepository } from '@/modules/billing/infrastructure/repositories/drizzle-price-table.repository';
+import { DrizzleTermsRepository } from '@/modules/billing/infrastructure/repositories/drizzle-terms.repository';
 import { DrizzleActuallyServesRepository } from '@/modules/core/infrastructure/repositories/drizzle-actually-serves.repository';
 import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
@@ -197,6 +198,8 @@ export function buildRepositories({
   const moduleTrialRepository =
     overrides.moduleTrialRepository ??
     new DrizzleModuleTrialRepository({ db: database });
+  const termsRepository =
+    overrides.termsRepository ?? new DrizzleTermsRepository({ db: database });
   const ministryMembershipRepository =
     overrides.ministryMembershipRepository ??
     new DrizzleMinistryMembershipRepository({ db: database });
@@ -270,6 +273,7 @@ export function buildRepositories({
     schedulingMinistryRepository,
     priceTableRepository,
     moduleTrialRepository,
+    termsRepository,
     memberCountRepository,
     unitOfWork,
   };

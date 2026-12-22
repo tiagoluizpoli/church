@@ -83,6 +83,8 @@ const PRICED = { listPriceReais: 50, ...SEEDED_TRIAL };
 const ON = { module: 'scheduling', isOn: true, turningOff: null, ...PRICED };
 const OFF = { module: 'scheduling', isOn: false, turningOff: null, ...PRICED };
 const RANGE = { memberCount: 4, memberRange: { from: 0, upTo: 150 } };
+/** Accepted by the seed builder; Ada, an Admin, may not accept them. */
+const TERMS = { version: '1', isAccepted: true, mayAccept: false };
 
 /** What a Scheduling operation answers Ada: the gate, seen from outside. */
 async function schedulingAnswers() {
@@ -100,7 +102,12 @@ describe('reading the Modules', () => {
     const res = await read();
 
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ ...RANGE, modules: [ON], openCycles: [] });
+    expect(res.json()).toEqual({
+      ...RANGE,
+      modules: [ON],
+      openCycles: [],
+      terms: TERMS,
+    });
   });
 
   it('reads a Module with no record as off', async () => {
@@ -151,7 +158,12 @@ describe('a change with nothing running', () => {
     const res = await turn({ isOn: false });
 
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ ...RANGE, modules: [OFF], openCycles: [] });
+    expect(res.json()).toEqual({
+      ...RANGE,
+      modules: [OFF],
+      openCycles: [],
+      terms: TERMS,
+    });
     expect(await stateOf()).toEqual({
       churchId: CHURCH,
       module: 'scheduling',

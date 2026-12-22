@@ -10,6 +10,8 @@ export interface SetupProgress {
   hasEventTemplate: boolean;
   /** Durable Open history: an expired never-opened draft never counts. */
   hasEverOpenedCycle: boolean;
+  /** A paid Module is on: the setup checklist's "Ligar um módulo". */
+  hasPaidModuleOn: boolean;
 }
 
 export interface GetSetupProgressInput {

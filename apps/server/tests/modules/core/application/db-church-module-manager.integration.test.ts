@@ -7,6 +7,7 @@ import { BillingModuleSwitch } from '@/modules/billing/application/billing-modul
 import { DrizzleMemberCountRepository } from '@/modules/billing/infrastructure/repositories/drizzle-member-count.repository';
 import { DrizzleModuleTrialRepository } from '@/modules/billing/infrastructure/repositories/drizzle-module-trial.repository';
 import { DrizzlePriceTableRepository } from '@/modules/billing/infrastructure/repositories/drizzle-price-table.repository';
+import { DrizzleTermsRepository } from '@/modules/billing/infrastructure/repositories/drizzle-terms.repository';
 import { DbChurchModuleManager } from '@/modules/core/application/db-church-module-manager';
 import { RunningTimeBlockReader } from '@/modules/core/application/running-time-block-reader';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
@@ -42,6 +43,7 @@ const buildBilling = () =>
     memberCountRepository: new DrizzleMemberCountRepository({ db }),
     moduleTrialRepository: new DrizzleModuleTrialRepository({ db }),
     priceTableRepository: new DrizzlePriceTableRepository({ db }),
+    termsRepository: new DrizzleTermsRepository({ db }),
     config: appConfig,
   });
 
@@ -176,6 +178,8 @@ describe('two changes in one request', () => {
           },
         ],
         openCycles: [],
+        // The stub allows every permission, the Owner's too.
+        terms: { version: '1', isAccepted: true, mayAccept: true },
       },
     });
     expect(await stored()).toEqual([
@@ -292,7 +296,9 @@ describe('what Billing answers the Module switch', () => {
       listPriceReais: 50,
       ...SEEDED_TRIAL,
     };
-    const view = async () => (await manager.getModules({ churchId })).modules;
+    const view = async () =>
+      (await manager.getModules({ churchId, actorId: UserId.from('ada') }))
+        .modules;
     expect((await view())[0]).toEqual(waiting);
 
     setTestClock({ instant: after(DAY_MS - 1) });

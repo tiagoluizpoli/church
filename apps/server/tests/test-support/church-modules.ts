@@ -8,6 +8,7 @@ import {
   identityAudit,
   ministrySchedulingSettings,
   moduleTrial,
+  termsAcceptance,
 } from '@church/db';
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import {
@@ -104,6 +105,12 @@ export interface ModuleCaller {
   church?: string;
 }
 
+export interface ChangeInput extends ModuleCaller {
+  changes: unknown;
+  /** The Terms version the caller accepts with the changes. */
+  acceptedTermsVersion?: string;
+}
+
 export interface SwitchInput extends ModuleCaller {
   isOn: boolean;
 }
@@ -122,13 +129,14 @@ export function moduleCalls(server: () => UserHeaderApp) {
       as = 'ada',
       church = CHURCH,
       changes,
-    }: ModuleCaller & { changes: unknown }) =>
+      acceptedTermsVersion,
+    }: ChangeInput) =>
       server().call({
         as,
         church,
         method: 'PATCH',
         path: '/church-settings/modules',
-        payload: { changes },
+        payload: { changes, acceptedTermsVersion },
       }),
     turn: ({ as = 'ada', church = CHURCH, isOn }: SwitchInput) =>
       server().call({
@@ -193,6 +201,21 @@ export async function modulesOnWithoutTrial() {
 export async function neverTurnedOn(churchId = CHURCH) {
   await db.delete(churchModule).where(eq(churchModule.churchId, churchId));
   await db.delete(moduleTrial).where(eq(moduleTrial.churchId, churchId));
+}
+
+/** The Church's stored Terms acceptances, as the database has them. */
+export const termsAcceptancesOf = (churchId = CHURCH) =>
+  db
+    .select()
+    .from(termsAcceptance)
+    .where(eq(termsAcceptance.churchId, churchId))
+    .orderBy(asc(termsAcceptance.version));
+
+/** A Church whose Owner never accepted the Terms, as one from before them. */
+export async function termsNeverAccepted(churchId = CHURCH) {
+  await db
+    .delete(termsAcceptance)
+    .where(eq(termsAcceptance.churchId, churchId));
 }
 
 /**

@@ -1,0 +1,293 @@
+import {
+  account,
+  churchModule,
+  invitation,
+  member,
+  memberCount,
+  moduleTrial,
+  organization,
+  termsAcceptance,
+  user,
+} from '@church/db';
+import {
+  parseCalendarDay,
+  parseInstant,
+  resetClock,
+  setTestClock,
+} from '@lunalabs/time';
+import { verifyPassword } from 'better-auth/crypto';
+import { and, count, eq } from 'drizzle-orm';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from 'vitest';
+import { runSeedRecipe } from '@/seeds/recipe';
+import {
+  type BillingStatesRecipeResult,
+  createBillingStatesRecipe,
+} from '@/seeds/recipes/billing-states';
+import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+import { storedChurchRole } from '@/tests/test-support/stored-church-role';
+import {
+  startUserHeaderApp,
+  type UserHeaderApp,
+} from '@/tests/test-support/user-header-app';
+
+let server: UserHeaderApp;
+
+beforeAll(async () => {
+  server = await startUserHeaderApp();
+});
+
+afterAll(async () => {
+  await server.app.close();
+});
+
+beforeEach(async () => {
+  await truncateAll();
+});
+
+afterEach(() => {
+  resetClock();
+});
+
+type SeededChurchKey = keyof BillingStatesRecipeResult['churches'];
+
+/** `getChurchModules` as the seeded Owner of that Church reads it. */
+async function modulesOf(
+  seeded: BillingStatesRecipeResult,
+  key: SeededChurchKey,
+) {
+  const { church, owner } = seeded.churches[key];
+  const res = await server.call({
+    as: owner.userId,
+    church: church.id,
+    method: 'GET',
+    path: '/church-settings/modules',
+  });
+  expect(res.statusCode).toBe(200);
+  return res.json();
+}
+
+/** The state every Church shows, Volunteer Scheduling first. */
+async function statesOf(seeded: BillingStatesRecipeResult) {
+  const states: Record<string, unknown> = {};
+  for (const key of Object.keys(seeded.churches) as SeededChurchKey[]) {
+    const { memberCount, memberRange, modules } = await modulesOf(seeded, key);
+    const { trial, chargeableFrom, turningOff, isOn } = modules[0];
+    states[key] = {
+      memberCount,
+      memberRange,
+      isOn,
+      trial,
+      chargeableFrom,
+      turningOff,
+    };
+  }
+  return states;
+}
+
+const ROW_TABLES = {
+  organization,
+  user,
+  account,
+  member,
+  invitation,
+  churchModule,
+  moduleTrial,
+  termsAcceptance,
+  memberCount,
+};
+
+async function rowCounts() {
+  const counts: Record<string, number> = {};
+  for (const [name, table] of Object.entries(ROW_TABLES)) {
+    const [row] = await testDb.select({ value: count() }).from(table);
+    counts[name] = row?.value ?? 0;
+  }
+  return counts;
+}
+
+const ONE_OWNER = { memberCount: 1, memberRange: { from: 0, upTo: 150 } };
+
+describe('billing-states seed recipe', () => {
+  it.each([
+    {
+      // 12:00 on 20/01/2027 in São Paulo.
+      now: '2027-01-20T15:00:00.000Z',
+      anchor: '2027-01-20',
+      expected: {
+        trialEndingSoon: {
+          ...ONE_OWNER,
+          isOn: true,
+          trial: {
+            startedAt: '2026-12-25T03:00:00.000Z',
+            lastDay: '2027-01-23',
+          },
+          chargeableFrom: '2027-01-24',
+          turningOff: null,
+        },
+        costingMoney: {
+          ...ONE_OWNER,
+          isOn: true,
+          trial: {
+            startedAt: '2026-12-11T03:00:00.000Z',
+            lastDay: '2027-01-09',
+          },
+          chargeableFrom: '2027-01-10',
+          turningOff: null,
+        },
+        turningOffAtMonthEnd: {
+          ...ONE_OWNER,
+          isOn: true,
+          trial: {
+            startedAt: '2026-12-11T03:00:00.000Z',
+            lastDay: '2027-01-09',
+          },
+          chargeableFrom: '2027-01-10',
+          turningOff: {
+            requestedAt: '2027-01-20T03:00:00.000Z',
+            appliesNotBefore: '2027-02-01T03:00:00.000Z',
+            latestAt: '2027-02-02T03:00:00.000Z',
+          },
+        },
+        nearNextRange: {
+          memberCount: 135,
+          memberRange: { from: 0, upTo: 150 },
+          isOn: true,
+          trial: {
+            startedAt: '2027-01-20T03:00:00.000Z',
+            lastDay: '2027-02-18',
+          },
+          chargeableFrom: '2027-02-19',
+          turningOff: null,
+        },
+      },
+    },
+    {
+      // 22:00 on 27/02/2027 in São Paulo, already 28/02 in UTC.
+      now: '2027-02-28T01:00:00.000Z',
+      anchor: '2027-02-27',
+      expected: {
+        trialEndingSoon: {
+          ...ONE_OWNER,
+          isOn: true,
+          trial: {
+            startedAt: '2027-02-01T03:00:00.000Z',
+            lastDay: '2027-03-02',
+          },
+          chargeableFrom: '2027-03-03',
+          turningOff: null,
+        },
+        costingMoney: {
+          ...ONE_OWNER,
+          isOn: true,
+          trial: {
+            startedAt: '2027-01-18T03:00:00.000Z',
+            lastDay: '2027-02-16',
+          },
+          chargeableFrom: '2027-02-17',
+          turningOff: null,
+        },
+        turningOffAtMonthEnd: {
+          ...ONE_OWNER,
+          isOn: true,
+          trial: {
+            startedAt: '2027-01-18T03:00:00.000Z',
+            lastDay: '2027-02-16',
+          },
+          chargeableFrom: '2027-02-17',
+          turningOff: {
+            requestedAt: '2027-02-27T03:00:00.000Z',
+            appliesNotBefore: '2027-03-01T03:00:00.000Z',
+            latestAt: '2027-03-02T03:00:00.000Z',
+          },
+        },
+        nearNextRange: {
+          memberCount: 135,
+          memberRange: { from: 0, upTo: 150 },
+          isOn: true,
+          trial: {
+            startedAt: '2027-02-27T03:00:00.000Z',
+            lastDay: '2027-03-28',
+          },
+          chargeableFrom: '2027-03-29',
+          turningOff: null,
+        },
+      },
+    },
+  ])('shows each Church in its state to its Owner, on $anchor', async ({
+    now,
+    anchor,
+    expected,
+  }) => {
+    setTestClock({ instant: parseInstant({ value: now }) });
+    const seeded = await runSeedRecipe({
+      db: testDb,
+      recipe: createBillingStatesRecipe({
+        anchor: parseCalendarDay({ value: anchor }),
+      }),
+    });
+
+    expect(await statesOf(seeded)).toEqual(expected);
+  });
+
+  it('gives each Church an Owner who can sign in', async () => {
+    const seeded = await runSeedRecipe({
+      db: testDb,
+      recipe: createBillingStatesRecipe({}),
+    });
+
+    for (const { church, owner } of Object.values(seeded.churches)) {
+      const [userRow] = await testDb
+        .select()
+        .from(user)
+        .where(eq(user.id, owner.userId));
+      expect(userRow).toMatchObject({
+        email: owner.email,
+        emailVerified: true,
+      });
+      const [credential] = await testDb
+        .select()
+        .from(account)
+        .where(
+          and(
+            eq(account.userId, owner.userId),
+            eq(account.providerId, 'credential'),
+          ),
+        );
+      expect(
+        await verifyPassword({
+          hash: credential?.password ?? '',
+          password: owner.password,
+        }),
+      ).toBe(true);
+      const memberships = await testDb
+        .select({ churchId: member.organizationId, role: storedChurchRole })
+        .from(member)
+        .where(eq(member.userId, owner.userId));
+      expect(memberships).toEqual([{ churchId: church.id, role: 'owner' }]);
+    }
+  });
+
+  it('loads twice without error and without a duplicated row', async () => {
+    setTestClock({
+      instant: parseInstant({ value: '2027-01-20T15:00:00.000Z' }),
+    });
+    const recipe = createBillingStatesRecipe({});
+    const first = await runSeedRecipe({ db: testDb, recipe });
+    const counts = await rowCounts();
+    const states = await statesOf(first);
+
+    const second = await runSeedRecipe({ db: testDb, recipe });
+
+    expect(second).toEqual(first);
+    expect(await rowCounts()).toEqual(counts);
+    expect(await statesOf(second)).toEqual(states);
+  });
+});

@@ -11,14 +11,21 @@ import { parseCalendarDay, parseInstant, setTestClock } from '@lunalabs/time';
 import { count, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildFakePaymentProvider } from '@/main/di/billing-provider';
+import { AsaasClient } from '@/modules/billing/infrastructure/services/asaas-client';
 import type { DbFakePaymentProvider } from '@/modules/billing/infrastructure/services/fake-payment-provider';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { PLATFORM_OPERATOR_EMAIL } from '@/scripts/ensure-platform-operator';
 import {
+  type OperatorAsaas,
   type OperatorPaymentProvider,
   runOperatorCommand,
 } from '@/scripts/operator';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+import {
+  AsaasDocsServer,
+  DOCS_API_KEY,
+  DOCS_WEBHOOK_TOKEN,
+} from '@/tests/modules/billing/infrastructure/services/asaas-docs-server';
 import {
   buildModuleChurches,
   buildPerson,
@@ -46,6 +53,7 @@ interface RunInput {
   // The database and role the connection reports; church_<runtimeEnvironment> by default.
   connectedAs?: string;
   paymentProvider?: OperatorPaymentProvider;
+  asaas?: OperatorAsaas;
 }
 
 function run({
@@ -53,6 +61,7 @@ function run({
   runtimeEnvironment = 'staging',
   connectedAs = `church_${runtimeEnvironment}`,
   paymentProvider,
+  asaas,
 }: RunInput) {
   return runOperatorCommand({
     db: testDb,
@@ -64,6 +73,7 @@ function run({
       role: connectedAs,
     },
     paymentProvider,
+    asaas,
   });
 }
 
@@ -580,6 +590,73 @@ describe('operator commands', () => {
         'No Church "no-such-church".',
       );
       expect(await fake.listEvents({ chargeId })).toEqual([]);
+    });
+  });
+
+  describe('register-payment-webhook', () => {
+    const register = (baseUrl = 'https://church.example') => [
+      'register-payment-webhook',
+      '--environment',
+      'staging',
+      '--base-url',
+      baseUrl,
+      '--alert-email',
+      'operator@church.example',
+    ];
+    let server: AsaasDocsServer;
+    let asaas: OperatorAsaas;
+
+    beforeEach(() => {
+      server = new AsaasDocsServer();
+      asaas = {
+        client: new AsaasClient({ apiKey: DOCS_API_KEY, http: server.http }),
+        webhookToken: DOCS_WEBHOOK_TOKEN,
+      };
+    });
+
+    it('registers our URL and token at Asaas, sent NON_SEQUENTIALLY', async () => {
+      await run({ argv: register(), asaas });
+
+      expect(server.requests).toHaveLength(1);
+      expect(server.requests[0]).toMatchObject({
+        method: 'POST',
+        path: '/webhooks',
+        body: {
+          url: 'https://church.example/webhooks/payments/asaas',
+          authToken: DOCS_WEBHOOK_TOKEN,
+          sendType: 'NON_SEQUENTIALLY',
+          enabled: true,
+          interrupted: false,
+          email: 'operator@church.example',
+        },
+      });
+      expect(server.requests[0]?.body?.events).toEqual(
+        expect.arrayContaining(['PAYMENT_RECEIVED', 'PAYMENT_REFUNDED']),
+      );
+    });
+
+    it('is refused unless BILLING_PROVIDER=asaas, calling nothing', async () => {
+      await expect(run({ argv: register() })).rejects.toThrow(
+        'register-payment-webhook runs only with BILLING_PROVIDER=asaas and its secrets.',
+      );
+      expect(server.requests).toEqual([]);
+    });
+
+    it.each([
+      'http://church.example',
+      'https://church.example/api',
+    ])('refuses the base URL %s, calling nothing', async (baseUrl) => {
+      await expect(run({ argv: register(baseUrl), asaas })).rejects.toThrow(
+        "--base-url must be the server's https address with no path",
+      );
+      expect(server.requests).toEqual([]);
+    });
+
+    it('refuses a target other than the connected environment', async () => {
+      await expect(
+        run({ argv: register(), asaas, runtimeEnvironment: 'development' }),
+      ).rejects.toThrow();
+      expect(server.requests).toEqual([]);
     });
   });
 });

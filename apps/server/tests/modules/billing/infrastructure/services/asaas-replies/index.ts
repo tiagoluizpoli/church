@@ -1,0 +1,33 @@
+import { customerReply } from './customer.reply';
+import { customerDeletedReply } from './customer-deleted.reply';
+import type { DocReply } from './doc-reply';
+import {
+  badRequestReply,
+  notFoundReply,
+  unauthorizedReply,
+} from './errors.reply';
+import { identificationFieldReply } from './identification-field.reply';
+import { listReply } from './list.reply';
+import { notificationReply } from './notification.reply';
+import { paymentReply } from './payment.reply';
+import { paymentDeletedReply } from './payment-deleted.reply';
+import { pixQrCodeReply } from './pix-qr-code.reply';
+import { webhookReply } from './webhook.reply';
+import { webhookEventReply } from './webhook-event.reply';
+
+/** Every reply the simulated Asaas answers from. */
+export const DOC_REPLIES: DocReply[] = [
+  customerReply,
+  customerDeletedReply,
+  notificationReply,
+  listReply,
+  paymentReply,
+  paymentDeletedReply,
+  pixQrCodeReply,
+  identificationFieldReply,
+  webhookReply,
+  webhookEventReply,
+  badRequestReply,
+  unauthorizedReply,
+  notFoundReply,
+];

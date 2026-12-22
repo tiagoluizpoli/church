@@ -1,4 +1,5 @@
 import {
+  createChurch,
   invitation,
   organization,
   outboxMessage,
@@ -6,11 +7,17 @@ import {
   termsVersion,
   user,
 } from '@church/db';
-import { parseInstant, setTestClock } from '@lunalabs/time';
+import { parseCalendarDay, parseInstant, setTestClock } from '@lunalabs/time';
 import { count, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { buildFakePaymentProvider } from '@/main/di/billing-provider';
+import type { DbFakePaymentProvider } from '@/modules/billing/infrastructure/services/fake-payment-provider';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { PLATFORM_OPERATOR_EMAIL } from '@/scripts/ensure-platform-operator';
-import { runOperatorCommand } from '@/scripts/operator';
+import {
+  type OperatorPaymentProvider,
+  runOperatorCommand,
+} from '@/scripts/operator';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
 import {
   buildModuleChurches,
@@ -38,12 +45,14 @@ interface RunInput {
   runtimeEnvironment?: string;
   // The database and role the connection reports; church_<runtimeEnvironment> by default.
   connectedAs?: string;
+  paymentProvider?: OperatorPaymentProvider;
 }
 
 function run({
   argv,
   runtimeEnvironment = 'staging',
   connectedAs = `church_${runtimeEnvironment}`,
+  paymentProvider,
 }: RunInput) {
   return runOperatorCommand({
     db: testDb,
@@ -54,6 +63,7 @@ function run({
       database: connectedAs,
       role: connectedAs,
     },
+    paymentProvider,
   });
 }
 
@@ -409,6 +419,167 @@ describe('operator commands', () => {
       await expect(
         run({ argv: ['announce-terms', '--environment', 'staging'] }),
       ).rejects.toThrow(/--version, --effective-from/);
+    });
+  });
+
+  describe('simulate-payment', () => {
+    /** 12:00 in São Paulo on 15 March 2027: the fake's day is the 15th. */
+    const NOW = parseInstant({ value: '2027-03-15T15:00:00.000Z' });
+    const CHURCH_ID = 'aaaaaaa2-0000-4000-8000-000000000001';
+    const SLUG = 'paying-church';
+    const simulate = (event: string) => [
+      'simulate-payment',
+      '--environment',
+      'staging',
+      '--church',
+      SLUG,
+      '--month',
+      '2027-03',
+      '--event',
+      event,
+    ];
+    let fake: DbFakePaymentProvider;
+    let chargeId: string;
+
+    beforeEach(async () => {
+      setTestClock({ instant: NOW });
+      await createChurch({
+        db: testDb,
+        id: CHURCH_ID,
+        name: 'Paying Church',
+        slug: SLUG,
+      });
+      fake = buildFakePaymentProvider({ database: testDb });
+      const { customer } = await fake.ensureCustomer({
+        churchId: ChurchId.from(CHURCH_ID),
+        customer: null,
+        payer: { name: 'Paying Church', document: '11222333000181' },
+      });
+      ({ chargeId } = await fake.createCharge({
+        customer,
+        reference: 'b111c0de-0000-4000-8000-0000000000a1',
+        amountCents: 10_000,
+        dueDay: parseCalendarDay({ value: '2027-03-10' }),
+      }));
+    });
+
+    it.each([
+      [undefined, 'unset'],
+      [{ provider: 'off' }, 'off'],
+      [{ provider: 'asaas' }, 'asaas'],
+    ] as const)('is refused unless BILLING_PROVIDER=fake (%o), changing nothing', async (paymentProvider, named) => {
+      await expect(
+        run({ argv: simulate('confirm'), paymentProvider }),
+      ).rejects.toThrow(
+        `simulate-payment runs only with BILLING_PROVIDER=fake, not ${named}.`,
+      );
+      expect((await fake.getCharge({ chargeId }))?.state).toEqual({
+        status: 'payable',
+      });
+      expect(await fake.listEvents({ chargeId })).toEqual([]);
+    });
+
+    it("confirms the month's charge, writing the event its webhook carries", async () => {
+      await run({
+        argv: simulate('confirm'),
+        paymentProvider: { provider: 'fake', fake },
+      });
+
+      expect((await fake.getCharge({ chargeId }))?.state).toEqual({
+        status: 'paid',
+        paidOn: '2027-03-15',
+      });
+      const [event] = await fake.listEvents({ chargeId });
+      expect(event?.type).toBe('confirmed');
+      expect(
+        await fake.parseWebhook({
+          headers: {},
+          body: { eventId: event?.eventId },
+        }),
+      ).toEqual({
+        outcome: 'hint',
+        hint: {
+          eventId: event?.eventId,
+          type: 'confirmed',
+          target: { kind: 'charge', chargeId },
+        },
+      });
+    });
+
+    it("fails, refunds and takes a chargeback on the fake's charge", async () => {
+      const paymentProvider: OperatorPaymentProvider = {
+        provider: 'fake',
+        fake,
+      };
+      await run({ argv: simulate('fail'), paymentProvider });
+      expect((await fake.getCharge({ chargeId }))?.state).toEqual({
+        status: 'payable',
+      });
+
+      await run({ argv: simulate('confirm'), paymentProvider });
+      await run({ argv: simulate('refund'), paymentProvider });
+      expect((await fake.getCharge({ chargeId }))?.state).toEqual({
+        status: 'refunded',
+        paidOn: '2027-03-15',
+        refundedOn: '2027-03-15',
+        refundedCents: 10_000,
+        whole: true,
+      });
+      expect(
+        (await fake.listEvents({ chargeId })).map(({ type }) => type),
+      ).toEqual(['declined', 'confirmed', 'refunded']);
+    });
+
+    it('takes a chargeback request on a paid charge, which stays paid', async () => {
+      const paymentProvider: OperatorPaymentProvider = {
+        provider: 'fake',
+        fake,
+      };
+      await run({ argv: simulate('confirm'), paymentProvider });
+      await run({ argv: simulate('chargeback'), paymentProvider });
+      expect((await fake.getCharge({ chargeId }))?.state).toEqual({
+        status: 'chargeback-requested',
+        paidOn: '2027-03-15',
+      });
+    });
+
+    it('loses a requested chargeback on "refund", as Asaas reports it refunded', async () => {
+      const paymentProvider: OperatorPaymentProvider = {
+        provider: 'fake',
+        fake,
+      };
+      await run({ argv: simulate('confirm'), paymentProvider });
+      await run({ argv: simulate('chargeback'), paymentProvider });
+      await run({ argv: simulate('refund'), paymentProvider });
+      expect((await fake.getCharge({ chargeId }))?.state).toEqual({
+        status: 'chargeback-lost',
+        paidOn: '2027-03-15',
+        lostOn: '2027-03-15',
+      });
+      expect(
+        (await fake.listEvents({ chargeId })).map(({ type }) => type),
+      ).toEqual(['confirmed', 'chargeback-requested', 'chargeback-lost']);
+    });
+
+    it('refuses an unknown event, a month with no charge and an unknown Church', async () => {
+      const paymentProvider: OperatorPaymentProvider = {
+        provider: 'fake',
+        fake,
+      };
+      await expect(
+        run({ argv: simulate('pay'), paymentProvider }),
+      ).rejects.toThrow(
+        'The event must be one of confirm, fail, refund, chargeback, not "pay".',
+      );
+      const april = simulate('confirm').with(6, '2027-04');
+      await expect(run({ argv: april, paymentProvider })).rejects.toThrow(
+        `Church "${SLUG}" has no charge due in 2027-04.`,
+      );
+      const stranger = simulate('confirm').with(4, 'no-such-church');
+      await expect(run({ argv: stranger, paymentProvider })).rejects.toThrow(
+        'No Church "no-such-church".',
+      );
+      expect(await fake.listEvents({ chargeId })).toEqual([]);
     });
   });
 });

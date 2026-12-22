@@ -19,7 +19,14 @@ import {
   provisionChurch,
 } from './provision-church';
 import { setPrice } from './set-price';
+import { SIMULATED_PAYMENT_EVENTS, simulatePayment } from './simulate-payment';
+import {
+  buildFakePaymentProvider,
+  selectBillingProvider,
+} from '@/main/di/billing-provider';
+import type { BillingProviderSetting } from '@/main/di/billing-provider.types';
 import type { IBillingAnnouncements } from '@/modules/billing/domain/contracts/application/billing-announcements';
+import type { FakePaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/fake-payment-provider';
 import { DbChurchIdentitySnapshotter } from '@/modules/core/application/db-church-identity-snapshotter';
 import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
 
@@ -32,6 +39,7 @@ const USAGE = [
   '  operator provision-church --environment <env> --name <name> [--slug <slug>] --admin-email <email> [--base-url <url>]',
   '  operator set-price --environment <env> --module <module> --range <1-6> --reais <whole reais> --effective-from <UTC instant>',
   '  operator announce-terms --environment <env> --version <version> --effective-from <UTC instant>',
+  `  operator simulate-payment --environment <env> --church <slug or id> --month <yyyy-MM> --event <${SIMULATED_PAYMENT_EVENTS.join('|')}>`,
 ].join('\n');
 
 export interface RunOperatorCommandInput {
@@ -41,6 +49,21 @@ export interface RunOperatorCommandInput {
   connected: ConnectedEnvironment;
   /** The price and Terms commands: they write and queue their Notifications together. */
   billing: IBillingAnnouncements;
+  /** The BILLING_PROVIDER this process runs with; simulate-payment needs the fake. Unset is not the fake. */
+  paymentProvider?: OperatorPaymentProvider;
+}
+
+export type OperatorPaymentProvider =
+  | OperatorPaymentProviderWithoutFake
+  | OperatorPaymentProviderFake;
+
+export interface OperatorPaymentProviderWithoutFake {
+  provider: Exclude<BillingProviderSetting, 'fake'>;
+}
+
+export interface OperatorPaymentProviderFake {
+  provider: 'fake';
+  fake: FakePaymentProvider;
 }
 
 interface ParseFlagsInput {
@@ -102,6 +125,7 @@ export async function runOperatorCommand({
   argv,
   connected,
   billing,
+  paymentProvider,
 }: RunOperatorCommandInput): Promise<ProvisionChurchResult | undefined> {
   const [command, ...rest] = argv;
   const flags = parseFlags({ argv: rest });
@@ -165,6 +189,30 @@ export async function runOperatorCommand({
     return undefined;
   }
 
+  if (command === 'simulate-payment') {
+    const [requested, church, month, event] = requireFlags({
+      flags,
+      names: ['environment', 'church', 'month', 'event'],
+    }) as [string, string, string, string];
+    assertTarget({ requested, connected });
+    if (paymentProvider?.provider !== 'fake') {
+      throw new Error(
+        `simulate-payment runs only with BILLING_PROVIDER=fake, not ${paymentProvider?.provider ?? 'unset'}.`,
+      );
+    }
+    const { chargeId, event: emitted } = await simulatePayment({
+      db,
+      fake: paymentProvider.fake,
+      church,
+      month,
+      event,
+    });
+    console.log(
+      `Simulated ${event} on charge ${chargeId}: event ${emitted.eventId} (${emitted.type}).`,
+    );
+    return undefined;
+  }
+
   throw new Error(`Unknown command "${command ?? ''}".\n${USAGE}`);
 }
 
@@ -190,6 +238,7 @@ async function ensurePlatformOperatorExisting({
 if (import.meta.main) {
   const { env } = await import('@church/env/server');
   const db = createDb();
+  const argv = process.argv.slice(2);
   const objectStorage = new S3ObjectStorage({
     endpoint: env.S3_ENDPOINT,
     region: env.S3_REGION,
@@ -205,19 +254,36 @@ if (import.meta.main) {
       objectStorage,
     }),
   });
+  // Only simulate-payment needs it: the other commands run whatever it is set to.
+  let paymentProvider: OperatorPaymentProvider | undefined;
+  if (argv[0] === 'simulate-payment') {
+    const { provider } = selectBillingProvider({
+      setting: env.BILLING_PROVIDER,
+      environment: env.CHURCH_ENVIRONMENT,
+      asaas: {
+        apiKey: env.ASAAS_API_KEY,
+        webhookToken: env.ASAAS_WEBHOOK_TOKEN,
+      },
+    });
+    paymentProvider =
+      provider === 'fake'
+        ? { provider, fake: buildFakePaymentProvider({ database: db }) }
+        : { provider };
+  }
   db.execute<{ database: string; role: string }>(
     sql.raw(CONNECTED_IDENTITY_QUERY),
   )
     .then(({ rows: [identity] }) =>
       runOperatorCommand({
         db,
-        argv: process.argv.slice(2),
+        argv,
         billing,
         connected: {
           environment: env.CHURCH_ENVIRONMENT,
           database: identity?.database ?? '',
           role: identity?.role ?? '',
         },
+        paymentProvider,
       }),
     )
     .then(() => process.exit(0))

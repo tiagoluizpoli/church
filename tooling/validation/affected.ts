@@ -91,6 +91,8 @@ interface ParseArgumentsResult {
   dailyGate: boolean;
   dryRun: boolean;
   e2eSpecPaths: string[];
+  /** One slice of the gate, for CI's parallel Develop Gate jobs. */
+  lane?: GateLane;
   onlyE2e: boolean;
   seedImpactAcknowledgements: string[];
   skipE2e: boolean;
@@ -110,10 +112,25 @@ interface BuildTurboStepInput {
   workspaceNames: string[];
 }
 
+/**
+ * The Develop Gate runs one slice of the same plan per CI job, in parallel:
+ * `checks` (setup, lint, guards, typecheck, bundle budget, and the tooling
+ * tests), `unit` (unit tests) and `integration` (integration tests). The
+ * three together run every non-browser step a whole run does.
+ */
+export type GateLane = 'checks' | 'integration' | 'unit';
+
+const GATE_LANES: readonly GateLane[] = ['checks', 'integration', 'unit'];
+
+function isGateLane(value: string | undefined): value is GateLane {
+  return GATE_LANES.includes(value as GateLane);
+}
+
 /** `no-docker` drops integration and E2E, the steps that need Docker. */
 export type ValidationTier = 'affected' | 'no-docker';
 
 export interface RunValidationInput {
+  lane?: GateLane;
   onlyE2e: boolean;
   plan: ValidationPlan;
   skipE2e: boolean;
@@ -245,10 +262,11 @@ export function isWholeLocalRun({
   argumentsResult,
   ci,
 }: IsWholeLocalRunInput): boolean {
-  const { baseRef, dailyGate, dryRun, e2eSpecPaths, onlyE2e, skipE2e } =
+  const { baseRef, dailyGate, dryRun, e2eSpecPaths, lane, onlyE2e, skipE2e } =
     argumentsResult;
   return (
     !ci &&
+    !lane &&
     !dryRun &&
     !onlyE2e &&
     !skipE2e &&
@@ -266,6 +284,7 @@ export function parseArguments({
   let dryRun = false;
   let dailyGate = false;
   let baseRef: string | undefined;
+  let lane: GateLane | undefined;
   let skipE2e = false;
   let onlyE2e = false;
   let tier: ValidationTier = 'affected';
@@ -305,6 +324,16 @@ export function parseArguments({
       continue;
     }
 
+    if (arg === '--lane') {
+      const laneValue = args[index + 1];
+      if (!isGateLane(laneValue)) {
+        throw new Error(`--lane requires one of: ${GATE_LANES.join(', ')}.`);
+      }
+      lane = laneValue;
+      index += 1;
+      continue;
+    }
+
     if (arg === '--no-seed-impact') {
       const reason = args[index + 1];
       if (!reason) throw new Error('--no-seed-impact requires a reason.');
@@ -324,12 +353,16 @@ export function parseArguments({
   if (skipE2e && onlyE2e) {
     throw new Error('--skip-e2e and --only-e2e are mutually exclusive.');
   }
+  if (lane && onlyE2e) {
+    throw new Error('--lane and --only-e2e are mutually exclusive.');
+  }
 
   return {
     baseRef,
     dailyGate,
     dryRun,
     e2eSpecPaths,
+    lane,
     onlyE2e,
     seedImpactAcknowledgements,
     skipE2e,
@@ -597,6 +630,64 @@ export function buildValidationSteps({
   };
 }
 
+/**
+ * The checks lane runs the tooling tests whatever the plan selected, as the
+ * Develop Gate always has, so the unit lane drops the plan's own copy and
+ * they run once.
+ */
+export const TOOLING_TEST_STEP: LaneStep = {
+  args: ['run', 'test:validation'],
+  command: 'bun',
+  label: 'test:tooling',
+};
+
+export interface GateLaneStages {
+  /** The labels this lane reports in its summary, skipped or not. */
+  checkedLabels: string[];
+  lanes: LaneStep[][];
+}
+
+interface SelectGateLaneInput {
+  lane: GateLane;
+  steps: ValidationSteps;
+}
+
+/**
+ * One CI job's slice of a whole run's steps. Browser journeys are never in a
+ * lane: the Develop Gate runs them in its browser job.
+ */
+export function selectGateLane({
+  lane,
+  steps,
+}: SelectGateLaneInput): GateLaneStages {
+  if (lane === 'checks') {
+    const testLabels = new Set<string>([
+      ...ALL_TEST_LAYERS,
+      TOOLING_TEST_STEP.label,
+    ]);
+    return {
+      checkedLabels: [
+        ...steps.checkedLabels.filter((label) => !testLabels.has(label)),
+        TOOLING_TEST_STEP.label,
+      ],
+      // Two lanes, so a failed check still lets the tooling tests report.
+      lanes: [steps.checkLane, [TOOLING_TEST_STEP]],
+    };
+  }
+  if (lane === 'unit') {
+    return {
+      checkedLabels: ['test:unit'],
+      lanes: [
+        steps.unitLane.filter(({ label }) => label !== TOOLING_TEST_STEP.label),
+      ],
+    };
+  }
+  return {
+    checkedLabels: ['test:integration'],
+    lanes: [steps.integrationLane],
+  };
+}
+
 interface RunValidationStepsInput {
   cwd?: string;
   output?: OutputSink;
@@ -618,6 +709,7 @@ export function runValidationSteps({
 }
 
 async function runValidation({
+  lane,
   onlyE2e,
   plan,
   skipE2e,
@@ -635,17 +727,26 @@ async function runValidation({
     tier,
     wholeUnitSuites,
   });
-  const { checkedLabels, e2eLabel } = steps;
+  const { e2eLabel } = steps;
+  const laneStages = lane ? selectGateLane({ lane, steps }) : undefined;
+  const checkedLabels = laneStages?.checkedLabels ?? steps.checkedLabels;
 
   // The i18n compile runs before every check: lint, typecheck and tests read
   // the compiled messages, and a stale compile fails them falsely.
-  const results = await runValidationSteps({
-    output,
-    steps: {
-      ...steps,
-      checkLane: [...VALIDATE_SETUP_STEPS, ...steps.checkLane],
-    },
-  });
+  const results = laneStages
+    ? await runStages({
+        finalSteps: [],
+        firstSteps: VALIDATE_SETUP_STEPS,
+        lanes: laneStages.lanes,
+        output,
+      })
+    : await runValidationSteps({
+        output,
+        steps: {
+          ...steps,
+          checkLane: [...VALIDATE_SETUP_STEPS, ...steps.checkLane],
+        },
+      });
 
   const setupLabels = VALIDATE_SETUP_STEPS.map(({ label }) => label);
   for (const label of [...setupLabels, ...checkedLabels]) {
@@ -654,7 +755,9 @@ async function runValidation({
     else pushLayerTiming({ label, results: layerResults, timings });
   }
 
+  // A lane never runs browser journeys, so it reports no row for them.
   const e2eResults = results.filter((result) => result.label === 'test:e2e');
+  if (laneStages) return { failed: hasFailure({ results }), timings };
   if (e2eResults.length === 0) {
     pushSkipped({ label: 'test:e2e', timings });
   } else {
@@ -1223,6 +1326,7 @@ async function runCli({ argumentsResult, ending }: RunCliInput) {
     let timings: CheckTiming[];
     try {
       ({ failed, timings } = await runValidation({
+        lane: argumentsResult.lane,
         output,
         onlyE2e: argumentsResult.onlyE2e,
         plan,
@@ -1248,7 +1352,7 @@ async function runCli({ argumentsResult, ending }: RunCliInput) {
       const summary = formatGateSummary(ending);
       appendFileSync(
         process.env.GITHUB_STEP_SUMMARY,
-        `\n### Gate summary\n\n${summary}\n\n### Selection reasons\n\n\`\`\`\n${explanation}\n\`\`\`\n`,
+        `\n### Gate summary${argumentsResult.lane ? ` (${argumentsResult.lane} lane)` : ''}\n\n${summary}\n\n### Selection reasons\n\n\`\`\`\n${explanation}\n\`\`\`\n`,
       );
     }
     if (failed) process.exitCode = 1;

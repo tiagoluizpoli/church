@@ -3,7 +3,7 @@ import { workflow } from './ci-workflow';
 
 /** #576 / #553 / #859: the gate jobs regenerate the API client and fail on drift. */
 describe('CI generated API guard', () => {
-  for (const name of ['develop-fast', 'fast-gate', 'release-gate']) {
+  for (const name of ['develop-checks', 'fast-gate', 'release-gate']) {
     it(`${name} runs validate:api-generated`, () => {
       const steps = workflow.jobs[name]?.steps ?? [];
 

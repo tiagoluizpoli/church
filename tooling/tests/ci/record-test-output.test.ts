@@ -7,7 +7,9 @@ import { ROOT, type WorkflowJob, workflow } from '../env/ci-workflow';
 const SCRIPT = resolve(import.meta.dir, '../../ci/record-test-output.sh');
 const RECORDING_SHELL = 'bash tooling/ci/record-test-output.sh {0}';
 const TEST_JOBS = [
-  'develop-fast',
+  'develop-checks',
+  'develop-integration',
+  'develop-unit',
   'develop-browser',
   'release-gate',
   'release-integration',

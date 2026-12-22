@@ -19,21 +19,26 @@ jobs:
   # #286: the daily gate used to be one job that ran lint, typecheck, unit,
   # integration, and any affected browser journeys sequentially — the
   # journeys' Playwright setup and run time sat on the critical path even
-  # when the fast checks were already done. Splitting into two independent
+  # when the fast checks were already done. Splitting into independent
   # workers behind one required aggregate keeps them concurrent instead. Each
   # worker plans for itself (--dry-run is a sub-second pure function over
   # `git diff`) rather than fanning out from a shared planning job, since a
   # dedicated plan job's own checkout+setup overhead would cost more than the
   # planning step it would save.
-  develop-fast:
-    name: Develop Gate / Fast + Affected (non-browser)
+  #
+  # The non-browser part is three jobs, one `validate:affected --lane` each,
+  # over the same plan: they run every step one `validate:affected
+  # --skip-e2e` run would, on their own runners. One job ran them all until
+  # Dec 2026: server integration alone took 640s of it, and over 800s while
+  # it shared the runner with the unit tests, after about 300s of checks.
+  # The jobs share one service and environment definition (YAML anchors).
+  develop-checks:
+    name: Develop Gate / Checks + Tooling
     if: github.event_name == 'pull_request' && (github.base_ref == 'develop' || github.base_ref == 'develop-modules')
     runs-on: ubuntu-latest
-    # The affected unit + integration set can approach the full suite when a
-    # change touches widely used server code; 10 minutes cancelled PR #938 (Nov 2026).
     timeout-minutes: 20
 
-    services:
+    services: &develop-services
       postgres:
         image: postgres:19-alpine
         env:
@@ -63,7 +68,7 @@ jobs:
           --health-timeout 3s
           --health-retries 10
 
-    env:
+    env: &develop-env
       DATABASE_URL: &integration-database-url postgresql://postgres:postgres@localhost:5432/church_unspecified_int
       # ADR-0005: getIntegrationDatabaseUrl resolves through
       # resolveDatabaseTarget, which expects `church_<worktree>_int`. CI sets
@@ -92,6 +97,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The affected plan diffs against the merge base with the PR base.
           fetch-depth: 0
 
       - id: setup
@@ -105,18 +111,9 @@ jobs:
       - name: Generated API client matches the server
         run: bun run validate:api-generated
 
-      - name: Validation tests (affected-plan, date-time seam fixture)
+      - name: Checks (lint, guards, typecheck, bundle budget) and tooling tests
         shell: bash tooling/ci/record-test-output.sh {0}
-        run: bun run test:validation
-
-      - name: Fast + affected gate (lint, typecheck, unit, integration)
-        # --daily-gate: per #210's Implementation Decisions, a task-branch to
-        # develop PR only ever requires the fast+affected gate — the full E2E
-        # suite is release-gate-only (develop to master). --skip-e2e: any
-        # affected browser journeys run in the sibling develop-browser job
-        # instead, concurrently.
-        shell: bash tooling/ci/record-test-output.sh {0}
-        run: bun run validate:affected -- --base "origin/${{ github.base_ref }}" --daily-gate --skip-e2e
+        run: bun run validate:affected -- --base "origin/${{ github.base_ref }}" --daily-gate --skip-e2e --lane checks
 
       - id: report-failure-phase
         name: Report failed phase
@@ -141,8 +138,132 @@ jobs:
         if: always()
         run: |
           elapsed=$(( $(date +%s) - JOB_START_TIME ))
-          echo "### Develop Gate / Fast + Affected elapsed time" >> "$GITHUB_STEP_SUMMARY"
-          echo "${elapsed}s (target: 600s, job start to completion)" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Develop Gate / Checks + Tooling elapsed time" >> "$GITHUB_STEP_SUMMARY"
+          echo "${elapsed}s (job start to completion)" >> "$GITHUB_STEP_SUMMARY"
+
+  develop-integration:
+    name: Develop Gate / Integration
+    if: github.event_name == 'pull_request' && (github.base_ref == 'develop' || github.base_ref == 'develop-modules')
+    runs-on: ubuntu-latest
+    # The affected integration set can approach the full suite when a change
+    # touches widely used server code; 10 minutes cancelled PR #938 (Nov 2026).
+    timeout-minutes: 20
+
+    services: *develop-services
+
+    env: *develop-env
+
+    steps:
+      - name: Record job start time
+        run: echo "JOB_START_TIME=$(date +%s)" >> "$GITHUB_ENV"
+
+      - id: checkout
+        name: Checkout repository
+        timeout-minutes: 2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The affected plan diffs against the merge base with the PR base.
+          fetch-depth: 0
+
+      - id: setup
+        name: Shared CI setup
+        timeout-minutes: 5
+        uses: ./.github/actions/setup-church-ci
+
+      - name: Create the storage bucket
+        run: bun tooling/worktree/storage-buckets.ts church-unspecified
+
+      - name: Affected integration tests
+        shell: bash tooling/ci/record-test-output.sh {0}
+        run: bun run validate:affected -- --base "origin/${{ github.base_ref }}" --daily-gate --skip-e2e --lane integration
+
+      - id: report-failure-phase
+        name: Report failed phase
+        if: failure() || cancelled()
+        shell: bash
+        run: bash tooling/ci/report-failure-phase.sh "${{ steps.setup.outcome }}:shared setup"
+
+      - name: Upload failure bundles
+        # ADR-0005: a failed integration or E2E command leaves its diagnostic
+        # bundle in runner-temporary storage (setup-church-ci); only a failed
+        # job uploads them, and only for seven days. Forced cancellation or
+        # runner termination can prevent this post-action from running.
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failure-bundles-${{ github.job }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/church-failure-bundles
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Record elapsed-time evidence
+        if: always()
+        run: |
+          elapsed=$(( $(date +%s) - JOB_START_TIME ))
+          echo "### Develop Gate / Integration elapsed time" >> "$GITHUB_STEP_SUMMARY"
+          echo "${elapsed}s (job start to completion)" >> "$GITHUB_STEP_SUMMARY"
+
+  develop-unit:
+    name: Develop Gate / Unit
+    if: github.event_name == 'pull_request' && (github.base_ref == 'develop' || github.base_ref == 'develop-modules')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services: *develop-services
+
+    env: *develop-env
+
+    steps:
+      - name: Record job start time
+        run: echo "JOB_START_TIME=$(date +%s)" >> "$GITHUB_ENV"
+
+      - id: checkout
+        name: Checkout repository
+        timeout-minutes: 2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The affected plan diffs against the merge base with the PR base.
+          fetch-depth: 0
+
+      - id: setup
+        name: Shared CI setup
+        timeout-minutes: 5
+        uses: ./.github/actions/setup-church-ci
+
+      - name: Create the storage bucket
+        run: bun tooling/worktree/storage-buckets.ts church-unspecified
+
+      - name: Affected unit tests
+        shell: bash tooling/ci/record-test-output.sh {0}
+        run: bun run validate:affected -- --base "origin/${{ github.base_ref }}" --daily-gate --skip-e2e --lane unit
+
+      - id: report-failure-phase
+        name: Report failed phase
+        if: failure() || cancelled()
+        shell: bash
+        run: bash tooling/ci/report-failure-phase.sh "${{ steps.setup.outcome }}:shared setup"
+
+      - name: Upload failure bundles
+        # ADR-0005: a failed integration or E2E command leaves its diagnostic
+        # bundle in runner-temporary storage (setup-church-ci); only a failed
+        # job uploads them, and only for seven days. Forced cancellation or
+        # runner termination can prevent this post-action from running.
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failure-bundles-${{ github.job }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/church-failure-bundles
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Record elapsed-time evidence
+        if: always()
+        run: |
+          elapsed=$(( $(date +%s) - JOB_START_TIME ))
+          echo "### Develop Gate / Unit elapsed time" >> "$GITHUB_STEP_SUMMARY"
+          echo "${elapsed}s (job start to completion)" >> "$GITHUB_STEP_SUMMARY"
 
   develop-browser:
     name: Develop Gate / Browser Journeys
@@ -311,26 +432,28 @@ jobs:
   develop-gate:
     name: Develop Gate (Fast + Affected)
     # The required status check branch protection points at. Aggregates the
-    # two concurrent workers above so parallelism can't hide a failed or
-    # cancelled required check (#286 US14): this job fails whenever either
+    # concurrent workers above so parallelism can't hide a failed or
+    # cancelled required check (#286 US14): this job fails whenever any
     # worker's result isn't 'success', and 'if: always()' (mirroring its own
     # applicability condition) makes sure it still runs — and reports — even
     # if a worker failed outright.
     if: always() && github.event_name == 'pull_request' && (github.base_ref == 'develop' || github.base_ref == 'develop-modules')
-    needs: [develop-fast, develop-browser]
+    needs: [develop-checks, develop-integration, develop-unit, develop-browser]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Require both workers to have succeeded
+      - name: Require every worker to have succeeded
         run: |
-          if [ "${{ needs.develop-fast.result }}" != "success" ] || [ "${{ needs.develop-browser.result }}" != "success" ]; then
-            echo "develop-fast: ${{ needs.develop-fast.result }}"
+          if [ "${{ needs.develop-checks.result }}" != "success" ] || [ "${{ needs.develop-integration.result }}" != "success" ] || [ "${{ needs.develop-unit.result }}" != "success" ] || [ "${{ needs.develop-browser.result }}" != "success" ]; then
+            echo "develop-checks: ${{ needs.develop-checks.result }}"
+            echo "develop-integration: ${{ needs.develop-integration.result }}"
+            echo "develop-unit: ${{ needs.develop-unit.result }}"
             echo "develop-browser: ${{ needs.develop-browser.result }}"
             echo "One or more required workers did not succeed." >&2
             exit 1
           fi
 
-      # #290: develop-fast and develop-browser each report only their own
+      # #290: the develop workers each report only their own
       # elapsed time now that they run concurrently — summing them double
       # counts the overlap. github.run_started_at is the workflow run's own
       # start, so this is the single wall-clock figure for the whole gate,
@@ -628,7 +751,7 @@ jobs:
 
     env:
       DATABASE_URL: *integration-database-url
-      # The integration target develop-fast declares (ADR-0005).
+      # The integration target the develop jobs declare (ADR-0005).
       BETTER_AUTH_SECRET: ci-test-secret-key-minimum-32-characters-long
       # Object storage (#1014): the job's RustFS service.
       S3_ENDPOINT: http://localhost:9000

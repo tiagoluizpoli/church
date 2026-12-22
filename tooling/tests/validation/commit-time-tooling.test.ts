@@ -106,6 +106,66 @@ describe('commit-msg hook', () => {
   });
 });
 
+const ZERO_SHA = '0'.repeat(40);
+const SOME_SHA = 'a'.repeat(40);
+
+/** Runs the real pre-push job with git's ref lines on stdin and a fake `bun` that records its arguments. */
+function runPrePush(refLines: string[]) {
+  const [job] = lefthook['pre-push'].jobs;
+  const fakeBun = join(sandbox, 'bun');
+  writeFileSync(fakeBun, '#!/bin/sh\necho "bun $*"\n', { mode: 0o755 });
+  const result = spawnSync('sh', ['-c', job?.run ?? ''], {
+    cwd: sandbox,
+    encoding: 'utf8',
+    input: refLines.map((line) => `${line}\n`).join(''),
+    env: { ...process.env, PATH: `${sandbox}:${process.env.PATH}` },
+  });
+
+  return { status: result.status, output: result.stdout + result.stderr };
+}
+
+describe('pre-push hook', () => {
+  it('reads the pushed refs from stdin', () => {
+    expect(lefthook['pre-push'].jobs[0]).toHaveProperty('use_stdin', true);
+  });
+
+  it('validates a push that sends code', () => {
+    const result = runPrePush([
+      `refs/heads/feat ${SOME_SHA} refs/heads/feat ${ZERO_SHA}`,
+    ]);
+
+    expect(result).toEqual({
+      status: 0,
+      output: 'bun run validate:no-docker\n',
+    });
+  });
+
+  it('validates a push that mixes a deletion with code', () => {
+    const result = runPrePush([
+      `(delete) ${ZERO_SHA} refs/heads/old ${SOME_SHA}`,
+      `refs/heads/feat ${SOME_SHA} refs/heads/feat ${SOME_SHA}`,
+    ]);
+
+    expect(result.output).toBe('bun run validate:no-docker\n');
+  });
+
+  it('skips validation when every pushed ref is a deletion', () => {
+    const result = runPrePush([
+      `(delete) ${ZERO_SHA} refs/heads/old ${SOME_SHA}`,
+      `(delete) ${ZERO_SHA} refs/heads/older ${SOME_SHA}`,
+    ]);
+
+    expect(result).toEqual({
+      status: 0,
+      output: 'Only branch deletions: nothing to validate.\n',
+    });
+  });
+
+  it('validates when git sends no ref lines', () => {
+    expect(runPrePush([]).output).toBe('bun run validate:no-docker\n');
+  });
+});
+
 describe('pre-commit checks', () => {
   const jobs = new Map(
     lefthook['pre-commit'].jobs.map((job) => [job.name, job]),
@@ -114,8 +174,8 @@ describe('pre-commit checks', () => {
   // Type errors are caught at pre-push (validate:no-docker runs typecheck), keeping commits fast.
   it('leaves type checking to pre-push', () => {
     expect(jobs.has('typecheck')).toBe(false);
-    expect(lefthook['pre-push'].jobs.map((job) => job.run)).toEqual([
-      'bun run validate:no-docker',
+    expect(lefthook['pre-push'].jobs.map((job) => job.name)).toEqual([
+      'no-docker-validation',
     ]);
   });
 

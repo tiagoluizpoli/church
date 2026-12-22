@@ -379,6 +379,7 @@ describe('lint scripts', () => {
       'bun run validate:no-migration',
       'bun run validate:boundaries',
       'bun run validate:access-reads',
+      'bun run validate:module-writes',
     ]);
   });
 

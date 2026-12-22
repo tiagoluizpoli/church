@@ -20,6 +20,7 @@ const GUARD_LABELS = [
   'no-migration',
   'boundaries',
   'access-reads',
+  'module-writes',
   'openapi-unchanged',
 ];
 

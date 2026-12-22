@@ -44,6 +44,7 @@ describe('createOwnPermissionHook', () => {
           volunteerId: null,
           churchMembership: {
             churchId,
+            memberId: 'member_1',
             accessRoles: ['admin'],
             modulesOn: ['scheduling'],
           },

@@ -24,6 +24,7 @@ function adminActor(): AuthorityActor {
     activeChurchId: churchId,
     churchMembership: {
       churchId,
+      memberId: 'member_1',
       accessRoles: ['admin'],
       modulesOn: ['scheduling'],
     },
@@ -36,7 +37,12 @@ function memberActor(): AuthorityActor {
     userId,
     volunteerId: null,
     activeChurchId: churchId,
-    churchMembership: { churchId, accessRoles: [], modulesOn: ['scheduling'] },
+    churchMembership: {
+      churchId,
+      memberId: 'member_1',
+      accessRoles: [],
+      modulesOn: ['scheduling'],
+    },
     ministryMemberships: [],
   };
 }
@@ -46,7 +52,12 @@ function ministryLeaderActor(): AuthorityActor {
     userId,
     volunteerId: 'vol_1' as never,
     activeChurchId: churchId,
-    churchMembership: { churchId, accessRoles: [], modulesOn: ['scheduling'] },
+    churchMembership: {
+      churchId,
+      memberId: 'member_1',
+      accessRoles: [],
+      modulesOn: ['scheduling'],
+    },
     ministryMemberships: [
       {
         churchId,
@@ -401,6 +412,7 @@ describe('DbAuthorityManager', () => {
     };
     const stale = {
       churchId: otherChurchId,
+      memberId: 'member_1',
       accessRoles: ['admin'],
       modulesOn: ['scheduling'],
     };
@@ -493,6 +505,7 @@ describe('DbAuthorityManager', () => {
       ...leader,
       churchMembership: {
         churchId,
+        memberId: 'mem_1',
         accessRoles: ['admin'],
         modulesOn: ['scheduling'],
       },
@@ -512,7 +525,11 @@ describe('DbAuthorityManager', () => {
       churchId,
       userId,
     });
-    expect(capabilities).toEqual({ churchId, modulesOn: SCHEDULING_ON });
+    expect(capabilities).toEqual({
+      churchId,
+      memberId: 'mem_1',
+      modulesOn: SCHEDULING_ON,
+    });
     expect(namesIn(rules)).toEqual({
       held: [ADMIN_STATED, ...CORE_GRANTS],
       own: [...MEMBER_OWN, 'core:own-dashboard.view'],
@@ -580,13 +597,20 @@ describe('DbAuthorityManager', () => {
       ...overrides,
     });
     const cases: Array<
-      [string, Partial<AuthorityActor>, RuleNames, readonly string[]]
+      [
+        string,
+        Partial<AuthorityActor>,
+        RuleNames,
+        readonly string[],
+        string | null,
+      ]
     > = [
       [
         'admin who serves (no leadership) keeps serving',
         {
           churchMembership: {
             churchId,
+            memberId: 'member_1',
             accessRoles: ['admin'],
             modulesOn: ['scheduling'],
           },
@@ -598,6 +622,7 @@ describe('DbAuthorityManager', () => {
           own: [...MEMBER_OWN, 'core:own-dashboard.view'],
         },
         SCHEDULING_ON,
+        'member_1',
       ],
       [
         'leader with Roles',
@@ -615,18 +640,21 @@ describe('DbAuthorityManager', () => {
           own: [...MEMBER_OWN, 'core:own-dashboard.view'],
         },
         SCHEDULING_ON,
+        'member_1',
       ],
       [
         'Volunteer only',
         { volunteerId, ministryMemberships: [membership()] },
         { held: [], own: [...MEMBER_OWN, 'core:own-dashboard.view'] },
         SCHEDULING_ON,
+        'member_1',
       ],
       [
         'orphan Volunteer profile (no active Ministry Membership)',
         { volunteerId, ministryMemberships: [] },
         { held: [], own: MEMBER_OWN },
         SCHEDULING_ON,
+        'member_1',
       ],
       [
         'Ministry Membership from another Church is excluded',
@@ -638,6 +666,7 @@ describe('DbAuthorityManager', () => {
         },
         { held: [], own: MEMBER_OWN },
         SCHEDULING_ON,
+        'member_1',
       ],
       [
         'missing Church Membership grants nothing',
@@ -648,12 +677,14 @@ describe('DbAuthorityManager', () => {
         },
         NOTHING,
         [],
+        null,
       ],
       [
         'stale Church Membership grants nothing',
         {
           churchMembership: {
             churchId: otherChurchId,
+            memberId: 'member_1',
             accessRoles: ['admin'],
             modulesOn: ['scheduling'],
           },
@@ -662,10 +693,13 @@ describe('DbAuthorityManager', () => {
         },
         NOTHING,
         [],
+        null,
       ],
     ];
 
-    it.each(cases)('%s', async (_name, actor, ruleNames, modulesOn) => {
+    it.each(
+      cases,
+    )('%s', async (_name, actor, ruleNames, modulesOn, memberId) => {
       actorRepository.resolveActor.mockResolvedValue({
         ...memberActor(),
         ...actor,
@@ -673,9 +707,38 @@ describe('DbAuthorityManager', () => {
       ministryRepository.getById.mockResolvedValue({ name: 'Worship' });
       const { rules, ...capabilities } =
         await createManager().resolveCallerCapabilities({ churchId, userId });
-      expect(capabilities).toEqual({ churchId, modulesOn });
+      expect(capabilities).toEqual({ churchId, memberId, modulesOn });
       expect(namesIn(rules)).toEqual(ruleNames);
       expect(rules.scopeId).toBe(churchId);
+    });
+
+    it("names the caller's own Church Member id, and none from a membership of another Church", async () => {
+      const manager = createManager();
+      const own = {
+        churchId,
+        accessRoles: [],
+        memberId: 'mem_1',
+        modulesOn: [],
+      };
+      actorRepository.resolveActor.mockResolvedValueOnce({
+        ...memberActor(),
+        churchMembership: own,
+      });
+      const mine = await manager.resolveCallerCapabilities({
+        churchId,
+        userId,
+      });
+      expect(mine.memberId).toBe('mem_1');
+
+      actorRepository.resolveActor.mockResolvedValueOnce({
+        ...memberActor(),
+        churchMembership: { ...own, churchId: 'church_other' as never },
+      });
+      const stale = await manager.resolveCallerCapabilities({
+        churchId,
+        userId,
+      });
+      expect(stale.memberId).toBeNull();
     });
   });
 
@@ -713,6 +776,7 @@ describe('DbAuthorityManager', () => {
       activeChurchId: otherChurchId,
       churchMembership: {
         churchId: otherChurchId,
+        memberId: 'member_1',
         accessRoles: [],
         modulesOn: ['scheduling'],
       },

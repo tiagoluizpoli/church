@@ -120,6 +120,11 @@ export interface ResolveCallerCapabilitiesInput extends AuthorityCaller {}
 export interface CallerCapabilitiesProjection {
   churchId: ChurchId;
   /**
+   * The caller's own Church Member id, for dropping their own Access Role where
+   * they can't open their own person page; null without a Church Membership.
+   */
+  memberId: string | null;
+  /**
    * The Church's Modules that are on, by name, so the browser can tell "off"
    * from "not yours". Core and Billing are always on and never listed.
    */

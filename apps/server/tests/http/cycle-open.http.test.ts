@@ -201,6 +201,7 @@ async function signIn({ persona = 'admin' }: SignInInput = {}) {
     volunteerId: null,
     churchMembership: {
       churchId,
+      memberId: 'member_1',
       accessRoles: persona === 'admin' ? ['admin'] : [],
       modulesOn: ['scheduling'],
     },
@@ -538,6 +539,7 @@ describe('GET /admin/cycles/:cycleId/open-summary', () => {
       volunteerId: null,
       churchMembership: {
         churchId: ChurchId.from(seed.churchAId),
+        memberId: 'member_1',
         accessRoles: ['admin'],
         modulesOn: ['scheduling'],
       },

@@ -26163,7 +26163,8 @@ paths:
       tags:
         - caller-capabilities
       description: Return the current caller capacities in the Active Church. This is
-        navigation data, not an authorization grant.
+        navigation data, not an authorization grant. `memberId` is the Church
+        Member id of the caller, null without a Church Membership.
       responses:
         "200":
           description: Default Response
@@ -26176,6 +26177,10 @@ paths:
                     type: string
                     format: uuid
                     pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                  memberId:
+                    nullable: true
+                    type: string
+                    minLength: 1
                   modulesOn:
                     readOnly: true
                     type: array
@@ -26290,6 +26295,7 @@ paths:
                     additionalProperties: false
                 required:
                   - churchId
+                  - memberId
                   - modulesOn
                   - rules
                 additionalProperties: false

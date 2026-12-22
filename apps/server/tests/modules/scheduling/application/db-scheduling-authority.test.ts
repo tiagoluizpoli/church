@@ -18,7 +18,12 @@ function memberActor(): AuthorityActor {
     userId,
     volunteerId: null,
     activeChurchId: churchId,
-    churchMembership: { churchId, accessRoles: [], modulesOn: ['scheduling'] },
+    churchMembership: {
+      churchId,
+      memberId: 'member_1',
+      accessRoles: [],
+      modulesOn: ['scheduling'],
+    },
     ministryMemberships: [],
   };
 }
@@ -83,6 +88,7 @@ it('is refused even to an admin by a gatekeeper that knows only Core', async () 
     ...memberActor(),
     churchMembership: {
       churchId,
+      memberId: 'member_1',
       accessRoles: ['admin'],
       modulesOn: ['scheduling'],
     },

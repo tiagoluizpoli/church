@@ -1,13 +1,14 @@
 import {
   churchModule,
   db,
+  member,
   ministry,
   organization,
   user,
   volunteer,
 } from '@church/db';
 import { RulesAccess } from '@lunalabs/permissions';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   PERSONA_KEYS,
@@ -145,6 +146,28 @@ describe('the rules in the capabilities answer', () => {
       expect(body).not.toContain(email);
     }
     for (const { id } of volunteers) expect(body).not.toContain(id);
+  });
+
+  it.each(
+    PERSONA_KEYS,
+  )("%s: the answer names the caller's own Church Member id, null without one", async (key) => {
+    const { userId } = world.personas[key];
+    const answer = firstRead.get(key) ?? null;
+    const [own] = await testDb
+      .select({ id: member.id })
+      .from(member)
+      .where(
+        and(
+          eq(member.userId, userId ?? ''),
+          eq(member.organizationId, answer?.churchId ?? world.seeded.church.id),
+        ),
+      );
+    // Signed out, or in no Church: no answer at all.
+    expect(answer?.memberId).toBe(answer ? (own?.id ?? null) : undefined);
+  });
+
+  it('names a Finance-only holder their own Church Member id', () => {
+    expect(firstRead.get('financeOnly')?.memberId).toEqual(expect.any(String));
   });
 
   it("names the Modules that are on in the caller's Active Church", async () => {

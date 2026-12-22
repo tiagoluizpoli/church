@@ -158,6 +158,7 @@ async function signIn({ persona = 'admin' }: SignInInput = {}) {
       : null,
     churchMembership: {
       churchId,
+      memberId: 'member_1',
       accessRoles: persona === 'admin' ? ['admin'] : [],
       modulesOn: ['scheduling'],
     },

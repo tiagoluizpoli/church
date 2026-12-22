@@ -25,7 +25,12 @@ interface CallerCapabilitiesFixtureInput {
   schedulingOff?: boolean;
   /** Sees and changes the Church's bills, as the Owner and Finance do. */
   seesBills?: boolean;
+  /** The caller's own Church Member id; null without a Church Membership. */
+  memberId?: string | null;
 }
+
+/** The fixture caller's own Church Member id. */
+export const CALLER_MEMBER_ID = 'caller-member';
 
 /** What an Admin holds for the whole Church: every management permission but bills. */
 const ADMIN_HELD: HeldPermission[] = [
@@ -181,6 +186,7 @@ export function callerCapabilitiesFixture({
   rules,
   schedulingOff = false,
   seesBills = false,
+  memberId = CALLER_MEMBER_ID,
 }: CallerCapabilitiesFixtureInput = {}): GetCallerCapabilities200 {
   const ministryIds = Array.from(
     { length: ledMinistries },
@@ -197,6 +203,7 @@ export function callerCapabilitiesFixture({
     });
   return {
     churchId,
+    memberId,
     modulesOn: schedulingOff ? [] : ['scheduling'],
     rules: schedulingOff ? withoutScheduling(sent) : sent,
   };

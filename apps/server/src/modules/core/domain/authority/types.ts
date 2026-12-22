@@ -17,6 +17,8 @@ export type ChurchAccessLevel = (typeof CHURCH_ACCESS_LEVEL_OPTIONS)[number];
 
 export interface ChurchMembershipFact {
   churchId: ChurchId;
+  /** The caller's own Church Member id, the one the person routes take. */
+  memberId: string;
   /** The Access Roles granted for the whole Church, by name, of any Module. */
   accessRoles: readonly string[];
   /**

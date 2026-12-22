@@ -147,6 +147,36 @@ const addedWithCheck: GetNotifications200ItemsItem = {
   createdAt: '2026-12-01T12:00:00.000Z',
 };
 
+/** Unread, today: the Trial-ending notice, with the price it becomes. */
+const trialEnding: GetNotifications200ItemsItem = {
+  id: 'trial-ending',
+  kind: 'trial_ending',
+  category: 'billing',
+  data: {
+    module: 'scheduling',
+    lastDay: '2026-12-09',
+    daysBefore: 7,
+    priceReais: 50,
+  },
+  createdAt: '2026-12-03T11:00:00.000Z',
+};
+
+/** The turn-off bell, as each audience reads it: an Admin's carries no amount. */
+const turnedOff = (
+  audience: 'billing' | 'manager',
+): GetNotifications200ItemsItem => ({
+  id: `turned-off-${audience}`,
+  kind: 'module_turned_off',
+  category: 'billing',
+  data: {
+    module: 'scheduling',
+    appliedAt: '2026-12-01T03:00:00.000Z',
+    churchTimezone: TIME_ZONE,
+    ...(audience === 'billing' ? { audience, priceReais: 50 } : { audience }),
+  },
+  createdAt: '2026-12-01T03:00:00.000Z',
+});
+
 const page = (
   items: GetNotifications200ItemsItem[],
   extra: Partial<GetNotifications200> = {},
@@ -851,6 +881,93 @@ describe('Notifications page', () => {
           window.localStorage.getItem(key)?.includes('Louvor'),
         ),
       ).toEqual([]);
+    });
+  });
+
+  describe('Faturamento', () => {
+    const TURNED_OFF_TITLE = 'Desligamento concluído: Escala de voluntários';
+
+    async function categoryOptions() {
+      await userEvent.click(
+        screen.getByRole('combobox', {
+          name: m.notification_filter_category(),
+        }),
+      );
+      return (await screen.findAllByRole('option')).map(
+        (option) => option.textContent,
+      );
+    }
+
+    it('is offered to who sees the bills, and filters by it', async () => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),
+      );
+      getNotifications.mockResolvedValue(
+        page([trialEnding, turnedOff('billing')]),
+      );
+      const { router } = renderPage();
+
+      const trial = await desktopRow(
+        'O teste grátis de Escala de voluntários termina em 09/12/2026',
+      );
+      expect(trial).toHaveTextContent('passa a custar R$ 50 por mês');
+      expect(await desktopRow(TURNED_OFF_TITLE)).toHaveTextContent(
+        'não cobram mais R$ 50 por mês',
+      );
+      expect(await categoryOptions()).toContain('Faturamento');
+      await userEvent.click(
+        screen.getByRole('option', { name: 'Faturamento' }),
+      );
+      await waitFor(() =>
+        expect(getNotifications).toHaveBeenLastCalledWith({
+          category: 'billing',
+        }),
+      );
+      expect(router.state.location.search).toEqual({ category: 'billing' });
+    });
+
+    it('is not offered to an Admin, who reads the turn-off bell under Todos without an amount', async () => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true }),
+      );
+      getNotifications.mockResolvedValue(page([turnedOff('manager')]));
+      renderPage();
+
+      const row = await desktopRow(TURNED_OFF_TITLE);
+      expect(row).toHaveTextContent('O desligamento pedido aconteceu em');
+      expect(row).not.toHaveTextContent('R$');
+      expect(await categoryOptions()).not.toContain('Faturamento');
+    });
+
+    it('has no control to mute it', async () => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),
+      );
+      getNotifications.mockResolvedValue(page([trialEnding]));
+      renderPage('?category=billing');
+
+      const title =
+        'O teste grátis de Escala de voluntários termina em 09/12/2026';
+      const row = await desktopRow(title);
+      // The only switch on the page is "Só não lidas"; no row offers one.
+      expect(
+        screen.getAllByRole('switch').map((toggle) => toggle.textContent),
+      ).toHaveLength(1);
+      expect(
+        screen.getByRole('switch', { name: m.notification_filter_unread() }),
+      ).toBeVisible();
+      expect(within(row).queryByRole('checkbox')).not.toBeInTheDocument();
+      await userEvent.click(
+        within(row).getByRole('button', {
+          name: m.row_actions_menu_label({ name: title }),
+        }),
+      );
+      expect(
+        (await screen.findAllByRole('menuitem')).map(
+          (item) => item.textContent,
+        ),
+      ).toEqual([m.notification_mark_read()]);
+      expect(screen.queryByText(/silenciar|mute/i)).not.toBeInTheDocument();
     });
   });
 

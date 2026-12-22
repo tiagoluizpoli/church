@@ -3,6 +3,7 @@ import type {
   GetNotificationsCategory,
 } from '@/infrastructure/api/churchAPI.schemas';
 import type { ChipLook } from '@/shared/components/kind-chip.types';
+import type { CallerAccess } from '@/shared/hooks/caller-access.types';
 
 type NotificationKindName = GetNotifications200ItemsItem['kind'];
 
@@ -88,9 +89,17 @@ export type NotificationKinds<Kind extends NotificationKindName> = {
   >;
 };
 
+/** Who the Tipo filter is asked about: the caller, in their Active Church. */
+export interface NotificationCategoryOfferInput {
+  access: CallerAccess;
+  churchId: string;
+}
+
 /** A category's chip and its name in the Tipo filter. */
 export interface NotificationCategoryDisplay extends ChipLook {
   label(): string;
+  /** Whether the Tipo filter offers it to the caller; absent, to everyone. */
+  offeredTo?(input: NotificationCategoryOfferInput): boolean;
 }
 
 /**

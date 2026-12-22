@@ -1,4 +1,8 @@
 import {
+  billingNotificationCategory,
+  billingNotificationKinds,
+} from '@/features/billing/lib/billing-notification-kinds';
+import {
   coreChurchNotificationCategory,
   coreNotificationCategory,
   coreNotificationKinds,
@@ -14,7 +18,11 @@ const { schedules, availability, swaps, events } =
 
 /** Every Module's notice words and links, handed down from the `/app` route. */
 export const notificationCatalog: NotificationCatalog = {
-  kinds: { ...coreNotificationKinds, ...schedulingNotificationKinds },
+  kinds: {
+    ...coreNotificationKinds,
+    ...schedulingNotificationKinds,
+    ...billingNotificationKinds,
+  },
   // Written out: the Tipo filter's order interleaves the Modules.
   categories: {
     schedules,
@@ -23,5 +31,6 @@ export const notificationCatalog: NotificationCatalog = {
     ministries: coreNotificationCategory,
     events,
     church: coreChurchNotificationCategory,
+    billing: billingNotificationCategory,
   },
 };

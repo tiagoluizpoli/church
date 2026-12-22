@@ -23,6 +23,9 @@ import {
   eventTemplate,
   eventTimeBlock,
   eventTimeBlockMove,
+  fakeProviderCharge,
+  fakeProviderCustomer,
+  fakeProviderEvent,
   identityAudit,
   invitation,
   invitationVerificationCode,
@@ -106,6 +109,8 @@ const IDS = {
   outboxMessage: 'aaaaaaa1-0000-4000-8000-000000000011',
   sector: 'aaaaaaa1-0000-4000-8000-000000000012',
   eventGroup: 'aaaaaaa1-0000-4000-8000-000000000013',
+  fakeProviderCustomer: 'aaaaaaa1-0000-4000-8000-000000000014',
+  fakeProviderCharge: 'aaaaaaa1-0000-4000-8000-000000000015',
 } as const;
 
 interface TableRowCount {
@@ -409,6 +414,29 @@ async function seedEveryTenantedTable(): Promise<void> {
   await testDb.insert(timedJob).values({
     name: 'truncation-root.job',
     lastSuccessAt: new Date('2030-01-01T00:00:00Z'),
+  });
+
+  await testDb.insert(fakeProviderCustomer).values({
+    id: IDS.fakeProviderCustomer,
+    churchId: IDS.church,
+    enabledNotices: [],
+  });
+
+  await testDb.insert(fakeProviderCharge).values({
+    id: IDS.fakeProviderCharge,
+    customerId: IDS.fakeProviderCustomer,
+    reference: 'truncation-root-bill',
+    amountCents: 500,
+    dueDay: new Date('2026-06-10T00:00:00Z'),
+    boletoValidUntil: new Date('2027-06-10T00:00:00Z'),
+    status: 'payable',
+    changedAt: new Date('2026-06-01T12:00:00Z'),
+  });
+
+  await testDb.insert(fakeProviderEvent).values({
+    chargeId: IDS.fakeProviderCharge,
+    type: 'declined',
+    createdAt: new Date('2026-06-01T12:00:00Z'),
   });
 
   await testDb.insert(cycle).values({

@@ -309,6 +309,8 @@ describe('cancelling an Ownership Transfer', () => {
   it('audits the Owner who cancelled it, not the one who asked', async () => {
     const id = await pending();
     await reassignByHand('ada');
+    // At the start's instant the two audit rows would have no order.
+    setTestClock({ instant: after(HOUR_MS) });
 
     const res = await cancel({ as: 'ada', target: 'pat', id });
 

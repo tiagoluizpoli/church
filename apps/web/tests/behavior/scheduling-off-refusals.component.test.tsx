@@ -479,6 +479,22 @@ describe('archiving something only a Configuração padrão uses, while Scheduli
 
   it.each(
     ITEMS,
+  )('gives the $item warning two buttons of one height', async (given) => {
+    const { dialog } = await askToArchive(given);
+    await within(dialog).findByRole('alert');
+    const heightOf = (name: string) =>
+      within(dialog)
+        .getByRole('button', { name })
+        .className.match(/(?:^|\s)(h-\d+)(?:\s|$)/)?.[1];
+
+    expect(heightOf('Remover e arquivar')).toBeDefined();
+    expect(heightOf('Remover e arquivar')).toBe(
+      heightOf(m.ministries_cancel()),
+    );
+  });
+
+  it.each(
+    ITEMS,
   )('changes nothing when the $item warning is cancelled', async (given) => {
     const { user, dialog } = await askToArchive(given);
     await within(dialog).findByRole('alert');

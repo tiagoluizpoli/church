@@ -179,3 +179,7 @@ policy and its trade-offs. Day to day, pick the command by what changed:
 - `bun run dev:desktop`: Start the Electrobun desktop app with HMR
 - `bun run build:desktop`: Build the stable Electrobun desktop app
 - `bun run build:desktop:canary`: Build the canary Electrobun desktop app
+
+## Licence
+
+All rights reserved. This repository is public to view, not open source: see [LICENSE](LICENSE).

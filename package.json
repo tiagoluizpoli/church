@@ -1,6 +1,7 @@
 {
   "name": "church",
   "private": true,
+  "license": "UNLICENSED",
   "version": "0.1.0-rc.6",
   "workspaces": {
     "packages": [

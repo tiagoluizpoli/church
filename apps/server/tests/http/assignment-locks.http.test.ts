@@ -942,11 +942,17 @@ function createReplacement(
     .then((result) => result);
 }
 
+/** The Shift's places; every one these tests write is held by a Person. */
 async function shiftAssignmentRows(shiftId: string) {
-  return db
+  const rows = await db
     .select({ volunteerId: assignment.volunteerId, status: assignment.status })
     .from(assignment)
     .where(eq(assignment.shiftId, shiftId));
+  return rows.map(({ volunteerId, status }) => {
+    if (volunteerId === null)
+      throw new Error(`A place on Shift ${shiftId} has no Person`);
+    return { volunteerId, status };
+  });
 }
 
 const cancelledRefusal = {

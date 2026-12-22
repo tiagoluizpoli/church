@@ -45,6 +45,7 @@ import {
   SwapRequestUnpublishedError,
 } from '../domain/errors/swap-request';
 import type { SchedulingNotificationRequestSchemas } from '../domain/scheduling-notification-kinds';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
 import type { IAuthorityManager } from '@/modules/core/domain/contracts/application/authority-manager';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
 import type { IChurchRecipients } from '@/modules/core/domain/contracts/application/church-recipients';
@@ -144,7 +145,7 @@ export class DbSwapRequestManager implements ISwapRequestManager {
     userId,
     ownerVolunteerId,
     tx,
-  }: AssertOwnAssignmentInput): Promise<void> {
+  }: AssertOwnAssignmentInput): Promise<VolunteerId> {
     // A place a deleted account holds is nobody's own.
     if (ownerVolunteerId === null) throw new AssignmentAccessDeniedError();
     const decision = await this.authorityManager.decidePermission({
@@ -157,7 +158,7 @@ export class DbSwapRequestManager implements ISwapRequestManager {
       scope: 'object',
       tx,
     });
-    if (decision.allowed) return;
+    if (decision.allowed) return ownerVolunteerId;
     // Turned off since the request began: its refusal, not a hidden Assignment.
     if (decision.reason === 'MODULE_OFF') throw new ModuleOffError();
     throw new AssignmentAccessDeniedError();
@@ -186,11 +187,12 @@ export class DbSwapRequestManager implements ISwapRequestManager {
         tx,
         forUpdate: true,
       });
-      const { volunteerId, shiftId, participationId } = assignment;
-      await this.assertOwnAssignment({
+      const { shiftId, participationId } = assignment;
+      // Refuses a place a deleted account holds: it is nobody's own.
+      const volunteerId = await this.assertOwnAssignment({
         churchId,
         userId,
-        ownerVolunteerId: volunteerId,
+        ownerVolunteerId: assignment.volunteerId,
         tx,
       });
       const published = assignment.status === 'pending';

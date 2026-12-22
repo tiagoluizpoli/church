@@ -384,6 +384,18 @@ describe('Raise a swap request', () => {
     expect(await db.select().from(swapRequest)).toHaveLength(0);
   });
 
+  it('is a concealed 404 and stores nothing for a place a deleted account holds', async () => {
+    const { mine } = await seedGraph();
+    // The Person deleted their account: the place stays, held by nobody.
+    await db
+      .update(assignment)
+      .set({ volunteerId: null })
+      .where(eq(assignment.id, mine.id));
+    expect((await raise(mine.id)).statusCode).toBe(404);
+    expect(await db.select().from(swapRequest)).toHaveLength(0);
+    expect(await alertsFor(mine.churchId)).toHaveLength(0);
+  });
+
   it('is a concealed 404 and enqueues nothing when the Assignment is removed while the raise waits', async () => {
     const { mine, churchId } = await seedGraph();
     // A removal that holds the Assignment row until released.

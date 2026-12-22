@@ -192,7 +192,14 @@ function buildEligibleForVolunteer({
         servedAt !== undefined &&
         compareInstants({ left: servedAt, right: shift.startTime }) < 0,
     )
-    .sort((left, right) => compareInstants({ left: right, right: left }))[0];
+    .reduce<Instant | undefined>(
+      (latest, servedAt) =>
+        latest === undefined ||
+        compareInstants({ left: servedAt, right: latest }) > 0
+          ? servedAt
+          : latest,
+      undefined,
+    );
 
   const membershipInfo = membershipInfoByVolunteerId.get(
     volunteer.id as string,
@@ -220,6 +227,7 @@ function sortEligibleVolunteers({
     const id = volunteerId as string;
     workload.set(id, (workload.get(id) ?? 0) + 1);
   }
+  // list-order: a per-Shift ranking by answer, last service and workload, all computed here
   return [...eligible].sort((left, right) => {
     const order = ['available', 'unanswered', 'not_asked', 'unavailable'];
     if (left.answerState !== right.answerState)

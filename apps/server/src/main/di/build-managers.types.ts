@@ -49,6 +49,7 @@ export type Managers = Pick<
   | 'moduleSwitchBilling'
   | 'billingNotifications'
   | 'billingProfileManager'
+  | 'billIssuer'
   | 'ownershipTransferManager'
   | 'ministryMembershipManager'
 >;
@@ -59,4 +60,6 @@ export interface BuildManagersInput {
   repositories: Repositories;
   services: Services;
   auth: Auth;
+  /** False with `BILLING_PROVIDER=off`: no Bill is issued, no month settled. */
+  issuesBills: boolean;
 }

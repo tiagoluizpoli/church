@@ -138,7 +138,7 @@ const getChurchModules = (
       );
     }
   /**
- * Applies every change or none, and answers as the read does. A turn-off applies at once unless a time block of the Church is running: then it waits until none is, or until its latest time, whichever comes first. Asking for what already is changes nothing, and asking for `on` doesn't cancel a turn-off that waits. A Module that doesn't exist or is always on is refused as not switchable, turning on a paid Module before the Terms of Use in effect are accepted is refused as `TERMS_NOT_ACCEPTED`, and turning on a Module with no price in effect for the Church's Member Range is refused as `MODULE_PRICE_MISSING`. `acceptedTermsVersion` accepts the Terms with the changes, all or none, and only from the Owner: anyone else's is ignored, as is a version not in effect. Only the Owner and Admins.
+ * Applies every change or none, and answers as the read does. A turn-off applies at once unless a time block of the Church is running: then it waits until none is, or until its latest time, whichever comes first. Asking for what already is changes nothing, and asking for `on` doesn't cancel a turn-off that waits. A Module that doesn't exist or is always on is refused as not switchable, turning on a paid Module before the Terms of Use in effect are accepted is refused as `TERMS_NOT_ACCEPTED`, and turning on a Module with no price in effect for the Church's Member Range is refused as `MODULE_PRICE_MISSING`. A change that this month's Bill must be issued before, and can't be for a price missing on its 1st, is refused as `BILL_PRICE_MISSING`, and nothing changes. `acceptedTermsVersion` accepts the Terms with the changes, all or none, and only from the Owner: anyone else's is ignored, as is a version not in effect. Only the Owner and Admins.
  * @summary Turn Modules on or off in the Active Church
  */
 const updateChurchModules = (
@@ -152,7 +152,7 @@ const updateChurchModules = (
       );
     }
   /**
- * Cancels a turn-off that waits for a running time block, at any moment before it applies: the Module stays on. With nothing waiting it is refused as not pending, and it never turns a Module on. A Module that doesn't exist or is always on is refused as not switchable. Only the Owner and Admins.
+ * Cancels a turn-off that waits for a running time block, at any moment before it applies: the Module stays on. With nothing waiting it is refused as not pending, and it never turns a Module on. A Module that doesn't exist or is always on is refused as not switchable. When this month's Bill can't be issued first, for a price missing on its 1st, it is refused as `BILL_PRICE_MISSING` and the turn-off still waits. Only the Owner and Admins.
  * @summary Cancel the turn-off of a Module
  */
 const cancelModuleTurnOff = (
@@ -164,7 +164,7 @@ const cancelModuleTurnOff = (
       );
     }
   /**
- * The Bill issued on the 1st of next month in the Church's time zone, as its Modules stand or as the proposed changes would leave them once confirmed: its issue and due dates, the member count and Member Range that price it, one line per Module charged (the full month it covers, or the pro-rated rest of this month) in centavos rounded line by line, notes for Modules still in their Trial, and the total. Changes nothing. A Module that doesn't exist or is always on is refused as not switchable. Only who may see the Church's bills: the Owner and Finance.
+ * The Bill issued on the 1st of next month in the Church's time zone, as its Modules stand or as the proposed changes would leave them once confirmed: its issue and due dates, the member count and Member Range that price it, one line per Module charged (the full month it covers, or the pro-rated rest of this month) in centavos rounded line by line, notes for Modules still in their Trial, and the total. Changes nothing. A Module that doesn't exist or is always on is refused as not switchable, and a next Bill whose line has no price in effect on its 1st is refused as `BILL_PRICE_MISSING`, with no line invented; the Platform Operator gets an error report. Only who may see the Church's bills: the Owner and Finance.
  * @summary Preview the Active Church's next Bill
  */
 const previewNextBill = (

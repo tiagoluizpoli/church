@@ -13,6 +13,7 @@ import type {
   SaveModuleTurnOffRequestInput,
 } from '../../domain/contracts/infrastructure/church-module.repository';
 import type { ChurchModule } from '../../domain/entities/church-module';
+import { assertModulesChangeCleared } from '../../domain/services/modules/modules-change-clearance';
 import { selectModulesOn } from '../auth/drizzle-authority-actor-resolver';
 import type {
   ChurchModuleRow,
@@ -119,7 +120,8 @@ export class DrizzleChurchModuleRepository implements ChurchModuleRepository {
   }
 
   async saveOn(change: SaveChurchModuleInput): Promise<void> {
-    const { churchId, module, at, tx } = change;
+    const { churchId, module, at, clearance, tx } = change;
+    assertModulesChangeCleared({ clearance, churchId, tx });
     const on = {
       isOn: true,
       changedAt: toDate({ instant: at }),
@@ -175,9 +177,10 @@ export class DrizzleChurchModuleRepository implements ChurchModuleRepository {
   }
 
   private async write({
-    change: { churchId, module, tx },
+    change: { churchId, module, clearance, tx },
     values,
   }: WriteChurchModuleInput): Promise<void> {
+    assertModulesChangeCleared({ clearance, churchId, tx });
     await getClient({ db: this.db, tx })
       .update(churchModule)
       .set(values)

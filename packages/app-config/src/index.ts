@@ -118,6 +118,8 @@ export const appConfigSchema = z.object({
     memberCountIntervalMs: positiveInt,
     /** The share of a Member Range's upper boundary whose reach sends the approaching notice. */
     rangeApproachingRatio: z.number().gt(0).lt(1),
+    /** How often the `billing.issue-bills` timed job issues the month's Bills. */
+    issueBillsIntervalMs: positiveInt,
   }),
   /** The Owner handing the Church on (spec #1544). */
   ownershipTransfer: z.object({
@@ -252,6 +254,7 @@ export const appConfig = appConfigSchema.parse({
     trialNoticeIntervalMs: HOUR_MS,
     memberCountIntervalMs: 6 * HOUR_MS,
     rangeApproachingRatio: 0.9,
+    issueBillsIntervalMs: 15 * MINUTE_MS,
   },
   ownershipTransfer: {
     defaultWaitHours: 24,

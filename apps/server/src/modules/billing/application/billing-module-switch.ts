@@ -1,5 +1,6 @@
 import type { Instant } from '@lunalabs/time';
 import type { BillingNotificationRequestSchemas } from '../domain/billing-notification-kinds';
+import type { IBillIssuer } from '../domain/contracts/application/bill-issuer';
 import type {
   BillingModuleSwitchDependencies,
   FindMemberRangeCountInput,
@@ -19,6 +20,8 @@ import {
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
 import type {
   AcceptTermsInput,
+  BeforeModulesChangeAnswer,
+  BeforeModulesChangeInput,
   ChurchTermsView,
   FindListPricesInput,
   FindTermsInput,
@@ -45,6 +48,7 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
   private readonly termsRepository: TermsRepository;
   private readonly billingAudienceRepository: BillingAudienceRepository;
   private readonly notifications: IChurchNotifications<BillingNotificationRequestSchemas>;
+  private readonly billIssuer: IBillIssuer;
   private readonly trialDays: number;
 
   constructor({
@@ -55,6 +59,7 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
     termsRepository,
     billingAudienceRepository,
     notifications,
+    billIssuer,
     config,
   }: BillingModuleSwitchDependencies) {
     this.churchRepository = churchRepository;
@@ -64,7 +69,24 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
     this.termsRepository = termsRepository;
     this.billingAudienceRepository = billingAudienceRepository;
     this.notifications = notifications;
+    this.billIssuer = billIssuer;
     this.trialDays = config.billing.trialDays;
+  }
+
+  /**
+   * Issues the month's missing Bill first, so no change after midnight alters
+   * it. A missing price refuses the change; it was reported.
+   */
+  async beforeModulesChange({
+    churchId,
+    at,
+    tx,
+  }: BeforeModulesChangeInput): Promise<BeforeModulesChangeAnswer> {
+    const outcome = await this.billIssuer.issueMissing({ churchId, at, tx });
+    if (outcome.kind === 'price-missing') {
+      return { ready: false, reason: 'BILL_PRICE_MISSING' };
+    }
+    return { ready: true };
   }
 
   async findListPrices({

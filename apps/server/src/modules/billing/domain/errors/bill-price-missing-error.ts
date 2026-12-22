@@ -22,3 +22,6 @@ export class BillPriceMissingError extends DomainError {
     this.memberRange = memberRange;
   }
 }
+
+/** The error report's tag naming the Bill's month, for the Platform Operator. */
+export const BILL_MONTH_TAG = 'billing_bill_month';

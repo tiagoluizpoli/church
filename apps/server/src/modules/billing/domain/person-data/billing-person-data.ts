@@ -7,7 +7,8 @@ import type { PersonDataDeclaration } from '@/modules/core/domain/person-data/pe
  * maybe a CPF that is no User's, and links to no User or Person: nobody's
  * account deletion reaches it, and it goes with its Church (spec #1551).
  * The fake payment provider's tables hold no payer name or document and link
- * to no Person (spec #1551 section 5).
+ * to no Person (spec #1551 section 5). A Bill snapshots its payer the same
+ * way: no link to a User or Person, open for #1545 (spec #1551 section 3).
  */
 export const BILLING_PERSON_DATA: PersonDataDeclaration = {
   module: 'billing',
@@ -31,5 +32,23 @@ export const BILLING_PERSON_DATA: PersonDataDeclaration = {
     },
     { table: 'terms_notice', mark: 'stays' },
     { table: 'terms_version', mark: 'stays' },
+    {
+      table: 'bill',
+      mark: 'stays',
+      // The payer snapshot: a name and CPF or CNPJ that is no User's. The Bill
+      // outlives its Church (Q24), hidden, for our books until the accountant's
+      // period ends; deleting it after that is not B3's (#1545).
+      columns: {
+        stays: [
+          'church_name',
+          'payer_legal_name',
+          'payer_document',
+          'payer_email',
+        ],
+      },
+    },
+    { table: 'bill_line', mark: 'stays' },
+    { table: 'billed_month', mark: 'stays' },
+    { table: 'payment_history', mark: 'stays' },
   ],
 };

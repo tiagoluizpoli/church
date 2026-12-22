@@ -1,5 +1,6 @@
 import type { AppConfig } from '@church/app-config';
 import type { BillingNotificationRequestSchemas } from '@/modules/billing/domain/billing-notification-kinds';
+import type { IBillIssuer } from '@/modules/billing/domain/contracts/application/bill-issuer';
 import type { BillingAudienceRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-audience.repository';
 import type { MemberCountRepository } from '@/modules/billing/domain/contracts/infrastructure/member-count.repository';
 import type { ModuleTrialRepository } from '@/modules/billing/domain/contracts/infrastructure/module-trial.repository';
@@ -17,6 +18,8 @@ export interface BillingModuleSwitchDependencies {
   termsRepository: TermsRepository;
   billingAudienceRepository: BillingAudienceRepository;
   notifications: IChurchNotifications<BillingNotificationRequestSchemas>;
+  /** Answers "before this Church's Modules change". */
+  billIssuer: IBillIssuer;
   config: Pick<AppConfig, 'billing'>;
 }
 

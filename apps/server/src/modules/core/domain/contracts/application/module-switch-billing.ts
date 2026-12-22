@@ -1,6 +1,7 @@
 import type { CalendarDay, Instant } from '@lunalabs/time';
 import type { ChurchId } from '../../branded-ids/church-id';
 import type { UserId } from '../../branded-ids/user-id';
+import type { ModulesChangeRefusalReason } from '../../services/modules/modules-change-clearance.types';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 /** Asked inside the change's transaction, after the Church lock is taken. */
@@ -26,6 +27,21 @@ export type TurnOnRefusalReason = 'TERMS_NOT_ACCEPTED' | 'MODULE_PRICE_MISSING';
 export type MayTurnOnAnswer =
   | { allowed: true }
   | { allowed: false; reason: TurnOnRefusalReason };
+
+/**
+ * Asked inside the change's transaction, after the Church lock is taken,
+ * before every write of the Church's Modules or its time zone.
+ */
+export interface BeforeModulesChangeInput {
+  churchId: ChurchId;
+  /** The change's instant. */
+  at: Instant;
+  tx: TransactionContext;
+}
+
+export type BeforeModulesChangeAnswer =
+  | { ready: true }
+  | { ready: false; reason: ModulesChangeRefusalReason };
 
 /** Asked for the Modules screen, inside a change's transaction or outside any. */
 export interface FindListPricesInput {
@@ -109,6 +125,16 @@ export interface AcceptTermsInput {
  * asks Billing, which implements it, so Core imports nothing from Billing.
  */
 export interface IModuleSwitchBilling {
+  /**
+   * Before this Church's Modules or time zone change: Billing issues the
+   * Church's missing Bill for the month that has started, as of its first
+   * instant minus one, from the state as it still stands (spec #1551, section
+   * 4). Not ready stops the change: once it went through, the state that Bill
+   * needed would be gone.
+   */
+  beforeModulesChange(
+    input: BeforeModulesChangeInput,
+  ): Promise<BeforeModulesChangeAnswer>;
   /** The Church's member count, its Member Range and each Module's list price. */
   findListPrices(input: FindListPricesInput): Promise<ListPrices>;
   /** Each Module's Trial and the day it costs money from, in the same order. */

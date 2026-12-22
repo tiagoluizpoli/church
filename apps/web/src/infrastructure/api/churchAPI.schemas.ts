@@ -6046,7 +6046,6 @@ export type PreviewNextBill409 = {
 } | {
   error: string;
   message: string;
-  [key: string]: unknown;
 };
 
 export type PreviewNextBill422 = {

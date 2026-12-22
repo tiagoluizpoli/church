@@ -28,6 +28,7 @@ import {
   testDb as db,
   truncateAll,
 } from '@/tests/integration/repositories/setup';
+import { buildBillIssuer } from '@/tests/test-support/bill-issuer';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import {
   after,
@@ -55,6 +56,7 @@ const buildBilling = () =>
       churchIdentity: nullChurchIdentity,
       schemas: billingNotificationRequestDataSchemas,
     }),
+    billIssuer: buildBillIssuer({ switchableModules: ['scheduling', 'kids'] }),
     config: appConfig,
   });
 

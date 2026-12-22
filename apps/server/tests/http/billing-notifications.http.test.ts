@@ -35,6 +35,7 @@ import {
   testDb as db,
   truncateAll,
 } from '@/tests/integration/repositories/setup';
+import { buildBillIssuer } from '@/tests/test-support/bill-issuer';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import {
   buildBlock,
@@ -186,6 +187,7 @@ function buildTrialJob() {
       termsRepository,
       billingAudienceRepository,
       notifications,
+      billIssuer: buildBillIssuer({ switchableModules: ['scheduling'] }),
       config: appConfig,
     }),
     priceTableRepository,

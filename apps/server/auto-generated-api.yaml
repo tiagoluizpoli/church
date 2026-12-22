@@ -12467,10 +12467,12 @@ paths:
         always on is refused as not switchable, turning on a paid Module before
         the Terms of Use in effect are accepted is refused as
         `TERMS_NOT_ACCEPTED`, and turning on a Module with no price in effect
-        for the Church's Member Range is refused as `MODULE_PRICE_MISSING`.
-        `acceptedTermsVersion` accepts the Terms with the changes, all or none,
-        and only from the Owner: anyone else's is ignored, as is a version not
-        in effect. Only the Owner and Admins."
+        for the Church's Member Range is refused as `MODULE_PRICE_MISSING`. A
+        change that this month's Bill must be issued before, and can't be for a
+        price missing on its 1st, is refused as `BILL_PRICE_MISSING`, and
+        nothing changes. `acceptedTermsVersion` accepts the Terms with the
+        changes, all or none, and only from the Owner: anyone else's is ignored,
+        as is a version not in effect. Only the Owner and Admins."
       requestBody:
         required: true
         content:
@@ -12760,8 +12762,10 @@ paths:
       description: "Cancels a turn-off that waits for a running time block, at any
         moment before it applies: the Module stays on. With nothing waiting it
         is refused as not pending, and it never turns a Module on. A Module that
-        doesn't exist or is always on is refused as not switchable. Only the
-        Owner and Admins."
+        doesn't exist or is always on is refused as not switchable. When this
+        month's Bill can't be issued first, for a price missing on its 1st, it
+        is refused as `BILL_PRICE_MISSING` and the turn-off still waits. Only
+        the Owner and Admins."
       parameters:
         - schema:
             type: string
@@ -12900,7 +12904,10 @@ paths:
         covers, or the pro-rated rest of this month) in centavos rounded line by
         line, notes for Modules still in their Trial, and the total. Changes
         nothing. A Module that doesn't exist or is always on is refused as not
-        switchable. Only who may see the Church's bills: the Owner and Finance."
+        switchable, and a next Bill whose line has no price in effect on its 1st
+        is refused as `BILL_PRICE_MISSING`, with no line invented; the Platform
+        Operator gets an error report. Only who may see the Church's bills: the
+        Owner and Finance."
       requestBody:
         required: true
         content:
@@ -13082,7 +13089,7 @@ paths:
                     required:
                       - error
                       - message
-                    additionalProperties: {}
+                    additionalProperties: false
         "422":
           description: Default Response
           content:

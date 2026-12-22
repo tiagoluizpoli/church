@@ -1,0 +1,188 @@
+import { bill, billedMonth, billLine, church, organization } from '@church/db';
+import { fromDateColumn, toDate, toDateColumn } from '@lunalabs/time';
+import { and, asc, eq, gt, isNull, sql } from 'drizzle-orm';
+import type {
+  AttachPayerInput,
+  BillRepository,
+  FindBilledMonthInput,
+  ListChurchesToBillInput,
+  SaveBilledMonthInput,
+} from '../../domain/contracts/infrastructure/bill.repository';
+import type { BilledThisMonth } from '../../domain/services/bill/next-bill.types';
+import type {
+  BillPayerColumns,
+  DrizzleBillRepositoryInput,
+  PayerColumnsOfInput,
+} from './drizzle-bill.repository.types';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { getClient } from '@/modules/core/infrastructure/repositories/helpers';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
+
+/** The Billing Profile as the Bill's payer snapshot columns. */
+function payerColumnsOf({ payer }: PayerColumnsOfInput): BillPayerColumns {
+  const { address } = payer;
+  return {
+    payerLegalName: payer.legalName,
+    payerDocumentType: payer.documentType,
+    payerDocument: payer.document,
+    payerEmail: payer.email,
+    payerStreet: address.street,
+    payerNumber: address.number,
+    payerComplement: address.complement,
+    payerBairro: address.bairro,
+    payerCity: address.city,
+    payerUf: address.uf,
+    payerCep: address.cep,
+  };
+}
+
+export class DrizzleBillRepository implements BillRepository {
+  private readonly db: AnyDrizzleDb;
+
+  constructor({ db }: DrizzleBillRepositoryInput) {
+    this.db = db;
+  }
+
+  async findBilledMonth({
+    churchId,
+    month,
+    tx,
+  }: FindBilledMonthInput): Promise<BilledThisMonth | null> {
+    const client = getClient({ db: this.db, tx });
+    // list-order: one Billed month per Church and month (primary key)
+    const [row] = await client
+      .select({ billId: billedMonth.billId })
+      .from(billedMonth)
+      .where(
+        and(
+          eq(billedMonth.churchId, churchId),
+          eq(billedMonth.month, toDateColumn({ day: month })),
+        ),
+      );
+    if (!row) return null;
+    const { billId } = row;
+    if (billId === null) return { lines: [] };
+    const lines = await client
+      .select({
+        module: billLine.module,
+        firstDay: billLine.firstDay,
+        lastDay: billLine.lastDay,
+      })
+      .from(billLine)
+      .where(eq(billLine.billId, billId))
+      .orderBy(asc(billLine.firstDay), asc(billLine.id));
+    return {
+      lines: lines.map(({ module, firstDay, lastDay }) => ({
+        module,
+        firstDay: fromDateColumn({ date: firstDay }),
+        lastDay: fromDateColumn({ date: lastDay }),
+      })),
+    };
+  }
+
+  async saveBilledMonth({
+    churchId,
+    month,
+    bill: issued,
+    settledAt,
+    tx,
+  }: SaveBilledMonthInput): Promise<void> {
+    const client = getClient({ db: this.db, tx });
+    let billId: string | null = null;
+    if (issued) {
+      const { memberRange, payer } = issued;
+      const [saved] = await client
+        .insert(bill)
+        .values({
+          churchId,
+          month: toDateColumn({ day: month }),
+          issuedAt: toDate({ instant: issued.issuedAt }),
+          dueOn: toDateColumn({ day: issued.dueOn }),
+          memberCount: issued.memberCount,
+          memberRange: memberRange.position,
+          memberRangeFrom: memberRange.from,
+          memberRangeUpTo: memberRange.upTo,
+          totalCentavos: issued.totalCentavos,
+          churchName: issued.churchName,
+          ...(payer && payerColumnsOf({ payer })),
+          status: issued.status,
+        })
+        .returning({ id: bill.id });
+      if (!saved) throw new Error('The Bill was not saved.');
+      const { id } = saved;
+      billId = id;
+      if (issued.lines.length > 0) {
+        await client.insert(billLine).values(
+          issued.lines.map((line) => ({
+            billId: id,
+            module: line.module,
+            kind: line.kind,
+            firstDay: toDateColumn({ day: line.firstDay }),
+            lastDay: toDateColumn({ day: line.lastDay }),
+            days: line.days,
+            unitPriceReais: line.unitPriceReais,
+            amountCentavos: line.amountCentavos,
+          })),
+        );
+      }
+    }
+    await client.insert(billedMonth).values({
+      churchId,
+      month: toDateColumn({ day: month }),
+      billId,
+      settledAt: toDate({ instant: settledAt }),
+    });
+  }
+
+  async listChurchesToBill({
+    at,
+    limit,
+    after,
+  }: ListChurchesToBillInput): Promise<ChurchId[]> {
+    const when = toDate({ instant: at });
+    // The month `at` falls in, in each Church's own time zone: its 1st, and
+    // the instant it started.
+    const localMonth = sql`date_trunc('month', ${when}::timestamptz at time zone ${church.timezone})`;
+    const monthStart = sql`(${localMonth}) at time zone ${church.timezone}`;
+    const rows = await this.db
+      .select({ id: church.id })
+      .from(church)
+      .innerJoin(organization, eq(organization.id, church.id))
+      .leftJoin(
+        billedMonth,
+        and(
+          eq(billedMonth.churchId, church.id),
+          sql`${billedMonth.month} = (${localMonth})::date`,
+        ),
+      )
+      .where(
+        and(
+          after ? gt(church.id, after) : undefined,
+          isNull(billedMonth.churchId),
+          sql`${organization.createdAt} < ${monthStart}`,
+        ),
+      )
+      .orderBy(asc(church.id))
+      .limit(limit);
+    return rows.map(({ id }) => ChurchId.from(id));
+  }
+
+  async attachPayer({
+    churchId,
+    payer,
+    tx,
+  }: AttachPayerInput): Promise<number> {
+    const attached = await getClient({ db: this.db, tx })
+      .update(bill)
+      .set(payerColumnsOf({ payer }))
+      .where(
+        and(
+          eq(bill.churchId, churchId),
+          eq(bill.status, 'unpaid'),
+          isNull(bill.payerLegalName),
+        ),
+      )
+      .returning({ id: bill.id });
+    return attached.length;
+  }
+}

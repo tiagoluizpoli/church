@@ -29,5 +29,5 @@ export interface WriteChurchModuleAuditInput {
     `module_${string}`
   >;
   /** Facts of this step beside the Module. */
-  facts?: Pick<ChurchModuleChangedDetails, 'latestAt'>;
+  facts?: Pick<ChurchModuleChangedDetails, 'appliesNotBefore' | 'latestAt'>;
 }

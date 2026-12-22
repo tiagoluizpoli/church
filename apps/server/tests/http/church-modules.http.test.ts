@@ -170,6 +170,7 @@ describe('a change with nothing running', () => {
       isOn: false,
       changedAt: toDate({ instant: NOW }),
       offRequestedAt: null,
+      offAppliesNotBefore: null,
       offLatestAt: null,
       offRequestedById: null,
     });
@@ -363,6 +364,8 @@ describe('a turn-off while a block runs', () => {
     ...PRICED,
     turningOff: {
       requestedAt: '2026-11-01T10:00:00.000Z',
+      // During the Trial: only the running block holds it.
+      appliesNotBefore: '2026-11-01T10:00:00.000Z',
       latestAt: '2026-11-02T10:00:00.000Z',
     },
   };
@@ -386,6 +389,7 @@ describe('a turn-off while a block runs', () => {
         action: 'module_turn_off_requested',
         details: {
           module: 'scheduling',
+          appliesNotBefore: '2026-11-01T10:00:00.000Z',
           latestAt: '2026-11-02T10:00:00.000Z',
         },
         timestamp: toDate({ instant: NOW }),
@@ -431,6 +435,7 @@ describe('cancelling a turn-off', () => {
       isOn: true,
       changedAt,
       offRequestedAt: null,
+      offAppliesNotBefore: null,
       offLatestAt: null,
       offRequestedById: null,
     });
@@ -588,6 +593,7 @@ describe('a waiting turn-off takes effect', () => {
       isOn: false,
       changedAt: dateAfter(minutes(30)),
       offRequestedAt: null,
+      offAppliesNotBefore: null,
       offLatestAt: null,
       offRequestedById: null,
     });

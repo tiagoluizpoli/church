@@ -876,6 +876,13 @@
       "when": 1797915862954,
       "tag": "0124_provisional_terms",
       "breakpoints": true
+    },
+    {
+      "idx": 125,
+      "version": "7",
+      "when": 1797924815166,
+      "tag": "0125_church_module_applies_not_before",
+      "breakpoints": true
     }
   ]
 }

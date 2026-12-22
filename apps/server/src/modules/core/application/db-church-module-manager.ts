@@ -162,7 +162,11 @@ export class DbChurchModuleManager implements IChurchModuleManager {
             instant: earliest,
             milliseconds: waitMs,
           });
-          await repository.saveTurnOffRequest({ ...change, latestAt });
+          await repository.saveTurnOffRequest({
+            ...change,
+            appliesNotBefore: earliest,
+            latestAt,
+          });
         } else await repository.saveOff(change);
       }
       const view = await this.readView({ churchId, actorId, tx });
@@ -218,18 +222,15 @@ export class DbChurchModuleManager implements IChurchModuleManager {
       const correlationId = crypto.randomUUID();
       for (const { module, turningOff } of stored) {
         if (!turningOff) continue;
-        const { latestAt, requestedAt, requestedById: actorId } = turningOff;
+        const {
+          appliesNotBefore,
+          latestAt,
+          requestedById: actorId,
+        } = turningOff;
         const isDue = compareInstants({ left: latestAt, right: at }) <= 0;
-        if (!isDue) {
-          if (isRunning) continue;
-          const earliest = await this.billing.findEarliestTurnOff({
-            churchId,
-            module,
-            at: requestedAt,
-            tx,
-          });
-          if (compareInstants({ left: earliest, right: at }) > 0) continue;
-        }
+        const isEarly =
+          compareInstants({ left: appliesNotBefore, right: at }) > 0;
+        if (!isDue && (isEarly || isRunning)) continue;
         const change = { churchId, module, actorId, correlationId, at, tx };
         await this.churchModuleRepository.saveOff(change);
       }
@@ -294,6 +295,7 @@ export class DbChurchModuleManager implements IChurchModuleManager {
           isOn,
           turningOff: turningOff && {
             requestedAt: turningOff.requestedAt,
+            appliesNotBefore: turningOff.appliesNotBefore,
             latestAt: turningOff.latestAt,
           },
           listPriceReais: prices[index]?.priceReais ?? null,

@@ -294,6 +294,8 @@ export interface MinistryMembershipAddUndoneDetails {
 export interface ChurchModuleChangedDetails {
   /** The prefix its permissions carry. */
   module: string;
+  /** The earliest time a turn-off applies (ISO); only where it was asked for. */
+  appliesNotBefore?: string;
   /** The latest time a turn-off applies (ISO); only where it was asked for. */
   latestAt?: string;
 }

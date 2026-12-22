@@ -10,7 +10,7 @@ export interface ListChurchModulesInput {
   tx?: TransactionContext;
 }
 
-/** A Church where a turn-off waits, and its place among them. */
+/** A Church where a turn-off may apply, and its place among them. */
 export interface ChurchTurningOff {
   churchId: ChurchId;
   /** When its first one applies at the latest, exactly as the database keeps it. */
@@ -18,6 +18,8 @@ export interface ChurchTurningOff {
 }
 
 export interface ListChurchesTurningOffInput {
+  /** Only a Church with a turn-off that may apply by then. */
+  at: Instant;
   limit: number;
   /** The last one of the batch before; omitted for the first batch. */
   after?: ChurchTurningOff;
@@ -41,6 +43,7 @@ export interface SaveModuleOffInput
 }
 
 export interface SaveModuleTurnOffRequestInput extends SaveChurchModuleInput {
+  appliesNotBefore: Instant;
   latestAt: Instant;
 }
 
@@ -54,7 +57,10 @@ export interface ChurchModuleRepository {
   list(input: ListChurchModulesInput): Promise<ChurchModule[]>;
   /** The names of the Modules on in the Church, as stored now. */
   listOn(input: ListChurchModulesInput): Promise<string[]>;
-  /** Churches with a turn-off waiting, each once, in the order they fall due. */
+  /**
+   * Churches with a turn-off waiting that may apply at `at`, each once, in the
+   * order they fall due.
+   */
   listTurningOff(
     input: ListChurchesTurningOffInput,
   ): Promise<ChurchTurningOff[]>;
@@ -62,7 +68,10 @@ export interface ChurchModuleRepository {
   saveOn(input: SaveChurchModuleInput): Promise<void>;
   /** Writes no audit row when it names nobody: the User who asked for it is gone. */
   saveOff(input: SaveModuleOffInput): Promise<void>;
-  /** The turn-off waits from `at` until `latestAt` at the latest; the Module stays on. */
+  /**
+   * The turn-off waits from `at`, applies no earlier than `appliesNotBefore`
+   * and no later than `latestAt`; the Module stays on.
+   */
   saveTurnOffRequest(input: SaveModuleTurnOffRequestInput): Promise<void>;
   /** Nothing waits any more. Whether the Module is on isn't written. */
   saveTurnOffCancellation(input: SaveChurchModuleInput): Promise<void>;

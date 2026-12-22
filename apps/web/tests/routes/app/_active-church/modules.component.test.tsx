@@ -37,8 +37,10 @@ vi.mock('@/components/ui/sonner', async () => ({
 const API = 'http://localhost:3000/api/v1';
 const MODULES = `${API}/church-settings/modules`;
 const MINUTE_MS = 60_000;
+/** Held by a running block alone, as during the Trial. */
 const WAITING = {
   requestedAt: '2026-12-19T22:00:00.000Z',
+  appliesNotBefore: '2026-12-19T22:00:00.000Z',
   latestAt: '2026-12-20T22:00:00.000Z',
 };
 const OPEN_CYCLES = [
@@ -436,13 +438,27 @@ describe("a flipped row and the Module's Trial", () => {
     expect(row).toHaveTextContent('Nada é apagado.');
   });
 
-  it('off after its Trial says nothing of it', async () => {
+  it('off after its Trial: it keeps working to the end of the paid month', async () => {
     stored = { ...stored, ...trialTo('2026-12-20') };
     open();
 
     const row = await rowText();
+    expect(row).toHaveTextContent(
+      'Continua funcionando até 31/12 e desliga no fim do mês pago. Sem reembolso.',
+    );
     expect(row).not.toHaveTextContent('Desliga agora');
     expect(row).not.toHaveTextContent('teste');
+  });
+
+  it("off after its Trial late on a month's last day: that month, in the Church's day", async () => {
+    // 23:30 on 31/12 in São Paulo, already 01/01 in UTC.
+    setTestClock({
+      instant: parseInstant({ value: '2027-01-01T02:30:00.000Z' }),
+    });
+    stored = { ...stored, ...trialTo('2026-12-20') };
+    open();
+
+    expect(await rowText()).toHaveTextContent('Continua funcionando até 31/12');
   });
 
   it('says nothing of a Trial while nothing is flipped', async () => {
@@ -694,6 +710,50 @@ describe('a turn-off that waits', () => {
     expect(await theSwitch()).toBeChecked();
     expect(await theSwitch()).toHaveFocus();
     expect(saved).toHaveLength(1);
+  });
+
+  it("waiting for the month's end: says the day it turns off, and Cancelar cancels it", async () => {
+    setTestClock({
+      instant: parseInstant({ value: '2026-12-22T02:30:00.000Z' }),
+    });
+    stored.turningOff = {
+      requestedAt: '2026-12-21T15:00:00.000Z',
+      // 00:00 on 01/01 in São Paulo.
+      appliesNotBefore: '2027-01-01T03:00:00.000Z',
+      latestAt: '2027-01-02T03:00:00.000Z',
+    };
+    open();
+
+    const row = await screen.findByRole('listitem', { name: NAME });
+    expect(await within(row).findByText('Desligando')).toBeVisible();
+    expect(row).toHaveTextContent('Desliga em 01/01.');
+    expect(row).not.toHaveTextContent('Há um evento acontecendo agora');
+    await userEvent.click(button('Cancelar desligamento'));
+    expect(
+      await screen.findByText(
+        'Desligamento cancelado. A Escala de voluntários continua ligada.',
+      ),
+    ).toBeVisible();
+    expect(cancels).toBe(1);
+  });
+
+  it("past the month's end, held by a running block: says so as during the Trial", async () => {
+    setTestClock({
+      instant: parseInstant({ value: '2027-01-01T04:00:00.000Z' }),
+    });
+    stored.turningOff = {
+      requestedAt: '2026-12-21T15:00:00.000Z',
+      appliesNotBefore: '2027-01-01T03:00:00.000Z',
+      latestAt: '2027-01-02T03:00:00.000Z',
+    };
+    open();
+
+    const row = await screen.findByRole('listitem', { name: NAME });
+    await within(row).findByText('Desligando');
+    expect(row).toHaveTextContent(
+      'o mais tardar em 02/01/2027 00:00, no horário da igreja',
+    );
+    expect(row).not.toHaveTextContent('Desliga em');
   });
 
   it('a cancel that comes too late says it is already off, shows it off and never turns it on', async () => {

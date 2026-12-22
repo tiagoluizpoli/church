@@ -27,6 +27,7 @@ import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-
 /** Nothing waits: every state but a turn-off asked for. */
 const NOT_WAITING = {
   offRequestedAt: null,
+  offAppliesNotBefore: null,
   offLatestAt: null,
   offRequestedById: null,
 };
@@ -35,14 +36,18 @@ function toEntity({
   module,
   isOn,
   offRequestedAt,
+  offAppliesNotBefore,
   offLatestAt,
   offRequestedById,
 }: ChurchModuleRow): ChurchModule {
-  // Set together: `church_module_off_waiting_check`.
+  // Set together: `church_module_off_waiting_check`. One the previous
+  // application asked for has no month's end to wait for.
+  const appliesNotBefore = offAppliesNotBefore ?? offRequestedAt;
   const turningOff =
-    offRequestedAt && offLatestAt
+    offRequestedAt && offLatestAt && appliesNotBefore
       ? {
           requestedAt: fromDate({ date: offRequestedAt }),
+          appliesNotBefore: fromDate({ date: appliesNotBefore }),
           latestAt: fromDate({ date: offLatestAt }),
           requestedById: offRequestedById
             ? UserId.from(offRequestedById)
@@ -84,11 +89,15 @@ export class DrizzleChurchModuleRepository implements ChurchModuleRepository {
   }
 
   async listTurningOff({
+    at,
     limit,
     after,
   }: ListChurchesTurningOffInput): Promise<ChurchTurningOff[]> {
-    const { churchId, offLatestAt, offRequestedAt } = churchModule;
+    const { churchId, offLatestAt, offRequestedAt, offAppliesNotBefore } =
+      churchModule;
     const firstLatestAt = min(offLatestAt);
+    // One waiting for the month's end isn't locked for nothing until then.
+    const mayApply = sql`bool_or(${offAppliesNotBefore} is null or ${offAppliesNotBefore} <= ${toDate({ instant: at })})`;
     // As text: a Date would drop what the column keeps below a millisecond, and
     // the next batch would start with the last one again.
     const past =
@@ -100,7 +109,7 @@ export class DrizzleChurchModuleRepository implements ChurchModuleRepository {
       .from(churchModule)
       .where(isNotNull(offRequestedAt))
       .groupBy(churchId)
-      .having(past)
+      .having(and(mayApply, past))
       .orderBy(asc(firstLatestAt), asc(churchId))
       .limit(limit);
     return rows.map((row) => ({
@@ -141,6 +150,7 @@ export class DrizzleChurchModuleRepository implements ChurchModuleRepository {
   }
 
   async saveTurnOffRequest({
+    appliesNotBefore,
     latestAt,
     ...change
   }: SaveModuleTurnOffRequestInput): Promise<void> {
@@ -149,12 +159,14 @@ export class DrizzleChurchModuleRepository implements ChurchModuleRepository {
       change,
       values: {
         offRequestedAt: toDate({ instant: at }),
+        offAppliesNotBefore: toDate({ instant: appliesNotBefore }),
         offLatestAt: toDate({ instant: latestAt }),
         offRequestedById: actorId,
       },
     });
     const action = 'module_turn_off_requested';
-    await this.writeAudit({ change, action, facts: { latestAt } });
+    const facts = { appliesNotBefore, latestAt };
+    await this.writeAudit({ change, action, facts });
   }
 
   async saveTurnOffCancellation(change: SaveChurchModuleInput): Promise<void> {

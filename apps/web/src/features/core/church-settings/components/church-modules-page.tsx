@@ -1,4 +1,5 @@
 import { m } from '@church/i18n/messages';
+import { getLocale } from '@church/i18n/runtime';
 import { Check } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -21,6 +22,7 @@ import {
 } from '@/features/core/church-settings/church-modules-queries';
 import type {
   ChurchModule,
+  ChurchRange,
   IsUnsavedInput,
   ModuleNotice,
   ModuleRowProps,
@@ -65,9 +67,44 @@ const isKnown = (module: string): module is SwitchableModule =>
   module in MODULE_TEXTS;
 
 function isUnsaved({ item, draft }: IsUnsavedInput): boolean {
-  const { module, isOn, turningOff } = item;
+  const { module, isOn, turningOff, listPriceReais } = item;
   const wanted = draft[module];
-  return wanted !== undefined && wanted !== isOn && !turningOff;
+  // A Module with no price can't be turned on: such a draft gives way.
+  const isPriced = !wanted || listPriceReais !== null;
+  return wanted !== undefined && wanted !== isOn && !turningOff && isPriced;
+}
+
+const formatCount = (count: number) =>
+  new Intl.NumberFormat(getLocale()).format(count);
+
+/** Today's member count and the Member Range it falls in. */
+function countAndRange({ memberCount, memberRange }: ChurchRange) {
+  const { from, upTo } = memberRange;
+  const count = formatCount(memberCount);
+  const members =
+    memberCount === 1
+      ? m.church_modules_members_one({ count })
+      : m.church_modules_members_many({ count });
+  const lowest = formatCount(from);
+  const above = formatCount(from - 1);
+  const highest = upTo === null ? null : formatCount(upTo);
+  const range =
+    highest === null
+      ? m.church_modules_range_last({ above })
+      : from === 0
+        ? m.church_modules_range_first({ upTo: highest })
+        : m.church_modules_range_between({ from: lowest, upTo: highest });
+  return m.church_modules_count_and_range({ members, range });
+}
+
+/** A list price: whole reais, tax included. */
+function pricePerMonth(priceReais: number): string {
+  const price = new Intl.NumberFormat(getLocale(), {
+    style: 'currency',
+    currency: 'BRL',
+    maximumFractionDigits: 0,
+  }).format(priceReais);
+  return m.church_modules_price_per_month({ price });
 }
 
 function confirmLabel(count: number): string {
@@ -113,8 +150,10 @@ function ModuleRow({
   onFlip,
   onNotice,
 }: ModuleRowProps) {
-  const { module, isOn, turningOff } = item;
+  const { module, isOn, turningOff, listPriceReais } = item;
   const texts = MODULE_TEXTS[module];
+  // Fails closed, as the server does: no price, no turning on.
+  const cannotTurnOn = !isOn && listPriceReais === null;
   const { churchTimezone } = useTimezone();
   const cancel = useCancelModuleTurnOff();
   const switchRef = useRef<HTMLElement>(null);
@@ -144,10 +183,12 @@ function ModuleRow({
       <Switch
         ref={switchRef}
         id={`${id}-switch`}
-        aria-describedby={`${id}-description ${id}-state`}
+        aria-describedby={`${id}-description ${id}-state ${id}-price`}
         checked={unsaved ? !isOn : isOn}
         // Not disabled, so it keeps the focus; while a turn-off waits only Cancelar cancels it.
-        readOnly={isSaving || cancel.isPending || turningOff !== null}
+        readOnly={
+          isSaving || cancel.isPending || turningOff !== null || cannotTurnOn
+        }
         onCheckedChange={onFlip}
         className="data-readonly:cursor-not-allowed data-readonly:opacity-50"
       />
@@ -178,6 +219,12 @@ function ModuleRow({
               <Badge variant="outline">{m.church_modules_off()}</Badge>
             )}
           </span>
+          <span
+            id={`${id}-price`}
+            className="ms-auto font-medium text-sm tabular-nums"
+          >
+            {listPriceReais === null ? null : pricePerMonth(listPriceReais)}
+          </span>
         </div>
         <p
           id={`${id}-description`}
@@ -189,6 +236,9 @@ function ModuleRow({
           aria-live="polite"
           className="max-w-[72ch] space-y-1 text-pretty pt-1 text-sm empty:hidden"
         >
+          {listPriceReais === null ? (
+            <p className="font-medium">{m.church_modules_no_price()}</p>
+          ) : null}
           {notice ? (
             <p className="font-medium">
               {notice === 'cancel-too-late'
@@ -369,7 +419,13 @@ export function ChurchModulesPage() {
         title={m.nav_modules()}
         description={m.church_modules_description()}
         autoFocusTitle
-      />
+      >
+        {data ? (
+          <p className="font-medium text-sm tabular-nums">
+            {countAndRange(data)}
+          </p>
+        ) : null}
+      </WorkspaceIntroPanel>
       <section
         aria-labelledby={listTitleId}
         className="surface-panel max-w-3xl space-y-4 p-4"

@@ -6,6 +6,12 @@ import type { SwitchableModule } from '@/shared/utils/module-state.types';
 
 export type OpenCycle = GetChurchModules200['openCycles'][number];
 
+/** The Church's member count and Member Range, as the Modules read gives them. */
+export type ChurchRange = Pick<
+  GetChurchModules200,
+  'memberCount' | 'memberRange'
+>;
+
 /** What each switched Module is wanted to be; only those that differ from what is stored. */
 export type ModulesDraft = Partial<Record<SwitchableModule, boolean>>;
 

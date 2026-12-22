@@ -51,6 +51,8 @@ type Stored = Omit<GetChurchModules200['modules'][number], 'module'>;
 
 /** The server: one Church's stored state, and what each change does to it. */
 let stored: Stored;
+/** The Church's member count and Member Range. */
+let range: Pick<GetChurchModules200, 'memberCount' | 'memberRange'>;
 let openCycles: GetChurchModules200['openCycles'];
 /** A time block is running: a turn-off waits. */
 let running: boolean;
@@ -62,12 +64,14 @@ let cancels: number;
 let accessHasScheduling: boolean | undefined;
 
 const answer = (): GetChurchModules200 => ({
+  ...range,
   modules: [{ module: 'scheduling', ...stored }],
   openCycles,
 });
 
 beforeEach(() => {
-  stored = { isOn: true, turningOff: null };
+  stored = { isOn: true, turningOff: null, listPriceReais: 99 };
+  range = { memberCount: 212, memberRange: { from: 151, upTo: 500 } };
   openCycles = OPEN_CYCLES;
   running = false;
   caller = { isChurchAdmin: true, hasVolunteerMembership: true };
@@ -101,6 +105,12 @@ beforeEach(() => {
       const body = (await request.json()) as UpdateChurchModulesBody;
       saved.push(body);
       const isOn = body.changes[0]?.isOn;
+      if (isOn && stored.listPriceReais === null) {
+        return HttpResponse.json(
+          { error: 'MODULE_PRICE_MISSING', message: 'do servidor' },
+          { status: 409 },
+        );
+      }
       if (isOn) stored.isOn = true;
       else if (running) stored.turningOff ??= WAITING;
       else stored.isOn = false;
@@ -151,7 +161,7 @@ describe('who opens Módulos', () => {
     expect(reads).toBe(0);
   });
 
-  it('shows an Admin the Modules and what is always included, with no price', async () => {
+  it("shows an Admin the Modules, the Church's count and Range, each list price and what is always included", async () => {
     open();
 
     expect(await theSwitch()).toBeChecked();
@@ -159,9 +169,32 @@ describe('who opens Módulos', () => {
       screen.getByRole('heading', { level: 1, name: 'Módulos' }),
     ).toHaveFocus();
     expect(
+      screen.getByText('212 membros hoje · faixa de 151 a 500 membros'),
+    ).toBeVisible();
+    expect(screen.getByText('R$ 99/mês')).toBeVisible();
+    expect(
       screen.getByRole('region', { name: 'Sempre incluído, sem custo' }),
     ).toHaveTextContent('Eventos, ciclos e modelos de evento');
-    expect(document.body).not.toHaveTextContent('R$');
+  });
+
+  it.each([
+    [
+      { memberCount: 1, memberRange: { from: 0, upTo: 150 } },
+      '1 membro hoje · faixa até 150 membros',
+    ],
+    [
+      { memberCount: 1200, memberRange: { from: 1001, upTo: 2000 } },
+      '1.200 membros hoje · faixa de 1.001 a 2.000 membros',
+    ],
+    [
+      { memberCount: 5001, memberRange: { from: 5001, upTo: null } },
+      '5.001 membros hoje · faixa acima de 5.000 membros',
+    ],
+  ])('names the Range of %o', async (given, text) => {
+    range = given;
+    open();
+
+    expect(await screen.findByText(text)).toBeVisible();
   });
 
   it('offers to try again when the Modules cannot be read', async () => {
@@ -179,6 +212,51 @@ describe('who opens Módulos', () => {
     await userEvent.click(button(m.common_retry()));
 
     expect(await theSwitch()).toBeChecked();
+  });
+});
+
+describe('a Module with no price in effect', () => {
+  beforeEach(() => {
+    stored = { isOn: false, turningOff: null, listPriceReais: null };
+  });
+
+  it('says so, and its switch is disabled and turns nothing on', async () => {
+    open();
+    expect(await theSwitch()).toHaveAttribute('aria-readonly', 'true');
+    await flip();
+
+    expect(await theSwitch()).not.toBeChecked();
+    expect(screen.getByText('Este módulo ainda não tem preço.')).toBeVisible();
+    expect(screen.queryByText('R$', { exact: false })).toBeNull();
+    expect(screen.queryByText(UNSAVED)).toBeNull();
+    expect(saved).toEqual([]);
+  });
+
+  it('can still be turned off while on', async () => {
+    stored = { isOn: true, turningOff: null, listPriceReais: null };
+    open();
+    await flip();
+    await userEvent.click(button(CONFIRM_ONE));
+
+    await waitFor(() =>
+      expect(saved).toEqual([
+        { changes: [{ module: 'scheduling', isOn: false }] },
+      ]),
+    );
+  });
+
+  it('drops a turn-on whose price went away before the save, and says so', async () => {
+    stored = { isOn: false, turningOff: null, listPriceReais: 99 };
+    open();
+    await flip();
+    stored.listPriceReais = null;
+    await userEvent.click(button(CONFIRM_ONE));
+
+    expect(
+      await screen.findByText('Este módulo ainda não tem preço.'),
+    ).toBeVisible();
+    expect(await theSwitch()).not.toBeChecked();
+    expect(screen.queryByText(UNSAVED)).toBeNull();
   });
 });
 
@@ -428,7 +506,7 @@ describe('a turn-off that waits', () => {
     stored.turningOff = WAITING;
     open();
     await screen.findByText('Desligando');
-    stored = { isOn: false, turningOff: null };
+    stored = { isOn: false, turningOff: null, listPriceReais: 99 };
     await userEvent.click(button('Cancelar desligamento'));
 
     expect(
@@ -485,7 +563,7 @@ describe('a turn-off that waits', () => {
     await waitFor(() => expect(reads).toBe(2));
     expect(screen.getByText('Desligando')).toBeVisible();
 
-    stored = { isOn: false, turningOff: null };
+    stored = { isOn: false, turningOff: null, listPriceReais: 99 };
     await act(() => vi.advanceTimersByTimeAsync(MINUTE_MS + 1000));
     expect(await screen.findByText('Desligada')).toBeVisible();
     await waitFor(() => expect(accessHasScheduling).toBe(false));

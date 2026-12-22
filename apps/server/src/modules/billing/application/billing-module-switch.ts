@@ -5,6 +5,7 @@ import type { ModuleTrialRepository } from '../domain/contracts/infrastructure/m
 import type { PriceTableRepository } from '../domain/contracts/infrastructure/price-table.repository';
 import type { TermsRepository } from '../domain/contracts/infrastructure/terms.repository';
 import { memberRangeOf } from '../domain/services/pricing/member-range';
+import { earliestTurnOffOf } from '../domain/services/trial/earliest-turn-off';
 import {
   chargeableFromOnTurnOn,
   trialDaysOf,
@@ -124,8 +125,23 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
     await this.termsRepository.saveAcceptance({ version, ...acceptance });
   }
 
-  findEarliestTurnOff({ at }: ModuleSwitchBillingInput): Promise<Instant> {
-    return Promise.resolve(at);
+  /** At once during the Trial; at the month's end once the Module costs money. */
+  async findEarliestTurnOff({
+    churchId,
+    module,
+    at,
+    tx,
+  }: ModuleSwitchBillingInput): Promise<Instant> {
+    const trials = await this.moduleTrialRepository.list({ churchId, tx });
+    const trial = trials.find((row) => row.module === module);
+    // A Module never turned on has no Trial and costs nothing.
+    if (!trial) return at;
+    const { timezone: timeZone } = await this.churchRepository.getById({
+      id: churchId,
+      tx,
+    });
+    const { chargeableFrom } = trial;
+    return earliestTurnOffOf({ chargeableFrom, at, timeZone });
   }
 
   async findTrials({

@@ -23,10 +23,15 @@ export const churchModulesResponseSchema = z.object({
       /** The prefix its permissions carry. */
       module: z.string(),
       isOn: z.boolean(),
-      /** A turn-off waiting for a running time block; null with none. */
+      /**
+       * A turn-off waiting for the month's end or a running time block; null
+       * with none.
+       */
       turningOff: z
         .object({
           requestedAt: instantSchema,
+          /** The earliest it applies: the month's end once it costs money. */
+          appliesNotBefore: instantSchema,
           /** The latest time it applies, within about a minute. */
           latestAt: instantSchema,
         })

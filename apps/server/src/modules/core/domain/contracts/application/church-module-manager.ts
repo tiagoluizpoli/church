@@ -31,7 +31,10 @@ export interface GetChurchModulesInput {
 export interface ChurchModuleView
   extends Pick<ChurchModule, 'module' | 'isOn'>,
     Pick<ModuleTrialView, 'trial' | 'chargeableFrom'> {
-  turningOff: Pick<ModuleTurnOff, 'requestedAt' | 'latestAt'> | null;
+  turningOff: Pick<
+    ModuleTurnOff,
+    'requestedAt' | 'appliesNotBefore' | 'latestAt'
+  > | null;
   listPriceReais: ModuleListPrice['priceReais'];
 }
 

@@ -289,6 +289,7 @@ describe('what Billing answers the Module switch', () => {
       isOn: true,
       turningOff: {
         requestedAt: NOW,
+        appliesNotBefore: after(DAY_MS),
         latestAt: after(
           DAY_MS + appConfig.moduleTurnOff.defaultMaxWaitHours * HOUR_MS,
         ),

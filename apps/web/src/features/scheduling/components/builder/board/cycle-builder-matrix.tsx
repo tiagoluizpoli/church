@@ -172,10 +172,11 @@ export function CycleBuilderMatrix(props: Props) {
     const query = eventQuery.trim().toLocaleLowerCase();
     // Keyed over the cycle's own days *and* every day an event actually serves:
     // an event sitting outside the cycle bounds still has to resolve to a
-    // column rather than silently dropping out of `dates` below.
-    const keys = [...new Set([...allCycleDates, ...eventDates])].sort();
+    // column rather than silently dropping out of `dates` below. Read by day
+    // only (`get`, and a Set of the keys), so the keys need no order.
+    const keys = new Set([...allCycleDates, ...eventDates]);
     return new Map(
-      keys.map((date) => [
+      [...keys].map((date) => [
         date,
         props.data.events.filter(
           (event) =>
@@ -242,12 +243,11 @@ export function CycleBuilderMatrix(props: Props) {
   // A selected day the filters hide stays selected (the strip notes it) but
   // earns no column; with nothing selected every filtered date shows.
   // The URL is untrusted: a stale or foreign day is dropped, and a selection
-  // that resolves to nothing falls back to every date.
+  // that resolves to nothing falls back to every date. Only counted and
+  // matched, never listed in its own order: columns keep the dates' order.
   const selectedDates = useMemo(() => {
     const known = new Set<string>(eventsForDate.keys());
-    return [...new Set(props.selectedDates)]
-      .filter((date) => known.has(date))
-      .sort();
+    return [...new Set(props.selectedDates)].filter((date) => known.has(date));
   }, [eventsForDate, props.selectedDates]);
   const columns = selectedDates.length
     ? dates.filter((date) => selectedDates.includes(date))

@@ -235,7 +235,8 @@ export function CycleBuilder({
         shiftRequirementId,
         volunteerId,
       });
-      const selection = excluded.map(proposalAdditionKey).sort().join(',');
+      // `excluded` keeps the proposal's order, so one set makes one key.
+      const selection = excluded.map(proposalAdditionKey).join(',');
       const applicationKey =
         applicationKeys.current.get(selection) ?? randomId();
       applicationKeys.current.set(selection, applicationKey);

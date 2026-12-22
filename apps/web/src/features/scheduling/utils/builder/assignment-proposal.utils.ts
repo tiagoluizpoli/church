@@ -185,6 +185,7 @@ export function scheduleOrdinals({
   const ordinals = new Map<string, number>();
   for (const entries of byVolunteer.values()) {
     // ISO instants from one API compare chronologically as strings.
+    // list-order: merges the board's places with this proposal's additions by start
     entries.sort((left, right) =>
       left.startTime.localeCompare(right.startTime),
     );
@@ -200,6 +201,7 @@ export function scheduleOrdinals({
   );
   // The usual load is that of people who serve more than once: a crowd of
   // one-off helpers would otherwise drag the median to 1 and flag everyone.
+  // list-order: counts computed here, sorted for their median
   const loads = [...totals.values()].sort((left, right) => left - right);
   const regular = loads.filter((load) => load > 1);
   const usual = regular.length > 0 ? regular : loads;

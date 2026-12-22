@@ -1,5 +1,5 @@
 import { appConfig } from '@church/app-config';
-import { availabilityCheck, ministryInvitationRole } from '@church/db';
+import { availabilityCheck, ministryInvitationRole, role } from '@church/db';
 import { parseInstant, parseTimeOfDay } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -19,6 +19,7 @@ import { DrizzleEventTimeBlockRepository } from '@/modules/core/infrastructure/r
 import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleMinistryInvitationRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-invitation.repository';
 import { DrizzlePlanningEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-planning-event.repository';
+import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
 import { DrizzleVolunteerRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer.repository';
 import { MinistryParticipationId } from '@/modules/scheduling/domain/branded-ids/ministry-participation-id';
 import { ShiftId } from '@/modules/scheduling/domain/branded-ids/shift-id';
@@ -231,6 +232,50 @@ describe('repository list ordering', () => {
         eventId: EventId.from(event.id),
       });
       expect(rows.map((p) => p.id)).toEqual([uuid(1), uuid(2), uuid(3)]);
+    });
+  });
+
+  describe('roles', () => {
+    // The Cycle builder's volunteer cards list a volunteer's Roles in this order.
+    it('listByMinistry returns roles by name, then id', async () => {
+      const { seed, churchId } = await seedBase();
+      const ministry = await buildMinistry({
+        db,
+        churchId: seed.churchAId,
+        id: uuid(20),
+        name: 'Roles',
+      });
+      // Expected: Áudio (1), baixo (2), Vocal (3), Vocal archived (4).
+      for (const [n, name] of [
+        [4, 'Vocal'],
+        [3, 'Vocal'],
+        [2, 'baixo'],
+        [1, 'Áudio'],
+      ] as const) {
+        await buildRole({
+          db,
+          churchId: seed.churchAId,
+          ministryId: ministry.id,
+          id: uuid(n),
+          name,
+        });
+        // An archived Role may share an active one's name.
+        if (n === 4)
+          await db
+            .update(role)
+            .set({ archivedAt: new Date('2026-08-01T00:00:00.000Z') })
+            .where(eq(role.id, uuid(4)));
+      }
+      const rows = await new DrizzleRoleRepository({ db }).listByMinistry({
+        churchId,
+        ministryId: MinistryId.from(ministry.id),
+      });
+      expect(rows.map(({ id }) => id)).toEqual([
+        uuid(1),
+        uuid(2),
+        uuid(3),
+        uuid(4),
+      ]);
     });
   });
 

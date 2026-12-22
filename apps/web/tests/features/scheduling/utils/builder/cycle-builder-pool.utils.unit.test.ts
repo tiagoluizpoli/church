@@ -116,3 +116,24 @@ describe('pool availability with a Shift selected', () => {
     expect(statusOf(['available', 'unavailable'], 1)).toBe('unavailable');
   });
 });
+
+describe('pool Role names', () => {
+  it("lists a volunteer's Roles in the Cycle's Role order and drops unknown ids", () => {
+    const shift = makeShift('shift-0', 'available');
+    const [ana] = shift.eligibleVolunteers;
+    if (!ana) throw new Error('fixture has no volunteer');
+    ana.qualifiedRoleIds = ['role-vocal', 'role-gone', 'role-audio'];
+    const data = {
+      ...makeData([shift]),
+      // The server orders the Roles (by name, then id); the pool keeps the
+      // order it gets rather than sorting again.
+      roles: [
+        { id: 'role-vocal', name: 'Vocal' },
+        { id: 'role-baixo', name: 'baixo' },
+        { id: 'role-audio', name: 'Áudio' },
+      ],
+    };
+    const [volunteer] = pool({ data, timeZone: 'UTC' });
+    expect(volunteer?.qualifiedRoleNames).toEqual(['Vocal', 'Áudio']);
+  });
+});

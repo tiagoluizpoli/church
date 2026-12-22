@@ -52,6 +52,7 @@ export function useVolunteerPool({
   const sortedFilteredVolunteers = useMemo<VolunteerPoolItem[]>(() => {
     const name = nameFilter.trim().toLowerCase();
 
+    // list-order: ranks by the answer across Shifts and Cycle workload computed here
     return volunteers
       .filter((v) => {
         if (name && !v.volunteerName.toLowerCase().includes(name)) return false;

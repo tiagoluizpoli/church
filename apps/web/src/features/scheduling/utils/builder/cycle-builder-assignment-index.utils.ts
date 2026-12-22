@@ -190,22 +190,24 @@ export function recommendations({
         fit: shiftRoleFitForEligibleVolunteer({ volunteer, roleId }),
       }) && !assignedVolunteerIds.has(volunteer.volunteerId),
   );
+  // list-order: ranks by the Cycle's workload, counted here, not the server's
+  const safe = eligible
+    .filter((volunteer) => volunteer.answerState === 'available')
+    .sort((left, right) => {
+      const served =
+        lastServedMillis({ lastServedAt: left.lastServedAt }) -
+        lastServedMillis({ lastServedAt: right.lastServedAt });
+      return (
+        served ||
+        (index.workload.get(left.volunteerId) ?? 0) -
+          (index.workload.get(right.volunteerId) ?? 0) ||
+        left.volunteerName.localeCompare(right.volunteerName)
+      );
+    })
+    .slice(0, 5)
+    .map((volunteer) => toSuggestion({ volunteer, status: 'available' }));
   return {
-    safe: eligible
-      .filter((volunteer) => volunteer.answerState === 'available')
-      .sort((left, right) => {
-        const served =
-          lastServedMillis({ lastServedAt: left.lastServedAt }) -
-          lastServedMillis({ lastServedAt: right.lastServedAt });
-        return (
-          served ||
-          (index.workload.get(left.volunteerId) ?? 0) -
-            (index.workload.get(right.volunteerId) ?? 0) ||
-          left.volunteerName.localeCompare(right.volunteerName)
-        );
-      })
-      .slice(0, 5)
-      .map((volunteer) => toSuggestion({ volunteer, status: 'available' })),
+    safe,
     needsResponse: eligible
       .filter((volunteer) => volunteer.answerState !== 'available')
       .slice(0, 5)

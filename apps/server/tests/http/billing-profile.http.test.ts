@@ -39,7 +39,7 @@ let server: UserHeaderApp;
 const read = (as: string) =>
   server.call({ as, church: CHURCH, method: 'GET', path: '/billing/profile' });
 
-const save = (as: string, payload: unknown) =>
+const save = (as: string, payload: object) =>
   server.call({
     as,
     church: CHURCH,

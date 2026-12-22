@@ -48,6 +48,7 @@ import {
   neverTurnedOn,
   OTHER_CHURCH,
 } from '@/tests/test-support/church-modules';
+import { buildPrice } from '@/tests/test-support/price-table';
 import {
   startUserHeaderApp,
   type UserHeaderApp,
@@ -131,14 +132,14 @@ async function inboxes() {
   return all;
 }
 
-const trialNotice = (daysBefore: number) => ({
+const trialNotice = (daysBefore: number, priceReais = PRICE) => ({
   kind: 'trial_ending',
   category: 'billing',
   data: {
     module: 'scheduling',
     lastDay: LAST_DAY,
     daysBefore,
-    priceReais: PRICE,
+    priceReais,
   },
 });
 
@@ -172,6 +173,7 @@ function buildTrialJob() {
   });
   const moduleTrialRepository = new DrizzleModuleTrialRepository({ db });
   const termsRepository = new DrizzleTermsRepository({ db });
+  const priceTableRepository = new DrizzlePriceTableRepository({ db });
   return new NotifyTrialEndingJob({
     moduleTrialRepository,
     billingAudienceRepository,
@@ -180,12 +182,13 @@ function buildTrialJob() {
       churchRepository: new DrizzleChurchRepository({ db }),
       memberCountRepository: new DrizzleMemberCountRepository({ db }),
       moduleTrialRepository,
-      priceTableRepository: new DrizzlePriceTableRepository({ db }),
+      priceTableRepository,
       termsRepository,
       billingAudienceRepository,
       notifications,
       config: appConfig,
     }),
+    priceTableRepository,
     notifications,
     unitOfWork: new DrizzleUnitOfWork({ db }),
     policy: appConfig.billing,
@@ -249,6 +252,23 @@ describe('job billing.notify-trial-ending', () => {
 
     expect(await inboxOf('olga')).toEqual([trialNotice(7)]);
     expect(await inboxOf('fin')).toEqual([trialNotice(7)]);
+  });
+
+  it('names the price in effect when the first Bill that charges it is issued, at this month’s Range', async () => {
+    // The first Bill is issued on 01/12, 00:00 in São Paulo.
+    await buildPrice({
+      memberRange: 1,
+      priceReais: 60,
+      effectiveFrom: new Date('2026-11-28T03:00:00.000Z'),
+    });
+    await buildPrice({
+      memberRange: 1,
+      priceReais: 70,
+      effectiveFrom: new Date('2026-12-01T03:00:01.000Z'),
+    });
+    await runTimedWorkAt(noonOn('2026-11-23'));
+
+    expect(await inboxOf('olga')).toEqual([trialNotice(7, 60)]);
   });
 
   it('sends one set when it runs twice, one run beside the other or after it', async () => {

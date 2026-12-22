@@ -86,6 +86,7 @@ export function createCompositionRoot(
       billingAudienceRepository,
       termsRepository,
       listPrices: managers.moduleSwitchBilling,
+      priceTableRepository,
       notifications: managers.billingNotifications,
       unitOfWork,
       policy: config.billing,

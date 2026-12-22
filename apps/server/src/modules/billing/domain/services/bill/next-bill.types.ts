@@ -59,6 +59,11 @@ export interface NextBill {
   totalCentavos: number;
 }
 
+export interface FirstBillOnInput {
+  /** The day the Module costs money from. */
+  chargeableFrom: CalendarDay;
+}
+
 export interface PriceOnInput {
   prices: readonly BillPrice[];
   module: string;

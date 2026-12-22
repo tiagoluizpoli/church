@@ -11,6 +11,7 @@ import {
 } from '@lunalabs/time';
 import { memberRangeOf } from '../pricing/member-range';
 import type {
+  FirstBillOnInput,
   NextBill,
   NextBillLine,
   NextBillNote,
@@ -35,6 +36,15 @@ function priceOn({ prices, module, memberRange, at }: PriceOnInput) {
       row.memberRange === memberRange &&
       compareInstants({ left: row.effectiveFrom, right: at }) <= 0,
   )?.priceReais;
+}
+
+/** The issue date of the first Bill that charges a Module: the 1st on or after the day it costs money from. */
+export function firstBillOnOf({
+  chargeableFrom,
+}: FirstBillOnInput): CalendarDay {
+  return firstOfMonth({ day: chargeableFrom }) === chargeableFrom
+    ? chargeableFrom
+    : addCalendarMonths({ day: chargeableFrom, months: 1 });
 }
 
 /**
@@ -67,10 +77,7 @@ export function nextBillOf({
     if (!isOn || chargeableFrom === null) continue;
     if (isBefore({ left: issuedOn, right: chargeableFrom })) {
       if (offAppliesNotBefore !== null) continue;
-      const firstBillOn =
-        firstOfMonth({ day: chargeableFrom }) === chargeableFrom
-          ? chargeableFrom
-          : addCalendarMonths({ day: chargeableFrom, months: 1 });
+      const firstBillOn = firstBillOnOf({ chargeableFrom });
       notes.push({ module, chargeableFrom, firstBillOn });
       continue;
     }

@@ -30,7 +30,8 @@ export interface PoolVolunteer {
 }
 
 interface PoolAssignment {
-  volunteerId: string;
+  /** Null for a place a deleted account holds (spec #1545). */
+  volunteerId: string | null;
   roleId: string;
   status: string;
 }

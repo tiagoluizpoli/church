@@ -155,6 +155,10 @@ describe("a paid Module's Trial", () => {
 
     at('2027-01-05T12:00:00.000Z');
     await turn({ isOn: false });
+    // Past the Trial it waits for the month's end: the job applies it (#1762).
+    at('2027-02-01T03:00:00.000Z');
+    await server.root.timedWork.runner.runDue({ logError: () => {} });
+    expect(await scheduling(read())).toMatchObject({ isOn: false });
     at('2027-02-03T12:00:00.000Z');
     await turn({ isOn: true });
 

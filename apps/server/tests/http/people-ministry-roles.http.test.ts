@@ -181,6 +181,7 @@ beforeAll(async () => {
     roleRepository: new DrizzleRoleRepository({ db }),
     unitOfWork,
     archiveBlockerAnswers: [new DrizzleSchedulingArchiveBlockers({ db })],
+    churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
   });
   const scheduling = createSchedulingManagers();
   // The Assign board's own authority is not under test here; its qualification locking is.

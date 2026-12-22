@@ -1,5 +1,8 @@
 import { now } from '@lunalabs/time';
-import type { ArchiveBlocker } from '../domain/archive-blockers';
+import type {
+  ArchiveBlocker,
+  RemovableArchiveUse,
+} from '../domain/archive-blockers';
 import type {
   ArchiveSectorInput,
   CreateSectorInput,
@@ -10,10 +13,12 @@ import type {
   RenameSectorInput,
 } from '../domain/contracts/application/sector-manager';
 import type { ArchiveBlockerAnswer } from '../domain/contracts/infrastructure/archive-blocker-answer';
+import type { ChurchModuleRepository } from '../domain/contracts/infrastructure/church-module.repository';
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { SectorRepository } from '../domain/contracts/infrastructure/sector.repository';
 import type { Sector } from '../domain/entities/sector';
 import { SectorInUseError } from '../domain/errors/sector-in-use';
+import { isModuleOn } from '../domain/module-state';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export class DbSectorManager implements ISectorManager {
@@ -21,17 +26,20 @@ export class DbSectorManager implements ISectorManager {
   private readonly sectorRepository: SectorRepository;
   private readonly unitOfWork: UnitOfWork;
   private readonly archiveBlockerAnswers: ArchiveBlockerAnswer[];
+  private readonly churchModuleRepository: ChurchModuleRepository;
 
   constructor({
     ministryRepository,
     sectorRepository,
     unitOfWork,
     archiveBlockerAnswers,
+    churchModuleRepository,
   }: DbSectorManagerDependencies) {
     this.ministryRepository = ministryRepository;
     this.sectorRepository = sectorRepository;
     this.unitOfWork = unitOfWork;
     this.archiveBlockerAnswers = archiveBlockerAnswers;
+    this.churchModuleRepository = churchModuleRepository;
   }
 
   async list(input: ListActiveSectorsInput): Promise<Sector[]> {
@@ -52,24 +60,46 @@ export class DbSectorManager implements ISectorManager {
     });
   }
 
-  async archive(input: ArchiveSectorInput): Promise<void> {
+  async archive({
+    confirmRemoval = false,
+    ...input
+  }: ArchiveSectorInput): Promise<void> {
+    const { churchId, sectorId } = input;
     await this.unitOfWork.run(async (tx) => {
       await this.lockActiveMinistry({ ...input, tx });
       // The lock is taken first so the guard reads every committed new use.
       await this.sectorRepository.lockActiveForArchive({ ...input, tx });
       const at = now();
+      // A turn-on racing this read is no harm: it doesn't read these uses.
+      const modulesOn = await this.churchModuleRepository.listOn({
+        churchId,
+        tx,
+      });
       const blockers: ArchiveBlocker[] = [];
+      const removable: RemovableArchiveUse[] = [];
+      const removing: ArchiveBlockerAnswer[] = [];
       // Sequential: every answer reads through the archive's one transaction.
       for (const answer of this.archiveBlockerAnswers) {
-        const answered = await answer.listSectorArchiveBlockers({
-          churchId: input.churchId,
-          sectorId: input.sectorId,
+        const moduleOn = isModuleOn({ module: answer.module, modulesOn });
+        const uses = await answer.listSectorArchiveBlockers({
+          churchId,
+          sectorId,
           now: at,
+          moduleOn,
           tx,
         });
-        blockers.push(...answered);
+        blockers.push(...uses.blockers);
+        removable.push(...uses.removable);
+        if (uses.removable.length > 0) removing.push(answer);
       }
+      // Removing the removable uses alone wouldn't let the archive through.
       if (blockers.length > 0) throw new SectorInUseError({ blockers });
+      if (removable.length > 0 && !confirmRemoval) {
+        throw new SectorInUseError({ blockers, removable });
+      }
+      for (const answer of removing) {
+        await answer.removeSectorUses({ churchId, sectorId, tx });
+      }
       await this.sectorRepository.markArchived({ ...input, tx });
     });
   }

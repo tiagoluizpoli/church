@@ -6,7 +6,10 @@ import type { ISectorManager } from '../../domain/contracts/application/sector-m
 import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import { resolvePermittedMinistry } from '../auth/permission-access';
-import { archiveBlockedResponseSchema } from '../dtos/archive-blocker.dto';
+import {
+  archiveBodySchema,
+  itemArchiveBlockedResponseSchema,
+} from '../dtos/archive-blocker.dto';
 import { ministryParamsSchema } from '../dtos/id.dto';
 import {
   sectorListResponseSchema,
@@ -175,13 +178,14 @@ export class SectorController implements FastifyController {
           operationId: 'archiveSector',
           summary: 'Archive a Sector',
           description:
-            'Retire an active Sector from new use, keeping its history. Refused with typed blocker locations while upcoming ShiftRequirements or a UsualSetup headcount use it.',
+            'Retire an active Sector from new use, keeping its history. Refused with typed blocker locations while upcoming ShiftRequirements or a UsualSetup headcount use it. While Volunteer Scheduling is off, a UsualSetup headcount is removable instead: refused with the removable Ministries unless `confirmRemoval`, then removed with the archive.',
           params: sectorParamsSchema,
+          body: archiveBodySchema,
           response: {
             204: z.null(),
             ...authErrorResponses,
             404: errorResponseSchema,
-            409: archiveBlockedResponseSchema,
+            409: itemArchiveBlockedResponseSchema,
           },
         },
       },
@@ -198,6 +202,7 @@ export class SectorController implements FastifyController {
           churchId: request.churchId,
           ministryId,
           sectorId,
+          confirmRemoval: request.body?.confirmRemoval,
         });
         return reply.status(204).send(null);
       },

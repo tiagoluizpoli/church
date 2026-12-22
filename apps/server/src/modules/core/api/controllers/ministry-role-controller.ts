@@ -5,7 +5,10 @@ import type { IMinistryRoleManager } from '../../domain/contracts/application/mi
 import type { SessionGateway } from '../../domain/contracts/infrastructure/session-gateway';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import { assertMinistryPermission } from '../auth/permission-access';
-import { archiveBlockedResponseSchema } from '../dtos/archive-blocker.dto';
+import {
+  archiveBodySchema,
+  itemArchiveBlockedResponseSchema,
+} from '../dtos/archive-blocker.dto';
 import { ministryParamsSchema } from '../dtos/id.dto';
 import {
   ministryRoleParamsSchema,
@@ -174,14 +177,15 @@ export class MinistryRoleController implements FastifyController {
           tags: ['ministries'],
           operationId: 'archiveMinistryRole',
           params: ministryRoleParamsSchema,
+          body: archiveBodySchema,
           summary: 'Archive a Role',
           description:
-            'Hide a Role from new use, keeping qualifications, Memberships and Assignments. Refused with blockers while an upcoming ShiftRequirement or a UsualSetup headcount uses it.',
+            'Hide a Role from new use, keeping qualifications, Memberships and Assignments. Refused with blockers while an upcoming ShiftRequirement or a UsualSetup headcount uses it. While Volunteer Scheduling is off, a UsualSetup headcount is removable instead: refused with the removable Ministries unless `confirmRemoval`, then removed with the archive.',
           response: {
             204: z.null(),
             ...authErrorResponses,
             404: errorResponseSchema,
-            409: archiveBlockedResponseSchema,
+            409: itemArchiveBlockedResponseSchema,
           },
         },
       },
@@ -198,6 +202,7 @@ export class MinistryRoleController implements FastifyController {
           churchId: request.churchId,
           ministryId,
           roleId: params.roleId,
+          confirmRemoval: request.body?.confirmRemoval,
         });
         return reply.status(204).send(null);
       },

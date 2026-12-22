@@ -1,6 +1,9 @@
 import { m } from '@church/i18n/messages';
 import type { DomainError } from '@lunalabs/building-blocks';
-import type { ArchiveBlocker } from '@/modules/core/domain/archive-blockers';
+import type {
+  ArchiveBlocker,
+  RemovableArchiveUse,
+} from '@/modules/core/domain/archive-blockers';
 import { EventGraphRuleError } from '@/modules/core/domain/errors/event-graph-rule';
 import {
   EventOutsideCycleError,
@@ -67,6 +70,17 @@ export function archiveBlockers(
     error instanceof RoleInUseError ||
     error instanceof MinistryInUseError
     ? error.blockers
+    : undefined;
+}
+
+/** The Ministries whose Configuração padrão a confirmed archive changes, also sent to the client. */
+export function archiveRemovable(
+  error: DomainError,
+): RemovableArchiveUse[] | undefined {
+  return (error instanceof SectorInUseError ||
+    error instanceof RoleInUseError) &&
+    error.removable.length > 0
+    ? error.removable
     : undefined;
 }
 

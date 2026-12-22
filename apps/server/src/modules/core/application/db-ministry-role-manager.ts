@@ -1,6 +1,9 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { now } from '@lunalabs/time';
-import type { ArchiveBlocker } from '../domain/archive-blockers';
+import type {
+  ArchiveBlocker,
+  RemovableArchiveUse,
+} from '../domain/archive-blockers';
 import type {
   ArchiveMinistryRoleInput,
   CreateMinistryRoleInput,
@@ -11,10 +14,12 @@ import type {
   RenameMinistryRoleInput,
 } from '../domain/contracts/application/ministry-role-manager';
 import type { ArchiveBlockerAnswer } from '../domain/contracts/infrastructure/archive-blocker-answer';
+import type { ChurchModuleRepository } from '../domain/contracts/infrastructure/church-module.repository';
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
 import type { Role } from '../domain/entities/role';
 import { RoleInUseError } from '../domain/errors/role-in-use';
+import { isModuleOn } from '../domain/module-state';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export class DbMinistryRoleManager implements IMinistryRoleManager {
@@ -22,17 +27,20 @@ export class DbMinistryRoleManager implements IMinistryRoleManager {
   private readonly roleRepository: RoleRepository;
   private readonly unitOfWork: UnitOfWork;
   private readonly archiveBlockerAnswers: ArchiveBlockerAnswer[];
+  private readonly churchModuleRepository: ChurchModuleRepository;
 
   constructor({
     ministryRepository,
     roleRepository,
     unitOfWork,
     archiveBlockerAnswers,
+    churchModuleRepository,
   }: DbMinistryRoleManagerDependencies) {
     this.ministryRepository = ministryRepository;
     this.roleRepository = roleRepository;
     this.unitOfWork = unitOfWork;
     this.archiveBlockerAnswers = archiveBlockerAnswers;
+    this.churchModuleRepository = churchModuleRepository;
   }
 
   async list(input: ListMinistryRolesInput): Promise<Role[]> {
@@ -54,6 +62,7 @@ export class DbMinistryRoleManager implements IMinistryRoleManager {
     churchId,
     ministryId,
     roleId,
+    confirmRemoval = false,
   }: ArchiveMinistryRoleInput): Promise<void> {
     await this.unitOfWork.run(async (tx) => {
       await this.ensureActiveMinistry({ churchId, ministryId, tx });
@@ -66,18 +75,36 @@ export class DbMinistryRoleManager implements IMinistryRoleManager {
         tx,
       });
       const at = now();
+      // A turn-on racing this read is no harm: it doesn't read these uses.
+      const modulesOn = await this.churchModuleRepository.listOn({
+        churchId,
+        tx,
+      });
       const blockers: ArchiveBlocker[] = [];
+      const removable: RemovableArchiveUse[] = [];
+      const removing: ArchiveBlockerAnswer[] = [];
       // Sequential: every answer reads through the archive's one transaction.
       for (const answer of this.archiveBlockerAnswers) {
-        const answered = await answer.listRoleArchiveBlockers({
+        const moduleOn = isModuleOn({ module: answer.module, modulesOn });
+        const uses = await answer.listRoleArchiveBlockers({
           churchId,
           roleId,
           now: at,
+          moduleOn,
           tx,
         });
-        blockers.push(...answered);
+        blockers.push(...uses.blockers);
+        removable.push(...uses.removable);
+        if (uses.removable.length > 0) removing.push(answer);
       }
+      // Removing the removable uses alone wouldn't let the archive through.
       if (blockers.length > 0) throw new RoleInUseError({ blockers });
+      if (removable.length > 0 && !confirmRemoval) {
+        throw new RoleInUseError({ blockers, removable });
+      }
+      for (const answer of removing) {
+        await answer.removeRoleUses({ churchId, roleId, tx });
+      }
       await this.roleRepository.archive({
         churchId,
         roleId,

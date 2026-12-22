@@ -204,6 +204,15 @@ on (`churchMembership.modulesOn`).
   ([ADR-0022](../adr/0022-modules-depend-one-way.md)). A request passes the
   state it already has (`requestModulesOn`); a membership change reads the state
   again in its own transaction, as a transfer does the former Church's.
+- The archive blockers extension point is the one place an off Module's data
+  is changed, an owner-decided exception to "an off Module's data is kept"
+  (#1355; spec #1550 section 14). A Role or Sector used only in a Configuração
+  padrão would otherwise stay unarchivable until the Module is turned on, and
+  paid for. So Core tells each answer whether its Module is on (`moduleOn`);
+  while Scheduling is off it answers its UsualSetup headcounts as `removable`,
+  and an archive with `confirmRemoval` drops those lines through
+  `removeRoleUses`/`removeSectorUses` in the archive's transaction. Blockers,
+  such as a future Shift, still refuse whatever the state.
 - A Module's Notifications are dropped while it is off: each of its kinds
   answers the outbox's `isStillWanted`, asked at every delivery attempt, for the
   Church the message belongs to. "No" settles the message as skipped for good.

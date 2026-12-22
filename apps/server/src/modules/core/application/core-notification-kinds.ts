@@ -15,6 +15,7 @@ import type {
   OwnershipTransferFacts,
   OwnershipTransferNoticeFactsInput,
   PreparedInput,
+  SenderNameOfInput,
   TransferDigestEmailInput,
 } from '../domain/contracts/application/core-notification-kinds';
 import type {
@@ -127,17 +128,7 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
           churchLocality: data.churchLocality,
         });
         if (resolved) return withQueuedIdentity({ resolved, data });
-        const stillPending = await this.invitationRepository.findById({
-          churchId: to.churchId,
-          ministryInvitationId: data.ministryInvitationId,
-        });
-        return {
-          status: 'refused',
-          reason:
-            stillPending?.status === 'pending'
-              ? 'Invitation inviter could not be resolved'
-              : 'Invitation is no longer pending',
-        };
+        return { status: 'refused', reason: 'Invitation is no longer pending' };
       },
       email: ({ data, address }) => ({
         kind: 'invitation.ministry',
@@ -492,9 +483,7 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
               this.invitationRepository.resolveRecipientEmail({
                 ministryInvitation: invitation,
               }),
-              this.churchRepository.findUserName({
-                userId: invitation.inviterId,
-              }),
+              this.senderNameOf({ inviterId: invitation.inviterId }),
             ]);
             const roles = await Promise.all(
               invitation.roleIds.map((roleId) =>
@@ -504,14 +493,6 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
                 }),
               ),
             );
-
-            if (inviterName === null) {
-              // T1 names who invited; without it there is nothing correct to send.
-              return {
-                status: 'refused',
-                reason: 'Invitation inviter could not be resolved',
-              };
-            }
 
             const payload: ChainedInvitationEmail = {
               kind: message.kind,
@@ -570,8 +551,8 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
                   }),
               ),
             ]);
-            // A half that closed meanwhile, or lacks its frozen inviter name, is left
-            // out; the offer itself being pending is what makes this T1 worth sending.
+            // A half that closed meanwhile is left out; the offer itself being
+            // pending is what makes this T1 worth sending.
             const ministryOffers = halves.filter((half) => half !== null);
             if (ministryOffers.length !== halves.length) {
               console.warn(
@@ -634,7 +615,7 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
   }
 
   /** The invitation's display facts, read now; `null` once it is no longer
-   * pending or its inviter has no name. */
+   * pending. A sender who deleted their account reads as null (spec #1545). */
   private async loadPendingInvitationFacts({
     churchId,
     ministryInvitationId,
@@ -653,10 +634,8 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
           this.roleRepository.getById({ churchId, id: roleId }),
         ),
       ),
-      this.churchRepository.findUserName({ userId: invitation.inviterId }),
+      this.senderNameOf({ inviterId: invitation.inviterId }),
     ]);
-    // N1 names who invited, as T1 does; without a name there is nothing correct to send.
-    if (inviterName === null) return null;
     return {
       ministryInvitationId: invitation.id,
       ministryId: invitation.ministryId,
@@ -673,6 +652,14 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
         path: redemptionPathFor(invitation),
       }),
     };
+  }
+
+  /** Who sent an invitation; null once they deleted their account. */
+  private async senderNameOf({
+    inviterId,
+  }: SenderNameOfInput): Promise<string | null> {
+    if (inviterId === null) return null;
+    return this.churchRepository.findUserName({ userId: inviterId });
   }
 
   /** The Ministry named now; `null` when it is gone. */

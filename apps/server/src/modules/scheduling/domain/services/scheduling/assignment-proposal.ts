@@ -173,9 +173,12 @@ function bookingsOf({
 }: BookingsInput): Map<VolunteerId, Booking[]> {
   const byVolunteer = new Map<VolunteerId, Booking[]>();
   for (const { assignment, shift, inCycle } of assignments) {
-    const bookings = byVolunteer.get(assignment.volunteerId) ?? [];
+    const { volunteerId } = assignment;
+    // A place a deleted account holds books nobody who could be proposed.
+    if (volunteerId === null) continue;
+    const bookings = byVolunteer.get(volunteerId) ?? [];
     bookings.push({ shift, inCycle });
-    byVolunteer.set(assignment.volunteerId, bookings);
+    byVolunteer.set(volunteerId, bookings);
   }
   return byVolunteer;
 }

@@ -1,6 +1,7 @@
 import type { AppConfig } from '@church/app-config';
 import type { Instant } from '@lunalabs/time';
 import type { ChurchId } from '../../branded-ids/church-id';
+import type { UserId } from '../../branded-ids/user-id';
 import type { OwnershipTransferCancelReason } from '../../entities/ownership-transfer';
 import type {
   CoreNotificationRequestDataOf,
@@ -53,6 +54,11 @@ export interface LoadPendingInvitationFactsInput {
   churchId: ChurchId;
   ministryInvitationId: string;
   churchLocality?: string;
+}
+
+export interface SenderNameOfInput {
+  /** Null once the sender deleted their account. */
+  inviterId: UserId | null;
 }
 
 export interface CoreKindFactsInput<K extends CoreNotificationKind> {

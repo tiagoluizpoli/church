@@ -144,6 +144,19 @@ const ROWS_POINTING_AT: Record<
   },
 };
 
+/** The links to a User that ticket 1 made refuse, each of which can now be empty. */
+const USER_LINKS = [
+  ['identity_audit', 'actor_id'],
+  ['identity_audit', 'subject_id'],
+  ['security_log', 'actor_id'],
+  ['assignment_audit', 'actor_id'],
+  ['invitation', 'inviter_id'],
+  ['ministry_invitation', 'inviter_id'],
+  ['ministry_invitation', 'invitee_user_id'],
+  ['ownership_transfer', 'requested_by_id'],
+  ['ownership_transfer', 'receiver_id'],
+] as const;
+
 beforeEach(async () => {
   await truncateAll();
   await seed();
@@ -196,6 +209,42 @@ describe('links from Church records and logs to a Person refuse (spec #1545, sec
       testDb.delete(user).where(eq(user.id, DANA)),
     ).rejects.toMatchObject(REFUSED);
     expect(await countEveryTable()).toEqual(before);
+  });
+
+  it('keeps every row once its link is empty, and the Person can then be deleted', async () => {
+    await buildUser({
+      db: testDb,
+      id: DANA,
+      name: 'Dana',
+      email: 'dana@test.com',
+    });
+    for (const pointAt of Object.values(ROWS_POINTING_AT)) {
+      await pointAt({ userId: DANA });
+    }
+    const before = await countEveryTable();
+
+    for (const [table, column] of USER_LINKS) {
+      await testDb.execute(
+        sql`update ${sql.identifier(table)} set ${sql.identifier(column)} = null
+          where ${sql.identifier(column)} = ${DANA}`,
+      );
+    }
+    const danaProfiles = testDb
+      .select({ id: volunteer.id })
+      .from(volunteer)
+      .where(eq(volunteer.userId, DANA));
+    await testDb
+      .update(assignment)
+      .set({ volunteerId: null })
+      .where(inArray(assignment.volunteerId, danaProfiles));
+    await testDb.delete(volunteer).where(eq(volunteer.userId, DANA));
+    await testDb.delete(user).where(eq(user.id, DANA));
+
+    expect(await countEveryTable()).toEqual({
+      ...before,
+      user: (before.user ?? 0) - 1,
+      volunteer: (before.volunteer ?? 0) - 1,
+    });
   });
 
   it('refuses to delete a Volunteer an Assignment points at, and deletes nothing', async () => {

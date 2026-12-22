@@ -37,7 +37,8 @@ export interface AssignmentProps {
   eventTimeBlockId: EventTimeBlockId;
   participationId?: MinistryParticipationId;
   shiftId?: ShiftId;
-  volunteerId: VolunteerId;
+  /** Null once the Volunteer's Person deleted their account (spec #1545): the place stays filled. */
+  volunteerId: VolunteerId | null;
   roleId: RoleId;
   shiftRequirementId: ShiftRequirementId;
   status: AssignmentStatus;
@@ -84,7 +85,7 @@ export class Assignment extends Entity<AssignmentProps, AssignmentId> {
     return this._props.shiftId;
   }
 
-  get volunteerId(): VolunteerId {
+  get volunteerId(): VolunteerId | null {
     return this._props.volunteerId;
   }
 

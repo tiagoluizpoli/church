@@ -84,6 +84,13 @@ export interface MatchesStatusInput extends StateConditionsInput {
   statuses: InvitationListStatus[];
 }
 
+/** The audit row that closed a Ministry invitation; a null actor deleted their account. */
+export interface ClosureAudit {
+  actorId: string | null;
+  at: Date;
+  reason: string | null;
+}
+
 export interface ClosuresInput {
   churchId: string;
   rows: { kind: InvitationListKind; id: string; closureFacts: ClosureFacts }[];

@@ -595,6 +595,43 @@ describe('Signed-in Church-only acceptance HTTP boundary', () => {
     });
   });
 
+  it('reads and accepts an invitation whose sender deleted their account, as before', async () => {
+    const invitationId = await inviteBrunoToChurchB({
+      churchAccessLevel: 'member',
+    });
+    const cookie = await createSessionCookie({
+      userId: fixture.existingChurchMemberA,
+    });
+    const before = (await readStatus({ invitationId, cookie })).json();
+
+    // The sender deleted their account: the link is empty (spec #1545).
+    await testDb
+      .update(churchInvitation)
+      .set({ inviterId: null })
+      .where(eq(churchInvitation.id, invitationId));
+    const status = await readStatus({ invitationId, cookie });
+
+    expect(status.statusCode).toBe(200);
+    expect(status.json()).toEqual(before);
+    const accepted = await accept({
+      invitationId,
+      cookie,
+      reviewToken: before.reviewToken,
+    });
+    expect(accepted.statusCode).toBe(200);
+    expect(accepted.json()).toEqual({
+      kind: 'full-success',
+      churchId: fixture.churchB.id,
+    });
+    expect(
+      await membershipsOf({
+        userId: fixture.existingChurchMemberA,
+        churchId: fixture.churchB.id,
+      }),
+    ).toEqual([{ role: 'member' }]);
+    expect(await churchInvitationStatusOf(invitationId)).toBe('accepted');
+  });
+
   it('answers a second accept with already-accepted, keeping one Church Membership', async () => {
     const invitationId = await inviteBrunoToChurchB({
       churchAccessLevel: 'member',

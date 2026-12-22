@@ -214,8 +214,10 @@ function sortEligibleVolunteers({
   assignments,
 }: SortEligibleVolunteersInput): EligibleVolunteerView[] {
   const workload = new Map<string, number>();
-  for (const assignment of assignments) {
-    const id = assignment.volunteerId as string;
+  for (const { volunteerId } of assignments) {
+    // A place a deleted account holds is nobody's workload.
+    if (volunteerId === null) continue;
+    const id = volunteerId as string;
     workload.set(id, (workload.get(id) ?? 0) + 1);
   }
   return [...eligible].sort((left, right) => {

@@ -572,8 +572,9 @@ export class DrizzleAssignmentRepository implements AssignmentRepository {
       .from(assignment)
       .innerJoin(shift, eq(shift.id, assignment.shiftId))
       .innerJoin(eventTimeBlock, eq(eventTimeBlock.id, shift.eventTimeBlockId))
-      .innerJoin(volunteer, eq(volunteer.id, assignment.volunteerId))
-      .innerJoin(user, eq(user.id, volunteer.userId))
+      // Left: a place whose Person deleted their account stays in the scope.
+      .leftJoin(volunteer, eq(volunteer.id, assignment.volunteerId))
+      .leftJoin(user, eq(user.id, volunteer.userId))
       .innerJoin(
         ministryParticipation,
         eq(ministryParticipation.id, assignment.participationId),
@@ -586,7 +587,7 @@ export class DrizzleAssignmentRepository implements AssignmentRepository {
       assignmentId: AssignmentId.from(row.assignmentId),
       eventTimeBlockId: EventTimeBlockId.from(row.eventTimeBlockId),
       shiftId: ShiftId.from(row.shiftId),
-      volunteerId: VolunteerId.from(row.volunteerId),
+      volunteerId: row.volunteerId ? VolunteerId.from(row.volunteerId) : null,
       volunteerName: row.volunteerName,
       ministryId: MinistryId.from(row.ministryId),
       ministryName: row.ministryName,
@@ -628,11 +629,18 @@ export class DrizzleAssignmentRepository implements AssignmentRepository {
       .where(and(...conditions))
       .orderBy(asc(shift.startTime), asc(assignment.id));
 
-    return rows.map((row) => ({
-      volunteerId: VolunteerId.from(row.volunteerId),
-      shiftStart: fromDate({ date: row.shiftStart }),
-      shiftEnd: fromDate({ date: row.shiftEnd }),
-    }));
+    // The filter by Volunteer above already leaves out empty links.
+    return rows.flatMap((row) =>
+      row.volunteerId
+        ? [
+            {
+              volunteerId: VolunteerId.from(row.volunteerId),
+              shiftStart: fromDate({ date: row.shiftStart }),
+              shiftEnd: fromDate({ date: row.shiftEnd }),
+            },
+          ]
+        : [],
+    );
   }
 
   async listCancellationScopeAssignments({
@@ -684,7 +692,8 @@ export class DrizzleAssignmentRepository implements AssignmentRepository {
       .from(assignment)
       .innerJoin(shift, eq(shift.id, assignment.shiftId))
       .innerJoin(eventTimeBlock, eq(eventTimeBlock.id, shift.eventTimeBlockId))
-      .innerJoin(volunteer, eq(volunteer.id, assignment.volunteerId))
+      // Left: a place whose Person deleted their account is cancelled too.
+      .leftJoin(volunteer, eq(volunteer.id, assignment.volunteerId))
       .innerJoin(role, eq(role.id, assignment.roleId))
       .innerJoin(
         shiftRequirement,
@@ -703,8 +712,8 @@ export class DrizzleAssignmentRepository implements AssignmentRepository {
       assignmentId: AssignmentId.from(row.assignmentId),
       eventTimeBlockId: EventTimeBlockId.from(row.eventTimeBlockId),
       shiftId: ShiftId.from(row.shiftId),
-      volunteerId: VolunteerId.from(row.volunteerId),
-      userId: UserId.from(row.userId),
+      volunteerId: row.volunteerId ? VolunteerId.from(row.volunteerId) : null,
+      userId: row.userId ? UserId.from(row.userId) : null,
       ministryId: MinistryId.from(row.ministryId),
       ministryName: row.ministryName,
       roleName: row.roleName,

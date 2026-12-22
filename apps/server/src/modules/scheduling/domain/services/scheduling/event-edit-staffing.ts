@@ -123,18 +123,23 @@ export function findEditClashes({
   }));
   const clashes: MoveClash[] = [];
   for (const { assignment, bounds } of retimed) {
+    const { volunteerId, volunteerName } = assignment;
+    // A place whose Person deleted their account books nobody.
+    if (volunteerId === null || volunteerName === null) continue;
     const clashing = held.some(
       (other) =>
-        other.volunteerId === assignment.volunteerId &&
+        other.volunteerId === volunteerId &&
         overlaps({ left: bounds, right: other.bounds }),
     );
     if (!clashing) {
-      held.push({ volunteerId: assignment.volunteerId, bounds });
+      held.push({ volunteerId, bounds });
       continue;
     }
     const { shiftStart: _start, shiftEnd: _end, ...identity } = assignment;
     clashes.push({
       ...identity,
+      volunteerId,
+      volunteerName,
       proposedStart: bounds.start,
       proposedEnd: bounds.end,
     });

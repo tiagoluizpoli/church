@@ -119,6 +119,7 @@ export class DrizzleScheduleExportRepository
         roleId: role.id,
         roleName: role.name,
         peopleNeeded: shiftRequirement.peopleNeeded,
+        assignmentId: assignment.id,
         volunteerId: volunteer.id,
         volunteerName: user.name,
       })
@@ -169,6 +170,8 @@ export class DrizzleScheduleExportRepository
         asc(sector.id),
         asc(sql`lower(${role.name})`),
         asc(role.id),
+        // A place whose Person deleted their account has no name: Postgres
+        // puts it after the named ones, the id breaking ties.
         asc(sql`lower(${user.name})`),
         asc(assignment.id),
       );

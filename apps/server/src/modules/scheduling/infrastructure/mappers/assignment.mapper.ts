@@ -21,7 +21,7 @@ export function mapAssignment({
     participationId: row.participationId as MinistryParticipationId,
     shiftId: row.shiftId as ShiftId,
     eventTimeBlockId: (eventTimeBlockId ?? row.shiftId) as EventTimeBlockId,
-    volunteerId: row.volunteerId as VolunteerId,
+    volunteerId: row.volunteerId as VolunteerId | null,
     roleId: row.roleId as RoleId,
     shiftRequirementId: row.shiftRequirementId as ShiftRequirementId,
     status: row.status as AssignmentProps['status'],

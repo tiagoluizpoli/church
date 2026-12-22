@@ -127,6 +127,20 @@ describe('inbox data stored before a field existed (owner decided in #1537)', ()
   });
 });
 
+describe('inbox data naming a Person who deleted their account (spec #1545)', () => {
+  it('keeps an invitation whose sender deleted their account, unnamed', () => {
+    const { data } = notificationKindCases.ministry_invitation.payload;
+    const unnamed = { ...data, inviterName: null };
+
+    const parsed = notificationKindDataSchemas.ministry_invitation.safeParse(
+      JSON.parse(JSON.stringify(unnamed)),
+    );
+
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.inviterName).toBeNull();
+  });
+});
+
 describe('category and Ministry ids on every inbox kind (type-checked)', () => {
   it('refuses a kind left without a category', () => {
     const { event_cancelled: _cancelled, ...withoutCancelled } =

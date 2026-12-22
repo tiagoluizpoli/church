@@ -80,6 +80,7 @@ import {
 } from '@/tests/test-support/identity-fixtures';
 import { buildDrizzleMembershipChanges } from '@/tests/test-support/membership-changes';
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
+import { operatorBilling } from '@/tests/test-support/operator-billing';
 import { RedemptionControllers } from '@/tests/test-support/redemption-controllers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 import { storedChurchRole } from '@/tests/test-support/stored-church-role';
@@ -1371,11 +1372,13 @@ async function provisionPlainInvitation(): Promise<ProvisionedPlainInvitation> {
   };
   await runOperatorCommand({
     db: testDb,
+    billing: operatorBilling,
     connected,
     argv: ['setup-identity', '--environment', runtimeEnvironment],
   });
   const provisioned = await runOperatorCommand({
     db: testDb,
+    billing: operatorBilling,
     connected,
     argv: [
       'provision-church',

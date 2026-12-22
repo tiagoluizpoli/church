@@ -35,6 +35,8 @@ describe('notification kinds', () => {
       'cycle_ready_to_prepare',
       'event_cancelled',
       'event_changed',
+      'member_range_approaching',
+      'member_range_crossed',
       'ministry_added',
       'ministry_invitation',
       'ministry_leader_level_changed',
@@ -43,12 +45,14 @@ describe('notification kinds', () => {
       'ownership_transfer_cancelled',
       'ownership_transfer_completed',
       'ownership_transfer_started',
+      'price_change',
       'schedule_published',
       'schedule_updated',
       'swap_request',
       'swap_request_answered',
       'swap_request_covered',
       'swap_request_placed',
+      'terms_version',
       'trial_ending',
     ]);
     for (const dropped of [
@@ -176,7 +180,7 @@ describe('the API order the composition root writes out', () => {
     );
   });
 
-  it('publishes the Ministry invitation, Scheduling 11, Core other three, the Ownership Transfer three, then Billing two', () => {
+  it('publishes the Ministry invitation, Scheduling 11, Core other three, the Ownership Transfer three, then Billing six', () => {
     const [invitation, ...rest] = NOTIFICATION_KIND_OPTIONS;
 
     expect(invitation).toBe('ministry_invitation');
@@ -190,6 +194,10 @@ describe('the API order the composition root writes out', () => {
       'ownership_transfer_cancelled',
       'trial_ending',
       'module_turned_off',
+      'member_range_approaching',
+      'member_range_crossed',
+      'price_change',
+      'terms_version',
     ]);
   });
 

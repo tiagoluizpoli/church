@@ -50,3 +50,25 @@ export const termsAcceptance = pgTable(
   },
   (table) => [primaryKey({ columns: [table.churchId, table.version] })],
 );
+
+/**
+ * The Terms notice sent to a Church's Owner on a version's effective day,
+ * while it wasn't accepted (spec #1550, section 8): one row per Church and
+ * version, so the hourly job sends it once.
+ */
+export const termsNotice = pgTable(
+  'terms_notice',
+  {
+    churchId: uuid('church_id')
+      .notNull()
+      .references(() => church.id, { onDelete: 'cascade' }),
+    version: text('version')
+      .notNull()
+      .references(() => termsVersion.version),
+    sentAt: timestamp('sent_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.churchId, table.version] })],
+);

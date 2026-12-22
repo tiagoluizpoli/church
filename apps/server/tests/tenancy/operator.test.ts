@@ -1,10 +1,25 @@
-import { invitation, organization, priceTable, user } from '@church/db';
+import {
+  invitation,
+  organization,
+  outboxMessage,
+  priceTable,
+  termsVersion,
+  user,
+} from '@church/db';
 import { parseInstant, setTestClock } from '@lunalabs/time';
 import { count, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PLATFORM_OPERATOR_EMAIL } from '@/scripts/ensure-platform-operator';
 import { runOperatorCommand } from '@/scripts/operator';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+import {
+  buildModuleChurches,
+  buildPerson,
+  CHURCH,
+  neverTurnedOn,
+  OTHER_CHURCH,
+} from '@/tests/test-support/church-modules';
+import { operatorBilling } from '@/tests/test-support/operator-billing';
 
 const PROVISION = [
   'provision-church',
@@ -32,6 +47,7 @@ function run({
 }: RunInput) {
   return runOperatorCommand({
     db: testDb,
+    billing: operatorBilling,
     argv,
     connected: {
       environment: runtimeEnvironment,
@@ -202,6 +218,197 @@ describe('operator commands', () => {
       await expect(
         run({ argv: ['set-price', '--environment', 'staging'] }),
       ).rejects.toThrow(/--module, --range, --reais, --effective-from/);
+    });
+  });
+
+  describe('the price-change and Terms Notifications', () => {
+    /** 15:00 UTC on 21 December 2026, 12:00 in São Paulo. */
+    const NOW = parseInstant({ value: '2026-12-21T15:00:00.000Z' });
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const daysAfterNow = (days: number) =>
+      new Date(Date.parse(NOW) + days * DAY_MS).toISOString();
+    /** 30 days from now: 12:00 on 20/01 in São Paulo, after January's Bill. */
+    const EFFECTIVE_FROM = '2027-01-20T15:00:00.000Z';
+    const NO_IDENTITY = { churchLogoUrl: null, churchAccent: null };
+
+    const command = (name: string, flags: Record<string, string>) =>
+      run({
+        argv: [
+          name,
+          '--environment',
+          'staging',
+          ...Object.entries(flags).flatMap(([flag, value]) => [
+            `--${flag}`,
+            value,
+          ]),
+        ],
+      });
+
+    /** Each queued Notification as whom it is for, its kind and data, by Church and User. */
+    const queued = async () => {
+      const rows = await testDb.select().from(outboxMessage);
+      return rows
+        .map(({ payload }) => {
+          const { to, kind, data } = payload as {
+            to: { userId: string; churchId: string };
+            kind: string;
+            data: Record<string, unknown>;
+          };
+          return { to: to.userId, church: to.churchId, kind, data };
+        })
+        .sort((left, right) =>
+          `${left.church}/${left.to}`.localeCompare(
+            `${right.church}/${right.to}`,
+          ),
+        );
+    };
+
+    beforeEach(async () => {
+      setTestClock({ instant: NOW });
+      // Both Churches have Volunteer Scheduling on and 5 and 1 members: the
+      // first Member Range, R$ 50. Olga owns the first, Ada and Abe are its
+      // Admins and Fin holds Finance; Bea owns the other.
+      await buildModuleChurches();
+      await buildPerson({ key: 'fin', roles: ['finance'] });
+    });
+
+    it('set-price tells the Owner and Finance of each Church with the Module on in that Range what it pays from which Bill', async () => {
+      await command('set-price', {
+        module: 'scheduling',
+        range: '1',
+        reais: '59',
+        'effective-from': EFFECTIVE_FROM,
+      });
+
+      const data = {
+        module: 'scheduling',
+        memberRange: { from: 0, upTo: 150 },
+        priceReais: 59,
+        previousPriceReais: 50,
+        firstBillOn: '2027-02-01',
+        ...NO_IDENTITY,
+      };
+      expect(await queued()).toEqual([
+        { to: 'fin', church: CHURCH, kind: 'price_change', data },
+        { to: 'olga', church: CHURCH, kind: 'price_change', data },
+        { to: 'bea', church: OTHER_CHURCH, kind: 'price_change', data },
+      ]);
+    });
+
+    it('set-price tells no Church in another Range, nor one without the Module on, and still adds the price', async () => {
+      await neverTurnedOn(OTHER_CHURCH);
+
+      await command('set-price', {
+        module: 'scheduling',
+        range: '2',
+        reais: '109',
+        'effective-from': EFFECTIVE_FROM,
+      });
+      expect(await queued()).toEqual([]);
+
+      await command('set-price', {
+        module: 'scheduling',
+        range: '1',
+        reais: '59',
+        'effective-from': daysAfterNow(31),
+      });
+      expect((await queued()).map(({ to }) => to)).toEqual(['fin', 'olga']);
+      const added = await testDb
+        .select({ priceReais: priceTable.priceReais })
+        .from(priceTable)
+        .where(eq(priceTable.announcedAt, new Date(NOW)));
+      expect(
+        added.map(({ priceReais }) => priceReais).sort((a, b) => a - b),
+      ).toEqual([59, 109]);
+    });
+
+    it('set-price refuses an effective date 29 days from now, queueing nothing', async () => {
+      await expect(
+        command('set-price', {
+          module: 'scheduling',
+          range: '1',
+          reais: '59',
+          'effective-from': daysAfterNow(29),
+        }),
+      ).rejects.toThrow(/30 days/);
+      expect(await queued()).toEqual([]);
+    });
+
+    it('announce-terms adds the version and tells only the Owner of every Church, a paid Module on or not', async () => {
+      // The Terms govern every later turn-on, so a Church with nothing on is told too.
+      await neverTurnedOn(OTHER_CHURCH);
+
+      await command('announce-terms', {
+        version: '2',
+        'effective-from': EFFECTIVE_FROM,
+      });
+
+      expect(
+        await testDb
+          .select()
+          .from(termsVersion)
+          .where(eq(termsVersion.version, '2')),
+      ).toEqual([
+        {
+          version: '2',
+          announcedAt: new Date(NOW),
+          effectiveFrom: new Date(EFFECTIVE_FROM),
+        },
+      ]);
+      const data = {
+        version: '2',
+        effectiveFrom: EFFECTIVE_FROM,
+        churchTimezone: 'America/Sao_Paulo',
+        moment: 'announced',
+        ...NO_IDENTITY,
+      };
+      expect(await queued()).toEqual([
+        { to: 'olga', church: CHURCH, kind: 'terms_version', data },
+        { to: 'bea', church: OTHER_CHURCH, kind: 'terms_version', data },
+      ]);
+    });
+
+    it.each([
+      [
+        'an effective date 29 days from now',
+        { 'effective-from': daysAfterNow(29) },
+        /30 days/,
+      ],
+      [
+        'an effective date a second short of 30 days',
+        {
+          'effective-from': new Date(
+            Date.parse(NOW) + 30 * DAY_MS - 1000,
+          ).toISOString(),
+        },
+        /30 days/,
+      ],
+      ['a version that exists already', { version: '1' }, /exists already/],
+      ['a version with spaces', { version: 'v 2' }, /--version/],
+      [
+        'a time that is not UTC',
+        { 'effective-from': '2027-02-01T00:00:00-03:00' },
+        /--effective-from/,
+      ],
+    ])('announce-terms refuses %s, writing and queueing nothing', async (_case, overrides, message) => {
+      const before = await testDb.select().from(termsVersion);
+
+      await expect(
+        command('announce-terms', {
+          version: '2',
+          'effective-from': EFFECTIVE_FROM,
+          ...overrides,
+        }),
+      ).rejects.toThrow(message);
+
+      expect(await testDb.select().from(termsVersion)).toEqual(before);
+      expect(await queued()).toEqual([]);
+    });
+
+    it('announce-terms refuses a missing input', async () => {
+      await expect(
+        run({ argv: ['announce-terms', '--environment', 'staging'] }),
+      ).rejects.toThrow(/--version, --effective-from/);
     });
   });
 });

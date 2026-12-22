@@ -177,6 +177,59 @@ const turnedOff = (
   createdAt: '2026-12-01T03:00:00.000Z',
 });
 
+/** Spec #1550's Range, price and Terms notices, as the Owner reads them. */
+const rangeApproaching: GetNotifications200ItemsItem = {
+  id: 'range-approaching',
+  kind: 'member_range_approaching',
+  category: 'billing',
+  data: {
+    memberCount: 135,
+    nextRange: { from: 151, upTo: 500 },
+    modules: [{ module: 'scheduling', priceReais: 99 }],
+  },
+  createdAt: '2026-12-03T10:00:00.000Z',
+};
+
+const rangeCrossed: GetNotifications200ItemsItem = {
+  id: 'range-crossed',
+  kind: 'member_range_crossed',
+  category: 'billing',
+  data: {
+    memberCount: 151,
+    memberRange: { from: 151, upTo: 500 },
+    previousRange: { from: 0, upTo: 150 },
+    modules: [{ module: 'scheduling', priceReais: 99, previousPriceReais: 50 }],
+  },
+  createdAt: '2026-12-03T09:00:00.000Z',
+};
+
+const priceChange: GetNotifications200ItemsItem = {
+  id: 'price-change',
+  kind: 'price_change',
+  category: 'billing',
+  data: {
+    module: 'scheduling',
+    memberRange: { from: 0, upTo: 150 },
+    priceReais: 59,
+    previousPriceReais: 50,
+    firstBillOn: '2027-02-01',
+  },
+  createdAt: '2026-12-03T08:00:00.000Z',
+};
+
+const termsAnnounced: GetNotifications200ItemsItem = {
+  id: 'terms-announced',
+  kind: 'terms_version',
+  category: 'billing',
+  data: {
+    version: '2',
+    effectiveFrom: '2027-01-20T03:00:00.000Z',
+    churchTimezone: TIME_ZONE,
+    moment: 'announced',
+  },
+  createdAt: '2026-12-03T07:00:00.000Z',
+};
+
 const page = (
   items: GetNotifications200ItemsItem[],
   extra: Partial<GetNotifications200> = {},
@@ -937,6 +990,37 @@ describe('Notifications page', () => {
       expect(row).toHaveTextContent('O desligamento pedido aconteceu em');
       expect(row).not.toHaveTextContent('R$');
       expect(await categoryOptions()).not.toContain('Faturamento');
+    });
+
+    it('words the Range, price and Terms notices from their data', async () => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),
+      );
+      getNotifications.mockResolvedValue(
+        page([rangeApproaching, rangeCrossed, priceChange, termsAnnounced]),
+      );
+      renderPage();
+
+      expect(
+        await desktopRow('A igreja está perto da próxima faixa de membros'),
+      ).toHaveTextContent(
+        'A maior contagem deste mês chegou a 135 membros. Na faixa de 151 a 500 membros, o preço passa a ser: Escala de voluntários a R$ 99/mês.',
+      );
+      expect(
+        await desktopRow('A igreja passou para a faixa de 151 a 500 membros'),
+      ).toHaveTextContent(
+        'A próxima fatura cobra R$ 99 por mês, em vez de R$ 50.',
+      );
+      expect(
+        await desktopRow(
+          'Novo preço de Escala de voluntários a partir da fatura de 01/02/2027',
+        ),
+      ).toHaveTextContent(
+        'Na faixa até 150 membros, passa de R$ 50 para R$ 59 por mês.',
+      );
+      expect(
+        await desktopRow('Nova versão dos Termos de uso: 2'),
+      ).toHaveTextContent('Ela vale a partir de 20/01/2027.');
     });
 
     it('has no control to mute it', async () => {

@@ -2,13 +2,22 @@ import {
   type BillingNotificationRequestDataOf,
   billingNotificationDeliveryFactsSchemas,
   billingNotificationRequestDataSchemas,
+  type MemberRangeApproachingDeliveryFacts,
+  type MemberRangeCrossedDeliveryFacts,
   type ModuleTurnedOffDeliveryFacts,
+  memberRangeApproachingNotificationDataSchema,
+  memberRangeCrossedNotificationDataSchema,
   moduleTurnedOffNotificationDataSchema,
+  type PriceChangeDeliveryFacts,
+  priceChangeNotificationDataSchema,
+  type TermsVersionDeliveryFacts,
   type TrialEndingDeliveryFacts,
+  termsVersionNotificationDataSchema,
   trialEndingNotificationDataSchema,
 } from '../domain/billing-notification-kinds';
 import type {
   BillingNotificationKindsDependencies,
+  ChurchNameOfInput,
   IBillingNotificationKinds,
 } from '../domain/contracts/application/billing-notification-kinds';
 import { withQueuedIdentity } from '@/modules/core/application/queued-church-identity';
@@ -86,6 +95,146 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       }),
     };
 
-    return [trialEnding, moduleTurnedOff];
+    const rangeApproaching: NotificationKindHandler<
+      ChurchRecipient,
+      BillingNotificationRequestDataOf<'member_range_approaching'>,
+      MemberRangeApproachingDeliveryFacts
+    > = {
+      kind: 'member_range_approaching',
+      dataSchema:
+        billingNotificationRequestDataSchemas.member_range_approaching,
+      factsSchema:
+        billingNotificationDeliveryFactsSchemas.member_range_approaching,
+      loadFacts: async ({ to, data }) =>
+        withQueuedIdentity({
+          resolved: { ...data, churchName: await this.churchNameOf(to) },
+          data,
+        }),
+      email: ({ data, address }) => ({
+        kind: 'billing.member-range-approaching',
+        to: address.email,
+        churchName: data.churchName,
+        churchLogoUrl: data.churchLogoUrl,
+        churchAccent: data.churchAccent,
+        recipientFirstName: address.firstName,
+        memberCount: data.memberCount,
+        nextRange: data.nextRange,
+        modules: data.modules,
+      }),
+      inbox: ({ data }) => ({
+        kind: 'member_range_approaching',
+        data: memberRangeApproachingNotificationDataSchema.parse(data),
+      }),
+    };
+
+    const rangeCrossed: NotificationKindHandler<
+      ChurchRecipient,
+      BillingNotificationRequestDataOf<'member_range_crossed'>,
+      MemberRangeCrossedDeliveryFacts
+    > = {
+      kind: 'member_range_crossed',
+      dataSchema: billingNotificationRequestDataSchemas.member_range_crossed,
+      factsSchema: billingNotificationDeliveryFactsSchemas.member_range_crossed,
+      loadFacts: async ({ to, data }) =>
+        withQueuedIdentity({
+          resolved: { ...data, churchName: await this.churchNameOf(to) },
+          data,
+        }),
+      email: ({ data, address }) => ({
+        kind: 'billing.member-range-crossed',
+        to: address.email,
+        churchName: data.churchName,
+        churchLogoUrl: data.churchLogoUrl,
+        churchAccent: data.churchAccent,
+        recipientFirstName: address.firstName,
+        memberCount: data.memberCount,
+        memberRange: data.memberRange,
+        previousRange: data.previousRange,
+        modules: data.modules,
+      }),
+      inbox: ({ data }) => ({
+        kind: 'member_range_crossed',
+        data: memberRangeCrossedNotificationDataSchema.parse(data),
+      }),
+    };
+
+    const priceChange: NotificationKindHandler<
+      ChurchRecipient,
+      BillingNotificationRequestDataOf<'price_change'>,
+      PriceChangeDeliveryFacts
+    > = {
+      kind: 'price_change',
+      dataSchema: billingNotificationRequestDataSchemas.price_change,
+      factsSchema: billingNotificationDeliveryFactsSchemas.price_change,
+      loadFacts: async ({ to, data }) =>
+        withQueuedIdentity({
+          resolved: { ...data, churchName: await this.churchNameOf(to) },
+          data,
+        }),
+      email: ({ data, address }) => ({
+        kind: 'billing.price-change',
+        to: address.email,
+        churchName: data.churchName,
+        churchLogoUrl: data.churchLogoUrl,
+        churchAccent: data.churchAccent,
+        recipientFirstName: address.firstName,
+        module: data.module,
+        memberRange: data.memberRange,
+        priceReais: data.priceReais,
+        previousPriceReais: data.previousPriceReais,
+        firstBillOn: data.firstBillOn,
+      }),
+      inbox: ({ data }) => ({
+        kind: 'price_change',
+        data: priceChangeNotificationDataSchema.parse(data),
+      }),
+    };
+
+    // The Owner's alone: only the Owner accepts the Terms.
+    const termsVersion: NotificationKindHandler<
+      ChurchRecipient,
+      BillingNotificationRequestDataOf<'terms_version'>,
+      TermsVersionDeliveryFacts
+    > = {
+      kind: 'terms_version',
+      dataSchema: billingNotificationRequestDataSchemas.terms_version,
+      factsSchema: billingNotificationDeliveryFactsSchemas.terms_version,
+      loadFacts: async ({ to, data }) =>
+        withQueuedIdentity({
+          resolved: { ...data, churchName: await this.churchNameOf(to) },
+          data,
+        }),
+      email: ({ data, address }) => ({
+        kind: 'billing.terms-version',
+        to: address.email,
+        churchName: data.churchName,
+        churchLogoUrl: data.churchLogoUrl,
+        churchAccent: data.churchAccent,
+        recipientFirstName: address.firstName,
+        version: data.version,
+        effectiveFrom: data.effectiveFrom,
+        churchTimezone: data.churchTimezone,
+        moment: data.moment,
+      }),
+      inbox: ({ data }) => ({
+        kind: 'terms_version',
+        data: termsVersionNotificationDataSchema.parse(data),
+      }),
+    };
+
+    return [
+      trialEnding,
+      moduleTurnedOff,
+      rangeApproaching,
+      rangeCrossed,
+      priceChange,
+      termsVersion,
+    ];
+  }
+
+  /** The Church's name, read at delivery. */
+  private async churchNameOf({ churchId }: ChurchNameOfInput): Promise<string> {
+    const church = await this.churchRepository.getById({ id: churchId });
+    return church.name;
   }
 }

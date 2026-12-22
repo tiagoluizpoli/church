@@ -56,6 +56,8 @@ export function createCompositionRoot(
     memberCountRepository,
     moduleTrialRepository,
     billingAudienceRepository,
+    priceTableRepository,
+    termsRepository,
     unitOfWork,
   } = repositories;
   const timedJobs: TimedJob[] = [
@@ -70,10 +72,19 @@ export function createCompositionRoot(
       churchModuleManager: managers.churchModuleManager,
       policy: config.moduleTurnOff,
     }),
-    new CountMembersJob({ memberCountRepository, policy: config.billing }),
+    new CountMembersJob({
+      memberCountRepository,
+      churchModuleRepository,
+      billingAudienceRepository,
+      priceTableRepository,
+      notifications: managers.billingNotifications,
+      unitOfWork,
+      policy: config.billing,
+    }),
     new NotifyTrialEndingJob({
       moduleTrialRepository,
       billingAudienceRepository,
+      termsRepository,
       listPrices: managers.moduleSwitchBilling,
       notifications: managers.billingNotifications,
       unitOfWork,

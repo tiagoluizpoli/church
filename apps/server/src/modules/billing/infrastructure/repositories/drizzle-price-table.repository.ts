@@ -5,6 +5,7 @@ import type {
   FindPriceInEffectInput,
   ListPricesInput,
   PriceTableRepository,
+  SavePriceInput,
 } from '../../domain/contracts/infrastructure/price-table.repository';
 import type { BillPrice } from '../../domain/services/bill/next-bill.types';
 import type { DrizzlePriceTableRepositoryInput } from './drizzle-price-table.repository.types';
@@ -57,5 +58,24 @@ export class DrizzlePriceTableRepository implements PriceTableRepository {
       ...row,
       effectiveFrom: fromDate({ date: effectiveFrom }),
     }));
+  }
+
+  async savePrice({
+    module,
+    memberRange,
+    priceReais,
+    effectiveFrom,
+    announcedAt,
+    tx,
+  }: SavePriceInput): Promise<void> {
+    await getClient({ db: this.db, tx })
+      .insert(priceTable)
+      .values({
+        module,
+        memberRange,
+        priceReais,
+        effectiveFrom: toDate({ instant: effectiveFrom }),
+        announcedAt: toDate({ instant: announcedAt }),
+      });
   }
 }

@@ -1,6 +1,8 @@
 import { createDb, type TenancyWriter, user } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
+import { S3ObjectStorage } from '@lunalabs/file-storage';
 import { eq, sql } from 'drizzle-orm';
+import { announceTerms } from './announce-terms';
 import {
   assertConnectedTo,
   CONNECTED_IDENTITY_QUERY,
@@ -11,11 +13,15 @@ import {
   PLATFORM_OPERATOR_EMAIL,
   type PlatformOperator,
 } from './ensure-platform-operator';
+import { buildOperatorBilling } from './operator-billing';
 import {
   type ProvisionChurchResult,
   provisionChurch,
 } from './provision-church';
 import { setPrice } from './set-price';
+import type { IBillingAnnouncements } from '@/modules/billing/domain/contracts/application/billing-announcements';
+import { DbChurchIdentitySnapshotter } from '@/modules/core/application/db-church-identity-snapshotter';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
 
 const OPERATOR_ENVIRONMENTS = ['development', 'staging', 'production'] as const;
 type OperatorEnvironment = (typeof OPERATOR_ENVIRONMENTS)[number];
@@ -25,6 +31,7 @@ const USAGE = [
   '  operator setup-identity --environment <env>',
   '  operator provision-church --environment <env> --name <name> [--slug <slug>] --admin-email <email> [--base-url <url>]',
   '  operator set-price --environment <env> --module <module> --range <1-6> --reais <whole reais> --effective-from <UTC instant>',
+  '  operator announce-terms --environment <env> --version <version> --effective-from <UTC instant>',
 ].join('\n');
 
 export interface RunOperatorCommandInput {
@@ -32,6 +39,8 @@ export interface RunOperatorCommandInput {
   argv: string[];
   /** The environment label and database identity this process is actually connected to. */
   connected: ConnectedEnvironment;
+  /** The price and Terms commands: they write and queue their Notifications together. */
+  billing: IBillingAnnouncements;
 }
 
 interface ParseFlagsInput {
@@ -92,6 +101,7 @@ export async function runOperatorCommand({
   db,
   argv,
   connected,
+  billing,
 }: RunOperatorCommandInput): Promise<ProvisionChurchResult | undefined> {
   const [command, ...rest] = argv;
   const flags = parseFlags({ argv: rest });
@@ -129,9 +139,28 @@ export async function runOperatorCommand({
       names: ['environment', 'module', 'range', 'reais', 'effective-from'],
     }) as [string, string, string, string, string];
     assertTarget({ requested, connected });
-    await setPrice({ db, module, range, reais, effectiveFrom });
+    const told = await setPrice({
+      billing,
+      module,
+      range,
+      reais,
+      effectiveFrom,
+    });
     console.log(
-      `Price set: ${module}, Member Range ${range}, R$ ${reais} from ${effectiveFrom}.`,
+      `Price set: ${module}, Member Range ${range}, R$ ${reais} from ${effectiveFrom}. Churches told: ${told}.`,
+    );
+    return undefined;
+  }
+
+  if (command === 'announce-terms') {
+    const [requested, version, effectiveFrom] = requireFlags({
+      flags,
+      names: ['environment', 'version', 'effective-from'],
+    }) as [string, string, string];
+    assertTarget({ requested, connected });
+    const told = await announceTerms({ billing, version, effectiveFrom });
+    console.log(
+      `Terms version ${version} announced, effective from ${effectiveFrom}. Churches told: ${told}.`,
     );
     return undefined;
   }
@@ -161,6 +190,21 @@ async function ensurePlatformOperatorExisting({
 if (import.meta.main) {
   const { env } = await import('@church/env/server');
   const db = createDb();
+  const objectStorage = new S3ObjectStorage({
+    endpoint: env.S3_ENDPOINT,
+    region: env.S3_REGION,
+    bucket: env.S3_BUCKET,
+    accessKeyId: env.S3_ACCESS_KEY_ID,
+    secretAccessKey: env.S3_SECRET_ACCESS_KEY,
+    publicUrl: env.STORAGE_PUBLIC_URL,
+  });
+  const billing = buildOperatorBilling({
+    db,
+    churchIdentity: new DbChurchIdentitySnapshotter({
+      churchRepository: new DrizzleChurchRepository({ db }),
+      objectStorage,
+    }),
+  });
   db.execute<{ database: string; role: string }>(
     sql.raw(CONNECTED_IDENTITY_QUERY),
   )
@@ -168,6 +212,7 @@ if (import.meta.main) {
       runOperatorCommand({
         db,
         argv: process.argv.slice(2),
+        billing,
         connected: {
           environment: env.CHURCH_ENVIRONMENT,
           database: identity?.database ?? '',

@@ -64,6 +64,10 @@ export const churchModulesResponseSchema = z.object({
       isAccepted: z.boolean(),
       /** Whether the caller may accept them: only the Owner. */
       mayAccept: z.boolean(),
+      /** The next version, announced ahead of the day it takes effect; null with none. */
+      announced: z
+        .object({ version: z.string(), effectiveFrom: instantSchema })
+        .nullable(),
     })
     .nullable(),
 });

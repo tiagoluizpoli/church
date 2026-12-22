@@ -34,6 +34,23 @@ export interface SaveCountInput {
   month: CalendarDay;
   count: number;
   countedAt: Instant;
+  tx: TransactionContext;
+}
+
+/** The month's count row after a count. */
+export interface SavedCount {
+  /** The month's highest so far, this count included. */
+  highestCount: number;
+  /** The Member Range notices already recorded this month, by key. */
+  rangeNoticesSent: string[];
+}
+
+export interface MarkRangeNoticeSentInput {
+  churchId: ChurchId;
+  month: CalendarDay;
+  /** The notice's key, such as `approaching:1`. */
+  key: string;
+  tx: TransactionContext;
 }
 
 /** A Church's member count, the Member Range's measure. */
@@ -45,5 +62,10 @@ export interface MemberCountRepository {
   /** Every Church in id order, a batch at a time. */
   listCountStates(input: ListCountStatesInput): Promise<ChurchCountState[]>;
   /** Records a count: the month's highest only goes up. */
-  saveCount(input: SaveCountInput): Promise<void>;
+  saveCount(input: SaveCountInput): Promise<SavedCount>;
+  /**
+   * Records a Member Range notice on the month's row unless it is there:
+   * true for the one call that recorded it, false for every other.
+   */
+  markRangeNoticeSent(input: MarkRangeNoticeSentInput): Promise<boolean>;
 }

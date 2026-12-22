@@ -23,6 +23,68 @@ export const trialEndingNotificationDataSchema = z.object({
   priceReais: priceReaisSchema,
 });
 
+/** A Member Range by the members it holds; `upTo` null for the last one. */
+const memberRangeSchema = z.object({
+  from: z.number().int().nonnegative(),
+  upTo: z.number().int().positive().nullable(),
+});
+
+/**
+ * The count nears its Range's upper boundary (spec #1550, section 6): the
+ * month's highest so far, the next Range and what each paid Module on would
+ * cost in it.
+ */
+export const memberRangeApproachingNotificationDataSchema = z.object({
+  memberCount: z.number().int().nonnegative(),
+  nextRange: memberRangeSchema,
+  modules: z.array(
+    z.object({ module: z.string().min(1), priceReais: priceReaisSchema }),
+  ),
+});
+
+/**
+ * This month's highest is in a higher Range than last month's: what each paid
+ * Module on costs on the next Bill, and what it cost at last month's Range.
+ */
+export const memberRangeCrossedNotificationDataSchema = z.object({
+  memberCount: z.number().int().nonnegative(),
+  memberRange: memberRangeSchema,
+  previousRange: memberRangeSchema,
+  modules: z.array(
+    z.object({
+      module: z.string().min(1),
+      priceReais: priceReaisSchema,
+      previousPriceReais: priceReaisSchema,
+    }),
+  ),
+});
+
+/**
+ * A new price for the Church's Member Range, announced 30 days ahead (spec
+ * #1550, section 7): what it pays from which Bill.
+ */
+export const priceChangeNotificationDataSchema = z.object({
+  module: z.string().min(1),
+  memberRange: memberRangeSchema,
+  priceReais: z.number().int().positive(),
+  /** The price in effect when it was announced; null with none. */
+  previousPriceReais: priceReaisSchema,
+  /** The issue date of the first Bill that charges it. */
+  firstBillOn: calendarDaySchema,
+});
+
+/** When the Owner is told of a Terms version: on its announcement, then on its effective day. */
+export const TERMS_NOTICE_MOMENT_OPTIONS = ['announced', 'effective'] as const;
+
+/** A new Terms of Use version, for the Owner only (spec #1550, section 8). */
+export const termsVersionNotificationDataSchema = z.object({
+  version: z.string().min(1),
+  effectiveFrom: instantSchema,
+  /** The Church Timezone `effectiveFrom` is read in. */
+  churchTimezone: z.string().min(1),
+  moment: z.enum(TERMS_NOTICE_MOMENT_OPTIONS),
+});
+
 const turnedOffBaseSchema = z.object({
   module: z.string().min(1),
   /** When the turn-off applied, later than it was asked for. */
@@ -59,6 +121,14 @@ export const billingNotificationKindDataSchemas = {
   trial_ending: trialEndingNotificationDataSchema,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   module_turned_off: moduleTurnedOffNotificationDataSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  member_range_approaching: memberRangeApproachingNotificationDataSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  member_range_crossed: memberRangeCrossedNotificationDataSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  price_change: priceChangeNotificationDataSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  terms_version: termsVersionNotificationDataSchema,
 } as const;
 
 export type BillingNotificationKind =
@@ -82,6 +152,14 @@ export const billingNotificationKindCategories: InboxKindCategories<
   trial_ending: 'billing',
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   module_turned_off: 'billing',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  member_range_approaching: 'billing',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  member_range_crossed: 'billing',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  price_change: 'billing',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  terms_version: 'billing',
 };
 
 /** A billing notice names no Ministry, so no Ministry filter ever shows it. */
@@ -96,6 +174,14 @@ export const billingNotificationMinistryIdReaders: InboxMinistryIdReaders<
   trial_ending: noMinistry,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   module_turned_off: noMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  member_range_approaching: noMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  member_range_crossed: noMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  price_change: noMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  terms_version: noMinistry,
 };
 
 /**
@@ -122,6 +208,22 @@ export const billingNotificationRequestDataSchemas = {
   ),
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   module_turned_off: moduleTurnedOffRequestSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  member_range_approaching: memberRangeApproachingNotificationDataSchema.extend(
+    requiredChurchIdentitySchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  member_range_crossed: memberRangeCrossedNotificationDataSchema.extend(
+    requiredChurchIdentitySchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  price_change: priceChangeNotificationDataSchema.extend(
+    requiredChurchIdentitySchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  terms_version: termsVersionNotificationDataSchema.extend(
+    requiredChurchIdentitySchema.shape,
+  ),
 } as const satisfies ChurchScopedRequestSchemas<BillingNotificationKind>;
 
 export type BillingNotificationRequestSchemas =
@@ -139,6 +241,22 @@ export const billingNotificationDeliveryFactsSchemas = {
   ),
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   module_turned_off: moduleTurnedOffRequestSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  member_range_approaching: memberRangeApproachingNotificationDataSchema.extend(
+    emailFactsSchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  member_range_crossed: memberRangeCrossedNotificationDataSchema.extend(
+    emailFactsSchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  price_change: priceChangeNotificationDataSchema.extend(
+    emailFactsSchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  terms_version: termsVersionNotificationDataSchema.extend(
+    emailFactsSchema.shape,
+  ),
 } as const satisfies Record<BillingNotificationKind, z.ZodType>;
 
 export type TrialEndingDeliveryFacts = z.infer<
@@ -147,3 +265,19 @@ export type TrialEndingDeliveryFacts = z.infer<
 
 export type ModuleTurnedOffDeliveryFacts =
   BillingNotificationRequestDataOf<'module_turned_off'>;
+
+export type MemberRangeApproachingDeliveryFacts = z.infer<
+  (typeof billingNotificationDeliveryFactsSchemas)['member_range_approaching']
+>;
+
+export type MemberRangeCrossedDeliveryFacts = z.infer<
+  (typeof billingNotificationDeliveryFactsSchemas)['member_range_crossed']
+>;
+
+export type PriceChangeDeliveryFacts = z.infer<
+  (typeof billingNotificationDeliveryFactsSchemas)['price_change']
+>;
+
+export type TermsVersionDeliveryFacts = z.infer<
+  (typeof billingNotificationDeliveryFactsSchemas)['terms_version']
+>;

@@ -22,7 +22,7 @@ export class DrizzleTermsRepository implements TermsRepository {
     at,
     tx,
   }: FindTermsInEffectInput): Promise<string | null> {
-    // The version, a primary key, breaks a tie of the same effective-from.
+    // list-order: the version, the primary key, breaks a tie of effective-from
     const [row] = await getClient({ db: this.db, tx })
       .select({ version: termsVersion.version })
       .from(termsVersion)

@@ -2,7 +2,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
-import { isWholeLocalRun, parseArguments } from '../../validation/affected';
+import {
+  isWholeLocalRun,
+  parseArguments,
+  recordedTier,
+} from '../../validation/affected';
 import {
   findReusablePass,
   readWorkingTree,
@@ -55,6 +59,29 @@ afterEach(() => {
 });
 
 describe('gate pass reuse', () => {
+  /** Records what a passed `validate:affected` run with these flags records. */
+  const passRun = ({ args }: { args: string[] }) =>
+    pass({ tier: recordedTier(parseArguments({ args })) });
+
+  it('reuses an affected --skip-e2e pass for validate:no-docker on the same tree', () => {
+    passRun({ args: ['--skip-e2e'] });
+
+    expect(find({ tier: 'no-docker' })).not.toBeNull();
+  });
+
+  it('does not reuse an affected --skip-e2e pass on another tree', () => {
+    passRun({ args: ['--skip-e2e'] });
+    commitFile({ content: 'two' });
+
+    expect(find({ tier: 'no-docker' })).toBeNull();
+  });
+
+  it('does not reuse an affected --skip-e2e pass for the full affected gate, which also runs E2E', () => {
+    passRun({ args: ['--skip-e2e'] });
+
+    expect(find({ tier: 'affected' })).toBeNull();
+  });
+
   it('reuses an affected pass for an equal or weaker gate on the same tree', () => {
     pass({ tier: 'affected' });
 
@@ -198,6 +225,10 @@ describe('which runs may reuse or record a pass', () => {
     expect(wholeRun({ args: ['--no-docker'] })).toBe(true);
   });
 
+  it('allows a local run that skips only E2E', () => {
+    expect(wholeRun({ args: ['--skip-e2e'] })).toBe(true);
+  });
+
   it('refuses a CI run', () => {
     expect(wholeRun({ args: [], ci: 'true' })).toBe(false);
   });
@@ -205,7 +236,6 @@ describe('which runs may reuse or record a pass', () => {
   it.each([
     [['--dry-run']],
     [['--only-e2e']],
-    [['--skip-e2e']],
     [['--daily-gate']],
     [['--base', 'origin/develop']],
     [['--e2e', 'tests/a.spec.ts']],

@@ -1,4 +1,5 @@
 import {
+  addCalendarDays,
   addCalendarMonths,
   type CalendarDay,
   type CalendarDayComparisonInput,
@@ -9,7 +10,9 @@ import {
   firstOfMonth,
   today,
 } from '@lunalabs/time';
+import { BillPriceMissingError } from '../../errors/bill-price-missing-error';
 import { memberRangeOf } from '../pricing/member-range';
+import { billDueDayOf } from './bill-due-day';
 import type {
   FirstBillOnInput,
   NextBill,
@@ -17,11 +20,9 @@ import type {
   NextBillNote,
   NextBillOfInput,
   PriceOnInput,
+  UncoveredFromInput,
 } from './next-bill.types';
 import { proRate } from './pro-rating';
-
-/** Every Bill falls due on this day of the month it covers (#1305). */
-export const BILL_DUE_DAY = 10;
 
 /** Whether `left` comes before `right`. */
 function isBefore(days: CalendarDayComparisonInput): boolean {
@@ -48,12 +49,55 @@ export function firstBillOnOf({
 }
 
 /**
+ * The first day of this month the next Bill must charge pro-rated, or null.
+ * Without this month's Billed-month row it is B2's rule: a Module that
+ * started costing money after the 1st was not on this month's Bill. With one,
+ * it is the later of `chargeableFrom` and the first day this month's Bill
+ * doesn't cover for the Module (spec #1551, section 4).
+ */
+function uncoveredFrom({
+  module,
+  thisMonth,
+  chargeableFrom,
+  billedThisMonth,
+}: UncoveredFromInput) {
+  if (billedThisMonth === null) {
+    return isBefore({ left: thisMonth, right: chargeableFrom })
+      ? chargeableFrom
+      : null;
+  }
+  const coveredThrough = billedThisMonth.lines
+    .filter(
+      (line) =>
+        line.module === module &&
+        !isBefore({ left: line.lastDay, right: thisMonth }),
+    )
+    .map((line) => line.lastDay)
+    .reduce<CalendarDay | null>(
+      (latest, day) =>
+        latest === null || isBefore({ left: latest, right: day })
+          ? day
+          : latest,
+      null,
+    );
+  const firstUncovered =
+    coveredThrough === null
+      ? thisMonth
+      : addCalendarDays({ day: coveredThrough, days: 1 });
+  return isBefore({ left: chargeableFrom, right: firstUncovered })
+    ? firstUncovered
+    : chargeableFrom;
+}
+
+/**
  * The Bill a Church gets on the 1st of next month in its time zone, as its
  * Modules stand at `at` (spec #1550, section 3): a full line per Module on and
  * past its Trial on the 1st, a pro-rated line for this month's rest to one
  * that started costing money after this month's 1st, no full line while a
  * turn-off waits, and a note for a Trial that runs past the 1st. Every line is
- * priced at this month's Range, as in effect on the issue date.
+ * priced at this month's Range, as in effect on the issue date. Days this
+ * month's issued Bill covers are never charged again, and a line with no
+ * price throws `BillPriceMissingError` (spec #1551, section 4).
  */
 export function nextBillOf({
   at,
@@ -61,6 +105,7 @@ export function nextBillOf({
   memberCount,
   modules,
   prices,
+  billedThisMonth,
 }: NextBillOfInput): NextBill {
   const thisMonth = firstOfMonth({ day: today({ instant: at, timeZone }) });
   const issuedOn = addCalendarMonths({ day: thisMonth, months: 1 });
@@ -81,27 +126,39 @@ export function nextBillOf({
       notes.push({ module, chargeableFrom, firstBillOn });
       continue;
     }
+    const offDay =
+      offAppliesNotBefore && today({ instant: offAppliesNotBefore, timeZone });
+    const from = uncoveredFrom({
+      module,
+      thisMonth,
+      chargeableFrom,
+      billedThisMonth,
+    });
+    // Never past a turn-off's day: the hours it waits past midnight are free.
+    const proRatesFrom =
+      from !== null &&
+      isBefore({ left: from, right: issuedOn }) &&
+      (offDay === null || isBefore({ left: from, right: offDay }))
+        ? from
+        : null;
+    const chargesFull = offAppliesNotBefore === null;
+    if (proRatesFrom === null && !chargesFull) continue;
     const unitPriceReais = priceOn({
       prices,
       module,
       memberRange: memberRange.position,
       at: issuedAt,
     });
-    // shortcut: a Range with no price yields no line; every Range of Scheduling has one.
-    if (unitPriceReais === undefined) continue;
-    const offDay =
-      offAppliesNotBefore && today({ instant: offAppliesNotBefore, timeZone });
-    // Charged since this month's 1st, it was in this month's Bill already.
-    const startedThisMonth =
-      isBefore({ left: thisMonth, right: chargeableFrom }) &&
-      isBefore({ left: chargeableFrom, right: issuedOn });
-    if (
-      startedThisMonth &&
-      (offDay === null || isBefore({ left: chargeableFrom, right: offDay }))
-    ) {
+    if (unitPriceReais === undefined) {
+      throw new BillPriceMissingError({
+        module,
+        memberRange: memberRange.position,
+      });
+    }
+    if (proRatesFrom !== null) {
       const { days, amountCentavos } = proRate({
         priceReais: unitPriceReais,
-        from: chargeableFrom,
+        from: proRatesFrom,
       });
       lines.push({
         module,
@@ -111,7 +168,7 @@ export function nextBillOf({
         amountCentavos,
       });
     }
-    if (offAppliesNotBefore !== null) continue;
+    if (!chargesFull) continue;
     lines.push({
       module,
       kind: 'full',
@@ -120,10 +177,9 @@ export function nextBillOf({
       amountCentavos: unitPriceReais * 100,
     });
   }
-  const dueOn = `${issuedOn.slice(0, 8)}${String(BILL_DUE_DAY).padStart(2, '0')}`;
   return {
     issuedOn,
-    dueOn: dueOn as CalendarDay,
+    dueOn: billDueDayOf({ month: issuedOn, issuedOn }),
     memberCount,
     memberRange,
     lines,

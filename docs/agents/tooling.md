@@ -846,6 +846,13 @@ repairing a failure, or after a later relevant change invalidates the
 result. One run per ticket is normal and two after a repair; that is an
 expectation, never a cap that lets a failing gate be handed off.
 
+The order is code, then review, then the gate, then push. Review (your own,
+or the coordinator's or Kit's diff read) comes before the gate, so a change it
+asks for does not cost a second gate. Push only after the gate passes: the
+pre-push hook's `validate:no-docker` then reuses that pass and takes seconds,
+while a push before the gate runs the unit suite twice. A push whose every ref
+is a deletion skips the hook's validation, since it sends no code.
+
 The gate takes minutes. Start it with your shell tool's supported background
 execution and wait for that tool's completion notification or documented
 completion primitive; do not wait with `sleep`, repeated status polling, or
@@ -1405,6 +1412,22 @@ their only state; [`wrapper:cleanup`](#cleanup) also reaches the machines in
 the hosts file over ssh, and [`wrapper:unattended`](#unattended-permissions)
 edits only your Claude settings.
 
+### Models and session size
+
+Pick the model by the kind of task:
+
+| Task | Model |
+| --- | --- |
+| Spec grilling with the owner, coordinator decisions, writing and reviewing ticket code | Opus |
+| Finding and reading code ("where is X, what does Y do") | Sonnet `Explore` subagent; only its answer enters your context |
+| Re-checks, gate runs, CI watching, screenshots, clean-up | Sonnet, or a plain script with no model |
+| Plain extraction (logs, transcripts) | Haiku |
+
+Keep coordinators small. Start a new coordinator session per spec phase or
+after 3 tickets, resuming from the run folder. Send a fix to a new worker with
+a short brief, not into an old session over 300k tokens. The project
+`.claude/settings.json` compacts every session at 300k tokens.
+
 ### Frontier
 
 `bun run wrapper:frontier <wrapper>` (`tooling/wrapper/frontier.ts`) prints
@@ -1718,7 +1741,7 @@ a rule is added; a new mechanical rule lands with its check or an issue.
 | Annotations start their line through the gate's `[stage]` prefix and Playwright's `list` reporter | Spec #1161 | Mechanical | Validation guard | Enforced: `tooling/tests/validation/run-lanes.test.ts`, `apps/web/tests/fixtures/e2e-reporters.unit.test.ts` |
 | Destructive database commands refuse any target but their own | Tooling, ADR-0005 | Mechanical | Validation guard | Enforced: runtime preflight of the database resolver |
 | No generic `db:reset` script | ADR-0005 | Mechanical | Validation guard | Enforced: `tooling/tests/env/legacy-env-loading.test.ts` (`test:validation`) |
-| The API client and `auto-generated-api.yaml` are generated, never hand-edited | Tooling | Mechanical | Validation guard | Enforced: `bun run validate:api-generated`, run by the `develop-fast` and `fast-gate` CI jobs |
+| The API client and `auto-generated-api.yaml` are generated, never hand-edited | Tooling | Mechanical | Validation guard | Enforced: `bun run validate:api-generated`, run by the `develop-checks` and `fast-gate` CI jobs |
 | Fix lint, format and type errors; suppressions need user permission | Tooling | Judgement | — | Review: whether permission was given is not in the code; VII and date-time suppressions have their own guards |
 | Finish the phase, run focused tests and affected validation before review | Tooling | Judgement | — | Review: a working process |
 | Server classes get config as the constructor's `config` field; only `main/di/`, scripts and seeds import `@church/app-config`; domain functions never read config | Backend | Mechanical | Grit plugin | Enforced: `tooling/biome/no-app-config-import.grit` bans `@church/app-config` value imports and re-exports in server `src` outside `main/di/` and `scripts/`; "domain functions never read config" is enforced only through that import ban |

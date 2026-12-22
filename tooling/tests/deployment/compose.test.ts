@@ -34,6 +34,14 @@ describe('deployment compose', () => {
     expect(compose.services.server?.environment?.[name]).toBe(`\${${name}:-}`);
   });
 
+  // #1785: every deployed environment names its payment provider, or Compose stops.
+  it('requires BILLING_PROVIDER for the server', () => {
+    expect(compose.services.server?.environment?.BILLING_PROVIDER).toBe(
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: a compose interpolation, not a template
+      '${BILLING_PROVIDER:?BILLING_PROVIDER must be off, fake or asaas}',
+    );
+  });
+
   // #920: the log shipper ships only labelled containers, tagged by environment.
   it('labels only migrate and server for log shipping', () => {
     const labelled = Object.entries(compose.services)

@@ -72,6 +72,7 @@ contract in `packages/env/src/server.ts`.
 | `SENTRY_DSN` | no | error tracker (GlitchTip) DSN, reachable over the tailnet; unset, no error is reported and the browser tunnel `/api/error-reports` answers 204 |
 | `ERROR_REPORTING_ENABLED` | no | `false` turns error reporting off even with `SENTRY_DSN` set (default `true`) |
 | `UNDO_WINDOW_SECONDS` | no | the undo window ("Desfazer") in whole seconds (default `10`): how long a reversible change can be taken back while its Notifications wait; a malformed value fails startup, and a restart applies a change |
+| `BILLING_PROVIDER` | yes | who takes payments: `fake` on development, modules and staging, `off` on production; `asaas` arrives at the launch gate. Never inferred from a key; the server refuses to start without it, and production refuses `fake` |
 | `DATABASE_NETWORK` | no | Docker network that reaches the host's PostgreSQL (default `dokploy-network`) |
 
 The images set `NODE_ENV=production` for every environment, so debug

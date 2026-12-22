@@ -846,6 +846,13 @@ repairing a failure, or after a later relevant change invalidates the
 result. One run per ticket is normal and two after a repair; that is an
 expectation, never a cap that lets a failing gate be handed off.
 
+The order is code, then review, then the gate, then push. Review (your own,
+or the coordinator's or Kit's diff read) comes before the gate, so a change it
+asks for does not cost a second gate. Push only after the gate passes: the
+pre-push hook's `validate:no-docker` then reuses that pass and takes seconds,
+while a push before the gate runs the unit suite twice. A push whose every ref
+is a deletion skips the hook's validation, since it sends no code.
+
 The gate takes minutes. Start it with your shell tool's supported background
 execution and wait for that tool's completion notification or documented
 completion primitive; do not wait with `sleep`, repeated status polling, or
@@ -1404,6 +1411,22 @@ bookkeeping ones call `gh` and `git` as child processes, and git and GitHub are
 their only state; [`wrapper:cleanup`](#cleanup) also reaches the machines in
 the hosts file over ssh, and [`wrapper:unattended`](#unattended-permissions)
 edits only your Claude settings.
+
+### Models and session size
+
+Pick the model by the kind of task:
+
+| Task | Model |
+| --- | --- |
+| Spec grilling with the owner, coordinator decisions, writing and reviewing ticket code | Opus |
+| Finding and reading code ("where is X, what does Y do") | Sonnet `Explore` subagent; only its answer enters your context |
+| Re-checks, gate runs, CI watching, screenshots, clean-up | Sonnet, or a plain script with no model |
+| Plain extraction (logs, transcripts) | Haiku |
+
+Keep coordinators small. Start a new coordinator session per spec phase or
+after 3 tickets, resuming from the run folder. Send a fix to a new worker with
+a short brief, not into an old session over 300k tokens. The project
+`.claude/settings.json` compacts every session at 300k tokens.
 
 ### Frontier
 

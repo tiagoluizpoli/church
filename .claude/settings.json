@@ -1,4 +1,58 @@
 {
+  "permissions": {
+    "deny": [
+      "Artifact",
+      "Workflow",
+      "ScheduleWakeup",
+      "ReportFindings",
+      "mcp__claude-artifacts"
+    ]
+  },
+  "disableClaudeAiConnectors": true,
+  "enabledPlugins": {
+    "stripe@anthropic-plugin-directory": false
+  },
+  "skillOverrides": {
+    "ats-resume": "off",
+    "scaffold-exercises": "off",
+    "setup-matt-pocock-skills": "off",
+    "setup-pre-commit": "off",
+    "setup-ts-deep-modules": "off",
+    "teach": "off",
+    "writing-beats": "off",
+    "writing-fragments": "off",
+    "writing-shape": "off",
+    "deep-research": "off",
+    "claude-api": "off",
+    "claude-approvals": "off",
+    "eval-builder": "off",
+    "schedule": "off",
+    "workflow-authoring": "off",
+    "plugin-authoring": "off",
+    "run-skill-generator": "off",
+    "anthropic-skills:android-widget-builder": "off",
+    "anthropic-skills:built-in-browser": "off",
+    "anthropic-skills:chrome-browser": "off",
+    "anthropic-skills:computer-use": "off",
+    "anthropic-skills:deep-research": "off",
+    "anthropic-skills:docs": "off",
+    "anthropic-skills:docx": "off",
+    "anthropic-skills:google-workspace": "off",
+    "anthropic-skills:import-memory": "off",
+    "anthropic-skills:iphone-widget-builder": "off",
+    "anthropic-skills:morning": "off",
+    "anthropic-skills:pdf": "off",
+    "anthropic-skills:pptx": "off",
+    "anthropic-skills:skill-creator": "off",
+    "anthropic-skills:xlsx": "off"
+  },
+  "modelSettings": {
+    "claude-opus-5-6": { "autoCompactWindow": 300000 },
+    "claude-opus-5-5": { "autoCompactWindow": 300000 },
+    "claude-sonnet-5-6": { "autoCompactWindow": 300000 },
+    "claude-sonnet-5-5": { "autoCompactWindow": 300000 },
+    "claude-haiku-5-5": { "autoCompactWindow": 300000 }
+  },
   "hooks": {
     "PreToolUse": [
       {

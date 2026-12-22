@@ -30,6 +30,9 @@ describe('deployment compose', () => {
     'ERROR_REPORTING_ENABLED',
     // #1440: the undo window's length, set per environment in Dokploy.
     'UNDO_WINDOW_SECONDS',
+    // #1788: Asaas's secrets, read only with BILLING_PROVIDER=asaas.
+    'ASAAS_API_KEY',
+    'ASAAS_WEBHOOK_TOKEN',
   ])('passes the optional %s through to the server', (name) => {
     expect(compose.services.server?.environment?.[name]).toBe(`\${${name}:-}`);
   });

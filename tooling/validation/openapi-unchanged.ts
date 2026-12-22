@@ -216,9 +216,23 @@ function generateAtHead(): string {
   }
 }
 
+/**
+ * Whether a pull request into `baseRef` keeps the document byte-identical:
+ * one into develop-modules, or into a spec branch, whose ticket PRs run the
+ * Develop Gate as their per-ticket check. Outside a pull request (no base) the
+ * check always runs.
+ */
+export function checksOpenApiForBase({
+  baseRef,
+}: {
+  baseRef: string | undefined;
+}): boolean {
+  return !baseRef || baseRef === MODULES_BRANCH || baseRef.startsWith('spec/');
+}
+
 if (import.meta.main) {
   const { GITHUB_BASE_REF } = process.env;
-  if (GITHUB_BASE_REF && GITHUB_BASE_REF !== MODULES_BRANCH) {
+  if (!checksOpenApiForBase({ baseRef: GITHUB_BASE_REF })) {
     console.log(
       `openapi-unchanged: skipped, a pull request into ${GITHUB_BASE_REF} may change the API.`,
     );

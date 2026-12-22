@@ -93,9 +93,10 @@ which run they reuse, so committing exactly the content a green
 `validate:affected` checked, dirty or not, lets `git push` skip the hook's
 validation. Any other edit or untracked file, a commit or amend with different
 content, or a moved merge-base validates again; the seed-impact check still
-runs before a pass is reused. Runs with `--base`, `--e2e`,
-`--only-e2e`, `--skip-e2e`, `--daily-gate`, `--dry-run` or under CI neither
-reuse nor record a pass.
+runs before a pass is reused. A `validate:affected --skip-e2e` pass records
+`no-docker`, since it ran every step that tier runs but no E2E. Runs with
+`--base`, `--e2e`, `--only-e2e`, `--daily-gate`, `--dry-run` or under CI
+neither reuse nor record a pass.
 
 `validate:affected` runs lint, its guards and typecheck first and stops on a
 failure; then unit tests run concurrently with integration tests, then E2E
@@ -908,6 +909,27 @@ diffs, a base sharing no history with HEAD (a shallow checkout); each message
 names the fix: fetch full history (`fetch-depth: 0` on `actions/checkout`, or
 `git fetch --unshallow origin`). None has a flag to skip a missing base; every
 CI job that runs them checks out with `fetch-depth: 0`.
+
+### Ticket PR into its spec branch
+
+A trial of a lighter per-ticket check (retro 2026-12-22, point 4): CI runs on
+pull requests into `spec/**` branches, so a ticket can use the Develop Gate
+instead of a local `validate:affected`.
+
+1. The spec branch must already contain the commit that added `spec/**` to
+   `.github/workflows/ci.yml`; merge `develop-modules` into it first if not.
+2. The ticket pushes its branch and opens a draft PR into its spec branch.
+   CI diffs against `origin/<spec branch>`, so the gate tests only the
+   ticket's own commits, and the OpenAPI-unchanged check still compares with
+   `develop-modules`.
+3. The PR's green `Develop Gate (Fast + Affected)` is the ticket's full
+   check. On the machine, run only the focused tests.
+4. The ticket merges into the spec branch. The spec PR into
+   `develop-modules` still runs the gate as before.
+
+The deploy workflows do not run for these PRs. Until the trial ends,
+[ADR-0004](../adr/0004-test-strategy-and-ci-gate-policy.md) still names the
+full `validate:affected` as the per-ticket check.
 
 ## Validate slot
 

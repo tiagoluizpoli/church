@@ -34,9 +34,16 @@ pre-push:
     - name: no-docker-validation
       # Waits at most 5 minutes behind a running gate, then fails naming the holder.
       # Exits at once when this commit's tree already passed a local gate.
+      # A push whose every ref is a deletion (local sha all zeros) sends no code: skip.
       env:
         CHURCH_VALIDATE_LOCK_TIMEOUT_MS: "300000"
-      run: bun run validate:no-docker
+      use_stdin: true
+      run: |
+        if awk 'NF { refs++; if ($2 !~ /^0+$/) code = 1 } END { exit !(refs && !code) }'; then
+          echo 'Only branch deletions: nothing to validate.'
+          exit 0
+        fi
+        bun run validate:no-docker
 
 commit-msg:
   commands:

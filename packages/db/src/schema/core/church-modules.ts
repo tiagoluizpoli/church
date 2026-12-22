@@ -35,6 +35,14 @@ export const churchModule = pgTable(
       withTimezone: true,
       mode: 'date',
     }),
+    /**
+     * The earliest a waiting turn-off applies: the month's end once the Module
+     * costs money (spec #1550). Null on one the previous application asked for.
+     */
+    offAppliesNotBefore: timestamp('off_applies_not_before', {
+      withTimezone: true,
+      mode: 'date',
+    }),
     /** The latest time a waiting turn-off applies. */
     offLatestAt: timestamp('off_latest_at', {
       withTimezone: true,
@@ -47,13 +55,20 @@ export const churchModule = pgTable(
   },
   (table) => [
     primaryKey({ columns: [table.churchId, table.module] }),
-    // The waiting turn-offs, in the order they fall due.
+    // The waiting turn-offs, in the order they fall due, and which may apply.
     index('church_module_off_waiting_idx')
-      .on(table.offLatestAt, table.churchId, table.module)
+      .on(
+        table.offLatestAt,
+        table.churchId,
+        table.module,
+        table.offAppliesNotBefore,
+      )
       .where(sql`${table.offRequestedAt} is not null`),
     check(
       'church_module_off_waiting_check',
-      sql`(${table.offRequestedAt} is null) = (${table.offLatestAt} is null) and (${table.offRequestedAt} is null or ${table.isOn})`,
+      // "applies not before" is never after the latest time. It may be left on a row
+      // the previous application clears, which never writes it.
+      sql`(${table.offRequestedAt} is null) = (${table.offLatestAt} is null) and (${table.offRequestedAt} is null or ${table.isOn}) and (${table.offAppliesNotBefore} is null or ${table.offLatestAt} is null or ${table.offAppliesNotBefore} <= ${table.offLatestAt})`,
     ),
   ],
 );

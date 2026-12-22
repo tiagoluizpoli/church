@@ -165,12 +165,13 @@ async function appliedMigrations(input: DatabaseInput): Promise<number> {
 
 /**
  * Rows across every application table: bootstrap must not seed data. The Price
- * Table is platform data its migration writes (spec #1550), counted apart.
+ * Table and the Terms of Use versions are platform data their migrations write
+ * (spec #1550), counted apart.
  */
 async function applicationRows(input: DatabaseInput): Promise<number> {
   const tables = await queryDatabase({
     database: input.database,
-    sql: "select tablename from pg_tables where schemaname = 'public' and tablename <> 'price_table'",
+    sql: "select tablename from pg_tables where schemaname = 'public' and tablename not in ('price_table', 'terms_version')",
   });
   expect(tables.rowCount).toBeGreaterThan(0);
 
@@ -219,6 +220,11 @@ describe('provisionDatabases', () => {
       expect(prices.rows.map((row) => row.price_reais)).toEqual([
         50, 99, 139, 188, 267, 376,
       ]);
+      const terms = await queryDatabase({
+        database,
+        sql: 'select version from terms_version',
+      });
+      expect(terms.rows.map((row) => row.version)).toEqual(['1']);
     }
   });
 

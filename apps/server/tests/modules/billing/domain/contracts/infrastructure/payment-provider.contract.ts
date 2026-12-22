@@ -6,11 +6,9 @@ import {
   now,
 } from '@lunalabs/time';
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { CustomerNoticesInput } from '@/modules/billing/domain/contracts/infrastructure/fake-payment-provider';
 import type {
   ChargeInput,
-  CustomerNoticesInput,
-} from '@/modules/billing/domain/contracts/infrastructure/fake-payment-provider';
-import type {
   ParseWebhookInput,
   PaymentProvider,
   ProviderCharge,

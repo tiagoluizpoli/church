@@ -5625,6 +5625,20 @@ export type RestoreChurchLogo503 = {
   message: string;
 };
 
+export type GetChurchModules200MemberRange = {
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  from: number;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     * @nullable
+     */
+  upTo: number | null;
+};
+
 /**
  * @nullable
  */
@@ -5640,6 +5654,12 @@ export type GetChurchModules200ModulesItem = {
   isOn: boolean;
   /** @nullable */
   turningOff: GetChurchModules200ModulesItemTurningOff;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     * @nullable
+     */
+  listPriceReais: number | null;
 };
 
 export type GetChurchModules200OpenCyclesItem = {
@@ -5649,6 +5669,12 @@ export type GetChurchModules200OpenCyclesItem = {
 };
 
 export type GetChurchModules200 = {
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  memberCount: number;
+  memberRange: GetChurchModules200MemberRange;
   modules: GetChurchModules200ModulesItem[];
   openCycles: GetChurchModules200OpenCyclesItem[];
 };
@@ -5700,6 +5726,20 @@ export type UpdateChurchModulesBody = {
   changes: UpdateChurchModulesBodyChangesItem[];
 };
 
+export type UpdateChurchModules200MemberRange = {
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  from: number;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     * @nullable
+     */
+  upTo: number | null;
+};
+
 /**
  * @nullable
  */
@@ -5715,6 +5755,12 @@ export type UpdateChurchModules200ModulesItem = {
   isOn: boolean;
   /** @nullable */
   turningOff: UpdateChurchModules200ModulesItemTurningOff;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     * @nullable
+     */
+  listPriceReais: number | null;
 };
 
 export type UpdateChurchModules200OpenCyclesItem = {
@@ -5724,6 +5770,12 @@ export type UpdateChurchModules200OpenCyclesItem = {
 };
 
 export type UpdateChurchModules200 = {
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  memberCount: number;
+  memberRange: UpdateChurchModules200MemberRange;
   modules: UpdateChurchModules200ModulesItem[];
   openCycles: UpdateChurchModules200OpenCyclesItem[];
 };

@@ -65,7 +65,7 @@ export class ChurchModulesController implements FastifyController {
           operationId: 'getChurchModules',
           summary: "Get the Active Church's Modules",
           description:
-            "Each Module the Active Church can turn on or off: whether it is on, and the turn-off that waits for a running time block, if any, with the latest time it applies. With them, the Open Cycles that haven't ended in the Church's own day. Only the Owner and Admins.",
+            "Each Module the Active Church can turn on or off: whether it is on, the turn-off that waits for a running time block, if any, with the latest time it applies, and its list price per month for the Church's Member Range, null with no price in effect. With them, the Church's member count and Member Range, and the Open Cycles that haven't ended in the Church's own day. Only the Owner and Admins.",
           response: {
             200: churchModulesResponseSchema,
             ...authErrorResponses,
@@ -89,7 +89,7 @@ export class ChurchModulesController implements FastifyController {
           operationId: 'updateChurchModules',
           summary: 'Turn Modules on or off in the Active Church',
           description:
-            "Applies every change or none, and answers as the read does. A turn-off applies at once unless a time block of the Church is running: then it waits until none is, or until its latest time, whichever comes first. Asking for what already is changes nothing, and asking for `on` doesn't cancel a turn-off that waits. A Module that doesn't exist or is always on is refused as not switchable. Only the Owner and Admins.",
+            "Applies every change or none, and answers as the read does. A turn-off applies at once unless a time block of the Church is running: then it waits until none is, or until its latest time, whichever comes first. Asking for what already is changes nothing, and asking for `on` doesn't cancel a turn-off that waits. A Module that doesn't exist or is always on is refused as not switchable, and turning on a Module with no price in effect for the Church's Member Range is refused as `MODULE_PRICE_MISSING`. Only the Owner and Admins.",
           body: updateChurchModulesBodySchema,
           response: {
             200: churchModulesResponseSchema,

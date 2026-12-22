@@ -1,4 +1,4 @@
-import { member, priceTable } from '@church/db';
+import { member, memberCount, priceTable } from '@church/db';
 import { m } from '@church/i18n/messages';
 import { resetClock, setTestClock } from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
@@ -19,6 +19,7 @@ import {
   actionsOf,
   buildModuleChurches,
   buildPerson,
+  CHURCH,
   DAY_MS,
   dateAfter,
   moduleCalls,
@@ -93,7 +94,7 @@ describe("the list price for the Church's Member Range", () => {
     });
   });
 
-  it('counts every member row live, and the next Range has its own price', async () => {
+  it('counts every member row live before the month’s first count, and the next Range has its own price', async () => {
     for (let index = 0; index < 147; index += 1) {
       await buildPerson({ key: `p${index}` });
     }
@@ -109,6 +110,36 @@ describe("the list price for the Church's Member Range", () => {
     expect((await read()).json()).toMatchObject({
       memberCount: 150,
       memberRange: { from: 0, upTo: 150 },
+      modules: [{ module: 'scheduling', listPriceReais: 50 }],
+    });
+  });
+
+  it('keeps this month’s highest count once counted: a departure keeps the Range', async () => {
+    for (let index = 0; index < 147; index += 1) {
+      await buildPerson({ key: `p${index}` });
+    }
+    // The server's own Timed work, with the count job wired in.
+    await server.root.timedWork.runner.runDue({ logError: () => {} });
+    await db.delete(member).where(eq(member.userId, 'p0'));
+
+    expect((await read()).json()).toMatchObject({
+      memberCount: 151,
+      memberRange: { from: 151, upTo: 500 },
+      modules: [{ module: 'scheduling', listPriceReais: 99 }],
+    });
+  });
+
+  it('uses a live count for a Church that shrank across the 1st, never last month’s highest', async () => {
+    // NOW is 07:00 on 01/11 in São Paulo: October was counted, November not yet.
+    await db.insert(memberCount).values({
+      churchId: CHURCH,
+      month: new Date('2026-10-01T00:00:00.000Z'),
+      highestCount: 151,
+      countedAt: new Date('2026-10-31T12:00:00.000Z'),
+    });
+
+    expect((await read()).json()).toMatchObject({
+      ...FIRST_RANGE,
       modules: [{ module: 'scheduling', listPriceReais: 50 }],
     });
   });

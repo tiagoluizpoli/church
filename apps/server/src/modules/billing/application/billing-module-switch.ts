@@ -1,9 +1,13 @@
 import type { Instant } from '@lunalabs/time';
-import type { BillingModuleSwitchDependencies } from '../domain/contracts/application/billing-module-switch';
+import type {
+  BillingModuleSwitchDependencies,
+  FindMemberRangeCountInput,
+} from '../domain/contracts/application/billing-module-switch';
 import type { MemberCountRepository } from '../domain/contracts/infrastructure/member-count.repository';
 import type { ModuleTrialRepository } from '../domain/contracts/infrastructure/module-trial.repository';
 import type { PriceTableRepository } from '../domain/contracts/infrastructure/price-table.repository';
 import type { TermsRepository } from '../domain/contracts/infrastructure/terms.repository';
+import { memberCountMonthOf } from '../domain/services/pricing/member-count-month';
 import { memberRangeOf } from '../domain/services/pricing/member-range';
 import { earliestTurnOffOf } from '../domain/services/trial/earliest-turn-off';
 import {
@@ -60,10 +64,7 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
     at,
     tx,
   }: FindListPricesInput): Promise<ListPrices> {
-    const memberCount = await this.memberCountRepository.countLive({
-      churchId,
-      tx,
-    });
+    const memberCount = await this.findMemberRangeCount({ churchId, at, tx });
     const { position, from, upTo } = memberRangeOf({ count: memberCount });
     const prices = [];
     for (const module of modules) {
@@ -76,6 +77,25 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
       prices.push({ module, priceReais });
     }
     return { memberCount, memberRange: { from, upTo }, modules: prices };
+  }
+
+  /**
+   * This month's highest count in the Church's time zone, or a live count
+   * before its first count: no month starts from last month's figure.
+   */
+  private async findMemberRangeCount({
+    churchId,
+    at,
+    tx,
+  }: FindMemberRangeCountInput): Promise<number> {
+    const { timezone: timeZone } = await this.churchRepository.getById({
+      id: churchId,
+      tx,
+    });
+    const month = memberCountMonthOf({ at, timeZone });
+    const repository = this.memberCountRepository;
+    const highest = await repository.findHighest({ churchId, month, tx });
+    return highest ?? (await repository.countLive({ churchId, tx }));
   }
 
   async findTerms({

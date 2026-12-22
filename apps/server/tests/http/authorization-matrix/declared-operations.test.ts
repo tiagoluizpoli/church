@@ -9,9 +9,7 @@ import { schedulingOperations } from '@/modules/scheduling/domain/permissions/sc
 import { createOpenApiApp } from '@/scripts/openapi-app';
 
 /** Declared with no operation to use them; a line goes when one does. */
-const NOT_YET_USED = {
-  'billing:bills.change': 'Billing changes no bill before B3 issues them',
-};
+const NOT_YET_USED: Readonly<Record<string, string>> = {};
 
 const document: OpenApiPaths = {
   paths: {

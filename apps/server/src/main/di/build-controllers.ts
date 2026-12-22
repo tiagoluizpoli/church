@@ -1,6 +1,7 @@
 import type { BuildControllersInput } from './build-controllers.types';
 import { inboxKinds } from './notification-kinds';
 import { permissionCatalog } from './permission-catalog';
+import { BillingProfileController } from '@/modules/billing/api/controllers/billing-profile-controller';
 import { NextBillController } from '@/modules/billing/api/controllers/next-bill-controller';
 import { ActiveChurchController } from '@/modules/core/api/controllers/active-church-controller';
 import { CallerCapabilitiesController } from '@/modules/core/api/controllers/caller-capabilities-controller';
@@ -84,6 +85,7 @@ export function buildControllers({
     ownershipTransferManager,
     churchModuleManager,
     nextBillPreviewer,
+    billingProfileManager,
     ministryMembershipManager,
   },
   services: { webShell, sessionGateway },
@@ -141,6 +143,12 @@ export function buildControllers({
     }),
     new NextBillController({
       nextBillPreviewer,
+      activeChurchResolver,
+      sessionGateway,
+      authorityGuard,
+    }),
+    new BillingProfileController({
+      billingProfileManager,
       activeChurchResolver,
       sessionGateway,
       authorityGuard,

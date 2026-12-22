@@ -48,6 +48,7 @@ export type Managers = Pick<
   | 'nextBillPreviewer'
   | 'moduleSwitchBilling'
   | 'billingNotifications'
+  | 'billingProfileManager'
   | 'ownershipTransferManager'
   | 'ministryMembershipManager'
 >;

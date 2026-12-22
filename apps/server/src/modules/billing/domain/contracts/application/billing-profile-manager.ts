@@ -1,0 +1,37 @@
+import type {
+  BillingProfile,
+  BillingProfileRead,
+} from '@/modules/billing/domain/billing-profile';
+import type { BillingProfileRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-profile.repository';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import type { ChurchLegalDetailsRepository } from '@/modules/core/domain/contracts/infrastructure/church-legal-details.repository';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
+
+export interface GetBillingProfileInput {
+  churchId: ChurchId;
+}
+
+export interface SaveBillingProfileRequest {
+  churchId: ChurchId;
+  actorId: UserId;
+  /** The document as typed: a mask and lowercase letters are accepted. */
+  profile: BillingProfile;
+}
+
+export type SaveBillingProfileOutcome =
+  | { kind: 'saved'; read: BillingProfileRead }
+  | { kind: 'document-invalid' };
+
+/** The Billing Profile: read with its prefill, and saved on purpose. */
+export interface IBillingProfileManager {
+  get(input: GetBillingProfileInput): Promise<BillingProfileRead>;
+  /** A wrong CPF or CNPJ saves nothing. */
+  save(input: SaveBillingProfileRequest): Promise<SaveBillingProfileOutcome>;
+}
+
+export interface BillingProfileManagerDependencies {
+  billingProfileRepository: BillingProfileRepository;
+  churchLegalDetailsRepository: ChurchLegalDetailsRepository;
+  unitOfWork: UnitOfWork;
+}

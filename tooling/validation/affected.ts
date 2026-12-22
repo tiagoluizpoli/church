@@ -534,7 +534,8 @@ export function buildValidationSteps({
     });
     // Always run: generating the document at both ends costs seconds, and no
     // changed-path rule can prove a change leaves it alone. The Develop Gate
-    // runs it here too; it skips itself for PRs into other branches.
+    // runs it here too; it skips itself for PRs into branches other than
+    // develop-modules or a spec branch.
     checkLane.push({
       args: ['run', 'validate:openapi-unchanged'],
       command: 'bun',

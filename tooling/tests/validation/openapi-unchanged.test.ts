@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'bun:test';
-import { checkOpenApiUnchanged } from '../../validation/openapi-unchanged';
+import {
+  checkOpenApiUnchanged,
+  checksOpenApiForBase,
+} from '../../validation/openapi-unchanged';
 
 const BASE = `openapi: 3.0.3
 info:
@@ -191,5 +194,21 @@ describe('checkOpenApiUnchanged', () => {
     ).toEqual([
       'the OpenAPI document is not byte-identical, though no operation or section differs',
     ]);
+  });
+});
+
+describe('checksOpenApiForBase', () => {
+  it('checks pull requests into develop-modules and spec branches, and runs outside one', () => {
+    expect(checksOpenApiForBase({ baseRef: 'develop-modules' })).toBe(true);
+    expect(checksOpenApiForBase({ baseRef: 'spec/1544-access-roles' })).toBe(
+      true,
+    );
+    expect(checksOpenApiForBase({ baseRef: undefined })).toBe(true);
+    expect(checksOpenApiForBase({ baseRef: '' })).toBe(true);
+  });
+
+  it('skips pull requests into other branches', () => {
+    expect(checksOpenApiForBase({ baseRef: 'develop' })).toBe(false);
+    expect(checksOpenApiForBase({ baseRef: 'master' })).toBe(false);
   });
 });

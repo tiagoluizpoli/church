@@ -36,6 +36,13 @@ const AT = new Date('2024-06-01T10:00:00Z');
 const PLATFORM_TABLES = ['price_table', 'terms_version'];
 /** PostgreSQL `restrict_violation`: the link refuses the delete. */
 const REFUSED = { cause: { code: '23001' } };
+/** PostgreSQL `check_violation`: the addressee check refuses the row. */
+const CHECK_REFUSED = {
+  cause: {
+    code: '23514',
+    constraint: 'ministry_invitation_one_addressee_check',
+  },
+};
 
 /** Every table's row count, from the catalog: "nothing is deleted" means none moves. */
 async function countEveryTable(): Promise<Record<string, number>> {
@@ -223,6 +230,11 @@ describe('links from Church records and logs to a Person refuse (spec #1545, sec
     }
     const before = await countEveryTable();
 
+    // An invitation sent to the person is cancelled before its link empties (W3).
+    await testDb
+      .update(ministryInvitation)
+      .set({ status: 'canceled' })
+      .where(eq(ministryInvitation.inviteeUserId, DANA));
     for (const [table, column] of USER_LINKS) {
       await testDb.execute(
         sql`update ${sql.identifier(table)} set ${sql.identifier(column)} = null
@@ -245,6 +257,18 @@ describe('links from Church records and logs to a Person refuse (spec #1545, sec
       user: (before.user ?? 0) - 1,
       volunteer: (before.volunteer ?? 0) - 1,
     });
+  });
+
+  it('still refuses a pending Ministry Invitation addressed to nobody', async () => {
+    await expect(
+      testDb.insert(ministryInvitation).values({
+        churchId: CHURCH,
+        ministryId: MINISTRY,
+        ministryAccessLevel: 'volunteer',
+        inviterId: ALICE,
+        expiresAt: AT,
+      }),
+    ).rejects.toMatchObject(CHECK_REFUSED);
   });
 
   it('refuses to delete a Volunteer an Assignment points at, and deletes nothing', async () => {

@@ -101,9 +101,12 @@ export const ministryInvitation = pgTable(
     uniqueIndex('ministry_invitation_ministry_church_invitation_pending_idx')
       .on(table.ministryId, table.churchInvitationId)
       .where(sql`${table.status} = 'pending'`),
+    // Never both addressees, and a pending one has exactly one: an Account
+    // deletion cancels an invitation sent to the person, then empties its link
+    // (spec #1545, W3).
     check(
-      'ministry_invitation_exactly_one_addressee_check',
-      sql`(${table.inviteeUserId} IS NOT NULL) <> (${table.churchInvitationId} IS NOT NULL)`,
+      'ministry_invitation_one_addressee_check',
+      sql`NOT (${table.inviteeUserId} IS NOT NULL AND ${table.churchInvitationId} IS NOT NULL) AND (${table.status} <> 'pending' OR ${table.inviteeUserId} IS NOT NULL OR ${table.churchInvitationId} IS NOT NULL)`,
     ),
   ],
 );

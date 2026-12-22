@@ -1,5 +1,6 @@
 export * from './billing/module-trial';
 export * from './billing/price-table';
+export * from './billing/terms';
 export * from './core/actually-serves';
 export * from './core/auth';
 export * from './core/calendar';

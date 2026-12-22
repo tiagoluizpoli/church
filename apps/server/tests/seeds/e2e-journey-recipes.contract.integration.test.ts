@@ -9,6 +9,7 @@ import {
 } from './journey-graph-snapshot';
 import { ensurePlatformOperator } from '@/scripts/ensure-platform-operator';
 import { SEED_PLATFORM_OPERATOR_ID } from '@/seeds/blueprints/credentials';
+import { ensureProvisionalTerms } from '@/seeds/builders/billing';
 import type { E2eJourneyRecipeName } from '@/seeds/e2e/journey-keys';
 import {
   type E2eJourneyRecipe,
@@ -60,6 +61,8 @@ describe.each(RECIPE_NAMES)('journey recipe contract: %s', (recipeName) => {
       db: testDb,
       id: SEED_PLATFORM_OPERATOR_ID,
     });
+    // Platform data every migrated environment has, as the Platform Operator.
+    await ensureProvisionalTerms({ db: testDb });
   });
 
   it('reloading a key yields an identical whole-database snapshot', async () => {

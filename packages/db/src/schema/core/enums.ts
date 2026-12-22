@@ -45,7 +45,8 @@ export const invitationRevocationReasonEnum = pgEnum(
  * Volunteer Transfer, and a ChurchAdmin changing a Church Member's Church
  * access, a Church-wide Access Role given or taken away, an Ownership
  * Transfer's start, completion and cancellation, a Module turned on or off
- * (with a turn-off that waits, asked for and cancelled), and the Ministry
+ * (with a turn-off that waits, asked for and cancelled), the Terms of Use
+ * accepted for the Church, and the Ministry
  * Membership changes (access, Roles, ended, added, and an add undone within
  * its undo window). Failed identity
  * checks and throttling are deliberately excluded — those go to the security log, never here.
@@ -66,6 +67,7 @@ export const identityAuditActionEnum = pgEnum('identity_audit_action', [
   'module_turn_off_requested',
   'module_turn_off_cancelled',
   'module_turned_off',
+  'terms_accepted',
   'ministry_access_changed',
   'ministry_roles_changed',
   'ministry_membership_ended',

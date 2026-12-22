@@ -67,7 +67,7 @@ describe('resetE2eDatabase truncation', () => {
     vi.unstubAllEnvs();
   });
 
-  it('empties every table but the Price Table, platform data a migration wrote once', async () => {
+  it('empties every table but the Price Table and the Terms versions, platform data a migration wrote once', async () => {
     process.env.CHURCH_EXEC_PURPOSE = 'e2e';
     process.env.DATABASE_URL = E2E_URL;
     process.env.CHURCH_WORKTREE = 'develop';
@@ -75,7 +75,13 @@ describe('resetE2eDatabase truncation', () => {
     vi.spyOn(pg.Pool.prototype, 'query').mockImplementation(((text: string) => {
       sent.push(text);
       return Promise.resolve({
-        rows: ['church', 'price_table', 'module_trial'].map((tablename) => ({
+        rows: [
+          'church',
+          'price_table',
+          'terms_version',
+          'terms_acceptance',
+          'module_trial',
+        ].map((tablename) => ({
           tablename,
         })),
       });
@@ -85,7 +91,7 @@ describe('resetE2eDatabase truncation', () => {
     await resetE2eDatabase();
 
     expect(sent.slice(1)).toEqual([
-      'TRUNCATE TABLE "church", "module_trial" RESTART IDENTITY CASCADE',
+      'TRUNCATE TABLE "church", "terms_acceptance", "module_trial" RESTART IDENTITY CASCADE',
     ]);
   });
 });

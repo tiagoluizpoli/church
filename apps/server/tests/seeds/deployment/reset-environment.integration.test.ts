@@ -6,6 +6,7 @@ import {
   priceTable,
   runtimeConfiguration,
   session,
+  termsVersion,
   user,
 } from '@church/db';
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
@@ -13,6 +14,7 @@ import { count, eq } from 'drizzle-orm';
 import pg from 'pg';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { runOperatorCommand } from '@/scripts/operator';
+import { PROVISIONAL_TERMS } from '@/seeds/builders/billing';
 import {
   type BackupTarget,
   type CapturedMessages,
@@ -108,7 +110,7 @@ async function applicationRows(): Promise<number> {
   const { rows } = await pool.query<{ tablename: string }>(
     `SELECT tablename FROM pg_tables
      WHERE schemaname = 'public'
-       AND tablename NOT IN ('runtime_configuration', 'price_table')`,
+       AND tablename NOT IN ('runtime_configuration', 'price_table', 'terms_version')`,
   );
   let total = 0;
   for (const { tablename } of rows) {
@@ -127,6 +129,12 @@ async function prices() {
     .from(priceTable)
     .orderBy(priceTable.memberRange);
   return rows.map(({ priceReais }) => priceReais);
+}
+
+/** The Terms versions, as the migration wrote them. */
+async function termsVersions() {
+  const rows = await testDb.select().from(termsVersion);
+  return rows.map(({ version }) => version);
 }
 
 async function countOf(table: typeof user | typeof session) {
@@ -167,7 +175,7 @@ describe('environment reset', () => {
     await pool.end();
   });
 
-  it('clean: backs up first, then empties application data, sessions and email, keeping operator configuration and the Price Table', async () => {
+  it('clean: backs up first, then empties application data, sessions and email, keeping operator configuration, the Price Table and the Terms versions', async () => {
     const result = await run({
       argv: ['clean', '--environment', 'staging'],
     });
@@ -190,6 +198,7 @@ describe('environment reset', () => {
       DELIVERY_MODE,
     ]);
     expect(await prices()).toEqual(LAUNCH_PRICES);
+    expect(await termsVersions()).toEqual([PROVISIONAL_TERMS.version]);
   });
 
   it("clean on development also empties the environment's storage bucket, after the backup", async () => {
@@ -264,7 +273,7 @@ describe('environment reset', () => {
     expect(await testDb.select().from(organization)).toHaveLength(1);
   });
 
-  it('demo: replaces the data with the development seed, keeping operator configuration and the Price Table', async () => {
+  it('demo: replaces the data with the development seed, keeping operator configuration, the Price Table and the Terms versions', async () => {
     await run({
       argv: ['demo', '--environment', 'development'],
       runtimeEnvironment: 'development',
@@ -284,6 +293,7 @@ describe('environment reset', () => {
       DELIVERY_MODE,
     ]);
     expect(await prices()).toEqual(LAUNCH_PRICES);
+    expect(await termsVersions()).toEqual([PROVISIONAL_TERMS.version]);
   });
 
   describe('refuses before any backup or deletion', () => {

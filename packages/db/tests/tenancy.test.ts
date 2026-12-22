@@ -26,8 +26,8 @@ describe('tenancy primitives', () => {
     await clearDatabase();
   });
 
-  it('writes Volunteer Scheduling on for a new Church, and no row for Core or Billing', async () => {
-    const created = await createChurch({
+  it('writes no Module row for a new Church: it starts with no paid Module on (spec #1550)', async () => {
+    await createChurch({
       db: testDb,
       id: FIRST_CHURCH_ID,
       name: 'First Church',
@@ -42,9 +42,7 @@ describe('tenancy primitives', () => {
       })
       .from(schema.churchModule)
       .orderBy(asc(schema.churchModule.module));
-    expect(rows).toEqual([
-      { churchId: created.id, module: 'scheduling', isOn: true },
-    ]);
+    expect(rows).toEqual([]);
   });
 
   it('refuses a reserved Church Slug', async () => {

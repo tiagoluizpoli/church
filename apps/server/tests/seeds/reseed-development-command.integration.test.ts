@@ -73,14 +73,17 @@ const TIME_DERIVED_OR_AUDIT_COLUMNS = new Set([
 ]);
 
 /**
- * The Price Table is written by its migration, not the seed: each rebuild gives
- * its rows a new id and the migration's own time. Its prices still compare.
+ * The Price Table and the Terms versions are written by their migrations, not
+ * the seed: each rebuild gives their rows a new id and the migration's own
+ * time. Their prices and versions still compare.
  */
-const MIGRATION_STAMPED_PRICE_COLUMNS = new Set([
+const MIGRATION_STAMPED_COLUMNS = new Set([
   'id',
   'effective_from',
   'announced_at',
 ]);
+
+const MIGRATION_STAMPED_TABLES = ['price_table', 'terms_version'];
 
 const integrationDatabaseUrl = getIntegrationDatabaseUrl();
 
@@ -250,8 +253,8 @@ async function snapshotGraph({
           for (const [column, value] of Object.entries(row)) {
             if (TIME_DERIVED_OR_AUDIT_COLUMNS.has(column)) continue;
             if (
-              tablename === 'price_table' &&
-              MIGRATION_STAMPED_PRICE_COLUMNS.has(column)
+              MIGRATION_STAMPED_TABLES.includes(tablename) &&
+              MIGRATION_STAMPED_COLUMNS.has(column)
             ) {
               continue;
             }

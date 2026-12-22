@@ -24,11 +24,15 @@ const RESETTABLE_ENVIRONMENTS = ['development', 'staging', 'modules'] as const;
 type ResettableEnvironment = (typeof RESETTABLE_ENVIRONMENTS)[number];
 
 /**
- * Operator configuration and platform data a reset keeps: the Price Table is
- * written once by a migration, and without it no paid Module could turn on.
- * Every other `public` table is emptied.
+ * Operator configuration and platform data a reset keeps: the Price Table and
+ * the Terms versions are written once by a migration, and without them no paid
+ * Module could turn on. Every other `public` table is emptied.
  */
-export const PRESERVED_TABLES = ['runtime_configuration', 'price_table'];
+export const PRESERVED_TABLES = [
+  'runtime_configuration',
+  'price_table',
+  'terms_version',
+];
 
 /** The deployed server's connections carry this name (deployment/compose.yml PGAPPNAME). */
 export const SERVER_APPLICATION_NAME = 'church-server';

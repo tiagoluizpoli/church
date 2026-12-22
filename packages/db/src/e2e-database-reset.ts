@@ -3,9 +3,10 @@ import { getE2eDatabaseUrl } from './e2e-database-url';
 
 /**
  * Platform data a migration wrote once, kept as `environment:reset` keeps it:
- * emptied, no price would be in effect and no paid Module could turn on.
+ * emptied, no price or Terms version would be in effect and no paid Module
+ * could turn on.
  */
-const PRESERVED_TABLES = ['price_table'];
+const PRESERVED_TABLES = ['price_table', 'terms_version'];
 
 interface PublicTableRow {
   tablename: string;

@@ -11,6 +11,7 @@ import {
   churchContact,
   churchContactGroup,
   churchLegalProfile,
+  churchModule,
   churchSlugHistory,
   churchSocialLink,
   createChurch,
@@ -49,6 +50,8 @@ import {
   team,
   templatePrecedence,
   templateTimeBlock,
+  termsAcceptance,
+  termsVersion,
   timedJob,
   todo,
   unavailableShift,
@@ -342,6 +345,26 @@ async function seedEveryTenantedTable(): Promise<void> {
     startedAt: new Date('2026-06-01T12:00:00Z'),
     lastDay: new Date('2026-06-30T00:00:00Z'),
     chargeableFrom: new Date('2026-07-01T00:00:00Z'),
+  });
+
+  await testDb.insert(churchModule).values({
+    churchId: IDS.church,
+    module: 'scheduling',
+    isOn: true,
+    changedAt: new Date('2026-06-01T12:00:00Z'),
+  });
+
+  await testDb.insert(termsVersion).values({
+    version: '1',
+    announcedAt: new Date('2026-01-01T00:00:00Z'),
+    effectiveFrom: new Date('2026-01-01T00:00:00Z'),
+  });
+
+  await testDb.insert(termsAcceptance).values({
+    churchId: IDS.church,
+    version: '1',
+    acceptedById: IDS.user,
+    acceptedAt: new Date('2026-06-01T12:00:00Z'),
   });
 
   await testDb.insert(priceTable).values({

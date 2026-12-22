@@ -17,12 +17,10 @@ export function countWorkload({
   assignments,
 }: CountWorkloadInput): Map<string, number> {
   const workload = new Map<string, number>();
-  for (const assignment of assignments)
-    if (isActiveAssignment({ status: assignment.status }))
-      workload.set(
-        assignment.volunteerId,
-        (workload.get(assignment.volunteerId) ?? 0) + 1,
-      );
+  // A deleted account's place (spec #1545) is nobody's workload.
+  for (const { status, volunteerId } of assignments)
+    if (isActiveAssignment({ status }) && volunteerId)
+      workload.set(volunteerId, (workload.get(volunteerId) ?? 0) + 1);
   return workload;
 }
 
@@ -54,7 +52,7 @@ export function rankVolunteersForShiftRole({
   const assignedVolunteerIds = new Set(
     shift.assignments
       .filter((assignment) => isActiveAssignment({ status: assignment.status }))
-      .map((assignment) => assignment.volunteerId),
+      .flatMap(({ volunteerId }) => (volunteerId ? [volunteerId] : [])),
   );
   const ranked = shift.eligibleVolunteers
     .filter(

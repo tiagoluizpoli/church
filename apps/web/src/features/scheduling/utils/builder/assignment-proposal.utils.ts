@@ -25,7 +25,8 @@ export function proposalAdditionKey({
 
 export interface ProposalExistingAssignee {
   assignmentId: string;
-  volunteerId: string;
+  /** Null: the Person who holds the place deleted their account (spec #1545). */
+  volunteerId: string | null;
   name?: string;
 }
 
@@ -234,7 +235,10 @@ export function scheduleOrdinals({
     ...shifts.flatMap(({ startTime, assignments }) =>
       assignments
         .filter(isActiveAssignment)
-        .map(({ volunteerId }) => ({ volunteerId, startTime })),
+        // A deleted account's place (spec #1545) is nobody's load.
+        .flatMap(({ volunteerId }) =>
+          volunteerId ? [{ volunteerId, startTime }] : [],
+        ),
     ),
     ...additions.map((addition) => ({
       volunteerId: addition.volunteerId,

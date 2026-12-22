@@ -12,6 +12,7 @@ import {
 } from '../../../utils/builder/assignment-proposal.utils';
 import { dateLabel } from '../../../utils/builder/cycle-builder-date.utils';
 import { CoverageMeter, PickNotes, ReasonPopover } from './proposal-parts';
+import { DeletedAccountName } from '@/components/deleted-account-name';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { GetAssignmentProposal200AdditionsItem } from '@/infrastructure/api/churchAPI.schemas';
 import { STRUCK } from '@/lib/struck';
@@ -34,6 +35,16 @@ type ShiftRowContent =
   | { kind: 'open'; count: number };
 
 type ShiftRow = RowPlace & ShiftRowContent;
+
+interface ExistingNameProps {
+  assignee: ProposalExistingAssignee;
+}
+
+/** Who already holds the place; a deleted account (spec #1545) reads so. */
+function ExistingName({ assignee }: ExistingNameProps) {
+  if (assignee.volunteerId === null) return <DeletedAccountName />;
+  return assignee.name ?? m.builder_ui_the_volunteer();
+}
 
 interface RowsOfInput {
   shift: ProposalShift;
@@ -196,13 +207,15 @@ const PickRow = memo(function PickRow({
               isExcluded && STRUCK,
             )}
           >
-            {row.kind === 'existing'
-              ? (row.assignee.name ?? m.builder_ui_the_volunteer())
-              : row.kind === 'addition'
-                ? row.addition.volunteerName
-                : row.count === 1
-                  ? m.builder_proposal_gap_one()
-                  : m.builder_proposal_gap_many({ count: row.count })}
+            {row.kind === 'existing' ? (
+              <ExistingName assignee={row.assignee} />
+            ) : row.kind === 'addition' ? (
+              row.addition.volunteerName
+            ) : row.count === 1 ? (
+              m.builder_proposal_gap_one()
+            ) : (
+              m.builder_proposal_gap_many({ count: row.count })
+            )}
           </span>
           {status && (
             <span className="min-w-0 truncate text-muted-foreground">

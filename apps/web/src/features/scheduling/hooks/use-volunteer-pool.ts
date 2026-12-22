@@ -72,7 +72,8 @@ export function useVolunteerPool({
   const workload = useMemo(() => {
     const map = new Map<string, number>();
     for (const a of assignments) {
-      if (!isActiveAssignment({ status: a.status })) continue;
+      // A place a deleted account holds (spec #1545) is nobody's workload.
+      if (!isActiveAssignment({ status: a.status }) || !a.volunteerId) continue;
       map.set(a.volunteerId, (map.get(a.volunteerId) ?? 0) + 1);
     }
     return map;

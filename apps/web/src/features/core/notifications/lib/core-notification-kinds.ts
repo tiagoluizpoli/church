@@ -266,8 +266,10 @@ function ministryAddedLine(data: MinistryAddedData): string {
 function ministryInvitationWords(
   data: MinistryInvitationData,
 ): NotificationWords {
-  const { ministryName, churchName, churchTimezone, inviterName } = data;
+  const { ministryName, churchName, churchTimezone } = data;
   const { ministryAccessLevel, roleNames, expiresAt } = data;
+  // A sender who deleted their account is named as such (spec #1545).
+  const inviterName = data.inviterName ?? m.person_deleted_account();
   const names = { inviterName, ministryName, churchName };
   const isLeader = ministryAccessLevel === 'leader';
   const expires = m.email_invitation_expires({

@@ -60,11 +60,12 @@ export function pool({ data, shift, timeZone }: PoolInput): PoolVolunteer[] {
       });
     }
   }
-  for (const assignment of data.assignments)
-    if (!result.has(assignment.volunteerId))
-      result.set(assignment.volunteerId, {
-        volunteerId: assignment.volunteerId,
-        volunteerName: assignment.volunteerName ?? assignment.volunteerId,
+  // A deleted account's place (spec #1545) adds nobody to the pool.
+  for (const { volunteerId, volunteerName } of data.assignments)
+    if (volunteerId && !result.has(volunteerId))
+      result.set(volunteerId, {
+        volunteerId,
+        volunteerName: volunteerName ?? volunteerId,
         status: 'no_response',
       });
   return [...result.values()];

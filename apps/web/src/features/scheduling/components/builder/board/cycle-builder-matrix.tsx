@@ -401,7 +401,8 @@ export function CycleBuilderMatrix(props: Props) {
               .filter((assignment) =>
                 isActiveAssignment({ status: assignment.status }),
               )
-              .map((assignment) => assignment.volunteerId),
+              // A deleted account's place (spec #1545) names nobody.
+              .flatMap(({ volunteerId }) => (volunteerId ? [volunteerId] : [])),
           )
         : null,
     [focusedShift],

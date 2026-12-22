@@ -50,3 +50,4 @@ export function buildAuth({
     activeChurchResolver,
   };
 }
+// timing probe for #1782; never merged

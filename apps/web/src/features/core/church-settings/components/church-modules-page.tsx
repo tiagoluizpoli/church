@@ -7,6 +7,7 @@ import {
   type CalendarDay,
   compareCalendarDays,
   compareInstants,
+  formatCalendarDay,
   formatDayAndMonth,
   now,
   parseCalendarDay,
@@ -14,7 +15,7 @@ import {
   today,
 } from '@lunalabs/time';
 import { Link } from '@tanstack/react-router';
-import { Check, FileText } from 'lucide-react';
+import { CalendarClock, Check, FileText } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -38,6 +39,7 @@ import {
   useSaveChurchModules,
 } from '@/features/core/church-settings/church-modules-queries';
 import type {
+  AnnouncedTermsLineProps,
   ChurchModule,
   ChurchRange,
   IsUnsavedInput,
@@ -241,6 +243,31 @@ function TermsAlert({ terms: { version, mayAccept } }: TermsAlertProps) {
         <TermsLink version={version} />
       </AlertDescription>
     </Alert>
+  );
+}
+
+/** While a newer version is announced: the day it takes effect, and its text. */
+function AnnouncedTermsLine({
+  announced: { version, effectiveFrom },
+}: AnnouncedTermsLineProps) {
+  const { churchTimezone } = useTimezone();
+  const date = formatCalendarDay({
+    day: today({
+      instant: parseInstant({ value: effectiveFrom }),
+      timeZone: churchTimezone,
+    }),
+  });
+  return (
+    <p className="flex items-start gap-2 text-sm">
+      <CalendarClock
+        aria-hidden
+        className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+      />
+      <span>
+        {m.church_modules_terms_announced({ version, date })}{' '}
+        <TermsLink version={version} />
+      </span>
+    </p>
   );
 }
 
@@ -631,6 +658,9 @@ export function ChurchModulesPage() {
           </h2>
           {data?.terms && !data.terms.isAccepted ? (
             <TermsAlert terms={data.terms} />
+          ) : null}
+          {data?.terms?.announced ? (
+            <AnnouncedTermsLine announced={data.terms.announced} />
           ) : null}
           {data && modules ? (
             <ModulesList

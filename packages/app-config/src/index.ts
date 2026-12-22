@@ -106,6 +106,11 @@ export const appConfigSchema = z.object({
      */
     applyLockWaitMs: positiveInt,
   }),
+  /** Billing (spec #1550). */
+  billing: z.object({
+    /** A paid Module's Trial: its start day and the days after it, in the Church's time zone. */
+    trialDays: positiveInt,
+  }),
   /** The Owner handing the Church on (spec #1544). */
   ownershipTransfer: z.object({
     /**
@@ -233,6 +238,7 @@ export const appConfig = appConfigSchema.parse({
     applyBatchSize: 20,
     applyLockWaitMs: 5 * SECOND_MS,
   },
+  billing: { trialDays: 30 },
   ownershipTransfer: {
     defaultWaitHours: 24,
     completionIntervalMs: MINUTE_MS,

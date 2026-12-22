@@ -848,6 +848,20 @@
       "when": 1797901717783,
       "tag": "0120_scheduling_launch_prices",
       "breakpoints": true
+    },
+    {
+      "idx": 121,
+      "version": "7",
+      "when": 1797907972940,
+      "tag": "0121_module_trial",
+      "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1797907975271,
+      "tag": "0122_existing_churches_trial",
+      "breakpoints": true
     }
   ]
 }

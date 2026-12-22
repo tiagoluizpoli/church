@@ -1,4 +1,4 @@
-import { churchModule, member, priceTable } from '@church/db';
+import { member, priceTable } from '@church/db';
 import { m } from '@church/i18n/messages';
 import { resetClock, setTestClock } from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
@@ -19,12 +19,14 @@ import {
   actionsOf,
   buildModuleChurches,
   buildPerson,
-  CHURCH,
   DAY_MS,
   dateAfter,
   moduleCalls,
   NOW,
+  neverTurnedOn,
+  SEEDED_TRIAL,
   stateOf,
+  trialsOf,
 } from '@/tests/test-support/church-modules';
 import { buildPrice } from '@/tests/test-support/price-table';
 import {
@@ -56,8 +58,8 @@ afterEach(() => {
 /** Olga, Ada, Abe and Pat: four `member` rows. */
 const FIRST_RANGE = { memberCount: 4, memberRange: { from: 0, upTo: 150 } };
 
-const turnOff = () =>
-  db.delete(churchModule).where(eq(churchModule.churchId, CHURCH));
+/** Never turned on: no record, no Trial. */
+const turnOff = () => neverTurnedOn();
 
 const deleteSchedulingPrices = () =>
   db.delete(priceTable).where(eq(priceTable.module, 'scheduling'));
@@ -82,6 +84,7 @@ describe("the list price for the Church's Member Range", () => {
           isOn: true,
           turningOff: null,
           listPriceReais: 50,
+          ...SEEDED_TRIAL,
         },
       ],
       openCycles: [],
@@ -168,6 +171,7 @@ describe('a paid Module with no price in effect', () => {
       message: m.error_module_price_missing({}, { locale: 'pt-BR' }),
     });
     expect(await stateOf()).toBeUndefined();
+    expect(await trialsOf()).toEqual([]);
     expect(await actionsOf()).toEqual([]);
   });
 

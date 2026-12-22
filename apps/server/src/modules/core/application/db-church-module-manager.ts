@@ -263,6 +263,7 @@ export class DbChurchModuleManager implements IChurchModuleManager {
       memberRange,
       modules: prices,
     } = await this.billing.findListPrices({ churchId, modules, at: now(), tx });
+    const trials = await this.billing.findTrials({ churchId, modules, tx });
     return {
       memberCount,
       memberRange,
@@ -278,6 +279,8 @@ export class DbChurchModuleManager implements IChurchModuleManager {
             latestAt: turningOff.latestAt,
           },
           listPriceReais: prices[index]?.priceReais ?? null,
+          trial: trials[index]?.trial ?? null,
+          chargeableFrom: trials[index]?.chargeableFrom ?? null,
         };
       }),
       openCycles: openCycles.map(({ name, endDate }) => ({ name, endDate })),

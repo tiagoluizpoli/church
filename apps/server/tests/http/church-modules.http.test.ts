@@ -42,6 +42,7 @@ import {
   moduleCalls,
   NOW,
   OTHER_CHURCH,
+  SEEDED_TRIAL,
   stateOf,
 } from '@/tests/test-support/church-modules';
 import {
@@ -78,7 +79,7 @@ afterEach(async () => {
 });
 
 /** At the launch price for Olga, Ada, Abe and Pat's Member Range. */
-const PRICED = { listPriceReais: 50 };
+const PRICED = { listPriceReais: 50, ...SEEDED_TRIAL };
 const ON = { module: 'scheduling', isOn: true, turningOff: null, ...PRICED };
 const OFF = { module: 'scheduling', isOn: false, turningOff: null, ...PRICED };
 const RANGE = { memberCount: 4, memberRange: { from: 0, upTo: 150 } };

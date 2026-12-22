@@ -5,6 +5,7 @@ import { asc, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BillingModuleSwitch } from '@/modules/billing/application/billing-module-switch';
 import { DrizzleMemberCountRepository } from '@/modules/billing/infrastructure/repositories/drizzle-member-count.repository';
+import { DrizzleModuleTrialRepository } from '@/modules/billing/infrastructure/repositories/drizzle-module-trial.repository';
 import { DrizzlePriceTableRepository } from '@/modules/billing/infrastructure/repositories/drizzle-price-table.repository';
 import { DbChurchModuleManager } from '@/modules/core/application/db-church-module-manager';
 import { RunningTimeBlockReader } from '@/modules/core/application/running-time-block-reader';
@@ -30,14 +31,18 @@ import {
   DAY_MS,
   HOUR_MS,
   NOW,
+  SEEDED_TRIAL,
 } from '@/tests/test-support/church-modules';
 import { buildPrice, LAUNCHED_AT } from '@/tests/test-support/price-table';
 
 /** Billing as the composition root builds it. */
 const buildBilling = () =>
   new BillingModuleSwitch({
+    churchRepository: new DrizzleChurchRepository({ db }),
     memberCountRepository: new DrizzleMemberCountRepository({ db }),
+    moduleTrialRepository: new DrizzleModuleTrialRepository({ db }),
     priceTableRepository: new DrizzlePriceTableRepository({ db }),
+    config: appConfig,
   });
 
 /** The made-up second paid Module's price for the Churches' Member Range. */
@@ -158,8 +163,17 @@ describe('two changes in one request', () => {
             isOn: false,
             turningOff: null,
             listPriceReais: 50,
+            ...SEEDED_TRIAL,
           },
-          { module: 'kids', isOn: true, turningOff: null, listPriceReais: 30 },
+          {
+            module: 'kids',
+            isOn: true,
+            turningOff: null,
+            listPriceReais: 30,
+            ...SEEDED_TRIAL,
+            // Started by this turn-on, on the seeded Trial's day.
+            trial: { ...SEEDED_TRIAL.trial, startedAt: NOW },
+          },
         ],
         openCycles: [],
       },
@@ -276,6 +290,7 @@ describe('what Billing answers the Module switch', () => {
         ),
       },
       listPriceReais: 50,
+      ...SEEDED_TRIAL,
     };
     const view = async () => (await manager.getModules({ churchId })).modules;
     expect((await view())[0]).toEqual(waiting);
@@ -291,6 +306,7 @@ describe('what Billing answers the Module switch', () => {
       isOn: false,
       turningOff: null,
       listPriceReais: 50,
+      ...SEEDED_TRIAL,
     });
   });
 });

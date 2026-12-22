@@ -133,6 +133,7 @@ export function buildManagers({
     schedulingMinistryRepository,
     priceTableRepository,
     memberCountRepository,
+    moduleTrialRepository,
     unitOfWork,
   },
   services: {
@@ -696,8 +697,11 @@ export function buildManagers({
       }),
       unitOfWork,
       billing: new BillingModuleSwitch({
+        churchRepository,
         memberCountRepository,
+        moduleTrialRepository,
         priceTableRepository,
+        config,
       }),
       switchableModules,
       config,

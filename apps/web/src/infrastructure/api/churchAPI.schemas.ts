@@ -5649,6 +5649,16 @@ export type GetChurchModules200ModulesItemTurningOff = {
   latestAt: string;
 } | null;
 
+/**
+ * @nullable
+ */
+export type GetChurchModules200ModulesItemTrial = {
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  startedAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  lastDay: string;
+} | null;
+
 export type GetChurchModules200ModulesItem = {
   module: string;
   isOn: boolean;
@@ -5660,6 +5670,13 @@ export type GetChurchModules200ModulesItem = {
      * @nullable
      */
   listPriceReais: number | null;
+  /** @nullable */
+  trial: GetChurchModules200ModulesItemTrial;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+     */
+  chargeableFrom: string | null;
 };
 
 export type GetChurchModules200OpenCyclesItem = {
@@ -5750,6 +5767,16 @@ export type UpdateChurchModules200ModulesItemTurningOff = {
   latestAt: string;
 } | null;
 
+/**
+ * @nullable
+ */
+export type UpdateChurchModules200ModulesItemTrial = {
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  startedAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  lastDay: string;
+} | null;
+
 export type UpdateChurchModules200ModulesItem = {
   module: string;
   isOn: boolean;
@@ -5761,6 +5788,13 @@ export type UpdateChurchModules200ModulesItem = {
      * @nullable
      */
   listPriceReais: number | null;
+  /** @nullable */
+  trial: UpdateChurchModules200ModulesItemTrial;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+     */
+  chargeableFrom: string | null;
 };
 
 export type UpdateChurchModules200OpenCyclesItem = {

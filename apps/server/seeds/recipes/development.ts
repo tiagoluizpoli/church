@@ -295,6 +295,7 @@ interface LoadChurchDirectoryInput {
   passwordHash: string;
   userIdByEmail: Map<string, string>;
   objectStorage?: ObjectStorage;
+  anchor: CalendarDay;
 }
 
 /** One loaded Church directory, as the planning data built on it needs it. */
@@ -310,6 +311,7 @@ async function loadChurchDirectory({
   passwordHash,
   userIdByEmail,
   objectStorage,
+  anchor,
 }: LoadChurchDirectoryInput): Promise<SeededChurchDirectory> {
   const { church, adminInvitationId } = await buildProvisionedChurch({
     db,
@@ -322,6 +324,7 @@ async function loadChurchDirectory({
       kind: 'church-admin-invitation',
       parentIds: [blueprint.church.slug],
     }),
+    trialStartDay: anchor,
   });
   await buildChurchSettings({
     db,
@@ -859,12 +862,14 @@ export function createDevelopmentRecipe({
         passwordHash,
         userIdByEmail,
         objectStorage,
+        anchor,
       });
       const { church: secondChurch } = await loadChurchDirectory({
         db,
         blueprint: blueprint.second,
         passwordHash,
         userIdByEmail,
+        anchor,
       });
       const { church } = primary;
 

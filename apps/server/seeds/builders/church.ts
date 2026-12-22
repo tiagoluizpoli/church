@@ -18,6 +18,7 @@ import {
 } from '@church/db';
 import { detectSocialNetwork } from '@church/domain-rules/social-networks';
 import type { ObjectStorage } from '@lunalabs/file-storage';
+import type { CalendarDay } from '@lunalabs/time';
 import { and, eq, inArray } from 'drizzle-orm';
 import sharp from 'sharp';
 import { ensurePlatformOperator } from '../../src/scripts/ensure-platform-operator';
@@ -28,6 +29,7 @@ import type {
   ChurchSocialLinkBlueprint,
 } from '../blueprints/directory/types';
 import type { SeedWriter } from '../recipe';
+import { buildSchedulingTrial } from './billing';
 import { deriveSeedId } from './derived-id';
 import { storeChurchLogo } from '@/modules/core/application/church-logo-pipeline';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
@@ -42,6 +44,8 @@ export interface BuildProvisionedChurchInput {
   timezone: string;
   adminEmail: string;
   adminInvitationId: string;
+  /** The day Volunteer Scheduling's Trial started: the seed's base date; omitted, today. */
+  trialStartDay?: CalendarDay;
 }
 
 export interface ProvisionedChurch {
@@ -65,6 +69,7 @@ export async function buildProvisionedChurch({
   timezone,
   adminEmail,
   adminInvitationId,
+  trialStartDay,
 }: BuildProvisionedChurchInput): Promise<ProvisionedChurch> {
   const operator = await ensurePlatformOperator({
     db,
@@ -81,6 +86,12 @@ export async function buildProvisionedChurch({
     invitationId: adminInvitationId,
     // The seed redeems the invitation itself, so its path is already spent.
     reportRedemptionPath: false,
+  });
+  await buildSchedulingTrial({
+    db,
+    churchId: provisioned.church.id,
+    timezone,
+    startDay: trialStartDay,
   });
 
   return {
@@ -361,6 +372,8 @@ export interface BuildChurchInput {
   name: string;
   slug: string;
   timezone: string;
+  /** The day Volunteer Scheduling's Trial started; omitted, today. */
+  trialStartDay?: CalendarDay;
 }
 
 /**
@@ -376,8 +389,16 @@ export async function buildChurch({
   name,
   slug,
   timezone,
+  trialStartDay,
 }: BuildChurchInput): Promise<ChurchRecord> {
-  return await createChurch({ db, id, name, slug, timezone });
+  const built = await createChurch({ db, id, name, slug, timezone });
+  await buildSchedulingTrial({
+    db,
+    churchId: id,
+    timezone,
+    startDay: trialStartDay,
+  });
+  return built;
 }
 
 export interface BuildChurchMembershipInput {

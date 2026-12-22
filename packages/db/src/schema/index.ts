@@ -1,3 +1,4 @@
+export * from './billing/module-trial';
 export * from './billing/price-table';
 export * from './core/actually-serves';
 export * from './core/auth';

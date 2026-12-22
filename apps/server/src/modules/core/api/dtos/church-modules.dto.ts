@@ -35,6 +35,15 @@ export const churchModulesResponseSchema = z.object({
        * included; null with no price in effect, and then it can't be turned on.
        */
       listPriceReais: z.number().int().nullable(),
+      /**
+       * Its Trial, from its first turn-on; null before it. The last day is in
+       * the Church's time zone. It never starts again.
+       */
+      trial: z
+        .object({ startedAt: instantSchema, lastDay: calendarDaySchema })
+        .nullable(),
+      /** The day it costs money from, in the Church's time zone; null with no Trial. */
+      chargeableFrom: calendarDaySchema.nullable(),
     }),
   ),
   /** Open Cycles that haven't ended, newest first. */

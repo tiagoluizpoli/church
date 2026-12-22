@@ -1,7 +1,10 @@
+import pg from 'pg';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stubLocalMode } from './shared-services-env';
 import { resetE2eDatabase } from '@/e2e-database-reset';
 
+const E2E_URL =
+  'postgresql://postgres:postgres@localhost:5444/church_develop_e2e';
 const DEVELOPMENT_URL = 'postgresql://postgres:postgres@localhost:5444/church';
 
 function resetEnv(): void {
@@ -51,5 +54,38 @@ describe('resetE2eDatabase target resolution', () => {
     await expect(resetE2eDatabase()).rejects.toThrow(
       /is outside the managed "church" namespace/,
     );
+  });
+});
+
+/** What the reset sends the E2E database, with no server behind the pool. */
+describe('resetE2eDatabase truncation', () => {
+  beforeEach(stubLocalMode);
+
+  afterEach(() => {
+    resetEnv();
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
+
+  it('empties every table but the Price Table, platform data a migration wrote once', async () => {
+    process.env.CHURCH_EXEC_PURPOSE = 'e2e';
+    process.env.DATABASE_URL = E2E_URL;
+    process.env.CHURCH_WORKTREE = 'develop';
+    const sent: string[] = [];
+    vi.spyOn(pg.Pool.prototype, 'query').mockImplementation(((text: string) => {
+      sent.push(text);
+      return Promise.resolve({
+        rows: ['church', 'price_table', 'module_trial'].map((tablename) => ({
+          tablename,
+        })),
+      });
+    }) as never);
+    vi.spyOn(pg.Pool.prototype, 'end').mockResolvedValue(undefined as never);
+
+    await resetE2eDatabase();
+
+    expect(sent.slice(1)).toEqual([
+      'TRUNCATE TABLE "church", "module_trial" RESTART IDENTITY CASCADE',
+    ]);
   });
 });

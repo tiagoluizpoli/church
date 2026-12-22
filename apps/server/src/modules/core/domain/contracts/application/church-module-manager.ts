@@ -8,6 +8,7 @@ import type {
   IModuleSwitchBilling,
   MemberRangeView,
   ModuleListPrice,
+  ModuleTrialView,
   TurnOnRefusalReason,
 } from './module-switch-billing';
 import type { IRunningTimeBlockReader } from './running-time-block-reader';
@@ -25,7 +26,8 @@ export interface GetChurchModulesInput {
 
 /** One Module as its Church's Admins read it. */
 export interface ChurchModuleView
-  extends Pick<ChurchModule, 'module' | 'isOn'> {
+  extends Pick<ChurchModule, 'module' | 'isOn'>,
+    Pick<ModuleTrialView, 'trial' | 'chargeableFrom'> {
   turningOff: Pick<ModuleTurnOff, 'requestedAt' | 'latestAt'> | null;
   listPriceReais: ModuleListPrice['priceReais'];
 }

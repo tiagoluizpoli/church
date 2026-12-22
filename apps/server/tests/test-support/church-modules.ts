@@ -7,6 +7,7 @@ import {
   eventTimeBlock,
   identityAudit,
   ministrySchedulingSettings,
+  moduleTrial,
 } from '@church/db';
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import {
@@ -15,7 +16,7 @@ import {
   parseInstant,
   toDate,
 } from '@lunalabs/time';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import pg from 'pg';
 import { expect } from 'vitest';
 import type { UserHeaderApp } from './user-header-app';
@@ -32,6 +33,15 @@ export const NOW = parseInstant({ value: '2026-11-01T10:00:00.000Z' });
 export const MINUTE_MS = 60 * 1000;
 export const HOUR_MS = 60 * MINUTE_MS;
 export const DAY_MS = 24 * HOUR_MS;
+
+/**
+ * The Trial the seed builder starts with each Church on `NOW`'s day, at 00:00
+ * on 01/11 in São Paulo: free to 30/11, costing money from 01/12.
+ */
+export const SEEDED_TRIAL = {
+  trial: { startedAt: '2026-11-01T03:00:00.000Z', lastDay: '2026-11-30' },
+  chargeableFrom: '2026-12-01',
+};
 
 export const after = (ms: number): Instant =>
   addMilliseconds({ instant: NOW, milliseconds: ms });
@@ -154,6 +164,35 @@ export async function stateOf(churchId = CHURCH) {
       ),
     );
   return row;
+}
+
+/** The Church's stored Trial rows, as the database has them. */
+export const trialsOf = (churchId = CHURCH) =>
+  db
+    .select()
+    .from(moduleTrial)
+    .where(eq(moduleTrial.churchId, churchId))
+    .orderBy(asc(moduleTrial.module));
+
+/** Every Module that is on with no Trial row, in any Church: none may be. */
+export async function modulesOnWithoutTrial() {
+  return await db
+    .select({ churchId: churchModule.churchId, module: churchModule.module })
+    .from(churchModule)
+    .leftJoin(
+      moduleTrial,
+      and(
+        eq(moduleTrial.churchId, churchModule.churchId),
+        eq(moduleTrial.module, churchModule.module),
+      ),
+    )
+    .where(and(eq(churchModule.isOn, true), isNull(moduleTrial.churchId)));
+}
+
+/** A Church that never had Volunteer Scheduling on: no row, no Trial. */
+export async function neverTurnedOn(churchId = CHURCH) {
+  await db.delete(churchModule).where(eq(churchModule.churchId, churchId));
+  await db.delete(moduleTrial).where(eq(moduleTrial.churchId, churchId));
 }
 
 /**

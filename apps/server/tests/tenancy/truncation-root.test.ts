@@ -32,6 +32,7 @@ import {
   ministryMembershipTeam,
   ministryParticipation,
   ministrySchedulingSettings,
+  moduleTrial,
   notification,
   outboxMessage,
   ownershipTransfer,
@@ -333,6 +334,14 @@ async function seedEveryTenantedTable(): Promise<void> {
   await testDb.insert(runtimeConfiguration).values({
     code: 'email_delivery_mode',
     value: 'mailpit',
+  });
+
+  await testDb.insert(moduleTrial).values({
+    churchId: IDS.church,
+    module: 'scheduling',
+    startedAt: new Date('2026-06-01T12:00:00Z'),
+    lastDay: new Date('2026-06-30T00:00:00Z'),
+    chargeableFrom: new Date('2026-07-01T00:00:00Z'),
   });
 
   await testDb.insert(priceTable).values({

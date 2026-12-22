@@ -41,5 +41,9 @@ export const priceTable = pgTable(
       table.effectiveFrom,
     ),
     check('price_table_price_check', sql`${table.priceReais} > 0`),
+    check(
+      'price_table_member_range_check',
+      sql`${table.memberRange} between 1 and 6`,
+    ),
   ],
 );

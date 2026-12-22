@@ -27,7 +27,7 @@ function isBefore(days: CalendarDayComparisonInput): boolean {
   return compareCalendarDays(days) < 0;
 }
 
-/** The latest row in effect at `at`; a later-added one wins a tie. */
+/** The latest row in effect at `at`: the rows come by effective-from, then by id. */
 function priceOn({ prices, module, memberRange, at }: PriceOnInput) {
   return prices.findLast(
     (row) =>

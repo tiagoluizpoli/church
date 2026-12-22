@@ -43,6 +43,11 @@ export interface ModuleRowProps {
   onNotice: (notice: ModuleNotice | undefined) => void;
 }
 
+export interface TrialMeaningInput {
+  item: ChurchModule;
+  timeZone: string;
+}
+
 export interface TurnOffMeaningProps {
   openCycles: OpenCycle[];
 }

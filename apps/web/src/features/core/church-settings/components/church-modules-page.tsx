@@ -1,5 +1,15 @@
+import { appConfig } from '@church/app-config';
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
+import {
+  addCalendarDays,
+  type CalendarDay,
+  compareCalendarDays,
+  formatDayAndMonth,
+  now,
+  parseCalendarDay,
+  today,
+} from '@lunalabs/time';
 import { Check } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -28,6 +38,7 @@ import type {
   ModuleRowProps,
   ModulesDraft,
   ModulesListProps,
+  TrialMeaningInput,
   TurnOffMeaningProps,
 } from '@/features/core/church-settings/components/church-modules-page.types';
 import { LeaveGuard } from '@/shared/components/leave-guard';
@@ -107,6 +118,46 @@ function pricePerMonth(priceReais: number): string {
   return m.church_modules_price_per_month({ price });
 }
 
+const dayAndMonth = (day: CalendarDay) => formatDayAndMonth({ day });
+
+/**
+ * What a flipped switch means for the Module's Trial, in the Church's days: a
+ * first turn-on starts it, one inside it is free to its last day, one after it
+ * costs money from today; a turn-off inside it loses the days left.
+ */
+function trialMeaning({
+  item: { isOn, trial, listPriceReais },
+  timeZone,
+}: TrialMeaningInput): string | null {
+  const churchToday = today({ instant: now(), timeZone });
+  if (isOn) {
+    if (!trial) return null;
+    const lastDay = parseCalendarDay({ value: trial.lastDay });
+    const isInTrial = compareCalendarDays({
+      left: churchToday,
+      right: lastDay,
+    });
+    return isInTrial <= 0
+      ? m.church_modules_trial_off({ date: dayAndMonth(lastDay) })
+      : null;
+  }
+  if (listPriceReais === null) return null;
+  const price = pricePerMonth(listPriceReais);
+  if (!trial) {
+    const days = appConfig.billing.trialDays;
+    const lastDay = addCalendarDays({ day: churchToday, days: days - 1 });
+    return m.church_modules_trial_new({
+      days,
+      date: dayAndMonth(lastDay),
+      price,
+    });
+  }
+  const lastDay = parseCalendarDay({ value: trial.lastDay });
+  return compareCalendarDays({ left: churchToday, right: lastDay }) <= 0
+    ? m.church_modules_trial_back({ date: dayAndMonth(lastDay) })
+    : m.church_modules_trial_used({ price });
+}
+
 function confirmLabel(count: number): string {
   if (count === 0) return m.church_modules_confirm();
   return count === 1
@@ -155,6 +206,9 @@ function ModuleRow({
   // Fails closed, as the server does: no price, no turning on.
   const cannotTurnOn = !isOn && listPriceReais === null;
   const { churchTimezone } = useTimezone();
+  const trialText = unsaved
+    ? trialMeaning({ item, timeZone: churchTimezone })
+    : null;
   const cancel = useCancelModuleTurnOff();
   const switchRef = useRef<HTMLElement>(null);
   const id = useId();
@@ -246,6 +300,7 @@ function ModuleRow({
                 : m.church_modules_already_changed()}
             </p>
           ) : null}
+          {trialText ? <p className="font-medium">{trialText}</p> : null}
           {unsaved && isOn ? <TurnOffMeaning openCycles={openCycles} /> : null}
           {unsaved && !isOn ? (
             <ul className="list-disc space-y-1 ps-5">

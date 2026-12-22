@@ -1,4 +1,5 @@
 import { m } from '@church/i18n/messages';
+import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -70,7 +71,13 @@ const answer = (): GetChurchModules200 => ({
 });
 
 beforeEach(() => {
-  stored = { isOn: true, turningOff: null, listPriceReais: 99 };
+  stored = {
+    isOn: true,
+    turningOff: null,
+    listPriceReais: 99,
+    trial: null,
+    chargeableFrom: null,
+  };
   range = { memberCount: 212, memberRange: { from: 151, upTo: 500 } };
   openCycles = OPEN_CYCLES;
   running = false;
@@ -131,6 +138,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  resetClock();
   queryClient.clear();
   focusManager.setFocused(undefined);
   vi.useRealTimers();
@@ -217,7 +225,7 @@ describe('who opens Módulos', () => {
 
 describe('a Module with no price in effect', () => {
   beforeEach(() => {
-    stored = { isOn: false, turningOff: null, listPriceReais: null };
+    stored = { ...stored, isOn: false, listPriceReais: null };
   });
 
   it('says so, and its switch is disabled and turns nothing on', async () => {
@@ -233,7 +241,7 @@ describe('a Module with no price in effect', () => {
   });
 
   it('can still be turned off while on', async () => {
-    stored = { isOn: true, turningOff: null, listPriceReais: null };
+    stored = { ...stored, isOn: true, listPriceReais: null };
     open();
     await flip();
     await userEvent.click(button(CONFIRM_ONE));
@@ -246,7 +254,7 @@ describe('a Module with no price in effect', () => {
   });
 
   it('drops a turn-on whose price went away before the save, and says so', async () => {
-    stored = { isOn: false, turningOff: null, listPriceReais: 99 };
+    stored = { ...stored, isOn: false, listPriceReais: 99 };
     open();
     await flip();
     stored.listPriceReais = null;
@@ -257,6 +265,91 @@ describe('a Module with no price in effect', () => {
     ).toBeVisible();
     expect(await theSwitch()).not.toBeChecked();
     expect(screen.queryByText(UNSAVED)).toBeNull();
+  });
+});
+
+describe("a flipped row and the Module's Trial", () => {
+  /** 23:30 on 21/12 in São Paulo, already 22/12 in UTC. */
+  const NIGHT = '2026-12-22T02:30:00.000Z';
+  const trialTo = (lastDay: string) => ({
+    trial: { startedAt: '2026-12-01T12:00:00.000Z', lastDay },
+    chargeableFrom: '2027-01-20',
+  });
+  const rowText = async () => {
+    await flip();
+    return screen.getByRole('listitem', { name: NAME });
+  };
+
+  beforeEach(() => {
+    setTestClock({ instant: parseInstant({ value: NIGHT }) });
+  });
+
+  it("on, never tried: 30 free days to the Church's day 29 days on, then the price", async () => {
+    stored = { ...stored, isOn: false };
+    open();
+
+    expect(await rowText()).toHaveTextContent(
+      '30 dias grátis, até 19/01. Depois, R$ 99/mês.',
+    );
+  });
+
+  it('on again inside its Trial: free to its last day', async () => {
+    stored = { ...stored, isOn: false, ...trialTo('2027-01-19') };
+    open();
+
+    const row = await rowText();
+    expect(row).toHaveTextContent(
+      'Volta no período de teste: grátis até 19/01.',
+    );
+    expect(row).not.toHaveTextContent('30 dias grátis');
+  });
+
+  it('on again on its last day is still inside it', async () => {
+    stored = { ...stored, isOn: false, ...trialTo('2026-12-21') };
+    open();
+
+    expect(await rowText()).toHaveTextContent(
+      'Volta no período de teste: grátis até 21/12.',
+    );
+  });
+
+  it('on again after its Trial: charged from now, pro-rated', async () => {
+    stored = { ...stored, isOn: false, ...trialTo('2026-12-20') };
+    open();
+
+    const row = await rowText();
+    expect(row).toHaveTextContent(
+      'Passa a ser cobrado a R$ 99/mês, mais um valor proporcional aos dias que faltam deste mês.',
+    );
+    expect(row).not.toHaveTextContent('grátis');
+  });
+
+  it('off inside its Trial: at once, and the days left are lost', async () => {
+    stored = { ...stored, ...trialTo('2027-01-19') };
+    open();
+
+    const row = await rowText();
+    expect(row).toHaveTextContent(
+      'Desliga agora. Os dias de teste que faltam (até 19/01) se perdem.',
+    );
+    expect(row).toHaveTextContent('Nada é apagado.');
+  });
+
+  it('off after its Trial says nothing of it', async () => {
+    stored = { ...stored, ...trialTo('2026-12-20') };
+    open();
+
+    const row = await rowText();
+    expect(row).not.toHaveTextContent('Desliga agora');
+    expect(row).not.toHaveTextContent('teste');
+  });
+
+  it('says nothing of a Trial while nothing is flipped', async () => {
+    stored = { ...stored, isOn: false, ...trialTo('2027-01-19') };
+    open();
+    await theSwitch();
+
+    expect(screen.queryByText('grátis', { exact: false })).toBeNull();
   });
 });
 
@@ -506,7 +599,7 @@ describe('a turn-off that waits', () => {
     stored.turningOff = WAITING;
     open();
     await screen.findByText('Desligando');
-    stored = { isOn: false, turningOff: null, listPriceReais: 99 };
+    stored = { ...stored, isOn: false, turningOff: null, listPriceReais: 99 };
     await userEvent.click(button('Cancelar desligamento'));
 
     expect(
@@ -563,7 +656,7 @@ describe('a turn-off that waits', () => {
     await waitFor(() => expect(reads).toBe(2));
     expect(screen.getByText('Desligando')).toBeVisible();
 
-    stored = { isOn: false, turningOff: null, listPriceReais: 99 };
+    stored = { ...stored, isOn: false, turningOff: null, listPriceReais: 99 };
     await act(() => vi.advanceTimersByTimeAsync(MINUTE_MS + 1000));
     expect(await screen.findByText('Desligada')).toBeVisible();
     await waitFor(() => expect(accessHasScheduling).toBe(false));

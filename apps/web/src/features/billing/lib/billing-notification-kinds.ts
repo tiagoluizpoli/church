@@ -1,7 +1,7 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import { formatCalendarDay, parseCalendarDay } from '@lunalabs/time';
-import { Receipt } from 'lucide-react';
+import { ReceiptText } from 'lucide-react';
 import type { BillingNotificationKind } from '@/features/billing/lib/billing-notification-kinds.types';
 import type {
   NotificationCategoryDisplay,
@@ -16,7 +16,7 @@ import { formatInstantOf } from '@/shared/utils/church-time';
  */
 export const billingNotificationCategory: NotificationCategoryDisplay = {
   label: () => m.notification_category_billing(),
-  Icon: Receipt,
+  Icon: ReceiptText,
   tone: 'church',
   offeredTo: ({ access, churchId }) =>
     access.can({ permission: 'billing:bills.view', record: { churchId } }),

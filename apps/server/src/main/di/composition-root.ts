@@ -3,6 +3,10 @@ import { db } from '@church/db';
 import { env } from '@church/env/server';
 import { PruneSentOutboxJob } from '@lunalabs/notifications';
 import { type TimedJob, TimedWorkRunner } from '@lunalabs/timed-work';
+import {
+  buildPaymentProvider,
+  selectBillingProvider,
+} from './billing-provider';
 import { buildAuth } from './build-auth';
 import { buildControllers } from './build-controllers';
 import { buildManagers } from './build-managers';
@@ -28,6 +32,19 @@ export function createCompositionRoot(
       undoWindowSeconds: env.UNDO_WINDOW_SECONDS,
     });
   const database = overrides.db ?? db;
+  // Checked before anything else is built: a wrong BILLING_PROVIDER stops startup.
+  const billingProvider = selectBillingProvider({
+    setting: env.BILLING_PROVIDER,
+    environment: env.CHURCH_ENVIRONMENT,
+    asaas: {
+      apiKey: env.ASAAS_API_KEY,
+      webhookToken: env.ASAAS_WEBHOOK_TOKEN,
+    },
+  });
+  const paymentProvider =
+    overrides.paymentProvider !== undefined
+      ? overrides.paymentProvider
+      : buildPaymentProvider({ choice: billingProvider, database });
 
   const repositories = buildRepositories({ config, database, overrides });
   const services = buildServices({ overrides });
@@ -111,6 +128,7 @@ export function createCompositionRoot(
     },
     errorReportTunnel: config.errorReportTunnel,
     errorReporter: services.errorReporter,
+    paymentProvider,
     locale: {
       localeCookieName: config.localeCookieName,
       defaultLocale: config.defaultLocale,

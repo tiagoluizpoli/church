@@ -88,9 +88,10 @@ export const invitation = pgTable(
       withTimezone: true,
       mode: 'date',
     }).notNull(),
-    inviterId: text('inviter_id')
-      .notNull()
-      .references(() => user.id, { onDelete: 'restrict' }),
+    /** Empty once the sender deletes their account (spec #1545): the invitation stays valid. */
+    inviterId: text('inviter_id').references(() => user.id, {
+      onDelete: 'restrict',
+    }),
     /** Closure facts recorded by the redemption transitions; null on rows closed before they existed. */
     acceptedAt: timestamp('accepted_at', { withTimezone: true, mode: 'date' }),
     acceptedById: text('accepted_by_id').references(() => user.id, {

@@ -8,8 +8,8 @@ import {
 } from '@lunalabs/time';
 import { ReceiptText } from 'lucide-react';
 import type { BillingNoticeModulePrice } from '@/features/billing/lib/billing-notice-module-price.types';
-import type { BillingNoticeRange } from '@/features/billing/lib/billing-notice-range.types';
 import type { BillingNotificationKind } from '@/features/billing/lib/billing-notification-kinds.types';
+import { formatCount, rangeText } from '@/shared/billing/member-range-text';
 import type {
   NotificationCategoryDisplay,
   NotificationKinds,
@@ -41,22 +41,6 @@ function price(priceReais: number): string {
     currency: 'BRL',
     maximumFractionDigits: 0,
   }).format(priceReais);
-}
-
-const formatCount = (count: number) =>
-  new Intl.NumberFormat(getLocale()).format(count);
-
-/** A Member Range in words, as Módulos shows it: "faixa de 151 a 500 membros". */
-function rangeText({ from, upTo }: BillingNoticeRange): string {
-  if (upTo === null) {
-    return m.church_modules_range_last({ above: formatCount(from - 1) });
-  }
-  return from === 0
-    ? m.church_modules_range_first({ upTo: formatCount(upTo) })
-    : m.church_modules_range_between({
-        from: formatCount(from),
-        upTo: formatCount(upTo),
-      });
 }
 
 /** Each paid Module with its price per month, in one sentence's list. */

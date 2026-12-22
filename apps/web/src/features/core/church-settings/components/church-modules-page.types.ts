@@ -1,6 +1,7 @@
 import type {
   GetChurchModules200,
   GetChurchModules200ModulesItem,
+  UpdateChurchModulesBody,
 } from '@/infrastructure/api/churchAPI.schemas';
 import type { SwitchableModule } from '@/shared/utils/module-state.types';
 
@@ -31,11 +32,21 @@ export interface IsUnsavedInput {
 /** The Terms of Use in effect, as the caller reads them; null with none. */
 export type ChurchTerms = GetChurchModules200['terms'];
 
+/** This month's pro-rated amount of each Module the unsaved switches turn on. */
+export type ProRatedAmounts = Partial<Record<SwitchableModule, number>>;
+
 export interface ModulesListProps {
   modules: ChurchModule[];
   openCycles: OpenCycle[];
   terms: ChurchTerms;
+  /** Told each time the unsaved switches change. */
+  onChanges: (changes: ModuleChange[]) => void;
+  /** Only for who may see the Church's bills. */
+  proRated: ProRatedAmounts;
 }
+
+/** An unsaved switch, as `previewNextBill` and `updateChurchModules` take it. */
+export type ModuleChange = UpdateChurchModulesBody['changes'][number];
 
 export interface TermsAlertProps {
   terms: NonNullable<ChurchTerms>;
@@ -51,6 +62,8 @@ export interface ModuleRowProps {
   isUnsaved: boolean;
   isSaving: boolean;
   notice: ModuleNotice | undefined;
+  /** In centavos, shown only to who may see the Church's bills. */
+  proRatedCentavos: number | undefined;
   onFlip: () => void;
   onNotice: (notice: ModuleNotice | undefined) => void;
 }
@@ -58,6 +71,7 @@ export interface ModuleRowProps {
 export interface TrialMeaningInput {
   item: ChurchModule;
   timeZone: string;
+  proRatedCentavos: number | undefined;
 }
 
 export interface TurnOffMeaningProps {

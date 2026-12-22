@@ -15,7 +15,7 @@ import {
 } from '@lunalabs/time';
 import { Link } from '@tanstack/react-router';
 import { Check, FileText } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -34,23 +34,33 @@ import {
   useAccessFollowsModules,
   useCancelModuleTurnOff,
   useChurchModules,
+  useNextBill,
   useSaveChurchModules,
 } from '@/features/core/church-settings/church-modules-queries';
 import type {
   ChurchModule,
   ChurchRange,
   IsUnsavedInput,
+  ModuleChange,
   ModuleNotice,
   ModuleRowProps,
   ModulesDraft,
   ModulesListProps,
+  ProRatedAmounts,
   TermsAlertProps,
   TermsLinkProps,
   TrialMeaningInput,
   TurnOffMeaningProps,
 } from '@/features/core/church-settings/components/church-modules-page.types';
+import {
+  formatCentavos,
+  NextBillPanel,
+  rangeText,
+} from '@/features/core/church-settings/components/next-bill-panel';
+import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { LeaveGuard } from '@/shared/components/leave-guard';
 import { RetryAlert } from '@/shared/components/retry-alert';
+import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import {
   formatCalendarDateOnly,
@@ -93,27 +103,13 @@ function isUnsaved({ item, draft }: IsUnsavedInput): boolean {
   return wanted !== undefined && wanted !== isOn && !turningOff && isPriced;
 }
 
-const formatCount = (count: number) =>
-  new Intl.NumberFormat(getLocale()).format(count);
-
-/** Today's member count and the Member Range it falls in. */
+/** This month's highest member count and the Member Range it falls in. */
 function countAndRange({ memberCount, memberRange }: ChurchRange) {
-  const { from, upTo } = memberRange;
-  const count = formatCount(memberCount);
-  const members =
-    memberCount === 1
-      ? m.church_modules_members_one({ count })
-      : m.church_modules_members_many({ count });
-  const lowest = formatCount(from);
-  const above = formatCount(from - 1);
-  const highest = upTo === null ? null : formatCount(upTo);
-  const range =
-    highest === null
-      ? m.church_modules_range_last({ above })
-      : from === 0
-        ? m.church_modules_range_first({ upTo: highest })
-        : m.church_modules_range_between({ from: lowest, upTo: highest });
-  return m.church_modules_count_and_range({ members, range });
+  const count = new Intl.NumberFormat(getLocale()).format(memberCount);
+  return m.church_modules_count_and_range({
+    members: m.church_modules_highest_count({ count }),
+    range: rangeText(memberRange),
+  });
 }
 
 /** A list price: whole reais, tax included. */
@@ -137,6 +133,7 @@ const dayAndMonth = (day: CalendarDay) => formatDayAndMonth({ day });
 function trialMeaning({
   item: { isOn, trial, listPriceReais },
   timeZone,
+  proRatedCentavos,
 }: TrialMeaningInput): string | null {
   const churchToday = today({ instant: now(), timeZone });
   if (isOn) {
@@ -167,7 +164,12 @@ function trialMeaning({
   const lastDay = parseCalendarDay({ value: trial.lastDay });
   return compareCalendarDays({ left: churchToday, right: lastDay }) <= 0
     ? m.church_modules_trial_back({ date: dayAndMonth(lastDay) })
-    : m.church_modules_trial_used({ price });
+    : proRatedCentavos === undefined
+      ? m.church_modules_trial_used({ price })
+      : m.church_modules_trial_used_amount({
+          price,
+          amount: formatCentavos(proRatedCentavos),
+        });
 }
 
 function confirmLabel(count: number): string {
@@ -248,6 +250,7 @@ function ModuleRow({
   isUnsaved: unsaved,
   isSaving,
   notice,
+  proRatedCentavos,
   onFlip,
   onNotice,
 }: ModuleRowProps) {
@@ -257,7 +260,7 @@ function ModuleRow({
   const cannotTurnOn = !isOn && listPriceReais === null;
   const { churchTimezone } = useTimezone();
   const trialText = unsaved
-    ? trialMeaning({ item, timeZone: churchTimezone })
+    ? trialMeaning({ item, timeZone: churchTimezone, proRatedCentavos })
     : null;
   const appliesNotBefore =
     turningOff && parseInstant({ value: turningOff.appliesNotBefore });
@@ -407,7 +410,13 @@ function ModuleRow({
 }
 
 /** A flipped switch is a draft; one button confirms them all, and the server's answer is what shows. */
-function ModulesList({ modules, openCycles, terms }: ModulesListProps) {
+function ModulesList({
+  modules,
+  openCycles,
+  terms,
+  onChanges,
+  proRated,
+}: ModulesListProps) {
   const save = useSaveChurchModules();
   const [draft, setDraft] = useState<ModulesDraft>({});
   const [isAccepting, setIsAccepting] = useState(false);
@@ -418,6 +427,11 @@ function ModulesList({ modules, openCycles, terms }: ModulesListProps) {
   const confirmRef = useRef<HTMLButtonElement>(null);
   const unsaved = modules.filter((item) => isUnsaved({ item, draft }));
   const count = unsaved.length;
+  const changes = unsaved.map(({ module, isOn }) => ({ module, isOn: !isOn }));
+  const changesKey = JSON.stringify(changes);
+  // The next Bill beside the list follows the draft.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the key stands for the changes
+  useEffect(() => onChanges(changes), [changesKey, onChanges]);
   // A paid Module turns on only with the Terms accepted, before or now.
   const needsTerms =
     terms !== null && !terms.isAccepted && unsaved.some(({ isOn }) => !isOn);
@@ -453,10 +467,6 @@ function ModulesList({ modules, openCycles, terms }: ModulesListProps) {
   const confirm = () => {
     if (count === 0 || save.isPending || isBlocked) return;
     setNotices({});
-    const changes = unsaved.map(({ module, isOn }) => ({
-      module,
-      isOn: !isOn,
-    }));
     const acceptedTermsVersion = accepts ? terms.version : undefined;
     save.mutate(
       { changes, acceptedTermsVersion },
@@ -483,6 +493,7 @@ function ModulesList({ modules, openCycles, terms }: ModulesListProps) {
             isUnsaved={unsaved.includes(item)}
             isSaving={save.isPending}
             notice={notices[item.module]}
+            proRatedCentavos={proRated[item.module]}
             onFlip={() => flip(item)}
             onNotice={(notice) =>
               setNotices({ ...notices, [item.module]: notice })
@@ -554,16 +565,41 @@ function ModulesList({ modules, openCycles, terms }: ModulesListProps) {
   );
 }
 
-/** What the whole Church has on (spec #1549): the Owner and Admins only. */
+/**
+ * What the whole Church has on (spec #1549): the Owner and Admins only. Who
+ * may see the Church's bills also gets the next Bill beside the list.
+ */
 export function ChurchModulesPage() {
   const modulesQuery = useChurchModules();
   const { data } = modulesQuery;
   useAccessFollowsModules(data?.modules);
+  const { access } = useCallerCapabilities();
+  const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
+  const seesBills = access.can({
+    permission: 'billing:bills.view',
+    record: { churchId },
+  });
+  const [changes, setChanges] = useState<ModuleChange[]>([]);
   const listTitleId = useId();
   const includedTitleId = useId();
   const modules = data?.modules.flatMap(({ module, ...state }) =>
     isKnown(module) ? [{ ...state, module }] : [],
   );
+  const drafted = useNextBill({
+    changes,
+    enabled: seesBills && changes.length > 0,
+  });
+  // Only an answer for these very changes: never the one left from before.
+  const proRated: ProRatedAmounts = {};
+  if (seesBills && drafted.data && !drafted.isPlaceholderData) {
+    for (const line of drafted.data.lines) {
+      if (line.kind === 'pro-rated' && isKnown(line.module)) {
+        proRated[line.module] = line.amountCentavos;
+      }
+    }
+  }
+  const nameOf = (module: string) =>
+    isKnown(module) ? MODULE_TEXTS[module].name() : module;
 
   return (
     <WorkspacePage>
@@ -578,58 +614,67 @@ export function ChurchModulesPage() {
           </p>
         ) : null}
       </WorkspaceIntroPanel>
-      <section
-        aria-labelledby={listTitleId}
-        className="surface-panel max-w-3xl space-y-4 p-4"
-      >
-        <h2 id={listTitleId} className="font-semibold text-lg">
-          {m.church_modules_list_title()}
-        </h2>
-        {data?.terms && !data.terms.isAccepted ? (
-          <TermsAlert terms={data.terms} />
-        ) : null}
-        {data && modules ? (
-          <ModulesList
-            modules={modules}
-            openCycles={data.openCycles}
-            terms={data.terms}
-          />
-        ) : modulesQuery.isError ? (
-          <RetryAlert
-            testId="church-modules-error"
-            message={m.church_modules_load_failed()}
-            onRetry={() => modulesQuery.refetch()}
-          />
-        ) : (
-          <Pending label={m.church_modules_loading()}>
-            <Skeleton className="h-28 w-full" />
-          </Pending>
-        )}
-      </section>
-      <section
-        aria-labelledby={includedTitleId}
-        className="surface-panel max-w-3xl space-y-3 p-4"
-      >
-        <div className="space-y-1">
-          <h2 id={includedTitleId} className="font-semibold text-lg">
-            {m.church_modules_included_title()}
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,48rem)_minmax(18rem,24rem)]">
+        <section
+          aria-labelledby={listTitleId}
+          className="surface-panel max-w-3xl space-y-4 p-4 lg:col-start-1"
+        >
+          <h2 id={listTitleId} className="font-semibold text-lg">
+            {m.church_modules_list_title()}
           </h2>
-          <p className="text-muted-foreground text-sm">
-            {m.church_modules_included_description()}
-          </p>
-        </div>
-        <ul className="grid gap-2 text-sm sm:grid-cols-2">
-          {INCLUDED.map((label) => (
-            <li key={label()} className="flex items-start gap-2">
-              <Check
-                aria-hidden
-                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-              />
-              {label()}
-            </li>
-          ))}
-        </ul>
-      </section>
+          {data?.terms && !data.terms.isAccepted ? (
+            <TermsAlert terms={data.terms} />
+          ) : null}
+          {data && modules ? (
+            <ModulesList
+              modules={modules}
+              openCycles={data.openCycles}
+              terms={data.terms}
+              onChanges={setChanges}
+              proRated={proRated}
+            />
+          ) : modulesQuery.isError ? (
+            <RetryAlert
+              testId="church-modules-error"
+              message={m.church_modules_load_failed()}
+              onRetry={() => modulesQuery.refetch()}
+            />
+          ) : (
+            <Pending label={m.church_modules_loading()}>
+              <Skeleton className="h-28 w-full" />
+            </Pending>
+          )}
+        </section>
+        {seesBills ? (
+          <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+            <NextBillPanel changes={changes} nameOf={nameOf} />
+          </div>
+        ) : null}
+        <section
+          aria-labelledby={includedTitleId}
+          className="surface-panel max-w-3xl space-y-3 p-4 lg:col-start-1"
+        >
+          <div className="space-y-1">
+            <h2 id={includedTitleId} className="font-semibold text-lg">
+              {m.church_modules_included_title()}
+            </h2>
+            <p className="text-muted-foreground text-sm">
+              {m.church_modules_included_description()}
+            </p>
+          </div>
+          <ul className="grid gap-2 text-sm sm:grid-cols-2">
+            {INCLUDED.map((label) => (
+              <li key={label()} className="flex items-start gap-2">
+                <Check
+                  aria-hidden
+                  className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                />
+                {label()}
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
     </WorkspacePage>
   );
 }

@@ -73,6 +73,7 @@ function sectorManager(
     unitOfWork: createUnitOfWorkFake({ tx }),
     archiveBlockerAnswers,
     churchModuleRepository: { listOn: vi.fn(async () => modulesOn) } as never,
+    churchAccessRepository: { lockChurch: vi.fn() } as never,
   });
   return { manager, sectorRepository, tx };
 }

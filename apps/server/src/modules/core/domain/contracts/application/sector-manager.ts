@@ -3,6 +3,7 @@ import type { MinistryId } from '../../branded-ids/ministry-id';
 import type { SectorId } from '../../branded-ids/sector-id';
 import type { Sector } from '../../entities/sector';
 import type { ArchiveBlockerAnswer } from '@/modules/core/domain/contracts/infrastructure/archive-blocker-answer';
+import type { ChurchAccessRepository } from '@/modules/core/domain/contracts/infrastructure/church-access.repository';
 import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
 import type { SectorRepository } from '@/modules/core/domain/contracts/infrastructure/sector.repository';
@@ -62,6 +63,8 @@ export interface DbSectorManagerDependencies {
   archiveBlockerAnswers: ArchiveBlockerAnswer[];
   /** Tells each answer whether its Module is on. */
   churchModuleRepository: ChurchModuleRepository;
+  /** The Church lock a Module switch takes, held before the Module state is read. */
+  churchAccessRepository: ChurchAccessRepository;
 }
 
 export interface LockActiveMinistryInput {

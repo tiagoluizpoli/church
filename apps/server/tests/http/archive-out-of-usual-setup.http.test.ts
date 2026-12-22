@@ -21,6 +21,7 @@ import {
 } from 'vitest';
 import { DbMinistryRoleManager } from '@/modules/core/application/db-ministry-role-manager';
 import { DbSectorManager } from '@/modules/core/application/db-sector-manager';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
 import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
 import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
@@ -40,6 +41,7 @@ import {
   testDb as db,
   truncateAll,
 } from '@/tests/integration/repositories/setup';
+import { raceOnChurchLock } from '@/tests/test-support/church-lock-holder';
 import {
   buildModuleChurches,
   CHURCH,
@@ -218,6 +220,8 @@ const archive = ({ item, id, church = louvor, payload }: ArchiveInput) =>
   });
 
 const CONFIRMED = { confirmRemoval: true };
+
+type Reply = Awaited<ReturnType<typeof archive>>;
 
 /** The headcount lines of one Louvor block, as stored. */
 const linesOf = (
@@ -428,6 +432,40 @@ describe.each(items)('archiving a $item while Volunteer Scheduling is on', ({
   });
 });
 
+describe.each(
+  items,
+)('archiving a $item while an Admin turns Volunteer Scheduling on', ({
+  item,
+  code,
+  idOf,
+}) => {
+  it('turn-on first: the archive reads it on and refuses as before', async () => {
+    await switchTo(false);
+    const before = await everyUsualSetup();
+
+    const [turned, archived] = (await raceOnChurchLock({
+      churchId: CHURCH,
+      racers: [
+        () => turn({ isOn: true }),
+        () => archive({ item, id: idOf(louvor), payload: CONFIRMED }),
+      ],
+    })) as [Reply, Reply];
+
+    expect(turned.statusCode).toBe(200);
+    expect(archived.statusCode).toBe(409);
+    expect(archived.json()).toMatchObject({
+      error: code,
+      blockers: [
+        expect.objectContaining({ kind: 'usual_setup' }),
+        expect.objectContaining({ kind: 'usual_setup' }),
+      ],
+    });
+    expect(archived.json().removable).toBeUndefined();
+    expect(await everyUsualSetup()).toEqual(before);
+    expect(await archivedAt(item, idOf(louvor))).toBeNull();
+  });
+});
+
 describe('a confirmed archive that fails after the lines are removed', () => {
   /** The archive's last write fails, once it has seen the lines gone in its own transaction. */
   const failAfterRemoval = async (tx: TransactionContext) => {
@@ -446,6 +484,7 @@ describe('a confirmed archive that fails after the lines are removed', () => {
     unitOfWork: new DrizzleUnitOfWork({ db }),
     archiveBlockerAnswers: [new DrizzleSchedulingArchiveBlockers({ db })],
     churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
+    churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
   });
   const scope = () => ({
     churchId: CHURCH as never,

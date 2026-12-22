@@ -3,6 +3,7 @@ import type { MinistryId } from '../../branded-ids/ministry-id';
 import type { RoleId } from '../../branded-ids/role-id';
 import type { Role } from '../../entities/role';
 import type { ArchiveBlockerAnswer } from '@/modules/core/domain/contracts/infrastructure/archive-blocker-answer';
+import type { ChurchAccessRepository } from '@/modules/core/domain/contracts/infrastructure/church-access.repository';
 import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
 import type { RoleRepository } from '@/modules/core/domain/contracts/infrastructure/role.repository';
@@ -65,6 +66,8 @@ export interface DbMinistryRoleManagerDependencies {
   archiveBlockerAnswers: ArchiveBlockerAnswer[];
   /** Tells each answer whether its Module is on. */
   churchModuleRepository: ChurchModuleRepository;
+  /** The Church lock a Module switch takes, held before the Module state is read. */
+  churchAccessRepository: ChurchAccessRepository;
 }
 
 export interface EnsureActiveMinistryInput {

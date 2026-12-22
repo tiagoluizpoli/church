@@ -14,6 +14,7 @@ import type {
   RenameMinistryRoleInput,
 } from '../domain/contracts/application/ministry-role-manager';
 import type { ArchiveBlockerAnswer } from '../domain/contracts/infrastructure/archive-blocker-answer';
+import type { ChurchAccessRepository } from '../domain/contracts/infrastructure/church-access.repository';
 import type { ChurchModuleRepository } from '../domain/contracts/infrastructure/church-module.repository';
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
@@ -28,6 +29,7 @@ export class DbMinistryRoleManager implements IMinistryRoleManager {
   private readonly unitOfWork: UnitOfWork;
   private readonly archiveBlockerAnswers: ArchiveBlockerAnswer[];
   private readonly churchModuleRepository: ChurchModuleRepository;
+  private readonly churchAccessRepository: ChurchAccessRepository;
 
   constructor({
     ministryRepository,
@@ -35,12 +37,14 @@ export class DbMinistryRoleManager implements IMinistryRoleManager {
     unitOfWork,
     archiveBlockerAnswers,
     churchModuleRepository,
+    churchAccessRepository,
   }: DbMinistryRoleManagerDependencies) {
     this.ministryRepository = ministryRepository;
     this.roleRepository = roleRepository;
     this.unitOfWork = unitOfWork;
     this.archiveBlockerAnswers = archiveBlockerAnswers;
     this.churchModuleRepository = churchModuleRepository;
+    this.churchAccessRepository = churchAccessRepository;
   }
 
   async list(input: ListMinistryRolesInput): Promise<Role[]> {
@@ -65,6 +69,8 @@ export class DbMinistryRoleManager implements IMinistryRoleManager {
     confirmRemoval = false,
   }: ArchiveMinistryRoleInput): Promise<void> {
     await this.unitOfWork.run(async (tx) => {
+      // A turn-on waits for this archive, so no Cycle opens on the lines it removes.
+      await this.churchAccessRepository.lockChurch({ churchId, tx });
       await this.ensureActiveMinistry({ churchId, ministryId, tx });
       // The update lock makes fresh-use writes (which share-lock the Role)
       // either commit before the blocker read or see the archive and refuse.
@@ -75,7 +81,6 @@ export class DbMinistryRoleManager implements IMinistryRoleManager {
         tx,
       });
       const at = now();
-      // A turn-on racing this read is no harm: it doesn't read these uses.
       const modulesOn = await this.churchModuleRepository.listOn({
         churchId,
         tx,

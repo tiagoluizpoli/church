@@ -257,6 +257,7 @@ export function buildManagers({
       unitOfWork,
       archiveBlockerAnswers,
       churchModuleRepository,
+      churchAccessRepository,
     });
   const sectorManager =
     overrides.sectorManager ??
@@ -266,6 +267,7 @@ export function buildManagers({
       unitOfWork,
       archiveBlockerAnswers,
       churchModuleRepository,
+      churchAccessRepository,
     });
   const ministryInvitationManager =
     overrides.ministryInvitationManager ??

@@ -834,6 +834,20 @@
       "when": 1797893998830,
       "tag": "0118_person_links_refuse",
       "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1797901711984,
+      "tag": "0119_price_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1797901717783,
+      "tag": "0120_scheduling_launch_prices",
+      "breakpoints": true
     }
   ]
 }

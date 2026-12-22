@@ -257,8 +257,16 @@ export class DbChurchModuleManager implements IChurchModuleManager {
       from: toDateColumn({ day: churchToday }),
       tx,
     });
+    const { switchableModules: modules } = this;
+    const {
+      memberCount,
+      memberRange,
+      modules: prices,
+    } = await this.billing.findListPrices({ churchId, modules, at: now(), tx });
     return {
-      modules: this.switchableModules.map((module) => {
+      memberCount,
+      memberRange,
+      modules: modules.map((module, index) => {
         // No record means off.
         const state = stored.find((row) => row.module === module);
         const { isOn = false, turningOff = null } = state ?? {};
@@ -269,6 +277,7 @@ export class DbChurchModuleManager implements IChurchModuleManager {
             requestedAt: turningOff.requestedAt,
             latestAt: turningOff.latestAt,
           },
+          listPriceReais: prices[index]?.priceReais ?? null,
         };
       }),
       openCycles: openCycles.map(({ name, endDate }) => ({ name, endDate })),

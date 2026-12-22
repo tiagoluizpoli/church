@@ -3,6 +3,7 @@ import {
   invitation,
   organization,
   outboxMessage,
+  priceTable,
   runtimeConfiguration,
   session,
   user,
@@ -24,6 +25,10 @@ import {
   testDb,
   truncateAll,
 } from '@/tests/integration/repositories/setup';
+import {
+  buildLaunchPrices,
+  LAUNCH_PRICES,
+} from '@/tests/test-support/price-table';
 
 const DATABASE_URL = getIntegrationDatabaseUrl();
 const pool = new pg.Pool({ connectionString: DATABASE_URL, max: 1 });
@@ -98,11 +103,12 @@ function run({
   });
 }
 
-/** Rows in every `public` table except the preserved operator configuration. */
+/** Rows in every `public` table except the preserved operator configuration and platform data. */
 async function applicationRows(): Promise<number> {
   const { rows } = await pool.query<{ tablename: string }>(
     `SELECT tablename FROM pg_tables
-     WHERE schemaname = 'public' AND tablename <> 'runtime_configuration'`,
+     WHERE schemaname = 'public'
+       AND tablename NOT IN ('runtime_configuration', 'price_table')`,
   );
   let total = 0;
   for (const { tablename } of rows) {
@@ -112,6 +118,15 @@ async function applicationRows(): Promise<number> {
     total += result.rows[0]?.n ?? 0;
   }
   return total;
+}
+
+/** The Price Table's prices, as the launch wrote them. */
+async function prices() {
+  const rows = await testDb
+    .select({ priceReais: priceTable.priceReais })
+    .from(priceTable)
+    .orderBy(priceTable.memberRange);
+  return rows.map(({ priceReais }) => priceReais);
 }
 
 async function countOf(table: typeof user | typeof session) {
@@ -130,6 +145,7 @@ describe('environment reset', () => {
     await seed();
     seededUsers = await countOf(user);
     await testDb.insert(runtimeConfiguration).values(DELIVERY_MODE);
+    await buildLaunchPrices();
     await testDb.insert(session).values({
       id: 'session-1',
       token: 'token-1',
@@ -151,7 +167,7 @@ describe('environment reset', () => {
     await pool.end();
   });
 
-  it('clean: backs up first, then empties application data, sessions and email, keeping operator configuration', async () => {
+  it('clean: backs up first, then empties application data, sessions and email, keeping operator configuration and the Price Table', async () => {
     const result = await run({
       argv: ['clean', '--environment', 'staging'],
     });
@@ -173,6 +189,7 @@ describe('environment reset', () => {
     expect(await testDb.select().from(runtimeConfiguration)).toMatchObject([
       DELIVERY_MODE,
     ]);
+    expect(await prices()).toEqual(LAUNCH_PRICES);
   });
 
   it("clean on development also empties the environment's storage bucket, after the backup", async () => {
@@ -247,7 +264,7 @@ describe('environment reset', () => {
     expect(await testDb.select().from(organization)).toHaveLength(1);
   });
 
-  it('demo: replaces the data with the development seed, keeping operator configuration', async () => {
+  it('demo: replaces the data with the development seed, keeping operator configuration and the Price Table', async () => {
     await run({
       argv: ['demo', '--environment', 'development'],
       runtimeEnvironment: 'development',
@@ -266,6 +283,7 @@ describe('environment reset', () => {
     expect(await testDb.select().from(runtimeConfiguration)).toMatchObject([
       DELIVERY_MODE,
     ]);
+    expect(await prices()).toEqual(LAUNCH_PRICES);
   });
 
   describe('refuses before any backup or deletion', () => {

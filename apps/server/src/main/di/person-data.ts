@@ -1,3 +1,4 @@
+import { BILLING_PERSON_DATA } from '@/modules/billing/domain/person-data/billing-person-data';
 import { CORE_PERSON_DATA } from '@/modules/core/domain/person-data/core-person-data';
 import type { PersonDataDeclaration } from '@/modules/core/domain/person-data/person-data-declaration';
 import {
@@ -14,6 +15,7 @@ import { SCHEDULING_PERSON_DATA } from '@/modules/scheduling/domain/person-data/
  */
 export const PERSON_DATA_DECLARATIONS: readonly PersonDataDeclaration[] = [
   CORE_PERSON_DATA,
+  BILLING_PERSON_DATA,
   SCHEDULING_PERSON_DATA,
   NOTIFICATIONS_PERSON_DATA,
   EMAIL_PERSON_DATA,

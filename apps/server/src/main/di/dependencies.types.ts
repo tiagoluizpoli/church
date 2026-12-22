@@ -5,6 +5,8 @@ import type { ObjectStorage } from '@lunalabs/file-storage';
 import type { IOutboxDrainer } from '@lunalabs/notifications';
 import type { TimedJobRepository } from '@lunalabs/timed-work';
 import type { ChurchPermissionQuestion } from './permission-catalog.types';
+import type { MemberCountRepository } from '@/modules/billing/domain/contracts/infrastructure/member-count.repository';
+import type { PriceTableRepository } from '@/modules/billing/domain/contracts/infrastructure/price-table.repository';
 import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
 import type { IActiveChurchSelectionManager } from '@/modules/core/domain/contracts/application/active-church-selection-manager';
 import type { IAuthorityGuard } from '@/modules/core/domain/contracts/application/authority-guard';
@@ -161,6 +163,8 @@ export interface CompositionRootDependencies {
   ministryMembershipRepository: MinistryMembershipRepository;
   membershipSchedulingRepository: MembershipSchedulingRepository;
   schedulingMinistryRepository: SchedulingMinistryRepository;
+  priceTableRepository: PriceTableRepository;
+  memberCountRepository: MemberCountRepository;
   unitOfWork: UnitOfWork;
   // Services
   emailSender: EmailSender;

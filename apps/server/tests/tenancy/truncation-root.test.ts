@@ -35,6 +35,7 @@ import {
   notification,
   outboxMessage,
   ownershipTransfer,
+  priceTable,
   role,
   runtimeConfiguration,
   scheduleLastTold,
@@ -332,6 +333,14 @@ async function seedEveryTenantedTable(): Promise<void> {
   await testDb.insert(runtimeConfiguration).values({
     code: 'email_delivery_mode',
     value: 'mailpit',
+  });
+
+  await testDb.insert(priceTable).values({
+    module: 'scheduling',
+    memberRange: 1,
+    priceReais: 50,
+    effectiveFrom: new Date('2030-01-01T00:00:00Z'),
+    announcedAt: new Date('2030-01-01T00:00:00Z'),
   });
 
   await testDb.insert(timedJob).values({

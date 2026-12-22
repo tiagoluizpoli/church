@@ -23,6 +23,7 @@ import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildMinistry } from '@/seeds/builders/ministry';
 import { testDb as db } from '@/tests/integration/repositories/setup';
+import { buildLaunchPrices } from '@/tests/test-support/price-table';
 
 export const CHURCH = '93333333-3333-4333-8333-333333333333';
 export const OTHER_CHURCH = '94444444-4444-4444-8444-444444444444';
@@ -63,8 +64,12 @@ export async function buildPerson({
   }
 }
 
-/** Two Churches: Olga owns the first, Ada and Abe are its Admins; Bea owns the other. */
+/**
+ * Two Churches: Olga owns the first, Ada and Abe are its Admins; Bea owns the
+ * other. With the launch prices, so a paid Module can be turned on.
+ */
 export async function buildModuleChurches() {
+  await buildLaunchPrices();
   for (const [id, slug] of [
     [CHURCH, 'modules-a'],
     [OTHER_CHURCH, 'modules-b'],

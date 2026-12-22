@@ -14,6 +14,10 @@ export const CORE_ERROR_TABLE: Record<CoreErrorCode, ErrorEntry> = {
     status: 409,
     message: m.error_module_turn_off_not_pending,
   },
+  MODULE_PRICE_MISSING: {
+    status: 409,
+    message: m.error_module_price_missing,
+  },
   NOT_FOUND: { status: 404, message: m.error_not_found },
   ACTIVE_CHURCH_SELECTION_REQUIRED: {
     status: 409,

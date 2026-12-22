@@ -8,6 +8,14 @@ const MODULE_CHANGES_MAX = 20;
 const moduleNameSchema = z.string().min(1).max(MODULE_NAME_MAX_LENGTH);
 
 export const churchModulesResponseSchema = z.object({
+  /** The Church's members, counted live. */
+  memberCount: z.number().int(),
+  /** The Member Range the count falls in. */
+  memberRange: z.object({
+    from: z.number().int(),
+    /** Null for the last Range, which has no upper boundary. */
+    upTo: z.number().int().nullable(),
+  }),
   /** The Modules a Church turns on or off. One that is always on isn't here. */
   modules: z.array(
     z.object({
@@ -22,6 +30,11 @@ export const churchModulesResponseSchema = z.object({
           latestAt: instantSchema,
         })
         .nullable(),
+      /**
+       * Its price per month for the Church's Member Range, in whole reais, tax
+       * included; null with no price in effect, and then it can't be turned on.
+       */
+      listPriceReais: z.number().int().nullable(),
     }),
   ),
   /** Open Cycles that haven't ended, newest first. */

@@ -4,6 +4,8 @@ import { addMilliseconds, resetClock, setTestClock } from '@lunalabs/time';
 import { asc, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BillingModuleSwitch } from '@/modules/billing/application/billing-module-switch';
+import { DrizzleMemberCountRepository } from '@/modules/billing/infrastructure/repositories/drizzle-member-count.repository';
+import { DrizzlePriceTableRepository } from '@/modules/billing/infrastructure/repositories/drizzle-price-table.repository';
 import { DbChurchModuleManager } from '@/modules/core/application/db-church-module-manager';
 import { RunningTimeBlockReader } from '@/modules/core/application/running-time-block-reader';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
@@ -29,6 +31,23 @@ import {
   HOUR_MS,
   NOW,
 } from '@/tests/test-support/church-modules';
+import { buildPrice, LAUNCHED_AT } from '@/tests/test-support/price-table';
+
+/** Billing as the composition root builds it. */
+const buildBilling = () =>
+  new BillingModuleSwitch({
+    memberCountRepository: new DrizzleMemberCountRepository({ db }),
+    priceTableRepository: new DrizzlePriceTableRepository({ db }),
+  });
+
+/** The made-up second paid Module's price for the Churches' Member Range. */
+const buildKidsPrice = () =>
+  buildPrice({
+    module: 'kids',
+    memberRange: 1,
+    priceReais: 30,
+    effectiveFrom: LAUNCHED_AT,
+  });
 
 /** Writes the Module on, then fails: the change before it must not stay. */
 class FailingOnRepository extends DrizzleChurchModuleRepository {
@@ -43,7 +62,7 @@ class FailingOnRepository extends DrizzleChurchModuleRepository {
 /** The manager as the composition root builds it, for an app with two paid Modules. */
 function buildManager(
   churchModuleRepository: DrizzleChurchModuleRepository,
-  billing: IModuleSwitchBilling = new BillingModuleSwitch(),
+  billing: IModuleSwitchBilling = buildBilling(),
 ) {
   return new DbChurchModuleManager({
     authorityManager: {
@@ -85,7 +104,7 @@ function turnKidsOnAndSchedulingOff(
 
 /** Billing's answers as today, with the one given replaced. */
 function billingWith(answer: Partial<IModuleSwitchBilling>) {
-  return Object.assign(new BillingModuleSwitch(), answer);
+  return Object.assign(buildBilling(), answer);
 }
 
 /** Whether another transaction can take the Church lock now, waiting at most a moment. */
@@ -116,6 +135,7 @@ describe('two changes in one request', () => {
     setTestClock({ instant: NOW });
     await truncateAll();
     await buildModuleChurches();
+    await buildKidsPrice();
   });
 
   afterEach(() => {
@@ -130,9 +150,16 @@ describe('two changes in one request', () => {
     expect(outcome).toEqual({
       kind: 'applied',
       view: {
+        memberCount: 4,
+        memberRange: { from: 0, upTo: 150 },
         modules: [
-          { module: 'scheduling', isOn: false, turningOff: null },
-          { module: 'kids', isOn: true, turningOff: null },
+          {
+            module: 'scheduling',
+            isOn: false,
+            turningOff: null,
+            listPriceReais: 50,
+          },
+          { module: 'kids', isOn: true, turningOff: null, listPriceReais: 30 },
         ],
         openCycles: [],
       },
@@ -165,6 +192,7 @@ describe('what Billing answers the Module switch', () => {
     setTestClock({ instant: NOW });
     await truncateAll();
     await buildModuleChurches();
+    await buildKidsPrice();
   });
 
   afterEach(() => {
@@ -247,6 +275,7 @@ describe('what Billing answers the Module switch', () => {
           DAY_MS + appConfig.moduleTurnOff.defaultMaxWaitHours * HOUR_MS,
         ),
       },
+      listPriceReais: 50,
     };
     const view = async () => (await manager.getModules({ churchId })).modules;
     expect((await view())[0]).toEqual(waiting);
@@ -261,6 +290,7 @@ describe('what Billing answers the Module switch', () => {
       module: 'scheduling',
       isOn: false,
       turningOff: null,
+      listPriceReais: 50,
     });
   });
 });

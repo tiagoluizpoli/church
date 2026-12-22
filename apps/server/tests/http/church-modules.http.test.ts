@@ -77,8 +77,11 @@ afterEach(async () => {
   await expectAuditTellsTheState(OTHER_CHURCH);
 });
 
-const ON = { module: 'scheduling', isOn: true, turningOff: null };
-const OFF = { module: 'scheduling', isOn: false, turningOff: null };
+/** At the launch price for Olga, Ada, Abe and Pat's Member Range. */
+const PRICED = { listPriceReais: 50 };
+const ON = { module: 'scheduling', isOn: true, turningOff: null, ...PRICED };
+const OFF = { module: 'scheduling', isOn: false, turningOff: null, ...PRICED };
+const RANGE = { memberCount: 4, memberRange: { from: 0, upTo: 150 } };
 
 /** What a Scheduling operation answers Ada: the gate, seen from outside. */
 async function schedulingAnswers() {
@@ -96,7 +99,7 @@ describe('reading the Modules', () => {
     const res = await read();
 
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ modules: [ON], openCycles: [] });
+    expect(res.json()).toEqual({ ...RANGE, modules: [ON], openCycles: [] });
   });
 
   it('reads a Module with no record as off', async () => {
@@ -147,7 +150,7 @@ describe('a change with nothing running', () => {
     const res = await turn({ isOn: false });
 
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ modules: [OFF], openCycles: [] });
+    expect(res.json()).toEqual({ ...RANGE, modules: [OFF], openCycles: [] });
     expect(await stateOf()).toEqual({
       churchId: CHURCH,
       module: 'scheduling',
@@ -344,6 +347,7 @@ describe('a turn-off while a block runs', () => {
   const WAITING = {
     module: 'scheduling',
     isOn: true,
+    ...PRICED,
     turningOff: {
       requestedAt: '2026-11-01T10:00:00.000Z',
       latestAt: '2026-11-02T10:00:00.000Z',

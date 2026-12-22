@@ -6,6 +6,8 @@ import type { ChurchModule, ModuleTurnOff } from '../../entities/church-module';
 import type { IAuthorityManager } from './authority-manager';
 import type {
   IModuleSwitchBilling,
+  MemberRangeView,
+  ModuleListPrice,
   TurnOnRefusalReason,
 } from './module-switch-billing';
 import type { IRunningTimeBlockReader } from './running-time-block-reader';
@@ -25,6 +27,7 @@ export interface GetChurchModulesInput {
 export interface ChurchModuleView
   extends Pick<ChurchModule, 'module' | 'isOn'> {
   turningOff: Pick<ModuleTurnOff, 'requestedAt' | 'latestAt'> | null;
+  listPriceReais: ModuleListPrice['priceReais'];
 }
 
 export interface OpenCycleView {
@@ -33,6 +36,9 @@ export interface OpenCycleView {
 }
 
 export interface ChurchModulesView {
+  /** The Church's members, counted live, and the Member Range they fall in. */
+  memberCount: number;
+  memberRange: MemberRangeView;
   /** Every Module a Church can turn on or off, in the app's fixed order. */
   modules: ChurchModuleView[];
   /** Open Cycles that haven't ended in the Church's own day, newest first. */

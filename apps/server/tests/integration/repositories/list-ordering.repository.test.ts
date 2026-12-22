@@ -237,7 +237,7 @@ describe('repository list ordering', () => {
 
   describe('roles', () => {
     // The Cycle builder's volunteer cards list a volunteer's Roles in this order.
-    it('listByMinistry returns roles by name, then id', async () => {
+    it('listByMinistry returns roles by name as localeCompare reads it, then id', async () => {
       const { seed, churchId } = await seedBase();
       const ministry = await buildMinistry({
         db,
@@ -245,12 +245,15 @@ describe('repository list ordering', () => {
         id: uuid(20),
         name: 'Roles',
       });
-      // Expected: Áudio (1), baixo (2), Vocal (3), Vocal archived (4).
+      // Expected: Ana Maria (1), Anabela (2), Áudio (3), baixo (4), Vocal (5),
+      // Vocal archived (6). A space counts, so Ana Maria comes first.
       for (const [n, name] of [
-        [4, 'Vocal'],
-        [3, 'Vocal'],
-        [2, 'baixo'],
-        [1, 'Áudio'],
+        [6, 'Vocal'],
+        [5, 'Vocal'],
+        [4, 'baixo'],
+        [3, 'Áudio'],
+        [2, 'Anabela'],
+        [1, 'Ana Maria'],
       ] as const) {
         await buildRole({
           db,
@@ -260,11 +263,11 @@ describe('repository list ordering', () => {
           name,
         });
         // An archived Role may share an active one's name.
-        if (n === 4)
+        if (n === 6)
           await db
             .update(role)
             .set({ archivedAt: new Date('2026-08-01T00:00:00.000Z') })
-            .where(eq(role.id, uuid(4)));
+            .where(eq(role.id, uuid(6)));
       }
       const rows = await new DrizzleRoleRepository({ db }).listByMinistry({
         churchId,
@@ -275,6 +278,8 @@ describe('repository list ordering', () => {
         uuid(2),
         uuid(3),
         uuid(4),
+        uuid(5),
+        uuid(6),
       ]);
     });
   });

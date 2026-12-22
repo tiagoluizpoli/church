@@ -15,6 +15,7 @@ import {
   type ProvisionChurchResult,
   provisionChurch,
 } from './provision-church';
+import { setPrice } from './set-price';
 
 const OPERATOR_ENVIRONMENTS = ['development', 'staging', 'production'] as const;
 type OperatorEnvironment = (typeof OPERATOR_ENVIRONMENTS)[number];
@@ -23,6 +24,7 @@ const USAGE = [
   'Usage:',
   '  operator setup-identity --environment <env>',
   '  operator provision-church --environment <env> --name <name> [--slug <slug>] --admin-email <email> [--base-url <url>]',
+  '  operator set-price --environment <env> --module <module> --range <1-6> --reais <whole reais> --effective-from <UTC instant>',
 ].join('\n');
 
 export interface RunOperatorCommandInput {
@@ -119,6 +121,19 @@ export async function runOperatorCommand({
       operatorUserId: operator.id,
       baseUrl: flags.get('base-url'),
     });
+  }
+
+  if (command === 'set-price') {
+    const [requested, module, range, reais, effectiveFrom] = requireFlags({
+      flags,
+      names: ['environment', 'module', 'range', 'reais', 'effective-from'],
+    }) as [string, string, string, string, string];
+    assertTarget({ requested, connected });
+    await setPrice({ db, module, range, reais, effectiveFrom });
+    console.log(
+      `Price set: ${module}, Member Range ${range}, R$ ${reais} from ${effectiveFrom}.`,
+    );
+    return undefined;
   }
 
   throw new Error(`Unknown command "${command ?? ''}".\n${USAGE}`);

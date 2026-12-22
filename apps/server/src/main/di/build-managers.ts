@@ -7,6 +7,7 @@ import { buildChurchNotifier } from './build-church-notifier';
 import type { BuildManagersInput, Managers } from './build-managers.types';
 import { buildNotificationKinds } from './build-notification-kinds';
 import { inboxKinds } from './notification-kinds';
+import { SWITCHABLE_MODULES } from './switchable-modules';
 import { BillingModuleSwitch } from '@/modules/billing/application/billing-module-switch';
 import { billingGrantedChurchRoles } from '@/modules/billing/domain/permissions/billing-permissions';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
@@ -74,7 +75,6 @@ import { SchedulingServedModule } from '@/modules/scheduling/application/schedul
 import { SchedulingVolunteerHomeAnswer } from '@/modules/scheduling/application/scheduling-volunteer-home-answer';
 import { SwapRequestCoverNotices } from '@/modules/scheduling/application/swap-request-cover-notices';
 import { UsualSetupStaffingSeeder } from '@/modules/scheduling/application/usual-setup-staffing-seeder';
-import { SCHEDULING_MODULE } from '@/modules/scheduling/domain/scheduling-module';
 import { schedulingNotificationRequestDataSchemas } from '@/modules/scheduling/domain/scheduling-notification-kinds';
 import { ProfileSeeder } from '@/modules/scheduling/domain/services/church-identity/profile-seeder';
 import { ShiftSplitter } from '@/modules/scheduling/domain/services/scheduling/shift-splitter';
@@ -679,8 +679,7 @@ export function buildManagers({
       notifications: coreNotifications,
       config,
     });
-  // The Modules a Church turns on or off; Core and Billing are always on.
-  const switchableModules = [SCHEDULING_MODULE];
+  const switchableModules = SWITCHABLE_MODULES;
   const churchModuleManager =
     overrides.churchModuleManager ??
     new DbChurchModuleManager({

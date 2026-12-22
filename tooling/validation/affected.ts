@@ -257,23 +257,34 @@ export interface IsWholeLocalRunInput {
   ci?: string;
 }
 
-/** Only a whole local run of its tier may reuse or record a gate pass; a narrowed or CI run stands for nothing. */
+/** Only a whole local run of its tier (or one that skips only E2E) may reuse or record a gate pass; a narrowed or CI run stands for nothing. */
 export function isWholeLocalRun({
   argumentsResult,
   ci,
 }: IsWholeLocalRunInput): boolean {
-  const { baseRef, dailyGate, dryRun, e2eSpecPaths, lane, onlyE2e, skipE2e } =
+  const { baseRef, dailyGate, dryRun, e2eSpecPaths, lane, onlyE2e } =
     argumentsResult;
   return (
     !ci &&
     !lane &&
     !dryRun &&
     !onlyE2e &&
-    !skipE2e &&
     !dailyGate &&
     !baseRef &&
     e2eSpecPaths.length === 0
   );
+}
+
+/**
+ * The tier a passed run records: a pass counts for a tier only when it ran
+ * every step that tier runs, on the same tree. `affected --skip-e2e` runs all
+ * of `no-docker`'s steps but no browser journeys, so it records `no-docker`.
+ */
+export function recordedTier({
+  skipE2e,
+  tier,
+}: Pick<ParseArgumentsResult, 'skipE2e' | 'tier'>): ValidationTier {
+  return skipE2e ? 'no-docker' : tier;
 }
 
 export function parseArguments({
@@ -523,7 +534,8 @@ export function buildValidationSteps({
     });
     // Always run: generating the document at both ends costs seconds, and no
     // changed-path rule can prove a change leaves it alone. The Develop Gate
-    // runs it here too; it skips itself for PRs into other branches.
+    // runs it here too; it skips itself for PRs into branches other than
+    // develop-modules or a spec branch.
     checkLane.push({
       args: ['run', 'validate:openapi-unchanged'],
       command: 'bun',
@@ -1355,15 +1367,17 @@ async function runCli({ argumentsResult, ending }: RunCliInput) {
         `\n### Gate summary${argumentsResult.lane ? ` (${argumentsResult.lane} lane)` : ''}\n\n${summary}\n\n### Selection reasons\n\n\`\`\`\n${explanation}\n\`\`\`\n`,
       );
     }
+    const passTier = recordedTier(argumentsResult);
     if (failed) process.exitCode = 1;
     // A pass is keyed by tree, which a reworded trailer keeps: never record
     // one whose journeys a trailer skipped.
     else if (
       tree &&
       mergeBase &&
-      (tier === 'no-docker' || plan.journeyImpactAcknowledgements.length === 0)
+      (passTier === 'no-docker' ||
+        plan.journeyImpactAcknowledgements.length === 0)
     ) {
-      recordPass({ base: mergeBase, tier, tree });
+      recordPass({ base: mergeBase, tier: passTier, tree });
     }
   }
 }

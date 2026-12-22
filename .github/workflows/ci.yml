@@ -9,7 +9,10 @@ on:
     # and releases deploy from a published release, not from this run.
     branches: [develop, develop-modules]
   pull_request:
-    branches: [master, develop, develop-modules]
+    # spec/**: a ticket's draft PR into its spec branch runs the Develop Gate
+    # as the ticket's full check (docs/agents/tooling.md, "Ticket PR into its
+    # spec branch"). The deploy workflows run on pushes only, not on PRs.
+    branches: [master, develop, develop-modules, 'spec/**']
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -34,7 +37,7 @@ jobs:
   # The jobs share one service and environment definition (YAML anchors).
   develop-checks:
     name: Develop Gate / Checks + Tooling
-    if: github.event_name == 'pull_request' && (github.base_ref == 'develop' || github.base_ref == 'develop-modules')
+    if: github.event_name == 'pull_request' && (github.base_ref == 'develop' || github.base_ref == 'develop-modules' || startsWith(github.base_ref, 'spec/'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -143,7 +146,7 @@ jobs:
 
   develop-integration:
     name: Develop Gate / Integration
-    if: github.event_name == 'pull_request' && (github.base_ref == 'develop' || github.base_ref == 'develop-modules')
+    if: github.event_name == 'pull_request' && (github.base_ref == 'develop' || github.base_ref == 'develop-modules' || startsWith(github.base_ref, 'spec/'))
     runs-on: ubuntu-latest
     # The affected integration set can approach the full suite when a change
     # touches widely used server code; 10 minutes cancelled PR #938 (Nov 2026).
@@ -206,7 +209,7 @@ jobs:
 
   develop-unit:
     name: Develop Gate / Unit
-    if: github.event_name == 'pull_request' && (github.base_ref == 'develop' || github.base_ref == 'develop-modules')
+    if: github.event_name == 'pull_request' && (github.base_ref == 'develop' || github.base_ref == 'develop-modules' || startsWith(github.base_ref, 'spec/'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -267,7 +270,7 @@ jobs:
 
   develop-browser:
     name: Develop Gate / Browser Journeys
-    if: github.event_name == 'pull_request' && (github.base_ref == 'develop' || github.base_ref == 'develop-modules')
+    if: github.event_name == 'pull_request' && (github.base_ref == 'develop' || github.base_ref == 'develop-modules' || startsWith(github.base_ref, 'spec/'))
     runs-on: ubuntu-latest
     container: mcr.microsoft.com/playwright:v1.61.1-noble
     # A change that touches every area selects all 44 browser test files;
@@ -437,7 +440,7 @@ jobs:
     # worker's result isn't 'success', and 'if: always()' (mirroring its own
     # applicability condition) makes sure it still runs — and reports — even
     # if a worker failed outright.
-    if: always() && github.event_name == 'pull_request' && (github.base_ref == 'develop' || github.base_ref == 'develop-modules')
+    if: always() && github.event_name == 'pull_request' && (github.base_ref == 'develop' || github.base_ref == 'develop-modules' || startsWith(github.base_ref, 'spec/'))
     needs: [develop-checks, develop-integration, develop-unit, develop-browser]
     runs-on: ubuntu-latest
     timeout-minutes: 2

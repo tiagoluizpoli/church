@@ -1,0 +1,28 @@
+import type { AppConfig } from '@church/app-config';
+import type { BillingNotificationRequestSchemas } from '@/modules/billing/domain/billing-notification-kinds';
+import type { BillingAudienceRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-audience.repository';
+import type {
+  ModuleTrialRepository,
+  TrialNoticeState,
+} from '@/modules/billing/domain/contracts/infrastructure/module-trial.repository';
+import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
+import type { IModuleSwitchBilling } from '@/modules/core/domain/contracts/application/module-switch-billing';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
+
+export interface NotifyTrialEndingJobDependencies {
+  moduleTrialRepository: ModuleTrialRepository;
+  billingAudienceRepository: BillingAudienceRepository;
+  /** Billing's own list prices: the price a Module becomes after its Trial. */
+  listPrices: Pick<IModuleSwitchBilling, 'findListPrices'>;
+  notifications: IChurchNotifications<BillingNotificationRequestSchemas>;
+  unitOfWork: UnitOfWork;
+  policy: Pick<
+    AppConfig['billing'],
+    'trialNoticeDays' | 'trialNoticeIntervalMs'
+  >;
+}
+
+export interface SendTrialNoticeInput {
+  trial: TrialNoticeState;
+  daysBefore: number;
+}

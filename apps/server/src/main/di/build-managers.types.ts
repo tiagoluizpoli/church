@@ -46,6 +46,8 @@ export type Managers = Pick<
   | 'churchAccessManager'
   | 'churchModuleManager'
   | 'nextBillPreviewer'
+  | 'moduleSwitchBilling'
+  | 'billingNotifications'
   | 'ownershipTransferManager'
   | 'ministryMembershipManager'
 >;

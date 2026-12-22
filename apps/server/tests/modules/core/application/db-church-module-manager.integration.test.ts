@@ -4,10 +4,13 @@ import { addMilliseconds, resetClock, setTestClock } from '@lunalabs/time';
 import { asc, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BillingModuleSwitch } from '@/modules/billing/application/billing-module-switch';
+import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
+import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
 import { DrizzleMemberCountRepository } from '@/modules/billing/infrastructure/repositories/drizzle-member-count.repository';
 import { DrizzleModuleTrialRepository } from '@/modules/billing/infrastructure/repositories/drizzle-module-trial.repository';
 import { DrizzlePriceTableRepository } from '@/modules/billing/infrastructure/repositories/drizzle-price-table.repository';
 import { DrizzleTermsRepository } from '@/modules/billing/infrastructure/repositories/drizzle-terms.repository';
+import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import { DbChurchModuleManager } from '@/modules/core/application/db-church-module-manager';
 import { RunningTimeBlockReader } from '@/modules/core/application/running-time-block-reader';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
@@ -17,6 +20,7 @@ import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositor
 import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
 import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
 import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzleRunningTimeBlockRepository } from '@/modules/core/infrastructure/repositories/drizzle-running-time-block.repository';
 import { DrizzleRuntimeConfigurationRepository } from '@/modules/core/infrastructure/repositories/drizzle-runtime-configuration.repository';
 import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
@@ -24,6 +28,7 @@ import {
   testDb as db,
   truncateAll,
 } from '@/tests/integration/repositories/setup';
+import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import {
   after,
   auditsOf,
@@ -44,6 +49,12 @@ const buildBilling = () =>
     moduleTrialRepository: new DrizzleModuleTrialRepository({ db }),
     priceTableRepository: new DrizzlePriceTableRepository({ db }),
     termsRepository: new DrizzleTermsRepository({ db }),
+    billingAudienceRepository: new DrizzleBillingAudienceRepository({ db }),
+    notifications: new ChurchNotifications({
+      outboxRepository: new DrizzleOutboxRepository({ db }),
+      churchIdentity: nullChurchIdentity,
+      schemas: billingNotificationRequestDataSchemas,
+    }),
     config: appConfig,
   });
 

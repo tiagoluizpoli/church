@@ -13,6 +13,11 @@ import type {
   NotificationMinistryIdReaders,
 } from '@/main/di/notification-kinds.types';
 import {
+  BILLING_NOTIFICATION_CATEGORY_OPTIONS,
+  billingNotificationKindDataSchemas,
+  billingNotificationRequestDataSchemas,
+} from '@/modules/billing/domain/billing-notification-kinds';
+import {
   CORE_NOTIFICATION_CATEGORY_OPTIONS,
   coreNotificationKindDataSchemas,
 } from '@/modules/core/domain/notification-kinds';
@@ -34,6 +39,7 @@ describe('notification kinds', () => {
       'ministry_invitation',
       'ministry_leader_level_changed',
       'ministry_removed',
+      'module_turned_off',
       'ownership_transfer_cancelled',
       'ownership_transfer_completed',
       'ownership_transfer_started',
@@ -43,6 +49,7 @@ describe('notification kinds', () => {
       'swap_request_answered',
       'swap_request_covered',
       'swap_request_placed',
+      'trial_ending',
     ]);
     for (const dropped of [
       'assignment_added',
@@ -147,14 +154,15 @@ describe('category and Ministry ids on every inbox kind (type-checked)', () => {
 describe('the API order the composition root writes out', () => {
   const coreKinds = Object.keys(coreNotificationKindDataSchemas);
   const schedulingKinds = Object.keys(schedulingNotificationKindDataSchemas);
+  const billingKinds = Object.keys(billingNotificationKindDataSchemas);
 
   it('lists every registered inbox kind once', () => {
     expect([...NOTIFICATION_KIND_OPTIONS].sort()).toEqual(
-      [...coreKinds, ...schedulingKinds].sort(),
+      [...coreKinds, ...schedulingKinds, ...billingKinds].sort(),
     );
   });
 
-  it('publishes the Ministry invitation, Scheduling 11, Core other three, then the Ownership Transfer three', () => {
+  it('publishes the Ministry invitation, Scheduling 11, Core other three, the Ownership Transfer three, then Billing two', () => {
     const [invitation, ...rest] = NOTIFICATION_KIND_OPTIONS;
 
     expect(invitation).toBe('ministry_invitation');
@@ -166,10 +174,12 @@ describe('the API order the composition root writes out', () => {
       'ownership_transfer_started',
       'ownership_transfer_completed',
       'ownership_transfer_cancelled',
+      'trial_ending',
+      'module_turned_off',
     ]);
   });
 
-  it('files the six category names in the API order, every Module one listed', () => {
+  it('files the seven category names in the API order, every Module one listed', () => {
     expect(NOTIFICATION_CATEGORY_OPTIONS).toEqual([
       'schedules',
       'availability',
@@ -177,12 +187,46 @@ describe('the API order the composition root writes out', () => {
       'ministries',
       'events',
       'church',
+      'billing',
     ]);
     expect([...NOTIFICATION_CATEGORY_OPTIONS].sort()).toEqual(
       [
         ...CORE_NOTIFICATION_CATEGORY_OPTIONS,
         ...SCHEDULING_NOTIFICATION_CATEGORY_OPTIONS,
+        ...BILLING_NOTIFICATION_CATEGORY_OPTIONS,
       ].sort(),
     );
+  });
+});
+
+describe('the turn-off bell as queued (spec #1550, section 8)', () => {
+  const queued = {
+    module: 'scheduling',
+    appliedAt: '2027-01-01T03:00:00.000Z',
+    churchTimezone: 'America/Sao_Paulo',
+    churchLogoUrl: null,
+    churchAccent: null,
+  };
+  const schema = billingNotificationRequestDataSchemas.module_turned_off;
+
+  it('carries the amount for the Owner and Finance, even when no price is in effect', () => {
+    for (const priceReais of [69, null]) {
+      expect(
+        schema.safeParse({ ...queued, audience: 'billing', priceReais })
+          .success,
+      ).toBe(true);
+    }
+  });
+
+  it('refuses the Owner and Finance’s copy without the amount, and an Admin’s with one', () => {
+    expect(schema.safeParse({ ...queued, audience: 'billing' }).success).toBe(
+      false,
+    );
+    for (const priceReais of [69, null]) {
+      expect(
+        schema.safeParse({ ...queued, audience: 'manager', priceReais })
+          .success,
+      ).toBe(false);
+    }
   });
 });

@@ -10,6 +10,7 @@ import { inboxKinds } from './notification-kinds';
 import { SWITCHABLE_MODULES } from './switchable-modules';
 import { BillingModuleSwitch } from '@/modules/billing/application/billing-module-switch';
 import { NextBillPreviewer } from '@/modules/billing/application/next-bill-previewer';
+import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import { billingGrantedChurchRoles } from '@/modules/billing/domain/permissions/billing-permissions';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import { ChurchRecipients } from '@/modules/core/application/church-recipients';
@@ -135,6 +136,7 @@ export function buildManagers({
     priceTableRepository,
     memberCountRepository,
     moduleTrialRepository,
+    billingAudienceRepository,
     termsRepository,
     unitOfWork,
   },
@@ -179,6 +181,25 @@ export function buildManagers({
     churchIdentity,
     schemas: schedulingNotificationRequestDataSchemas,
   });
+  const billingNotifications =
+    overrides.billingNotifications ??
+    new ChurchNotifications({
+      outboxRepository,
+      churchIdentity,
+      schemas: billingNotificationRequestDataSchemas,
+    });
+  const moduleSwitchBilling =
+    overrides.moduleSwitchBilling ??
+    new BillingModuleSwitch({
+      churchRepository,
+      memberCountRepository,
+      moduleTrialRepository,
+      priceTableRepository,
+      termsRepository,
+      billingAudienceRepository,
+      notifications: billingNotifications,
+      config,
+    });
   // Undoable actions hold their Notifications under it (`notifications`'
   // `hold`), answer with its window and cancel it in their undo.
   const undoWindows =
@@ -687,14 +708,6 @@ export function buildManagers({
       config,
     });
   const switchableModules = SWITCHABLE_MODULES;
-  const moduleSwitchBilling = new BillingModuleSwitch({
-    churchRepository,
-    memberCountRepository,
-    moduleTrialRepository,
-    priceTableRepository,
-    termsRepository,
-    config,
-  });
   const churchModuleManager =
     overrides.churchModuleManager ??
     new DbChurchModuleManager({
@@ -829,6 +842,8 @@ export function buildManagers({
     ownershipTransferManager,
     churchModuleManager,
     nextBillPreviewer,
+    moduleSwitchBilling,
+    billingNotifications,
     ministryMembershipManager,
   };
 }

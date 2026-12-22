@@ -1,14 +1,18 @@
-import { moduleTrial } from '@church/db';
+import { church, churchModule, moduleTrial } from '@church/db';
 import { fromDate, fromDateColumn, toDate, toDateColumn } from '@lunalabs/time';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, between, eq, exists, sql } from 'drizzle-orm';
 import type {
   ListModuleTrialsInput,
+  ListTrialNoticeStatesInput,
+  MarkTrialNoticeSentInput,
   ModuleTrial,
   ModuleTrialRepository,
   SaveChargeableFromInput,
   StartModuleTrialInput,
+  TrialNoticeState,
 } from '../../domain/contracts/infrastructure/module-trial.repository';
 import type { DrizzleModuleTrialRepositoryInput } from './drizzle-module-trial.repository.types';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { getClient } from '@/modules/core/infrastructure/repositories/helpers';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
@@ -32,6 +36,87 @@ export class DrizzleModuleTrialRepository implements ModuleTrialRepository {
       lastDay: fromDateColumn({ date: lastDay }),
       chargeableFrom: fromDateColumn({ date: chargeableFrom }),
     }));
+  }
+
+  async listNoticeStates({
+    lastDayFrom,
+    lastDayTo,
+    limit,
+    after,
+  }: ListTrialNoticeStatesInput): Promise<TrialNoticeState[]> {
+    // list-order: (church_id, module) is the Trial's primary key.
+    const rows = await this.db
+      .select({
+        churchId: moduleTrial.churchId,
+        module: moduleTrial.module,
+        timeZone: church.timezone,
+        lastDay: moduleTrial.lastDay,
+        noticeDaysSent: moduleTrial.noticeDaysSent,
+      })
+      .from(moduleTrial)
+      .innerJoin(church, eq(church.id, moduleTrial.churchId))
+      .innerJoin(
+        churchModule,
+        and(
+          eq(churchModule.churchId, moduleTrial.churchId),
+          eq(churchModule.module, moduleTrial.module),
+          eq(churchModule.isOn, true),
+        ),
+      )
+      .where(
+        and(
+          between(
+            moduleTrial.lastDay,
+            toDateColumn({ day: lastDayFrom }),
+            toDateColumn({ day: lastDayTo }),
+          ),
+          after
+            ? sql`(${moduleTrial.churchId}, ${moduleTrial.module}) > (${after.churchId}, ${after.module})`
+            : undefined,
+        ),
+      )
+      .orderBy(asc(moduleTrial.churchId), asc(moduleTrial.module))
+      .limit(limit);
+    return rows.map(({ churchId, lastDay, ...row }) => ({
+      ...row,
+      churchId: ChurchId.from(churchId),
+      lastDay: fromDateColumn({ date: lastDay }),
+    }));
+  }
+
+  async markNoticeSent({
+    churchId,
+    module,
+    daysBefore,
+    tx,
+  }: MarkTrialNoticeSentInput): Promise<boolean> {
+    const client = getClient({ db: this.db, tx });
+    const isOn = client
+      .select({ one: sql`1` })
+      .from(churchModule)
+      .where(
+        and(
+          eq(churchModule.churchId, churchId),
+          eq(churchModule.module, module),
+          eq(churchModule.isOn, true),
+        ),
+      );
+    // One statement: a second run waits for the first's row and then finds it sent.
+    const updated = await client
+      .update(moduleTrial)
+      .set({
+        noticeDaysSent: sql`array_append(${moduleTrial.noticeDaysSent}, ${daysBefore}::smallint)`,
+      })
+      .where(
+        and(
+          eq(moduleTrial.churchId, churchId),
+          eq(moduleTrial.module, module),
+          sql`not (${daysBefore}::smallint = any(${moduleTrial.noticeDaysSent}))`,
+          exists(isOn),
+        ),
+      )
+      .returning({ churchId: moduleTrial.churchId });
+    return updated.length > 0;
   }
 
   async startIfAbsent({

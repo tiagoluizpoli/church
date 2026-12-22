@@ -233,6 +233,8 @@ export class DbChurchModuleManager implements IChurchModuleManager {
         if (!isDue && (isEarly || isRunning)) continue;
         const change = { churchId, module, actorId, correlationId, at, tx };
         await this.churchModuleRepository.saveOff(change);
+        // Only a turn-off that waited gets here: it applies later than asked.
+        await this.billing.onTurnOffApplied({ churchId, module, at, tx });
       }
     });
   }

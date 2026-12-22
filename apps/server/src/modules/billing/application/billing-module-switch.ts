@@ -1,8 +1,10 @@
 import type { Instant } from '@lunalabs/time';
+import type { BillingNotificationRequestSchemas } from '../domain/billing-notification-kinds';
 import type {
   BillingModuleSwitchDependencies,
   FindMemberRangeCountInput,
 } from '../domain/contracts/application/billing-module-switch';
+import type { BillingAudienceRepository } from '../domain/contracts/infrastructure/billing-audience.repository';
 import type { MemberCountRepository } from '../domain/contracts/infrastructure/member-count.repository';
 import type { ModuleTrialRepository } from '../domain/contracts/infrastructure/module-trial.repository';
 import type { PriceTableRepository } from '../domain/contracts/infrastructure/price-table.repository';
@@ -14,6 +16,7 @@ import {
   chargeableFromOnTurnOn,
   trialDaysOf,
 } from '../domain/services/trial/trial-days';
+import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
 import type {
   AcceptTermsInput,
   ChurchTermsView,
@@ -40,6 +43,8 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
   private readonly moduleTrialRepository: ModuleTrialRepository;
   private readonly priceTableRepository: PriceTableRepository;
   private readonly termsRepository: TermsRepository;
+  private readonly billingAudienceRepository: BillingAudienceRepository;
+  private readonly notifications: IChurchNotifications<BillingNotificationRequestSchemas>;
   private readonly trialDays: number;
 
   constructor({
@@ -48,6 +53,8 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
     moduleTrialRepository,
     priceTableRepository,
     termsRepository,
+    billingAudienceRepository,
+    notifications,
     config,
   }: BillingModuleSwitchDependencies) {
     this.churchRepository = churchRepository;
@@ -55,6 +62,8 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
     this.moduleTrialRepository = moduleTrialRepository;
     this.priceTableRepository = priceTableRepository;
     this.termsRepository = termsRepository;
+    this.billingAudienceRepository = billingAudienceRepository;
+    this.notifications = notifications;
     this.trialDays = config.billing.trialDays;
   }
 
@@ -214,6 +223,53 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
       module,
       chargeableFrom,
       tx,
+    });
+  }
+
+  /**
+   * The turn-off bell (spec #1550, section 8): the Owner and Finance are told
+   * the monthly price the Church no longer pays; every other Owner or Admin
+   * who manages the Church is told it happened, without amounts.
+   */
+  async onTurnOffApplied({
+    churchId,
+    module,
+    at,
+    tx,
+  }: ModuleSwitchBillingInput): Promise<void> {
+    const {
+      modules: [price],
+    } = await this.findListPrices({ churchId, modules: [module], at, tx });
+    const billingContacts =
+      await this.billingAudienceRepository.listBillingContacts({
+        churchId,
+        tx,
+      });
+    const admins = await this.churchRepository.listAdminUserIds({
+      id: churchId,
+      tx,
+    });
+    const managers = admins.filter((id) => !billingContacts.includes(id));
+    const { timezone: churchTimezone } = await this.churchRepository.getById({
+      id: churchId,
+      tx,
+    });
+    const notice = { module, appliedAt: at, churchTimezone };
+    await this.notifications.enqueue({
+      tx,
+      kind: 'module_turned_off',
+      to: billingContacts.map((userId) => ({ userId, churchId })),
+      data: {
+        ...notice,
+        audience: 'billing',
+        priceReais: price?.priceReais ?? null,
+      },
+    });
+    await this.notifications.enqueue({
+      tx,
+      kind: 'module_turned_off',
+      to: managers.map((userId) => ({ userId, churchId })),
+      data: { ...notice, audience: 'manager' },
     });
   }
 }

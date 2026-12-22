@@ -28,9 +28,49 @@ export interface SaveChargeableFromInput {
   tx: TransactionContext;
 }
 
+/** A Trial whose Module is on, as the Trial-ending notices read it. */
+export interface TrialNoticeState {
+  churchId: ChurchId;
+  module: string;
+  timeZone: string;
+  lastDay: CalendarDay;
+  /** The notices already sent, by the days before the last day they warn of. */
+  noticeDaysSent: number[];
+}
+
+/** A Trial by its key, for reading on after it. */
+export interface ModuleTrialKey {
+  churchId: ChurchId;
+  module: string;
+}
+
+export interface ListTrialNoticeStatesInput {
+  /** The earliest and latest last day to read, inclusive. */
+  lastDayFrom: CalendarDay;
+  lastDayTo: CalendarDay;
+  limit: number;
+  /** The last Trial of the previous batch; omitted for the first. */
+  after?: ModuleTrialKey;
+}
+
+export interface MarkTrialNoticeSentInput extends ModuleTrialKey {
+  /** The notice, by the days before the last day it warns of. */
+  daysBefore: number;
+  tx: TransactionContext;
+}
+
 /** One row per Church and Module, never started again. */
 export interface ModuleTrialRepository {
   list(input: ListModuleTrialsInput): Promise<ModuleTrial[]>;
+  /** The Trials ending in these days whose Module is on, by key. */
+  listNoticeStates(
+    input: ListTrialNoticeStatesInput,
+  ): Promise<TrialNoticeState[]>;
+  /**
+   * Records the notice as sent while the Module is on and it wasn't yet:
+   * true for the one call that recorded it, false for every other.
+   */
+  markNoticeSent(input: MarkTrialNoticeSentInput): Promise<boolean>;
   /** Writes the Trial unless the Church already has one for the Module. */
   startIfAbsent(input: StartModuleTrialInput): Promise<void>;
   saveChargeableFrom(input: SaveChargeableFromInput): Promise<void>;

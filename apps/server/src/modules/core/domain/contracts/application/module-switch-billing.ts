@@ -124,4 +124,10 @@ export interface IModuleSwitchBilling {
    * Starts its Trial if it has none; never starts one again.
    */
   onTurnedOn(input: ModuleSwitchBillingInput): Promise<void>;
+  /**
+   * A turn-off that waited (for the month's end, or for a running block) was
+   * applied: in the same transaction. One applied in its request is never
+   * told: the person just did it. `at` is when it applied.
+   */
+  onTurnOffApplied(input: ModuleSwitchBillingInput): Promise<void>;
 }

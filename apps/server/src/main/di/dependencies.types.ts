@@ -5,7 +5,9 @@ import type { ObjectStorage } from '@lunalabs/file-storage';
 import type { IOutboxDrainer } from '@lunalabs/notifications';
 import type { TimedJobRepository } from '@lunalabs/timed-work';
 import type { ChurchPermissionQuestion } from './permission-catalog.types';
+import type { BillingNotificationRequestSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import type { INextBillPreviewer } from '@/modules/billing/domain/contracts/application/next-bill-previewer';
+import type { BillingAudienceRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-audience.repository';
 import type { MemberCountRepository } from '@/modules/billing/domain/contracts/infrastructure/member-count.repository';
 import type { ModuleTrialRepository } from '@/modules/billing/domain/contracts/infrastructure/module-trial.repository';
 import type { PriceTableRepository } from '@/modules/billing/domain/contracts/infrastructure/price-table.repository';
@@ -16,6 +18,7 @@ import type { IAuthorityGuard } from '@/modules/core/domain/contracts/applicatio
 import type { IAuthorityManager } from '@/modules/core/domain/contracts/application/authority-manager';
 import type { IChurchAccessManager } from '@/modules/core/domain/contracts/application/church-access-manager';
 import type { IChurchModuleManager } from '@/modules/core/domain/contracts/application/church-module-manager';
+import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
 import type { IChurchSettingsManager } from '@/modules/core/domain/contracts/application/church-settings-manager';
 import type { ICycleManager } from '@/modules/core/domain/contracts/application/cycle-manager';
 import type { IElapsedCycleResolver } from '@/modules/core/domain/contracts/application/elapsed-cycle-resolver';
@@ -27,6 +30,7 @@ import type { IMinistryManager } from '@/modules/core/domain/contracts/applicati
 import type { IMinistryMembersListManager } from '@/modules/core/domain/contracts/application/ministry-members-list-manager';
 import type { IMinistryMembershipManager } from '@/modules/core/domain/contracts/application/ministry-membership-manager';
 import type { IMinistryRoleManager } from '@/modules/core/domain/contracts/application/ministry-role-manager';
+import type { IModuleSwitchBilling } from '@/modules/core/domain/contracts/application/module-switch-billing';
 import type { INotificationManager } from '@/modules/core/domain/contracts/application/notification-manager';
 import type { IOwnershipTransferManager } from '@/modules/core/domain/contracts/application/ownership-transfer-manager';
 import type { IPeopleListManager } from '@/modules/core/domain/contracts/application/people-list-manager';
@@ -168,6 +172,7 @@ export interface CompositionRootDependencies {
   schedulingMinistryRepository: SchedulingMinistryRepository;
   priceTableRepository: PriceTableRepository;
   moduleTrialRepository: ModuleTrialRepository;
+  billingAudienceRepository: BillingAudienceRepository;
   termsRepository: TermsRepository;
   memberCountRepository: MemberCountRepository;
   unitOfWork: UnitOfWork;
@@ -234,6 +239,9 @@ export interface CompositionRootDependencies {
   churchAccessManager: IChurchAccessManager;
   churchModuleManager: IChurchModuleManager;
   nextBillPreviewer: INextBillPreviewer;
+  /** Billing's answers to the Module switch, and its list prices. */
+  moduleSwitchBilling: IModuleSwitchBilling;
+  billingNotifications: IChurchNotifications<BillingNotificationRequestSchemas>;
   ownershipTransferManager: IOwnershipTransferManager;
   churchSettingsManager: IChurchSettingsManager;
   publicChurchProfileManager: IPublicChurchProfileManager;

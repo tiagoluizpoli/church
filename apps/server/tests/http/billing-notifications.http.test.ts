@@ -532,14 +532,24 @@ describe('the Member Range notices, from billing.count-members', () => {
     expect(await novemberNoticesSent()).toEqual([]);
   });
 
-  it('sends nothing on a drop below last month’s highest, though it is near the Range’s end', async () => {
+  it('never says "crossed" on a drop below last month’s highest, but warns it is near this month’s Range’s end', async () => {
     await countedBefore(OCTOBER, 160);
     await countedBefore(NOVEMBER, 140);
     await join('nia', at(NOVEMBER_COUNT, HOUR_MS));
     await runTimedWorkAt(NOW);
 
-    expect(await inboxes()).toEqual(NONE);
-    expect(await novemberNoticesSent()).toEqual([]);
+    const nearEnd = {
+      ...approaching,
+      data: { ...approaching.data, memberCount: 140 },
+    };
+    expect(await inboxes()).toEqual({
+      olga: [nearEnd],
+      fin: [nearEnd],
+      ada: [],
+      abe: [],
+      pat: [],
+    });
+    expect(await novemberNoticesSent()).toEqual(['approaching:1']);
   });
 
   it('tells nobody in a Church with no paid Module on', async () => {

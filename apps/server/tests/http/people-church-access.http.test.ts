@@ -8,7 +8,7 @@ import {
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { m } from '@church/i18n/messages';
 import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import pg from 'pg';
 import {
   afterAll,
@@ -310,7 +310,20 @@ async function roleOf(id: string) {
   return row?.role;
 }
 
-const audits = () => db.select().from(identityAudit);
+/**
+ * The audit rows as they were written: by the transaction that wrote each,
+ * then its command, as `auditsOf` in `church-modules.ts` (a2f5b361b). With no
+ * order Postgres returns them in any order. The id makes the order total.
+ */
+const audits = () =>
+  db
+    .select()
+    .from(identityAudit)
+    .orderBy(
+      asc(sql`${identityAudit}.xmin::text::bigint`),
+      asc(sql`${identityAudit}.cmin::text::bigint`),
+      asc(identityAudit.id),
+    );
 
 /** Who holds a Church-wide grant of this Church, as stored: `ada admin`. */
 async function adminsOf(churchId: string) {

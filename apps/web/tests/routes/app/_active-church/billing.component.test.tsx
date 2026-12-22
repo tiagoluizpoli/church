@@ -81,7 +81,7 @@ const BILL: PreviewNextBill200 = {
 };
 
 let profile: GetBillingProfile200;
-let caller: Parameters<typeof callerCapabilitiesFixture>[0];
+let caller: NonNullable<Parameters<typeof callerCapabilitiesFixture>[0]>;
 /** The server refuses Faturamento's reads to whoever doesn't see the bills. */
 const FORBIDDEN = () =>
   HttpResponse.json(

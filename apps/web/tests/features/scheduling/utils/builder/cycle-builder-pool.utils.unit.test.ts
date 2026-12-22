@@ -122,11 +122,11 @@ describe('pool Role names', () => {
     const shift = makeShift('shift-0', 'available');
     const [ana] = shift.eligibleVolunteers;
     if (!ana) throw new Error('fixture has no volunteer');
-    ana.qualifiedRoleIds = ['role-vocal', 'role-gone', 'role-audio'];
+    ana.qualifiedRoleIds = ['role-audio', 'role-gone', 'role-vocal'];
     const data = {
       ...makeData([shift]),
-      // The server orders the Roles (by name, then id); the pool keeps the
-      // order it gets rather than sorting again.
+      // Deliberately not by name: the pool must keep the Roles list's order
+      // (the server's) over the qualifications' order or a sort of its own.
       roles: [
         { id: 'role-vocal', name: 'Vocal' },
         { id: 'role-baixo', name: 'baixo' },

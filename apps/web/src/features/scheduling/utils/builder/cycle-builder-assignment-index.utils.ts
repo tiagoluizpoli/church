@@ -190,7 +190,7 @@ export function recommendations({
         fit: shiftRoleFitForEligibleVolunteer({ volunteer, roleId }),
       }) && !assignedVolunteerIds.has(volunteer.volunteerId),
   );
-  // list-order: ranks by the Cycle's workload, counted here, not the server's
+  // list-order: ranks by the Cycle's workload, counted from the board's optimistic assignments
   const safe = eligible
     .filter((volunteer) => volunteer.answerState === 'available')
     .sort((left, right) => {

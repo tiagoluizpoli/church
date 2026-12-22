@@ -36,7 +36,7 @@ export function rankVolunteersForShiftRole({
       .filter((assignment) => isActiveAssignment({ status: assignment.status }))
       .flatMap(({ volunteerId }) => (volunteerId ? [volunteerId] : [])),
   );
-  // list-order: ranks by the Cycle's workload, counted here, not the server's
+  // list-order: ranks by the Cycle's workload, counted from the board's optimistic assignments
   const ranked = shift.eligibleVolunteers
     .filter(
       (volunteer) =>

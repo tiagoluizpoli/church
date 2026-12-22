@@ -243,8 +243,8 @@ export function CycleBuilderMatrix(props: Props) {
   // A selected day the filters hide stays selected (the strip notes it) but
   // earns no column; with nothing selected every filtered date shows.
   // The URL is untrusted: a stale or foreign day is dropped, and a selection
-  // that resolves to nothing falls back to every date. Only counted and
-  // matched, never listed in its own order: columns keep the dates' order.
+  // that resolves to nothing falls back to every date. The route hands the
+  // days over deduplicated and sorted (`assign.tsx`), and filtering keeps that.
   const selectedDates = useMemo(() => {
     const known = new Set<string>(eventsForDate.keys());
     return [...new Set(props.selectedDates)].filter((date) => known.has(date));

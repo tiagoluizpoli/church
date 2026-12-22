@@ -3,6 +3,7 @@ import {
   churchModule,
   cycle,
   eventTimeBlock,
+  identityAudit,
   runtimeConfiguration,
   timedJob,
   user,
@@ -633,6 +634,8 @@ describe('a waiting turn-off takes effect', () => {
     auditTellsAll = false;
     await buildBlock({ start: minutes(-30), end: minutes(30) });
     await turn({ as: 'abe', isOn: false });
+    // The audit's link to a User refuses a delete (spec #1545): its row goes first.
+    await db.delete(identityAudit).where(eq(identityAudit.actorId, 'abe'));
     await db.delete(user).where(eq(user.id, 'abe'));
 
     setTestClock({ instant: after(minutes(30)) });

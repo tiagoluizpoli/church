@@ -485,7 +485,9 @@ refuses:
 - the grant table, `access_grant`, in any file but the conditions and the grant
   repository (`packages/db/src/access-grants.ts`), which is the one place that
   writes it for the app, the scripts and the seeds. Under any name, through any
-  import, or in raw SQL.
+  import, or in raw SQL. One exception: Account deletion's marks
+  (`supporting-modules-person-data.ts`) may name it as the plain string
+  `'access_grant'`, the table they answer for, and nothing more.
 - a read of `member.betterAuthRole`. It is Better Auth's own column, always
   `member`, and says nothing about access. Refused are the column under another
   name, the whole row, a relation that returns it (`with: { members: … }`), or

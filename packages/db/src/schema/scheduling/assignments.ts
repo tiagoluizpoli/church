@@ -34,7 +34,7 @@ export const assignment = pgTable(
       .references(() => shift.id, { onDelete: 'cascade' }),
     volunteerId: uuid('volunteer_id')
       .notNull()
-      .references(() => volunteer.id, { onDelete: 'cascade' }),
+      .references(() => volunteer.id, { onDelete: 'restrict' }),
     roleId: uuid('role_id')
       .notNull()
       .references(() => role.id, { onDelete: 'cascade' }),
@@ -108,7 +108,7 @@ export const assignmentAudit = pgTable('assignment_audit', {
   assignmentId: uuid('assignment_id').notNull(),
   actorId: text('actor_id')
     .notNull()
-    .references(() => user.id, { onDelete: 'cascade' }),
+    .references(() => user.id, { onDelete: 'restrict' }),
   action: auditActionEnum('action').notNull(),
   reason: text('reason'),
   /**

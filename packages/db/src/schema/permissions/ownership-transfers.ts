@@ -33,10 +33,10 @@ export const ownershipTransfer = pgTable(
     /** The Owner who asked. */
     requestedById: text('requested_by_id')
       .notNull()
-      .references(() => user.id, { onDelete: 'cascade' }),
+      .references(() => user.id, { onDelete: 'restrict' }),
     receiverId: text('receiver_id')
       .notNull()
-      .references(() => user.id, { onDelete: 'cascade' }),
+      .references(() => user.id, { onDelete: 'restrict' }),
     requestedAt: timestamp('requested_at', {
       withTimezone: true,
       mode: 'date',

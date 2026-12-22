@@ -38,6 +38,10 @@ const CONDITIONS = new Set([
 const GRANT_REPOSITORY_PATH = 'packages/db/src/access-grants.ts';
 const GRANT_TABLE = 'accessGrant';
 const GRANT_SQL_PATTERN = /\baccess_grant\b/;
+// Account deletion's marks name the table they answer for; naming it reads nothing.
+const GRANT_MARKS_PATH =
+  'apps/server/src/modules/core/domain/person-data/supporting-modules-person-data.ts';
+const GRANT_SQL_NAME = 'access_grant';
 
 interface Place {
   path: string;
@@ -488,7 +492,11 @@ function checkFile({ path, source }: SourceFile): string[] {
         text: `reads ${table}.${column}; ask a shared condition (access-conditions.ts) instead`,
       });
     }
-    if (!mayUseGrants && usesGrantTable(node)) {
+    const namesGrantMarks =
+      path === GRANT_MARKS_PATH &&
+      ts.isStringLiteral(node) &&
+      node.text === GRANT_SQL_NAME;
+    if (!mayUseGrants && !namesGrantMarks && usesGrantTable(node)) {
       report({
         node,
         text: `uses access_grant; only the shared conditions and the grant repository (${GRANT_REPOSITORY_PATH}) may`,

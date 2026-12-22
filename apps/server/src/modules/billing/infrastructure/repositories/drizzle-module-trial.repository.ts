@@ -91,6 +91,7 @@ export class DrizzleModuleTrialRepository implements ModuleTrialRepository {
     tx,
   }: MarkTrialNoticeSentInput): Promise<boolean> {
     const client = getClient({ db: this.db, tx });
+    // list-order: an EXISTS test, whose rows are never read.
     const isOn = client
       .select({ one: sql`1` })
       .from(churchModule)

@@ -1,22 +1,31 @@
-import { addCalendarDays, now, today } from '@lunalabs/time';
+import { addCalendarDays, addMilliseconds, now, today } from '@lunalabs/time';
 import type { TimedJob } from '@lunalabs/timed-work';
 import type {
   NotifyTrialEndingJobDependencies,
+  SendTermsNoticeInput,
+  SendTermsNoticesInput,
   SendTrialNoticeInput,
 } from '../domain/contracts/application/notify-trial-ending-job';
-import type { BillingAudienceRepository } from '../domain/contracts/infrastructure/billing-audience.repository';
+import type {
+  AnnouncedChurch,
+  BillingAudienceRepository,
+} from '../domain/contracts/infrastructure/billing-audience.repository';
 import type {
   ModuleTrialRepository,
   TrialNoticeState,
 } from '../domain/contracts/infrastructure/module-trial.repository';
+import type { TermsRepository } from '../domain/contracts/infrastructure/terms.repository';
 import { dueTrialNotice } from '../domain/services/trial/trial-notice';
 import type { BillingNotificationRequestSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
 import type { IModuleSwitchBilling } from '@/modules/core/domain/contracts/application/module-switch-billing';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
-/** How many Trials the job reads at a time; a run reads every batch. */
+/** How many Trials, or Churches, the job reads at a time; a run reads every batch. */
 export const TRIAL_NOTICE_BATCH_SIZE = 20;
+
+/** Two days back covers a version's effective day in every time zone. */
+const TERMS_LOOKBACK_MS = 2 * 24 * 60 * 60 * 1000;
 
 /**
  * Tells the Owner and Finance a Trial ends in 7 days, then in 1 day, with the
@@ -27,6 +36,9 @@ export const TRIAL_NOTICE_BATCH_SIZE = 20;
  * Trials ending within the longest notice and a notice due today must not
  * wait for later runs. Each Trial has its own transaction; one that fails is
  * passed over, and the run then fails with the first error.
+ *
+ * On a Terms version's effective day, in the Church's time zone, it also
+ * tells the Owner of each Church that hasn't accepted it (spec #1550, section 8), once, recorded in the same way.
  */
 export class NotifyTrialEndingJob implements TimedJob {
   readonly name = 'billing.notify-trial-ending';
@@ -35,12 +47,14 @@ export class NotifyTrialEndingJob implements TimedJob {
   private readonly billingAudienceRepository: BillingAudienceRepository;
   private readonly listPrices: Pick<IModuleSwitchBilling, 'findListPrices'>;
   private readonly notifications: IChurchNotifications<BillingNotificationRequestSchemas>;
+  private readonly termsRepository: TermsRepository;
   private readonly unitOfWork: UnitOfWork;
   private readonly noticeDays: readonly number[];
 
   constructor({
     moduleTrialRepository,
     billingAudienceRepository,
+    termsRepository,
     listPrices,
     notifications,
     unitOfWork,
@@ -48,6 +62,7 @@ export class NotifyTrialEndingJob implements TimedJob {
   }: NotifyTrialEndingJobDependencies) {
     this.moduleTrialRepository = moduleTrialRepository;
     this.billingAudienceRepository = billingAudienceRepository;
+    this.termsRepository = termsRepository;
     this.listPrices = listPrices;
     this.notifications = notifications;
     this.unitOfWork = unitOfWork;
@@ -89,7 +104,77 @@ export class NotifyTrialEndingJob implements TimedJob {
       }
       after = batch.at(-1);
     } while (after);
+    await this.sendTermsNotices({ at, failures });
     if (failures.length > 0) throw failures[0];
+  }
+
+  /** Each Church on its effective day, for the version in effect only. */
+  private async sendTermsNotices({
+    at,
+    failures,
+  }: SendTermsNoticesInput): Promise<void> {
+    const repository = this.termsRepository;
+    const versions = await repository.listTakingEffect({
+      from: addMilliseconds({ instant: at, milliseconds: -TERMS_LOOKBACK_MS }),
+      to: at,
+    });
+    if (versions.length === 0) return;
+    const inEffect = await repository.findVersionInEffect({ at });
+    const terms = versions.find(({ version }) => version === inEffect);
+    if (!terms) return;
+    const isEffectiveDay = (timeZone: string) =>
+      today({ instant: at, timeZone }) ===
+      today({ instant: terms.effectiveFrom, timeZone });
+    let after: AnnouncedChurch | undefined;
+    do {
+      const batch = await this.billingAudienceRepository.listChurches({
+        limit: TRIAL_NOTICE_BATCH_SIZE,
+        after: after?.churchId,
+      });
+      for (const church of batch) {
+        if (!isEffectiveDay(church.timeZone)) continue;
+        try {
+          await this.sendTermsNotice({ church, terms, at });
+        } catch (error) {
+          failures.push(error);
+        }
+      }
+      after = batch.at(-1);
+    } while (after);
+  }
+
+  /** Records the notice and queues it together, unless the Terms were accepted. */
+  private sendTermsNotice({
+    church: { churchId, timeZone },
+    terms: { version, effectiveFrom },
+    at,
+  }: SendTermsNoticeInput) {
+    const repository = this.termsRepository;
+    return this.unitOfWork.run(async (tx) => {
+      if (await repository.isAccepted({ churchId, version, tx })) return;
+      const isRecorded = await repository.markNoticeSent({
+        churchId,
+        version,
+        at,
+        tx,
+      });
+      if (!isRecorded) return;
+      const owners = await this.billingAudienceRepository.listOwners({
+        churchId,
+        tx,
+      });
+      await this.notifications.enqueue({
+        tx,
+        kind: 'terms_version',
+        to: owners.map((userId) => ({ userId, churchId })),
+        data: {
+          version,
+          effectiveFrom,
+          churchTimezone: timeZone,
+          moment: 'effective',
+        },
+      });
+    });
   }
 
   /** Records the notice and queues it together: neither without the other. */

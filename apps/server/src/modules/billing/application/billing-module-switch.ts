@@ -116,7 +116,8 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
     const version = await repository.findVersionInEffect({ at, tx });
     if (version === null) return null;
     const isAccepted = await repository.isAccepted({ churchId, version, tx });
-    return { version, isAccepted };
+    const announced = await repository.findAnnounced({ at, tx });
+    return { version, isAccepted, announced };
   }
 
   /**

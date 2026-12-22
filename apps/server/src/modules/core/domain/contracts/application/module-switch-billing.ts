@@ -79,10 +79,18 @@ export interface FindTermsInput {
   tx?: TransactionContext;
 }
 
+/** A newer Terms version, announced ahead of the day it takes effect. */
+export interface AnnouncedTermsView {
+  version: string;
+  effectiveFrom: Instant;
+}
+
 /** The Terms of Use in effect, and whether the Church accepted them. */
 export interface ChurchTermsView {
   version: string;
   isAccepted: boolean;
+  /** The next version to take effect; null with none announced. */
+  announced: AnnouncedTermsView | null;
 }
 
 /** Asked under the Church lock, once every change may apply. */

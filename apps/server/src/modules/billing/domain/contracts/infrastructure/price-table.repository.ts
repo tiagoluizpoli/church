@@ -16,6 +16,16 @@ export interface ListPricesInput {
   tx?: TransactionContext;
 }
 
+export interface SavePriceInput {
+  module: string;
+  /** The Member Range's position, from 1. */
+  memberRange: number;
+  priceReais: number;
+  effectiveFrom: Instant;
+  announcedAt: Instant;
+  tx: TransactionContext;
+}
+
 /** The Price Table, platform data: rows are only ever added. */
 export interface PriceTableRepository {
   /**
@@ -25,4 +35,6 @@ export interface PriceTableRepository {
   findPriceInEffect(input: FindPriceInEffectInput): Promise<number | null>;
   /** Every row of these Modules, by effective-from, then in the order added. */
   listPrices(input: ListPricesInput): Promise<BillPrice[]>;
+  /** Adds a row; a row is never edited. */
+  savePrice(input: SavePriceInput): Promise<void>;
 }

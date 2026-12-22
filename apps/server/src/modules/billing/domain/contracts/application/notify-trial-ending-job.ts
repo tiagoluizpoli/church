@@ -1,10 +1,18 @@
 import type { AppConfig } from '@church/app-config';
+import type { Instant } from '@lunalabs/time';
 import type { BillingNotificationRequestSchemas } from '@/modules/billing/domain/billing-notification-kinds';
-import type { BillingAudienceRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-audience.repository';
+import type {
+  AnnouncedChurch,
+  BillingAudienceRepository,
+} from '@/modules/billing/domain/contracts/infrastructure/billing-audience.repository';
 import type {
   ModuleTrialRepository,
   TrialNoticeState,
 } from '@/modules/billing/domain/contracts/infrastructure/module-trial.repository';
+import type {
+  AnnouncedTermsVersion,
+  TermsRepository,
+} from '@/modules/billing/domain/contracts/infrastructure/terms.repository';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
 import type { IModuleSwitchBilling } from '@/modules/core/domain/contracts/application/module-switch-billing';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
@@ -12,6 +20,8 @@ import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-o
 export interface NotifyTrialEndingJobDependencies {
   moduleTrialRepository: ModuleTrialRepository;
   billingAudienceRepository: BillingAudienceRepository;
+  /** The Terms versions, for the effective-day notice to the Owner. */
+  termsRepository: TermsRepository;
   /** Billing's own list prices: the price a Module becomes after its Trial. */
   listPrices: Pick<IModuleSwitchBilling, 'findListPrices'>;
   notifications: IChurchNotifications<BillingNotificationRequestSchemas>;
@@ -25,4 +35,16 @@ export interface NotifyTrialEndingJobDependencies {
 export interface SendTrialNoticeInput {
   trial: TrialNoticeState;
   daysBefore: number;
+}
+
+export interface SendTermsNoticesInput {
+  at: Instant;
+  /** Each Church's failure, collected so one never blocks another's notice. */
+  failures: unknown[];
+}
+
+export interface SendTermsNoticeInput {
+  church: AnnouncedChurch;
+  terms: AnnouncedTermsVersion;
+  at: Instant;
 }

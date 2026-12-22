@@ -72,6 +72,16 @@ const TIME_DERIVED_OR_AUDIT_COLUMNS = new Set([
   'changed_at',
 ]);
 
+/**
+ * The Price Table is written by its migration, not the seed: each rebuild gives
+ * its rows a new id and the migration's own time. Its prices still compare.
+ */
+const MIGRATION_STAMPED_PRICE_COLUMNS = new Set([
+  'id',
+  'effective_from',
+  'announced_at',
+]);
+
 const integrationDatabaseUrl = getIntegrationDatabaseUrl();
 
 interface DatabaseUrlForInput {
@@ -239,6 +249,12 @@ async function snapshotGraph({
           const kept: Record<string, unknown> = {};
           for (const [column, value] of Object.entries(row)) {
             if (TIME_DERIVED_OR_AUDIT_COLUMNS.has(column)) continue;
+            if (
+              tablename === 'price_table' &&
+              MIGRATION_STAMPED_PRICE_COLUMNS.has(column)
+            ) {
+              continue;
+            }
             kept[column] =
               tablename === 'account' && column === 'password'
                 ? await verifiesPassword({ hash: String(value) })

@@ -212,7 +212,9 @@ describe('job billing.notify-trial-ending', () => {
       pat: [],
     });
     // The other Church's own Trial ends that day too: to its Owner only.
-    expect(emails().toSorted((a, b) => a.to.localeCompare(b.to))).toEqual([
+    expect(
+      emails().toSorted((a, b) => String(a.to).localeCompare(String(b.to))),
+    ).toEqual([
       trialEmail('bea'),
       trialEmail('bea'),
       trialEmail('fin'),

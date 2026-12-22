@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { BillingPage } from '@/features/billing/components/billing-page';
+import { FinanceDropPanel } from '@/features/core/people/components/finance-drop-panel';
 import { CapabilityGate } from '@/shared/components/capability-gate';
 
 export const Route = createFileRoute('/app/_active-church/billing')({
@@ -16,7 +17,9 @@ function BillingRoute() {
       refusal="no-access"
     >
       {/* Keyed by Church: another Church's profile never shows in its dialog. */}
-      <BillingPage key={churchId} />
+      <BillingPage key={churchId}>
+        <FinanceDropPanel />
+      </BillingPage>
     </CapabilityGate>
   );
 }

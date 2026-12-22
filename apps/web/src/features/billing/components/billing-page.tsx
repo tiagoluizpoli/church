@@ -3,7 +3,10 @@ import { getLocale } from '@church/i18n/runtime';
 import { CreditCard } from 'lucide-react';
 import { useId } from 'react';
 import { useBillingProfile, useMemberRange } from '../billing-queries';
-import type { MemberRangeTextInput } from './billing-profile.types';
+import type {
+  BillingPageProps,
+  MemberRangeTextInput,
+} from './billing-profile.types';
 import { BillingProfilePanel } from './billing-profile-panel';
 import { HeaderStatChip } from '@/components/header-stat-chip';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -67,9 +70,10 @@ function MissingProfileAlert() {
 /**
  * Faturamento (spec #1551, section 10): who may see the Church's bills, the
  * Owner and Finance. Its first version: the member count and Member Range,
- * and Dados de cobrança.
+ * and Dados de cobrança. What the route composes from other features comes
+ * last, as children.
  */
-export function BillingPage() {
+export function BillingPage({ children }: BillingPageProps) {
   const range = useMemberRange();
   const profile = useBillingProfile();
   const { data } = profile;
@@ -100,6 +104,7 @@ export function BillingPage() {
           <Skeleton className="h-40 w-full" />
         )}
       </div>
+      {children}
     </WorkspacePage>
   );
 }

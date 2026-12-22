@@ -1,7 +1,13 @@
+import type { ReactNode } from 'react';
 import type {
   GetBillingProfile200,
   SaveBillingProfileBody,
 } from '@/infrastructure/api/churchAPI.schemas';
+
+export interface BillingPageProps {
+  /** Panels from other features, which the route places at the foot of the page. */
+  children?: ReactNode;
+}
 
 export interface BillingProfilePanelProps {
   profile: GetBillingProfile200;

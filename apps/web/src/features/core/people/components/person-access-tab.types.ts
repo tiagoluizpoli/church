@@ -67,7 +67,10 @@ export type AccessDialog =
   | { kind: 'transfer'; waitHours: number; opening: string }
   | { kind: 'level'; card: GetPerson200MinistriesItem };
 
-export interface TakeRoleDialogProps extends PersonAccessPanelProps {
+/** Faturamento opens it too, for a holder who can't open their own page: it needs only these. */
+export interface TakeRoleDialogProps {
+  person: Pick<GetPerson200, 'id' | 'name'>;
+  access: Pick<GetPerson200ChurchAccess, 'isSelf' | 'isOwner'>;
   role: ChurchRole;
   open: boolean;
   onOpenChange: (open: boolean) => void;

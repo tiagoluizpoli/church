@@ -2,7 +2,7 @@ import { m } from '@church/i18n/messages';
 import { Circle, CircleCheck } from 'lucide-react';
 import type { SetupChecklistProps, SetupStep } from './setup-checklist.types';
 
-/** The five setup facts as a read-only checklist; each step opens its page in a new tab. */
+/** The six setup facts as a read-only checklist; each step opens its page in a new tab. */
 export function SetupChecklist({ progress }: SetupChecklistProps) {
   const steps: SetupStep[] = [
     {
@@ -24,6 +24,12 @@ export function SetupChecklist({ progress }: SetupChecklistProps) {
       done: progress.hasEventTemplate,
       label: m.home_setup_template(),
       href: '/app/event-templates',
+    },
+    // Before the Cycle: Cycles belong to Volunteer Scheduling, a paid Module.
+    {
+      done: progress.hasPaidModuleOn,
+      label: m.home_setup_module(),
+      href: '/app/modules',
     },
     {
       done: progress.hasEverOpenedCycle,

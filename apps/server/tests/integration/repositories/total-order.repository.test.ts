@@ -468,11 +468,12 @@ describe('reads the total-order rule touches', () => {
       }
     }
     const repo = new DrizzleSchedulingArchiveBlockers({ db });
-    const blockers = await new DrizzleUnitOfWork({ db }).run((tx) =>
+    const { blockers } = await new DrizzleUnitOfWork({ db }).run((tx) =>
       repo.listRoleArchiveBlockers({
         churchId,
         roleId: RoleId.from(role.id),
         now: at('01T00:00'),
+        moduleOn: true,
         tx,
       }),
     );

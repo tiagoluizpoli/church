@@ -1,4 +1,11 @@
-import { church, churchAddress, churchModule, db } from '@church/db';
+import {
+  church,
+  churchAddress,
+  churchModule,
+  db,
+  priceTable,
+  termsAcceptance,
+} from '@church/db';
 import { and, asc, eq } from 'drizzle-orm';
 import sharp from 'sharp';
 import {
@@ -7,6 +14,7 @@ import {
   denied,
 } from '@/tests/http/authorization-matrix/matrix';
 import { testDb } from '@/tests/integration/repositories/setup';
+import { LAUNCH_PRICES, LAUNCHED_AT } from '@/tests/test-support/price-table';
 
 interface ChurchSettingsTargets {
   churchId: string;
@@ -42,6 +50,37 @@ async function waitForTurnOff({
         eq(churchModule.module, 'scheduling'),
       ),
     );
+}
+
+/**
+ * Igreja Semente from before the Terms of Use: Volunteer Scheduling off and no
+ * acceptance, so turning it on needs the Owner's. With the launch prices, as
+ * every environment has them.
+ */
+async function offBeforeTheTerms({
+  churchId,
+}: ChurchSettingsTargets): Promise<void> {
+  await db
+    .update(churchModule)
+    .set({ isOn: false })
+    .where(
+      and(
+        eq(churchModule.churchId, churchId),
+        eq(churchModule.module, 'scheduling'),
+      ),
+    );
+  await db
+    .delete(termsAcceptance)
+    .where(eq(termsAcceptance.churchId, churchId));
+  await db.insert(priceTable).values(
+    LAUNCH_PRICES.map((priceReais, index) => ({
+      module: 'scheduling',
+      memberRange: index + 1,
+      priceReais,
+      effectiveFrom: LAUNCHED_AT,
+      announcedAt: LAUNCHED_AT,
+    })),
+  );
 }
 
 /**
@@ -292,6 +331,61 @@ export const churchSettingsRows = defineRowGroup<ChurchSettingsTargets>({
         member: denied(403, 'FORBIDDEN'),
         financeOnly: denied(403, 'FORBIDDEN'),
         volunteer: denied(403, 'FORBIDDEN'),
+        secondChurchAdmin: allowed(200),
+        staleMembership: denied(403, 'FORBIDDEN'),
+      },
+    },
+    {
+      method: 'PATCH',
+      route: '/api/v1/church-settings/modules',
+      operationId: 'updateChurchModules',
+      variant: 'turned on with the Terms of Use accepted',
+      target:
+        'Volunteer Scheduling, turned on in the Active Church with the Terms version in effect, before anyone accepted it there',
+      arrange: offBeforeTheTerms,
+      request: () => ({
+        body: {
+          changes: [{ module: 'scheduling', isOn: true }],
+          acceptedTermsVersion: '1',
+        },
+      }),
+      expected: {
+        signedOut: denied(401, 'UNAUTHORIZED'),
+        noChurch: denied(403, 'FORBIDDEN'),
+        churchOwner: allowed(200),
+        // Only the Owner's acceptance counts; an Admin's is ignored.
+        churchAdmin: denied(409, 'TERMS_NOT_ACCEPTED'),
+        ministryAdmin: denied(403, 'FORBIDDEN'),
+        leader: denied(403, 'FORBIDDEN'),
+        member: denied(403, 'FORBIDDEN'),
+        financeOnly: denied(403, 'FORBIDDEN'),
+        volunteer: denied(403, 'FORBIDDEN'),
+        // Igreja Colheita has it on already: nothing to turn on.
+        secondChurchAdmin: allowed(200),
+        staleMembership: denied(403, 'FORBIDDEN'),
+      },
+    },
+    {
+      method: 'POST',
+      route: '/api/v1/church-settings/modules/next-bill',
+      operationId: 'previewNextBill',
+      target:
+        "the Active Church's next Bill, with Volunteer Scheduling turned off",
+      request: () => ({
+        body: { changes: [{ module: 'scheduling', isOn: false }] },
+      }),
+      expected: {
+        signedOut: denied(401, 'UNAUTHORIZED'),
+        noChurch: denied(403, 'FORBIDDEN'),
+        churchOwner: allowed(200),
+        // Bills are withheld from Admins: only the Owner and Finance see them.
+        churchAdmin: denied(403, 'FORBIDDEN'),
+        ministryAdmin: denied(403, 'FORBIDDEN'),
+        leader: denied(403, 'FORBIDDEN'),
+        member: denied(403, 'FORBIDDEN'),
+        financeOnly: allowed(200),
+        volunteer: denied(403, 'FORBIDDEN'),
+        // Igreja Colheita's Admin is its Owner: she sees her own Church's Bill.
         secondChurchAdmin: allowed(200),
         staleMembership: denied(403, 'FORBIDDEN'),
       },

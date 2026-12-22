@@ -11,6 +11,8 @@ import { buildServices } from './build-services';
 import type { CompositionRoot } from './composition-root.types';
 import type { CompositionRootDependencies } from './dependencies.types';
 import { buildServerConfig } from './server-config';
+import { CountMembersJob } from '@/modules/billing/application/count-members-job';
+import { NotifyTrialEndingJob } from '@/modules/billing/application/notify-trial-ending-job';
 import { ApplyModuleTurnOffsJob } from '@/modules/core/application/apply-module-turn-offs-job';
 import { CompleteOwnershipTransfersJob } from '@/modules/core/application/complete-ownership-transfers-job';
 
@@ -45,12 +47,18 @@ export function createCompositionRoot(
   });
 
   // Every job Timed work runs: adding one is one entry here. These are Core's
-  // and a Supporting Module's, so none skips a Church by which Modules it has on.
+  // a Supporting Module's and Billing's, so none skips a Church by which Modules it has on.
   const {
     outboxRepository,
     timedJobRepository,
     ownershipTransferRepository,
     churchModuleRepository,
+    memberCountRepository,
+    moduleTrialRepository,
+    billingAudienceRepository,
+    priceTableRepository,
+    termsRepository,
+    unitOfWork,
   } = repositories;
   const timedJobs: TimedJob[] = [
     new PruneSentOutboxJob({ outboxRepository, policy: config.outbox }),
@@ -63,6 +71,25 @@ export function createCompositionRoot(
       churchModuleRepository,
       churchModuleManager: managers.churchModuleManager,
       policy: config.moduleTurnOff,
+    }),
+    new CountMembersJob({
+      memberCountRepository,
+      churchModuleRepository,
+      billingAudienceRepository,
+      priceTableRepository,
+      notifications: managers.billingNotifications,
+      unitOfWork,
+      policy: config.billing,
+    }),
+    new NotifyTrialEndingJob({
+      moduleTrialRepository,
+      billingAudienceRepository,
+      termsRepository,
+      listPrices: managers.moduleSwitchBilling,
+      priceTableRepository,
+      notifications: managers.billingNotifications,
+      unitOfWork,
+      policy: config.billing,
     }),
   ];
   const { pollIntervalMs, runLimitMs, backoffCapMinutes, reportAfterFailures } =

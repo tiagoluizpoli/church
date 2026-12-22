@@ -179,6 +179,16 @@ on (`churchMembership.modulesOn`).
 - A turn-off waits while a time block of the Church is running, at most
   [the platform's longest wait](../operations/module-turn-off.md); the timed job
   `modules.apply-turn-offs` applies it.
+- The switch asks Billing through `IModuleSwitchBilling`, which Billing
+  implements (`BillingModuleSwitch`) and the composition root injects; Core
+  imports nothing from Billing. Every question is asked under the Church lock,
+  in the change's transaction: `mayTurnOn` (yes, or no with a reason that is
+  the API's refusal code; one "no" refuses the whole request),
+  `findEarliestTurnOff` (the earliest a turn-off asked for at `at` may apply;
+  later than now, it waits, at most the longest wait after it, and the job
+  asks again with the request's time) and `onTurnedOn` (after the Module is
+  written on; a failure undoes the turn-on). Billing's first answers are yes,
+  now and nothing.
 - `RunningTimeBlockReader` (`IRunningTimeBlockReader`) answers whether any block
   of a Church runs at an instant, for whoever asks. A Module that Ministries
   serve names itself on `IServedModule.module` and answers their Prep and
@@ -194,6 +204,15 @@ on (`churchMembership.modulesOn`).
   ([ADR-0022](../adr/0022-modules-depend-one-way.md)). A request passes the
   state it already has (`requestModulesOn`); a membership change reads the state
   again in its own transaction, as a transfer does the former Church's.
+- The archive blockers extension point is the one place an off Module's data
+  is changed, an owner-decided exception to "an off Module's data is kept"
+  (#1355; spec #1550 section 14). A Role or Sector used only in a Configuração
+  padrão would otherwise stay unarchivable until the Module is turned on, and
+  paid for. So Core tells each answer whether its Module is on (`moduleOn`);
+  while Scheduling is off it answers its UsualSetup headcounts as `removable`,
+  and an archive with `confirmRemoval` drops those lines through
+  `removeRoleUses`/`removeSectorUses` in the archive's transaction. Blockers,
+  such as a future Shift, still refuse whatever the state.
 - A Module's Notifications are dropped while it is off: each of its kinds
   answers the outbox's `isStillWanted`, asked at every delivery attempt, for the
   Church the message belongs to. "No" settles the message as skipped for good.
@@ -296,7 +315,8 @@ doc comment has them in general words):
 - **Module state.** Timed work never checks it; the job does. A paid Module's
   job picks only Churches where its Module is on. Under the Billing Lock, a
   job that only informs still runs, and one that starts new work doesn't.
-  Legal, retention and billing jobs never filter.
+  Legal, retention and billing jobs never filter: every billing job runs
+  whatever the Module's state, on or off.
 
 A job that keeps failing tells the owner. At its 5th failure in a row
 (`timedWork.reportAfterFailures`) the runner sends one `TimedJobFailedError`

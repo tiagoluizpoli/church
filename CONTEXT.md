@@ -79,7 +79,7 @@ The Owner's request to hand the Owner role to another Church Member. It needs no
 _Avoid_: Ownership handover, transfer request, acceptance
 
 **Module** (pt-BR: Módulo):
-A part of the product that is turned on or off per Church as a whole, such as Volunteer Scheduling or Kids. A Module is either included, and so always on, or paid, and so on only while its Church pays for it. A Module that is off keeps its data, hidden, for a retention period the Platform Operator sets (12 months by default), and turning it on again in that time brings everything back; once the period ends, that Module's own data is deleted, with warnings to the Owner and Finance beforehand. Core data is never deleted this way. A Module with no record for a Church is off there. A Module turned off during a Running time block, any one of the Church and not only one of that Module's, stays on until none is running, for at most a day unless the Platform Operator sets another limit; until then the turn-off can be cancelled.
+A part of the product that is turned on or off per Church as a whole, such as Volunteer Scheduling or Kids. A Module is either included, and so always on, or paid, and so on only while its Church pays for it. A Module that is off keeps its data, hidden, for a retention period the Platform Operator sets (12 months by default), and turning it on again in that time brings everything back; once the period ends, that Module's own data is deleted, with warnings to the Owner and Finance beforehand. Core data is never deleted this way. A Module with no record for a Church is off there. A Module turned off during a Running time block, any one of the Church and not only one of that Module's, stays on until none is running, for at most a day unless the Platform Operator sets another limit; until then the turn-off can be cancelled. Turning off a paid Module past its Trial takes effect when the month its Bill covers ends, at 00:00 on the 1st in the Church's time zone, and only then waits for a Running time block; it can be cancelled until it takes effect.
 _Avoid_: Feature, plan, add-on, package
 
 **Core** (pt-BR: Base):
@@ -94,6 +94,10 @@ _Avoid_: Core, shared module, infrastructure, plugin
 The band of Church Member counts (for example, fewer than 500) that a Church falls into for a billing period and that sets the multiplier on each paid Module's price. Every Church Member counts, whether or not they serve; the highest count reached during the previous month decides the range for the Bill, so a change only reaches the next one. There are six ranges: up to 150, 151–500, 501–1,000, 1,001–2,000, 2,001–5,000 and over 5,000.
 _Avoid_: Tier, plan size, seat count
 
+**Price Table** (pt-BR: Tabela de preços):
+The published, versioned prices per paid Module and Member Range; a change is announced 30 days ahead and reaches only Bills issued after it, and a Bill line keeps the price it was issued with.
+_Avoid_: Price list, plan, pricing tier
+
 **Finance** (pt-BR: Financeiro):
 The Access Role of the Billing Module that lets a Church Member see prices and bills and manage how the Church pays.
 _Avoid_: Billing admin, treasurer
@@ -103,7 +107,7 @@ What a Church owes for one calendar month of its paid Modules, issued at the sta
 _Avoid_: Invoice, charge, subscription
 
 **Trial** (pt-BR: Período de teste):
-The first 30 days of a paid Module in a Church, at no charge, once per Module per Church. It starts when the Module is first turned on, keeps running if the Module is turned off, and then the Module becomes paid unless it is turned off.
+The first 30 days of a paid Module in a Church, at no charge, once per Module per Church. It starts when the Module is first turned on, keeps running if the Module is turned off, and then the Module becomes paid unless it is turned off: it is charged from the next day, pro-rated.
 _Avoid_: Free period, demo
 
 **Grace Period** (pt-BR: Carência):

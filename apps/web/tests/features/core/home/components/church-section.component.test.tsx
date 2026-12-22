@@ -40,6 +40,7 @@ const NOTHING_SET_UP: GetSetupProgress200 = {
   hasInvitedLeader: false,
   hasEventTemplate: false,
   hasEverOpenedCycle: false,
+  hasPaidModuleOn: false,
 };
 
 interface CycleInput {
@@ -173,7 +174,11 @@ afterEach(() => {
 
 describe('ChurchSection setup checklist', () => {
   it('ticks each step from the read, independently', async () => {
-    givenProgress({ hasMinistry: true, hasInvitedLeader: true });
+    givenProgress({
+      hasMinistry: true,
+      hasInvitedLeader: true,
+      hasPaidModuleOn: true,
+    });
     renderSection();
 
     const ticks = [
@@ -181,6 +186,7 @@ describe('ChurchSection setup checklist', () => {
       [m.home_setup_sectors_roles(), m.home_setup_to_do()],
       [m.home_setup_leader(), m.home_setup_done()],
       [m.home_setup_template(), m.home_setup_to_do()],
+      [m.home_setup_module(), m.home_setup_done()],
       [m.home_setup_cycle(), m.home_setup_to_do()],
     ];
     for (const [label, status] of ticks) {
@@ -198,6 +204,7 @@ describe('ChurchSection setup checklist', () => {
       [m.home_setup_sectors_roles(), '/app/ministries'],
       [m.home_setup_leader(), '/app/people/invitations'],
       [m.home_setup_template(), '/app/event-templates'],
+      [m.home_setup_module(), '/app/modules'],
       [m.home_setup_cycle(), '/app/cycles'],
     ];
     for (const [label, href] of targets) {

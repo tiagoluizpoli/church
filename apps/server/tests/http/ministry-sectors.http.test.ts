@@ -31,6 +31,8 @@ import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import { SectorId } from '@/modules/core/domain/branded-ids/sector-id';
 import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
+import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
 import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleSectorRepository } from '@/modules/core/infrastructure/repositories/drizzle-sector.repository';
 import { UsualSetupController } from '@/modules/scheduling/api/controllers/usual-setup-controller';
@@ -122,6 +124,8 @@ beforeAll(async () => {
       ministryRepository: ministryRepo,
       unitOfWork: new DrizzleUnitOfWork({ db }),
       archiveBlockerAnswers: [new DrizzleSchedulingArchiveBlockers({ db })],
+      churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
+      churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
     }),
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard,
@@ -901,6 +905,8 @@ describe('DbSectorManager on an archived Ministry', () => {
       }),
       unitOfWork: new DrizzleUnitOfWork({ db }),
       archiveBlockerAnswers: [new DrizzleSchedulingArchiveBlockers({ db })],
+      churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
+      churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
     });
     const scope = {
       churchId: ChurchId.from(CHURCH_A),

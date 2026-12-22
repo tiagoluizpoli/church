@@ -147,6 +147,89 @@ const addedWithCheck: GetNotifications200ItemsItem = {
   createdAt: '2026-12-01T12:00:00.000Z',
 };
 
+/** Unread, today: the Trial-ending notice, with the price it becomes. */
+const trialEnding: GetNotifications200ItemsItem = {
+  id: 'trial-ending',
+  kind: 'trial_ending',
+  category: 'billing',
+  data: {
+    module: 'scheduling',
+    lastDay: '2026-12-09',
+    daysBefore: 7,
+    priceReais: 50,
+  },
+  createdAt: '2026-12-03T11:00:00.000Z',
+};
+
+/** The turn-off bell, as each audience reads it: an Admin's carries no amount. */
+const turnedOff = (
+  audience: 'billing' | 'manager',
+): GetNotifications200ItemsItem => ({
+  id: `turned-off-${audience}`,
+  kind: 'module_turned_off',
+  category: 'billing',
+  data: {
+    module: 'scheduling',
+    appliedAt: '2026-12-01T03:00:00.000Z',
+    churchTimezone: TIME_ZONE,
+    ...(audience === 'billing' ? { audience, priceReais: 50 } : { audience }),
+  },
+  createdAt: '2026-12-01T03:00:00.000Z',
+});
+
+/** Spec #1550's Range, price and Terms notices, as the Owner reads them. */
+const rangeApproaching: GetNotifications200ItemsItem = {
+  id: 'range-approaching',
+  kind: 'member_range_approaching',
+  category: 'billing',
+  data: {
+    memberCount: 135,
+    nextRange: { from: 151, upTo: 500 },
+    modules: [{ module: 'scheduling', priceReais: 99 }],
+  },
+  createdAt: '2026-12-03T10:00:00.000Z',
+};
+
+const rangeCrossed: GetNotifications200ItemsItem = {
+  id: 'range-crossed',
+  kind: 'member_range_crossed',
+  category: 'billing',
+  data: {
+    memberCount: 151,
+    memberRange: { from: 151, upTo: 500 },
+    previousRange: { from: 0, upTo: 150 },
+    modules: [{ module: 'scheduling', priceReais: 99, previousPriceReais: 50 }],
+  },
+  createdAt: '2026-12-03T09:00:00.000Z',
+};
+
+const priceChange: GetNotifications200ItemsItem = {
+  id: 'price-change',
+  kind: 'price_change',
+  category: 'billing',
+  data: {
+    module: 'scheduling',
+    memberRange: { from: 0, upTo: 150 },
+    priceReais: 59,
+    previousPriceReais: 50,
+    firstBillOn: '2027-02-01',
+  },
+  createdAt: '2026-12-03T08:00:00.000Z',
+};
+
+const termsAnnounced: GetNotifications200ItemsItem = {
+  id: 'terms-announced',
+  kind: 'terms_version',
+  category: 'billing',
+  data: {
+    version: '2',
+    effectiveFrom: '2027-01-20T03:00:00.000Z',
+    churchTimezone: TIME_ZONE,
+    moment: 'announced',
+  },
+  createdAt: '2026-12-03T07:00:00.000Z',
+};
+
 const page = (
   items: GetNotifications200ItemsItem[],
   extra: Partial<GetNotifications200> = {},
@@ -851,6 +934,124 @@ describe('Notifications page', () => {
           window.localStorage.getItem(key)?.includes('Louvor'),
         ),
       ).toEqual([]);
+    });
+  });
+
+  describe('Faturamento', () => {
+    const TURNED_OFF_TITLE = 'Desligamento concluído: Escala de voluntários';
+
+    async function categoryOptions() {
+      await userEvent.click(
+        screen.getByRole('combobox', {
+          name: m.notification_filter_category(),
+        }),
+      );
+      return (await screen.findAllByRole('option')).map(
+        (option) => option.textContent,
+      );
+    }
+
+    it('is offered to who sees the bills, and filters by it', async () => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),
+      );
+      getNotifications.mockResolvedValue(
+        page([trialEnding, turnedOff('billing')]),
+      );
+      const { router } = renderPage();
+
+      const trial = await desktopRow(
+        'O teste grátis de Escala de voluntários termina em 09/12/2026',
+      );
+      expect(trial).toHaveTextContent('passa a custar R$ 50 por mês');
+      expect(await desktopRow(TURNED_OFF_TITLE)).toHaveTextContent(
+        'não cobram mais R$ 50 por mês',
+      );
+      expect(await categoryOptions()).toContain('Faturamento');
+      await userEvent.click(
+        screen.getByRole('option', { name: 'Faturamento' }),
+      );
+      await waitFor(() =>
+        expect(getNotifications).toHaveBeenLastCalledWith({
+          category: 'billing',
+        }),
+      );
+      expect(router.state.location.search).toEqual({ category: 'billing' });
+    });
+
+    it('is not offered to an Admin, who reads the turn-off bell under Todos without an amount', async () => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true }),
+      );
+      getNotifications.mockResolvedValue(page([turnedOff('manager')]));
+      renderPage();
+
+      const row = await desktopRow(TURNED_OFF_TITLE);
+      expect(row).toHaveTextContent('O desligamento pedido aconteceu em');
+      expect(row).not.toHaveTextContent('R$');
+      expect(await categoryOptions()).not.toContain('Faturamento');
+    });
+
+    it('words the Range, price and Terms notices from their data', async () => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),
+      );
+      getNotifications.mockResolvedValue(
+        page([rangeApproaching, rangeCrossed, priceChange, termsAnnounced]),
+      );
+      renderPage();
+
+      expect(
+        await desktopRow('A igreja está perto da próxima faixa de membros'),
+      ).toHaveTextContent(
+        'A maior contagem deste mês chegou a 135 membros. Na faixa de 151 a 500 membros, o preço passa a ser: Escala de voluntários a R$ 99/mês.',
+      );
+      expect(
+        await desktopRow('A igreja passou para a faixa de 151 a 500 membros'),
+      ).toHaveTextContent(
+        'A próxima fatura cobra R$ 99 por mês, em vez de R$ 50.',
+      );
+      expect(
+        await desktopRow(
+          'Novo preço de Escala de voluntários a partir da fatura de 01/02/2027',
+        ),
+      ).toHaveTextContent(
+        'Na faixa até 150 membros, passa de R$ 50 para R$ 59 por mês.',
+      );
+      expect(
+        await desktopRow('Nova versão dos Termos de uso: 2'),
+      ).toHaveTextContent('Ela vale a partir de 20/01/2027.');
+    });
+
+    it('has no control to mute it', async () => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),
+      );
+      getNotifications.mockResolvedValue(page([trialEnding]));
+      renderPage('?category=billing');
+
+      const title =
+        'O teste grátis de Escala de voluntários termina em 09/12/2026';
+      const row = await desktopRow(title);
+      // The only switch on the page is "Só não lidas"; no row offers one.
+      expect(
+        screen.getAllByRole('switch').map((toggle) => toggle.textContent),
+      ).toHaveLength(1);
+      expect(
+        screen.getByRole('switch', { name: m.notification_filter_unread() }),
+      ).toBeVisible();
+      expect(within(row).queryByRole('checkbox')).not.toBeInTheDocument();
+      await userEvent.click(
+        within(row).getByRole('button', {
+          name: m.row_actions_menu_label({ name: title }),
+        }),
+      );
+      expect(
+        (await screen.findAllByRole('menuitem')).map(
+          (item) => item.textContent,
+        ),
+      ).toEqual([m.notification_mark_read()]);
+      expect(screen.queryByText(/silenciar|mute/i)).not.toBeInTheDocument();
     });
   });
 

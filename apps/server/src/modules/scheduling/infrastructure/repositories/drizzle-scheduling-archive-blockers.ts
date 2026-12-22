@@ -10,12 +10,22 @@ import {
 } from '@church/db';
 import { toDate } from '@lunalabs/time';
 import { and, asc, eq, gt, sql } from 'drizzle-orm';
-import type { DrizzleSchedulingArchiveBlockersInput } from './drizzle-scheduling-archive-blockers.types';
-import type { ArchiveBlocker } from '@/modules/core/domain/archive-blockers';
+import type {
+  DrizzleSchedulingArchiveBlockersInput,
+  RemoveUsualSetupLinesInput,
+  UsesLineInput,
+  UsualSetupUsesInput,
+} from './drizzle-scheduling-archive-blockers.types';
+import type {
+  ArchiveBlocker,
+  ArchiveUses,
+} from '@/modules/core/domain/archive-blockers';
 import type {
   ArchiveBlockerAnswer,
   ListRoleArchiveBlockersInput,
   ListSectorArchiveBlockersInput,
+  RemoveRoleUsesInput,
+  RemoveSectorUsesInput,
 } from '@/modules/core/domain/contracts/infrastructure/archive-blocker-answer';
 import {
   getClient,
@@ -25,19 +35,22 @@ import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-
 
 /** Scheduling's answer: upcoming ShiftRequirements, then UsualSetup headcounts. */
 export class DrizzleSchedulingArchiveBlockers implements ArchiveBlockerAnswer {
+  readonly module = 'scheduling';
+
   constructor({ db }: DrizzleSchedulingArchiveBlockersInput) {
     this.db = db;
   }
 
   private readonly db: AnyDrizzleDb;
 
-  /** Upcoming ShiftRequirements and retained UsualSetup headcounts using the Role. */
+  /** Upcoming ShiftRequirements, then the UsualSetup headcounts using the Role. */
   async listRoleArchiveBlockers({
     churchId,
     roleId,
     now,
+    moduleOn,
     tx,
-  }: ListRoleArchiveBlockersInput): Promise<ArchiveBlocker[]> {
+  }: ListRoleArchiveBlockersInput): Promise<ArchiveUses> {
     const db = getClient({ db: this.db, tx });
     const requirements = await db
       .selectDistinct({
@@ -71,32 +84,24 @@ export class DrizzleSchedulingArchiveBlockers implements ArchiveBlockerAnswer {
         asc(shift.eventTimeBlockId),
         asc(ministry.id),
       );
-    const usualSetups = await db
-      .select({
-        ministryId: ministry.id,
-        ministryName: ministry.name,
-        templateTimeBlockId: usualSetup.sourceTemplateTimeBlockId,
-      })
-      .from(usualSetup)
-      .innerJoin(ministry, eq(ministry.id, usualSetup.ministryId))
-      .where(
-        and(
-          withChurchIsolation({ table: usualSetup, churchId }),
-          sql`${usualSetup.headcounts} @> ${JSON.stringify([{ roleId }])}::jsonb`,
+    const usualSetups = await this.usualSetupUses({
+      churchId,
+      match: { roleId },
+      moduleOn,
+      tx,
+    });
+    return {
+      blockers: [
+        ...requirements.map(
+          ({ eventStart: _eventStart, ...located }): ArchiveBlocker => ({
+            kind: 'requirement',
+            ...located,
+          }),
         ),
-      )
-      .orderBy(asc(usualSetup.sourceTemplateTimeBlockId), asc(usualSetup.id));
-    return [
-      ...requirements.map(
-        ({ eventStart: _eventStart, ...located }): ArchiveBlocker => ({
-          kind: 'requirement',
-          ...located,
-        }),
-      ),
-      ...usualSetups.map(
-        (located): ArchiveBlocker => ({ kind: 'usual_setup', ...located }),
-      ),
-    ];
+        ...usualSetups.blockers,
+      ],
+      removable: usualSetups.removable,
+    };
   }
 
   /** Upcoming requirement and UsualSetup locations, one per block. */
@@ -104,8 +109,9 @@ export class DrizzleSchedulingArchiveBlockers implements ArchiveBlockerAnswer {
     churchId,
     sectorId,
     now,
+    moduleOn,
     tx,
-  }: ListSectorArchiveBlockersInput): Promise<ArchiveBlocker[]> {
+  }: ListSectorArchiveBlockersInput): Promise<ArchiveUses> {
     const client = getClient({ db: this.db, tx });
     const requirementRows = await client
       .selectDistinct({
@@ -141,7 +147,71 @@ export class DrizzleSchedulingArchiveBlockers implements ArchiveBlockerAnswer {
         asc(eventTimeBlock.startTime),
         asc(eventTimeBlock.id),
       );
-    const usualSetupRows = await client
+    const usualSetups = await this.usualSetupUses({
+      churchId,
+      match: { sectorId },
+      moduleOn,
+      tx,
+    });
+    return {
+      blockers: [
+        ...requirementRows.map(
+          ({ eventStart: _start, blockStart: _block, ...location }) => ({
+            kind: 'requirement' as const,
+            ...location,
+          }),
+        ),
+        ...usualSetups.blockers,
+      ],
+      removable: usualSetups.removable,
+    };
+  }
+
+  async removeRoleUses({
+    churchId,
+    roleId,
+    tx,
+  }: RemoveRoleUsesInput): Promise<void> {
+    await this.removeUsualSetupLines({ churchId, match: { roleId }, tx });
+  }
+
+  async removeSectorUses({
+    churchId,
+    sectorId,
+    tx,
+  }: RemoveSectorUsesInput): Promise<void> {
+    await this.removeUsualSetupLines({ churchId, match: { sectorId }, tx });
+  }
+
+  /**
+   * The UsualSetup headcounts using the item: blockers while Scheduling is
+   * on, and while it is off the Ministries that lose them on a confirmed
+   * archive, the one change to an off Module's data (spec #1550 section 14).
+   */
+  private async usualSetupUses({
+    churchId,
+    match,
+    moduleOn,
+    tx,
+  }: UsualSetupUsesInput): Promise<ArchiveUses> {
+    const client = getClient({ db: this.db, tx });
+    const using = and(
+      withChurchIsolation({ table: usualSetup, churchId }),
+      usesLine({ match }),
+    );
+    if (!moduleOn) {
+      const removable = await client
+        .selectDistinct({
+          ministryId: ministry.id,
+          ministryName: ministry.name,
+        })
+        .from(usualSetup)
+        .innerJoin(ministry, eq(ministry.id, usualSetup.ministryId))
+        .where(using)
+        .orderBy(asc(ministry.name), asc(ministry.id));
+      return { blockers: [], removable };
+    }
+    const rows = await client
       .select({
         ministryId: ministry.id,
         ministryName: ministry.name,
@@ -149,24 +219,44 @@ export class DrizzleSchedulingArchiveBlockers implements ArchiveBlockerAnswer {
       })
       .from(usualSetup)
       .innerJoin(ministry, eq(ministry.id, usualSetup.ministryId))
-      .where(
-        and(
-          withChurchIsolation({ table: usualSetup, churchId }),
-          sql`${usualSetup.headcounts} @> ${JSON.stringify([{ sectorId }])}::jsonb`,
-        ),
-      )
+      .where(using)
       .orderBy(asc(usualSetup.sourceTemplateTimeBlockId), asc(usualSetup.id));
-    return [
-      ...requirementRows.map(
-        ({ eventStart: _start, blockStart: _block, ...location }) => ({
-          kind: 'requirement' as const,
-          ...location,
-        }),
-      ),
-      ...usualSetupRows.map((location) => ({
+    return {
+      blockers: rows.map((location) => ({
         kind: 'usual_setup' as const,
         ...location,
       })),
-    ];
+      removable: [],
+    };
   }
+
+  /** Drops the matching headcount lines, keeping the others in order and every block. */
+  private async removeUsualSetupLines({
+    churchId,
+    match,
+    tx,
+  }: RemoveUsualSetupLinesInput): Promise<void> {
+    const line = JSON.stringify(match);
+    await getClient({ db: this.db, tx })
+      .update(usualSetup)
+      .set({
+        headcounts: sql`coalesce((
+          select jsonb_agg(kept.line order by kept.position)
+          from jsonb_array_elements(${usualSetup.headcounts})
+            with ordinality as kept(line, position)
+          where not kept.line @> ${line}::jsonb
+        ), '[]'::jsonb)`,
+      })
+      .where(
+        and(
+          withChurchIsolation({ table: usualSetup, churchId }),
+          usesLine({ match }),
+        ),
+      );
+  }
+}
+
+/** A UsualSetup whose headcounts have a line naming the item. */
+function usesLine({ match }: UsesLineInput) {
+  return sql`${usualSetup.headcounts} @> ${JSON.stringify([match])}::jsonb`;
 }

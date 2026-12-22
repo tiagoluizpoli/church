@@ -332,4 +332,91 @@ export const notificationKindCases: Record<
     category: 'church',
     ministryIds: [],
   },
+  // A billing notice names no Ministry either (spec #1550).
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  trial_ending: {
+    payload: {
+      kind: 'trial_ending',
+      data: {
+        module: 'scheduling',
+        lastDay: parseCalendarDay({ value: '2026-11-30' }),
+        daysBefore: 7,
+        priceReais: 69,
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  module_turned_off: {
+    payload: {
+      kind: 'module_turned_off',
+      data: {
+        module: 'scheduling',
+        appliedAt: parseInstant({ value: '2027-01-01T03:00:00.000Z' }),
+        churchTimezone: TIMEZONE,
+        audience: 'manager',
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  member_range_approaching: {
+    payload: {
+      kind: 'member_range_approaching',
+      data: {
+        memberCount: 135,
+        nextRange: { from: 151, upTo: 500 },
+        modules: [{ module: 'scheduling', priceReais: 99 }],
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  member_range_crossed: {
+    payload: {
+      kind: 'member_range_crossed',
+      data: {
+        memberCount: 151,
+        memberRange: { from: 151, upTo: 500 },
+        previousRange: { from: 0, upTo: 150 },
+        modules: [
+          { module: 'scheduling', priceReais: 99, previousPriceReais: 50 },
+        ],
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  price_change: {
+    payload: {
+      kind: 'price_change',
+      data: {
+        module: 'scheduling',
+        memberRange: { from: 0, upTo: 150 },
+        priceReais: 59,
+        previousPriceReais: 50,
+        firstBillOn: parseCalendarDay({ value: '2027-02-01' }),
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  terms_version: {
+    payload: {
+      kind: 'terms_version',
+      data: {
+        version: '2',
+        effectiveFrom: parseInstant({ value: '2027-01-20T03:00:00.000Z' }),
+        churchTimezone: TIMEZONE,
+        moment: 'announced',
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
 };

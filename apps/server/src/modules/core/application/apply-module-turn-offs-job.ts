@@ -1,3 +1,4 @@
+import { now } from '@lunalabs/time';
 import type { TimedJob } from '@lunalabs/timed-work';
 import type {
   AppliesModuleTurnOffs,
@@ -9,7 +10,7 @@ import type {
 } from '../domain/contracts/infrastructure/church-module.repository';
 
 /**
- * Looks at every Church where a turn-off waits, the one due first before the
+ * Looks at every Church where a turn-off may apply, the one due first before the
  * others, batch after batch: one still held by a running block must not hide
  * those behind it. Each Church has its own transaction and one that fails is
  * passed over. The run then fails with the first error, for Timed work to count
@@ -34,11 +35,13 @@ export class ApplyModuleTurnOffsJob implements TimedJob {
   }
 
   async run(): Promise<void> {
+    const at = now();
     const limit = this.batchSize;
     const failures: unknown[] = [];
     let after: ChurchTurningOff | undefined;
     do {
       const batch = await this.churchModuleRepository.listTurningOff({
+        at,
         limit,
         after,
       });

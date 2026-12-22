@@ -50,6 +50,11 @@ export type Repositories = Pick<
   | 'ministryMembershipRepository'
   | 'membershipSchedulingRepository'
   | 'schedulingMinistryRepository'
+  | 'priceTableRepository'
+  | 'moduleTrialRepository'
+  | 'billingAudienceRepository'
+  | 'termsRepository'
+  | 'memberCountRepository'
   | 'unitOfWork'
 >;
 

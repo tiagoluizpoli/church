@@ -31,6 +31,8 @@ import { DbMinistryRoleManager } from '@/modules/core/application/db-ministry-ro
 import type { ArchiveBlockerAnswer } from '@/modules/core/domain/contracts/infrastructure/archive-blocker-answer';
 import type { RoleRepository } from '@/modules/core/domain/contracts/infrastructure/role.repository';
 import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
+import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
 import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
 import { DrizzleSchedulingArchiveBlockers } from '@/modules/scheduling/infrastructure/repositories/drizzle-scheduling-archive-blockers';
@@ -97,6 +99,8 @@ beforeAll(async () => {
       roleRepository,
       unitOfWork: new DrizzleUnitOfWork({ db }),
       archiveBlockerAnswers: [new DrizzleSchedulingArchiveBlockers({ db })],
+      churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
+      churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
     }),
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: new AuthorityGuard({
@@ -971,6 +975,8 @@ describe('archive racing fresh use', () => {
       roleRepository,
       unitOfWork: new DrizzleUnitOfWork({ db }),
       archiveBlockerAnswers: [pausingAnswer],
+      churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
+      churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
     }).archive({
       churchId: CHURCH_A as never,
       ministryId: fixture.worshipId as never,

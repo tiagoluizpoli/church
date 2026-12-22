@@ -1,0 +1,12 @@
+import type { BillingAccess } from './billing-access';
+import type { OperationDeclarations } from '@/modules/core/domain/permissions/operation-declaration';
+
+/**
+ * What each Billing operation asks for (spec #1543). Tests check it against the
+ * OpenAPI document and the authorization matrix; it enforces nothing at runtime.
+ */
+export const billingOperations: OperationDeclarations<
+  keyof BillingAccess['records']
+> = {
+  previewNextBill: { permission: 'billing:bills.view' },
+};

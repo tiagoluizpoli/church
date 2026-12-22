@@ -1,10 +1,17 @@
 import type {
   GetChurchModules200,
   GetChurchModules200ModulesItem,
+  UpdateChurchModulesBody,
 } from '@/infrastructure/api/churchAPI.schemas';
 import type { SwitchableModule } from '@/shared/utils/module-state.types';
 
 export type OpenCycle = GetChurchModules200['openCycles'][number];
+
+/** The Church's member count and Member Range, as the Modules read gives them. */
+export type ChurchRange = Pick<
+  GetChurchModules200,
+  'memberCount' | 'memberRange'
+>;
 
 /** What each switched Module is wanted to be; only those that differ from what is stored. */
 export type ModulesDraft = Partial<Record<SwitchableModule, boolean>>;
@@ -22,9 +29,38 @@ export interface IsUnsavedInput {
   draft: ModulesDraft;
 }
 
+/** The Terms of Use in effect, as the caller reads them; null with none. */
+export type ChurchTerms = GetChurchModules200['terms'];
+
+/** This month's pro-rated amount of each Module the unsaved switches turn on. */
+export type ProRatedAmounts = Partial<Record<SwitchableModule, number>>;
+
 export interface ModulesListProps {
   modules: ChurchModule[];
   openCycles: OpenCycle[];
+  terms: ChurchTerms;
+  /** The Terms alert's "the Owner must accept" sentence, which explains a waiting Confirm. */
+  ownerNeededId: string;
+  /** Told each time the unsaved switches change. */
+  onChanges: (changes: ModuleChange[]) => void;
+  /** Only for who may see the Church's bills. */
+  proRated: ProRatedAmounts;
+}
+
+/** An unsaved switch, as `previewNextBill` and `updateChurchModules` take it. */
+export type ModuleChange = UpdateChurchModulesBody['changes'][number];
+
+export interface TermsAlertProps {
+  terms: NonNullable<ChurchTerms>;
+  ownerNeededId: string;
+}
+
+export interface AnnouncedTermsLineProps {
+  announced: NonNullable<NonNullable<ChurchTerms>['announced']>;
+}
+
+export interface TermsLinkProps {
+  version: string;
 }
 
 export interface ModuleRowProps {
@@ -33,8 +69,16 @@ export interface ModuleRowProps {
   isUnsaved: boolean;
   isSaving: boolean;
   notice: ModuleNotice | undefined;
+  /** In centavos, shown only to who may see the Church's bills. */
+  proRatedCentavos: number | undefined;
   onFlip: () => void;
   onNotice: (notice: ModuleNotice | undefined) => void;
+}
+
+export interface TrialMeaningInput {
+  item: ChurchModule;
+  timeZone: string;
+  proRatedCentavos: number | undefined;
 }
 
 export interface TurnOffMeaningProps {

@@ -1,10 +1,11 @@
 import {
   accessGrant,
   ministryParticipation,
+  moduleTrial,
   notification,
   outboxMessage,
 } from '@church/db';
-import { resetClock, setTestClock } from '@lunalabs/time';
+import { resetClock, setTestClock, toDate } from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
 import type pg from 'pg';
 import {
@@ -32,8 +33,10 @@ import {
   expectAuditTellsTheState,
   MINUTE_MS,
   moduleCalls,
+  modulesOnWithoutTrial,
   NOW,
   stateOf,
+  trialsOf,
 } from '@/tests/test-support/church-modules';
 import { buildReadySchedule } from '@/tests/test-support/ready-schedule';
 import {
@@ -65,6 +68,7 @@ beforeEach(async () => {
 afterEach(async () => {
   resetClock();
   await expectAuditTellsTheState();
+  expect(await modulesOnWithoutTrial()).toEqual([]);
 });
 
 interface WaitForWaitersInput {
@@ -332,6 +336,30 @@ describe('3. two Admins confirm the same change', () => {
     expect(await actionsOf()).toEqual([
       ['module_turned_off', 'olga'],
       ['module_turned_on', first],
+    ]);
+  });
+
+  it('the first on, twice at once: exactly one Trial', async () => {
+    // Off through the app, so the audit tells it, then without its Trial.
+    await turn({ as: 'olga', isOn: false });
+    await db.delete(moduleTrial).where(eq(moduleTrial.churchId, CHURCH));
+
+    const answers = await race(
+      () => turn({ as: 'ada', isOn: true }),
+      () => turn({ as: 'abe', isOn: true }),
+    );
+
+    expect(answers.map((res) => res.statusCode)).toEqual([200, 200]);
+    expect(answers[1].json()).toEqual(answers[0].json());
+    expect(await trialsOf()).toEqual([
+      expect.objectContaining({
+        module: 'scheduling',
+        startedAt: toDate({ instant: NOW }),
+      }),
+    ]);
+    expect(await actionsOf()).toEqual([
+      ['module_turned_off', 'olga'],
+      ['module_turned_on', 'ada'],
     ]);
   });
 });

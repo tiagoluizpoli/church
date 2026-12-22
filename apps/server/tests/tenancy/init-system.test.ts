@@ -6,7 +6,6 @@ import { asc, eq, isNull } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runInitSystem } from '@/scripts/init-system';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
-import { churchesWithoutSchedulingOn } from '@/tests/test-support/churches-without-scheduling-on';
 
 describe('runInitSystem', () => {
   const seedPath = join(__dirname, 'test-seed.json');
@@ -51,7 +50,8 @@ describe('runInitSystem', () => {
     expect(organizations).toHaveLength(1);
     expect(organizations[0]?.slug).toBe('test-church');
     expect(organizations[0]?.id).toBe(churches[0]?.id);
-    expect(await churchesWithoutSchedulingOn()).toEqual([]);
+    // A new Church starts with no paid Module on (spec #1550).
+    expect(await testDb.select().from(schema.churchModule)).toEqual([]);
 
     // Church Membership, not just a Volunteer profile.
     const members = await testDb.select().from(schema.member);

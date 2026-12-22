@@ -20,6 +20,7 @@ import { countAllRows, snapshotAllRows } from './journey-graph-snapshot';
 import { qualifiedRoleIds } from './qualified-role-ids';
 import { ensurePlatformOperator } from '@/scripts/ensure-platform-operator';
 import { SEED_PLATFORM_OPERATOR_ID } from '@/seeds/blueprints/credentials';
+import { ensureProvisionalTerms } from '@/seeds/builders/billing';
 import { deriveSeedId } from '@/seeds/builders/derived-id';
 import {
   E2E_JOURNEY_RECIPE_NAMES,
@@ -180,6 +181,8 @@ describe('Assign Church base for E2E journey recipes', () => {
       db: testDb,
       id: SEED_PLATFORM_OPERATOR_ID,
     });
+    // Platform data every migrated environment has, as the Platform Operator.
+    await ensureProvisionalTerms({ db: testDb });
   });
 
   it('makes the admin persona the ChurchAdmin through the provisioning invitation', async () => {
@@ -448,6 +451,8 @@ describe('scoped Assign Churches', () => {
       db: testDb,
       id: SEED_PLATFORM_OPERATOR_ID,
     });
+    // Platform data every migrated environment has, as the Platform Operator.
+    await ensureProvisionalTerms({ db: testDb });
   });
 
   it('keeps the unscoped ids, names and emails of the single-Church base', async () => {

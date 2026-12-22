@@ -22,7 +22,9 @@ import {
 } from '@/features/core/notifications/lib/notification-filters';
 import { MD_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import type { GetNotificationsCategory } from '@/infrastructure/api/churchAPI.schemas';
+import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useNotificationCatalog } from '@/shared/components/notification-catalog';
+import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { pluralMessage } from '@/shared/utils/plural';
 
 const ALL = 'all';
@@ -32,6 +34,12 @@ const TRIGGER = 'min-h-11 w-full md:min-h-0 md:w-48';
 function CategorySelect({ filters, onChange }: NotificationFilterBarProps) {
   const id = useId();
   const { categories } = useNotificationCatalog();
+  const { access } = useCallerCapabilities();
+  const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
+  // A category for some people only (Faturamento) waits for the rules to show.
+  const offered = Object.entries(categories).filter(
+    ([, { offeredTo }]) => offeredTo?.({ access, churchId }) ?? true,
+  );
   return (
     <div className={FIELD}>
       <Label htmlFor={id}>{m.notification_filter_category()}</Label>
@@ -55,7 +63,7 @@ function CategorySelect({ filters, onChange }: NotificationFilterBarProps) {
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={ALL}>{m.notification_filter_all()}</SelectItem>
-          {Object.entries(categories).map(([category, { label }]) => (
+          {offered.map(([category, { label }]) => (
             <SelectItem key={category} value={category}>
               {label()}
             </SelectItem>

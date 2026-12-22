@@ -1,9 +1,28 @@
+import { appConfig } from '@church/app-config';
 import { m } from '@church/i18n/messages';
-import { Check } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { getLocale } from '@church/i18n/runtime';
+import {
+  addCalendarDays,
+  addCalendarMonths,
+  type CalendarDay,
+  compareCalendarDays,
+  compareInstants,
+  formatCalendarDay,
+  formatDayAndMonth,
+  now,
+  parseCalendarDay,
+  parseInstant,
+  today,
+} from '@lunalabs/time';
+import { Link } from '@tanstack/react-router';
+import { CalendarClock, Check, FileText } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { HeaderStatChip } from '@/components/header-stat-chip';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -17,19 +36,34 @@ import {
   useAccessFollowsModules,
   useCancelModuleTurnOff,
   useChurchModules,
+  useNextBill,
   useSaveChurchModules,
 } from '@/features/core/church-settings/church-modules-queries';
 import type {
+  AnnouncedTermsLineProps,
   ChurchModule,
+  ChurchRange,
   IsUnsavedInput,
+  ModuleChange,
   ModuleNotice,
   ModuleRowProps,
   ModulesDraft,
   ModulesListProps,
+  ProRatedAmounts,
+  TermsAlertProps,
+  TermsLinkProps,
+  TrialMeaningInput,
   TurnOffMeaningProps,
 } from '@/features/core/church-settings/components/church-modules-page.types';
+import {
+  formatCentavos,
+  NextBillPanel,
+} from '@/features/core/church-settings/components/next-bill-panel';
+import { rangeValue } from '@/shared/billing/member-range-text';
+import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { LeaveGuard } from '@/shared/components/leave-guard';
 import { RetryAlert } from '@/shared/components/retry-alert';
+import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import {
   formatCalendarDateOnly,
@@ -65,9 +99,90 @@ const isKnown = (module: string): module is SwitchableModule =>
   module in MODULE_TEXTS;
 
 function isUnsaved({ item, draft }: IsUnsavedInput): boolean {
-  const { module, isOn, turningOff } = item;
+  const { module, isOn, turningOff, listPriceReais } = item;
   const wanted = draft[module];
-  return wanted !== undefined && wanted !== isOn && !turningOff;
+  // A Module with no price can't be turned on: such a draft gives way.
+  const isPriced = !wanted || listPriceReais !== null;
+  return wanted !== undefined && wanted !== isOn && !turningOff && isPriced;
+}
+
+/** The Member Range that prices the Church, and this month's highest member count that sets it. */
+function RangeChips({ memberCount, memberRange }: ChurchRange) {
+  return (
+    <div className="flex w-full flex-wrap items-center gap-2 xl:w-auto xl:justify-end">
+      <HeaderStatChip
+        testId="modules-range-chip"
+        label={m.church_modules_range_label()}
+        value={rangeValue(memberRange)}
+      />
+      <HeaderStatChip
+        testId="modules-count-chip"
+        label={m.church_modules_highest_label()}
+        value={new Intl.NumberFormat(getLocale()).format(memberCount)}
+        valueClassName="tabular-nums"
+      />
+    </div>
+  );
+}
+
+/** A list price: whole reais, tax included. */
+function pricePerMonth(priceReais: number): string {
+  const price = new Intl.NumberFormat(getLocale(), {
+    style: 'currency',
+    currency: 'BRL',
+    maximumFractionDigits: 0,
+  }).format(priceReais);
+  return m.church_modules_price_per_month({ price });
+}
+
+const dayAndMonth = (day: CalendarDay) => formatDayAndMonth({ day });
+
+/**
+ * What a flipped switch means for the Module's Trial, in the Church's days: a
+ * first turn-on starts it, one inside it is free to its last day, one after it
+ * costs money from today; a turn-off inside it loses the days left, one after
+ * it waits for the end of the month already paid for.
+ */
+function trialMeaning({
+  item: { isOn, trial, listPriceReais },
+  timeZone,
+  proRatedCentavos,
+}: TrialMeaningInput): string | null {
+  const churchToday = today({ instant: now(), timeZone });
+  if (isOn) {
+    if (!trial) return null;
+    const lastDay = parseCalendarDay({ value: trial.lastDay });
+    const isInTrial = compareCalendarDays({
+      left: churchToday,
+      right: lastDay,
+    });
+    if (isInTrial <= 0) {
+      return m.church_modules_trial_off({ date: dayAndMonth(lastDay) });
+    }
+    const nextMonth = addCalendarMonths({ day: churchToday, months: 1 });
+    const monthEnd = addCalendarDays({ day: nextMonth, days: -1 });
+    return m.church_modules_month_end_off({ date: dayAndMonth(monthEnd) });
+  }
+  if (listPriceReais === null) return null;
+  const price = pricePerMonth(listPriceReais);
+  if (!trial) {
+    const days = appConfig.billing.trialDays;
+    const lastDay = addCalendarDays({ day: churchToday, days: days - 1 });
+    return m.church_modules_trial_new({
+      days,
+      date: dayAndMonth(lastDay),
+      price,
+    });
+  }
+  const lastDay = parseCalendarDay({ value: trial.lastDay });
+  return compareCalendarDays({ left: churchToday, right: lastDay }) <= 0
+    ? m.church_modules_trial_back({ date: dayAndMonth(lastDay) })
+    : proRatedCentavos === undefined
+      ? m.church_modules_trial_used({ price })
+      : m.church_modules_trial_used_amount({
+          price,
+          amount: formatCentavos(proRatedCentavos),
+        });
 }
 
 function confirmLabel(count: number): string {
@@ -104,18 +219,105 @@ function TurnOffMeaning({ openCycles }: TurnOffMeaningProps) {
   );
 }
 
+/** The Terms page, in a tab of its own: a draft here is kept. */
+function TermsLink({ version }: TermsLinkProps) {
+  return (
+    <Link
+      to="/terms/$version"
+      params={{ version }}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="font-medium text-primary underline underline-offset-4"
+    >
+      {m.church_modules_terms_read()}
+      <span className="sr-only"> {m.home_opens_new_tab()}</span>
+    </Link>
+  );
+}
+
+/** Stays while the Terms in effect aren't accepted: no paid Module turns on. */
+function TermsAlert({
+  terms: { version, mayAccept },
+  ownerNeededId,
+}: TermsAlertProps) {
+  const titleId = useId();
+  return (
+    <Alert role="status" aria-labelledby={titleId} className="radius-surface">
+      <FileText aria-hidden />
+      <AlertTitle id={titleId} className="text-sm">
+        {m.church_modules_terms_alert_title()}
+      </AlertTitle>
+      <AlertDescription className="space-y-1 text-sm">
+        <p>
+          {mayAccept ? (
+            m.church_modules_terms_alert_owner({ version })
+          ) : (
+            <span id={ownerNeededId}>
+              {m.church_modules_terms_owner_needed()}
+            </span>
+          )}{' '}
+          {m.church_modules_terms_kept()}
+        </p>
+        <TermsLink version={version} />
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+/** While a newer version is announced: the day it takes effect, and its text. */
+function AnnouncedTermsLine({
+  announced: { version, effectiveFrom },
+}: AnnouncedTermsLineProps) {
+  const { churchTimezone } = useTimezone();
+  const date = formatCalendarDay({
+    day: today({
+      instant: parseInstant({ value: effectiveFrom }),
+      timeZone: churchTimezone,
+    }),
+  });
+  return (
+    <p className="flex items-start gap-2 text-sm">
+      <CalendarClock
+        aria-hidden
+        className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+      />
+      <span>
+        {m.church_modules_terms_announced({ version, date })}{' '}
+        <TermsLink version={version} />
+      </span>
+    </p>
+  );
+}
+
 function ModuleRow({
   item,
   openCycles,
   isUnsaved: unsaved,
   isSaving,
   notice,
+  proRatedCentavos,
   onFlip,
   onNotice,
 }: ModuleRowProps) {
-  const { module, isOn, turningOff } = item;
+  const { module, isOn, turningOff, listPriceReais } = item;
   const texts = MODULE_TEXTS[module];
+  // Fails closed, as the server does: no price, no turning on.
+  const cannotTurnOn = !isOn && listPriceReais === null;
   const { churchTimezone } = useTimezone();
+  const trialText = unsaved
+    ? trialMeaning({ item, timeZone: churchTimezone, proRatedCentavos })
+    : null;
+  const appliesNotBefore =
+    turningOff && parseInstant({ value: turningOff.appliesNotBefore });
+  // The day it turns off, while it waits for the month's end; past it only a
+  // running block holds it.
+  const turnsOffOn =
+    appliesNotBefore &&
+    compareInstants({ left: appliesNotBefore, right: now() }) > 0
+      ? dayAndMonth(
+          today({ instant: appliesNotBefore, timeZone: churchTimezone }),
+        )
+      : null;
   const cancel = useCancelModuleTurnOff();
   const switchRef = useRef<HTMLElement>(null);
   const id = useId();
@@ -144,10 +346,12 @@ function ModuleRow({
       <Switch
         ref={switchRef}
         id={`${id}-switch`}
-        aria-describedby={`${id}-description ${id}-state`}
+        aria-describedby={`${id}-description ${id}-state ${id}-price`}
         checked={unsaved ? !isOn : isOn}
         // Not disabled, so it keeps the focus; while a turn-off waits only Cancelar cancels it.
-        readOnly={isSaving || cancel.isPending || turningOff !== null}
+        readOnly={
+          isSaving || cancel.isPending || turningOff !== null || cannotTurnOn
+        }
         onCheckedChange={onFlip}
         className="data-readonly:cursor-not-allowed data-readonly:opacity-50"
       />
@@ -178,6 +382,12 @@ function ModuleRow({
               <Badge variant="outline">{m.church_modules_off()}</Badge>
             )}
           </span>
+          <span
+            id={`${id}-price`}
+            className="ms-auto font-medium text-sm tabular-nums"
+          >
+            {listPriceReais === null ? null : pricePerMonth(listPriceReais)}
+          </span>
         </div>
         <p
           id={`${id}-description`}
@@ -189,6 +399,9 @@ function ModuleRow({
           aria-live="polite"
           className="max-w-[72ch] space-y-1 text-pretty pt-1 text-sm empty:hidden"
         >
+          {listPriceReais === null ? (
+            <p className="font-medium">{m.church_modules_no_price()}</p>
+          ) : null}
           {notice ? (
             <p className="font-medium">
               {notice === 'cancel-too-late'
@@ -196,6 +409,7 @@ function ModuleRow({
                 : m.church_modules_already_changed()}
             </p>
           ) : null}
+          {trialText ? <p className="font-medium">{trialText}</p> : null}
           {unsaved && isOn ? <TurnOffMeaning openCycles={openCycles} /> : null}
           {unsaved && !isOn ? (
             <ul className="list-disc space-y-1 ps-5">
@@ -206,12 +420,14 @@ function ModuleRow({
           ) : null}
           {turningOff ? (
             <p>
-              {texts.waiting({
-                time: formatInstantOf({
-                  value: turningOff.latestAt,
-                  timeZone: churchTimezone,
-                }),
-              })}
+              {turnsOffOn
+                ? m.church_modules_month_end_waiting({ date: turnsOffOn })
+                : texts.waiting({
+                    time: formatInstantOf({
+                      value: turningOff.latestAt,
+                      timeZone: churchTimezone,
+                    }),
+                  })}
             </p>
           ) : null}
           {!isOn && !unsaved ? <p>{texts.offKept()}</p> : null}
@@ -239,15 +455,33 @@ function ModuleRow({
 }
 
 /** A flipped switch is a draft; one button confirms them all, and the server's answer is what shows. */
-function ModulesList({ modules, openCycles }: ModulesListProps) {
+function ModulesList({
+  modules,
+  openCycles,
+  terms,
+  ownerNeededId,
+  onChanges,
+  proRated,
+}: ModulesListProps) {
   const save = useSaveChurchModules();
   const [draft, setDraft] = useState<ModulesDraft>({});
+  const [isAccepting, setIsAccepting] = useState(false);
   const [notices, setNotices] = useState<
     Partial<Record<SwitchableModule, ModuleNotice>>
   >({});
   const confirmRef = useRef<HTMLButtonElement>(null);
   const unsaved = modules.filter((item) => isUnsaved({ item, draft }));
   const count = unsaved.length;
+  const changes = unsaved.map(({ module, isOn }) => ({ module, isOn: !isOn }));
+  const changesKey = JSON.stringify(changes);
+  // The next Bill beside the list follows the draft.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the key stands for the changes
+  useEffect(() => onChanges(changes), [changesKey, onChanges]);
+  // A paid Module turns on only with the Terms accepted, before or now.
+  const needsTerms =
+    terms !== null && !terms.isAccepted && unsaved.some(({ isOn }) => !isOn);
+  const accepts = needsTerms && terms.mayAccept && isAccepting;
+  const isBlocked = needsTerms && !accepts;
 
   const overtaken = modules.filter(
     ({ module }) =>
@@ -276,10 +510,11 @@ function ModulesList({ modules, openCycles }: ModulesListProps) {
   };
 
   const confirm = () => {
-    if (count === 0 || save.isPending) return;
+    if (count === 0 || save.isPending || isBlocked) return;
     setNotices({});
+    const acceptedTermsVersion = accepts ? terms.version : undefined;
     save.mutate(
-      unsaved.map(({ module, isOn }) => ({ module, isOn: !isOn })),
+      { changes, acceptedTermsVersion },
       {
         onSuccess: (answer) => {
           setDraft({});
@@ -303,6 +538,7 @@ function ModulesList({ modules, openCycles }: ModulesListProps) {
             isUnsaved={unsaved.includes(item)}
             isSaving={save.isPending}
             notice={notices[item.module]}
+            proRatedCentavos={proRated[item.module]}
             onFlip={() => flip(item)}
             onNotice={(notice) =>
               setNotices({ ...notices, [item.module]: notice })
@@ -310,7 +546,21 @@ function ModulesList({ modules, openCycles }: ModulesListProps) {
           />
         ))}
       </ul>
-      <div className="space-y-2 border-t pt-4">
+      <div className="space-y-3 border-t pt-4">
+        {needsTerms && terms.mayAccept ? (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Label className="flex min-h-11 items-center gap-3 font-medium text-sm md:min-h-0">
+              <Checkbox
+                checked={isAccepting}
+                onCheckedChange={(checked) => setIsAccepting(checked === true)}
+              />
+              {m.church_modules_terms_accept({ version: terms.version })}
+            </Label>
+            <span className="text-sm">
+              <TermsLink version={terms.version} />
+            </span>
+          </div>
+        ) : null}
         {save.isError && count > 0 ? (
           <p role="alert" className="text-destructive text-sm">
             {m.church_modules_save_failed()}
@@ -321,7 +571,11 @@ function ModulesList({ modules, openCycles }: ModulesListProps) {
             ref={confirmRef}
             type="button"
             // Not disabled, so it keeps the focus after a save.
-            aria-disabled={count === 0 || save.isPending}
+            aria-disabled={count === 0 || save.isPending || isBlocked}
+            // Why it waits is said once, in the Terms alert above the list.
+            aria-describedby={
+              needsTerms && !terms.mayAccept ? ownerNeededId : undefined
+            }
             className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50 max-md:min-h-11"
             onClick={confirm}
           >
@@ -352,16 +606,42 @@ function ModulesList({ modules, openCycles }: ModulesListProps) {
   );
 }
 
-/** What the whole Church has on (spec #1549): the Owner and Admins only. */
+/**
+ * What the whole Church has on (spec #1549): the Owner and Admins only. Who
+ * may see the Church's bills also gets the next Bill beside the list.
+ */
 export function ChurchModulesPage() {
   const modulesQuery = useChurchModules();
   const { data } = modulesQuery;
   useAccessFollowsModules(data?.modules);
+  const { access } = useCallerCapabilities();
+  const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
+  const seesBills = access.can({
+    permission: 'billing:bills.view',
+    record: { churchId },
+  });
+  const [changes, setChanges] = useState<ModuleChange[]>([]);
   const listTitleId = useId();
   const includedTitleId = useId();
+  const ownerNeededId = useId();
   const modules = data?.modules.flatMap(({ module, ...state }) =>
     isKnown(module) ? [{ ...state, module }] : [],
   );
+  const drafted = useNextBill({
+    changes,
+    enabled: seesBills && changes.length > 0,
+  });
+  // Only an answer for these very changes: never the one left from before.
+  const proRated: ProRatedAmounts = {};
+  if (seesBills && drafted.data && !drafted.isPlaceholderData) {
+    for (const line of drafted.data.lines) {
+      if (line.kind === 'pro-rated' && isKnown(line.module)) {
+        proRated[line.module] = line.amountCentavos;
+      }
+    }
+  }
+  const nameOf = (module: string) =>
+    isKnown(module) ? MODULE_TEXTS[module].name() : module;
 
   return (
     <WorkspacePage>
@@ -369,52 +649,76 @@ export function ChurchModulesPage() {
         title={m.nav_modules()}
         description={m.church_modules_description()}
         autoFocusTitle
+        aside={data ? <RangeChips {...data} /> : null}
       />
-      <section
-        aria-labelledby={listTitleId}
-        className="surface-panel max-w-3xl space-y-4 p-4"
+      {/* Placed by order: the list and the Bill side by side, what is always included below the list. */}
+      <div
+        className={
+          seesBills
+            ? 'grid items-start gap-4 lg:grid-cols-[minmax(0,48rem)_minmax(18rem,24rem)]'
+            : 'grid gap-4'
+        }
       >
-        <h2 id={listTitleId} className="font-semibold text-lg">
-          {m.church_modules_list_title()}
-        </h2>
-        {data && modules ? (
-          <ModulesList modules={modules} openCycles={data.openCycles} />
-        ) : modulesQuery.isError ? (
-          <RetryAlert
-            testId="church-modules-error"
-            message={m.church_modules_load_failed()}
-            onRetry={() => modulesQuery.refetch()}
-          />
-        ) : (
-          <Pending label={m.church_modules_loading()}>
-            <Skeleton className="h-28 w-full" />
-          </Pending>
-        )}
-      </section>
-      <section
-        aria-labelledby={includedTitleId}
-        className="surface-panel max-w-3xl space-y-3 p-4"
-      >
-        <div className="space-y-1">
-          <h2 id={includedTitleId} className="font-semibold text-lg">
-            {m.church_modules_included_title()}
+        <section
+          aria-labelledby={listTitleId}
+          className="surface-panel max-w-3xl space-y-4 p-4"
+        >
+          <h2 id={listTitleId} className="font-semibold text-lg">
+            {m.church_modules_list_title()}
           </h2>
-          <p className="text-muted-foreground text-sm">
-            {m.church_modules_included_description()}
-          </p>
-        </div>
-        <ul className="grid gap-2 text-sm sm:grid-cols-2">
-          {INCLUDED.map((label) => (
-            <li key={label()} className="flex items-start gap-2">
-              <Check
-                aria-hidden
-                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-              />
-              {label()}
-            </li>
-          ))}
-        </ul>
-      </section>
+          {data?.terms && !data.terms.isAccepted ? (
+            <TermsAlert terms={data.terms} ownerNeededId={ownerNeededId} />
+          ) : null}
+          {data?.terms?.announced ? (
+            <AnnouncedTermsLine announced={data.terms.announced} />
+          ) : null}
+          {data && modules ? (
+            <ModulesList
+              modules={modules}
+              openCycles={data.openCycles}
+              terms={data.terms}
+              ownerNeededId={ownerNeededId}
+              onChanges={setChanges}
+              proRated={proRated}
+            />
+          ) : modulesQuery.isError ? (
+            <RetryAlert
+              testId="church-modules-error"
+              message={m.church_modules_load_failed()}
+              onRetry={() => modulesQuery.refetch()}
+            />
+          ) : (
+            <Pending label={m.church_modules_loading()}>
+              <Skeleton className="h-28 w-full" />
+            </Pending>
+          )}
+        </section>
+        {seesBills ? <NextBillPanel changes={changes} nameOf={nameOf} /> : null}
+        <section
+          aria-labelledby={includedTitleId}
+          className="surface-panel max-w-3xl space-y-3 p-4"
+        >
+          <div className="space-y-1">
+            <h2 id={includedTitleId} className="font-semibold text-lg">
+              {m.church_modules_included_title()}
+            </h2>
+            <p className="text-muted-foreground text-sm">
+              {m.church_modules_included_description()}
+            </p>
+          </div>
+          <ul className="grid gap-2 text-sm sm:grid-cols-2">
+            {INCLUDED.map((label) => (
+              <li key={label()} className="flex items-start gap-2">
+                <Check
+                  aria-hidden
+                  className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                />
+                {label()}
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
     </WorkspacePage>
   );
 }

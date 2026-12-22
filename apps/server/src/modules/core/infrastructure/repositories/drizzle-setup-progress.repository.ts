@@ -1,5 +1,6 @@
 import {
   church,
+  churchModule,
   cycle,
   eventTemplate,
   ministry,
@@ -82,6 +83,14 @@ export class DrizzleSetupProgressRepository implements SetupProgressRepository {
         ),
       );
 
+    // Only a Module a Church turns on or off has a row: each one costs money.
+    const paidModulesOn = this.db
+      .select({ module: churchModule.module })
+      .from(churchModule)
+      .where(
+        and(eq(churchModule.churchId, churchId), eq(churchModule.isOn, true)),
+      );
+
     // list-order: one church by primary key
     const [row] = await this.db
       .select({
@@ -90,6 +99,7 @@ export class DrizzleSetupProgressRepository implements SetupProgressRepository {
         hasInvitedLeader: sql<boolean>`${exists(leaderInvitations)}`,
         hasEventTemplate: sql<boolean>`${exists(templates)}`,
         hasEverOpenedCycle: sql<boolean>`${exists(openCycles)}`,
+        hasPaidModuleOn: sql<boolean>`${exists(paidModulesOn)}`,
       })
       .from(church)
       .where(eq(church.id, churchId));

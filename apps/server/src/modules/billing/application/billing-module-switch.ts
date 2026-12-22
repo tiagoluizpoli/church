@@ -1,0 +1,276 @@
+import type { Instant } from '@lunalabs/time';
+import type { BillingNotificationRequestSchemas } from '../domain/billing-notification-kinds';
+import type {
+  BillingModuleSwitchDependencies,
+  FindMemberRangeCountInput,
+} from '../domain/contracts/application/billing-module-switch';
+import type { BillingAudienceRepository } from '../domain/contracts/infrastructure/billing-audience.repository';
+import type { MemberCountRepository } from '../domain/contracts/infrastructure/member-count.repository';
+import type { ModuleTrialRepository } from '../domain/contracts/infrastructure/module-trial.repository';
+import type { PriceTableRepository } from '../domain/contracts/infrastructure/price-table.repository';
+import type { TermsRepository } from '../domain/contracts/infrastructure/terms.repository';
+import { memberCountMonthOf } from '../domain/services/pricing/member-count-month';
+import { memberRangeOf } from '../domain/services/pricing/member-range';
+import { earliestTurnOffOf } from '../domain/services/trial/earliest-turn-off';
+import {
+  chargeableFromOnTurnOn,
+  trialDaysOf,
+} from '../domain/services/trial/trial-days';
+import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
+import type {
+  AcceptTermsInput,
+  ChurchTermsView,
+  FindListPricesInput,
+  FindTermsInput,
+  FindTrialsInput,
+  IModuleSwitchBilling,
+  ListPrices,
+  MayTurnOnAnswer,
+  MayTurnOnInput,
+  ModuleSwitchBillingInput,
+  ModuleTrialView,
+} from '@/modules/core/domain/contracts/application/module-switch-billing';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+
+/**
+ * Billing's answers to the Module switch. A paid Module turns on only with the
+ * Terms in effect accepted and a price in effect for the Church's Member Range:
+ * it fails closed. Its first turn-on starts its Trial.
+ */
+export class BillingModuleSwitch implements IModuleSwitchBilling {
+  private readonly churchRepository: ChurchRepository;
+  private readonly memberCountRepository: MemberCountRepository;
+  private readonly moduleTrialRepository: ModuleTrialRepository;
+  private readonly priceTableRepository: PriceTableRepository;
+  private readonly termsRepository: TermsRepository;
+  private readonly billingAudienceRepository: BillingAudienceRepository;
+  private readonly notifications: IChurchNotifications<BillingNotificationRequestSchemas>;
+  private readonly trialDays: number;
+
+  constructor({
+    churchRepository,
+    memberCountRepository,
+    moduleTrialRepository,
+    priceTableRepository,
+    termsRepository,
+    billingAudienceRepository,
+    notifications,
+    config,
+  }: BillingModuleSwitchDependencies) {
+    this.churchRepository = churchRepository;
+    this.memberCountRepository = memberCountRepository;
+    this.moduleTrialRepository = moduleTrialRepository;
+    this.priceTableRepository = priceTableRepository;
+    this.termsRepository = termsRepository;
+    this.billingAudienceRepository = billingAudienceRepository;
+    this.notifications = notifications;
+    this.trialDays = config.billing.trialDays;
+  }
+
+  async findListPrices({
+    churchId,
+    modules,
+    at,
+    tx,
+  }: FindListPricesInput): Promise<ListPrices> {
+    const memberCount = await this.findMemberRangeCount({ churchId, at, tx });
+    const { position, from, upTo } = memberRangeOf({ count: memberCount });
+    const prices = [];
+    for (const module of modules) {
+      const priceReais = await this.priceTableRepository.findPriceInEffect({
+        module,
+        memberRange: position,
+        at,
+        tx,
+      });
+      prices.push({ module, priceReais });
+    }
+    return { memberCount, memberRange: { from, upTo }, modules: prices };
+  }
+
+  /**
+   * This month's highest count in the Church's time zone, or a live count
+   * before its first count: no month starts from last month's figure.
+   */
+  private async findMemberRangeCount({
+    churchId,
+    at,
+    tx,
+  }: FindMemberRangeCountInput): Promise<number> {
+    const { timezone: timeZone } = await this.churchRepository.getById({
+      id: churchId,
+      tx,
+    });
+    const month = memberCountMonthOf({ at, timeZone });
+    const repository = this.memberCountRepository;
+    const highest = await repository.findHighest({ churchId, month, tx });
+    return highest ?? (await repository.countLive({ churchId, tx }));
+  }
+
+  async findTerms({
+    churchId,
+    at,
+    tx,
+  }: FindTermsInput): Promise<ChurchTermsView | null> {
+    const repository = this.termsRepository;
+    const version = await repository.findVersionInEffect({ at, tx });
+    if (version === null) return null;
+    const isAccepted = await repository.isAccepted({ churchId, version, tx });
+    const announced = await repository.findAnnounced({ at, tx });
+    return { version, isAccepted, announced };
+  }
+
+  /**
+   * Asked under the Church lock, so the Terms, the count and the price can't
+   * change before the turn-on.
+   */
+  async mayTurnOn({
+    churchId,
+    module,
+    at,
+    acceptedTermsVersion,
+    tx,
+  }: MayTurnOnInput): Promise<MayTurnOnAnswer> {
+    const terms = await this.findTerms({ churchId, at, tx });
+    const isAccepting = acceptedTermsVersion === terms?.version;
+    if (!terms || !(terms.isAccepted || isAccepting)) {
+      return { allowed: false, reason: 'TERMS_NOT_ACCEPTED' };
+    }
+    const {
+      modules: [price],
+    } = await this.findListPrices({ churchId, modules: [module], at, tx });
+    if (price?.priceReais == null) {
+      return { allowed: false, reason: 'MODULE_PRICE_MISSING' };
+    }
+    return { allowed: true };
+  }
+
+  async acceptTerms({
+    version,
+    ...acceptance
+  }: AcceptTermsInput): Promise<void> {
+    const { at, tx } = acceptance;
+    const inEffect = await this.termsRepository.findVersionInEffect({ at, tx });
+    if (version !== inEffect) return;
+    await this.termsRepository.saveAcceptance({ version, ...acceptance });
+  }
+
+  /** At once during the Trial; at the month's end once the Module costs money. */
+  async findEarliestTurnOff({
+    churchId,
+    module,
+    at,
+    tx,
+  }: ModuleSwitchBillingInput): Promise<Instant> {
+    const trials = await this.moduleTrialRepository.list({ churchId, tx });
+    const trial = trials.find((row) => row.module === module);
+    // A Module never turned on has no Trial and costs nothing.
+    if (!trial) return at;
+    const { timezone: timeZone } = await this.churchRepository.getById({
+      id: churchId,
+      tx,
+    });
+    const { chargeableFrom } = trial;
+    return earliestTurnOffOf({ chargeableFrom, at, timeZone });
+  }
+
+  async findTrials({
+    churchId,
+    modules,
+    tx,
+  }: FindTrialsInput): Promise<ModuleTrialView[]> {
+    const trials = await this.moduleTrialRepository.list({ churchId, tx });
+    return modules.map((module) => {
+      const trial = trials.find((row) => row.module === module);
+      if (!trial) return { module, trial: null, chargeableFrom: null };
+      const { startedAt, lastDay, chargeableFrom } = trial;
+      return { module, trial: { startedAt, lastDay }, chargeableFrom };
+    });
+  }
+
+  /**
+   * Under the Church lock: a Module turned on again keeps its Trial, free to
+   * its last day, and costs money from the turn-on's day once it is used.
+   */
+  async onTurnedOn({
+    churchId,
+    module,
+    at,
+    tx,
+  }: ModuleSwitchBillingInput): Promise<void> {
+    const { timezone: timeZone } = await this.churchRepository.getById({
+      id: churchId,
+      tx,
+    });
+    const repository = this.moduleTrialRepository;
+    const trials = await repository.list({ churchId, tx });
+    const trial = trials.find((row) => row.module === module);
+    if (!trial) {
+      const { trialDays } = this;
+      const days = trialDaysOf({ startedAt: at, timeZone, trialDays });
+      await repository.startIfAbsent({
+        churchId,
+        module,
+        startedAt: at,
+        ...days,
+        tx,
+      });
+      return;
+    }
+    const chargeableFrom = chargeableFromOnTurnOn({ trial, at, timeZone });
+    if (chargeableFrom === trial.chargeableFrom) return;
+    await repository.saveChargeableFrom({
+      churchId,
+      module,
+      chargeableFrom,
+      tx,
+    });
+  }
+
+  /**
+   * The turn-off bell (spec #1550, section 8): the Owner and Finance are told
+   * the monthly price the Church no longer pays; every other Owner or Admin
+   * who manages the Church is told it happened, without amounts.
+   */
+  async onTurnOffApplied({
+    churchId,
+    module,
+    at,
+    tx,
+  }: ModuleSwitchBillingInput): Promise<void> {
+    const {
+      modules: [price],
+    } = await this.findListPrices({ churchId, modules: [module], at, tx });
+    const billingContacts =
+      await this.billingAudienceRepository.listBillingContacts({
+        churchId,
+        tx,
+      });
+    const admins = await this.churchRepository.listAdminUserIds({
+      id: churchId,
+      tx,
+    });
+    const managers = admins.filter((id) => !billingContacts.includes(id));
+    const { timezone: churchTimezone } = await this.churchRepository.getById({
+      id: churchId,
+      tx,
+    });
+    const notice = { module, appliedAt: at, churchTimezone };
+    await this.notifications.enqueue({
+      tx,
+      kind: 'module_turned_off',
+      to: billingContacts.map((userId) => ({ userId, churchId })),
+      data: {
+        ...notice,
+        audience: 'billing',
+        priceReais: price?.priceReais ?? null,
+      },
+    });
+    await this.notifications.enqueue({
+      tx,
+      kind: 'module_turned_off',
+      to: managers.map((userId) => ({ userId, churchId })),
+      data: { ...notice, audience: 'manager' },
+    });
+  }
+}

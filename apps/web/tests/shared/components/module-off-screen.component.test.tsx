@@ -252,7 +252,12 @@ describe('Scheduling pages while the Module is off', () => {
     expect(
       await screen.findByRole('heading', { name: m.nav_availability() }),
     ).toBeVisible();
-    expect(schedulingRequests).not.toEqual([]);
+    // The heading can show before the page's request is answered.
+    await waitFor(() =>
+      expect(schedulingRequests).toEqual([
+        'GET /api/v1/volunteer/availability-checks',
+      ]),
+    );
   });
 
   it('keeps its own error when the access cannot be read', async () => {

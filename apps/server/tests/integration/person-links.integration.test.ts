@@ -32,6 +32,8 @@ const VOLUNTEER_ONE = '44444444-4444-4444-4444-444444444441';
 const ASSIGNMENT = '99999999-9999-9999-9999-999999999991';
 const DANA = 'dana-only-in-one-row';
 const AT = new Date('2024-06-01T10:00:00Z');
+/** Platform data, of no Church: the seed writes the Terms versions a migration would. */
+const PLATFORM_TABLES = ['price_table', 'terms_version'];
 /** PostgreSQL `restrict_violation`: the link refuses the delete. */
 const REFUSED = { cause: { code: '23001' } };
 
@@ -173,7 +175,7 @@ describe('links from Church records and logs to a Person refuse (spec #1545, sec
       .where(inArray(user.id, [ALICE, BOB, CAROL, DANA]));
 
     const left = Object.entries(await countEveryTable()).filter(
-      ([, count]) => count > 0,
+      ([table, count]) => count > 0 && !PLATFORM_TABLES.includes(table),
     );
     expect(left).toEqual([]);
   });

@@ -30,7 +30,9 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
 import {
   ArchiveBlockerList,
+  ArchiveRemovableWarning,
   archiveBlockersOf,
+  archiveRemovableOf,
   useArchiveDialogClass,
 } from '@/features/core/ministries/components/archive-blockers';
 import { MinistryNameForm } from '@/features/core/ministries/components/ministry-name-form';
@@ -260,12 +262,18 @@ function ArchiveSectorDialog({
   const queryClient = useQueryClient();
   const [pending, setPending] = useState(false);
   const [refused, setRefused] = useState<Refusal>();
-  const className = useArchiveDialogClass({ blockers: refused?.blockers });
+  const className = useArchiveDialogClass({
+    blockers: refused?.blockers,
+    removable: refused?.removable,
+  });
 
   const archive = async () => {
     setPending(true);
     try {
-      await adminApi.archiveSector(ministryId, sector.id);
+      // Sent only once the warning named what it removes.
+      await adminApi.archiveSector(ministryId, sector.id, {
+        confirmRemoval: refused?.removable !== undefined,
+      });
       await invalidateSectorReads({ queryClient });
       toast.success(m.sectors_archived_toast());
       onArchived();
@@ -275,6 +283,11 @@ function ArchiveSectorDialog({
         : undefined;
       const refusedByRule =
         response && response.status >= 400 && response.status < 500;
+      const removable = archiveRemovableOf({ error });
+      if (removable) {
+        setRefused({ message: '', retryable: true, blockers: [], removable });
+        return;
+      }
       setRefused({
         message:
           (refusedByRule && response.data?.message) ||
@@ -305,7 +318,12 @@ function ArchiveSectorDialog({
               : m.sectors_archive_description()}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        {refused ? (
+        {refused?.removable ? (
+          <ArchiveRemovableWarning
+            item="sector"
+            removable={refused.removable}
+          />
+        ) : refused ? (
           refused.blockers.length > 0 ? (
             <ArchiveBlockerList
               item="sector"
@@ -342,9 +360,11 @@ function ArchiveSectorDialog({
                 {pending ? <Spinner /> : null}
                 {pending
                   ? m.sectors_archiving()
-                  : alternative
-                    ? m.sectors_archive_and_create_confirm()
-                    : m.sectors_archive_confirm()}
+                  : refused?.removable
+                    ? m.ministry_item_remove_and_archive()
+                    : alternative
+                      ? m.sectors_archive_and_create_confirm()
+                      : m.sectors_archive_confirm()}
               </Button>
             </>
           )}

@@ -4,30 +4,72 @@ import { z } from 'zod';
 /** Any name: one a Church can't turn on or off is refused, not invalid. */
 const MODULE_NAME_MAX_LENGTH = 64;
 const MODULE_CHANGES_MAX = 20;
+const TERMS_VERSION_MAX_LENGTH = 32;
 
 const moduleNameSchema = z.string().min(1).max(MODULE_NAME_MAX_LENGTH);
 
 export const churchModulesResponseSchema = z.object({
+  /** This month's highest member count, or a live count before its first. */
+  memberCount: z.number().int(),
+  /** The Member Range the count falls in. */
+  memberRange: z.object({
+    from: z.number().int(),
+    /** Null for the last Range, which has no upper boundary. */
+    upTo: z.number().int().nullable(),
+  }),
   /** The Modules a Church turns on or off. One that is always on isn't here. */
   modules: z.array(
     z.object({
       /** The prefix its permissions carry. */
       module: z.string(),
       isOn: z.boolean(),
-      /** A turn-off waiting for a running time block; null with none. */
+      /**
+       * A turn-off waiting for the month's end or a running time block; null
+       * with none.
+       */
       turningOff: z
         .object({
           requestedAt: instantSchema,
+          /** The earliest it applies: the month's end once it costs money. */
+          appliesNotBefore: instantSchema,
           /** The latest time it applies, within about a minute. */
           latestAt: instantSchema,
         })
         .nullable(),
+      /**
+       * Its price per month for the Church's Member Range, in whole reais, tax
+       * included; null with no price in effect, and then it can't be turned on.
+       */
+      listPriceReais: z.number().int().nullable(),
+      /**
+       * Its Trial, from its first turn-on; null before it. The last day is in
+       * the Church's time zone. It never starts again.
+       */
+      trial: z
+        .object({ startedAt: instantSchema, lastDay: calendarDaySchema })
+        .nullable(),
+      /** The day it costs money from, in the Church's time zone; null with no Trial. */
+      chargeableFrom: calendarDaySchema.nullable(),
     }),
   ),
   /** Open Cycles that haven't ended, newest first. */
   openCycles: z.array(
     z.object({ name: z.string(), endDate: calendarDaySchema }),
   ),
+  /** The Terms of Use in effect; null with none, and then no paid Module turns on. */
+  terms: z
+    .object({
+      /** Its text is the Terms page of this version. */
+      version: z.string(),
+      isAccepted: z.boolean(),
+      /** Whether the caller may accept them: only the Owner. */
+      mayAccept: z.boolean(),
+      /** The next version, announced ahead of the day it takes effect; null with none. */
+      announced: z
+        .object({ version: z.string(), effectiveFrom: instantSchema })
+        .nullable(),
+    })
+    .nullable(),
 });
 
 export const churchModuleParamsSchema = z.object({ module: moduleNameSchema });
@@ -42,4 +84,10 @@ export const updateChurchModulesBodySchema = z.object({
         new Set(changes.map(({ module }) => module)).size === changes.length,
       { message: 'One change for each Module' },
     ),
+  /** The Terms version the Owner accepts with the changes. */
+  acceptedTermsVersion: z
+    .string()
+    .min(1)
+    .max(TERMS_VERSION_MAX_LENGTH)
+    .optional(),
 });

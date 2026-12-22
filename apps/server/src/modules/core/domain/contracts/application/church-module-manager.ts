@@ -1,9 +1,17 @@
 import type { AppConfig } from '@church/app-config';
-import type { CalendarDay, Instant } from '@lunalabs/time';
+import type { CalendarDay } from '@lunalabs/time';
 import type { ChurchId } from '../../branded-ids/church-id';
 import type { UserId } from '../../branded-ids/user-id';
 import type { ChurchModule, ModuleTurnOff } from '../../entities/church-module';
 import type { IAuthorityManager } from './authority-manager';
+import type {
+  ChurchTermsView,
+  IModuleSwitchBilling,
+  MemberRangeView,
+  ModuleListPrice,
+  ModuleTrialView,
+  TurnOnRefusalReason,
+} from './module-switch-billing';
 import type { IRunningTimeBlockReader } from './running-time-block-reader';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
 import type { ChurchAccessRepository } from '@/modules/core/domain/contracts/infrastructure/church-access.repository';
@@ -15,12 +23,19 @@ import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-o
 
 export interface GetChurchModulesInput {
   churchId: ChurchId;
+  /** Who reads: the Terms say whether they may accept them. */
+  actorId: UserId;
 }
 
 /** One Module as its Church's Admins read it. */
 export interface ChurchModuleView
-  extends Pick<ChurchModule, 'module' | 'isOn'> {
-  turningOff: Pick<ModuleTurnOff, 'requestedAt' | 'latestAt'> | null;
+  extends Pick<ChurchModule, 'module' | 'isOn'>,
+    Pick<ModuleTrialView, 'trial' | 'chargeableFrom'> {
+  turningOff: Pick<
+    ModuleTurnOff,
+    'requestedAt' | 'appliesNotBefore' | 'latestAt'
+  > | null;
+  listPriceReais: ModuleListPrice['priceReais'];
 }
 
 export interface OpenCycleView {
@@ -28,11 +43,22 @@ export interface OpenCycleView {
   endDate: CalendarDay;
 }
 
+/** The Terms of Use in effect, as the reader sees them. */
+export interface ChurchModulesTermsView extends ChurchTermsView {
+  /** Only the Owner accepts them. */
+  mayAccept: boolean;
+}
+
 export interface ChurchModulesView {
+  /** The Church's members, counted live, and the Member Range they fall in. */
+  memberCount: number;
+  memberRange: MemberRangeView;
   /** Every Module a Church can turn on or off, in the app's fixed order. */
   modules: ChurchModuleView[];
   /** Open Cycles that haven't ended in the Church's own day, newest first. */
   openCycles: OpenCycleView[];
+  /** Null with no version in effect: then no paid Module turns on. */
+  terms: ChurchModulesTermsView | null;
 }
 
 export interface ModuleChange {
@@ -49,6 +75,8 @@ interface ChurchModuleRequest {
 export interface UpdateChurchModulesRequest extends ChurchModuleRequest {
   /** At most one for each Module. */
   changes: ModuleChange[];
+  /** The Terms version accepted with the changes, honoured only from the Owner. */
+  acceptedTermsVersion?: string;
   /** The server's logger, told of a wait the operator set wrong. */
   logError: (message: string) => void;
 }
@@ -56,6 +84,8 @@ export interface UpdateChurchModulesRequest extends ChurchModuleRequest {
 export type UpdateChurchModulesOutcome =
   | { kind: 'forbidden' }
   | { kind: 'not-switchable' }
+  /** Billing refused to turn `module` on: nothing changed. */
+  | { kind: 'refused'; module: string; reason: TurnOnRefusalReason }
   | { kind: 'applied'; view: ChurchModulesView };
 
 export interface CancelModuleTurnOffRequest extends ChurchModuleRequest {
@@ -77,14 +107,18 @@ export interface ReadChurchModulesInput extends GetChurchModulesInput {
   tx?: TransactionContext;
 }
 
-export interface FindLatestTurnOffInput
-  extends Pick<UpdateChurchModulesRequest, 'churchId' | 'logError'> {
-  at: Instant;
+export interface FindMaxTurnOffWaitInput
+  extends Pick<UpdateChurchModulesRequest, 'logError'> {
   tx: TransactionContext;
 }
 
 export interface MayChangeModulesInput extends ChurchModuleRequest {
   tx: TransactionContext;
+}
+
+export interface IsOwnerInput extends ChurchModuleRequest {
+  /** Omitted for a read outside any change. */
+  tx?: TransactionContext;
 }
 
 export interface IChurchModuleManager {
@@ -114,6 +148,8 @@ export interface DbChurchModuleManagerDependencies {
   platformSettingsRepository: PlatformSettingsRepository;
   runningTimeBlockReader: IRunningTimeBlockReader;
   unitOfWork: UnitOfWork;
+  /** Billing's answers, asked under the Church lock. */
+  billing: IModuleSwitchBilling;
   /** The Modules a Church turns on or off; the others are always on. */
   switchableModules: readonly string[];
   config: Pick<AppConfig, 'moduleTurnOff'>;

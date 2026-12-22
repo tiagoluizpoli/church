@@ -7,6 +7,10 @@ import { buildChurchNotifier } from './build-church-notifier';
 import type { BuildManagersInput, Managers } from './build-managers.types';
 import { buildNotificationKinds } from './build-notification-kinds';
 import { inboxKinds } from './notification-kinds';
+import { SWITCHABLE_MODULES } from './switchable-modules';
+import { BillingModuleSwitch } from '@/modules/billing/application/billing-module-switch';
+import { NextBillPreviewer } from '@/modules/billing/application/next-bill-previewer';
+import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import { billingGrantedChurchRoles } from '@/modules/billing/domain/permissions/billing-permissions';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import { ChurchRecipients } from '@/modules/core/application/church-recipients';
@@ -73,7 +77,6 @@ import { SchedulingServedModule } from '@/modules/scheduling/application/schedul
 import { SchedulingVolunteerHomeAnswer } from '@/modules/scheduling/application/scheduling-volunteer-home-answer';
 import { SwapRequestCoverNotices } from '@/modules/scheduling/application/swap-request-cover-notices';
 import { UsualSetupStaffingSeeder } from '@/modules/scheduling/application/usual-setup-staffing-seeder';
-import { SCHEDULING_MODULE } from '@/modules/scheduling/domain/scheduling-module';
 import { schedulingNotificationRequestDataSchemas } from '@/modules/scheduling/domain/scheduling-notification-kinds';
 import { ProfileSeeder } from '@/modules/scheduling/domain/services/church-identity/profile-seeder';
 import { ShiftSplitter } from '@/modules/scheduling/domain/services/scheduling/shift-splitter';
@@ -130,6 +133,11 @@ export function buildManagers({
     ministryMembershipRepository,
     membershipSchedulingRepository,
     schedulingMinistryRepository,
+    priceTableRepository,
+    memberCountRepository,
+    moduleTrialRepository,
+    billingAudienceRepository,
+    termsRepository,
     unitOfWork,
   },
   services: {
@@ -173,6 +181,25 @@ export function buildManagers({
     churchIdentity,
     schemas: schedulingNotificationRequestDataSchemas,
   });
+  const billingNotifications =
+    overrides.billingNotifications ??
+    new ChurchNotifications({
+      outboxRepository,
+      churchIdentity,
+      schemas: billingNotificationRequestDataSchemas,
+    });
+  const moduleSwitchBilling =
+    overrides.moduleSwitchBilling ??
+    new BillingModuleSwitch({
+      churchRepository,
+      memberCountRepository,
+      moduleTrialRepository,
+      priceTableRepository,
+      termsRepository,
+      billingAudienceRepository,
+      notifications: billingNotifications,
+      config,
+    });
   // Undoable actions hold their Notifications under it (`notifications`'
   // `hold`), answer with its window and cancel it in their undo.
   const undoWindows =
@@ -251,6 +278,8 @@ export function buildManagers({
       roleRepository,
       unitOfWork,
       archiveBlockerAnswers,
+      churchModuleRepository,
+      churchAccessRepository,
     });
   const sectorManager =
     overrides.sectorManager ??
@@ -259,6 +288,8 @@ export function buildManagers({
       sectorRepository,
       unitOfWork,
       archiveBlockerAnswers,
+      churchModuleRepository,
+      churchAccessRepository,
     });
   const ministryInvitationManager =
     overrides.ministryInvitationManager ??
@@ -676,8 +707,7 @@ export function buildManagers({
       notifications: coreNotifications,
       config,
     });
-  // The Modules a Church turns on or off; Core and Billing are always on.
-  const switchableModules = [SCHEDULING_MODULE];
+  const switchableModules = SWITCHABLE_MODULES;
   const churchModuleManager =
     overrides.churchModuleManager ??
     new DbChurchModuleManager({
@@ -693,6 +723,18 @@ export function buildManagers({
         servedModules,
       }),
       unitOfWork,
+      billing: moduleSwitchBilling,
+      switchableModules,
+      config,
+    });
+  const nextBillPreviewer =
+    overrides.nextBillPreviewer ??
+    new NextBillPreviewer({
+      churchRepository,
+      churchModuleRepository,
+      moduleTrialRepository,
+      priceTableRepository,
+      moduleSwitchBilling,
       switchableModules,
       config,
     });
@@ -799,6 +841,9 @@ export function buildManagers({
     churchAccessManager,
     ownershipTransferManager,
     churchModuleManager,
+    nextBillPreviewer,
+    moduleSwitchBilling,
+    billingNotifications,
     ministryMembershipManager,
   };
 }

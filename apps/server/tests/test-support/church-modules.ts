@@ -7,6 +7,8 @@ import {
   eventTimeBlock,
   identityAudit,
   ministrySchedulingSettings,
+  moduleTrial,
+  termsAcceptance,
 } from '@church/db';
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import {
@@ -15,7 +17,7 @@ import {
   parseInstant,
   toDate,
 } from '@lunalabs/time';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import pg from 'pg';
 import { expect } from 'vitest';
 import type { UserHeaderApp } from './user-header-app';
@@ -23,6 +25,7 @@ import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildMinistry } from '@/seeds/builders/ministry';
 import { testDb as db } from '@/tests/integration/repositories/setup';
+import { buildLaunchPrices } from '@/tests/test-support/price-table';
 
 export const CHURCH = '93333333-3333-4333-8333-333333333333';
 export const OTHER_CHURCH = '94444444-4444-4444-8444-444444444444';
@@ -31,6 +34,15 @@ export const NOW = parseInstant({ value: '2026-11-01T10:00:00.000Z' });
 export const MINUTE_MS = 60 * 1000;
 export const HOUR_MS = 60 * MINUTE_MS;
 export const DAY_MS = 24 * HOUR_MS;
+
+/**
+ * The Trial the seed builder starts with each Church on `NOW`'s day, at 00:00
+ * on 01/11 in São Paulo: free to 30/11, costing money from 01/12.
+ */
+export const SEEDED_TRIAL = {
+  trial: { startedAt: '2026-11-01T03:00:00.000Z', lastDay: '2026-11-30' },
+  chargeableFrom: '2026-12-01',
+};
 
 export const after = (ms: number): Instant =>
   addMilliseconds({ instant: NOW, milliseconds: ms });
@@ -63,8 +75,12 @@ export async function buildPerson({
   }
 }
 
-/** Two Churches: Olga owns the first, Ada and Abe are its Admins; Bea owns the other. */
+/**
+ * Two Churches: Olga owns the first, Ada and Abe are its Admins; Bea owns the
+ * other. With the launch prices, so a paid Module can be turned on.
+ */
 export async function buildModuleChurches() {
+  await buildLaunchPrices();
   for (const [id, slug] of [
     [CHURCH, 'modules-a'],
     [OTHER_CHURCH, 'modules-b'],
@@ -89,6 +105,12 @@ export interface ModuleCaller {
   church?: string;
 }
 
+export interface ChangeInput extends ModuleCaller {
+  changes: unknown;
+  /** The Terms version the caller accepts with the changes. */
+  acceptedTermsVersion?: string;
+}
+
 export interface SwitchInput extends ModuleCaller {
   isOn: boolean;
 }
@@ -107,13 +129,14 @@ export function moduleCalls(server: () => UserHeaderApp) {
       as = 'ada',
       church = CHURCH,
       changes,
-    }: ModuleCaller & { changes: unknown }) =>
+      acceptedTermsVersion,
+    }: ChangeInput) =>
       server().call({
         as,
         church,
         method: 'PATCH',
         path: '/church-settings/modules',
-        payload: { changes },
+        payload: { changes, acceptedTermsVersion },
       }),
     turn: ({ as = 'ada', church = CHURCH, isOn }: SwitchInput) =>
       server().call({
@@ -149,6 +172,50 @@ export async function stateOf(churchId = CHURCH) {
       ),
     );
   return row;
+}
+
+/** The Church's stored Trial rows, as the database has them. */
+export const trialsOf = (churchId = CHURCH) =>
+  db
+    .select()
+    .from(moduleTrial)
+    .where(eq(moduleTrial.churchId, churchId))
+    .orderBy(asc(moduleTrial.module));
+
+/** Every Module that is on with no Trial row, in any Church: none may be. */
+export async function modulesOnWithoutTrial() {
+  return await db
+    .select({ churchId: churchModule.churchId, module: churchModule.module })
+    .from(churchModule)
+    .leftJoin(
+      moduleTrial,
+      and(
+        eq(moduleTrial.churchId, churchModule.churchId),
+        eq(moduleTrial.module, churchModule.module),
+      ),
+    )
+    .where(and(eq(churchModule.isOn, true), isNull(moduleTrial.churchId)));
+}
+
+/** A Church that never had Volunteer Scheduling on: no row, no Trial. */
+export async function neverTurnedOn(churchId = CHURCH) {
+  await db.delete(churchModule).where(eq(churchModule.churchId, churchId));
+  await db.delete(moduleTrial).where(eq(moduleTrial.churchId, churchId));
+}
+
+/** The Church's stored Terms acceptances, as the database has them. */
+export const termsAcceptancesOf = (churchId = CHURCH) =>
+  db
+    .select()
+    .from(termsAcceptance)
+    .where(eq(termsAcceptance.churchId, churchId))
+    .orderBy(asc(termsAcceptance.version));
+
+/** A Church whose Owner never accepted the Terms, as one from before them. */
+export async function termsNeverAccepted(churchId = CHURCH) {
+  await db
+    .delete(termsAcceptance)
+    .where(eq(termsAcceptance.churchId, churchId));
 }
 
 /**

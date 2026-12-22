@@ -11,6 +11,7 @@ import {
   churchContact,
   churchContactGroup,
   churchLegalProfile,
+  churchModule,
   churchSlugHistory,
   churchSocialLink,
   createChurch,
@@ -24,6 +25,7 @@ import {
   identityAudit,
   invitation,
   invitationVerificationCode,
+  memberCount,
   ministry,
   ministryInvitation,
   ministryInvitationRole,
@@ -32,9 +34,11 @@ import {
   ministryMembershipTeam,
   ministryParticipation,
   ministrySchedulingSettings,
+  moduleTrial,
   notification,
   outboxMessage,
   ownershipTransfer,
+  priceTable,
   role,
   runtimeConfiguration,
   scheduleLastTold,
@@ -47,6 +51,9 @@ import {
   team,
   templatePrecedence,
   templateTimeBlock,
+  termsAcceptance,
+  termsNotice,
+  termsVersion,
   timedJob,
   todo,
   unavailableShift,
@@ -332,6 +339,55 @@ async function seedEveryTenantedTable(): Promise<void> {
   await testDb.insert(runtimeConfiguration).values({
     code: 'email_delivery_mode',
     value: 'mailpit',
+  });
+
+  await testDb.insert(moduleTrial).values({
+    churchId: IDS.church,
+    module: 'scheduling',
+    startedAt: new Date('2026-06-01T12:00:00Z'),
+    lastDay: new Date('2026-06-30T00:00:00Z'),
+    chargeableFrom: new Date('2026-07-01T00:00:00Z'),
+  });
+
+  await testDb.insert(memberCount).values({
+    churchId: IDS.church,
+    month: new Date('2026-06-01T00:00:00Z'),
+    highestCount: 1,
+    countedAt: new Date('2026-06-01T12:00:00Z'),
+  });
+
+  await testDb.insert(churchModule).values({
+    churchId: IDS.church,
+    module: 'scheduling',
+    isOn: true,
+    changedAt: new Date('2026-06-01T12:00:00Z'),
+  });
+
+  await testDb.insert(termsVersion).values({
+    version: '1',
+    announcedAt: new Date('2026-01-01T00:00:00Z'),
+    effectiveFrom: new Date('2026-01-01T00:00:00Z'),
+  });
+
+  await testDb.insert(termsAcceptance).values({
+    churchId: IDS.church,
+    version: '1',
+    acceptedById: IDS.user,
+    acceptedAt: new Date('2026-06-01T12:00:00Z'),
+  });
+
+  await testDb.insert(termsNotice).values({
+    churchId: IDS.church,
+    version: '1',
+    sentAt: new Date('2026-06-01T12:00:00Z'),
+  });
+
+  await testDb.insert(priceTable).values({
+    module: 'scheduling',
+    memberRange: 1,
+    priceReais: 50,
+    effectiveFrom: new Date('2030-01-01T00:00:00Z'),
+    announcedAt: new Date('2030-01-01T00:00:00Z'),
   });
 
   await testDb.insert(timedJob).values({

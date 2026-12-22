@@ -31,6 +31,7 @@ import type {
 import { registerE2eTargetHeader } from '@/modules/core/api/utils/e2e-target-header';
 import {
   archiveBlockers,
+  archiveRemovable,
   conflictingCycles,
   existingInvitation,
   invalidEvents,
@@ -310,6 +311,7 @@ export async function createFastify({
           : validationReason(error);
       const field = validationField(error);
       const blockers = archiveBlockers(error);
+      const removable = archiveRemovable(error);
       const existing = existingInvitation(error);
       const assignments = upcomingAssignments(error);
       const cycles = conflictingCycles(error);
@@ -327,6 +329,7 @@ export async function createFastify({
         ...(reason && { reason }),
         ...(field && { field }),
         ...(blockers && { blockers }),
+        ...(removable && { removable }),
         ...(existing && { existingInvitation: existing }),
         ...(assignments && { assignments }),
         ...(cycles && { conflictingCycles: cycles }),

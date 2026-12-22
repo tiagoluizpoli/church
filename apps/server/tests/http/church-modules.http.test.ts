@@ -42,6 +42,7 @@ import {
   moduleCalls,
   NOW,
   OTHER_CHURCH,
+  SEEDED_TRIAL,
   stateOf,
 } from '@/tests/test-support/church-modules';
 import {
@@ -77,8 +78,18 @@ afterEach(async () => {
   await expectAuditTellsTheState(OTHER_CHURCH);
 });
 
-const ON = { module: 'scheduling', isOn: true, turningOff: null };
-const OFF = { module: 'scheduling', isOn: false, turningOff: null };
+/** At the launch price for Olga, Ada, Abe and Pat's Member Range. */
+const PRICED = { listPriceReais: 50, ...SEEDED_TRIAL };
+const ON = { module: 'scheduling', isOn: true, turningOff: null, ...PRICED };
+const OFF = { module: 'scheduling', isOn: false, turningOff: null, ...PRICED };
+const RANGE = { memberCount: 4, memberRange: { from: 0, upTo: 150 } };
+/** Accepted by the seed builder; Ada, an Admin, may not accept them. */
+const TERMS = {
+  version: '1',
+  isAccepted: true,
+  mayAccept: false,
+  announced: null,
+};
 
 /** What a Scheduling operation answers Ada: the gate, seen from outside. */
 async function schedulingAnswers() {
@@ -96,7 +107,12 @@ describe('reading the Modules', () => {
     const res = await read();
 
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ modules: [ON], openCycles: [] });
+    expect(res.json()).toEqual({
+      ...RANGE,
+      modules: [ON],
+      openCycles: [],
+      terms: TERMS,
+    });
   });
 
   it('reads a Module with no record as off', async () => {
@@ -147,13 +163,19 @@ describe('a change with nothing running', () => {
     const res = await turn({ isOn: false });
 
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ modules: [OFF], openCycles: [] });
+    expect(res.json()).toEqual({
+      ...RANGE,
+      modules: [OFF],
+      openCycles: [],
+      terms: TERMS,
+    });
     expect(await stateOf()).toEqual({
       churchId: CHURCH,
       module: 'scheduling',
       isOn: false,
       changedAt: toDate({ instant: NOW }),
       offRequestedAt: null,
+      offAppliesNotBefore: null,
       offLatestAt: null,
       offRequestedById: null,
     });
@@ -344,8 +366,11 @@ describe('a turn-off while a block runs', () => {
   const WAITING = {
     module: 'scheduling',
     isOn: true,
+    ...PRICED,
     turningOff: {
       requestedAt: '2026-11-01T10:00:00.000Z',
+      // During the Trial: only the running block holds it.
+      appliesNotBefore: '2026-11-01T10:00:00.000Z',
       latestAt: '2026-11-02T10:00:00.000Z',
     },
   };
@@ -369,6 +394,7 @@ describe('a turn-off while a block runs', () => {
         action: 'module_turn_off_requested',
         details: {
           module: 'scheduling',
+          appliesNotBefore: '2026-11-01T10:00:00.000Z',
           latestAt: '2026-11-02T10:00:00.000Z',
         },
         timestamp: toDate({ instant: NOW }),
@@ -414,6 +440,7 @@ describe('cancelling a turn-off', () => {
       isOn: true,
       changedAt,
       offRequestedAt: null,
+      offAppliesNotBefore: null,
       offLatestAt: null,
       offRequestedById: null,
     });
@@ -571,6 +598,7 @@ describe('a waiting turn-off takes effect', () => {
       isOn: false,
       changedAt: dateAfter(minutes(30)),
       offRequestedAt: null,
+      offAppliesNotBefore: null,
       offLatestAt: null,
       offRequestedById: null,
     });

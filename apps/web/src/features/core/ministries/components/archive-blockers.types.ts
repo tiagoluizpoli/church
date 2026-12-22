@@ -14,8 +14,14 @@ export type ArchiveBlocker =
   | Extract<ArchiveMinistryRole409, { blockers: unknown }>['blockers'][number]
   | Extract<ArchiveSector409, { blockers: unknown }>['blockers'][number];
 
+export type RemovableArchiveUse = NonNullable<
+  | Extract<ArchiveMinistryRole409, { blockers: unknown }>['removable']
+  | Extract<ArchiveSector409, { blockers: unknown }>['removable']
+>[number];
+
 export interface ArchiveBlockedBody {
   blockers?: ArchiveBlocker[];
+  removable?: RemovableArchiveUse[];
 }
 
 export interface ArchiveErrorInput {
@@ -38,4 +44,10 @@ export interface ArchiveBlockerListProps extends ArchiveBlockedWhileOffProps {
 
 export interface UseArchiveDialogClassInput {
   blockers?: ArchiveBlocker[];
+  removable?: RemovableArchiveUse[];
+}
+
+export interface ArchiveRemovableWarningProps {
+  item: 'role' | 'sector';
+  removable: RemovableArchiveUse[];
 }

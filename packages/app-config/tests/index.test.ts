@@ -159,3 +159,32 @@ describe('outbox sent pruning', () => {
     }
   });
 });
+
+describe('billing config', () => {
+  it('gives a 30-day Trial with notices 7 and 1 days ahead looked for hourly, counts members every 6 hours and warns at 90% of a Range', () => {
+    expect(appConfig.billing).toEqual({
+      trialDays: 30,
+      trialNoticeDays: [7, 1],
+      trialNoticeIntervalMs: 60 * 60 * 1000,
+      memberCountIntervalMs: 6 * 60 * 60 * 1000,
+      rangeApproachingRatio: 0.9,
+    });
+  });
+
+  it('refuses a ratio outside 0 to 1 and a zero or fractional interval or notice day', () => {
+    for (const change of [
+      { rangeApproachingRatio: 0 },
+      { rangeApproachingRatio: 1.1 },
+      { memberCountIntervalMs: 0 },
+      { memberCountIntervalMs: 1.5 },
+      { trialNoticeDays: [0] },
+      { trialNoticeDays: [1.5] },
+      { trialNoticeIntervalMs: 0 },
+    ]) {
+      const billing = { ...appConfig.billing, ...change };
+      expect(appConfigSchema.safeParse({ ...appConfig, billing }).success).toBe(
+        false,
+      );
+    }
+  });
+});

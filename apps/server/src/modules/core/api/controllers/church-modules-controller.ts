@@ -65,7 +65,7 @@ export class ChurchModulesController implements FastifyController {
           operationId: 'getChurchModules',
           summary: "Get the Active Church's Modules",
           description:
-            "Each Module the Active Church can turn on or off: whether it is on, and the turn-off that waits for a running time block, if any, with the latest time it applies. With them, the Open Cycles that haven't ended in the Church's own day. Only the Owner and Admins.",
+            "Each Module the Active Church can turn on or off: whether it is on, the turn-off that waits for a running time block, if any, with the latest time it applies, and its list price per month for the Church's Member Range, null with no price in effect. With them, the Church's member count and Member Range, the Open Cycles that haven't ended in the Church's own day, and the Terms of Use in effect: their version, whether the Church accepted them, whether the caller may (only the Owner) and the next version announced, if any. Only the Owner and Admins.",
           response: {
             200: churchModulesResponseSchema,
             ...authErrorResponses,
@@ -74,8 +74,11 @@ export class ChurchModulesController implements FastifyController {
         },
       },
       async (request, reply) => {
-        const { churchId } = request;
-        const view = await this.churchModuleManager.getModules({ churchId });
+        const { churchId, userId: actorId } = requestCaller({ request });
+        const view = await this.churchModuleManager.getModules({
+          churchId,
+          actorId,
+        });
         return reply.send(view);
       },
     );
@@ -89,7 +92,7 @@ export class ChurchModulesController implements FastifyController {
           operationId: 'updateChurchModules',
           summary: 'Turn Modules on or off in the Active Church',
           description:
-            "Applies every change or none, and answers as the read does. A turn-off applies at once unless a time block of the Church is running: then it waits until none is, or until its latest time, whichever comes first. Asking for what already is changes nothing, and asking for `on` doesn't cancel a turn-off that waits. A Module that doesn't exist or is always on is refused as not switchable. Only the Owner and Admins.",
+            "Applies every change or none, and answers as the read does. A turn-off applies at once unless a time block of the Church is running: then it waits until none is, or until its latest time, whichever comes first. Asking for what already is changes nothing, and asking for `on` doesn't cancel a turn-off that waits. A Module that doesn't exist or is always on is refused as not switchable, turning on a paid Module before the Terms of Use in effect are accepted is refused as `TERMS_NOT_ACCEPTED`, and turning on a Module with no price in effect for the Church's Member Range is refused as `MODULE_PRICE_MISSING`. `acceptedTermsVersion` accepts the Terms with the changes, all or none, and only from the Owner: anyone else's is ignored, as is a version not in effect. Only the Owner and Admins.",
           body: updateChurchModulesBodySchema,
           response: {
             200: churchModulesResponseSchema,
@@ -105,6 +108,7 @@ export class ChurchModulesController implements FastifyController {
           churchId,
           actorId,
           changes: request.body.changes,
+          acceptedTermsVersion: request.body.acceptedTermsVersion,
           logError: (message) => request.log.error(message),
         });
         if (outcome.kind === 'forbidden') {
@@ -112,6 +116,9 @@ export class ChurchModulesController implements FastifyController {
         }
         if (outcome.kind === 'not-switchable') {
           throw new RefusalError({ code: 'MODULE_NOT_SWITCHABLE' });
+        }
+        if (outcome.kind === 'refused') {
+          throw new RefusalError({ code: outcome.reason });
         }
         return reply.send(outcome.view);
       },

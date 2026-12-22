@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emailTemplates } from '@/main/di/email-templates';
+import { billingEmailTemplates } from '@/modules/billing/infrastructure/services/billing-email-templates';
 import type { CoreEmailPayload } from '@/modules/core/domain/contracts/infrastructure/email-sender';
 import type { EmailTemplates } from '@/modules/core/domain/contracts/infrastructure/email-templates';
 import { coreEmailTemplates } from '@/modules/core/infrastructure/services/core-email-templates';
@@ -36,6 +37,15 @@ const coreKinds = [
   'ownership-transfer.cancelled',
 ];
 
+/** Spec #1550's billing emails, in the order the Module lists them. */
+const billingKinds = [
+  'billing.trial-ending',
+  'billing.member-range-approaching',
+  'billing.member-range-crossed',
+  'billing.price-change',
+  'billing.terms-version',
+];
+
 describe('email templates', () => {
   it('has a template for every registered email kind, in its own Module', () => {
     expect(Object.keys(schedulingEmailTemplates).sort()).toEqual(
@@ -44,9 +54,10 @@ describe('email templates', () => {
     expect(Object.keys(coreEmailTemplates).sort()).toEqual(
       [...coreKinds].sort(),
     );
+    expect(Object.keys(billingEmailTemplates)).toEqual(billingKinds);
     expect(
       emailTemplates.flatMap((templates) => Object.keys(templates)).sort(),
-    ).toEqual([...coreKinds, ...schedulingKinds].sort());
+    ).toEqual([...coreKinds, ...schedulingKinds, ...billingKinds].sort());
   });
 
   it('fails typecheck when a Module leaves a kind without a template', () => {

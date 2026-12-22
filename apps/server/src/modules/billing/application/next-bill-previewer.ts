@@ -1,0 +1,124 @@
+import { compareInstants, now } from '@lunalabs/time';
+import type {
+  INextBillPreviewer,
+  NextBillPreviewerDependencies,
+  PreviewNextBillInput,
+  PreviewNextBillOutcome,
+} from '../domain/contracts/application/next-bill-previewer';
+import type { ModuleTrialRepository } from '../domain/contracts/infrastructure/module-trial.repository';
+import type { PriceTableRepository } from '../domain/contracts/infrastructure/price-table.repository';
+import { nextBillOf } from '../domain/services/bill/next-bill';
+import type { NextBillModule } from '../domain/services/bill/next-bill.types';
+import { earliestTurnOffOf } from '../domain/services/trial/earliest-turn-off';
+import {
+  chargeableFromOnTurnOn,
+  trialDaysOf,
+} from '../domain/services/trial/trial-days';
+import type { IModuleSwitchBilling } from '@/modules/core/domain/contracts/application/module-switch-billing';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
+
+/**
+ * The next Bill for `previewNextBill`. Proposed changes are applied in memory
+ * by the Module switch's own rules (spec #1550, sections 4 and 5), so the
+ * answer is the one a read gives after confirming them. Writes nothing.
+ */
+export class NextBillPreviewer implements INextBillPreviewer {
+  private readonly churchRepository: ChurchRepository;
+  private readonly churchModuleRepository: ChurchModuleRepository;
+  private readonly moduleTrialRepository: ModuleTrialRepository;
+  private readonly priceTableRepository: PriceTableRepository;
+  private readonly moduleSwitchBilling: IModuleSwitchBilling;
+  private readonly switchableModules: readonly string[];
+  private readonly trialDays: number;
+
+  constructor({
+    churchRepository,
+    churchModuleRepository,
+    moduleTrialRepository,
+    priceTableRepository,
+    moduleSwitchBilling,
+    switchableModules,
+    config,
+  }: NextBillPreviewerDependencies) {
+    this.churchRepository = churchRepository;
+    this.churchModuleRepository = churchModuleRepository;
+    this.moduleTrialRepository = moduleTrialRepository;
+    this.priceTableRepository = priceTableRepository;
+    this.moduleSwitchBilling = moduleSwitchBilling;
+    this.switchableModules = switchableModules;
+    this.trialDays = config.billing.trialDays;
+  }
+
+  async preview({
+    churchId,
+    changes,
+  }: PreviewNextBillInput): Promise<PreviewNextBillOutcome> {
+    const modules = this.switchableModules;
+    if (!changes.every(({ module }) => modules.includes(module))) {
+      return { kind: 'not-switchable' };
+    }
+    const at = now();
+    const { timezone: timeZone } = await this.churchRepository.getById({
+      id: churchId,
+    });
+    const stored = await this.churchModuleRepository.list({ churchId });
+    const trials = await this.moduleTrialRepository.list({ churchId });
+    const { memberCount } = await this.moduleSwitchBilling.findListPrices({
+      churchId,
+      modules: [],
+      at,
+    });
+    const prices = await this.priceTableRepository.listPrices({ modules });
+    const states = modules.map((module): NextBillModule => {
+      const state = stored.find((row) => row.module === module);
+      const trial = trials.find((row) => row.module === module);
+      const isOn = state?.isOn ?? false;
+      const offAppliesNotBefore = state?.turningOff?.appliesNotBefore ?? null;
+      const chargeableFrom = trial?.chargeableFrom ?? null;
+      const change = changes.find((row) => row.module === module);
+      if (change?.isOn && !isOn) {
+        const { trialDays } = this;
+        return {
+          module,
+          isOn: true,
+          offAppliesNotBefore: null,
+          chargeableFrom: trial
+            ? chargeableFromOnTurnOn({ trial, at, timeZone })
+            : trialDaysOf({ startedAt: at, timeZone, trialDays })
+                .chargeableFrom,
+        };
+      }
+      // A turn-off that already waits is neither asked for again nor cancelled.
+      if (change?.isOn === false && isOn && !offAppliesNotBefore) {
+        const earliest = trial
+          ? earliestTurnOffOf({
+              chargeableFrom: trial.chargeableFrom,
+              at,
+              timeZone,
+            })
+          : at;
+        // Applied at once, or held by a running block during the Trial: either
+        // way nothing more is charged.
+        const waits = compareInstants({ left: earliest, right: at }) > 0;
+        if (!waits)
+          return {
+            module,
+            isOn: false,
+            offAppliesNotBefore: null,
+            chargeableFrom,
+          };
+        return { module, isOn, offAppliesNotBefore: earliest, chargeableFrom };
+      }
+      return { module, isOn, offAppliesNotBefore, chargeableFrom };
+    });
+    const bill = nextBillOf({
+      at,
+      timeZone,
+      memberCount,
+      modules: states,
+      prices,
+    });
+    return { kind: 'previewed', bill };
+  }
+}

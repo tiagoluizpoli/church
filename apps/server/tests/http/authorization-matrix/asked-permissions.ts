@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 import type { PersonaKey } from './personas';
 import { permissionCatalog } from '@/main/di/permission-catalog';
+import { billingOperations } from '@/modules/billing/domain/permissions/billing-operations';
 import { coreOperations } from '@/modules/core/domain/permissions/core-operations';
 import type { OperationDeclarations } from '@/modules/core/domain/permissions/operation-declaration';
 import { schedulingOperations } from '@/modules/scheduling/domain/permissions/scheduling-operations';
@@ -9,6 +10,7 @@ import { schedulingOperations } from '@/modules/scheduling/domain/permissions/sc
 const declarations: OperationDeclarations<string> = {
   ...coreOperations,
   ...schedulingOperations,
+  ...billingOperations,
 };
 
 /**

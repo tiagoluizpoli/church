@@ -1,4 +1,5 @@
 import { m } from '@church/i18n/messages';
+import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -6,6 +7,8 @@ import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   GetChurchModules200,
+  PreviewNextBill200,
+  PreviewNextBillBody,
   UpdateChurchModulesBody,
 } from '@/infrastructure/api/churchAPI.schemas';
 import { resolvedActiveChurchStatus } from '@/tests/setup/active-church';
@@ -36,8 +39,10 @@ vi.mock('@/components/ui/sonner', async () => ({
 const API = 'http://localhost:3000/api/v1';
 const MODULES = `${API}/church-settings/modules`;
 const MINUTE_MS = 60_000;
+/** Held by a running block alone, as during the Trial. */
 const WAITING = {
   requestedAt: '2026-12-19T22:00:00.000Z',
+  appliesNotBefore: '2026-12-19T22:00:00.000Z',
   latestAt: '2026-12-20T22:00:00.000Z',
 };
 const OPEN_CYCLES = [
@@ -51,29 +56,84 @@ type Stored = Omit<GetChurchModules200['modules'][number], 'module'>;
 
 /** The server: one Church's stored state, and what each change does to it. */
 let stored: Stored;
+/** The Church's member count and Member Range. */
+let range: Pick<GetChurchModules200, 'memberCount' | 'memberRange'>;
 let openCycles: GetChurchModules200['openCycles'];
+/** The Terms in effect, as the caller reads them. */
+let terms: GetChurchModules200['terms'];
 /** A time block is running: a turn-off waits. */
 let running: boolean;
 let caller: Parameters<typeof callerCapabilitiesFixture>[0];
 let saved: UpdateChurchModulesBody[];
 let reads: number;
 let cancels: number;
+/** The next-Bill previews asked, each with its changes. */
+let previews: PreviewNextBillBody[];
 /** What the person's menu and pages go by: whether their last access read had Scheduling on. */
 let accessHasScheduling: boolean | undefined;
 
+/** January's Bill: Scheduling's full line, or none once it turns off. */
+const JANUARY_LINE = {
+  module: 'scheduling',
+  kind: 'full',
+  days: 31,
+  unitPriceReais: 99,
+  amountCentavos: 9900,
+} as const;
+/** The rest of December, for a Module turned on again after its Trial. */
+const DECEMBER_REST = {
+  ...JANUARY_LINE,
+  kind: 'pro-rated',
+  days: 13,
+  amountCentavos: 4150,
+} as const;
+
+const billFor = ({ changes }: PreviewNextBillBody): PreviewNextBill200 => {
+  const wanted = changes[0]?.isOn ?? stored.isOn;
+  const lines = !wanted
+    ? []
+    : stored.isOn
+      ? [JANUARY_LINE]
+      : [DECEMBER_REST, JANUARY_LINE];
+  return {
+    issuedOn: '2027-01-01',
+    dueOn: '2027-01-10',
+    ...range,
+    lines,
+    notes: [],
+    totalCentavos: lines.reduce((sum, line) => sum + line.amountCentavos, 0),
+  };
+};
+
 const answer = (): GetChurchModules200 => ({
+  ...range,
   modules: [{ module: 'scheduling', ...stored }],
   openCycles,
+  terms,
 });
 
 beforeEach(() => {
-  stored = { isOn: true, turningOff: null };
+  stored = {
+    isOn: true,
+    turningOff: null,
+    listPriceReais: 99,
+    trial: null,
+    chargeableFrom: null,
+  };
+  range = { memberCount: 212, memberRange: { from: 151, upTo: 500 } };
   openCycles = OPEN_CYCLES;
+  terms = {
+    version: '1',
+    isAccepted: true,
+    mayAccept: false,
+    announced: null,
+  };
   running = false;
   caller = { isChurchAdmin: true, hasVolunteerMembership: true };
   saved = [];
   reads = 0;
   cancels = 0;
+  previews = [];
   accessHasScheduling = undefined;
   mswServer.use(
     http.get(`${API}/active-church/status`, () =>
@@ -101,10 +161,30 @@ beforeEach(() => {
       const body = (await request.json()) as UpdateChurchModulesBody;
       saved.push(body);
       const isOn = body.changes[0]?.isOn;
+      const accepts =
+        terms?.mayAccept && body.acceptedTermsVersion === terms.version;
+      if (isOn && !stored.isOn && terms && !terms.isAccepted && !accepts) {
+        return HttpResponse.json(
+          { error: 'TERMS_NOT_ACCEPTED', message: 'do servidor' },
+          { status: 409 },
+        );
+      }
+      if (accepts && terms) terms = { ...terms, isAccepted: true };
+      if (isOn && stored.listPriceReais === null) {
+        return HttpResponse.json(
+          { error: 'MODULE_PRICE_MISSING', message: 'do servidor' },
+          { status: 409 },
+        );
+      }
       if (isOn) stored.isOn = true;
       else if (running) stored.turningOff ??= WAITING;
       else stored.isOn = false;
       return HttpResponse.json(answer());
+    }),
+    http.post(`${MODULES}/next-bill`, async ({ request }) => {
+      const body = (await request.json()) as PreviewNextBillBody;
+      previews.push(body);
+      return HttpResponse.json(billFor(body));
     }),
     http.delete(`${MODULES}/scheduling/turn-off`, () => {
       cancels += 1;
@@ -121,6 +201,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  resetClock();
   queryClient.clear();
   focusManager.setFocused(undefined);
   vi.useRealTimers();
@@ -151,17 +232,49 @@ describe('who opens Módulos', () => {
     expect(reads).toBe(0);
   });
 
-  it('shows an Admin the Modules and what is always included, with no price', async () => {
+  it("shows an Admin the Modules, the Church's count and Range, each list price and what is always included", async () => {
     open();
 
     expect(await theSwitch()).toBeChecked();
     expect(
       screen.getByRole('heading', { level: 1, name: 'Módulos' }),
     ).toHaveFocus();
+    expect(screen.getByTestId('modules-range-chip')).toHaveTextContent(
+      'Faixa151 a 500 membros',
+    );
+    expect(screen.getByTestId('modules-count-chip')).toHaveTextContent(
+      'Maior número de membros neste mês212',
+    );
+    expect(screen.getByText('R$ 99/mês')).toBeVisible();
     expect(
       screen.getByRole('region', { name: 'Sempre incluído, sem custo' }),
     ).toHaveTextContent('Eventos, ciclos e modelos de evento');
-    expect(document.body).not.toHaveTextContent('R$');
+  });
+
+  it.each([
+    [
+      { memberCount: 1, memberRange: { from: 0, upTo: 150 } },
+      'até 150 membros',
+      '1',
+    ],
+    [
+      { memberCount: 1200, memberRange: { from: 1001, upTo: 2000 } },
+      '1.001 a 2.000 membros',
+      '1.200',
+    ],
+    [
+      { memberCount: 5001, memberRange: { from: 5001, upTo: null } },
+      'acima de 5.000 membros',
+      '5.001',
+    ],
+  ])('names the Range of %o', async (given, rangeValue, countValue) => {
+    range = given;
+    open();
+
+    const rangeChip = await screen.findByTestId('modules-range-chip');
+    expect(within(rangeChip).getByText(rangeValue)).toBeVisible();
+    const countChip = screen.getByTestId('modules-count-chip');
+    expect(within(countChip).getByText(countValue)).toBeVisible();
   });
 
   it('offers to try again when the Modules cannot be read', async () => {
@@ -179,6 +292,345 @@ describe('who opens Módulos', () => {
     await userEvent.click(button(m.common_retry()));
 
     expect(await theSwitch()).toBeChecked();
+  });
+});
+
+describe('the Terms of Use, before the Church accepted them', () => {
+  const ALERT = 'Os Termos de uso ainda não foram aceitos';
+  const ACCEPT = 'Li e aceito os Termos de uso (versão 1)';
+  const OWNER_NEEDED =
+    'O Responsável precisa aceitar os Termos de uso antes de ligar um módulo pago.';
+
+  beforeEach(() => {
+    stored = { ...stored, isOn: false };
+    terms = {
+      version: '1',
+      isAccepted: false,
+      mayAccept: true,
+      announced: null,
+    };
+  });
+
+  it('keeps an alert on the page while they are not accepted, with a link to them', async () => {
+    open();
+    await theSwitch();
+
+    const alert = screen.getByRole('status', { name: ALERT });
+    expect(alert).toBeVisible();
+    expect(
+      within(alert).getByRole('link', { name: /Termos de uso/ }),
+    ).toHaveAttribute('href', '/terms/1');
+  });
+
+  it('asks the Owner to tick the acceptance before Confirm turns a paid Module on, and sends it', async () => {
+    open();
+    await flip();
+
+    const accept = screen.getByRole('checkbox', { name: ACCEPT });
+    expect(accept).not.toBeChecked();
+    expect(button(CONFIRM_ONE)).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(button(CONFIRM_ONE));
+    expect(saved).toEqual([]);
+
+    await userEvent.click(accept);
+    expect(button(CONFIRM_ONE)).toHaveAttribute('aria-disabled', 'false');
+    await userEvent.click(button(CONFIRM_ONE));
+
+    await waitFor(() =>
+      expect(saved).toEqual([
+        {
+          changes: [{ module: 'scheduling', isOn: true }],
+          acceptedTermsVersion: '1',
+        },
+      ]),
+    );
+    expect(await theSwitch()).toBeChecked();
+    await waitFor(() =>
+      expect(screen.queryByRole('status', { name: ALERT })).toBeNull(),
+    );
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  it('tells an Admin the Owner must accept them, and Confirm turns nothing on', async () => {
+    terms = {
+      version: '1',
+      isAccepted: false,
+      mayAccept: false,
+      announced: null,
+    };
+    open();
+    await flip();
+
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    // Said once, in the alert that stays; Confirm points at it.
+    expect(document.body.textContent?.split(OWNER_NEEDED)).toHaveLength(2);
+    expect(button(CONFIRM_ONE)).toHaveAccessibleDescription(OWNER_NEEDED);
+    expect(button(CONFIRM_ONE)).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(button(CONFIRM_ONE));
+    expect(saved).toEqual([]);
+  });
+
+  it('asks nothing to turn off a Module already on', async () => {
+    stored = { ...stored, isOn: true };
+    open();
+    await flip();
+
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    await userEvent.click(button(CONFIRM_ONE));
+    await waitFor(() =>
+      expect(saved).toEqual([
+        { changes: [{ module: 'scheduling', isOn: false }] },
+      ]),
+    );
+  });
+
+  it('shows nothing about them once accepted', async () => {
+    terms = {
+      version: '1',
+      isAccepted: true,
+      mayAccept: true,
+      announced: null,
+    };
+    open();
+    await flip();
+
+    expect(screen.queryByRole('status', { name: ALERT })).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(button(CONFIRM_ONE)).toHaveAttribute('aria-disabled', 'false');
+  });
+});
+
+describe('a newer Terms version, announced', () => {
+  const ALERT = 'Os Termos de uso ainda não foram aceitos';
+  const ACCEPT = 'Li e aceito os Termos de uso (versão 1)';
+  const ANNOUNCED =
+    'Uma nova versão dos Termos de uso (versão 2) vale a partir de 20/01/2027.';
+  /** 00:00 on 20/01 in São Paulo. */
+  const ANNOUNCED_VERSION = {
+    version: '2',
+    effectiveFrom: '2027-01-20T03:00:00.000Z',
+  };
+
+  const announcedLine = () => screen.queryByText(ANNOUNCED, { exact: false });
+
+  beforeEach(() => {
+    stored = { ...stored, isOn: false };
+    terms = {
+      version: '1',
+      isAccepted: false,
+      mayAccept: true,
+      announced: ANNOUNCED_VERSION,
+    };
+  });
+
+  it('names it and the day it takes effect, with a link to its text, beside the alert for the current one', async () => {
+    open();
+    await theSwitch();
+
+    expect(screen.getByRole('status', { name: ALERT })).toBeVisible();
+    const line = announcedLine();
+    expect(line).toBeVisible();
+    expect(
+      within(line?.closest('p') as HTMLElement).getByRole('link', {
+        name: /Termos de uso/,
+      }),
+    ).toHaveAttribute('href', '/terms/2');
+  });
+
+  it('keeps the line once the current version is accepted, until the new one takes effect', async () => {
+    open();
+    await flip();
+    await userEvent.click(screen.getByRole('checkbox', { name: ACCEPT }));
+    await userEvent.click(button(CONFIRM_ONE));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('status', { name: ALERT })).toBeNull(),
+    );
+    expect(announcedLine()).toBeVisible();
+  });
+
+  it('shows the alert, and no line, once it is the version in effect and not accepted', async () => {
+    terms = {
+      version: '2',
+      isAccepted: false,
+      mayAccept: true,
+      announced: null,
+    };
+    open();
+    await theSwitch();
+
+    expect(screen.getByRole('status', { name: ALERT })).toBeVisible();
+    expect(announcedLine()).toBeNull();
+  });
+
+  it('shows neither once the version in effect is accepted and none is announced', async () => {
+    terms = {
+      version: '2',
+      isAccepted: true,
+      mayAccept: true,
+      announced: null,
+    };
+    open();
+    await theSwitch();
+
+    expect(screen.queryByRole('status', { name: ALERT })).toBeNull();
+    expect(announcedLine()).toBeNull();
+  });
+});
+
+describe('a Module with no price in effect', () => {
+  beforeEach(() => {
+    stored = { ...stored, isOn: false, listPriceReais: null };
+  });
+
+  it('says so, and its switch is disabled and turns nothing on', async () => {
+    open();
+    expect(await theSwitch()).toHaveAttribute('aria-readonly', 'true');
+    await flip();
+
+    expect(await theSwitch()).not.toBeChecked();
+    expect(screen.getByText('Este módulo ainda não tem preço.')).toBeVisible();
+    expect(screen.queryByText('R$', { exact: false })).toBeNull();
+    expect(screen.queryByText(UNSAVED)).toBeNull();
+    expect(saved).toEqual([]);
+  });
+
+  it('can still be turned off while on', async () => {
+    stored = { ...stored, isOn: true, listPriceReais: null };
+    open();
+    await flip();
+    await userEvent.click(button(CONFIRM_ONE));
+
+    await waitFor(() =>
+      expect(saved).toEqual([
+        { changes: [{ module: 'scheduling', isOn: false }] },
+      ]),
+    );
+  });
+
+  it('drops a turn-on whose price went away before the save, and says so', async () => {
+    stored = { ...stored, isOn: false, listPriceReais: 99 };
+    open();
+    await flip();
+    stored.listPriceReais = null;
+    await userEvent.click(button(CONFIRM_ONE));
+
+    expect(
+      await screen.findByText('Este módulo ainda não tem preço.'),
+    ).toBeVisible();
+    expect(await theSwitch()).not.toBeChecked();
+    expect(screen.queryByText(UNSAVED)).toBeNull();
+  });
+});
+
+describe("a flipped row and the Module's Trial", () => {
+  /** 23:30 on 21/12 in São Paulo, already 22/12 in UTC. */
+  const NIGHT = '2026-12-22T02:30:00.000Z';
+  const trialTo = (lastDay: string) => ({
+    trial: { startedAt: '2026-12-01T12:00:00.000Z', lastDay },
+    chargeableFrom: '2027-01-20',
+  });
+  const rowText = async () => {
+    await flip();
+    return screen.getByRole('listitem', { name: NAME });
+  };
+
+  beforeEach(() => {
+    setTestClock({ instant: parseInstant({ value: NIGHT }) });
+  });
+
+  it("on, never tried: 30 free days to the Church's day 29 days on, then the price", async () => {
+    stored = { ...stored, isOn: false };
+    open();
+
+    expect(await rowText()).toHaveTextContent(
+      '30 dias grátis, até 19/01. Depois, R$ 99/mês.',
+    );
+  });
+
+  it('on again inside its Trial: free to its last day', async () => {
+    stored = { ...stored, isOn: false, ...trialTo('2027-01-19') };
+    open();
+
+    const row = await rowText();
+    expect(row).toHaveTextContent(
+      'Volta no período de teste: grátis até 19/01.',
+    );
+    expect(row).not.toHaveTextContent('30 dias grátis');
+  });
+
+  it('on again on its last day is still inside it', async () => {
+    stored = { ...stored, isOn: false, ...trialTo('2026-12-21') };
+    open();
+
+    expect(await rowText()).toHaveTextContent(
+      'Volta no período de teste: grátis até 21/12.',
+    );
+  });
+
+  it('on again after its Trial: charged from now, pro-rated', async () => {
+    stored = { ...stored, isOn: false, ...trialTo('2026-12-20') };
+    open();
+
+    const row = await rowText();
+    expect(row).toHaveTextContent(
+      'Passa a ser cobrado a R$ 99/mês, mais um valor proporcional aos dias que faltam deste mês.',
+    );
+    expect(row).not.toHaveTextContent('grátis');
+    // An Admin sees list prices only, never the Church's own money.
+    expect(row).not.toHaveTextContent('R$ 41,50');
+  });
+
+  it('on again after its Trial: who sees bills reads the pro-rated amount too', async () => {
+    caller = { isChurchAdmin: true, seesBills: true };
+    stored = { ...stored, isOn: false, ...trialTo('2026-12-20') };
+    open();
+
+    expect(await rowText()).toHaveTextContent(
+      'Passa a ser cobrado a R$ 99/mês, mais um valor proporcional aos dias que faltam deste mês: R$ 41,50.',
+    );
+  });
+
+  it('off inside its Trial: at once, and the days left are lost', async () => {
+    stored = { ...stored, ...trialTo('2027-01-19') };
+    open();
+
+    const row = await rowText();
+    expect(row).toHaveTextContent(
+      'Desliga agora. Os dias de teste que faltam (até 19/01) se perdem.',
+    );
+    expect(row).toHaveTextContent('Nada é apagado.');
+  });
+
+  it('off after its Trial: it keeps working to the end of the paid month', async () => {
+    stored = { ...stored, ...trialTo('2026-12-20') };
+    open();
+
+    const row = await rowText();
+    expect(row).toHaveTextContent(
+      'Continua funcionando até 31/12 e desliga no fim do mês pago. Sem reembolso.',
+    );
+    expect(row).not.toHaveTextContent('Desliga agora');
+    expect(row).not.toHaveTextContent('teste');
+  });
+
+  it("off after its Trial late on a month's last day: that month, in the Church's day", async () => {
+    // 23:30 on 31/12 in São Paulo, already 01/01 in UTC.
+    setTestClock({
+      instant: parseInstant({ value: '2027-01-01T02:30:00.000Z' }),
+    });
+    stored = { ...stored, ...trialTo('2026-12-20') };
+    open();
+
+    expect(await rowText()).toHaveTextContent('Continua funcionando até 31/12');
+  });
+
+  it('says nothing of a Trial while nothing is flipped', async () => {
+    stored = { ...stored, isOn: false, ...trialTo('2027-01-19') };
+    open();
+    await theSwitch();
+
+    expect(screen.queryByText('grátis', { exact: false })).toBeNull();
   });
 });
 
@@ -424,11 +876,55 @@ describe('a turn-off that waits', () => {
     expect(saved).toHaveLength(1);
   });
 
+  it("waiting for the month's end: says the day it turns off, and Cancelar cancels it", async () => {
+    setTestClock({
+      instant: parseInstant({ value: '2026-12-22T02:30:00.000Z' }),
+    });
+    stored.turningOff = {
+      requestedAt: '2026-12-21T15:00:00.000Z',
+      // 00:00 on 01/01 in São Paulo.
+      appliesNotBefore: '2027-01-01T03:00:00.000Z',
+      latestAt: '2027-01-02T03:00:00.000Z',
+    };
+    open();
+
+    const row = await screen.findByRole('listitem', { name: NAME });
+    expect(await within(row).findByText('Desligando')).toBeVisible();
+    expect(row).toHaveTextContent('Desliga em 01/01.');
+    expect(row).not.toHaveTextContent('Há um evento acontecendo agora');
+    await userEvent.click(button('Cancelar desligamento'));
+    expect(
+      await screen.findByText(
+        'Desligamento cancelado. A Escala de voluntários continua ligada.',
+      ),
+    ).toBeVisible();
+    expect(cancels).toBe(1);
+  });
+
+  it("past the month's end, held by a running block: says so as during the Trial", async () => {
+    setTestClock({
+      instant: parseInstant({ value: '2027-01-01T04:00:00.000Z' }),
+    });
+    stored.turningOff = {
+      requestedAt: '2026-12-21T15:00:00.000Z',
+      appliesNotBefore: '2027-01-01T03:00:00.000Z',
+      latestAt: '2027-01-02T03:00:00.000Z',
+    };
+    open();
+
+    const row = await screen.findByRole('listitem', { name: NAME });
+    await within(row).findByText('Desligando');
+    expect(row).toHaveTextContent(
+      'o mais tardar em 02/01/2027 00:00, no horário da igreja',
+    );
+    expect(row).not.toHaveTextContent('Desliga em');
+  });
+
   it('a cancel that comes too late says it is already off, shows it off and never turns it on', async () => {
     stored.turningOff = WAITING;
     open();
     await screen.findByText('Desligando');
-    stored = { isOn: false, turningOff: null };
+    stored = { ...stored, isOn: false, turningOff: null, listPriceReais: 99 };
     await userEvent.click(button('Cancelar desligamento'));
 
     expect(
@@ -485,7 +981,7 @@ describe('a turn-off that waits', () => {
     await waitFor(() => expect(reads).toBe(2));
     expect(screen.getByText('Desligando')).toBeVisible();
 
-    stored = { isOn: false, turningOff: null };
+    stored = { ...stored, isOn: false, turningOff: null, listPriceReais: 99 };
     await act(() => vi.advanceTimersByTimeAsync(MINUTE_MS + 1000));
     expect(await screen.findByText('Desligada')).toBeVisible();
     await waitFor(() => expect(accessHasScheduling).toBe(false));
@@ -505,5 +1001,117 @@ describe('a turn-off that waits', () => {
     await theSwitch();
     await act(() => vi.advanceTimersByTimeAsync(3 * MINUTE_MS));
     expect(reads).toBe(1);
+  });
+});
+
+describe('the next Bill', () => {
+  const OWNER = { isChurchAdmin: true, seesBills: true };
+  const panel = () => screen.findByRole('region', { name: 'Próxima fatura' });
+  const total = (region: HTMLElement) =>
+    within(region).getByText('Total').parentElement as HTMLElement;
+
+  it('shows who sees bills the Bill issued on the 1st, beside the list', async () => {
+    caller = OWNER;
+    open();
+
+    const region = await panel();
+    await within(region).findByText('Emitida em 01/01 · vence em 10/01');
+    expect(region).toHaveTextContent(
+      'Escala de voluntáriosJaneiro 2027, mês inteiroR$ 99,00',
+    );
+    expect(total(region)).toHaveTextContent('TotalR$ 99,00');
+    expect(region).toHaveTextContent(
+      'Calculada pela faixa de 151 a 500 membros (maior número neste mês: 212). A faixa ainda pode mudar até o dia 1º.',
+    );
+    expect(previews).toEqual([{ changes: [] }]);
+  });
+
+  it('is not there for an Admin without bills, and nothing asks for it', async () => {
+    open();
+
+    expect(await theSwitch()).toBeChecked();
+    expect(screen.queryByRole('region', { name: 'Próxima fatura' })).toBeNull();
+    expect(previews).toEqual([]);
+  });
+
+  it('follows a flipped switch line by line, striking the total as it stands', async () => {
+    caller = OWNER;
+    open();
+    const region = await panel();
+    await waitFor(() =>
+      expect(total(region)).toHaveTextContent('TotalR$ 99,00'),
+    );
+
+    await flip();
+
+    await waitFor(() =>
+      expect(total(region)).toHaveTextContent(
+        'TotalAntes: R$ 99,00Nada a pagar',
+      ),
+    );
+    expect(within(region).getByText('Antes:').closest('s')).toHaveTextContent(
+      'R$ 99,00',
+    );
+    expect(region).toHaveTextContent('Com as mudanças não salvas');
+    expect(region).not.toHaveTextContent('mês inteiro');
+    expect(previews).toContainEqual({
+      changes: [{ module: 'scheduling', isOn: false }],
+    });
+
+    await userEvent.click(button(m.church_modules_undo()));
+
+    await waitFor(() =>
+      expect(total(region)).toHaveTextContent('TotalR$ 99,00'),
+    );
+    expect(region.querySelector('s')).toBeNull();
+  });
+
+  it('turning on again after the Trial adds the rest of this month', async () => {
+    caller = OWNER;
+    stored = {
+      ...stored,
+      isOn: false,
+      trial: { startedAt: '2026-11-01T12:00:00.000Z', lastDay: '2026-11-30' },
+      chargeableFrom: '2026-12-01',
+    };
+    open();
+    const region = await panel();
+    await within(region).findByText('Nada a pagar');
+
+    await flip();
+
+    await within(region).findByText('19/12 a 31/12, proporcional (13 dias)');
+    expect(total(region)).toHaveTextContent(
+      'TotalAntes: Nada a pagarR$ 140,50',
+    );
+  });
+
+  it('says when charging starts for a Module still in its Trial', async () => {
+    caller = OWNER;
+    mswServer.use(
+      http.post(`${MODULES}/next-bill`, () =>
+        HttpResponse.json({
+          ...billFor({ changes: [] }),
+          lines: [],
+          notes: [
+            {
+              module: 'scheduling',
+              chargeableFrom: '2027-01-20',
+              firstBillOn: '2027-02-01',
+            },
+          ],
+          totalCentavos: 0,
+        }),
+      ),
+    );
+    open();
+
+    const region = await panel();
+    expect(
+      await within(region).findByText(
+        'Escala de voluntários está no período de teste até 19/01. A cobrança começa na fatura de 01/02.',
+      ),
+    ).toBeVisible();
+    expect(total(region)).toHaveTextContent('TotalNada a pagar');
   });
 });

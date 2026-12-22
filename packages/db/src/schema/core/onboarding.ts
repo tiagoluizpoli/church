@@ -294,8 +294,15 @@ export interface MinistryMembershipAddUndoneDetails {
 export interface ChurchModuleChangedDetails {
   /** The prefix its permissions carry. */
   module: string;
+  /** The earliest time a turn-off applies (ISO); only where it was asked for. */
+  appliesNotBefore?: string;
   /** The latest time a turn-off applies (ISO); only where it was asked for. */
   latestAt?: string;
+}
+
+/** `terms_accepted` details: the Terms of Use version the Owner accepted. */
+export interface TermsAcceptedDetails {
+  version: string;
 }
 
 /** Structured per-action facts; null on rows whose action records none. */
@@ -304,6 +311,7 @@ export type IdentityAuditDetails =
   | AccessRoleChangedDetails
   | OwnershipTransferDetails
   | ChurchModuleChangedDetails
+  | TermsAcceptedDetails
   | MinistryRolesChangedDetails
   | MinistryMembershipEndedDetails
   | MinistryAccessChangedDetails

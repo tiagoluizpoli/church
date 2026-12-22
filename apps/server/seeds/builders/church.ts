@@ -18,6 +18,7 @@ import {
 } from '@church/db';
 import { detectSocialNetwork } from '@church/domain-rules/social-networks';
 import type { ObjectStorage } from '@lunalabs/file-storage';
+import type { CalendarDay } from '@lunalabs/time';
 import { and, eq, inArray } from 'drizzle-orm';
 import sharp from 'sharp';
 import { ensurePlatformOperator } from '../../src/scripts/ensure-platform-operator';
@@ -28,6 +29,7 @@ import type {
   ChurchSocialLinkBlueprint,
 } from '../blueprints/directory/types';
 import type { SeedWriter } from '../recipe';
+import { buildSchedulingOn } from './billing';
 import { deriveSeedId } from './derived-id';
 import { storeChurchLogo } from '@/modules/core/application/church-logo-pipeline';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
@@ -42,6 +44,8 @@ export interface BuildProvisionedChurchInput {
   timezone: string;
   adminEmail: string;
   adminInvitationId: string;
+  /** The day Volunteer Scheduling was turned on: the seed's base date; omitted, today. */
+  trialStartDay?: CalendarDay;
 }
 
 export interface ProvisionedChurch {
@@ -55,7 +59,8 @@ export interface ProvisionedChurch {
 /**
  * Church Provisioning is a domain origin every seeded Church must pass
  * through, so this runs the real operation — organization, Church extension
- * row and first Church Invitation — as the local stand-in Platform Operator.
+ * row and first Church Invitation — as the local stand-in Platform Operator,
+ * then turns Volunteer Scheduling on: a provisioned Church has no paid Module.
  */
 export async function buildProvisionedChurch({
   db,
@@ -65,6 +70,7 @@ export async function buildProvisionedChurch({
   timezone,
   adminEmail,
   adminInvitationId,
+  trialStartDay,
 }: BuildProvisionedChurchInput): Promise<ProvisionedChurch> {
   const operator = await ensurePlatformOperator({
     db,
@@ -81,6 +87,12 @@ export async function buildProvisionedChurch({
     invitationId: adminInvitationId,
     // The seed redeems the invitation itself, so its path is already spent.
     reportRedemptionPath: false,
+  });
+  await buildSchedulingOn({
+    db,
+    churchId: provisioned.church.id,
+    timezone,
+    startDay: trialStartDay,
   });
 
   return {
@@ -361,12 +373,15 @@ export interface BuildChurchInput {
   name: string;
   slug: string;
   timezone: string;
+  /** The day Volunteer Scheduling was turned on; omitted, today. */
+  trialStartDay?: CalendarDay;
 }
 
 /**
  * Direct-state builder, exceptional-fixture purpose: both halves of a Church
  * (organization and Church extension row) without the Platform Operator or the
- * first Church Invitation that Church Provisioning adds. For fixtures whose
+ * first Church Invitation that Church Provisioning adds, with Volunteer
+ * Scheduling on as `buildProvisionedChurch` has it. For fixtures whose
  * behavior does not depend on how the Church came to be; use
  * `buildProvisionedChurch` when it does.
  */
@@ -376,8 +391,16 @@ export async function buildChurch({
   name,
   slug,
   timezone,
+  trialStartDay,
 }: BuildChurchInput): Promise<ChurchRecord> {
-  return await createChurch({ db, id, name, slug, timezone });
+  const built = await createChurch({ db, id, name, slug, timezone });
+  await buildSchedulingOn({
+    db,
+    churchId: id,
+    timezone,
+    startDay: trialStartDay,
+  });
+  return built;
 }
 
 export interface BuildChurchMembershipInput {

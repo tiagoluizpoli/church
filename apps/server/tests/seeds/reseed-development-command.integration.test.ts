@@ -72,6 +72,19 @@ const TIME_DERIVED_OR_AUDIT_COLUMNS = new Set([
   'changed_at',
 ]);
 
+/**
+ * The Price Table and the Terms versions are written by their migrations, not
+ * the seed: each rebuild gives their rows a new id and the migration's own
+ * time. Their prices and versions still compare.
+ */
+const MIGRATION_STAMPED_COLUMNS = new Set([
+  'id',
+  'effective_from',
+  'announced_at',
+]);
+
+const MIGRATION_STAMPED_TABLES = ['price_table', 'terms_version'];
+
 const integrationDatabaseUrl = getIntegrationDatabaseUrl();
 
 interface DatabaseUrlForInput {
@@ -239,6 +252,12 @@ async function snapshotGraph({
           const kept: Record<string, unknown> = {};
           for (const [column, value] of Object.entries(row)) {
             if (TIME_DERIVED_OR_AUDIT_COLUMNS.has(column)) continue;
+            if (
+              MIGRATION_STAMPED_TABLES.includes(tablename) &&
+              MIGRATION_STAMPED_COLUMNS.has(column)
+            ) {
+              continue;
+            }
             kept[column] =
               tablename === 'account' && column === 'password'
                 ? await verifiesPassword({ hash: String(value) })

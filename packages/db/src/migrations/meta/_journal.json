@@ -834,6 +834,69 @@
       "when": 1797893998830,
       "tag": "0118_person_links_refuse",
       "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1797901711984,
+      "tag": "0119_price_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1797901717783,
+      "tag": "0120_scheduling_launch_prices",
+      "breakpoints": true
+    },
+    {
+      "idx": 121,
+      "version": "7",
+      "when": 1797907972940,
+      "tag": "0121_module_trial",
+      "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1797907975271,
+      "tag": "0122_existing_churches_trial",
+      "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1797915834032,
+      "tag": "0123_terms",
+      "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "7",
+      "when": 1797915862954,
+      "tag": "0124_provisional_terms",
+      "breakpoints": true
+    },
+    {
+      "idx": 125,
+      "version": "7",
+      "when": 1797924815166,
+      "tag": "0125_church_module_applies_not_before",
+      "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1797935092966,
+      "tag": "0126_member_count",
+      "breakpoints": true
+    },
+    {
+      "idx": 127,
+      "version": "7",
+      "when": 1797960367675,
+      "tag": "0127_terms_notice",
+      "breakpoints": true
     }
   ]
 }

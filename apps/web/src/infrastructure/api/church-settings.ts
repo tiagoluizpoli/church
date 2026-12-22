@@ -11,6 +11,8 @@ import type {
   GetChurchSettings200,
   GetChurchSlugAvailability200,
   GetChurchSlugAvailabilityParams,
+  PreviewNextBill200,
+  PreviewNextBillBody,
   RemoveChurchLogo200,
   RestoreChurchLogo200,
   RestoreChurchLogoBody,
@@ -124,7 +126,7 @@ const restoreChurchLogo = (
       );
     }
   /**
- * Each Module the Active Church can turn on or off: whether it is on, and the turn-off that waits for a running time block, if any, with the latest time it applies. With them, the Open Cycles that haven't ended in the Church's own day. Only the Owner and Admins.
+ * Each Module the Active Church can turn on or off: whether it is on, the turn-off that waits for a running time block, if any, with the latest time it applies, and its list price per month for the Church's Member Range, null with no price in effect. With them, the Church's member count and Member Range, the Open Cycles that haven't ended in the Church's own day, and the Terms of Use in effect: their version, whether the Church accepted them, whether the caller may (only the Owner) and the next version announced, if any. Only the Owner and Admins.
  * @summary Get the Active Church's Modules
  */
 const getChurchModules = (
@@ -136,7 +138,7 @@ const getChurchModules = (
       );
     }
   /**
- * Applies every change or none, and answers as the read does. A turn-off applies at once unless a time block of the Church is running: then it waits until none is, or until its latest time, whichever comes first. Asking for what already is changes nothing, and asking for `on` doesn't cancel a turn-off that waits. A Module that doesn't exist or is always on is refused as not switchable. Only the Owner and Admins.
+ * Applies every change or none, and answers as the read does. A turn-off applies at once unless a time block of the Church is running: then it waits until none is, or until its latest time, whichever comes first. Asking for what already is changes nothing, and asking for `on` doesn't cancel a turn-off that waits. A Module that doesn't exist or is always on is refused as not switchable, turning on a paid Module before the Terms of Use in effect are accepted is refused as `TERMS_NOT_ACCEPTED`, and turning on a Module with no price in effect for the Church's Member Range is refused as `MODULE_PRICE_MISSING`. `acceptedTermsVersion` accepts the Terms with the changes, all or none, and only from the Owner: anyone else's is ignored, as is a version not in effect. Only the Owner and Admins.
  * @summary Turn Modules on or off in the Active Church
  */
 const updateChurchModules = (
@@ -161,7 +163,21 @@ const cancelModuleTurnOff = (
     },
       );
     }
-  return {getChurchSettings,updateChurchSettings,getChurchSlugAvailability,getChurchAddressUsage,uploadChurchLogo,removeChurchLogo,restoreChurchLogo,getChurchModules,updateChurchModules,cancelModuleTurnOff}};
+  /**
+ * The Bill issued on the 1st of next month in the Church's time zone, as its Modules stand or as the proposed changes would leave them once confirmed: its issue and due dates, the member count and Member Range that price it, one line per Module charged (the full month it covers, or the pro-rated rest of this month) in centavos rounded line by line, notes for Modules still in their Trial, and the total. Changes nothing. A Module that doesn't exist or is always on is refused as not switchable. Only who may see the Church's bills: the Owner and Finance.
+ * @summary Preview the Active Church's next Bill
+ */
+const previewNextBill = (
+    previewNextBillBody: PreviewNextBillBody,
+ ) => {
+      return apiClient<PreviewNextBill200>(
+      {url: `/api/v1/church-settings/modules/next-bill`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: previewNextBillBody
+    },
+      );
+    }
+  return {getChurchSettings,updateChurchSettings,getChurchSlugAvailability,getChurchAddressUsage,uploadChurchLogo,removeChurchLogo,restoreChurchLogo,getChurchModules,updateChurchModules,cancelModuleTurnOff,previewNextBill}};
 export type GetChurchSettingsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getChurchSettings>['getChurchSettings']>>>
 export type UpdateChurchSettingsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getChurchSettings>['updateChurchSettings']>>>
 export type GetChurchSlugAvailabilityResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getChurchSettings>['getChurchSlugAvailability']>>>
@@ -172,3 +188,4 @@ export type RestoreChurchLogoResult = NonNullable<Awaited<ReturnType<ReturnType<
 export type GetChurchModulesResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getChurchSettings>['getChurchModules']>>>
 export type UpdateChurchModulesResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getChurchSettings>['updateChurchModules']>>>
 export type CancelModuleTurnOffResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getChurchSettings>['cancelModuleTurnOff']>>>
+export type PreviewNextBillResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getChurchSettings>['previewNextBill']>>>

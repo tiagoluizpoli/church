@@ -10,6 +10,8 @@ export const setupProgressResponseSchema = z.object({
   hasInvitedLeader: z.boolean(),
   hasEventTemplate: z.boolean(),
   hasEverOpenedCycle: z.boolean(),
+  /** A Module that costs money is on: Volunteer Scheduling, today. */
+  hasPaidModuleOn: z.boolean(),
 });
 
 interface SetupProgressResponseInput {

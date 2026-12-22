@@ -1,0 +1,200 @@
+import { m } from '@church/i18n/messages';
+import { getLocale } from '@church/i18n/runtime';
+import {
+  formatCalendarDay,
+  parseCalendarDay,
+  parseInstant,
+  today,
+} from '@lunalabs/time';
+import { ReceiptText } from 'lucide-react';
+import type { BillingNoticeModulePrice } from '@/features/billing/lib/billing-notice-module-price.types';
+import type { BillingNotificationKind } from '@/features/billing/lib/billing-notification-kinds.types';
+import { formatCount, rangeText } from '@/shared/billing/member-range-text';
+import type {
+  NotificationCategoryDisplay,
+  NotificationKinds,
+} from '@/shared/components/notification-catalog.types';
+import { formatInstantOf } from '@/shared/utils/church-time';
+
+/**
+ * Faturamento: billing notices, which can't be muted. The Tipo filter offers it
+ * to those who see the Church's bills, the Owner and Finance; an Admin gets
+ * only the turn-off bell, and finds it under Todos.
+ */
+export const billingNotificationCategory: NotificationCategoryDisplay = {
+  label: () => m.notification_category_billing(),
+  Icon: ReceiptText,
+  tone: 'church',
+  offeredTo: ({ access, churchId }) =>
+    access.can({ permission: 'billing:bills.view', record: { churchId } }),
+};
+
+/** A paid Module's name as Módulos shows it; its prefix for one this build doesn't know. */
+function moduleName(module: string): string {
+  return module === 'scheduling' ? m.church_modules_scheduling_name() : module;
+}
+
+/** Whole reais, tax included, as Módulos shows a list price. */
+function price(priceReais: number): string {
+  return new Intl.NumberFormat(getLocale(), {
+    style: 'currency',
+    currency: 'BRL',
+    maximumFractionDigits: 0,
+  }).format(priceReais);
+}
+
+/** Each paid Module with its price per month, in one sentence's list. */
+function modulePrices(modules: readonly BillingNoticeModulePrice[]): string {
+  return modules
+    .map(({ module, priceReais }) =>
+      priceReais === null
+        ? m.notification_member_range_module_no_price({
+            moduleName: moduleName(module),
+          })
+        : m.notification_member_range_module_price({
+            moduleName: moduleName(module),
+            price: price(priceReais),
+          }),
+    )
+    .join('; ');
+}
+
+/** The sum of the prices in effect, in whole reais. */
+const sumOf = (prices: readonly (number | null)[]) =>
+  prices.reduce<number>((sum, value) => sum + (value ?? 0), 0);
+
+/**
+ * Billing's notice kinds. None opens a place: Finance can't open Módulos, and
+ * the words say who can act.
+ */
+export const billingNotificationKinds: NotificationKinds<BillingNotificationKind> =
+  {
+    // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+    trial_ending: {
+      words: ({ data }) => ({
+        title: m.notification_trial_ending_title({
+          moduleName: moduleName(data.module),
+          date: formatCalendarDay({
+            day: parseCalendarDay({ value: data.lastDay }),
+          }),
+        }),
+        summary:
+          data.priceReais === null
+            ? m.notification_trial_ending_body_no_price()
+            : m.notification_trial_ending_body({
+                price: price(data.priceReais),
+              }),
+        details: [],
+      }),
+      destination: () => null,
+    },
+    // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+    module_turned_off: {
+      words: ({ data }) => {
+        const when = formatInstantOf({
+          value: data.appliedAt,
+          timeZone: data.churchTimezone,
+        });
+        const happened = m.notification_module_turned_off_body({ when });
+        // An Admin's copy carries no amount; nor does a Module with no price.
+        const amount =
+          data.audience === 'billing' && data.priceReais !== null
+            ? m.notification_module_turned_off_price({
+                price: price(data.priceReais),
+              })
+            : null;
+        return {
+          title: m.notification_module_turned_off_title({
+            moduleName: moduleName(data.module),
+          }),
+          summary: amount ? `${happened} ${amount}` : happened,
+          details: [],
+        };
+      },
+      destination: () => null,
+    },
+    // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+    member_range_approaching: {
+      words: ({ data }) => ({
+        title: m.notification_member_range_approaching_title(),
+        summary: m.notification_member_range_approaching_body({
+          count: formatCount(data.memberCount),
+          range: rangeText(data.nextRange),
+          prices: modulePrices(data.modules),
+        }),
+        details: [],
+      }),
+      destination: () => null,
+    },
+    // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+    member_range_crossed: {
+      words: ({ data }) => ({
+        title: m.notification_member_range_crossed_title({
+          range: rangeText(data.memberRange),
+        }),
+        summary: m.notification_member_range_crossed_body({
+          count: formatCount(data.memberCount),
+          price: price(sumOf(data.modules.map(({ priceReais }) => priceReais))),
+          previousPrice: price(
+            sumOf(
+              data.modules.map(({ previousPriceReais }) => previousPriceReais),
+            ),
+          ),
+        }),
+        details: [],
+      }),
+      destination: () => null,
+    },
+    // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+    price_change: {
+      words: ({ data }) => {
+        const range = rangeText(data.memberRange);
+        return {
+          title: m.notification_price_change_title({
+            moduleName: moduleName(data.module),
+            date: formatCalendarDay({
+              day: parseCalendarDay({ value: data.firstBillOn }),
+            }),
+          }),
+          summary:
+            data.previousPriceReais === null
+              ? m.notification_price_change_body_no_previous({
+                  range,
+                  price: price(data.priceReais),
+                })
+              : m.notification_price_change_body({
+                  range,
+                  price: price(data.priceReais),
+                  previousPrice: price(data.previousPriceReais),
+                }),
+          details: [],
+        };
+      },
+      destination: () => null,
+    },
+    // The Owner's alone; Módulos keeps its alert until the version is accepted.
+    // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+    terms_version: {
+      words: ({ data }) => {
+        const { version } = data;
+        const date = formatCalendarDay({
+          day: today({
+            instant: parseInstant({ value: data.effectiveFrom }),
+            timeZone: data.churchTimezone,
+          }),
+        });
+        return data.moment === 'announced'
+          ? {
+              title: m.notification_terms_announced_title({ version }),
+              summary: m.notification_terms_announced_body({ date }),
+              details: [],
+            }
+          : {
+              title: m.notification_terms_effective_title({ version }),
+              summary: m.notification_terms_effective_body(),
+              details: [],
+            };
+      },
+      destination: () => null,
+    },
+  };

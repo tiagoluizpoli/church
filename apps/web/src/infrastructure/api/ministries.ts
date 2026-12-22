@@ -7,6 +7,8 @@
 import type {
   AddMinistryMember201,
   AddMinistryMemberBody,
+  ArchiveMinistryRoleBody,
+  ArchiveSectorBody,
   CreateMinistry201,
   CreateMinistryBody,
   CreateMinistryRole201,
@@ -214,15 +216,18 @@ const renameMinistryRole = (
       );
     }
   /**
- * Hide a Role from new use, keeping qualifications, Memberships and Assignments. Refused with blockers while an upcoming ShiftRequirement or a UsualSetup headcount uses it.
+ * Hide a Role from new use, keeping qualifications, Memberships and Assignments. Refused with blockers while an upcoming ShiftRequirement or a UsualSetup headcount uses it. While Volunteer Scheduling is off, a UsualSetup headcount is removable instead: refused with the removable Ministries unless `confirmRemoval`, then removed with the archive.
  * @summary Archive a Role
  */
 const archiveMinistryRole = (
     ministryId: string,
     roleId: string,
+    archiveMinistryRoleBody: ArchiveMinistryRoleBody,
  ) => {
       return apiClient<null>(
-      {url: `/api/v1/ministries/${ministryId}/roles/${roleId}/archive`, method: 'POST'
+      {url: `/api/v1/ministries/${ministryId}/roles/${roleId}/archive`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: archiveMinistryRoleBody
     },
       );
     }
@@ -341,15 +346,18 @@ const renameSector = (
       );
     }
   /**
- * Retire an active Sector from new use, keeping its history. Refused with typed blocker locations while upcoming ShiftRequirements or a UsualSetup headcount use it.
+ * Retire an active Sector from new use, keeping its history. Refused with typed blocker locations while upcoming ShiftRequirements or a UsualSetup headcount use it. While Volunteer Scheduling is off, a UsualSetup headcount is removable instead: refused with the removable Ministries unless `confirmRemoval`, then removed with the archive.
  * @summary Archive a Sector
  */
 const archiveSector = (
     ministryId: string,
     sectorId: string,
+    archiveSectorBody: ArchiveSectorBody,
  ) => {
       return apiClient<null>(
-      {url: `/api/v1/ministries/${ministryId}/sectors/${sectorId}/archive`, method: 'POST'
+      {url: `/api/v1/ministries/${ministryId}/sectors/${sectorId}/archive`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: archiveSectorBody
     },
       );
     }

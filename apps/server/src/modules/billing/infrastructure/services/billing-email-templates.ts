@@ -1,0 +1,260 @@
+import { m } from '@church/i18n/messages';
+import { formatCalendarDay, today } from '@lunalabs/time';
+import type { BillingEmailPayload } from '../../domain/contracts/infrastructure/billing-email-sender';
+import type {
+  BillingGreetingInput,
+  BillingModuleNameInput,
+  BillingModulePricesInput,
+  BillingPriceInput,
+  BillingRangeInput,
+  MemberRangeApproachingContentInput,
+  MemberRangeCrossedContentInput,
+  PriceChangeContentInput,
+  TermsVersionContentInput,
+  TrialEndingContentInput,
+} from '../../domain/contracts/infrastructure/billing-email-templates';
+import type { EmailContent } from '@/modules/core/domain/contracts/infrastructure/email-layout';
+import type { EmailTemplates } from '@/modules/core/domain/contracts/infrastructure/email-templates';
+
+/** Billing's wording, one template per kind it emails. */
+export const billingEmailTemplates: EmailTemplates<BillingEmailPayload> = {
+  'billing.trial-ending': { content: trialEndingContent },
+  'billing.member-range-approaching': { content: rangeApproachingContent },
+  'billing.member-range-crossed': { content: rangeCrossedContent },
+  'billing.price-change': { content: priceChangeContent },
+  'billing.terms-version': { content: termsVersionContent },
+};
+
+/** A paid Module's name as Módulos shows it; its prefix for one this build doesn't know. */
+export function billingModuleName({
+  module,
+  locale,
+}: BillingModuleNameInput): string {
+  return module === 'scheduling'
+    ? m.church_modules_scheduling_name({}, { locale })
+    : module;
+}
+
+/** Whole reais, tax included, as Módulos shows a list price. */
+export function billingPrice({
+  priceReais,
+  locale,
+}: BillingPriceInput): string {
+  return new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency: 'BRL',
+    maximumFractionDigits: 0,
+  }).format(priceReais);
+}
+
+/** Title and body reuse the bell's catalog keys, so both channels agree. */
+function trialEndingContent({
+  payload,
+  locale,
+}: TrialEndingContentInput): EmailContent {
+  const options = { locale };
+  const { churchName, module, lastDay, priceReais } = payload;
+  const moduleName = billingModuleName({ module, locale });
+  const subject = m.notification_trial_ending_title(
+    { moduleName, date: formatCalendarDay({ day: lastDay }) },
+    options,
+  );
+  const firstName = payload.recipientFirstName.trim();
+  return {
+    subject,
+    greeting: firstName
+      ? m.email_greeting_notification({ firstName }, options)
+      : m.email_greeting_transactional({}, options),
+    heading: subject,
+    facts: [
+      priceReais === null
+        ? m.notification_trial_ending_body_no_price({}, options)
+        : m.notification_trial_ending_body(
+            { price: billingPrice({ priceReais, locale }) },
+            options,
+          ),
+    ],
+    footer: m.email_footer_billing({ churchName }, options),
+  };
+}
+
+/** A Member Range in words, as Módulos shows it: "faixa de 151 a 500 membros". */
+export function billingRange({ range, locale }: BillingRangeInput): string {
+  const options = { locale };
+  const format = (count: number) => new Intl.NumberFormat(locale).format(count);
+  const { from, upTo } = range;
+  if (upTo === null) {
+    return m.church_modules_range_last({ above: format(from - 1) }, options);
+  }
+  return from === 0
+    ? m.church_modules_range_first({ upTo: format(upTo) }, options)
+    : m.church_modules_range_between(
+        { from: format(from), upTo: format(upTo) },
+        options,
+      );
+}
+
+/** Each paid Module with its price per month, in one sentence's list. */
+export function billingModulePrices({
+  modules,
+  locale,
+}: BillingModulePricesInput): string {
+  const options = { locale };
+  return modules
+    .map(({ module, priceReais }) => {
+      const moduleName = billingModuleName({ module, locale });
+      return priceReais === null
+        ? m.notification_member_range_module_no_price({ moduleName }, options)
+        : m.notification_member_range_module_price(
+            { moduleName, price: billingPrice({ priceReais, locale }) },
+            options,
+          );
+    })
+    .join('; ');
+}
+
+/** The sum of the prices in effect, in whole reais. */
+function sumOf(prices: readonly (number | null)[]): number {
+  return prices.reduce<number>((sum, price) => sum + (price ?? 0), 0);
+}
+
+function greetingOf({
+  recipientFirstName,
+  locale,
+}: BillingGreetingInput): string {
+  const options = { locale };
+  const firstName = recipientFirstName.trim();
+  return firstName
+    ? m.email_greeting_notification({ firstName }, options)
+    : m.email_greeting_transactional({}, options);
+}
+
+/** The count nears its Range's end: the next Range and what it would cost. */
+function rangeApproachingContent({
+  payload,
+  locale,
+}: MemberRangeApproachingContentInput): EmailContent {
+  const options = { locale };
+  const subject = m.notification_member_range_approaching_title({}, options);
+  return {
+    subject,
+    greeting: greetingOf({ ...payload, locale }),
+    heading: subject,
+    facts: [
+      m.notification_member_range_approaching_body(
+        {
+          count: new Intl.NumberFormat(locale).format(payload.memberCount),
+          range: billingRange({ range: payload.nextRange, locale }),
+          prices: billingModulePrices({ modules: payload.modules, locale }),
+        },
+        options,
+      ),
+    ],
+    footer: m.email_footer_billing({ churchName: payload.churchName }, options),
+  };
+}
+
+/** A higher Range than last month's: the next Bill costs X instead of Y. */
+function rangeCrossedContent({
+  payload,
+  locale,
+}: MemberRangeCrossedContentInput): EmailContent {
+  const options = { locale };
+  const { modules } = payload;
+  const subject = m.notification_member_range_crossed_title(
+    { range: billingRange({ range: payload.memberRange, locale }) },
+    options,
+  );
+  const price = sumOf(modules.map(({ priceReais }) => priceReais));
+  const previousPrice = sumOf(
+    modules.map(({ previousPriceReais }) => previousPriceReais),
+  );
+  return {
+    subject,
+    greeting: greetingOf({ ...payload, locale }),
+    heading: subject,
+    facts: [
+      m.notification_member_range_crossed_body(
+        {
+          count: new Intl.NumberFormat(locale).format(payload.memberCount),
+          price: billingPrice({ priceReais: price, locale }),
+          previousPrice: billingPrice({ priceReais: previousPrice, locale }),
+        },
+        options,
+      ),
+    ],
+    footer: m.email_footer_billing({ churchName: payload.churchName }, options),
+  };
+}
+
+/** A new price for the Church's Range: what it pays from which Bill. */
+function priceChangeContent({
+  payload,
+  locale,
+}: PriceChangeContentInput): EmailContent {
+  const options = { locale };
+  const { module, priceReais, previousPriceReais } = payload;
+  const subject = m.notification_price_change_title(
+    {
+      moduleName: billingModuleName({ module, locale }),
+      date: formatCalendarDay({ day: payload.firstBillOn }),
+    },
+    options,
+  );
+  const range = billingRange({ range: payload.memberRange, locale });
+  const price = billingPrice({ priceReais, locale });
+  return {
+    subject,
+    greeting: greetingOf({ ...payload, locale }),
+    heading: subject,
+    facts: [
+      previousPriceReais === null
+        ? m.notification_price_change_body_no_previous(
+            { range, price },
+            options,
+          )
+        : m.notification_price_change_body(
+            {
+              range,
+              price,
+              previousPrice: billingPrice({
+                priceReais: previousPriceReais,
+                locale,
+              }),
+            },
+            options,
+          ),
+    ],
+    footer: m.email_footer_billing({ churchName: payload.churchName }, options),
+  };
+}
+
+/** A Terms version, announced 30 days ahead or in effect from today, to the Owner. */
+function termsVersionContent({
+  payload,
+  locale,
+}: TermsVersionContentInput): EmailContent {
+  const options = { locale };
+  const { version } = payload;
+  const date = formatCalendarDay({
+    day: today({
+      instant: payload.effectiveFrom,
+      timeZone: payload.churchTimezone,
+    }),
+  });
+  const subject =
+    payload.moment === 'announced'
+      ? m.notification_terms_announced_title({ version }, options)
+      : m.notification_terms_effective_title({ version }, options);
+  return {
+    subject,
+    greeting: greetingOf({ ...payload, locale }),
+    heading: subject,
+    facts: [
+      payload.moment === 'announced'
+        ? m.notification_terms_announced_body({ date }, options)
+        : m.notification_terms_effective_body({}, options),
+    ],
+    footer: m.email_footer_terms({ churchName: payload.churchName }, options),
+  };
+}

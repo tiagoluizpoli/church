@@ -3,6 +3,11 @@ import type {
   Repositories,
 } from './build-repositories.types';
 import { inboxKinds } from './notification-kinds';
+import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
+import { DrizzleMemberCountRepository } from '@/modules/billing/infrastructure/repositories/drizzle-member-count.repository';
+import { DrizzleModuleTrialRepository } from '@/modules/billing/infrastructure/repositories/drizzle-module-trial.repository';
+import { DrizzlePriceTableRepository } from '@/modules/billing/infrastructure/repositories/drizzle-price-table.repository';
+import { DrizzleTermsRepository } from '@/modules/billing/infrastructure/repositories/drizzle-terms.repository';
 import { DrizzleActuallyServesRepository } from '@/modules/core/infrastructure/repositories/drizzle-actually-serves.repository';
 import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
@@ -185,6 +190,20 @@ export function buildRepositories({
   const platformSettingsRepository =
     overrides.platformSettingsRepository ??
     new DrizzleRuntimeConfigurationRepository({ db: database });
+  const priceTableRepository =
+    overrides.priceTableRepository ??
+    new DrizzlePriceTableRepository({ db: database });
+  const memberCountRepository =
+    overrides.memberCountRepository ??
+    new DrizzleMemberCountRepository({ db: database });
+  const moduleTrialRepository =
+    overrides.moduleTrialRepository ??
+    new DrizzleModuleTrialRepository({ db: database });
+  const termsRepository =
+    overrides.termsRepository ?? new DrizzleTermsRepository({ db: database });
+  const billingAudienceRepository =
+    overrides.billingAudienceRepository ??
+    new DrizzleBillingAudienceRepository({ db: database });
   const ministryMembershipRepository =
     overrides.ministryMembershipRepository ??
     new DrizzleMinistryMembershipRepository({ db: database });
@@ -256,6 +275,11 @@ export function buildRepositories({
     ministryMembershipRepository,
     membershipSchedulingRepository,
     schedulingMinistryRepository,
+    priceTableRepository,
+    moduleTrialRepository,
+    billingAudienceRepository,
+    termsRepository,
+    memberCountRepository,
     unitOfWork,
   };
 }

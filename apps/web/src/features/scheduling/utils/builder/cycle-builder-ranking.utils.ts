@@ -1,16 +1,13 @@
-import type {
-  CycleBuilderAssignment,
-  CycleBuilderEligibleVolunteerSummary,
-  CycleBuilderShiftSummary,
-} from '../../hooks/use-cycle-builder';
 import { isActiveAssignment } from '../scheduling-rules';
 import { answerStateRank } from './cycle-builder-answer-state.utils';
 import { lastServedMillis } from './cycle-builder-date.utils';
 import { shiftRoleFitForEligibleVolunteer } from './cycle-builder-fit.utils';
-
-interface CountWorkloadInput {
-  assignments: CycleBuilderAssignment[];
-}
+import type {
+  CountWorkloadInput,
+  LastServedAtInput,
+  RankVolunteersForShiftRoleInput,
+  ShiftRoleRanking,
+} from './cycle-builder-ranking.utils.types';
 
 /** Active assignments per volunteer across the whole cycle (FR-017). */
 export function countWorkload({
@@ -22,21 +19,6 @@ export function countWorkload({
     if (isActiveAssignment({ status }) && volunteerId)
       workload.set(volunteerId, (workload.get(volunteerId) ?? 0) + 1);
   return workload;
-}
-
-interface RankVolunteersForShiftRoleInput {
-  shift: CycleBuilderShiftSummary;
-  roleId: string;
-  assignments: CycleBuilderAssignment[];
-}
-
-export interface ShiftRoleRanking {
-  ids: string[];
-  idealVolunteerId?: string;
-}
-
-interface LastServedAtInput {
-  volunteer: CycleBuilderEligibleVolunteerSummary;
 }
 
 const lastServedAt = ({ volunteer }: LastServedAtInput): number =>

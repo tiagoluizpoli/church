@@ -25,6 +25,7 @@ export default defineConfig({
           'church-settings',
           'public-church-profile',
           'export',
+          'billing',
         ],
       },
     },

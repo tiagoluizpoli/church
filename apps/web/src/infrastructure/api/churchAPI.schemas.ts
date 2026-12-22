@@ -6070,6 +6070,326 @@ export type PreviewNextBill503 = {
   message: string;
 };
 
+/**
+ * @nullable
+ */
+export type GetBillingProfile200DocumentType = typeof GetBillingProfile200DocumentType[keyof typeof GetBillingProfile200DocumentType] | null;
+
+
+export const GetBillingProfile200DocumentType = {
+  cpf: 'cpf',
+  cnpj: 'cnpj',
+} as const;
+
+export type GetBillingProfile200AddressUf = typeof GetBillingProfile200AddressUf[keyof typeof GetBillingProfile200AddressUf];
+
+
+export const GetBillingProfile200AddressUf = {
+  AC: 'AC',
+  AL: 'AL',
+  AM: 'AM',
+  AP: 'AP',
+  BA: 'BA',
+  CE: 'CE',
+  DF: 'DF',
+  ES: 'ES',
+  GO: 'GO',
+  MA: 'MA',
+  MG: 'MG',
+  MS: 'MS',
+  MT: 'MT',
+  PA: 'PA',
+  PB: 'PB',
+  PE: 'PE',
+  PI: 'PI',
+  PR: 'PR',
+  RJ: 'RJ',
+  RN: 'RN',
+  RO: 'RO',
+  RR: 'RR',
+  RS: 'RS',
+  SC: 'SC',
+  SE: 'SE',
+  SP: 'SP',
+  TO: 'TO',
+} as const;
+
+/**
+ * @nullable
+ */
+export type GetBillingProfile200Address = {
+  street: string;
+  number: string;
+  /** @nullable */
+  complement: string | null;
+  bairro: string;
+  city: string;
+  uf: GetBillingProfile200AddressUf;
+  /** @nullable */
+  cep: string | null;
+} | null;
+
+export type GetBillingProfile200 = {
+  saved: boolean;
+  paidModuleOn: boolean;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+     */
+  savedAt: string | null;
+  /** @nullable */
+  legalName: string | null;
+  /** @nullable */
+  documentType: GetBillingProfile200DocumentType;
+  /** @nullable */
+  document: string | null;
+  /** @nullable */
+  email: string | null;
+  /** @nullable */
+  address: GetBillingProfile200Address;
+};
+
+export type GetBillingProfile401 = {
+  error: string;
+  message: string;
+};
+
+export type GetBillingProfile403 = {
+  error: string;
+  message: string;
+};
+
+export type GetBillingProfile409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetBillingProfile503Error = typeof GetBillingProfile503Error[keyof typeof GetBillingProfile503Error];
+
+
+export const GetBillingProfile503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type GetBillingProfile503 = {
+  error: GetBillingProfile503Error;
+  message: string;
+};
+
+export type SaveBillingProfileBodyDocumentType = typeof SaveBillingProfileBodyDocumentType[keyof typeof SaveBillingProfileBodyDocumentType];
+
+
+export const SaveBillingProfileBodyDocumentType = {
+  cpf: 'cpf',
+  cnpj: 'cnpj',
+} as const;
+
+export type SaveBillingProfileBodyAddressUf = typeof SaveBillingProfileBodyAddressUf[keyof typeof SaveBillingProfileBodyAddressUf];
+
+
+export const SaveBillingProfileBodyAddressUf = {
+  AC: 'AC',
+  AL: 'AL',
+  AM: 'AM',
+  AP: 'AP',
+  BA: 'BA',
+  CE: 'CE',
+  DF: 'DF',
+  ES: 'ES',
+  GO: 'GO',
+  MA: 'MA',
+  MG: 'MG',
+  MS: 'MS',
+  MT: 'MT',
+  PA: 'PA',
+  PB: 'PB',
+  PE: 'PE',
+  PI: 'PI',
+  PR: 'PR',
+  RJ: 'RJ',
+  RN: 'RN',
+  RO: 'RO',
+  RR: 'RR',
+  RS: 'RS',
+  SC: 'SC',
+  SE: 'SE',
+  SP: 'SP',
+  TO: 'TO',
+} as const;
+
+export type SaveBillingProfileBodyAddress = {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  street: string;
+  /**
+     * @minLength 1
+     * @maxLength 20
+     */
+  number: string;
+  /**
+     * @maxLength 60
+     * @nullable
+     */
+  complement: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  bairro: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  city: string;
+  uf: SaveBillingProfileBodyAddressUf;
+  cep: string;
+};
+
+export type SaveBillingProfileBody = {
+  /**
+     * @minLength 1
+     * @maxLength 150
+     */
+  legalName: string;
+  documentType: SaveBillingProfileBodyDocumentType;
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  document: string;
+  /**
+     * @maxLength 254
+     * @pattern ^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
+     */
+  email: string;
+  address: SaveBillingProfileBodyAddress;
+};
+
+/**
+ * @nullable
+ */
+export type SaveBillingProfile200DocumentType = typeof SaveBillingProfile200DocumentType[keyof typeof SaveBillingProfile200DocumentType] | null;
+
+
+export const SaveBillingProfile200DocumentType = {
+  cpf: 'cpf',
+  cnpj: 'cnpj',
+} as const;
+
+export type SaveBillingProfile200AddressUf = typeof SaveBillingProfile200AddressUf[keyof typeof SaveBillingProfile200AddressUf];
+
+
+export const SaveBillingProfile200AddressUf = {
+  AC: 'AC',
+  AL: 'AL',
+  AM: 'AM',
+  AP: 'AP',
+  BA: 'BA',
+  CE: 'CE',
+  DF: 'DF',
+  ES: 'ES',
+  GO: 'GO',
+  MA: 'MA',
+  MG: 'MG',
+  MS: 'MS',
+  MT: 'MT',
+  PA: 'PA',
+  PB: 'PB',
+  PE: 'PE',
+  PI: 'PI',
+  PR: 'PR',
+  RJ: 'RJ',
+  RN: 'RN',
+  RO: 'RO',
+  RR: 'RR',
+  RS: 'RS',
+  SC: 'SC',
+  SE: 'SE',
+  SP: 'SP',
+  TO: 'TO',
+} as const;
+
+/**
+ * @nullable
+ */
+export type SaveBillingProfile200Address = {
+  street: string;
+  number: string;
+  /** @nullable */
+  complement: string | null;
+  bairro: string;
+  city: string;
+  uf: SaveBillingProfile200AddressUf;
+  /** @nullable */
+  cep: string | null;
+} | null;
+
+export type SaveBillingProfile200 = {
+  saved: boolean;
+  paidModuleOn: boolean;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+     */
+  savedAt: string | null;
+  /** @nullable */
+  legalName: string | null;
+  /** @nullable */
+  documentType: SaveBillingProfile200DocumentType;
+  /** @nullable */
+  document: string | null;
+  /** @nullable */
+  email: string | null;
+  /** @nullable */
+  address: SaveBillingProfile200Address;
+};
+
+export type SaveBillingProfile401 = {
+  error: string;
+  message: string;
+};
+
+export type SaveBillingProfile403 = {
+  error: string;
+  message: string;
+};
+
+export type SaveBillingProfile409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type SaveBillingProfile422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+};
+
+export type SaveBillingProfile503Error = typeof SaveBillingProfile503Error[keyof typeof SaveBillingProfile503Error];
+
+
+export const SaveBillingProfile503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type SaveBillingProfile503 = {
+  error: SaveBillingProfile503Error;
+  message: string;
+};
+
 export type ListMinistries200MinistriesItem = {
   id: string;
   churchId: string;

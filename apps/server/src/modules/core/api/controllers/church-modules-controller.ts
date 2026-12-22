@@ -113,6 +113,9 @@ export class ChurchModulesController implements FastifyController {
         if (outcome.kind === 'not-switchable') {
           throw new RefusalError({ code: 'MODULE_NOT_SWITCHABLE' });
         }
+        if (outcome.kind === 'refused') {
+          throw new RefusalError({ code: outcome.reason });
+        }
         return reply.send(outcome.view);
       },
     );

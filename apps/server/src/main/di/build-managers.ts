@@ -7,6 +7,7 @@ import { buildChurchNotifier } from './build-church-notifier';
 import type { BuildManagersInput, Managers } from './build-managers.types';
 import { buildNotificationKinds } from './build-notification-kinds';
 import { inboxKinds } from './notification-kinds';
+import { BillingModuleSwitch } from '@/modules/billing/application/billing-module-switch';
 import { billingGrantedChurchRoles } from '@/modules/billing/domain/permissions/billing-permissions';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import { ChurchRecipients } from '@/modules/core/application/church-recipients';
@@ -693,6 +694,7 @@ export function buildManagers({
         servedModules,
       }),
       unitOfWork,
+      billing: new BillingModuleSwitch(),
       switchableModules,
       config,
     });

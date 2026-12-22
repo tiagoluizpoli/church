@@ -1,9 +1,13 @@
 import type { AppConfig } from '@church/app-config';
-import type { CalendarDay, Instant } from '@lunalabs/time';
+import type { CalendarDay } from '@lunalabs/time';
 import type { ChurchId } from '../../branded-ids/church-id';
 import type { UserId } from '../../branded-ids/user-id';
 import type { ChurchModule, ModuleTurnOff } from '../../entities/church-module';
 import type { IAuthorityManager } from './authority-manager';
+import type {
+  IModuleSwitchBilling,
+  TurnOnRefusalReason,
+} from './module-switch-billing';
 import type { IRunningTimeBlockReader } from './running-time-block-reader';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
 import type { ChurchAccessRepository } from '@/modules/core/domain/contracts/infrastructure/church-access.repository';
@@ -56,6 +60,8 @@ export interface UpdateChurchModulesRequest extends ChurchModuleRequest {
 export type UpdateChurchModulesOutcome =
   | { kind: 'forbidden' }
   | { kind: 'not-switchable' }
+  /** Billing refused to turn `module` on: nothing changed. */
+  | { kind: 'refused'; module: string; reason: TurnOnRefusalReason }
   | { kind: 'applied'; view: ChurchModulesView };
 
 export interface CancelModuleTurnOffRequest extends ChurchModuleRequest {
@@ -77,9 +83,8 @@ export interface ReadChurchModulesInput extends GetChurchModulesInput {
   tx?: TransactionContext;
 }
 
-export interface FindLatestTurnOffInput
-  extends Pick<UpdateChurchModulesRequest, 'churchId' | 'logError'> {
-  at: Instant;
+export interface FindMaxTurnOffWaitInput
+  extends Pick<UpdateChurchModulesRequest, 'logError'> {
   tx: TransactionContext;
 }
 
@@ -114,6 +119,8 @@ export interface DbChurchModuleManagerDependencies {
   platformSettingsRepository: PlatformSettingsRepository;
   runningTimeBlockReader: IRunningTimeBlockReader;
   unitOfWork: UnitOfWork;
+  /** Billing's answers, asked under the Church lock. */
+  billing: IModuleSwitchBilling;
   /** The Modules a Church turns on or off; the others are always on. */
   switchableModules: readonly string[];
   config: Pick<AppConfig, 'moduleTurnOff'>;

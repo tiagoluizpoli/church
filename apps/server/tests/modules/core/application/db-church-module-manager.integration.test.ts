@@ -1,12 +1,14 @@
 import { appConfig } from '@church/app-config';
 import { churchModule } from '@church/db';
-import { resetClock, setTestClock } from '@lunalabs/time';
+import { addMilliseconds, resetClock, setTestClock } from '@lunalabs/time';
 import { asc, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { BillingModuleSwitch } from '@/modules/billing/application/billing-module-switch';
 import { DbChurchModuleManager } from '@/modules/core/application/db-church-module-manager';
 import { RunningTimeBlockReader } from '@/modules/core/application/running-time-block-reader';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import type { IModuleSwitchBilling } from '@/modules/core/domain/contracts/application/module-switch-billing';
 import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
 import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
@@ -19,9 +21,12 @@ import {
   truncateAll,
 } from '@/tests/integration/repositories/setup';
 import {
+  after,
   auditsOf,
   buildModuleChurches,
   CHURCH,
+  DAY_MS,
+  HOUR_MS,
   NOW,
 } from '@/tests/test-support/church-modules';
 
@@ -36,8 +41,9 @@ class FailingOnRepository extends DrizzleChurchModuleRepository {
 }
 
 /** The manager as the composition root builds it, for an app with two paid Modules. */
-function turnKidsOnAndSchedulingOff(
+function buildManager(
   churchModuleRepository: DrizzleChurchModuleRepository,
+  billing: IModuleSwitchBilling = new BillingModuleSwitch(),
 ) {
   return new DbChurchModuleManager({
     authorityManager: {
@@ -56,9 +62,17 @@ function turnKidsOnAndSchedulingOff(
       servedModules: [],
     }),
     unitOfWork: new DrizzleUnitOfWork({ db }),
+    billing,
     switchableModules: ['scheduling', 'kids'],
     config: appConfig,
-  }).update({
+  });
+}
+
+function turnKidsOnAndSchedulingOff(
+  churchModuleRepository: DrizzleChurchModuleRepository,
+  billing?: IModuleSwitchBilling,
+) {
+  return buildManager(churchModuleRepository, billing).update({
     churchId: ChurchId.from(CHURCH),
     actorId: UserId.from('ada'),
     changes: [
@@ -67,6 +81,27 @@ function turnKidsOnAndSchedulingOff(
     ],
     logError: () => {},
   });
+}
+
+/** Billing's answers as today, with the one given replaced. */
+function billingWith(answer: Partial<IModuleSwitchBilling>) {
+  return Object.assign(new BillingModuleSwitch(), answer);
+}
+
+/** Whether another transaction can take the Church lock now, waiting at most a moment. */
+async function isChurchLockFree(): Promise<boolean> {
+  try {
+    await new DrizzleUnitOfWork({ db }).run((tx) =>
+      new DrizzleChurchAccessRepository({ db }).lockChurch({
+        churchId: ChurchId.from(CHURCH),
+        maxWaitMs: 200,
+        tx,
+      }),
+    );
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 const stored = () =>
@@ -122,5 +157,110 @@ describe('two changes in one request', () => {
 
     expect(await stored()).toEqual([{ module: 'scheduling', isOn: true }]);
     expect(await auditsOf()).toEqual([]);
+  });
+});
+
+describe('what Billing answers the Module switch', () => {
+  beforeEach(async () => {
+    setTestClock({ instant: NOW });
+    await truncateAll();
+    await buildModuleChurches();
+  });
+
+  afterEach(() => {
+    resetClock();
+  });
+
+  it('"turned on" is told under the Church lock, inside the turn-on', async () => {
+    const lockFreeWhenTold: boolean[] = [];
+    const billing = billingWith({
+      onTurnedOn: async () => {
+        lockFreeWhenTold.push(await isChurchLockFree());
+      },
+    });
+
+    await turnKidsOnAndSchedulingOff(
+      new DrizzleChurchModuleRepository({ db }),
+      billing,
+    );
+
+    expect(lockFreeWhenTold).toEqual([false]);
+  });
+
+  it('a "turned on" answer that fails undoes the whole change', async () => {
+    const billing = billingWith({
+      onTurnedOn: async () => {
+        throw new Error('Trial not written');
+      },
+    });
+
+    await expect(
+      turnKidsOnAndSchedulingOff(
+        new DrizzleChurchModuleRepository({ db }),
+        billing,
+      ),
+    ).rejects.toThrow('Trial not written');
+
+    expect(await stored()).toEqual([{ module: 'scheduling', isOn: true }]);
+    expect(await auditsOf()).toEqual([]);
+  });
+
+  it('a "no" refuses every change of the request', async () => {
+    // No reason exists yet: #1759 and #1761 add the first ones.
+    const reason = 'MODULE_PRICE_MISSING' as never;
+    const billing = billingWith({
+      mayTurnOn: async () => ({ allowed: false, reason }),
+    });
+
+    const outcome = await turnKidsOnAndSchedulingOff(
+      new DrizzleChurchModuleRepository({ db }),
+      billing,
+    );
+
+    expect(outcome).toEqual({ kind: 'refused', module: 'kids', reason });
+    expect(await stored()).toEqual([{ module: 'scheduling', isOn: true }]);
+    expect(await auditsOf()).toEqual([]);
+  });
+
+  it('a turn-off waits for the earliest Billing allows, then applies', async () => {
+    const billing = billingWith({
+      findEarliestTurnOff: async ({ at }) =>
+        addMilliseconds({ instant: at, milliseconds: DAY_MS }),
+    });
+    const manager = buildManager(
+      new DrizzleChurchModuleRepository({ db }),
+      billing,
+    );
+    const churchId = ChurchId.from(CHURCH);
+    await manager.update({
+      churchId,
+      actorId: UserId.from('ada'),
+      changes: [{ module: 'scheduling', isOn: false }],
+      logError: () => {},
+    });
+    const waiting = {
+      module: 'scheduling',
+      isOn: true,
+      turningOff: {
+        requestedAt: NOW,
+        latestAt: after(
+          DAY_MS + appConfig.moduleTurnOff.defaultMaxWaitHours * HOUR_MS,
+        ),
+      },
+    };
+    const view = async () => (await manager.getModules({ churchId })).modules;
+    expect((await view())[0]).toEqual(waiting);
+
+    setTestClock({ instant: after(DAY_MS - 1) });
+    await manager.applyTurnOffs({ churchId });
+    expect((await view())[0]).toEqual(waiting);
+
+    setTestClock({ instant: after(DAY_MS) });
+    await manager.applyTurnOffs({ churchId });
+    expect((await view())[0]).toEqual({
+      module: 'scheduling',
+      isOn: false,
+      turningOff: null,
+    });
   });
 });

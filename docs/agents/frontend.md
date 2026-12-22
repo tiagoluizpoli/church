@@ -41,7 +41,7 @@ Load for frontend or UI work.
   `crypto.randomUUID`: it exists only in a secure context, so over plain HTTP
   off `localhost` (a phone on the LAN) it is undefined and the page crashes.
   `tooling/biome/no-random-uuid.grit` fails it in `apps/web/src` outside `id.ts`.
-- The entry CSS has about 280 bytes of headroom under its 30,000-byte gzip
+- The entry CSS has about 1,180 bytes of headroom under its 30,900-byte gzip
   budget (`validate:bundle-budget`): styles one feature uses go in that route's
   own stylesheet, imported by the route component (precedent:
   `apps/web/src/features/core/home/components/home-dash.css`); check with
@@ -49,8 +49,8 @@ Load for frontend or UI work.
   token class that already ships (`ring-3`, `h-12`) over an arbitrary twin.
   Every Tailwind word in a comment ships too; `index.css` excludes the common
   ones with `@source not inline`. `src/shadcn-tailwind.css` is shadcn's
-  stylesheet without the unused scroll-fade and shimmer rules: re-copy it when
-  a shadcn upgrade changes that file.
+  stylesheet without the unused scroll-fade and shimmer rules: re-copy it on
+  every shadcn upgrade.
 - Component tests flip parked switches by mocking `@church/app-config` with
   `withAllParkedOn`.
 - Component tests pick a Select option with

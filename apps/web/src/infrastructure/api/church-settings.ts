@@ -11,6 +11,8 @@ import type {
   GetChurchSettings200,
   GetChurchSlugAvailability200,
   GetChurchSlugAvailabilityParams,
+  PreviewNextBill200,
+  PreviewNextBillBody,
   RemoveChurchLogo200,
   RestoreChurchLogo200,
   RestoreChurchLogoBody,
@@ -161,7 +163,21 @@ const cancelModuleTurnOff = (
     },
       );
     }
-  return {getChurchSettings,updateChurchSettings,getChurchSlugAvailability,getChurchAddressUsage,uploadChurchLogo,removeChurchLogo,restoreChurchLogo,getChurchModules,updateChurchModules,cancelModuleTurnOff}};
+  /**
+ * The Bill issued on the 1st of next month in the Church's time zone, as its Modules stand or as the proposed changes would leave them once confirmed: its issue and due dates, the member count and Member Range that price it, one line per Module charged (the full month it covers, or the pro-rated rest of this month) in centavos rounded line by line, notes for Modules still in their Trial, and the total. Changes nothing. A Module that doesn't exist or is always on is refused as not switchable. Only who may see the Church's bills: the Owner and Finance.
+ * @summary Preview the Active Church's next Bill
+ */
+const previewNextBill = (
+    previewNextBillBody: PreviewNextBillBody,
+ ) => {
+      return apiClient<PreviewNextBill200>(
+      {url: `/api/v1/church-settings/modules/next-bill`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: previewNextBillBody
+    },
+      );
+    }
+  return {getChurchSettings,updateChurchSettings,getChurchSlugAvailability,getChurchAddressUsage,uploadChurchLogo,removeChurchLogo,restoreChurchLogo,getChurchModules,updateChurchModules,cancelModuleTurnOff,previewNextBill}};
 export type GetChurchSettingsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getChurchSettings>['getChurchSettings']>>>
 export type UpdateChurchSettingsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getChurchSettings>['updateChurchSettings']>>>
 export type GetChurchSlugAvailabilityResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getChurchSettings>['getChurchSlugAvailability']>>>
@@ -172,3 +188,4 @@ export type RestoreChurchLogoResult = NonNullable<Awaited<ReturnType<ReturnType<
 export type GetChurchModulesResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getChurchSettings>['getChurchModules']>>>
 export type UpdateChurchModulesResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getChurchSettings>['updateChurchModules']>>>
 export type CancelModuleTurnOffResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getChurchSettings>['cancelModuleTurnOff']>>>
+export type PreviewNextBillResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getChurchSettings>['previewNextBill']>>>

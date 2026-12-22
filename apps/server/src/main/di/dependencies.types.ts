@@ -5,6 +5,7 @@ import type { ObjectStorage } from '@lunalabs/file-storage';
 import type { IOutboxDrainer } from '@lunalabs/notifications';
 import type { TimedJobRepository } from '@lunalabs/timed-work';
 import type { ChurchPermissionQuestion } from './permission-catalog.types';
+import type { INextBillPreviewer } from '@/modules/billing/domain/contracts/application/next-bill-previewer';
 import type { MemberCountRepository } from '@/modules/billing/domain/contracts/infrastructure/member-count.repository';
 import type { ModuleTrialRepository } from '@/modules/billing/domain/contracts/infrastructure/module-trial.repository';
 import type { PriceTableRepository } from '@/modules/billing/domain/contracts/infrastructure/price-table.repository';
@@ -232,6 +233,7 @@ export interface CompositionRootDependencies {
   setupProgressManager: ISetupProgressManager;
   churchAccessManager: IChurchAccessManager;
   churchModuleManager: IChurchModuleManager;
+  nextBillPreviewer: INextBillPreviewer;
   ownershipTransferManager: IOwnershipTransferManager;
   churchSettingsManager: IChurchSettingsManager;
   publicChurchProfileManager: IPublicChurchProfileManager;

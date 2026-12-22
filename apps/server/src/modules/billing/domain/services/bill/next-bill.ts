@@ -1,6 +1,7 @@
 import {
   addCalendarMonths,
   type CalendarDay,
+  type CalendarDayComparisonInput,
   calendarDayBounds,
   calendarDaysBetween,
   compareCalendarDays,
@@ -20,6 +21,11 @@ import { proRate } from './pro-rating';
 
 /** Every Bill falls due on this day of the month it covers (#1305). */
 export const BILL_DUE_DAY = 10;
+
+/** Whether `left` comes before `right`. */
+function isBefore(days: CalendarDayComparisonInput): boolean {
+  return compareCalendarDays(days) < 0;
+}
 
 /** The latest row in effect at `at`; a later-added one wins a tie. */
 function priceOn({ prices, module, memberRange, at }: PriceOnInput) {
@@ -56,12 +62,10 @@ export function nextBillOf({
   const memberRange = memberRangeOf({ count: memberCount });
   const lines: NextBillLine[] = [];
   const notes: NextBillNote[] = [];
-  const isBefore = (left: CalendarDay, right: CalendarDay) =>
-    compareCalendarDays({ left, right }) < 0;
   for (const state of modules) {
     const { module, isOn, offAppliesNotBefore, chargeableFrom } = state;
     if (!isOn || chargeableFrom === null) continue;
-    if (isBefore(issuedOn, chargeableFrom)) {
+    if (isBefore({ left: issuedOn, right: chargeableFrom })) {
       if (offAppliesNotBefore !== null) continue;
       const firstBillOn =
         firstOfMonth({ day: chargeableFrom }) === chargeableFrom
@@ -82,10 +86,11 @@ export function nextBillOf({
       offAppliesNotBefore && today({ instant: offAppliesNotBefore, timeZone });
     // Charged since this month's 1st, it was in this month's Bill already.
     const startedThisMonth =
-      isBefore(thisMonth, chargeableFrom) && isBefore(chargeableFrom, issuedOn);
+      isBefore({ left: thisMonth, right: chargeableFrom }) &&
+      isBefore({ left: chargeableFrom, right: issuedOn });
     if (
       startedThisMonth &&
-      (offDay === null || isBefore(chargeableFrom, offDay))
+      (offDay === null || isBefore({ left: chargeableFrom, right: offDay }))
     ) {
       const { days, amountCentavos } = proRate({
         priceReais: unitPriceReais,

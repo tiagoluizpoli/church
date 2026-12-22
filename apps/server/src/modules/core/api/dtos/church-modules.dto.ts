@@ -9,7 +9,7 @@ const TERMS_VERSION_MAX_LENGTH = 32;
 const moduleNameSchema = z.string().min(1).max(MODULE_NAME_MAX_LENGTH);
 
 export const churchModulesResponseSchema = z.object({
-  /** The Church's members, counted live. */
+  /** This month's highest member count, or a live count before its first. */
   memberCount: z.number().int(),
   /** The Member Range the count falls in. */
   memberRange: z.object({

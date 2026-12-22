@@ -1,4 +1,5 @@
 import type { Instant } from '@lunalabs/time';
+import type { BillPrice } from '@/modules/billing/domain/services/bill/next-bill.types';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 export interface FindPriceInEffectInput {
@@ -10,6 +11,11 @@ export interface FindPriceInEffectInput {
   tx?: TransactionContext;
 }
 
+export interface ListPricesInput {
+  modules: readonly string[];
+  tx?: TransactionContext;
+}
+
 /** The Price Table, platform data: rows are only ever added. */
 export interface PriceTableRepository {
   /**
@@ -17,4 +23,6 @@ export interface PriceTableRepository {
    * or null with none.
    */
   findPriceInEffect(input: FindPriceInEffectInput): Promise<number | null>;
+  /** Every row of these Modules, by effective-from, then in the order added. */
+  listPrices(input: ListPricesInput): Promise<BillPrice[]>;
 }

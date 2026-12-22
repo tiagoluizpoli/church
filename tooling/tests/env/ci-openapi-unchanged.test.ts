@@ -13,15 +13,18 @@ const PR_BASE = '--base "origin/${{ github.base_ref }}"';
  * #1652: PRs into develop-modules keep the OpenAPI document byte-identical.
  * The Develop Gate runs the check in its checks job, validate:affected's
  * checks lane;
- * the check skips itself when GITHUB_BASE_REF names another branch.
+ * the check skips itself when GITHUB_BASE_REF names a branch other than
+ * develop-modules or a spec branch.
  */
 describe('CI OpenAPI-unchanged check', () => {
   const job = workflow.jobs['develop-checks'];
   const steps = job?.steps ?? [];
 
-  it('develop-checks gates pull requests into develop-modules', () => {
+  it('develop-checks gates pull requests into develop-modules and spec branches', () => {
     expect(job?.if).toContain("github.base_ref == 'develop-modules'");
+    expect(job?.if).toContain("startsWith(github.base_ref, 'spec/')");
     expect(workflow.on.pull_request?.branches).toContain('develop-modules');
+    expect(workflow.on.pull_request?.branches).toContain('spec/**');
   });
 
   it('checks out full history, so the merge base with develop-modules exists', () => {

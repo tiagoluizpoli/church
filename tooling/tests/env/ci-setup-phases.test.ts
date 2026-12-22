@@ -31,11 +31,21 @@ const COMPOSITE_STEP_KEYS = new Set([
   'continue-on-error',
 ]);
 const TEST_JOBS = [
-  'develop-fast',
+  'develop-checks',
+  'develop-integration',
+  'develop-unit',
   'develop-browser',
   'release-gate',
   'release-integration',
   'fast-gate',
+];
+
+/** Every worker the required Develop Gate aggregate waits for. */
+const DEVELOP_WORKERS = [
+  'develop-checks',
+  'develop-integration',
+  'develop-unit',
+  'develop-browser',
 ];
 
 const setupAction = Bun.YAML.parse(
@@ -133,7 +143,9 @@ describe('CI setup phase bounds and reporting', () => {
           [
             'release-gate',
             'fast-gate',
-            'develop-fast',
+            'develop-checks',
+            'develop-integration',
+            'develop-unit',
             'develop-browser',
           ].includes(name)
             ? 20
@@ -247,17 +259,19 @@ describe('CI setup phase bounds and reporting', () => {
       step.name?.startsWith('Browser journeys'),
     );
     const requireWorkers = aggregate.steps.find((step) =>
-      step.name?.startsWith('Require both workers'),
+      step.name?.startsWith('Require every worker'),
     );
 
     expect(migrations?.if).toBe("steps.plan.outputs.needs_e2e == 'true'");
     expect(journeys?.if).toBe("steps.plan.outputs.needs_e2e == 'true'");
     expect(aggregate.name).toBe('Develop Gate (Fast + Affected)');
     expect(aggregate.if).toContain('always()');
-    expect(aggregate.needs).toEqual(['develop-fast', 'develop-browser']);
-    expect(requireWorkers?.run).toContain('needs.develop-fast.result');
-    expect(requireWorkers?.run).toContain('needs.develop-browser.result');
-    expect(requireWorkers?.run).toContain('!= "success"');
+    expect(aggregate.needs).toEqual(DEVELOP_WORKERS);
+    for (const worker of DEVELOP_WORKERS) {
+      expect(requireWorkers?.run).toContain(
+        `[ "\${{ needs.${worker}.result }}" != "success" ]`,
+      );
+    }
   });
 });
 
@@ -279,12 +293,11 @@ describe('pull request triggers and bases (#1558)', () => {
   });
 
   it('runs the develop jobs for a develop or develop-modules base', () => {
-    expect(workflow.jobs['develop-fast']?.if).toBe(
-      `github.event_name == 'pull_request' && ${DEVELOP_BASES}`,
-    );
-    expect(workflow.jobs['develop-browser']?.if).toBe(
-      `github.event_name == 'pull_request' && ${DEVELOP_BASES}`,
-    );
+    for (const worker of DEVELOP_WORKERS) {
+      expect(workflow.jobs[worker]?.if).toBe(
+        `github.event_name == 'pull_request' && ${DEVELOP_BASES}`,
+      );
+    }
     expect(workflow.jobs['develop-gate']?.if).toBe(
       `always() && github.event_name == 'pull_request' && ${DEVELOP_BASES}`,
     );

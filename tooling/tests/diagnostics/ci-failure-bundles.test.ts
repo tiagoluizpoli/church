@@ -92,7 +92,9 @@ describe('CI failure bundles', () => {
   it('covers every job that runs integration or E2E tests', () => {
     expect(testJobs.map(([name]) => name).sort()).toEqual([
       'develop-browser',
-      'develop-fast',
+      'develop-checks',
+      'develop-integration',
+      'develop-unit',
       'fast-gate',
       'release-gate',
       'release-integration',

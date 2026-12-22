@@ -110,6 +110,12 @@ export const appConfigSchema = z.object({
   billing: z.object({
     /** A paid Module's Trial: its start day and the days after it, in the Church's time zone. */
     trialDays: positiveInt,
+    /** The Trial-ending notices, by the days before its last day they go out. */
+    trialNoticeDays: z.array(positiveInt),
+    /** How often the `billing.count-members` timed job counts the Churches' members. */
+    memberCountIntervalMs: positiveInt,
+    /** The share of a Member Range's upper boundary whose reach sends the approaching notice. */
+    rangeApproachingRatio: z.number().gt(0).lt(1),
   }),
   /** The Owner handing the Church on (spec #1544). */
   ownershipTransfer: z.object({
@@ -238,7 +244,12 @@ export const appConfig = appConfigSchema.parse({
     applyBatchSize: 20,
     applyLockWaitMs: 5 * SECOND_MS,
   },
-  billing: { trialDays: 30 },
+  billing: {
+    trialDays: 30,
+    trialNoticeDays: [7, 1],
+    memberCountIntervalMs: 6 * HOUR_MS,
+    rangeApproachingRatio: 0.9,
+  },
   ownershipTransfer: {
     defaultWaitHours: 24,
     completionIntervalMs: MINUTE_MS,

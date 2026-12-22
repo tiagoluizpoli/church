@@ -8,6 +8,7 @@ import type { PersonDataDeclaration } from '@/modules/core/domain/person-data/pe
 export const BILLING_PERSON_DATA: PersonDataDeclaration = {
   module: 'billing',
   tables: [
+    { table: 'member_count', mark: 'stays' },
     { table: 'module_trial', mark: 'stays' },
     { table: 'price_table', mark: 'stays' },
     {

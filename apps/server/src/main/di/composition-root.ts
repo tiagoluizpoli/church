@@ -11,6 +11,7 @@ import { buildServices } from './build-services';
 import type { CompositionRoot } from './composition-root.types';
 import type { CompositionRootDependencies } from './dependencies.types';
 import { buildServerConfig } from './server-config';
+import { CountMembersJob } from '@/modules/billing/application/count-members-job';
 import { ApplyModuleTurnOffsJob } from '@/modules/core/application/apply-module-turn-offs-job';
 import { CompleteOwnershipTransfersJob } from '@/modules/core/application/complete-ownership-transfers-job';
 
@@ -45,12 +46,13 @@ export function createCompositionRoot(
   });
 
   // Every job Timed work runs: adding one is one entry here. These are Core's
-  // and a Supporting Module's, so none skips a Church by which Modules it has on.
+  // a Supporting Module's and Billing's, so none skips a Church by which Modules it has on.
   const {
     outboxRepository,
     timedJobRepository,
     ownershipTransferRepository,
     churchModuleRepository,
+    memberCountRepository,
   } = repositories;
   const timedJobs: TimedJob[] = [
     new PruneSentOutboxJob({ outboxRepository, policy: config.outbox }),
@@ -64,6 +66,7 @@ export function createCompositionRoot(
       churchModuleManager: managers.churchModuleManager,
       policy: config.moduleTurnOff,
     }),
+    new CountMembersJob({ memberCountRepository, policy: config.billing }),
   ];
   const { pollIntervalMs, runLimitMs, backoffCapMinutes, reportAfterFailures } =
     config.timedWork;

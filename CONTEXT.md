@@ -107,7 +107,7 @@ What a Church owes for one calendar month of its paid Modules, issued at the sta
 _Avoid_: Invoice, charge, subscription
 
 **Trial** (pt-BR: Período de teste):
-The first 30 days of a paid Module in a Church, at no charge, once per Module per Church. It starts when the Module is first turned on, keeps running if the Module is turned off, and then the Module becomes paid unless it is turned off.
+The first 30 days of a paid Module in a Church, at no charge, once per Module per Church. It starts when the Module is first turned on, keeps running if the Module is turned off, and then the Module becomes paid unless it is turned off: it is charged from the next day, pro-rated.
 _Avoid_: Free period, demo
 
 **Grace Period** (pt-BR: Carência):

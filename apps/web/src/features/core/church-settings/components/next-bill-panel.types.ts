@@ -17,5 +17,3 @@ export interface LineDetailInput {
   line: NextBillLine;
   issuedOn: string;
 }
-
-export type MemberRangeView = PreviewNextBill200['memberRange'];

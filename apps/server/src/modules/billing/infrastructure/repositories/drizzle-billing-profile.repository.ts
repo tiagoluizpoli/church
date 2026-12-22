@@ -35,7 +35,7 @@ export class DrizzleBillingProfileRepository
       .where(eq(billingProfile.churchId, churchId));
     if (!row) return null;
     const { legalName, document, email, street, number, complement } = row;
-    const { bairro, city, cep } = row;
+    const { bairro: neighborhood, city, cep } = row;
     return {
       profile: {
         legalName,
@@ -46,7 +46,7 @@ export class DrizzleBillingProfileRepository
           street,
           number,
           complement,
-          bairro,
+          bairro: neighborhood,
           city,
           uf: row.uf as BillingAddress['uf'],
           cep,

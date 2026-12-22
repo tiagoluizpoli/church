@@ -63,10 +63,20 @@ export function bodyOf({ draft }: BodyOfInput): SaveBillingProfileBody | null {
 
 /** "Rua das Flores, 120, Sala 2 · Centro · Campinas/SP · 13010-001". */
 export function addressLine({ address }: AddressLineInput): string {
-  const { street, number, complement, bairro, city, uf, cep } = address;
+  const {
+    street,
+    number,
+    complement,
+    bairro: neighborhood,
+    city,
+    uf,
+    cep,
+  } = address;
   const place = [street, number, complement].filter(Boolean).join(', ');
   const postal = cep ? `${cep.slice(0, 5)}-${cep.slice(5)}` : null;
-  return [place, bairro, `${city}/${uf}`, postal].filter(Boolean).join(' · ');
+  return [place, neighborhood, `${city}/${uf}`, postal]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 /** A document as people read it: the CPF and CNPJ masks. */

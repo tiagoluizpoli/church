@@ -6,7 +6,7 @@ import { LEGAL_NAME_MAX } from '@/modules/core/domain/church-legal-profile';
 const STREET_MAX = 120;
 const NUMBER_MAX = 20;
 const COMPLEMENT_MAX = 60;
-const BAIRRO_MAX = 80;
+const NEIGHBORHOOD_MAX = 80;
 const CITY_MAX = 80;
 const EMAIL_MAX = 254;
 /** Room for a masked CNPJ (18) with spaces around it. */
@@ -21,7 +21,7 @@ const addressFields = {
   /** 's/n' when the place has no number. */
   number: requiredText(NUMBER_MAX),
   complement: z.string().trim().max(COMPLEMENT_MAX).nullable(),
-  bairro: requiredText(BAIRRO_MAX),
+  bairro: requiredText(NEIGHBORHOOD_MAX),
   city: requiredText(CITY_MAX),
   uf: z.enum(BRAZILIAN_UFS),
 };

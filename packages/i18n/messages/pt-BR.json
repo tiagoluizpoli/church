@@ -2821,6 +2821,8 @@
   "church_modules_trial_back": "Volta no período de teste: grátis até {date}.",
   "church_modules_trial_used": "Passa a ser cobrado a {price}, mais um valor proporcional aos dias que faltam deste mês.",
   "church_modules_trial_off": "Desliga agora. Os dias de teste que faltam (até {date}) se perdem.",
+  "church_modules_month_end_off": "Continua funcionando até {date} e desliga no fim do mês pago. Sem reembolso.",
+  "church_modules_month_end_waiting": "Desliga em {date}.",
   "church_modules_loading": "Carregando os módulos",
   "church_modules_load_failed": "Não foi possível carregar os módulos.",
   "church_modules_scheduling_name": "Escala de voluntários",

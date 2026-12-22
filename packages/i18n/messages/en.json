@@ -2821,6 +2821,8 @@
   "church_modules_trial_back": "Back in its trial: free until {date}.",
   "church_modules_trial_used": "It's charged at {price}, plus a share for the days left in this month.",
   "church_modules_trial_off": "Turns off now. The trial days left (until {date}) are lost.",
+  "church_modules_month_end_off": "Keeps working until {date} and turns off when the paid month ends. No refund.",
+  "church_modules_month_end_waiting": "Turns off on {date}.",
   "church_modules_loading": "Loading the modules",
   "church_modules_load_failed": "Couldn't load the modules.",
   "church_modules_scheduling_name": "Volunteer Scheduling",

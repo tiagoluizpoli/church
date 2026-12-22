@@ -3,11 +3,14 @@ import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import {
   addCalendarDays,
+  addCalendarMonths,
   type CalendarDay,
   compareCalendarDays,
+  compareInstants,
   formatDayAndMonth,
   now,
   parseCalendarDay,
+  parseInstant,
   today,
 } from '@lunalabs/time';
 import { Link } from '@tanstack/react-router';
@@ -128,7 +131,8 @@ const dayAndMonth = (day: CalendarDay) => formatDayAndMonth({ day });
 /**
  * What a flipped switch means for the Module's Trial, in the Church's days: a
  * first turn-on starts it, one inside it is free to its last day, one after it
- * costs money from today; a turn-off inside it loses the days left.
+ * costs money from today; a turn-off inside it loses the days left, one after
+ * it waits for the end of the month already paid for.
  */
 function trialMeaning({
   item: { isOn, trial, listPriceReais },
@@ -142,9 +146,12 @@ function trialMeaning({
       left: churchToday,
       right: lastDay,
     });
-    return isInTrial <= 0
-      ? m.church_modules_trial_off({ date: dayAndMonth(lastDay) })
-      : null;
+    if (isInTrial <= 0) {
+      return m.church_modules_trial_off({ date: dayAndMonth(lastDay) });
+    }
+    const nextMonth = addCalendarMonths({ day: churchToday, months: 1 });
+    const monthEnd = addCalendarDays({ day: nextMonth, days: -1 });
+    return m.church_modules_month_end_off({ date: dayAndMonth(monthEnd) });
   }
   if (listPriceReais === null) return null;
   const price = pricePerMonth(listPriceReais);
@@ -252,6 +259,17 @@ function ModuleRow({
   const trialText = unsaved
     ? trialMeaning({ item, timeZone: churchTimezone })
     : null;
+  const appliesNotBefore =
+    turningOff && parseInstant({ value: turningOff.appliesNotBefore });
+  // The day it turns off, while it waits for the month's end; past it only a
+  // running block holds it.
+  const turnsOffOn =
+    appliesNotBefore &&
+    compareInstants({ left: appliesNotBefore, right: now() }) > 0
+      ? dayAndMonth(
+          today({ instant: appliesNotBefore, timeZone: churchTimezone }),
+        )
+      : null;
   const cancel = useCancelModuleTurnOff();
   const switchRef = useRef<HTMLElement>(null);
   const id = useId();
@@ -354,12 +372,14 @@ function ModuleRow({
           ) : null}
           {turningOff ? (
             <p>
-              {texts.waiting({
-                time: formatInstantOf({
-                  value: turningOff.latestAt,
-                  timeZone: churchTimezone,
-                }),
-              })}
+              {turnsOffOn
+                ? m.church_modules_month_end_waiting({ date: turnsOffOn })
+                : texts.waiting({
+                    time: formatInstantOf({
+                      value: turningOff.latestAt,
+                      timeZone: churchTimezone,
+                    }),
+                  })}
             </p>
           ) : null}
           {!isOn && !unsaved ? <p>{texts.offKept()}</p> : null}

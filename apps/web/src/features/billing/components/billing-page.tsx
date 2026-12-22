@@ -5,6 +5,7 @@ import { useId } from 'react';
 import { useBillingProfile, useMemberRange } from '../billing-queries';
 import type { MemberRangeTextInput } from './billing-profile.types';
 import { BillingProfilePanel } from './billing-profile-panel';
+import { HeaderStatChip } from '@/components/header-stat-chip';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -16,24 +17,36 @@ import { RetryAlert } from '@/shared/components/retry-alert';
 const formatCount = (count: number) =>
   new Intl.NumberFormat(getLocale()).format(count);
 
-/** "Maior número de membros este mês: 212 · faixa de 151 a 500 membros". */
-function memberRangeText({ memberCount, memberRange }: MemberRangeTextInput) {
-  const { from, upTo } = memberRange;
-  const range =
-    upTo === null
-      ? m.church_modules_range_last({ above: formatCount(from - 1) })
-      : from === 0
-        ? m.church_modules_range_first({ upTo: formatCount(upTo) })
-        : m.church_modules_range_between({
-            from: formatCount(from),
-            upTo: formatCount(upTo),
-          });
-  return m.church_modules_count_and_range({
-    members: m.church_modules_highest_count({
-      count: formatCount(memberCount),
-    }),
-    range,
-  });
+/** "151 a 500 membros", as the Módulos range chip reads. */
+function rangeValue({ from, upTo }: MemberRangeTextInput['memberRange']) {
+  if (upTo === null) {
+    return m.church_modules_range_value_last({ above: formatCount(from - 1) });
+  }
+  return from === 0
+    ? m.church_modules_range_value_first({ upTo: formatCount(upTo) })
+    : m.church_modules_range_value_between({
+        from: formatCount(from),
+        upTo: formatCount(upTo),
+      });
+}
+
+/** The Member Range and this month's highest member count, as Módulos shows them (#1768). */
+function RangeChips({ memberCount, memberRange }: MemberRangeTextInput) {
+  return (
+    <div className="flex w-full flex-wrap items-center gap-2 xl:w-auto xl:justify-end">
+      <HeaderStatChip
+        testId="billing-range-chip"
+        label={m.church_modules_range_label()}
+        value={rangeValue(memberRange)}
+      />
+      <HeaderStatChip
+        testId="billing-count-chip"
+        label={m.church_modules_highest_label()}
+        value={formatCount(memberCount)}
+        valueClassName="tabular-nums"
+      />
+    </div>
+  );
 }
 
 function MissingProfileAlert() {
@@ -68,11 +81,7 @@ export function BillingPage() {
         description={m.billing_description()}
         autoFocusTitle
       >
-        {range.data ? (
-          <p className="font-medium text-sm tabular-nums">
-            {memberRangeText(range.data)}
-          </p>
-        ) : null}
+        {range.data ? <RangeChips {...range.data} /> : null}
       </WorkspaceIntroPanel>
       {data && !data.saved && data.paidModuleOn ? (
         <MissingProfileAlert />

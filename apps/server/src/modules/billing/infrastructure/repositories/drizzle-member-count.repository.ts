@@ -6,8 +6,10 @@ import type {
   CountMembersInput,
   FindHighestCountInput,
   ListCountStatesInput,
+  MarkRangeNoticeSentInput,
   MemberCountRepository,
   SaveCountInput,
+  SavedCount,
 } from '../../domain/contracts/infrastructure/member-count.repository';
 import type { DrizzleMemberCountRepositoryInput } from './drizzle-member-count.repository.types';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
@@ -99,8 +101,9 @@ export class DrizzleMemberCountRepository implements MemberCountRepository {
     month,
     count: value,
     countedAt,
-  }: SaveCountInput): Promise<void> {
-    await this.db
+    tx,
+  }: SaveCountInput): Promise<SavedCount> {
+    const [saved] = await getClient({ db: this.db, tx })
       .insert(memberCount)
       .values({
         churchId,
@@ -114,6 +117,35 @@ export class DrizzleMemberCountRepository implements MemberCountRepository {
           highestCount: sql`greatest(${memberCount.highestCount}, excluded.highest_count)`,
           countedAt: sql`excluded.counted_at`,
         },
+      })
+      .returning({
+        highestCount: memberCount.highestCount,
+        rangeNoticesSent: memberCount.rangeNoticesSent,
       });
+    if (!saved) throw new Error('The member count was not saved.');
+    return saved;
+  }
+
+  async markRangeNoticeSent({
+    churchId,
+    month,
+    key,
+    tx,
+  }: MarkRangeNoticeSentInput): Promise<boolean> {
+    // One statement: a second run waits for the first's row and then finds it sent.
+    const updated = await getClient({ db: this.db, tx })
+      .update(memberCount)
+      .set({
+        rangeNoticesSent: sql`array_append(${memberCount.rangeNoticesSent}, ${key}::text)`,
+      })
+      .where(
+        and(
+          eq(memberCount.churchId, churchId),
+          eq(memberCount.month, toDateColumn({ day: month })),
+          sql`not (${key}::text = any(${memberCount.rangeNoticesSent}))`,
+        ),
+      )
+      .returning({ churchId: memberCount.churchId });
+    return updated.length > 0;
   }
 }

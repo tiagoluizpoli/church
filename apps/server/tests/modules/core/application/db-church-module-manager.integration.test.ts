@@ -190,7 +190,12 @@ describe('two changes in one request', () => {
         ],
         openCycles: [],
         // The stub allows every permission, the Owner's too.
-        terms: { version: '1', isAccepted: true, mayAccept: true },
+        terms: {
+          version: '1',
+          isAccepted: true,
+          mayAccept: true,
+          announced: null,
+        },
       },
     });
     expect(await stored()).toEqual([

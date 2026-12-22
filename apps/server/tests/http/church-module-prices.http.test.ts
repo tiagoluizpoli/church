@@ -90,7 +90,12 @@ describe("the list price for the Church's Member Range", () => {
       ],
       openCycles: [],
       // Accepted by the seed builder; only the Owner may accept them.
-      terms: { version: '1', isAccepted: true, mayAccept: as === 'olga' },
+      terms: {
+        version: '1',
+        isAccepted: true,
+        mayAccept: as === 'olga',
+        announced: null,
+      },
     });
   });
 

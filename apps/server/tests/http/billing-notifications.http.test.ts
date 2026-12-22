@@ -1,4 +1,5 @@
 import { appConfig } from '@church/app-config';
+import { member, memberCount, termsAcceptance, termsVersion } from '@church/db';
 import { m } from '@church/i18n/messages';
 import {
   type Instant,
@@ -6,7 +7,9 @@ import {
   parseInstant,
   resetClock,
   setTestClock,
+  toDate,
 } from '@lunalabs/time';
+import { and, eq } from 'drizzle-orm';
 import {
   afterAll,
   afterEach,
@@ -42,6 +45,8 @@ import {
   MINUTE_MS,
   moduleCalls,
   NOW,
+  neverTurnedOn,
+  OTHER_CHURCH,
 } from '@/tests/test-support/church-modules';
 import {
   startUserHeaderApp,
@@ -106,10 +111,10 @@ interface InboxRow {
 }
 
 /** A person's own inbox, oldest first: each row's kind, category and data. */
-async function inboxOf(as: string, query = '') {
+async function inboxOf(as: string, query = '', church = CHURCH) {
   const res = await server.call({
     as,
-    church: CHURCH,
+    church,
     method: 'GET',
     path: `/notifications${query}`,
   });
@@ -166,15 +171,17 @@ function buildTrialJob() {
     db,
   });
   const moduleTrialRepository = new DrizzleModuleTrialRepository({ db });
+  const termsRepository = new DrizzleTermsRepository({ db });
   return new NotifyTrialEndingJob({
     moduleTrialRepository,
     billingAudienceRepository,
+    termsRepository,
     listPrices: new BillingModuleSwitch({
       churchRepository: new DrizzleChurchRepository({ db }),
       memberCountRepository: new DrizzleMemberCountRepository({ db }),
       moduleTrialRepository,
       priceTableRepository: new DrizzlePriceTableRepository({ db }),
-      termsRepository: new DrizzleTermsRepository({ db }),
+      termsRepository,
       billingAudienceRepository,
       notifications,
       config: appConfig,
@@ -374,5 +381,236 @@ describe('the Faturamento category', () => {
     expect(
       await kinds('?ministryId=5a000000-0000-4000-8000-000000000001'),
     ).toEqual([]);
+  });
+});
+
+/** 01:00 on 01/11 in São Paulo: November's first count, before the tests' runs. */
+const NOVEMBER_COUNT = parseInstant({ value: '2026-11-01T04:00:00.000Z' });
+const NOVEMBER = new Date('2026-11-01T00:00:00.000Z');
+const OCTOBER = new Date('2026-10-01T00:00:00.000Z');
+const COUNT_INTERVAL = appConfig.billing.memberCountIntervalMs;
+
+/**
+ * The month's highest so far, as an earlier count left it: the job's count
+ * keeps the greater of it and the live count, so a Church of five reads as
+ * this many. Last month's row is left as it ended.
+ */
+async function countedBefore(month: Date, highestCount: number) {
+  await db.insert(memberCount).values({
+    churchId: CHURCH,
+    month,
+    highestCount,
+    countedAt: toDate({ instant: NOVEMBER_COUNT }),
+  });
+}
+
+/** A member who joined at `instant`: it makes the Church due for a count again. */
+async function join(key: string, instant: Instant) {
+  await buildPerson({ key });
+  await db
+    .update(member)
+    .set({ createdAt: toDate({ instant }) })
+    .where(eq(member.userId, key));
+}
+
+/** The Range notices recorded on November's count row. */
+async function novemberNoticesSent() {
+  const [row] = await db
+    .select({ sent: memberCount.rangeNoticesSent })
+    .from(memberCount)
+    .where(
+      and(eq(memberCount.churchId, CHURCH), eq(memberCount.month, NOVEMBER)),
+    );
+  return row?.sent;
+}
+
+const approaching = {
+  kind: 'member_range_approaching',
+  category: 'billing',
+  data: {
+    memberCount: 135,
+    nextRange: { from: 151, upTo: 500 },
+    modules: [{ module: 'scheduling', priceReais: 99 }],
+  },
+};
+
+const crossed = {
+  kind: 'member_range_crossed',
+  category: 'billing',
+  data: {
+    memberCount: 151,
+    memberRange: { from: 151, upTo: 500 },
+    previousRange: { from: 0, upTo: 150 },
+    modules: [{ module: 'scheduling', priceReais: 99, previousPriceReais: 50 }],
+  },
+};
+
+const NONE = { olga: [], fin: [], ada: [], abe: [], pat: [] };
+
+describe('the Member Range notices, from billing.count-members', () => {
+  beforeEach(async () => {
+    // Everyone joined in October, before November's first count.
+    await db
+      .update(member)
+      .set({ createdAt: new Date('2026-10-15T12:00:00.000Z') });
+  });
+
+  it('warns the Owner and Finance once a Range and month when the highest reaches 90% of its end, never an Admin', async () => {
+    await countedBefore(OCTOBER, 135);
+    await countedBefore(NOVEMBER, 135);
+    await join('nia', at(NOVEMBER_COUNT, HOUR_MS));
+    await runTimedWorkAt(NOW);
+    await join('ned', at(NOW, HOUR_MS));
+    await runTimedWorkAt(at(NOW, COUNT_INTERVAL));
+
+    expect(await inboxes()).toEqual({
+      olga: [approaching],
+      fin: [approaching],
+      ada: [],
+      abe: [],
+      pat: [],
+    });
+    expect(
+      emails().toSorted((a, b) => String(a.to).localeCompare(String(b.to))),
+    ).toEqual(
+      ['fin', 'olga'].map((to) => ({
+        to: `${to}@modules.test`,
+        kind: 'billing.member-range-approaching',
+        subject: m.notification_member_range_approaching_title(
+          {},
+          { locale: 'pt-BR' },
+        ),
+      })),
+    );
+    expect(await novemberNoticesSent()).toEqual(['approaching:1']);
+  });
+
+  it('says the Range was crossed upward once, with the price it becomes and the one it was', async () => {
+    await countedBefore(OCTOBER, 140);
+    await countedBefore(NOVEMBER, 151);
+    await join('nia', at(NOVEMBER_COUNT, HOUR_MS));
+    await runTimedWorkAt(NOW);
+    await join('ned', at(NOW, HOUR_MS));
+    await runTimedWorkAt(at(NOW, COUNT_INTERVAL));
+
+    expect(await inboxes()).toEqual({
+      olga: [crossed],
+      fin: [crossed],
+      ada: [],
+      abe: [],
+      pat: [],
+    });
+    expect(await novemberNoticesSent()).toEqual(['crossed:2']);
+  });
+
+  it('never says "crossed" in a Church’s first counted month', async () => {
+    await countedBefore(NOVEMBER, 151);
+    await join('nia', at(NOVEMBER_COUNT, HOUR_MS));
+    await runTimedWorkAt(NOW);
+
+    expect(await inboxes()).toEqual(NONE);
+    expect(await novemberNoticesSent()).toEqual([]);
+  });
+
+  it('sends nothing on a drop below last month’s highest, though it is near the Range’s end', async () => {
+    await countedBefore(OCTOBER, 160);
+    await countedBefore(NOVEMBER, 140);
+    await join('nia', at(NOVEMBER_COUNT, HOUR_MS));
+    await runTimedWorkAt(NOW);
+
+    expect(await inboxes()).toEqual(NONE);
+    expect(await novemberNoticesSent()).toEqual([]);
+  });
+
+  it('tells nobody in a Church with no paid Module on', async () => {
+    await neverTurnedOn();
+    await countedBefore(OCTOBER, 140);
+    await countedBefore(NOVEMBER, 151);
+    await join('nia', at(NOVEMBER_COUNT, HOUR_MS));
+    await runTimedWorkAt(NOW);
+
+    expect(await inboxes()).toEqual(NONE);
+    expect(await novemberNoticesSent()).toEqual([]);
+  });
+});
+
+/** Version 2 of the Terms, announced ahead: in effect from 00:00 on 10/11 in São Paulo. */
+const TERMS_EFFECTIVE = parseInstant({ value: '2026-11-10T03:00:00.000Z' });
+
+const termsEffective = {
+  kind: 'terms_version',
+  category: 'billing',
+  data: {
+    version: '2',
+    effectiveFrom: TERMS_EFFECTIVE,
+    churchTimezone: 'America/Sao_Paulo',
+    moment: 'effective',
+  },
+};
+
+describe('the Terms notice on its effective day, from billing.notify-trial-ending', () => {
+  beforeEach(async () => {
+    await db.insert(termsVersion).values({
+      version: '2',
+      announcedAt: toDate({ instant: NOW }),
+      effectiveFrom: toDate({ instant: TERMS_EFFECTIVE }),
+    });
+  });
+
+  it('tells only the Owner, once, while the version isn’t accepted', async () => {
+    // The other Church's Owner accepted it as soon as it took effect.
+    await db.insert(termsAcceptance).values({
+      churchId: OTHER_CHURCH,
+      version: '2',
+      acceptedById: 'bea',
+      acceptedAt: toDate({ instant: TERMS_EFFECTIVE }),
+    });
+
+    await runTimedWorkAt(at(TERMS_EFFECTIVE, -MINUTE_MS));
+    expect(await inboxOf('olga')).toEqual([]);
+
+    await runTimedWorkAt(TERMS_EFFECTIVE);
+    await runTimedWorkAt(at(TERMS_EFFECTIVE, HOUR_MS));
+    await runTimedWorkAt(at(TERMS_EFFECTIVE, 20 * HOUR_MS));
+
+    expect(await inboxes()).toEqual({
+      olga: [termsEffective],
+      fin: [],
+      ada: [],
+      abe: [],
+      pat: [],
+    });
+    expect(await inboxOf('bea', '', OTHER_CHURCH)).toEqual([]);
+    expect(emails()).toEqual([
+      {
+        to: 'olga@modules.test',
+        kind: 'billing.terms-version',
+        subject: m.notification_terms_effective_title(
+          { version: '2' },
+          { locale: 'pt-BR' },
+        ),
+      },
+    ]);
+  });
+
+  it('tells the Owner of a Church with no paid Module on too', async () => {
+    await neverTurnedOn();
+
+    await runTimedWorkAt(TERMS_EFFECTIVE);
+
+    expect(await inboxes()).toEqual({
+      olga: [termsEffective],
+      fin: [],
+      ada: [],
+      abe: [],
+      pat: [],
+    });
+  });
+
+  it('is not sent late, after the effective day', async () => {
+    // 00:00 on 11/11 in São Paulo.
+    await runTimedWorkAt(at(TERMS_EFFECTIVE, 24 * HOUR_MS));
+
+    expect(await inboxOf('olga')).toEqual([]);
   });
 });

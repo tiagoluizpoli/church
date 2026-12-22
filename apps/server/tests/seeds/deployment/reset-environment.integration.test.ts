@@ -27,6 +27,7 @@ import {
   testDb,
   truncateAll,
 } from '@/tests/integration/repositories/setup';
+import { operatorBilling } from '@/tests/test-support/operator-billing';
 import {
   buildLaunchPrices,
   LAUNCH_PRICES,
@@ -243,11 +244,13 @@ describe('environment reset', () => {
 
     await runOperatorCommand({
       db: testDb,
+      billing: operatorBilling,
       argv: ['setup-identity', '--environment', 'staging'],
       connected: STAGING,
     });
     const provisioned = await runOperatorCommand({
       db: testDb,
+      billing: operatorBilling,
       argv: [
         'provision-church',
         '--environment',

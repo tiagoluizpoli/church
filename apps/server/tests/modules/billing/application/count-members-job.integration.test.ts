@@ -14,12 +14,22 @@ import {
   CountMembersJob,
   MEMBER_COUNT_BATCH_SIZE,
 } from '@/modules/billing/application/count-members-job';
+import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
+import { memberCountMonthOf } from '@/modules/billing/domain/services/pricing/member-count-month';
+import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
 import { DrizzleMemberCountRepository } from '@/modules/billing/infrastructure/repositories/drizzle-member-count.repository';
+import { DrizzlePriceTableRepository } from '@/modules/billing/infrastructure/repositories/drizzle-price-table.repository';
+import { ChurchNotifications } from '@/modules/core/application/church-notifications';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
+import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
 import { buildChurch } from '@/seeds/builders/church';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   testDb as db,
   truncateAll,
 } from '@/tests/integration/repositories/setup';
+import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import {
   buildPerson,
   CHURCH,
@@ -33,8 +43,19 @@ const LATER = addMilliseconds({ instant: START, milliseconds: 6 * HOUR_MS });
 const MARCH = new Date('2027-03-01T00:00:00.000Z');
 const APRIL = new Date('2027-04-01T00:00:00.000Z');
 
+const memberCountRepository = new DrizzleMemberCountRepository({ db });
+const unitOfWork = new DrizzleUnitOfWork({ db });
 const job = new CountMembersJob({
-  memberCountRepository: new DrizzleMemberCountRepository({ db }),
+  memberCountRepository,
+  churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
+  billingAudienceRepository: new DrizzleBillingAudienceRepository({ db }),
+  priceTableRepository: new DrizzlePriceTableRepository({ db }),
+  notifications: new ChurchNotifications({
+    outboxRepository: new DrizzleOutboxRepository({ db }),
+    churchIdentity: nullChurchIdentity,
+    schemas: billingNotificationRequestDataSchemas,
+  }),
+  unitOfWork,
   policy: appConfig.billing,
 });
 
@@ -216,5 +237,32 @@ describe('billing.count-members', () => {
       counted(MARCH, 3, MARCH_END),
       counted(APRIL, 3, SAO_PAULO_APRIL),
     ]);
+  });
+
+  it('records a Range notice once: one of two calls, side by side, records it', async () => {
+    await runAt(START);
+    const month = memberCountMonthOf({
+      at: START,
+      timeZone: 'America/Sao_Paulo',
+    });
+    const mark = () =>
+      unitOfWork.run((tx) =>
+        memberCountRepository.markRangeNoticeSent({
+          churchId: ChurchId.from(CHURCH),
+          month,
+          key: 'approaching:1',
+          tx,
+        }),
+      );
+
+    const recorded = await Promise.all([mark(), mark()]);
+    expect(recorded.toSorted()).toEqual([false, true]);
+    expect(await mark()).toBe(false);
+
+    const [row] = await db
+      .select({ sent: memberCount.rangeNoticesSent })
+      .from(memberCount)
+      .where(eq(memberCount.churchId, CHURCH));
+    expect(row?.sent).toEqual(['approaching:1']);
   });
 });

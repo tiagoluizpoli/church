@@ -52,6 +52,10 @@ export interface TermsAlertProps {
   terms: NonNullable<ChurchTerms>;
 }
 
+export interface AnnouncedTermsLineProps {
+  announced: NonNullable<NonNullable<ChurchTerms>['announced']>;
+}
+
 export interface TermsLinkProps {
   version: string;
 }

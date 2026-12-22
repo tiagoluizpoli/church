@@ -1,5 +1,5 @@
-import { priceTable, termsAcceptance, user } from '@church/db';
-import { resetClock, setTestClock, toDate } from '@lunalabs/time';
+import { priceTable, termsAcceptance, termsVersion, user } from '@church/db';
+import { parseInstant, resetClock, setTestClock, toDate } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,
@@ -80,11 +80,37 @@ describe('the Terms of Use on Módulos', () => {
       version,
       isAccepted: false,
       mayAccept: true,
+      announced: null,
     });
     expect(await termsOf(read({ as: 'ada' }))).toEqual({
       version,
       isAccepted: false,
       mayAccept: false,
+      announced: null,
+    });
+  });
+
+  it('names the version announced next, until it takes effect and needs accepting', async () => {
+    const effectiveFrom = '2026-12-15T03:00:00.000Z';
+    await db.insert(termsVersion).values({
+      version: '2',
+      announcedAt: toDate({ instant: NOW }),
+      effectiveFrom: new Date(effectiveFrom),
+    });
+
+    expect(await termsOf(read({ as: 'olga' }))).toEqual({
+      version,
+      isAccepted: false,
+      mayAccept: true,
+      announced: { version: '2', effectiveFrom },
+    });
+
+    setTestClock({ instant: parseInstant({ value: effectiveFrom }) });
+    expect(await termsOf(read({ as: 'olga' }))).toEqual({
+      version: '2',
+      isAccepted: false,
+      mayAccept: true,
+      announced: null,
     });
   });
 
@@ -137,7 +163,12 @@ describe('the Terms of Use on Módulos', () => {
 
     expect(response.statusCode).toBe(200);
     const body = response.json();
-    expect(body.terms).toEqual({ version, isAccepted: true, mayAccept: true });
+    expect(body.terms).toEqual({
+      version,
+      isAccepted: true,
+      mayAccept: true,
+      announced: null,
+    });
     expect(body.modules[0]).toMatchObject({ module: 'scheduling', isOn: true });
     expect(await termsAcceptancesOf()).toEqual([
       {
@@ -184,6 +215,7 @@ describe('the Terms of Use on Módulos', () => {
       version,
       isAccepted: true,
       mayAccept: false,
+      announced: null,
     });
   });
 

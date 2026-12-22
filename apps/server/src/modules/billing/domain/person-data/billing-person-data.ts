@@ -16,6 +16,7 @@ export const BILLING_PERSON_DATA: PersonDataDeclaration = {
       mark: 'anonymise',
       columns: { anonymise: ['accepted_by_id'], stays: ['version'] },
     },
+    { table: 'terms_notice', mark: 'stays' },
     { table: 'terms_version', mark: 'stays' },
   ],
 };

@@ -122,7 +122,12 @@ beforeEach(() => {
   };
   range = { memberCount: 212, memberRange: { from: 151, upTo: 500 } };
   openCycles = OPEN_CYCLES;
-  terms = { version: '1', isAccepted: true, mayAccept: false };
+  terms = {
+    version: '1',
+    isAccepted: true,
+    mayAccept: false,
+    announced: null,
+  };
   running = false;
   caller = { isChurchAdmin: true, hasVolunteerMembership: true };
   saved = [];
@@ -291,7 +296,12 @@ describe('the Terms of Use, before the Church accepted them', () => {
 
   beforeEach(() => {
     stored = { ...stored, isOn: false };
-    terms = { version: '1', isAccepted: false, mayAccept: true };
+    terms = {
+      version: '1',
+      isAccepted: false,
+      mayAccept: true,
+      announced: null,
+    };
   });
 
   it('keeps an alert on the page while they are not accepted, with a link to them', async () => {
@@ -335,7 +345,12 @@ describe('the Terms of Use, before the Church accepted them', () => {
   });
 
   it('tells an Admin the Owner must accept them, and Confirm turns nothing on', async () => {
-    terms = { version: '1', isAccepted: false, mayAccept: false };
+    terms = {
+      version: '1',
+      isAccepted: false,
+      mayAccept: false,
+      announced: null,
+    };
     open();
     await flip();
 
@@ -361,13 +376,96 @@ describe('the Terms of Use, before the Church accepted them', () => {
   });
 
   it('shows nothing about them once accepted', async () => {
-    terms = { version: '1', isAccepted: true, mayAccept: true };
+    terms = {
+      version: '1',
+      isAccepted: true,
+      mayAccept: true,
+      announced: null,
+    };
     open();
     await flip();
 
     expect(screen.queryByRole('status', { name: ALERT })).toBeNull();
     expect(screen.queryByRole('checkbox')).toBeNull();
     expect(button(CONFIRM_ONE)).toHaveAttribute('aria-disabled', 'false');
+  });
+});
+
+describe('a newer Terms version, announced', () => {
+  const ALERT = 'Os Termos de uso ainda não foram aceitos';
+  const ACCEPT = 'Li e aceito os Termos de uso (versão 1)';
+  const ANNOUNCED =
+    'Uma nova versão dos Termos de uso (versão 2) vale a partir de 20/01/2027.';
+  /** 00:00 on 20/01 in São Paulo. */
+  const ANNOUNCED_VERSION = {
+    version: '2',
+    effectiveFrom: '2027-01-20T03:00:00.000Z',
+  };
+
+  const announcedLine = () => screen.queryByText(ANNOUNCED, { exact: false });
+
+  beforeEach(() => {
+    stored = { ...stored, isOn: false };
+    terms = {
+      version: '1',
+      isAccepted: false,
+      mayAccept: true,
+      announced: ANNOUNCED_VERSION,
+    };
+  });
+
+  it('names it and the day it takes effect, with a link to its text, beside the alert for the current one', async () => {
+    open();
+    await theSwitch();
+
+    expect(screen.getByRole('status', { name: ALERT })).toBeVisible();
+    const line = announcedLine();
+    expect(line).toBeVisible();
+    expect(
+      within(line?.closest('p') as HTMLElement).getByRole('link', {
+        name: /Termos de uso/,
+      }),
+    ).toHaveAttribute('href', '/terms/2');
+  });
+
+  it('keeps the line once the current version is accepted, until the new one takes effect', async () => {
+    open();
+    await flip();
+    await userEvent.click(screen.getByRole('checkbox', { name: ACCEPT }));
+    await userEvent.click(button(CONFIRM_ONE));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('status', { name: ALERT })).toBeNull(),
+    );
+    expect(announcedLine()).toBeVisible();
+  });
+
+  it('shows the alert, and no line, once it is the version in effect and not accepted', async () => {
+    terms = {
+      version: '2',
+      isAccepted: false,
+      mayAccept: true,
+      announced: null,
+    };
+    open();
+    await theSwitch();
+
+    expect(screen.getByRole('status', { name: ALERT })).toBeVisible();
+    expect(announcedLine()).toBeNull();
+  });
+
+  it('shows neither once the version in effect is accepted and none is announced', async () => {
+    terms = {
+      version: '2',
+      isAccepted: true,
+      mayAccept: true,
+      announced: null,
+    };
+    open();
+    await theSwitch();
+
+    expect(screen.queryByRole('status', { name: ALERT })).toBeNull();
+    expect(announcedLine()).toBeNull();
   });
 });
 

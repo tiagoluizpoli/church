@@ -126,7 +126,7 @@ const restoreChurchLogo = (
       );
     }
   /**
- * Each Module the Active Church can turn on or off: whether it is on, the turn-off that waits for a running time block, if any, with the latest time it applies, and its list price per month for the Church's Member Range, null with no price in effect. With them, the Church's member count and Member Range, the Open Cycles that haven't ended in the Church's own day, and the Terms of Use in effect: their version, whether the Church accepted them and whether the caller may (only the Owner). Only the Owner and Admins.
+ * Each Module the Active Church can turn on or off: whether it is on, the turn-off that waits for a running time block, if any, with the latest time it applies, and its list price per month for the Church's Member Range, null with no price in effect. With them, the Church's member count and Member Range, the Open Cycles that haven't ended in the Church's own day, and the Terms of Use in effect: their version, whether the Church accepted them, whether the caller may (only the Owner) and the next version announced, if any. Only the Owner and Admins.
  * @summary Get the Active Church's Modules
  */
 const getChurchModules = (

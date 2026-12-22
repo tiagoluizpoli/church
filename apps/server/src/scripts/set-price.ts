@@ -1,6 +1,6 @@
-import { priceTable, type TenancyWriter } from '@church/db';
-import { isInstant, now, parseInstant, toDate } from '@lunalabs/time';
+import { isInstant, now, parseInstant } from '@lunalabs/time';
 import { SWITCHABLE_MODULES } from '@/main/di/switchable-modules';
+import type { IBillingAnnouncements } from '@/modules/billing/domain/contracts/application/billing-announcements';
 import { MEMBER_RANGES } from '@/modules/billing/domain/services/pricing/member-range';
 import {
   isNoticeEnough,
@@ -8,7 +8,7 @@ import {
 } from '@/modules/billing/domain/services/pricing/price-notice';
 
 export interface SetPriceInput {
-  db: TenancyWriter;
+  billing: IBillingAnnouncements;
   module: string;
   range: string;
   reais: string;
@@ -21,15 +21,16 @@ const WHOLE_NUMBER = /^\d+$/;
 /**
  * Adds a row to the Price Table: a paid Module's price for one Member Range,
  * in whole reais, tax included, from an instant at least 30 days away. A row
- * is never edited. The price-change Notification comes with ticket #1766.
+ * is never edited. Every Church with the Module on in that Range is told, by
+ * its Owner and Finance, what it pays from which Bill. Answers how many.
  */
 export async function setPrice({
-  db,
+  billing,
   module,
   range,
   reais,
   effectiveFrom,
-}: SetPriceInput): Promise<void> {
+}: SetPriceInput): Promise<number> {
   if (!SWITCHABLE_MODULES.includes(module)) {
     throw new Error(
       `--module must be a paid Module: ${SWITCHABLE_MODULES.join(', ')}.`,
@@ -58,11 +59,11 @@ export async function setPrice({
       `--effective-from must be at least ${PRICE_NOTICE_DAYS} days from now.`,
     );
   }
-  await db.insert(priceTable).values({
+  return await billing.announcePrice({
     module,
     memberRange,
     priceReais,
-    effectiveFrom: toDate({ instant: effective }),
-    announcedAt: toDate({ instant: announcedAt }),
+    effectiveFrom: effective,
+    announcedAt,
   });
 }

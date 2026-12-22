@@ -375,4 +375,31 @@ describe('Seu perfil Financeiro', () => {
       ),
     ).toBeVisible();
   });
+
+  it("keeps nothing of Faturamento's reads after Largar", async () => {
+    const user = userEvent.setup();
+    const { router } = open();
+
+    const region = await screen.findByRole('region', {
+      name: 'Seu perfil Financeiro',
+    });
+    await panel();
+    const held = (key: string) =>
+      queryClient
+        .getQueriesData({ queryKey: [key] })
+        .filter(([, data]) => data !== undefined);
+    await waitFor(() => expect(held('next-bill')).not.toEqual([]));
+    expect(held('billing-profile')).not.toEqual([]);
+    await user.click(within(region).getByRole('button', { name: 'Largar' }));
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(
+      within(dialog).getByRole('button', { name: m.person_access_drop() }),
+    );
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toMatch(/^\/app(\/dashboard)?$/),
+    );
+    expect(held('billing-profile')).toEqual([]);
+    expect(held('next-bill')).toEqual([]);
+  });
 });

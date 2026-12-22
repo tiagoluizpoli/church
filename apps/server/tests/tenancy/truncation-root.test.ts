@@ -52,6 +52,7 @@ import {
   templatePrecedence,
   templateTimeBlock,
   termsAcceptance,
+  termsNotice,
   termsVersion,
   timedJob,
   todo,
@@ -373,6 +374,12 @@ async function seedEveryTenantedTable(): Promise<void> {
     version: '1',
     acceptedById: IDS.user,
     acceptedAt: new Date('2026-06-01T12:00:00Z'),
+  });
+
+  await testDb.insert(termsNotice).values({
+    churchId: IDS.church,
+    version: '1',
+    sentAt: new Date('2026-06-01T12:00:00Z'),
   });
 
   await testDb.insert(priceTable).values({

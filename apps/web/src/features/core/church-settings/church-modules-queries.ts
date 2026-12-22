@@ -1,8 +1,14 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useEffect } from 'react';
 import type {
   CancelTurnOffInput,
   CancelTurnOffOutcome,
+  UseNextBillInput,
 } from '@/features/core/church-settings/church-modules-queries.types';
 import { ACTIVE_CHURCH_OPTIONS_KEY } from '@/features/core/church-settings/church-settings-queries';
 import type {
@@ -18,6 +24,8 @@ import { requestErrorCode } from '@/shared/utils/request-error-message';
 import { churchSettingsApi } from '@/utils/api-instances';
 
 const WAITING_CHECK_INTERVAL_MS = 60_000;
+/** Every next-Bill preview, whatever changes it was asked with. */
+const NEXT_BILL_KEY = ['next-bill'] as const;
 const NOT_PENDING = 'MODULE_TURN_OFF_NOT_PENDING';
 
 function useChurchModulesKey() {
@@ -36,6 +44,21 @@ export function useChurchModules() {
       state.data?.modules.some(({ turningOff }) => turningOff)
         ? WAITING_CHECK_INTERVAL_MS
         : false,
+  });
+}
+
+/**
+ * The next Bill as the Modules stand or as `changes` would leave them; the
+ * previous answer stays on screen while the next one is asked.
+ */
+export function useNextBill({ changes, enabled }: UseNextBillInput) {
+  const churchId = useCallerCapabilitiesScope()?.churchId;
+  return useQuery({
+    queryKey: [...NEXT_BILL_KEY, churchId, changes],
+    queryFn: () => churchSettingsApi.previewNextBill({ changes }),
+    meta: { showsOwnError: true },
+    enabled,
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -71,6 +94,7 @@ export function useSaveChurchModules() {
       // A check that left before the save would bring the old state back.
       await queryClient.cancelQueries({ queryKey });
       queryClient.setQueryData<GetChurchModules200>(queryKey, answer);
+      void queryClient.invalidateQueries({ queryKey: NEXT_BILL_KEY });
     },
     // The save may have arrived all the same, or the person may have lost the access.
     onError: () => {
@@ -118,6 +142,7 @@ export function useCancelModuleTurnOff() {
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey });
+      void queryClient.invalidateQueries({ queryKey: NEXT_BILL_KEY });
     },
   });
 }

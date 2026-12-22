@@ -9,6 +9,7 @@ import { buildNotificationKinds } from './build-notification-kinds';
 import { inboxKinds } from './notification-kinds';
 import { SWITCHABLE_MODULES } from './switchable-modules';
 import { BillingModuleSwitch } from '@/modules/billing/application/billing-module-switch';
+import { NextBillPreviewer } from '@/modules/billing/application/next-bill-previewer';
 import { billingGrantedChurchRoles } from '@/modules/billing/domain/permissions/billing-permissions';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import { ChurchRecipients } from '@/modules/core/application/church-recipients';
@@ -686,6 +687,14 @@ export function buildManagers({
       config,
     });
   const switchableModules = SWITCHABLE_MODULES;
+  const moduleSwitchBilling = new BillingModuleSwitch({
+    churchRepository,
+    memberCountRepository,
+    moduleTrialRepository,
+    priceTableRepository,
+    termsRepository,
+    config,
+  });
   const churchModuleManager =
     overrides.churchModuleManager ??
     new DbChurchModuleManager({
@@ -701,14 +710,18 @@ export function buildManagers({
         servedModules,
       }),
       unitOfWork,
-      billing: new BillingModuleSwitch({
-        churchRepository,
-        memberCountRepository,
-        moduleTrialRepository,
-        priceTableRepository,
-        termsRepository,
-        config,
-      }),
+      billing: moduleSwitchBilling,
+      switchableModules,
+      config,
+    });
+  const nextBillPreviewer =
+    overrides.nextBillPreviewer ??
+    new NextBillPreviewer({
+      churchRepository,
+      churchModuleRepository,
+      moduleTrialRepository,
+      priceTableRepository,
+      moduleSwitchBilling,
       switchableModules,
       config,
     });
@@ -815,6 +828,7 @@ export function buildManagers({
     churchAccessManager,
     ownershipTransferManager,
     churchModuleManager,
+    nextBillPreviewer,
     ministryMembershipManager,
   };
 }

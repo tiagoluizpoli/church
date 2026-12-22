@@ -5924,6 +5924,130 @@ export type CancelModuleTurnOff503 = {
   message: string;
 };
 
+export type PreviewNextBillBodyChangesItem = {
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  module: string;
+  isOn: boolean;
+};
+
+export type PreviewNextBillBody = {
+  /** @maxItems 20 */
+  changes: PreviewNextBillBodyChangesItem[];
+};
+
+export type PreviewNextBill200MemberRange = {
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  from: number;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     * @nullable
+     */
+  upTo: number | null;
+};
+
+export type PreviewNextBill200LinesItemKind = typeof PreviewNextBill200LinesItemKind[keyof typeof PreviewNextBill200LinesItemKind];
+
+
+export const PreviewNextBill200LinesItemKind = {
+  full: 'full',
+  'pro-rated': 'pro-rated',
+} as const;
+
+export type PreviewNextBill200LinesItem = {
+  module: string;
+  kind: PreviewNextBill200LinesItemKind;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  days: number;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  unitPriceReais: number;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  amountCentavos: number;
+};
+
+export type PreviewNextBill200NotesItem = {
+  module: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  chargeableFrom: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  firstBillOn: string;
+};
+
+export type PreviewNextBill200 = {
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  issuedOn: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  dueOn: string;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  memberCount: number;
+  memberRange: PreviewNextBill200MemberRange;
+  lines: PreviewNextBill200LinesItem[];
+  notes: PreviewNextBill200NotesItem[];
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  totalCentavos: number;
+};
+
+export type PreviewNextBill401 = {
+  error: string;
+  message: string;
+};
+
+export type PreviewNextBill403 = {
+  error: string;
+  message: string;
+};
+
+export type PreviewNextBill409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type PreviewNextBill422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+};
+
+export type PreviewNextBill503Error = typeof PreviewNextBill503Error[keyof typeof PreviewNextBill503Error];
+
+
+export const PreviewNextBill503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type PreviewNextBill503 = {
+  error: PreviewNextBill503Error;
+  message: string;
+};
+
 export type ListMinistries200MinistriesItem = {
   id: string;
   churchId: string;

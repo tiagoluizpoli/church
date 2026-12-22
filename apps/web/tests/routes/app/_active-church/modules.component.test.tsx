@@ -7,6 +7,8 @@ import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   GetChurchModules200,
+  PreviewNextBill200,
+  PreviewNextBillBody,
   UpdateChurchModulesBody,
 } from '@/infrastructure/api/churchAPI.schemas';
 import { resolvedActiveChurchStatus } from '@/tests/setup/active-church';
@@ -65,8 +67,43 @@ let caller: Parameters<typeof callerCapabilitiesFixture>[0];
 let saved: UpdateChurchModulesBody[];
 let reads: number;
 let cancels: number;
+/** The next-Bill previews asked, each with its changes. */
+let previews: PreviewNextBillBody[];
 /** What the person's menu and pages go by: whether their last access read had Scheduling on. */
 let accessHasScheduling: boolean | undefined;
+
+/** January's Bill: Scheduling's full line, or none once it turns off. */
+const JANUARY_LINE = {
+  module: 'scheduling',
+  kind: 'full',
+  days: 31,
+  unitPriceReais: 99,
+  amountCentavos: 9900,
+} as const;
+/** The rest of December, for a Module turned on again after its Trial. */
+const DECEMBER_REST = {
+  ...JANUARY_LINE,
+  kind: 'pro-rated',
+  days: 13,
+  amountCentavos: 4150,
+} as const;
+
+const billFor = ({ changes }: PreviewNextBillBody): PreviewNextBill200 => {
+  const wanted = changes[0]?.isOn ?? stored.isOn;
+  const lines = !wanted
+    ? []
+    : stored.isOn
+      ? [JANUARY_LINE]
+      : [DECEMBER_REST, JANUARY_LINE];
+  return {
+    issuedOn: '2027-01-01',
+    dueOn: '2027-01-10',
+    ...range,
+    lines,
+    notes: [],
+    totalCentavos: lines.reduce((sum, line) => sum + line.amountCentavos, 0),
+  };
+};
 
 const answer = (): GetChurchModules200 => ({
   ...range,
@@ -91,6 +128,7 @@ beforeEach(() => {
   saved = [];
   reads = 0;
   cancels = 0;
+  previews = [];
   accessHasScheduling = undefined;
   mswServer.use(
     http.get(`${API}/active-church/status`, () =>
@@ -137,6 +175,11 @@ beforeEach(() => {
       else if (running) stored.turningOff ??= WAITING;
       else stored.isOn = false;
       return HttpResponse.json(answer());
+    }),
+    http.post(`${MODULES}/next-bill`, async ({ request }) => {
+      const body = (await request.json()) as PreviewNextBillBody;
+      previews.push(body);
+      return HttpResponse.json(billFor(body));
     }),
     http.delete(`${MODULES}/scheduling/turn-off`, () => {
       cancels += 1;
@@ -192,7 +235,9 @@ describe('who opens Módulos', () => {
       screen.getByRole('heading', { level: 1, name: 'Módulos' }),
     ).toHaveFocus();
     expect(
-      screen.getByText('212 membros hoje · faixa de 151 a 500 membros'),
+      screen.getByText(
+        'Maior número de membros este mês: 212 · faixa de 151 a 500 membros',
+      ),
     ).toBeVisible();
     expect(screen.getByText('R$ 99/mês')).toBeVisible();
     expect(
@@ -203,15 +248,15 @@ describe('who opens Módulos', () => {
   it.each([
     [
       { memberCount: 1, memberRange: { from: 0, upTo: 150 } },
-      '1 membro hoje · faixa até 150 membros',
+      'Maior número de membros este mês: 1 · faixa até 150 membros',
     ],
     [
       { memberCount: 1200, memberRange: { from: 1001, upTo: 2000 } },
-      '1.200 membros hoje · faixa de 1.001 a 2.000 membros',
+      'Maior número de membros este mês: 1.200 · faixa de 1.001 a 2.000 membros',
     ],
     [
       { memberCount: 5001, memberRange: { from: 5001, upTo: null } },
-      '5.001 membros hoje · faixa acima de 5.000 membros',
+      'Maior número de membros este mês: 5.001 · faixa acima de 5.000 membros',
     ],
   ])('names the Range of %o', async (given, text) => {
     range = given;
@@ -425,6 +470,18 @@ describe("a flipped row and the Module's Trial", () => {
       'Passa a ser cobrado a R$ 99/mês, mais um valor proporcional aos dias que faltam deste mês.',
     );
     expect(row).not.toHaveTextContent('grátis');
+    // An Admin sees list prices only, never the Church's own money.
+    expect(row).not.toHaveTextContent('R$ 41,50');
+  });
+
+  it('on again after its Trial: who sees bills reads the pro-rated amount too', async () => {
+    caller = { isChurchAdmin: true, seesBills: true };
+    stored = { ...stored, isOn: false, ...trialTo('2026-12-20') };
+    open();
+
+    expect(await rowText()).toHaveTextContent(
+      'Passa a ser cobrado a R$ 99/mês, mais um valor proporcional aos dias que faltam deste mês: R$ 41,50.',
+    );
   });
 
   it('off inside its Trial: at once, and the days left are lost', async () => {
@@ -837,5 +894,117 @@ describe('a turn-off that waits', () => {
     await theSwitch();
     await act(() => vi.advanceTimersByTimeAsync(3 * MINUTE_MS));
     expect(reads).toBe(1);
+  });
+});
+
+describe('the next Bill', () => {
+  const OWNER = { isChurchAdmin: true, seesBills: true };
+  const panel = () => screen.findByRole('region', { name: 'Próxima fatura' });
+  const total = (region: HTMLElement) =>
+    within(region).getByText('Total').parentElement as HTMLElement;
+
+  it('shows who sees bills the Bill issued on the 1st, beside the list', async () => {
+    caller = OWNER;
+    open();
+
+    const region = await panel();
+    await within(region).findByText('Emitida em 01/01 · vence em 10/01');
+    expect(region).toHaveTextContent(
+      'Escala de voluntáriosJaneiro 2027, mês inteiroR$ 99,00',
+    );
+    expect(total(region)).toHaveTextContent('TotalR$ 99,00');
+    expect(region).toHaveTextContent(
+      'Calculada pela faixa de 151 a 500 membros (maior número deste mês: 212), que pode mudar até o dia 1º.',
+    );
+    expect(previews).toEqual([{ changes: [] }]);
+  });
+
+  it('is not there for an Admin without bills, and nothing asks for it', async () => {
+    open();
+
+    expect(await theSwitch()).toBeChecked();
+    expect(screen.queryByRole('region', { name: 'Próxima fatura' })).toBeNull();
+    expect(previews).toEqual([]);
+  });
+
+  it('follows a flipped switch line by line, striking the total as it stands', async () => {
+    caller = OWNER;
+    open();
+    const region = await panel();
+    await waitFor(() =>
+      expect(total(region)).toHaveTextContent('TotalR$ 99,00'),
+    );
+
+    await flip();
+
+    await waitFor(() =>
+      expect(total(region)).toHaveTextContent(
+        'TotalAntes: R$ 99,00Nada a pagar',
+      ),
+    );
+    expect(within(region).getByText('Antes:').closest('s')).toHaveTextContent(
+      'R$ 99,00',
+    );
+    expect(region).toHaveTextContent('Com as mudanças não salvas');
+    expect(region).not.toHaveTextContent('mês inteiro');
+    expect(previews).toContainEqual({
+      changes: [{ module: 'scheduling', isOn: false }],
+    });
+
+    await userEvent.click(button(m.church_modules_undo()));
+
+    await waitFor(() =>
+      expect(total(region)).toHaveTextContent('TotalR$ 99,00'),
+    );
+    expect(region.querySelector('s')).toBeNull();
+  });
+
+  it('turning on again after the Trial adds the rest of this month', async () => {
+    caller = OWNER;
+    stored = {
+      ...stored,
+      isOn: false,
+      trial: { startedAt: '2026-11-01T12:00:00.000Z', lastDay: '2026-11-30' },
+      chargeableFrom: '2026-12-01',
+    };
+    open();
+    const region = await panel();
+    await within(region).findByText('Nada a pagar');
+
+    await flip();
+
+    await within(region).findByText('19/12 a 31/12, proporcional (13 dias)');
+    expect(total(region)).toHaveTextContent(
+      'TotalAntes: Nada a pagarR$ 140,50',
+    );
+  });
+
+  it('says when charging starts for a Module still in its Trial', async () => {
+    caller = OWNER;
+    mswServer.use(
+      http.post(`${MODULES}/next-bill`, () =>
+        HttpResponse.json({
+          ...billFor({ changes: [] }),
+          lines: [],
+          notes: [
+            {
+              module: 'scheduling',
+              chargeableFrom: '2027-01-20',
+              firstBillOn: '2027-02-01',
+            },
+          ],
+          totalCentavos: 0,
+        }),
+      ),
+    );
+    open();
+
+    const region = await panel();
+    expect(
+      await within(region).findByText(
+        'Escala de voluntários está no período de teste até 19/01. A cobrança começa na fatura de 01/02.',
+      ),
+    ).toBeVisible();
+    expect(total(region)).toHaveTextContent('TotalNada a pagar');
   });
 });

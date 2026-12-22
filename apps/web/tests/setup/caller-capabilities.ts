@@ -23,6 +23,8 @@ interface CallerCapabilitiesFixtureInput {
   rules?: GetCallerCapabilities200['rules'];
   /** Volunteer Scheduling is off in the Church: not listed, and none of its permissions sent. */
   schedulingOff?: boolean;
+  /** Sees the Church's bills, as the Owner and Finance do. */
+  seesBills?: boolean;
 }
 
 /** What an Admin holds for the whole Church: every management permission but bills. */
@@ -90,6 +92,7 @@ const VOLUNTEER_OWN: OwnPermission[] = [
 interface FixtureRulesInput {
   churchId: string;
   isChurchAdmin: boolean;
+  seesBills: boolean;
   ministryIds: string[];
   hasVolunteerMembership: boolean;
 }
@@ -97,6 +100,7 @@ interface FixtureRulesInput {
 function fixtureRules({
   churchId,
   isChurchAdmin,
+  seesBills,
   ministryIds,
   hasVolunteerMembership,
 }: FixtureRulesInput): GetCallerCapabilities200['rules'] {
@@ -119,6 +123,7 @@ function fixtureRules({
     });
     for (const permission of ADMIN_HELD) hold(permission, { churchId });
   }
+  if (seesBills) hold('billing:bills.view', { churchId });
   for (const ministryId of ministryIds) {
     for (const permission of LEADER_HELD) {
       hold(permission, { churchId, ministryId });
@@ -172,6 +177,7 @@ export function callerCapabilitiesFixture({
   churchId = DEFAULT_CHURCH_ID,
   rules,
   schedulingOff = false,
+  seesBills = false,
 }: CallerCapabilitiesFixtureInput = {}): GetCallerCapabilities200 {
   const ministryIds = Array.from(
     { length: ledMinistries },
@@ -184,6 +190,7 @@ export function callerCapabilitiesFixture({
       isChurchAdmin,
       ministryIds,
       hasVolunteerMembership,
+      seesBills,
     });
   return {
     churchId,

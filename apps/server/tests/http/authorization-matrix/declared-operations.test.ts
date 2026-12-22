@@ -3,16 +3,14 @@ import { findFalseDeclaration } from './asked-permissions';
 import type { OpenApiPaths } from './coverage';
 import { findDeclarationGaps } from './declared-operations';
 import { permissionCatalog } from '@/main/di/permission-catalog';
+import { billingOperations } from '@/modules/billing/domain/permissions/billing-operations';
 import { coreOperations } from '@/modules/core/domain/permissions/core-operations';
 import { schedulingOperations } from '@/modules/scheduling/domain/permissions/scheduling-operations';
 import { createOpenApiApp } from '@/scripts/openapi-app';
 
-const NO_BILLS_YET = 'Billing has no operation before its first bill screen';
-
 /** Declared with no operation to use them; a line goes when one does. */
 const NOT_YET_USED = {
-  'billing:bills.view': NO_BILLS_YET,
-  'billing:bills.change': NO_BILLS_YET,
+  'billing:bills.change': 'Billing changes no bill before B3 issues them',
 };
 
 const document: OpenApiPaths = {
@@ -100,7 +98,11 @@ describe('operation declarations', () => {
       expect(
         findDeclarationGaps({
           document: app.swagger() as OpenApiPaths,
-          declarations: [coreOperations, schedulingOperations],
+          declarations: [
+            coreOperations,
+            schedulingOperations,
+            billingOperations,
+          ],
           permissions: [...permissionCatalog.permissions.keys()],
           notYetUsed: NOT_YET_USED,
         }),

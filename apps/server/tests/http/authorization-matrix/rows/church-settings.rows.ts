@@ -366,6 +366,31 @@ export const churchSettingsRows = defineRowGroup<ChurchSettingsTargets>({
       },
     },
     {
+      method: 'POST',
+      route: '/api/v1/church-settings/modules/next-bill',
+      operationId: 'previewNextBill',
+      target:
+        "the Active Church's next Bill, with Volunteer Scheduling turned off",
+      request: () => ({
+        body: { changes: [{ module: 'scheduling', isOn: false }] },
+      }),
+      expected: {
+        signedOut: denied(401, 'UNAUTHORIZED'),
+        noChurch: denied(403, 'FORBIDDEN'),
+        churchOwner: allowed(200),
+        // Bills are withheld from Admins: only the Owner and Finance see them.
+        churchAdmin: denied(403, 'FORBIDDEN'),
+        ministryAdmin: denied(403, 'FORBIDDEN'),
+        leader: denied(403, 'FORBIDDEN'),
+        member: denied(403, 'FORBIDDEN'),
+        financeOnly: allowed(200),
+        volunteer: denied(403, 'FORBIDDEN'),
+        // Igreja Colheita's Admin is its Owner: she sees her own Church's Bill.
+        secondChurchAdmin: allowed(200),
+        staleMembership: denied(403, 'FORBIDDEN'),
+      },
+    },
+    {
       method: 'DELETE',
       route: '/api/v1/church-settings/modules/{module}/turn-off',
       operationId: 'cancelModuleTurnOff',

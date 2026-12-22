@@ -1,10 +1,12 @@
 import { priceTable } from '@church/db';
-import { toDate } from '@lunalabs/time';
-import { and, desc, eq, lte } from 'drizzle-orm';
+import { fromDate, toDate } from '@lunalabs/time';
+import { and, asc, desc, eq, inArray, lte } from 'drizzle-orm';
 import type {
   FindPriceInEffectInput,
+  ListPricesInput,
   PriceTableRepository,
 } from '../../domain/contracts/infrastructure/price-table.repository';
+import type { BillPrice } from '../../domain/services/bill/next-bill.types';
 import type { DrizzlePriceTableRepositoryInput } from './drizzle-price-table.repository.types';
 import { getClient } from '@/modules/core/infrastructure/repositories/helpers';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
@@ -37,5 +39,23 @@ export class DrizzlePriceTableRepository implements PriceTableRepository {
       .orderBy(desc(priceTable.effectiveFrom), desc(priceTable.id))
       .limit(1);
     return row?.priceReais ?? null;
+  }
+
+  async listPrices({ modules, tx }: ListPricesInput): Promise<BillPrice[]> {
+    if (modules.length === 0) return [];
+    const rows = await getClient({ db: this.db, tx })
+      .select({
+        module: priceTable.module,
+        memberRange: priceTable.memberRange,
+        priceReais: priceTable.priceReais,
+        effectiveFrom: priceTable.effectiveFrom,
+      })
+      .from(priceTable)
+      .where(inArray(priceTable.module, [...modules]))
+      .orderBy(asc(priceTable.effectiveFrom), asc(priceTable.id));
+    return rows.map(({ effectiveFrom, ...row }) => ({
+      ...row,
+      effectiveFrom: fromDate({ date: effectiveFrom }),
+    }));
   }
 }

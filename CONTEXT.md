@@ -94,6 +94,10 @@ _Avoid_: Core, shared module, infrastructure, plugin
 The band of Church Member counts (for example, fewer than 500) that a Church falls into for a billing period and that sets the multiplier on each paid Module's price. Every Church Member counts, whether or not they serve; the highest count reached during the previous month decides the range for the Bill, so a change only reaches the next one. There are six ranges: up to 150, 151–500, 501–1,000, 1,001–2,000, 2,001–5,000 and over 5,000.
 _Avoid_: Tier, plan size, seat count
 
+**Price Table** (pt-BR: Tabela de preços):
+The published, versioned prices per paid Module and Member Range; a change is announced 30 days ahead and reaches only Bills issued after it, and a Bill line keeps the price it was issued with.
+_Avoid_: Price list, plan, pricing tier
+
 **Finance** (pt-BR: Financeiro):
 The Access Role of the Billing Module that lets a Church Member see prices and bills and manage how the Church pays.
 _Avoid_: Billing admin, treasurer

@@ -34,6 +34,8 @@ export interface TrialNoticeState {
   module: string;
   timeZone: string;
   lastDay: CalendarDay;
+  /** The day it costs money from, for the price it becomes. */
+  chargeableFrom: CalendarDay;
   /** The notices already sent, by the days before the last day they warn of. */
   noticeDaysSent: number[];
 }

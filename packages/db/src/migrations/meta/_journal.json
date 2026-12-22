@@ -883,6 +883,13 @@
       "when": 1797924815166,
       "tag": "0125_church_module_applies_not_before",
       "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1797935092966,
+      "tag": "0126_member_count",
+      "breakpoints": true
     }
   ]
 }

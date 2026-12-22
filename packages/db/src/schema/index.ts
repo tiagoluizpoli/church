@@ -1,3 +1,4 @@
+export * from './billing/member-count';
 export * from './billing/module-trial';
 export * from './billing/price-table';
 export * from './billing/terms';

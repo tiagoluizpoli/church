@@ -25,6 +25,7 @@ import {
   identityAudit,
   invitation,
   invitationVerificationCode,
+  memberCount,
   ministry,
   ministryInvitation,
   ministryInvitationRole,
@@ -345,6 +346,13 @@ async function seedEveryTenantedTable(): Promise<void> {
     startedAt: new Date('2026-06-01T12:00:00Z'),
     lastDay: new Date('2026-06-30T00:00:00Z'),
     chargeableFrom: new Date('2026-07-01T00:00:00Z'),
+  });
+
+  await testDb.insert(memberCount).values({
+    churchId: IDS.church,
+    month: new Date('2026-06-01T00:00:00Z'),
+    highestCount: 1,
+    countedAt: new Date('2026-06-01T12:00:00Z'),
   });
 
   await testDb.insert(churchModule).values({

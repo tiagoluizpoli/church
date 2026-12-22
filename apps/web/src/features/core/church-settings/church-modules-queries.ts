@@ -7,7 +7,7 @@ import type {
 import { ACTIVE_CHURCH_OPTIONS_KEY } from '@/features/core/church-settings/church-settings-queries';
 import type {
   GetChurchModules200,
-  UpdateChurchModulesBodyChangesItem,
+  UpdateChurchModulesBody,
 } from '@/infrastructure/api/churchAPI.schemas';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import {
@@ -65,8 +65,8 @@ export function useSaveChurchModules() {
   const queryKey = useChurchModulesKey();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (changes: UpdateChurchModulesBodyChangesItem[]) =>
-      churchSettingsApi.updateChurchModules({ changes }),
+    mutationFn: (body: UpdateChurchModulesBody) =>
+      churchSettingsApi.updateChurchModules(body),
     onSuccess: async (answer) => {
       // A check that left before the save would bring the old state back.
       await queryClient.cancelQueries({ queryKey });

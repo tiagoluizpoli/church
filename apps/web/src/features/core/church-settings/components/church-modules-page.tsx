@@ -10,11 +10,14 @@ import {
   parseCalendarDay,
   today,
 } from '@lunalabs/time';
-import { Check } from 'lucide-react';
+import { Link } from '@tanstack/react-router';
+import { Check, FileText } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -38,6 +41,8 @@ import type {
   ModuleRowProps,
   ModulesDraft,
   ModulesListProps,
+  TermsAlertProps,
+  TermsLinkProps,
   TrialMeaningInput,
   TurnOffMeaningProps,
 } from '@/features/core/church-settings/components/church-modules-page.types';
@@ -189,6 +194,44 @@ function TurnOffMeaning({ openCycles }: TurnOffMeaningProps) {
         </li>
       ) : null}
     </ul>
+  );
+}
+
+/** The Terms page, in a tab of its own: a draft here is kept. */
+function TermsLink({ version }: TermsLinkProps) {
+  return (
+    <Link
+      to="/terms/$version"
+      params={{ version }}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="font-medium text-primary underline underline-offset-4"
+    >
+      {m.church_modules_terms_read()}
+      <span className="sr-only"> {m.home_opens_new_tab()}</span>
+    </Link>
+  );
+}
+
+/** Stays while the Terms in effect aren't accepted: no paid Module turns on. */
+function TermsAlert({ terms: { version, mayAccept } }: TermsAlertProps) {
+  const titleId = useId();
+  return (
+    <Alert role="status" aria-labelledby={titleId} className="radius-surface">
+      <FileText aria-hidden />
+      <AlertTitle id={titleId} className="text-sm">
+        {m.church_modules_terms_alert_title()}
+      </AlertTitle>
+      <AlertDescription className="space-y-1 text-sm">
+        <p>
+          {mayAccept
+            ? m.church_modules_terms_alert_owner({ version })
+            : m.church_modules_terms_owner_needed()}{' '}
+          {m.church_modules_terms_kept()}
+        </p>
+        <TermsLink version={version} />
+      </AlertDescription>
+    </Alert>
   );
 }
 
@@ -344,15 +387,22 @@ function ModuleRow({
 }
 
 /** A flipped switch is a draft; one button confirms them all, and the server's answer is what shows. */
-function ModulesList({ modules, openCycles }: ModulesListProps) {
+function ModulesList({ modules, openCycles, terms }: ModulesListProps) {
   const save = useSaveChurchModules();
   const [draft, setDraft] = useState<ModulesDraft>({});
+  const [isAccepting, setIsAccepting] = useState(false);
+  const termsLineId = useId();
   const [notices, setNotices] = useState<
     Partial<Record<SwitchableModule, ModuleNotice>>
   >({});
   const confirmRef = useRef<HTMLButtonElement>(null);
   const unsaved = modules.filter((item) => isUnsaved({ item, draft }));
   const count = unsaved.length;
+  // A paid Module turns on only with the Terms accepted, before or now.
+  const needsTerms =
+    terms !== null && !terms.isAccepted && unsaved.some(({ isOn }) => !isOn);
+  const accepts = needsTerms && terms.mayAccept && isAccepting;
+  const isBlocked = needsTerms && !accepts;
 
   const overtaken = modules.filter(
     ({ module }) =>
@@ -381,10 +431,15 @@ function ModulesList({ modules, openCycles }: ModulesListProps) {
   };
 
   const confirm = () => {
-    if (count === 0 || save.isPending) return;
+    if (count === 0 || save.isPending || isBlocked) return;
     setNotices({});
+    const changes = unsaved.map(({ module, isOn }) => ({
+      module,
+      isOn: !isOn,
+    }));
+    const acceptedTermsVersion = accepts ? terms.version : undefined;
     save.mutate(
-      unsaved.map(({ module, isOn }) => ({ module, isOn: !isOn })),
+      { changes, acceptedTermsVersion },
       {
         onSuccess: (answer) => {
           setDraft({});
@@ -415,7 +470,26 @@ function ModulesList({ modules, openCycles }: ModulesListProps) {
           />
         ))}
       </ul>
-      <div className="space-y-2 border-t pt-4">
+      <div className="space-y-3 border-t pt-4">
+        {needsTerms && terms.mayAccept ? (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Label className="flex min-h-11 items-center gap-3 font-medium text-sm md:min-h-0">
+              <Checkbox
+                checked={isAccepting}
+                onCheckedChange={(checked) => setIsAccepting(checked === true)}
+              />
+              {m.church_modules_terms_accept({ version: terms.version })}
+            </Label>
+            <span className="text-sm">
+              <TermsLink version={terms.version} />
+            </span>
+          </div>
+        ) : null}
+        {needsTerms && !terms.mayAccept ? (
+          <p id={termsLineId} className="font-medium text-sm">
+            {m.church_modules_terms_owner_needed()}
+          </p>
+        ) : null}
         {save.isError && count > 0 ? (
           <p role="alert" className="text-destructive text-sm">
             {m.church_modules_save_failed()}
@@ -426,7 +500,10 @@ function ModulesList({ modules, openCycles }: ModulesListProps) {
             ref={confirmRef}
             type="button"
             // Not disabled, so it keeps the focus after a save.
-            aria-disabled={count === 0 || save.isPending}
+            aria-disabled={count === 0 || save.isPending || isBlocked}
+            aria-describedby={
+              needsTerms && !terms.mayAccept ? termsLineId : undefined
+            }
             className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50 max-md:min-h-11"
             onClick={confirm}
           >
@@ -488,8 +565,15 @@ export function ChurchModulesPage() {
         <h2 id={listTitleId} className="font-semibold text-lg">
           {m.church_modules_list_title()}
         </h2>
+        {data?.terms && !data.terms.isAccepted ? (
+          <TermsAlert terms={data.terms} />
+        ) : null}
         {data && modules ? (
-          <ModulesList modules={modules} openCycles={data.openCycles} />
+          <ModulesList
+            modules={modules}
+            openCycles={data.openCycles}
+            terms={data.terms}
+          />
         ) : modulesQuery.isError ? (
           <RetryAlert
             testId="church-modules-error"

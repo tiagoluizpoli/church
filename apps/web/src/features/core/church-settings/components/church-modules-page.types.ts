@@ -28,9 +28,21 @@ export interface IsUnsavedInput {
   draft: ModulesDraft;
 }
 
+/** The Terms of Use in effect, as the caller reads them; null with none. */
+export type ChurchTerms = GetChurchModules200['terms'];
+
 export interface ModulesListProps {
   modules: ChurchModule[];
   openCycles: OpenCycle[];
+  terms: ChurchTerms;
+}
+
+export interface TermsAlertProps {
+  terms: NonNullable<ChurchTerms>;
+}
+
+export interface TermsLinkProps {
+  version: string;
 }
 
 export interface ModuleRowProps {

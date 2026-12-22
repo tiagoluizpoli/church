@@ -15,6 +15,7 @@ import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as SlugRouteImport } from './routes/$slug'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as TermsVersionRouteImport } from './routes/terms.$version'
 import { Route as AppSwitchChurchConfirmRouteImport } from './routes/app/switch-church-confirm'
 import { Route as AppSelectChurchRouteImport } from './routes/app/select-church'
 import { Route as AppNoAccessRouteImport } from './routes/app/no-access'
@@ -92,6 +93,11 @@ const SlugRoute = SlugRouteImport.update({
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsVersionRoute = TermsVersionRouteImport.update({
+  id: '/terms/$version',
+  path: '/terms/$version',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppSwitchChurchConfirmRoute = AppSwitchChurchConfirmRouteImport.update({
@@ -388,6 +394,7 @@ export interface FileRoutesByFullPath {
   '/app/no-access': typeof AppNoAccessRoute
   '/app/select-church': typeof AppSelectChurchRoute
   '/app/switch-church-confirm': typeof AppSwitchChurchConfirmRoute
+  '/terms/$version': typeof TermsVersionRoute
   '/app/availability': typeof AppActiveChurchAvailabilityRoute
   '/app/church-identity': typeof AppActiveChurchChurchIdentityRoute
   '/app/dashboard': typeof AppActiveChurchDashboardRoute
@@ -442,6 +449,7 @@ export interface FileRoutesByTo {
   '/app/no-access': typeof AppNoAccessRoute
   '/app/select-church': typeof AppSelectChurchRoute
   '/app/switch-church-confirm': typeof AppSwitchChurchConfirmRoute
+  '/terms/$version': typeof TermsVersionRoute
   '/app/availability': typeof AppActiveChurchAvailabilityRoute
   '/app/church-identity': typeof AppActiveChurchChurchIdentityRoute
   '/app/dashboard': typeof AppActiveChurchDashboardRoute
@@ -493,6 +501,7 @@ export interface FileRoutesById {
   '/app/no-access': typeof AppNoAccessRoute
   '/app/select-church': typeof AppSelectChurchRoute
   '/app/switch-church-confirm': typeof AppSwitchChurchConfirmRoute
+  '/terms/$version': typeof TermsVersionRoute
   '/app/_active-church/_planning-admin': typeof AppActiveChurchPlanningAdminRouteWithChildren
   '/app/_active-church/availability': typeof AppActiveChurchAvailabilityRoute
   '/app/_active-church/church-identity': typeof AppActiveChurchChurchIdentityRoute
@@ -550,6 +559,7 @@ export interface FileRouteTypes {
     | '/app/no-access'
     | '/app/select-church'
     | '/app/switch-church-confirm'
+    | '/terms/$version'
     | '/app/availability'
     | '/app/church-identity'
     | '/app/dashboard'
@@ -604,6 +614,7 @@ export interface FileRouteTypes {
     | '/app/no-access'
     | '/app/select-church'
     | '/app/switch-church-confirm'
+    | '/terms/$version'
     | '/app/availability'
     | '/app/church-identity'
     | '/app/dashboard'
@@ -654,6 +665,7 @@ export interface FileRouteTypes {
     | '/app/no-access'
     | '/app/select-church'
     | '/app/switch-church-confirm'
+    | '/terms/$version'
     | '/app/_active-church/_planning-admin'
     | '/app/_active-church/availability'
     | '/app/_active-church/church-identity'
@@ -707,6 +719,7 @@ export interface RootRouteChildren {
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  TermsVersionRoute: typeof TermsVersionRoute
   InvitationsChurchInvitationIdRoute: typeof InvitationsChurchInvitationIdRoute
 }
 
@@ -752,6 +765,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms/$version': {
+      id: '/terms/$version'
+      path: '/terms/$version'
+      fullPath: '/terms/$version'
+      preLoaderRoute: typeof TermsVersionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app/switch-church-confirm': {
@@ -1315,6 +1335,7 @@ const rootRouteChildren: RootRouteChildren = {
   ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  TermsVersionRoute: TermsVersionRoute,
   InvitationsChurchInvitationIdRoute: InvitationsChurchInvitationIdRoute,
 }
 export const routeTree = rootRouteImport

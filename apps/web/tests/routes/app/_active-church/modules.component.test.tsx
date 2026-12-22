@@ -55,6 +55,8 @@ let stored: Stored;
 /** The Church's member count and Member Range. */
 let range: Pick<GetChurchModules200, 'memberCount' | 'memberRange'>;
 let openCycles: GetChurchModules200['openCycles'];
+/** The Terms in effect, as the caller reads them. */
+let terms: GetChurchModules200['terms'];
 /** A time block is running: a turn-off waits. */
 let running: boolean;
 let caller: Parameters<typeof callerCapabilitiesFixture>[0];
@@ -68,6 +70,7 @@ const answer = (): GetChurchModules200 => ({
   ...range,
   modules: [{ module: 'scheduling', ...stored }],
   openCycles,
+  terms,
 });
 
 beforeEach(() => {
@@ -80,6 +83,7 @@ beforeEach(() => {
   };
   range = { memberCount: 212, memberRange: { from: 151, upTo: 500 } };
   openCycles = OPEN_CYCLES;
+  terms = { version: '1', isAccepted: true, mayAccept: false };
   running = false;
   caller = { isChurchAdmin: true, hasVolunteerMembership: true };
   saved = [];
@@ -112,6 +116,15 @@ beforeEach(() => {
       const body = (await request.json()) as UpdateChurchModulesBody;
       saved.push(body);
       const isOn = body.changes[0]?.isOn;
+      const accepts =
+        terms?.mayAccept && body.acceptedTermsVersion === terms.version;
+      if (isOn && !stored.isOn && terms && !terms.isAccepted && !accepts) {
+        return HttpResponse.json(
+          { error: 'TERMS_NOT_ACCEPTED', message: 'do servidor' },
+          { status: 409 },
+        );
+      }
+      if (accepts && terms) terms = { ...terms, isAccepted: true };
       if (isOn && stored.listPriceReais === null) {
         return HttpResponse.json(
           { error: 'MODULE_PRICE_MISSING', message: 'do servidor' },
@@ -220,6 +233,94 @@ describe('who opens Módulos', () => {
     await userEvent.click(button(m.common_retry()));
 
     expect(await theSwitch()).toBeChecked();
+  });
+});
+
+describe('the Terms of Use, before the Church accepted them', () => {
+  const ALERT = 'Os Termos de uso ainda não foram aceitos';
+  const ACCEPT = 'Li e aceito os Termos de uso (versão 1)';
+  const OWNER_NEEDED =
+    'O Responsável precisa aceitar os Termos de uso antes de ligar um módulo pago.';
+
+  beforeEach(() => {
+    stored = { ...stored, isOn: false };
+    terms = { version: '1', isAccepted: false, mayAccept: true };
+  });
+
+  it('keeps an alert on the page while they are not accepted, with a link to them', async () => {
+    open();
+    await theSwitch();
+
+    const alert = screen.getByRole('status', { name: ALERT });
+    expect(alert).toBeVisible();
+    expect(
+      within(alert).getByRole('link', { name: /Termos de uso/ }),
+    ).toHaveAttribute('href', '/terms/1');
+  });
+
+  it('asks the Owner to tick the acceptance before Confirm turns a paid Module on, and sends it', async () => {
+    open();
+    await flip();
+
+    const accept = screen.getByRole('checkbox', { name: ACCEPT });
+    expect(accept).not.toBeChecked();
+    expect(button(CONFIRM_ONE)).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(button(CONFIRM_ONE));
+    expect(saved).toEqual([]);
+
+    await userEvent.click(accept);
+    expect(button(CONFIRM_ONE)).toHaveAttribute('aria-disabled', 'false');
+    await userEvent.click(button(CONFIRM_ONE));
+
+    await waitFor(() =>
+      expect(saved).toEqual([
+        {
+          changes: [{ module: 'scheduling', isOn: true }],
+          acceptedTermsVersion: '1',
+        },
+      ]),
+    );
+    expect(await theSwitch()).toBeChecked();
+    await waitFor(() =>
+      expect(screen.queryByRole('status', { name: ALERT })).toBeNull(),
+    );
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  it('tells an Admin the Owner must accept them, and Confirm turns nothing on', async () => {
+    terms = { version: '1', isAccepted: false, mayAccept: false };
+    open();
+    await flip();
+
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(button(CONFIRM_ONE)).toHaveAccessibleDescription(OWNER_NEEDED);
+    expect(button(CONFIRM_ONE)).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(button(CONFIRM_ONE));
+    expect(saved).toEqual([]);
+  });
+
+  it('asks nothing to turn off a Module already on', async () => {
+    stored = { ...stored, isOn: true };
+    open();
+    await flip();
+
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    await userEvent.click(button(CONFIRM_ONE));
+    await waitFor(() =>
+      expect(saved).toEqual([
+        { changes: [{ module: 'scheduling', isOn: false }] },
+      ]),
+    );
+  });
+
+  it('shows nothing about them once accepted', async () => {
+    terms = { version: '1', isAccepted: true, mayAccept: true };
+    open();
+    await flip();
+
+    expect(screen.queryByRole('status', { name: ALERT })).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(button(CONFIRM_ONE)).toHaveAttribute('aria-disabled', 'false');
   });
 });
 

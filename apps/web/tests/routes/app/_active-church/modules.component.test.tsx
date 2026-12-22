@@ -239,11 +239,12 @@ describe('who opens Módulos', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Módulos' }),
     ).toHaveFocus();
-    expect(
-      screen.getByText(
-        'Maior número de membros este mês: 212 · faixa de 151 a 500 membros',
-      ),
-    ).toBeVisible();
+    expect(screen.getByTestId('modules-range-chip')).toHaveTextContent(
+      'Faixa151 a 500 membros',
+    );
+    expect(screen.getByTestId('modules-count-chip')).toHaveTextContent(
+      'Maior número de membros neste mês212',
+    );
     expect(screen.getByText('R$ 99/mês')).toBeVisible();
     expect(
       screen.getByRole('region', { name: 'Sempre incluído, sem custo' }),
@@ -253,21 +254,27 @@ describe('who opens Módulos', () => {
   it.each([
     [
       { memberCount: 1, memberRange: { from: 0, upTo: 150 } },
-      'Maior número de membros este mês: 1 · faixa até 150 membros',
+      'até 150 membros',
+      '1',
     ],
     [
       { memberCount: 1200, memberRange: { from: 1001, upTo: 2000 } },
-      'Maior número de membros este mês: 1.200 · faixa de 1.001 a 2.000 membros',
+      '1.001 a 2.000 membros',
+      '1.200',
     ],
     [
       { memberCount: 5001, memberRange: { from: 5001, upTo: null } },
-      'Maior número de membros este mês: 5.001 · faixa acima de 5.000 membros',
+      'acima de 5.000 membros',
+      '5.001',
     ],
-  ])('names the Range of %o', async (given, text) => {
+  ])('names the Range of %o', async (given, rangeValue, countValue) => {
     range = given;
     open();
 
-    expect(await screen.findByText(text)).toBeVisible();
+    const rangeChip = await screen.findByTestId('modules-range-chip');
+    expect(within(rangeChip).getByText(rangeValue)).toBeVisible();
+    const countChip = screen.getByTestId('modules-count-chip');
+    expect(within(countChip).getByText(countValue)).toBeVisible();
   });
 
   it('offers to try again when the Modules cannot be read', async () => {
@@ -355,6 +362,8 @@ describe('the Terms of Use, before the Church accepted them', () => {
     await flip();
 
     expect(screen.queryByRole('checkbox')).toBeNull();
+    // Said once, in the alert that stays; Confirm points at it.
+    expect(document.body.textContent?.split(OWNER_NEEDED)).toHaveLength(2);
     expect(button(CONFIRM_ONE)).toHaveAccessibleDescription(OWNER_NEEDED);
     expect(button(CONFIRM_ONE)).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(button(CONFIRM_ONE));
@@ -1012,7 +1021,7 @@ describe('the next Bill', () => {
     );
     expect(total(region)).toHaveTextContent('TotalR$ 99,00');
     expect(region).toHaveTextContent(
-      'Calculada pela faixa de 151 a 500 membros (maior número deste mês: 212), que pode mudar até o dia 1º.',
+      'Calculada pela faixa de 151 a 500 membros (maior número neste mês: 212). A faixa ainda pode mudar até o dia 1º.',
     );
     expect(previews).toEqual([{ changes: [] }]);
   });

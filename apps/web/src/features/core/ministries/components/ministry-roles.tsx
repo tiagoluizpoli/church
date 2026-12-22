@@ -14,6 +14,7 @@ import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { RowActions, RowActionsMenu } from '@/components/row-actions';
 import {
   AlertDialog,
+  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -282,8 +283,7 @@ function ArchiveRoleDialog({
           <AlertDialogCancel disabled={pending}>
             {m.ministries_cancel()}
           </AlertDialogCancel>
-          <Button
-            type="button"
+          <AlertDialogAction
             variant="destructive"
             disabled={pending}
             onClick={confirm}
@@ -294,7 +294,7 @@ function ArchiveRoleDialog({
               : removable
                 ? m.ministry_item_remove_and_archive()
                 : m.ministry_roles_archive_confirm()}
-          </Button>
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

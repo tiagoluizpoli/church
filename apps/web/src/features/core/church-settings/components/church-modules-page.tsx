@@ -18,6 +18,7 @@ import { Link } from '@tanstack/react-router';
 import { CalendarClock, Check, FileText } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { HeaderStatChip } from '@/components/header-stat-chip';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -57,7 +58,7 @@ import type {
 import {
   formatCentavos,
   NextBillPanel,
-  rangeText,
+  rangeValue,
 } from '@/features/core/church-settings/components/next-bill-panel';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { LeaveGuard } from '@/shared/components/leave-guard';
@@ -105,13 +106,23 @@ function isUnsaved({ item, draft }: IsUnsavedInput): boolean {
   return wanted !== undefined && wanted !== isOn && !turningOff && isPriced;
 }
 
-/** This month's highest member count and the Member Range it falls in. */
-function countAndRange({ memberCount, memberRange }: ChurchRange) {
-  const count = new Intl.NumberFormat(getLocale()).format(memberCount);
-  return m.church_modules_count_and_range({
-    members: m.church_modules_highest_count({ count }),
-    range: rangeText(memberRange),
-  });
+/** The Member Range that prices the Church, and this month's highest member count that sets it. */
+function RangeChips({ memberCount, memberRange }: ChurchRange) {
+  return (
+    <div className="flex w-full flex-wrap items-center gap-2 xl:w-auto xl:justify-end">
+      <HeaderStatChip
+        testId="modules-range-chip"
+        label={m.church_modules_range_label()}
+        value={rangeValue(memberRange)}
+      />
+      <HeaderStatChip
+        testId="modules-count-chip"
+        label={m.church_modules_highest_label()}
+        value={new Intl.NumberFormat(getLocale()).format(memberCount)}
+        valueClassName="tabular-nums"
+      />
+    </div>
+  );
 }
 
 /** A list price: whole reais, tax included. */
@@ -225,7 +236,10 @@ function TermsLink({ version }: TermsLinkProps) {
 }
 
 /** Stays while the Terms in effect aren't accepted: no paid Module turns on. */
-function TermsAlert({ terms: { version, mayAccept } }: TermsAlertProps) {
+function TermsAlert({
+  terms: { version, mayAccept },
+  ownerNeededId,
+}: TermsAlertProps) {
   const titleId = useId();
   return (
     <Alert role="status" aria-labelledby={titleId} className="radius-surface">
@@ -235,9 +249,13 @@ function TermsAlert({ terms: { version, mayAccept } }: TermsAlertProps) {
       </AlertTitle>
       <AlertDescription className="space-y-1 text-sm">
         <p>
-          {mayAccept
-            ? m.church_modules_terms_alert_owner({ version })
-            : m.church_modules_terms_owner_needed()}{' '}
+          {mayAccept ? (
+            m.church_modules_terms_alert_owner({ version })
+          ) : (
+            <span id={ownerNeededId}>
+              {m.church_modules_terms_owner_needed()}
+            </span>
+          )}{' '}
           {m.church_modules_terms_kept()}
         </p>
         <TermsLink version={version} />
@@ -441,13 +459,13 @@ function ModulesList({
   modules,
   openCycles,
   terms,
+  ownerNeededId,
   onChanges,
   proRated,
 }: ModulesListProps) {
   const save = useSaveChurchModules();
   const [draft, setDraft] = useState<ModulesDraft>({});
   const [isAccepting, setIsAccepting] = useState(false);
-  const termsLineId = useId();
   const [notices, setNotices] = useState<
     Partial<Record<SwitchableModule, ModuleNotice>>
   >({});
@@ -543,11 +561,6 @@ function ModulesList({
             </span>
           </div>
         ) : null}
-        {needsTerms && !terms.mayAccept ? (
-          <p id={termsLineId} className="font-medium text-sm">
-            {m.church_modules_terms_owner_needed()}
-          </p>
-        ) : null}
         {save.isError && count > 0 ? (
           <p role="alert" className="text-destructive text-sm">
             {m.church_modules_save_failed()}
@@ -559,8 +572,9 @@ function ModulesList({
             type="button"
             // Not disabled, so it keeps the focus after a save.
             aria-disabled={count === 0 || save.isPending || isBlocked}
+            // Why it waits is said once, in the Terms alert above the list.
             aria-describedby={
-              needsTerms && !terms.mayAccept ? termsLineId : undefined
+              needsTerms && !terms.mayAccept ? ownerNeededId : undefined
             }
             className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50 max-md:min-h-11"
             onClick={confirm}
@@ -609,6 +623,7 @@ export function ChurchModulesPage() {
   const [changes, setChanges] = useState<ModuleChange[]>([]);
   const listTitleId = useId();
   const includedTitleId = useId();
+  const ownerNeededId = useId();
   const modules = data?.modules.flatMap(({ module, ...state }) =>
     isKnown(module) ? [{ ...state, module }] : [],
   );
@@ -634,13 +649,8 @@ export function ChurchModulesPage() {
         title={m.nav_modules()}
         description={m.church_modules_description()}
         autoFocusTitle
-      >
-        {data ? (
-          <p className="font-medium text-sm tabular-nums">
-            {countAndRange(data)}
-          </p>
-        ) : null}
-      </WorkspaceIntroPanel>
+        aside={data ? <RangeChips {...data} /> : null}
+      />
       {/* Placed by order: the list and the Bill side by side, what is always included below the list. */}
       <div
         className={
@@ -657,7 +667,7 @@ export function ChurchModulesPage() {
             {m.church_modules_list_title()}
           </h2>
           {data?.terms && !data.terms.isAccepted ? (
-            <TermsAlert terms={data.terms} />
+            <TermsAlert terms={data.terms} ownerNeededId={ownerNeededId} />
           ) : null}
           {data?.terms?.announced ? (
             <AnnouncedTermsLine announced={data.terms.announced} />
@@ -667,6 +677,7 @@ export function ChurchModulesPage() {
               modules={modules}
               openCycles={data.openCycles}
               terms={data.terms}
+              ownerNeededId={ownerNeededId}
               onChanges={setChanges}
               proRated={proRated}
             />

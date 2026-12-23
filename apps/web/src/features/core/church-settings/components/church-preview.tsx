@@ -36,9 +36,11 @@ export function ChurchPreview({
   const website = form.website.trim().replace(/^https?:\/\//i, '');
   const name = form.name.trim();
   // The Main Address leads; private addresses are never shown to visitors.
-  const publicAddresses = form.addresses
-    .filter((address) => address.isPublic)
-    .sort((a, b) => Number(b.isMain) - Number(a.isMain));
+  const publicAddresses =
+    // list-order: the unsaved form's own addresses, the Main one first as it is ticked
+    form.addresses
+      .filter((address) => address.isPublic)
+      .sort((a, b) => Number(b.isMain) - Number(a.isMain));
   return (
     <div className="overflow-hidden rounded-xl border bg-background">
       {titleId ? (

@@ -284,6 +284,29 @@ describe('prepareEmail — member Ministry Invitation (N1)', () => {
     expect(request.from).toBe('"Grace & <Truth>" <church@example.com>');
   });
 
+  it('names a sender who deleted their account as Conta excluída, in the locale', () => {
+    const payload = { ...memberInvitation, inviterName: null };
+    const offer = {
+      churchName: 'Grace & <Truth>',
+      ministryName: '<b>Worship</b>',
+    };
+    const pt = prepareEmail({ payload, from, locale: 'pt-BR', appName });
+    const en = prepareEmail({ payload, from, locale: 'en', appName });
+
+    expect(pt.request.text).toContain(
+      m.email_invitation_serve_body_inviter(
+        { ...offer, inviterName: 'Conta excluída' },
+        ptBR,
+      ),
+    );
+    expect(en.request.text).toContain(
+      m.email_invitation_serve_body_inviter(
+        { ...offer, inviterName: 'Deleted account' },
+        { locale: 'en' },
+      ),
+    );
+  });
+
   it('escapes interpolated facts once so they never become markup', () => {
     const { html } = prepare().request;
 

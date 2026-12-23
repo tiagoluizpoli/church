@@ -3081,5 +3081,6 @@
   "terms_v1_no_refunds": "Não há reembolso.",
   "terms_v1_retention": "Por quanto tempo os dados ficam guardados.",
   "terms_not_found_title": "Esta versão dos Termos de uso não existe",
-  "terms_not_found_description": "Confira o endereço do link que você recebeu."
+  "terms_not_found_description": "Confira o endereço do link que você recebeu.",
+  "person_deleted_account": "Conta excluída"
 }

@@ -23,7 +23,12 @@ import type {
   DrizzleRoleRepositoryInput,
   RefuseNameInUseInput,
 } from './drizzle-role.repository.types';
-import { getClient, isValidUuid, withChurchIsolation } from './helpers';
+import {
+  getClient,
+  isValidUuid,
+  nameOrder,
+  withChurchIsolation,
+} from './helpers';
 import { isUniqueViolation } from './unique-violation';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
@@ -107,7 +112,8 @@ export class DrizzleRoleRepository implements RoleRepository {
           eq(role.ministryId, ministryId),
         ),
       )
-      .orderBy(asc(role.name), asc(role.id));
+      // As `localeCompare` reads: the builder lists a volunteer's Roles in this order.
+      .orderBy(asc(nameOrder({ name: role.name })), asc(role.id));
     return rows.map(mapRole);
   }
 

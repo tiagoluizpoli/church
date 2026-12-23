@@ -174,7 +174,8 @@ export interface AcceptedInvitationReview
   acceptedAt: Date;
   /** The lens `acceptedAt` is read through. */
   churchTimeZone: string;
-  inviterName: string;
+  /** Null once the sender deleted their account (spec #1545). */
+  inviterName: string | null;
   ministryName: string;
   ministryAccessLevel: 'volunteer' | 'leader';
   roleNames: string[];

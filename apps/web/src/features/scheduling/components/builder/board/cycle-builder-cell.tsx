@@ -312,7 +312,8 @@ export function CycleBuilderCell({
         {assignments.map((assignment) => (
           <AssignmentButton
             // One active spot per person per Shift: a reassign's new id keeps the chip and its open picker.
-            key={assignment.volunteerId}
+            // A deleted account's place (spec #1545) has no person: its own id.
+            key={assignment.volunteerId ?? assignment.id}
             assignment={assignment}
             shift={shift}
             shiftLabel={shiftLabel}

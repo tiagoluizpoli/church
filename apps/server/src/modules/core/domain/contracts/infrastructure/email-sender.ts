@@ -41,7 +41,8 @@ export interface ChainedInvitationEmail {
   ministryName: string;
   ministryAccessLevel: MinistryAccessLevel;
   roleNames: string[];
-  inviterName: string;
+  /** Null once the sender deleted their account (spec #1545). */
+  inviterName: string | null;
   expiresAt: Instant;
   /** The Church Timezone `expiresAt` is read in. */
   churchTimezone: string;
@@ -60,7 +61,8 @@ export interface MinistryInvitationEmail {
   /** The Main Address's "bairro, city/UF", frozen when queued; absent without an address. */
   churchLocality?: string;
   recipientFirstName: string;
-  inviterName: string;
+  /** Null once the sender deleted their account (spec #1545). */
+  inviterName: string | null;
   ministryName: string;
   ministryAccessLevel: MinistryAccessLevel;
   roleNames: string[];
@@ -111,7 +113,8 @@ export interface ChurchOfferMinistryFacts {
   ministryName: string;
   ministryAccessLevel: MinistryAccessLevel;
   roleNames: string[];
-  inviterName: string;
+  /** Null once the sender deleted their account (spec #1545). */
+  inviterName: string | null;
 }
 
 /** T1 for an admin Church offer; an upgraded pair also lists its pending Ministry halves. */

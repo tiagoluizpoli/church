@@ -1,9 +1,10 @@
 import type { ResolveInvitationEmailInput } from './resolve-invitation-email.types';
 
 /**
- * `ministry_invitation_exactly_one_addressee_check` (packages/db/src/schema/core/onboarding.ts)
- * guarantees exactly one of `inviteeUserId` / `churchInvitationId` is ever set
- * on a real row, so exactly one of these two inputs should ever be non-null.
+ * `ministry_invitation_one_addressee_check` (packages/db/src/schema/core/onboarding.ts)
+ * guarantees exactly one of `inviteeUserId` / `churchInvitationId` is set on a
+ * pending row, and never both; until Account deletion empties a cancelled
+ * one's link (spec #1545, W3), exactly one of these two inputs is non-null.
  * The throw below is a defensive assertion for a state the database already
  * makes impossible — deliberately a hard failure (HTTP 500 via the global
  * error handler), not a typed outcome: every real caller-facing failure mode

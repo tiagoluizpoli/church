@@ -14,7 +14,8 @@ export type AssignmentSyncState = 'pending' | 'saved' | 'failed';
  */
 export interface AssignmentChipProps
   extends Omit<ComponentPropsWithRef<'button'>, 'children' | 'className'> {
-  volunteerName: string;
+  /** Null for a place whose Person deleted their account: it still counts. */
+  volunteerName: string | null;
   volunteerMembership?: AssigneeMembership;
   conflictStatus?: ConflictStatus;
   syncState?: AssignmentSyncState;

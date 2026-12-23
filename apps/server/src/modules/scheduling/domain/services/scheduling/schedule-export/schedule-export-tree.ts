@@ -127,12 +127,17 @@ function buildEvents({
     const role = row.roleName;
     if (row.volunteerName !== null) {
       sector.people.push({ name: row.volunteerName, role });
+    } else if (row.assignmentId !== null && row.volunteerId === null) {
+      // A Person who deleted their account still fills the place.
+      sector.people.push({ name: null, role, deletedAccount: true });
     }
     const lastOfRequirement =
       rows[index + 1]?.requirementId !== row.requirementId;
     if (withEmptySpots && lastOfRequirement) {
       const filled = sector.people.filter(
-        (person) => person.role === role && person.name !== null,
+        (person) =>
+          person.role === role &&
+          (person.name !== null || person.deletedAccount === true),
       ).length;
       for (let spot = filled; spot < (row.peopleNeeded ?? 0); spot += 1) {
         sector.people.push({ name: null, role });

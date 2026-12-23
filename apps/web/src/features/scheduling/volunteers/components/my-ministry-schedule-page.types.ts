@@ -1,4 +1,5 @@
 import type { MinistryScheduleFilters } from '../lib/ministry-schedule-filters.types';
+import type { RosterSeat } from './roster-seats.types';
 import type { GetMinistrySchedule200 } from '@/infrastructure/api/churchAPI.schemas';
 
 export interface MyMinistrySchedulePageProps {
@@ -24,7 +25,8 @@ export interface WhenInput {
 
 export interface RoleLine {
   roleName: string;
-  people: { name: string; isYou: boolean }[];
+  /** A null name: a Person who deleted their account (spec #1545). */
+  people: RosterSeat[];
   openCount: number;
 }
 

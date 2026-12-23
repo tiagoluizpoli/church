@@ -1,5 +1,6 @@
 import { m } from '@church/i18n/messages';
 import type { RosterSeatsProps } from './roster-seats.types';
+import { DeletedAccountName } from '@/components/deleted-account-name';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
@@ -23,12 +24,16 @@ export function RosterSeats({ people, openCount }: RosterSeatsProps) {
           )}
         >
           {/* The name alone in its element, so it reads (and matches) as itself. */}
-          <span
-            className={cn(person.isYou && 'font-semibold')}
-            aria-current={person.isYou ? 'true' : undefined}
-          >
-            {person.name}
-          </span>
+          {person.name === null ? (
+            <DeletedAccountName />
+          ) : (
+            <span
+              className={cn(person.isYou && 'font-semibold')}
+              aria-current={person.isYou ? 'true' : undefined}
+            >
+              {person.name}
+            </span>
+          )}
           {person.isYou ? (
             <Badge className="ml-1.5">{m.assignment_roster_you()}</Badge>
           ) : null}

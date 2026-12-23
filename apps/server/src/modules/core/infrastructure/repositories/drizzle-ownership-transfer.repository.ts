@@ -42,12 +42,19 @@ const isPending = and(
   isNull(ownershipTransfer.cancelledAt),
 );
 
-function toEntity(row: OwnershipTransferRow): OwnershipTransfer {
+/**
+ * Undefined once a party deleted their account (spec #1545): only a closed
+ * transfer can lose one, since a pending one is cancelled first, and a closed
+ * transfer without its party acts on nobody.
+ */
+function toEntity(row: OwnershipTransferRow): OwnershipTransfer | undefined {
+  const { requestedById, receiverId } = row;
+  if (requestedById === null || receiverId === null) return undefined;
   return {
     id: row.id,
     churchId: ChurchId.from(row.churchId),
-    requestedById: UserId.from(row.requestedById),
-    receiverId: UserId.from(row.receiverId),
+    requestedById: UserId.from(requestedById),
+    receiverId: UserId.from(receiverId),
     effectiveAt: fromDate({ date: row.effectiveAt }),
     isPending: row.completedAt === null && row.cancelledAt === null,
   };
@@ -124,7 +131,9 @@ export class DrizzleOwnershipTransferRepository
     // list-order: one transfer by primary key, and at most one membership per person
     const [row] = await this.db
       .select({
-        requestedById: ownershipTransfer.requestedById,
+        // Through the inner join, which reads it as never empty. A notice
+        // without both people is ticket 5's (spec #1545).
+        requestedById: requester.id,
         requesterName: requester.name,
         receiverName: receiver.name,
         receiverMemberId: member.id,
@@ -236,6 +245,7 @@ export class DrizzleOwnershipTransferRepository
       .returning();
     if (!row) throw new Error('The transfer was not stored.');
     const transfer = toEntity(row);
+    if (!transfer) throw new Error('The transfer was stored without a party.');
     const action = 'ownership_transfer_started';
     await this.writeAudit({
       db,

@@ -81,6 +81,9 @@ export class SwapRequestCoverNotices implements ISwapRequestCoverNotices {
   }: SendCoverNoticesInput): Promise<void> {
     const { request, assignment, spot } = cover;
     const { ministryId, cycleId } = spot;
+    const { volunteerId } = assignment;
+    // Never on a place a deleted account holds: its requests went with the account.
+    if (volunteerId === null) return;
     const [church, ministry, leaderName] = await Promise.all([
       this.churchRepository.getById({ id: churchId, tx }),
       this.ministryRepository.getById({ churchId, id: ministryId, tx }),
@@ -93,12 +96,12 @@ export class SwapRequestCoverNotices implements ISwapRequestCoverNotices {
         assignment: after,
         tx,
       }));
-    const moved = after?.volunteerId === assignment.volunteerId;
+    const moved = after?.volunteerId === volunteerId;
     await this.scheduleBaseline.recordTold({
       churchId,
       ministryId,
       cycleId,
-      volunteerId: assignment.volunteerId,
+      volunteerId,
       removedAssignmentId: assignment.id,
       ...(moved && placed ? { told: placed.snapshot } : {}),
       tx,
@@ -119,12 +122,13 @@ export class SwapRequestCoverNotices implements ISwapRequestCoverNotices {
       },
       ...(hold ? { hold } : {}),
     });
-    if (!after || !placed || moved) return;
+    const newcomerId = after?.volunteerId ?? null;
+    if (!after || !placed || moved || newcomerId === null) return;
     await this.scheduleBaseline.recordTold({
       churchId,
       ministryId,
       cycleId,
-      volunteerId: after.volunteerId,
+      volunteerId: newcomerId,
       told: placed.snapshot,
       tx,
     });
@@ -136,7 +140,7 @@ export class SwapRequestCoverNotices implements ISwapRequestCoverNotices {
     });
     const newcomer = await this.volunteerRepository.getById({
       churchId,
-      id: after.volunteerId,
+      id: newcomerId,
       tx,
     });
     await this.notifications.enqueue({

@@ -59,6 +59,11 @@ export interface ScheduleExportRow {
   roleId: string | null;
   roleName: string | null;
   peopleNeeded: number | null;
+  assignmentId: string | null;
+  /**
+   * Null with an Assignment present: the Person who held it deleted their
+   * account (spec #1545), so the place is still filled.
+   */
   volunteerId: string | null;
   volunteerName: string | null;
 }

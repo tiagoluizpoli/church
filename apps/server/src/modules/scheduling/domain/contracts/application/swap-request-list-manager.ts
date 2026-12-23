@@ -22,7 +22,8 @@ export interface ListLeaderSwapRequestsCommand {
 
 /** Who is looking into a request; the requester sees it only when shared. */
 export interface LeaderSwapRequestLooking {
-  name: string;
+  /** Null once that leader deleted their account (spec #1545). */
+  name: string | null;
   isMine: boolean;
   since: Instant;
   /** Whether its holder shows it to the requester. */
@@ -33,7 +34,8 @@ export interface LeaderSwapRequestLooking {
 export interface LeaderSwapRequest {
   id: string;
   assignmentId: string;
-  volunteerName: string;
+  /** Null once the Volunteer's Person deleted their account. */
+  volunteerName: string | null;
   eventTitle: string;
   roleName: string;
   sectorName: string;
@@ -80,8 +82,10 @@ export interface LeaderSwapRequestRead {
   endsAt: Instant;
   note?: string;
   raisedAt: Instant;
-  coveredBy?: string;
-  resolvedBy?: string;
+  /** Null: a Person who deleted their account took the spot. */
+  coveredBy?: string | null;
+  /** Null: a Person who deleted their account closed it. */
+  resolvedBy?: string | null;
   resolvedAt?: Instant;
   reply?: string;
   placedMessage?: string;

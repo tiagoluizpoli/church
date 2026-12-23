@@ -13,7 +13,8 @@ import { OWNERSHIP_TRANSFER_CANCEL_REASON_OPTIONS } from './entities/ownership-t
 const ministryInvitationOfferFactsSchema = z.object({
   churchName: z.string(),
   churchTimezone: z.string(),
-  inviterName: z.string(),
+  /** Null once the sender deleted their account (spec #1545). */
+  inviterName: z.string().nullable(),
   ministryAccessLevel: z.enum(MINISTRY_ACCESS_LEVEL_OPTIONS),
   roleNames: z.array(z.string()),
   expiresAt: instantSchema,
@@ -527,7 +528,8 @@ export interface MinistryInvitationDeliveryFacts {
   churchAccent: string | null;
   churchLocality?: string;
   churchTimezone: string;
-  inviterName: string;
+  /** Null once the sender deleted their account (spec #1545). */
+  inviterName: string | null;
   ministryAccessLevel: MinistryAccessLevel;
   roleNames: string[];
   expiresAt: Instant;

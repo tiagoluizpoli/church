@@ -1,6 +1,7 @@
 import type { AppConfig } from '@church/app-config';
 import type { Instant } from '@lunalabs/time';
 import type { ChurchId } from '../../branded-ids/church-id';
+import type { UserId } from '../../branded-ids/user-id';
 import type { OwnershipTransferCancelReason } from '../../entities/ownership-transfer';
 import type {
   CoreNotificationRequestDataOf,
@@ -54,6 +55,19 @@ export interface LoadPendingInvitationFactsInput {
   ministryInvitationId: string;
   churchLocality?: string;
 }
+
+export interface SenderNameOfInput {
+  /** Null once the sender deleted their account. */
+  inviterId: UserId | null;
+}
+
+/**
+ * Who sent an invitation. A deleted account resolves to a `null` name (spec
+ * #1545); an account still linked but with no usable name is bad data.
+ */
+export type SenderName =
+  | { status: 'resolved'; inviterName: string | null }
+  | { status: 'unresolved' };
 
 export interface CoreKindFactsInput<K extends CoreNotificationKind> {
   churchId: ChurchId;

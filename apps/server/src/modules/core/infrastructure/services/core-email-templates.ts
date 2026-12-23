@@ -20,6 +20,7 @@ import type {
   OwnershipTransferCompletedContentInput,
   OwnershipTransferStartedContentInput,
   PasswordResetContentInput,
+  SenderNameInput,
   TransferDigestContentInput,
   VerificationCodeContentInput,
   WithChurchPlaceInput,
@@ -326,6 +327,11 @@ function invitationBody({
   return { ...common, ...ministryOfferContent({ offer: payload, locale }) };
 }
 
+/** Who sent the offer, or "Conta excluída" once they deleted their account. */
+function senderName({ offer, locale }: SenderNameInput): string {
+  return offer.inviterName ?? m.person_deleted_account({}, { locale });
+}
+
 /** T1 and N1 share the inviter-led lead/serve offer: title, body, Roles, expiry. */
 function ministryOfferContent({
   offer,
@@ -335,7 +341,8 @@ function ministryOfferContent({
   'subject' | 'heading' | 'facts'
 > {
   const options = { locale };
-  const { churchName, ministryName, inviterName } = offer;
+  const { churchName, ministryName } = offer;
+  const inviterName = senderName({ offer, locale });
   const input = { churchName, ministryName, inviterName };
   const title =
     offer.ministryAccessLevel === 'leader'
@@ -363,7 +370,8 @@ function ministryOfferLines({
   locale,
 }: MinistryOfferLinesInput): [string] | [string, string] {
   const options = { locale };
-  const { churchName, ministryName, inviterName, roleNames } = offer;
+  const { churchName, ministryName, roleNames } = offer;
+  const inviterName = senderName({ offer, locale });
   const input = { churchName, ministryName, inviterName };
   const body =
     offer.ministryAccessLevel === 'leader'

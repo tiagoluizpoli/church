@@ -15,6 +15,12 @@ import { MINISTRY_ACCESS_LEVEL_OPTIONS } from '../../domain/entities/ministry-me
 import { decodeInvitationListCursor } from '../../domain/invitation-list-cursor';
 import { ministryIdSchema } from './id.dto';
 
+/** A person a row names: both null once they deleted their account (spec #1545). */
+const personRefSchema = z.object({
+  id: z.string().nullable(),
+  name: z.string().nullable(),
+});
+
 export const invitationListItemResponseSchema = z.object({
   /** With `id`, the stable tagged row identity: a Ministry offer and a Church grant never collide. */
   kind: z.enum(INVITATION_LIST_KIND_OPTIONS),
@@ -28,7 +34,8 @@ export const invitationListItemResponseSchema = z.object({
   churchAccessLevel: z.literal('admin').optional(),
   ministryAccessLevel: z.enum(MINISTRY_ACCESS_LEVEL_OPTIONS).optional(),
   roles: z.array(z.object({ id: z.string(), name: z.string() })),
-  invitedBy: z.object({ id: z.string(), name: z.string() }),
+  /** Both null once the sender deleted their account. */
+  invitedBy: personRefSchema,
   createdAt: instantSchema,
   expiresAt: instantSchema,
   /** The stored lifecycle state; an expired offer is still `pending`. */
@@ -38,7 +45,8 @@ export const invitationListItemResponseSchema = z.object({
   /** Closed offers only; each field appears only when actually recorded. */
   closure: z
     .object({
-      actor: z.object({ id: z.string(), name: z.string() }).optional(),
+      /** Both null once whoever closed it deleted their account. */
+      actor: personRefSchema.optional(),
       at: instantSchema.optional(),
       reason: z.string().optional(),
     })

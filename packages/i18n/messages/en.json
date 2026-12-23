@@ -3081,5 +3081,6 @@
   "terms_v1_no_refunds": "There are no refunds.",
   "terms_v1_retention": "How long the data is kept.",
   "terms_not_found_title": "This version of the Terms of Use doesn't exist",
-  "terms_not_found_description": "Check the address of the link you received."
+  "terms_not_found_description": "Check the address of the link you received.",
+  "person_deleted_account": "Deleted account"
 }

@@ -671,6 +671,58 @@ describe('Existing-member Ministry Invitation HTTP boundary', () => {
       );
     });
 
+    it('reads a half whose sender deleted their account unnamed, and one acceptance still grants the whole bundle', async () => {
+      const bundle = await mintAdminBundleForAdminB();
+      const cookie = await createSessionCookie({ userId: fixture.adminB });
+      const statusOf = async (id: string) =>
+        (
+          await app.inject({
+            method: 'GET',
+            url: `/api/v1/redemption/ministry/${id}`,
+            headers: { cookie },
+          })
+        ).json();
+      const before = await statusOf(bundle.kidsId);
+
+      await testDb
+        .update(ministryInvitation)
+        .set({ inviterId: null })
+        .where(eq(ministryInvitation.id, bundle.worshipId));
+      const reviewed = await statusOf(bundle.kidsId);
+      const fromWorship = await statusOf(bundle.worshipId);
+
+      expect(before.ministries).toHaveLength(2);
+      expect(reviewed).toEqual({
+        ...before,
+        ministries: before.ministries.map((half: { invitationId: string }) =>
+          half.invitationId === bundle.worshipId
+            ? { ...half, inviterName: null }
+            : half,
+        ),
+      });
+      expect(fromWorship).toMatchObject({
+        kind: 'redeemable',
+        ministries: reviewed.ministries,
+        reviewToken: reviewed.reviewToken,
+      });
+
+      const response = await app.inject({
+        method: 'POST',
+        url: `/api/v1/redemption/ministry/${bundle.worshipId}/accept`,
+        headers: { cookie },
+        payload: {
+          idempotencyKey: crypto.randomUUID(),
+          reviewToken: reviewed.reviewToken,
+        },
+      });
+
+      expect(response.json()).toMatchObject({ kind: 'full-success' });
+      expect(await churchAAccessOf(fixture.adminB)).toEqual([
+        { role: 'admin' },
+      ]);
+      expect(await grantedMinistriesOf(fixture.adminB)).toHaveLength(2);
+    });
+
     const staleChanges = [
       {
         change: 'a Ministry invitation is added',

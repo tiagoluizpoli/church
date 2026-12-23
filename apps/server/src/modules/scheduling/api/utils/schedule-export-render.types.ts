@@ -66,6 +66,8 @@ export interface ScheduleExportText {
   draft: string;
   cancelled: string;
   emptySpot: string;
+  /** How a spot a Person who deleted their account fills reads. */
+  deletedAccount: string;
   /** Tags of a card cut across columns or images: its later pieces' heading. */
   continued: string;
   /** The end of a piece whose next piece is in the next column. */

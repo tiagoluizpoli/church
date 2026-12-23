@@ -133,6 +133,11 @@ export interface MinistryOfferLinesInput {
   locale: EmailLocale;
 }
 
+export interface SenderNameInput {
+  offer: Pick<ChurchOfferMinistryFacts, 'inviterName'>;
+  locale: EmailLocale;
+}
+
 export interface GreetingInput {
   recipientFirstName: string;
   locale: EmailLocale;

@@ -61,6 +61,14 @@ export interface SenderNameOfInput {
   inviterId: UserId | null;
 }
 
+/**
+ * Who sent an invitation. A deleted account resolves to a `null` name (spec
+ * #1545); an account still linked but with no usable name is bad data.
+ */
+export type SenderName =
+  | { status: 'resolved'; inviterName: string | null }
+  | { status: 'unresolved' };
+
 export interface CoreKindFactsInput<K extends CoreNotificationKind> {
   churchId: ChurchId;
   data: CoreNotificationRequestDataOf<K>;

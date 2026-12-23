@@ -3,6 +3,7 @@ import { NotFoundError } from '@lunalabs/building-blocks';
 import { S3ObjectStorage } from '@lunalabs/file-storage';
 import { eq, sql } from 'drizzle-orm';
 import { announceTerms } from './announce-terms';
+import { billingStatusCommand } from './billing-status';
 import {
   assertConnectedTo,
   CONNECTED_IDENTITY_QUERY,
@@ -16,6 +17,7 @@ import {
 } from './ensure-platform-operator';
 import {
   buildOperatorBilling,
+  buildOperatorBillingStatus,
   buildOperatorCourtesy,
 } from './operator-billing';
 import { operatorWaive } from './operator-waive';
@@ -36,6 +38,7 @@ import { PaymentHintRecorder } from '@/modules/billing/application/payment-hint-
 import type { IBillWaiver } from '@/modules/billing/domain/contracts/application/bill-waiver';
 import type { IBillingAnnouncements } from '@/modules/billing/domain/contracts/application/billing-announcements';
 import type { IBillingCourtesy } from '@/modules/billing/domain/contracts/application/billing-courtesy';
+import type { IBillingStatusReader } from '@/modules/billing/domain/contracts/application/billing-status-reader';
 import type { IPaymentHintRecorder } from '@/modules/billing/domain/contracts/application/payment-hint-recorder';
 import type { FakePaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/fake-payment-provider';
 import { DrizzlePaymentHintRepository } from '@/modules/billing/infrastructure/repositories/drizzle-payment-hint.repository';
@@ -59,6 +62,7 @@ const USAGE = [
   '  operator grant-courtesy --environment <env> --church <slug> [--until <YYYY-MM-DD>] --reason <why> [--confirm]',
   '  operator end-courtesy --environment <env> --church <slug> [--on <YYYY-MM-DD>] --reason <why> [--confirm]',
   '  operator waive --environment <env> --church <slug> --month <yyyy-MM> --reason <why> [--confirm]',
+  '  operator billing-status --environment <env>',
   '',
   'Run setup-identity first: every other command refuses until it has run.',
   `--reason: why, up to ${REASON_MAX_LENGTH} characters, kept for good. Never a name, CPF, CNPJ or contact.`,
@@ -73,6 +77,8 @@ export interface RunOperatorCommandInput {
   billing: IBillingAnnouncements;
   /** The Courtesy commands; built on `db` when left out. */
   courtesy?: IBillingCourtesy;
+  /** `billing-status`'s read; built on `db` when left out. */
+  billingStatus?: IBillingStatusReader;
   /** The BILLING_PROVIDER this process runs with; simulate-payment needs the fake. Unset is not the fake. */
   paymentProvider?: OperatorPaymentProvider;
   /** Set only when BILLING_PROVIDER=asaas; unset refuses register-payment-webhook. */
@@ -185,6 +191,7 @@ export async function runOperatorCommand({
   connected,
   billing,
   courtesy = buildOperatorCourtesy({ db }),
+  billingStatus = buildOperatorBillingStatus({ db }),
   paymentProvider,
   asaas,
   waiver,
@@ -317,7 +324,11 @@ export async function runOperatorCommand({
 
   if (command === 'grant-courtesy' || command === 'end-courtesy') {
     const dayFlag = command === 'grant-courtesy' ? 'until' : 'on';
-    assertCourtesyDayFlag({ rest, dayFlag });
+    assertArguments({
+      rest,
+      valueFlags: ['environment', 'church', dayFlag, 'reason'],
+      switches: ['confirm'],
+    });
     const [requested, church] = requireFlags({
       flags,
       names: ['environment', 'church'],
@@ -335,6 +346,16 @@ export async function runOperatorCommand({
       // A bare flag: parseFlags reads only flags with a value.
       confirm: rest.includes('--confirm'),
     });
+    for (const line of lines) console.log(line);
+    return undefined;
+  }
+
+  if (command === 'billing-status') {
+    assertArguments({ rest, valueFlags: ['environment'], switches: [] });
+    const [requested] = requireFlags({ flags, names: ['environment'] });
+    assertTarget({ requested: requested as string, connected });
+    await ensurePlatformOperatorExisting({ db });
+    const lines = await billingStatusCommand({ reader: billingStatus });
     for (const line of lines) console.log(line);
     return undefined;
   }
@@ -362,24 +383,49 @@ export async function runOperatorCommand({
   throw new Error(`Unknown command "${command ?? ''}".\n${USAGE}`);
 }
 
-interface AssertCourtesyDayFlagInput {
+interface AssertArgumentsInput {
   rest: string[];
-  dayFlag: 'until' | 'on';
+  /** The flags that take a value. */
+  valueFlags: string[];
+  /** The flags that take none. */
+  switches: string[];
 }
 
+/** The flags whose missing value is said as a day's. */
+const DAY_FLAGS = ['until', 'on'];
+
 /**
- * The day flag must have a value, and the other command's flag is refused:
- * parseFlags would drop either, granting or ending with a day nobody chose.
+ * Refuses an unknown or repeated flag, a flag without its value and a word
+ * without a flag: parseFlags would drop or overwrite each of them, and the
+ * command would act on something nobody typed. No refusal echoes a value.
  */
-function assertCourtesyDayFlag({ rest, dayFlag }: AssertCourtesyDayFlagInput) {
-  const otherFlag = dayFlag === 'until' ? 'on' : 'until';
-  if (rest.includes(`--${otherFlag}`)) {
-    throw new Error(`--${otherFlag} is not a flag of this command.\n${USAGE}`);
-  }
-  const index = rest.indexOf(`--${dayFlag}`);
-  const value = rest[index + 1];
-  if (index !== -1 && (value === undefined || value.startsWith('--'))) {
-    throw new Error(`--${dayFlag} needs a day as YYYY-MM-DD.\n${USAGE}`);
+function assertArguments({ rest, valueFlags, switches }: AssertArgumentsInput) {
+  const seen = new Set<string>();
+  for (let index = 0; index < rest.length; index += 1) {
+    const arg = rest[index] ?? '';
+    if (!arg.startsWith('--')) {
+      throw new Error(
+        `A value without its flag: quote a value with spaces.\n${USAGE}`,
+      );
+    }
+    const name = arg.slice(2);
+    const takesValue = valueFlags.includes(name);
+    if (!takesValue && !switches.includes(name)) {
+      throw new Error(`${arg} is not a flag of this command.\n${USAGE}`);
+    }
+    if (seen.has(name)) {
+      throw new Error(`${arg} is given twice.\n${USAGE}`);
+    }
+    seen.add(name);
+    if (!takesValue) continue;
+    const value = rest[index + 1];
+    if (value === undefined || value.startsWith('--')) {
+      const refusal = DAY_FLAGS.includes(name)
+        ? `${arg} needs a day as YYYY-MM-DD.`
+        : `Missing required input: ${arg}`;
+      throw new Error(`${refusal}\n${USAGE}`);
+    }
+    index += 1;
   }
 }
 

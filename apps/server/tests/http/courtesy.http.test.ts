@@ -633,7 +633,7 @@ describe('a Courtesy changed again', () => {
   });
 });
 
-describe('the day flags of the Courtesy commands', () => {
+describe('the arguments of the Courtesy commands', () => {
   it.each([
     [
       '--until with no day',
@@ -660,6 +660,24 @@ describe('the day flags of the Courtesy commands', () => {
       ['--until', '2027-06-30'],
       '--until is not a flag of this command.',
     ],
+    [
+      'a misspelled flag',
+      'grant-courtesy',
+      ['--untill', '2027-06-30'],
+      '--untill is not a flag of this command.',
+    ],
+    [
+      '--until given twice',
+      'grant-courtesy',
+      ['--until', '2027-06-30', '--until', '2027-07-31'],
+      '--until is given twice.',
+    ],
+    [
+      'a day without its flag',
+      'grant-courtesy',
+      ['2027-06-30'],
+      'A value without its flag',
+    ],
   ])('refuse %s and write nothing', async (_case, command, flags, error) => {
     await buildPaying();
     at('2027-04-20 10:00');
@@ -681,6 +699,26 @@ describe('the day flags of the Courtesy commands', () => {
     ).rejects.toThrow(error);
     expect(await periods()).toEqual(before.periods);
     expect(await courtesyActions()).toEqual(before.actions);
+  });
+});
+
+describe('a reason with spaces and "--" inside', () => {
+  it('is taken whole', async () => {
+    await buildPaying();
+    at('2027-03-31 23:00');
+    const reason = 'Test: pilot -- agreed --until further notice';
+
+    await operator(
+      'grant-courtesy',
+      ...target,
+      '--reason',
+      reason,
+      '--confirm',
+    );
+
+    expect(await courtesyActions()).toEqual([
+      expect.objectContaining({ reason }),
+    ]);
   });
 });
 

@@ -6,12 +6,15 @@ import { BillingAnnouncements } from '@/modules/billing/application/billing-anno
 import { BillingCourtesy } from '@/modules/billing/application/billing-courtesy';
 import { BillingModuleSwitch } from '@/modules/billing/application/billing-module-switch';
 import { BillingStanding } from '@/modules/billing/application/billing-standing';
+import { BillingStatusReader } from '@/modules/billing/application/billing-status-reader';
 import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import type { IBillingAnnouncements } from '@/modules/billing/domain/contracts/application/billing-announcements';
 import type { IBillingCourtesy } from '@/modules/billing/domain/contracts/application/billing-courtesy';
+import type { IBillingStatusReader } from '@/modules/billing/domain/contracts/application/billing-status-reader';
 import { DrizzleBillRepository } from '@/modules/billing/infrastructure/repositories/drizzle-bill.repository';
 import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
 import { DrizzleBillingProfileRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-profile.repository';
+import { DrizzleBillingStatusRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-status.repository';
 import { DrizzleCourtesyRepository } from '@/modules/billing/infrastructure/repositories/drizzle-courtesy.repository';
 import { DrizzleGraceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-grace.repository';
 import { DrizzleMemberCountRepository } from '@/modules/billing/infrastructure/repositories/drizzle-member-count.repository';
@@ -135,5 +138,20 @@ export function buildOperatorCourtesy({
     churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
     operatorActions: new DrizzleOperatorActionRepository(),
     unitOfWork: new DrizzleUnitOfWork({ db }),
+  });
+}
+
+export interface BuildOperatorBillingStatusInput {
+  db: AnyDrizzleDb;
+}
+
+/** `billing-status`: it only reads. */
+export function buildOperatorBillingStatus({
+  db,
+}: BuildOperatorBillingStatusInput): IBillingStatusReader {
+  return new BillingStatusReader({
+    billingStatusRepository: new DrizzleBillingStatusRepository({ db }),
+    switchableModules: SWITCHABLE_MODULES,
+    policy: appConfig.billing,
   });
 }

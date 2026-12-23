@@ -30,6 +30,15 @@ goes out 30 days before it.
 - A Courtesy granted on the 1st after 00:00 leaves that month's Bill standing;
   waive it if that month should be free too.
 
+## Billing status
+
+`operator billing-status --environment <env>` prints one row per Church and
+writes nothing.
+
+- **`billing-status`:** read State first; act on Review lines by refunding by
+  hand in Asaas; the table holds no personal data, so it can be pasted into a
+  note.
+
 ## Waiver
 
 `operator waive --environment <env> --church <slug> --month <yyyy-MM> --reason <why> [--confirm]`

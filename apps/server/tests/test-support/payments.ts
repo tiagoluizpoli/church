@@ -142,7 +142,13 @@ export async function historyOf(billId: string) {
     .from(paymentHistory)
     .innerJoin(charge, eq(charge.id, paymentHistory.chargeId))
     .where(eq(paymentHistory.billId, billId))
-    .orderBy(asc(paymentHistory.learntAt), asc(paymentHistory.id));
+    .orderBy(
+      // One apply can learn a payment and its refund at once: the day
+      // each happened keeps them in order.
+      asc(paymentHistory.learntAt),
+      asc(paymentHistory.happenedOn),
+      asc(paymentHistory.id),
+    );
   return rows.map(({ happenedOn, ...row }) => ({
     ...row,
     happenedOn: dayOf(happenedOn),

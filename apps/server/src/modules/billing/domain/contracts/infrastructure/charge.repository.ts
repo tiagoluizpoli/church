@@ -178,7 +178,10 @@ export interface ChargeRepository {
     input: FindPayableChargeInput,
   ): Promise<StoredCharge | null>;
   setChargeState(input: SetChargeStateInput): Promise<void>;
-  /** The Bill's payment history, of every charge, oldest first. */
+  /**
+   * The Bill's payment history, of every charge, oldest first: by when we
+   * learnt it, then the day it happened.
+   */
   listHistory(input: ListHistoryInput): Promise<RecordedPayment[]>;
   addHistory(input: AddHistoryInput): Promise<void>;
   /** The payer paid: the day they paid, apart from when we learnt it. */

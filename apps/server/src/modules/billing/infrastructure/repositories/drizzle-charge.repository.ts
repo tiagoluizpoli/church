@@ -292,7 +292,13 @@ export class DrizzleChargeRepository implements ChargeRepository {
       })
       .from(paymentHistory)
       .where(eq(paymentHistory.billId, billId))
-      .orderBy(asc(paymentHistory.learntAt), asc(paymentHistory.id));
+      .orderBy(
+        // One apply can learn a payment and its refund at once: the day
+        // each happened keeps them in order.
+        asc(paymentHistory.learntAt),
+        asc(paymentHistory.happenedOn),
+        asc(paymentHistory.id),
+      );
   }
 
   async addHistory({

@@ -171,8 +171,9 @@ on (`churchMembership.modulesOn`).
   (`modulesLocked`, `modulesLockWaiting`) are read in the same membership
   statement; the capabilities answer sends them as `moduleLocks`.
 - Three Scheduling places read `locked_since` to refuse or drop, never to
-  hide: `guardOpen` refuses `openCycle` with `MODULE_LOCKED` (read under
-  Open's Church lock); an archive with a Configuração padrão use answers 409
+  hide: `guardOpen` refuses `openCycle` with `MODULE_LOCKED` (read inside
+  Open's transaction; Open's advisory lock does not exclude the Lock's Church
+  row lock, so an Open already past the guard finishes); an archive with a Configuração padrão use answers 409
   `SCHEDULING_READ_ONLY` with every blocker and removes nothing; and
   `KINDS_DROPPED_WHILE_LOCKED` names the Notification kinds that need the
   Module on and unlocked when sent. Every other kind needs it on, locked or not.

@@ -165,6 +165,10 @@ export type AccountDeletionRunOutcome = Exclude<
   { kind: 'churches-changed' }
 >;
 
+export interface DeleteUnderInput {
+  prefix: string;
+}
+
 export interface RemoveAccountPhotosInput {
   userId: UserId;
 }

@@ -91,6 +91,16 @@ class RefusingObjectStorage extends InMemoryObjectStorage {
   }
 }
 
+/** Storage that refuses to remove the files named in `refused`, and removes the rest. */
+class PartlyRefusingObjectStorage extends InMemoryObjectStorage {
+  readonly refused = new Set<string>();
+
+  override async delete(input: ObjectKeyInput): Promise<void> {
+    if (this.refused.has(input.key)) throw new Error('storage down');
+    await super.delete(input);
+  }
+}
+
 let storage: InMemoryObjectStorage;
 let emailSender: CaptureEmailSender;
 let output: { log: string[]; info: string[]; warn: string[] };
@@ -667,6 +677,30 @@ describe('operator delete-account', () => {
     ]);
   });
 
+  it('goes on past a logo file it could not remove, and reports it', async () => {
+    const partly = new PartlyRefusingObjectStorage();
+    for (const [key, object] of storage.objects)
+      partly.objects.set(key, object);
+    // Listed first: before the fix, the refusal left the next file too.
+    partly.refused.add(LOGO_A);
+
+    await run({
+      argv: ['--user-id', MARTA, ...CONFIRM_MARTA],
+      storage: partly,
+    });
+
+    expect([...partly.objects.keys()].sort()).toEqual([LOGO_A, LOGO_B].sort());
+    expect(output.warn).toEqual([
+      `[AccountDeletion] logo files left in storage ${JSON.stringify({
+        userId: MARTA,
+        churchId: CHURCH_A,
+        errorName: 'Error',
+      })}`,
+      `Logo files of Church ${CHURCH_A} could not all be removed; the deletion stands. ` +
+        'Remove them by hand: docs/operations/account-deletion.md',
+    ]);
+  });
+
   it('deletes a plain member by User ID, no Church with them', async () => {
     await run({ argv: ['--user-id', JOAO, '--confirm', JOAO] });
 
@@ -754,6 +788,31 @@ describe('operator delete-account and Account photos', () => {
 
     expect(await usersNamed(JOAO)).toEqual([]);
     expect(refusing.objects.has(JOAO_PHOTO)).toBe(true);
+    expect(output.warn).toEqual([
+      `[AccountDeletion] photo files left in storage ${JSON.stringify({
+        userId: JOAO,
+        errorName: 'Error',
+      })}`,
+      `Account photo files of ${JOAO} could not all be removed; the deletion stands. ` +
+        'Remove them by hand: docs/operations/account-deletion.md',
+    ]);
+  });
+
+  it('goes on past a photo file it could not remove, and reports it', async () => {
+    const partly = new PartlyRefusingObjectStorage();
+    await seedPhotos(partly);
+    // Listed first: before the fix, the refusal left the stray file too.
+    partly.refused.add(JOAO_PHOTO);
+
+    await run({
+      argv: ['--user-id', JOAO, '--confirm', JOAO],
+      storage: partly,
+    });
+
+    expect(await usersNamed(JOAO)).toEqual([]);
+    expect([...partly.objects.keys()].sort()).toEqual(
+      [JOAO_PHOTO, NEIGHBOUR_PHOTO].sort(),
+    );
     expect(output.warn).toEqual([
       `[AccountDeletion] photo files left in storage ${JSON.stringify({
         userId: JOAO,

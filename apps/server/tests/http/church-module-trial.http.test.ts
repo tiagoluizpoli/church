@@ -1,5 +1,6 @@
 import {
   type Instant,
+  parseCalendarDay,
   parseInstant,
   resetClock,
   setTestClock,
@@ -15,6 +16,7 @@ import {
   it,
 } from 'vitest';
 import { truncateAll } from '@/tests/integration/repositories/setup';
+import { payUnpaidBills } from '@/tests/test-support/bills';
 import {
   buildModuleChurches,
   CHURCH,
@@ -159,6 +161,8 @@ describe("a paid Module's Trial", () => {
 
     at('2027-01-05T12:00:00.000Z');
     await turn({ isOn: false });
+    const paidOn = parseCalendarDay({ value: '2027-01-05' });
+    await payUnpaidBills({ churchId: CHURCH, paidOn });
     // Past the Trial it waits for the month's end: the job applies it (#1762).
     at('2027-02-01T03:00:00.000Z');
     await server.root.timedWork.runner.runDue({ logError: () => {} });

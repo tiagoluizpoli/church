@@ -33,6 +33,7 @@ import {
   buildPrices,
   dropPrice,
   fullLine,
+  payUnpaidBills,
   proRatedLine,
   runTimedWorkAt,
   saoPaulo,
@@ -403,6 +404,7 @@ describe('billing.issue-bills', () => {
     await buildPaying();
     at('2027-01-15 12:00');
     await turnOff();
+    await payUnpaidBills({ churchId: CHURCH, paidOn: day('2027-01-15') });
     await tick('2027-02-01 00:00');
     expect((await stateOf(CHURCH))?.isOn).toBe(false);
     at('2027-03-10 12:00');
@@ -424,6 +426,7 @@ describe('billing.issue-bills', () => {
     await buildPaying();
     at('2027-01-15 12:00');
     await turnOff();
+    await payUnpaidBills({ churchId: CHURCH, paidOn: day('2027-01-15') });
     await tick('2027-02-01 00:00');
     at('2027-03-31 09:00');
     expect((await turnOn()).statusCode).toBe(200);

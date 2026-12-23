@@ -181,5 +181,21 @@ export const CORE_ERROR_TABLE: Record<CoreErrorCode, ErrorEntry> = {
     message: m.error_logo_unsupported_type,
   },
   LOGO_KEY_INVALID: { status: 422, message: m.error_logo_key_invalid },
+  ACCOUNT_PHOTO_TOO_LARGE: {
+    status: 413,
+    message: m.error_account_photo_too_large,
+  },
+  ACCOUNT_PHOTO_TOO_SMALL: {
+    status: 422,
+    message: m.error_account_photo_too_small,
+  },
+  ACCOUNT_PHOTO_NOT_SQUARE: {
+    status: 422,
+    message: m.error_account_photo_not_square,
+  },
+  ACCOUNT_PHOTO_UNSUPPORTED_TYPE: {
+    status: 415,
+    message: m.error_account_photo_unsupported_type,
+  },
   VALIDATION_ERROR: { status: 422, message: m.error_validation_error },
 };

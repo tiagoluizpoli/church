@@ -1,6 +1,11 @@
 import { type QueryClient, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
-import { BILLING_KEY, BILLING_PROFILE_KEY, BILLS_KEY } from './billing-queries';
+import {
+  BILLING_KEY,
+  BILLING_PROFILE_KEY,
+  BILLS_KEY,
+  NEXT_BILL_KEY,
+} from './billing-queries';
 import type {
   ModuleLockState,
   OverdueBill,
@@ -70,6 +75,8 @@ function readAgain(queryClient: QueryClient) {
     BILLING_KEY,
     BILLS_KEY,
     BILLING_PROFILE_KEY,
+    // Drafted previews too: unlocked, the locked month is chargeable again.
+    NEXT_BILL_KEY,
     ['church-modules'],
   ]) {
     void queryClient.invalidateQueries({ queryKey });

@@ -1,6 +1,11 @@
-import { churchModule, event, ministryParticipation } from '@church/db';
+import { churchModule, event, ministryParticipation, shift } from '@church/db';
 import { env } from '@church/env/server';
-import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
+import {
+  parseCalendarDay,
+  parseInstant,
+  resetClock,
+  setTestClock,
+} from '@lunalabs/time';
 import { and, eq, sql } from 'drizzle-orm';
 import {
   afterAll,
@@ -12,8 +17,15 @@ import {
   it,
 } from 'vitest';
 import type { RetainOffModuleDataJob } from '@/modules/core/application/retain-off-module-data-job';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
+import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
+import { UsualSetupStaffingSeeder } from '@/modules/scheduling/application/usual-setup-staffing-seeder';
+import { DrizzleAvailabilityCheckRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-availability-check.repository';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { DrizzleSchedulingRetentionRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-scheduling-retention.repository';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildMinistryInvitation } from '@/seeds/builders/ministry';
+import { buildCycle } from '@/seeds/builders/scheduling';
 import { buildVolunteer } from '@/seeds/builders/volunteer';
 import {
   testDb as db,
@@ -26,11 +38,14 @@ import {
   signIn,
   startAccountDeletionApp,
 } from '@/tests/test-support/account-deletion-app';
-import {
-  raceOnChurchLock,
-  raceOnLock,
-} from '@/tests/test-support/church-lock-holder';
 import { moduleCalls } from '@/tests/test-support/church-modules';
+import {
+  isHeldBefore,
+  restoreWatchedCalls,
+  untilWaitingOrDone,
+  type WatchedCall,
+  watchCall,
+} from '@/tests/test-support/held-calls';
 import { buildLaunchPrices } from '@/tests/test-support/price-table';
 import {
   DELETION_AT,
@@ -45,8 +60,11 @@ import {
 
 /**
  * #1820's test 7: each path that writes the Church's Scheduling data races the
- * deletion on real connections, one held at the lock, in both orders. Each is
- * seen failing once with its protection removed (step3-report.md).
+ * deletion on real connections, in both orders. The side that goes first is
+ * held inside its own transaction, after it has read what it acts on; the
+ * other side then runs until it waits for a lock (or, with the protection
+ * removed, until it is done), and only then is the first let go. So removing
+ * a protection fails on the rows, not on a timeout (step3-report.md).
  */
 
 const FILLED = '9c111111-1111-4111-8111-111111111111';
@@ -62,6 +80,8 @@ let accounts: AccountDeletionApp;
 let job: RetainOffModuleDataJob;
 const logged: string[] = [];
 let filled: FilledChurch;
+/** What each watched call did, in the order it returned. */
+let events: string[];
 
 beforeAll(async () => {
   server = await startUserHeaderApp();
@@ -83,16 +103,60 @@ beforeEach(async () => {
     isOff: true,
   });
   logged.length = 0;
+  events = [];
   job = buildRetentionJob({ logged });
   // Everything is due: the job deletes C1 unless something else gets there first.
   setTestClock({ instant: DELETION_AT });
 });
 
 afterEach(() => {
+  restoreWatchedCalls();
   resetClock();
 });
 
 const runJob = () => job.run();
+
+const inFilled = (input: { churchId: string }) =>
+  String(input.churchId) === FILLED;
+
+/** Records the deletion's steps 1 to 14; held before they run when asked. */
+const watchDeletion = (hold?: 'before') =>
+  watchCall({
+    prototype: DrizzleSchedulingRetentionRepository.prototype,
+    method: 'deleteChurchData',
+    label: 'deletion',
+    events,
+    hold,
+  });
+
+/** Records each availability check written in C1; held after the first when asked. */
+const watchChecks = (hold?: 'after') =>
+  watchCall({
+    prototype: DrizzleAvailabilityCheckRepository.prototype,
+    method: 'createMany',
+    label: 'check written',
+    events,
+    hold,
+    counts: (input: { churchId: string; checks: unknown[] }) =>
+      inFilled(input) && input.checks.length > 0,
+  });
+
+/**
+ * Holds `held` inside `first`'s transaction, runs `second` until it waits for
+ * a lock or is done, then lets `first` go on. Answers both results.
+ */
+async function raceHeld(
+  held: WatchedCall,
+  first: () => Promise<unknown>,
+  second: () => Promise<unknown>,
+): Promise<[unknown, unknown]> {
+  const running = first();
+  expect(await isHeldBefore(held, running)).toBe(true);
+  const other = second();
+  await untilWaitingOrDone(other);
+  held.release();
+  return (await Promise.all([running, other])) as [unknown, unknown];
+}
 
 async function countOf(table: string) {
   const { rows } = await db.execute<{ count: number }>(sql`
@@ -117,12 +181,20 @@ async function moduleState() {
   return row;
 }
 
+/** `label` happened, every time, before the deletion's steps ran. */
+function expectBeforeDeletion(label: string) {
+  expect(events.at(-1)).toBe('deletion');
+  expect(events.slice(0, -1)).toContain(label);
+  expect(events.filter((done) => done === 'deletion')).toHaveLength(1);
+}
+
 const deletedLines = () =>
   logged.filter((line) => line.startsWith('[ModuleRetention] deleted'));
 
 async function expectDeleted() {
   expect(await countOf('assignment')).toBe(0);
   expect(await countOf('availability_check')).toBe(0);
+  expect(await countOf('shift_requirement')).toBe(0);
   expect((await moduleState())?.dataDeletedAt).not.toBeNull();
   expect(deletedLines()).toHaveLength(1);
 }
@@ -157,32 +229,53 @@ describe('against turning on', () => {
       church: FILLED,
       isOn: true,
     });
+  const watchTurnOn = (hold?: 'before') =>
+    watchCall({
+      prototype: DrizzleChurchModuleRepository.prototype,
+      method: 'saveOn',
+      label: 'turned on',
+      events,
+      hold,
+      counts: inFilled,
+    });
 
   it('turned on first: the deletion reads "on" and skips; nothing is deleted', async () => {
     const before = await countOf('assignment');
+    watchDeletion();
+    // Held under the Church lock, after it read the Module off, before it writes.
+    const held = watchTurnOn('before');
 
-    const [turned] = (await raceOnChurchLock({
-      churchId: FILLED,
-      racers: [turnOn, runJob],
-    })) as [Reply];
+    const [turned] = (await raceHeld(held, turnOn, runJob)) as [Reply];
 
     expect(turned.statusCode, turned.body).toBe(200);
+    expect(events).toEqual(['turned on']);
     expect(await moduleState()).toEqual({ isOn: true, dataDeletedAt: null });
     expect(await countOf('assignment')).toBe(before);
     expect(deletedLines()).toEqual([]);
   });
 
   it('deleted first: the turn-on waits, then turns on an empty Module', async () => {
-    const [, turned] = (await raceOnChurchLock({
-      churchId: FILLED,
-      racers: [runJob, turnOn],
-    })) as [unknown, Reply];
+    watchTurnOn();
+    const held = watchDeletion('before');
 
+    const [, turned] = (await raceHeld(held, runJob, turnOn)) as [
+      unknown,
+      Reply,
+    ];
+
+    expect(events).toEqual(['deletion', 'turned on']);
     await expectDeleted();
     expect(turned.statusCode, turned.body).toBe(200);
     expect((await moduleState())?.isOn).toBe(true);
   });
 });
+
+const checksOf = async (volunteerId: string) => {
+  const { rows } = await db.execute<{ count: number }>(sql`
+    select count(*)::int as count from availability_check
+    where church_id = ${FILLED} and volunteer_id = ${volunteerId}`);
+  return rows[0]?.count ?? 0;
+};
 
 describe('against an invitation accepted into a Ministry with an open ask', () => {
   /** Part B's open ask Q1 is M1's in K1; this member is invited to M1. */
@@ -213,36 +306,33 @@ describe('against an invitation accepted into a Ministry with an open ask', () =
     return { person, accept };
   }
 
-  const checksOf = async (volunteerId: string) => {
-    const { rows } = await db.execute<{ count: number }>(sql`
-      select count(*)::int as count from availability_check
-      where church_id = ${FILLED} and volunteer_id = ${volunteerId}`);
-    return rows[0]?.count ?? 0;
-  };
-
   it('accepted first: its availability check is written, then deleted', async () => {
     const { person, accept } = await invited();
+    watchDeletion();
+    // Held after it read the ask and wrote its check, before it commits.
+    const held = watchChecks('after');
 
-    const [accepted] = (await raceOnChurchLock({
-      churchId: FILLED,
-      racers: [accept, runJob],
-    })) as [Reply];
+    const [accepted] = (await raceHeld(held, accept, runJob)) as [Reply];
 
     expect(accepted.json()).toMatchObject({ kind: 'full-success' });
+    expectBeforeDeletion('check written');
     await expectDeleted();
     expect(await checksOf(person.volunteerId)).toBe(0);
   });
 
   it('deleted first: the acceptance finds no ask and writes nothing', async () => {
     const { person, accept } = await invited();
+    watchChecks();
+    const held = watchDeletion('before');
 
-    const [, accepted] = (await raceOnChurchLock({
-      churchId: FILLED,
-      racers: [runJob, accept],
-    })) as [unknown, Reply];
+    const [, accepted] = (await raceHeld(held, runJob, accept)) as [
+      unknown,
+      Reply,
+    ];
 
-    await expectDeleted();
     expect(accepted.json()).toMatchObject({ kind: 'full-success' });
+    expect(events).toEqual(['deletion']);
+    await expectDeleted();
     expect(await checksOf(person.volunteerId)).toBe(0);
   });
 });
@@ -262,38 +352,111 @@ describe('against a member joining a Ministry with an open ask', () => {
     });
 
   it('joined first: the availability check is written, then deleted', async () => {
-    const [joined] = (await raceOnChurchLock({
-      churchId: FILLED,
-      racers: [join, runJob],
-    })) as [Reply];
+    watchDeletion();
+    const held = watchChecks('after');
+
+    const [joined] = (await raceHeld(held, join, runJob)) as [Reply];
 
     expect(joined.statusCode, joined.body).toBe(201);
+    expectBeforeDeletion('check written');
     await expectDeleted();
   });
 
   it('deleted first: the join finds no ask and writes nothing', async () => {
-    const [, joined] = (await raceOnChurchLock({
-      churchId: FILLED,
-      racers: [runJob, join],
-    })) as [unknown, Reply];
+    watchChecks();
+    const held = watchDeletion('before');
 
-    await expectDeleted();
+    const [, joined] = (await raceHeld(held, runJob, join)) as [unknown, Reply];
+
     expect(joined.statusCode, joined.body).toBe(201);
+    expect(events).toEqual(['deletion']);
+    await expectDeleted();
+  });
+});
+
+describe('against opening a Draft Cycle that Usual Setup would pre-fill', () => {
+  let draftId: string;
+
+  /** A Draft of its own, with no staffing: two Sundays from ET1, whose block US1 staffs. */
+  beforeEach(async () => {
+    const draft = await buildCycle({
+      db,
+      churchId: FILLED,
+      name: 'Maio',
+      startDate: parseCalendarDay({ value: '2028-05-01' }),
+      endDate: parseCalendarDay({ value: '2028-05-14' }),
+      state: 'draft',
+    });
+    draftId = draft.id;
+    const applied = await server.call({
+      as: filled.user('own'),
+      church: FILLED,
+      method: 'POST',
+      path: `/admin/cycles/${draftId}/apply-templates`,
+      payload: { templateIds: [filled.id('ET1')] },
+    });
+    expect(applied.statusCode, applied.body).toBeLessThan(300);
+  });
+
+  const open = () =>
+    server.call({
+      as: filled.user('own'),
+      church: FILLED,
+      method: 'POST',
+      path: `/admin/cycles/${draftId}/open`,
+      payload: {},
+    });
+  const watchSetup = (hold?: 'after') =>
+    watchCall({
+      prototype: UsualSetupStaffingSeeder.prototype,
+      method: 'loadSetup',
+      label: 'setup read',
+      events,
+      hold,
+      counts: inFilled,
+    });
+
+  /** The Shifts of the Draft's Events. */
+  async function draftShifts() {
+    return await db
+      .select({ id: shift.id })
+      .from(shift)
+      .innerJoin(
+        ministryParticipation,
+        eq(ministryParticipation.id, shift.participationId),
+      )
+      .innerJoin(event, eq(event.id, ministryParticipation.eventId))
+      .where(and(eq(event.churchId, FILLED), eq(event.cycleId, draftId)));
+  }
+
+  it('opened first: what it pre-filled is deleted like the rest, its Shifts kept as shells', async () => {
+    watchDeletion();
+    // Held under the calendar lock, after it read Usual Setup, before it writes.
+    const held = watchSetup('after');
+
+    const [opened] = (await raceHeld(held, open, runJob)) as [Reply];
+
+    expect(opened.statusCode, opened.body).toBeLessThan(300);
+    expectBeforeDeletion('setup read');
+    await expectDeleted();
+    // The Cycle is Open now and its Events are to come: their Shifts stay, empty.
+    expect(await draftShifts()).not.toEqual([]);
+  });
+
+  it('deleted first: the open waits, reads no Usual Setup and pre-fills nothing', async () => {
+    watchSetup();
+    const held = watchDeletion('before');
+
+    const [, opened] = (await raceHeld(held, runJob, open)) as [unknown, Reply];
+
+    expect(opened.statusCode, opened.body).toBeLessThan(300);
+    expect(events[0]).toBe('deletion');
+    await expectDeleted();
+    expect(await draftShifts()).toEqual([]);
   });
 });
 
 describe('against an Event added to an Open Cycle', () => {
-  /** Holds the calendar lock (`acquireChurchLock`), which the deletion takes second. */
-  const raceOnCalendarLock = (racers: (() => Promise<unknown>)[]) =>
-    raceOnLock({
-      lock: {
-        text: 'SELECT pg_advisory_xact_lock(hashtext($1))',
-        values: [FILLED],
-      },
-      waitingFor: 'pg_advisory_xact_lock',
-      racers,
-    });
-
   const add = () =>
     server.call({
       as: filled.user('own'),
@@ -313,6 +476,15 @@ describe('against an Event added to an Open Cycle', () => {
         ],
       },
     });
+  const watchParticipations = (hold?: 'after') =>
+    watchCall({
+      prototype: DrizzleMinistryParticipationRepository.prototype,
+      method: 'createMany',
+      label: 'participations written',
+      events,
+      hold,
+      counts: inFilled,
+    });
 
   /** The added Event's participations: each an empty one, at the first stage. */
   async function addedParticipations() {
@@ -326,31 +498,36 @@ describe('against an Event added to an Open Cycle', () => {
       .where(and(eq(event.churchId, FILLED), eq(event.title, 'Vigília')));
   }
 
+  // An outcome race (step-1 table F): the calendar lock it shares is proven by
+  // the Draft race above.
   it('added first: its participation is kept as a shell', async () => {
-    const [added] = (await raceOnCalendarLock([add, runJob])) as [Reply];
+    watchDeletion();
+    const held = watchParticipations('after');
+
+    const [added] = (await raceHeld(held, add, runJob)) as [Reply];
 
     expect(added.statusCode, added.body).toBe(201);
+    expectBeforeDeletion('participations written');
     await expectDeleted();
     const kept = await addedParticipations();
     expect(kept).not.toEqual([]);
     for (const row of kept) {
       expect(row).toEqual({ state: 'preparing', touchedAt: null });
     }
-    expect(await countOf('shift_requirement')).toBe(0);
   });
 
   it('deleted first: it waits, then writes an empty participation', async () => {
-    const [, added] = (await raceOnCalendarLock([runJob, add])) as [
-      unknown,
-      Reply,
-    ];
+    watchParticipations();
+    const held = watchDeletion('before');
 
-    await expectDeleted();
+    const [, added] = (await raceHeld(held, runJob, add)) as [unknown, Reply];
+
     expect(added.statusCode, added.body).toBe(201);
+    expect(events[0]).toBe('deletion');
+    await expectDeleted();
     for (const row of await addedParticipations()) {
       expect(row).toEqual({ state: 'preparing', touchedAt: null });
     }
-    expect(await countOf('shift_requirement')).toBe(0);
   });
 });
 
@@ -364,14 +541,22 @@ describe('against a volunteer deleting their account (#1775)', () => {
 
   it('account deleted first: anonymised, then deleted by retention', async () => {
     const person = await signedInMember('leaving');
+    // Held right after it took the Church lock, before the calendar lock: the
+    // deletion, in the same lock order, waits; in another order it deadlocks.
+    const held = watchCall({
+      prototype: DrizzleChurchAccessRepository.prototype,
+      method: 'lockChurch',
+      label: 'church locked',
+      events,
+      hold: 'after',
+      counts: inFilled,
+    });
 
-    const [deleted] = (await raceOnChurchLock({
-      churchId: FILLED,
-      racers: [
-        () => requestDeletion({ app: accounts.app, cookie: person.cookie }),
-        runJob,
-      ],
-    })) as [Reply];
+    const [deleted] = (await raceHeld(
+      held,
+      () => requestDeletion({ app: accounts.app, cookie: person.cookie }),
+      runJob,
+    )) as [Reply];
 
     expect(deleted.json()).toEqual({ kind: 'deleted' });
     expect(await userExists(person.id)).toBe(false);
@@ -380,25 +565,25 @@ describe('against a volunteer deleting their account (#1775)', () => {
 
   it('retention first: the account deletion’s Scheduling share finds nothing', async () => {
     const person = await signedInMember('leaving');
+    const held = watchDeletion('before');
 
-    const [, deleted] = (await raceOnChurchLock({
-      churchId: FILLED,
-      racers: [
-        runJob,
-        () => requestDeletion({ app: accounts.app, cookie: person.cookie }),
-      ],
-    })) as [unknown, Reply];
+    const [, deleted] = (await raceHeld(held, runJob, () =>
+      requestDeletion({ app: accounts.app, cookie: person.cookie }),
+    )) as [unknown, Reply];
 
-    await expectDeleted();
     expect(deleted.json()).toEqual({ kind: 'deleted' });
     expect(await userExists(person.id)).toBe(false);
+    await expectDeleted();
   });
 });
 
 describe('against a second run of the job (a lease taken again)', () => {
   it('the second reads "already deleted" and skips: one deletion, one record', async () => {
-    await raceOnChurchLock({ churchId: FILLED, racers: [runJob, runJob] });
+    const held = watchDeletion('before');
 
+    await raceHeld(held, runJob, runJob);
+
+    expect(events).toEqual(['deletion']);
     await expectDeleted();
     const { rows } = await db.execute<{ count: number }>(sql`
       select count(*)::int as count from identity_audit

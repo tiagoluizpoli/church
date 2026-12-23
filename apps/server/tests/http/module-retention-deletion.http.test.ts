@@ -273,6 +273,32 @@ function expectedAfter(
   };
 }
 
+const range = (prefix: string, last: number) =>
+  Array.from({ length: last }, (_, index) => `${prefix}${index + 1}`);
+
+/** Part B.1: the codes of C1's rows in each table before the run. */
+const PART_B_CODES: Record<SchedulingTable, string[]> = {
+  swap_request: ['SW1', 'SW2'],
+  assignment_audit: ['AA1', 'AA2'],
+  assignment_proposal_application: ['APA1'],
+  // Keyed by its volunteer: L1 is V1's.
+  schedule_last_told: ['V1'],
+  unavailable_shift: ['UN1'],
+  availability_check: ['AC1', 'AC2'],
+  availability_ask: ['Q1', 'Q3'],
+  assignment: range('A', 6),
+  shift_requirement: ['SR1', 'SR3', 'SR4', 'SR7', 'SR8', 'SR11'],
+  shift: range('S', 11),
+  ministry_participation: range('P', 11),
+  usual_setup: ['US1'],
+  event_group_template: ['GT1'],
+  event_group: ['G1'],
+  // Keyed by its Ministry: M4 has none.
+  ministry_scheduling_settings: ['M1', 'M2', 'M3'],
+  notification: range('N', 7),
+  outbox_message: range('O', 10),
+};
+
 /** Part B's record: the rows each step removed, added or reset. */
 const RECORDED_ROWS = {
   swap_request: 2,
@@ -323,6 +349,12 @@ describe('test 3: what the deletion removes (spec #1555, R1 and R2)', () => {
     const before = await allRowsOf(filled);
     const [moduleBefore] = await moduleRowsOf(FILLED);
     const t = await jsonTime(DELETION_AT);
+    // Every row the expectations name was planted, and nothing else.
+    for (const table of Object.keys(SCHEDULING_TABLES) as SchedulingTable[]) {
+      expect(Object.keys(before[table] ?? {}).toSorted(), table).toEqual(
+        PART_B_CODES[table].toSorted(),
+      );
+    }
 
     await runAt(DELETION_AT);
 

@@ -26,7 +26,7 @@ export interface NextBillOfInput {
   /** This month's highest count so far, or a live count before the first. */
   memberCount: number;
   modules: readonly NextBillModule[];
-  /** The Price Table rows of these Modules, in the order they were added. */
+  /** The Price Table rows of these Modules, by effective-from, then by id. */
   prices: readonly BillPrice[];
 }
 
@@ -57,6 +57,11 @@ export interface NextBill {
   lines: NextBillLine[];
   notes: NextBillNote[];
   totalCentavos: number;
+}
+
+export interface FirstBillOnInput {
+  /** The day the Module costs money from. */
+  chargeableFrom: CalendarDay;
 }
 
 export interface PriceOnInput {

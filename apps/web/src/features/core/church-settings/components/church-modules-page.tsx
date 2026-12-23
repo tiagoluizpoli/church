@@ -58,8 +58,8 @@ import type {
 import {
   formatCentavos,
   NextBillPanel,
-  rangeValue,
 } from '@/features/core/church-settings/components/next-bill-panel';
+import { rangeValue } from '@/shared/billing/member-range-text';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { LeaveGuard } from '@/shared/components/leave-guard';
 import { RetryAlert } from '@/shared/components/retry-alert';

@@ -517,6 +517,7 @@ export class DrizzleAccountDeletionRepository
         .innerJoin(volunteer, eq(volunteer.id, ministryMembership.volunteerId))
         .where(eq(volunteer.userId, userId)),
       ...(['churchMembershipId', 'ministryMembershipId'] as const).map((key) =>
+        // list-order: a branch of the union, which is ordered by id
         db
           .select({
             id: sql<string>`${identityAudit.details} ->> ${key}`.as('id'),

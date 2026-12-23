@@ -42,7 +42,7 @@ export interface WithoutNameInput {
 
 export interface NamedListEntriesInput {
   /** The list field, such as `ministryOffers`. */
-  list: string;
+  listPath: string;
   /** The name field of each of its items. */
   field: string;
   /** Whose name each item shows, in the list's order; null for nobody's. */

@@ -622,7 +622,7 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
               // Each entry's sender, by its place in the list: names can repeat
               // or change, so a deletion clears exactly their entries (W2).
               namedPeople: namedListEntries({
-                list: 'ministryOffers',
+                listPath: 'ministryOffers',
                 field: 'inviterName',
                 userIds: pending.map(({ inviterId }) => inviterId),
               }),

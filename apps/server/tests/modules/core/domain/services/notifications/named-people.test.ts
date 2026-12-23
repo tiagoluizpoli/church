@@ -95,7 +95,7 @@ describe('namedListEntries', () => {
   it('records each person with the exact places that show their name', () => {
     expect(
       namedListEntries({
-        list: 'ministryOffers',
+        listPath: 'ministryOffers',
         field: 'inviterName',
         userIds: [MARIA, null, JOAO, MARIA],
       }),

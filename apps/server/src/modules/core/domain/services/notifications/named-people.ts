@@ -36,10 +36,10 @@ export function resolveNamedPeople({
 
 /**
  * The record for a list that names several people, one per item: each person
- * with the exact items that show their name, as `list.<index>.field`.
+ * with the exact items that show their name, as `listPath.<index>.field`.
  */
 export function namedListEntries({
-  list,
+  listPath,
   field,
   userIds,
 }: NamedListEntriesInput): NamedPerson[] {
@@ -52,7 +52,7 @@ export function namedListEntries({
       words: [],
       ids: [],
     };
-    person.names.push(`${list}.${index}.${field}`);
+    person.names.push(`${listPath}.${index}.${field}`);
     people.set(userId, person);
   });
   return [...people.values()];

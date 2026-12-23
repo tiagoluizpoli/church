@@ -1,6 +1,7 @@
 import { addMilliseconds, compareInstants, now } from '@lunalabs/time';
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
 import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
+import type { IOwnershipTransferBilling } from '../domain/contracts/application/ownership-transfer-billing';
 import type {
   CancelForDepartedReceiverInput,
   CancelOwnershipTransferOutcome,
@@ -50,6 +51,9 @@ export class DbOwnershipTransferManager implements IOwnershipTransferManager {
   private readonly notifications: IChurchNotifications<CoreNotificationRequestSchemas>;
   private readonly defaultWaitHours: number;
   private readonly completionLockWaitMs: number;
+  private readonly ownershipTransferBilling:
+    | IOwnershipTransferBilling
+    | undefined;
 
   constructor({
     authorityManager,
@@ -59,6 +63,7 @@ export class DbOwnershipTransferManager implements IOwnershipTransferManager {
     unitOfWork,
     notifications,
     config,
+    ownershipTransferBilling,
   }: DbOwnershipTransferManagerDependencies) {
     this.authorityManager = authorityManager;
     this.churchAccessRepository = churchAccessRepository;
@@ -69,6 +74,7 @@ export class DbOwnershipTransferManager implements IOwnershipTransferManager {
     const { defaultWaitHours, completionLockWaitMs } = config.ownershipTransfer;
     this.defaultWaitHours = defaultWaitHours;
     this.completionLockWaitMs = completionLockWaitMs;
+    this.ownershipTransferBilling = ownershipTransferBilling;
   }
 
   start({
@@ -189,6 +195,11 @@ export class DbOwnershipTransferManager implements IOwnershipTransferManager {
         tx,
       });
       await this.tell({ transfer, moment: 'completed', tx });
+      await this.ownershipTransferBilling?.afterOwnershipTransferred({
+        churchId,
+        ownerId: transfer.receiverId,
+        tx,
+      });
     });
   }
 

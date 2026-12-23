@@ -49,6 +49,14 @@ const BILLS_EXPECTED = {
   staleMembership: denied(403, 'FORBIDDEN'),
 } as const;
 
+/** Past the permission, Pix Automático is off in every environment until ticket 12 (#1796). */
+const PIX_AUTOMATIC_EXPECTED = {
+  ...BILLS_EXPECTED,
+  churchOwner: denied(409, 'PIX_AUTOMATIC_OFF'),
+  financeOnly: denied(409, 'PIX_AUTOMATIC_OFF'),
+  secondChurchAdmin: denied(409, 'PIX_AUTOMATIC_OFF'),
+} as const;
+
 /** The Active Church's Billing Profile, Bills and Faturamento (spec #1551, section 12). */
 export const billingRows = defineRowGroup<BillingTargets>({
   name: 'Billing',
@@ -117,6 +125,22 @@ export const billingRows = defineRowGroup<BillingTargets>({
       target: "the Active Church's Bills before this month",
       request: () => ({}),
       expected: BILLS_EXPECTED,
+    },
+    {
+      method: 'POST',
+      route: '/api/v1/billing/pix-automatic',
+      operationId: 'startPixAutomatic',
+      target: "the Active Church's Pix Automático, with the setting off",
+      request: () => ({}),
+      expected: PIX_AUTOMATIC_EXPECTED,
+    },
+    {
+      method: 'DELETE',
+      route: '/api/v1/billing/pix-automatic',
+      operationId: 'cancelPixAutomatic',
+      target: "the Active Church's Pix Automático, with the setting off",
+      request: () => ({}),
+      expected: PIX_AUTOMATIC_EXPECTED,
     },
   ],
 });

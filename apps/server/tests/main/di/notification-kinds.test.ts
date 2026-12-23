@@ -48,6 +48,9 @@ describe('notification kinds', () => {
       'ownership_transfer_started',
       'payment_attempt_failed',
       'payment_confirmed',
+      'payment_method_on_file',
+      'payment_method_stopped',
+      'pix_automatic_unavailable',
       'price_change',
       'schedule_published',
       'schedule_updated',
@@ -190,6 +193,9 @@ describe('the API order the composition root writes out', () => {
       'bill_issued',
       'payment_confirmed',
       'payment_attempt_failed',
+      'pix_automatic_unavailable',
+      'payment_method_stopped',
+      'payment_method_on_file',
     ]);
   });
 

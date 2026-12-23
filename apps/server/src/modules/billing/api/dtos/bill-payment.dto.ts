@@ -15,13 +15,16 @@ export const billPaymentResponseSchema = z.object({
     /** The QR code, a PNG in base64. */
     qrImagePngBase64: z.string(),
   }),
-  boleto: z.object({
-    /** The boleto's digitable line. */
-    line: z.string(),
-    pdfUrl: z.string().nullable(),
-    /** The last day it can be paid; past it, the charge is replaced. */
-    validUntil: calendarDaySchema,
-  }),
+  /** Null for a Pix-only charge: one paid by Pix Automático. */
+  boleto: z
+    .object({
+      /** The boleto's digitable line. */
+      line: z.string(),
+      pdfUrl: z.string().nullable(),
+      /** The last day it can be paid; past it, the charge is replaced. */
+      validUntil: calendarDaySchema,
+    })
+    .nullable(),
   /** The provider's page to pay by card, when it has one. */
   cardPageUrl: z.string().nullable(),
 });

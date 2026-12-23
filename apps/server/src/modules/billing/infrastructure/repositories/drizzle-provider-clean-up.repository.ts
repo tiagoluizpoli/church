@@ -2,15 +2,16 @@ import {
   bill,
   billedMonth,
   paymentHint,
+  pixAutomaticAuthorization,
   providerCleanUp,
   providerCustomer,
 } from '@church/db';
 import { toDate } from '@lunalabs/time';
-import { and, asc, eq, gt } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray } from 'drizzle-orm';
 import type {
-  CustomerCleanUp,
   DeleteChurchBillingInput,
   ListCleanUpsInput,
+  ProviderCleanUp,
   ProviderCleanUpRepository,
   RemoveCleanUpInput,
 } from '../../domain/contracts/infrastructure/provider-clean-up.repository';
@@ -47,6 +48,21 @@ export class DrizzleProviderCleanUpRepository
           eq(bill.totalCentavos, NOTHING_BILLED),
         ),
       );
+    // A live authorization would go on charging with no Church behind it:
+    // it is cancelled at the provider after the commit. An ended one goes
+    // with the Church.
+    const authorizations = await client
+      .delete(pixAutomaticAuthorization)
+      .where(
+        and(
+          eq(pixAutomaticAuthorization.churchId, churchId),
+          inArray(pixAutomaticAuthorization.state, ['pending', 'active']),
+        ),
+      )
+      .returning({
+        provider: pixAutomaticAuthorization.provider,
+        reference: pixAutomaticAuthorization.reference,
+      });
     const customers = await client
       .delete(providerCustomer)
       .where(eq(providerCustomer.churchId, churchId))
@@ -54,35 +70,40 @@ export class DrizzleProviderCleanUpRepository
         provider: providerCustomer.provider,
         reference: providerCustomer.reference,
       });
-    if (customers.length === 0) return;
     const requestedAt = toDate({ instant: at });
-    await client
-      .insert(providerCleanUp)
-      .values(
-        customers.map(({ provider, reference }) => ({
-          provider,
-          kind: 'delete-customer' as const,
-          reference,
-          requestedAt,
-        })),
-      )
-      .onConflictDoNothing();
+    const rows = [
+      ...authorizations.map(({ provider, reference }) => ({
+        provider,
+        kind: 'cancel-authorization' as const,
+        reference,
+        requestedAt,
+      })),
+      ...customers.map(({ provider, reference }) => ({
+        provider,
+        kind: 'delete-customer' as const,
+        reference,
+        requestedAt,
+      })),
+    ];
+    if (rows.length === 0) return;
+    await client.insert(providerCleanUp).values(rows).onConflictDoNothing();
   }
 
   async listCleanUps({
+    kind,
     limit,
     after,
-  }: ListCleanUpsInput): Promise<CustomerCleanUp[]> {
+  }: ListCleanUpsInput): Promise<ProviderCleanUp[]> {
     const rows = await this.db
       .select({
         id: providerCleanUp.id,
         provider: providerCleanUp.provider,
-        customer: providerCleanUp.reference,
+        reference: providerCleanUp.reference,
       })
       .from(providerCleanUp)
       .where(
         and(
-          eq(providerCleanUp.kind, 'delete-customer'),
+          eq(providerCleanUp.kind, kind),
           after ? gt(providerCleanUp.id, after) : undefined,
         ),
       )

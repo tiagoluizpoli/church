@@ -248,6 +248,30 @@ const termsAnnounced: GetNotifications200ItemsItem = {
   createdAt: '2026-12-03T07:00:00.000Z',
 };
 
+const pixAutomaticUnavailable: GetNotifications200ItemsItem = {
+  id: 'pix-automatic-unavailable',
+  kind: 'pix_automatic_unavailable',
+  category: 'billing',
+  data: { dueOn: '2027-05-10' },
+  createdAt: '2027-05-06T12:00:00.000Z',
+};
+
+const paymentMethodStopped: GetNotifications200ItemsItem = {
+  id: 'payment-method-stopped',
+  kind: 'payment_method_stopped',
+  category: 'billing',
+  data: { method: 'pix-automatic', reason: 'expired' },
+  createdAt: '2027-05-05T12:00:00.000Z',
+};
+
+const paymentMethodOnFile: GetNotifications200ItemsItem = {
+  id: 'payment-method-on-file',
+  kind: 'payment_method_on_file',
+  category: 'billing',
+  data: { method: 'pix-automatic' },
+  createdAt: '2027-05-04T12:00:00.000Z',
+};
+
 const page = (
   items: GetNotifications200ItemsItem[],
   extra: Partial<GetNotifications200> = {},
@@ -1101,6 +1125,32 @@ describe('Notifications page', () => {
       await waitFor(() =>
         expect(router.state.location.pathname).toBe('/app/billing'),
       );
+    });
+
+    it('words the Pix Automático notices from their data', async () => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),
+      );
+      getNotifications.mockResolvedValue(
+        page([
+          pixAutomaticUnavailable,
+          paymentMethodStopped,
+          paymentMethodOnFile,
+        ]),
+      );
+      renderPage();
+
+      expect(
+        await desktopRow('O Pix Automático não vai pagar a fatura deste mês'),
+      ).toHaveTextContent(
+        'Pague a fatura com vencimento em 10/05/2027 por Pix ou boleto em Faturamento.',
+      );
+      expect(
+        await desktopRow('O Pix Automático parou de funcionar'),
+      ).toHaveTextContent('A autorização expirou.');
+      expect(
+        await desktopRow('Há uma forma de pagamento cadastrada'),
+      ).toHaveTextContent('configurado antes de você se tornar o Responsável');
     });
 
     it('has no control to mute it', async () => {

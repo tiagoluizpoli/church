@@ -19,6 +19,7 @@ import type { MemberCountRepository } from '@/modules/billing/domain/contracts/i
 import type { ModuleTrialRepository } from '@/modules/billing/domain/contracts/infrastructure/module-trial.repository';
 import type { PaymentHintRepository } from '@/modules/billing/domain/contracts/infrastructure/payment-hint.repository';
 import type { PaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
+import type { PixAutomaticRepository } from '@/modules/billing/domain/contracts/infrastructure/pix-automatic.repository';
 import type { PriceTableRepository } from '@/modules/billing/domain/contracts/infrastructure/price-table.repository';
 import type { ProviderCleanUpRepository } from '@/modules/billing/domain/contracts/infrastructure/provider-clean-up.repository';
 import type { TermsRepository } from '@/modules/billing/domain/contracts/infrastructure/terms.repository';
@@ -193,6 +194,7 @@ export interface CompositionRootDependencies {
   billRepository: BillRepository;
   chargeRepository: ChargeRepository;
   paymentHintRepository: PaymentHintRepository;
+  pixAutomaticRepository: PixAutomaticRepository;
   providerCleanUpRepository: ProviderCleanUpRepository;
   billNoticeRepository: BillNoticeRepository;
   unitOfWork: UnitOfWork;

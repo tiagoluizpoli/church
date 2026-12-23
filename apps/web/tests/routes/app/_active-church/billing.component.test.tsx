@@ -109,15 +109,17 @@ const bill = (overrides: Partial<Bill> = {}): Bill => ({
   ...overrides,
 });
 
+const BOLETO = {
+  line: '34191.79001 01043.510047 91020.150008 1 90020000009900',
+  pdfUrl: 'https://sandbox.asaas.com/b/pdf/1790',
+  validUntil: '2027-11-10',
+};
+
 const PAYMENT: GetBillPayment200 = {
   billId: bill().id,
   totalCentavos: 9900,
   pix: { copyPaste: 'PIX-COPIA-E-COLA-1790', qrImagePngBase64: 'iVBORw0KGgo=' },
-  boleto: {
-    line: '34191.79001 01043.510047 91020.150008 1 90020000009900',
-    pdfUrl: 'https://sandbox.asaas.com/b/pdf/1790',
-    validUntil: '2027-11-10',
-  },
+  boleto: BOLETO,
   cardPageUrl: 'https://sandbox.asaas.com/i/1790',
 };
 
@@ -649,7 +651,7 @@ describe('the Pagar agora dialog', () => {
       await within(dialog).findByRole('img', { name: 'QR code do Pix' }),
     ).toHaveAttribute('src', 'data:image/png;base64,iVBORw0KGgo=');
     expect(within(dialog).getByTestId('boleto-line')).toHaveTextContent(
-      PAYMENT.boleto.line,
+      BOLETO.line,
     );
     // Shown as text too, to select by hand where the copy button can't write.
     expect(dialog).toHaveTextContent(
@@ -657,7 +659,7 @@ describe('the Pagar agora dialog', () => {
     );
     expect(
       within(dialog).getByRole('link', { name: 'Baixar boleto' }),
-    ).toHaveAttribute('href', PAYMENT.boleto.pdfUrl);
+    ).toHaveAttribute('href', BOLETO.pdfUrl);
     expect(
       within(dialog).getByRole('link', { name: 'Pagar com cartão' }),
     ).toHaveAttribute('href', PAYMENT.cardPageUrl);
@@ -674,7 +676,7 @@ describe('the Pagar agora dialog', () => {
     const user = userEvent.setup();
     payment = {
       ...PAYMENT,
-      boleto: { ...PAYMENT.boleto, pdfUrl: null },
+      boleto: { ...BOLETO, pdfUrl: null },
       cardPageUrl: null,
     };
     open();
@@ -687,6 +689,27 @@ describe('the Pagar agora dialog', () => {
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByTestId('boleto-line')).toBeVisible();
     expect(within(dialog).queryByRole('link')).toBeNull();
+  });
+
+  it('shows no boleto part for a Pix Automático charge, which is Pix only', async () => {
+    const user = userEvent.setup();
+    payment = { ...PAYMENT, boleto: null };
+    open();
+
+    const dialog = await openDialog(user);
+    expect(
+      await within(dialog).findByRole('img', { name: 'QR code do Pix' }),
+    ).toBeVisible();
+    expect(
+      within(dialog).queryByRole('heading', { name: 'Boleto' }),
+    ).toBeNull();
+    expect(within(dialog).queryByTestId('boleto-line')).toBeNull();
+    expect(
+      within(dialog).queryByRole('link', { name: 'Baixar boleto' }),
+    ).toBeNull();
+    expect(
+      within(dialog).getByRole('link', { name: 'Pagar com cartão' }),
+    ).toHaveAttribute('href', PAYMENT.cardPageUrl);
   });
 
   it('reads venceu em on an overdue Bill', async () => {

@@ -718,9 +718,10 @@ jobs:
     name: Fast Gate
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
-    # The full unit + integration suite, not just the affected part: 390-470s
-    # on a typical runner, past 600s on a slow one (Nov 2026).
-    timeout-minutes: 20
+    # The full unit + integration suite, not just the affected part: 12-19
+    # minutes, and a run of 9ce77b789 was cancelled at 20 (Dec 2026). Keep it
+    # under the 30 minutes deploy.ts polls the required checks for.
+    timeout-minutes: 28
 
     services:
       postgres:

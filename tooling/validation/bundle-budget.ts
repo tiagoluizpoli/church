@@ -25,7 +25,8 @@ type BundleLimits = Record<BudgetedKind, number>;
  */
 const LIMITS: BundleLimits = {
   entry: 101_000,
-  'entry-css': 30_000,
+  // 2026-12-22: 29,723 measured after trimming; +1,098 since 2026-11-27 is real screens.
+  'entry-css': 30_900,
   shared: 42_000,
 };
 

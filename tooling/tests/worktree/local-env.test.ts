@@ -108,7 +108,11 @@ function resolvedDatabaseUrl(input: ResolvedDatabaseInput): string {
     ['printenv', '--path', schemaDir, 'DATABASE_URL'],
     {
       encoding: 'utf8',
-      env: { PATH: process.env.PATH, CHURCH_EXEC_PURPOSE: input.purpose },
+      env: {
+        PATH: process.env.PATH,
+        DO_NOT_TRACK: '1',
+        CHURCH_EXEC_PURPOSE: input.purpose,
+      },
     },
   ).trim();
 }

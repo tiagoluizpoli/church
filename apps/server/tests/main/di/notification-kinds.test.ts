@@ -35,6 +35,8 @@ describe('notification kinds', () => {
       'bill_issued',
       'bill_overdue',
       'bill_reopened',
+      'billing_lock_applied',
+      'billing_unlocked',
       'cycle_ready_to_prepare',
       'debt_still_owed',
       'event_cancelled',

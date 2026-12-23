@@ -2,6 +2,7 @@ import { bill, churchModule, outboxMessage } from '@church/db';
 import { parseCalendarDay } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
 import { buildMinistry } from '@/seeds/builders/ministry';
 import {
@@ -89,9 +90,11 @@ async function paymentDelivered(chargeId: string, paidOn: string) {
   expect((await deliver(eventId)).statusCode).toBe(200);
 }
 
+const CHURCH_ID = ChurchId.from(CHURCH);
+
 const pay: LockRacer = () => side.processPaymentEvents.run();
 const applyLock: LockRacer = () =>
-  side.manager.applyTurnOffs({ churchId: CHURCH });
+  side.manager.applyTurnOffs({ churchId: CHURCH_ID });
 
 /** B6's Waiver as it will call the settle step: the Bill forgiven, then settled, in one transaction. */
 const forgive =
@@ -101,14 +104,14 @@ const forgive =
       const context = asTxContext(new DrizzleTransactionContext({ tx }));
       // Church, then Bill: the order every Bill change keeps.
       await new DrizzleChurchAccessRepository({ db }).lockChurch({
-        churchId: CHURCH,
+        churchId: CHURCH_ID,
         tx: context,
       });
       await tx
         .update(bill)
         .set({ status: 'forgiven', forgivenReason: 'waived' })
         .where(eq(bill.id, billId));
-      return side.billSettler.settle({ churchId: CHURCH, tx: context });
+      return side.billSettler.settle({ churchId: CHURCH_ID, tx: context });
     });
 
 /**
@@ -483,7 +486,7 @@ describe('the settle step, the one path that unlocks (spec #1552, section 7)', (
   const settle = () =>
     db.transaction((tx) =>
       side.billSettler.settle({
-        churchId: CHURCH,
+        churchId: CHURCH_ID,
         tx: asTxContext(new DrizzleTransactionContext({ tx })),
       }),
     );

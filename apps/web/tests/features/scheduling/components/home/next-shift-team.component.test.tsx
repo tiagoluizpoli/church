@@ -16,7 +16,10 @@ interface Person {
   photoUrl: string | null;
 }
 
-function person(name: string | null, photoUrl: string | null = null): Person {
+function person({
+  name,
+  photoUrl = null,
+}: Pick<Person, 'name'> & Partial<Pick<Person, 'photoUrl'>>): Person {
   return { name, isYou: false, photoUrl };
 }
 
@@ -51,7 +54,9 @@ afterEach(() => {
 
 describe('NextShiftTeam faces', () => {
   it('shows a teammate’s photo, decorative, in the square face', async () => {
-    const { container } = renderTeam([person('Joao Pereira', PHOTO)]);
+    const { container } = renderTeam([
+      person({ name: 'Joao Pereira', photoUrl: PHOTO }),
+    ]);
 
     const [face] = await faces(container);
 
@@ -69,8 +74,11 @@ describe('NextShiftTeam faces', () => {
 
   it('shows the initials with no photo and when the image fails to load', async () => {
     const { container } = renderTeam([
-      person('Ana Lima'),
-      person('Bruno Costa', `https://storage.test/${BROKEN_IMAGE}.webp`),
+      person({ name: 'Ana Lima' }),
+      person({
+        name: 'Bruno Costa',
+        photoUrl: `https://storage.test/${BROKEN_IMAGE}.webp`,
+      }),
     ]);
 
     const shown = await faces(container);
@@ -80,7 +88,7 @@ describe('NextShiftTeam faces', () => {
   });
 
   it('keeps a teammate who deleted their account as a blank face', async () => {
-    const { container } = renderTeam([person(null)]);
+    const { container } = renderTeam([person({ name: null })]);
 
     const [face] = await faces(container);
 
